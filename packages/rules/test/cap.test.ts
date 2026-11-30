@@ -191,6 +191,17 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(text(check(side("Me", 190, [c("A", 10)], { mainRoster: 15 }), side("Them", 195, [c("B", 5), c("B2", 5)], { mainRoster: 13 })))).toHaveLength(1);
   });
 
+  it("a two-way taken in a trade: counted in its own unit, and said when counting it toward the 15 would put the team over (provision two-ways-main-roster)", () => {
+    const text = (r: ReturnType<typeof check>) => r.findings.filter((f) => f.team === "Me" && f.text.includes("main roster")).map((f) => f.text);
+    // At 15 of 15, a standard player out and a two-way plus a standard player in: 15 as FODS counts, 16 with the two-way.
+    const r = check(side("Me", 190, [c("A", 10)], { mainRoster: 15 }), side("Them", 195, [c("B", 9), c("TW", 1.5, { twoWay: true })], { mainRoster: 13 }));
+    expect(text(r)).toEqual([expect.stringContaining("would have 15 on the main roster, 16 if the two-way contract it takes count")]);
+    expect(text(r)[0]).toContain("provision two-ways-main-roster");
+    // Room either way: nothing said.
+    expect(text(check(side("Me", 190, [c("A", 10)], { mainRoster: 12 }), side("Them", 195, [c("B", 9), c("TW", 1.5, { twoWay: true })], { mainRoster: 13 })))).toEqual([]);
+    expect(rs.provisions?.find((p) => p.id === "two-ways-main-roster")?.status).toBe("ask-commissioner");
+  });
+
   it("says how much withholding would make a failed match fit, without assuming it", () => {
     const r = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 14)]));
     expect(r.verdict).toBe("illegal");
@@ -254,6 +265,19 @@ describe("picks", () => {
       "Me is within apron #2 after the trade, so its 2033 picks are frozen: 2033 2nd (ATL) cannot go",
     ]);
   });
+  it("between June 1 and the season's roll, what turns on the season's draft having been held is unknown, not illegal", () => {
+    // 2026-27's draft (2027) may be over: the 2027 1st is gone from the list, the 2028 one goes out in the trade.
+    const owned = [2028, 2029, 2030, 2031, 2032, 2033].map((year) => ({ year, round: 1 as const, from: "ATL" }));
+    const gives = [{ year: 2028, round: 1 as const, from: "ATL" }];
+    const stepien = (date: string) => check(side("Me", 190, [], { ownedPicks: owned, givesPicks: gives }), side("Them", 190, []), date).findings.filter((f) => f.text.includes("Stepien"));
+    expect(stepien("2027-06-25")).toEqual([expect.objectContaining({ level: "unknown", text: expect.stringContaining("the 2027 draft may already have been held") })]);
+    expect(stepien("2026-12-01")).toEqual([expect.objectContaining({ level: "illegal" })]);
+    // A pick one draft past the horizon: unknown in the window, illegal before it.
+    const far = (date: string) => check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2034, round: 2, from: "BOS" }] }), date).findings.filter((f) => f.text.includes("drafts out"));
+    expect(far("2027-06-25")[0]?.level).toBe("unknown");
+    expect(far("2026-12-01")[0]?.level).toBe("illegal");
+  });
+
   it("says the Stepien rule is unchecked for a team whose picks are not read", () => {
     const r = check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2028, round: 1, from: "BOS" }] }));
     expect(r.verdict).toBe("unknown");

@@ -679,6 +679,16 @@
       }
     },
     {
+      "id": "two-ways-main-roster",
+      "summary": "Whether a two-way contract counts toward the 15-player main roster is not settled: the roster rule says \"Maximum: 15 players (includes two-ways)\", while the G-League rule holds up to 3 two-way contracts among its 10, and FODS shows two-ways in their own unit outside the 15-man meter. The trade check counts them in their own unit and says when counting them toward the 15 would put a team over.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 2 Rosters",
+        "quote": "Maximum: 15 players (includes two-ways) ... G-League Maximum: 3 two-way contracts, 10 players in totality at one time."
+      }
+    },
+    {
       "id": "apron2-one-for-many",
       "summary": "Within apron #2, can one outgoing contract cover two or more incoming ones (e.g. $30M out for $14M + $12M back)? Pg. 6 forbids combining outgoing salaries and says each player sent out must cover \"the incoming salary\"; it gives no one-for-many example. The checker calls such a trade unclear, not legal.",
       "status": "ask-commissioner",

@@ -266,6 +266,14 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
     const max = rs.roster.starters.reduce((s, x) => s + x.count, 0) + rs.roster.bench;
     const after = side.mainRoster - side.gives.filter((c) => !c.gLeague && !c.ir && !c.twoWay).length + incoming.filter((c) => !c.gLeague && !c.ir && !c.twoWay).length;
     if (after > max) findings.push({ level: "note", team: side.team, text: `${side.team} would have ${after} on the main roster (max ${max}): a corresponding move has to be posted with the trade, or it is reversed (Pg. 6 (A))`, cite: rs.roster.source.locator });
+    else {
+      // Two-ways are counted in their own unit, as FODS shows them; the CBA's "Maximum: 15 players (includes two-ways)"
+      // may count them toward the 15 too. Not guessed: said when it is what would put the team over (audit, Nov 24).
+      const twoWaysIn = incoming.filter((c) => c.twoWay && !c.ir).length - side.gives.filter((c) => c.twoWay && !c.ir).length;
+      if (twoWaysIn > 0 && after + twoWaysIn > max) {
+        findings.push({ level: "note", team: side.team, text: `${side.team} would have ${after} on the main roster, ${after + twoWaysIn} if the two-way contract${twoWaysIn > 1 ? "s" : ""} it takes count toward the 15 (the CBA says "includes two-ways"; FODS keeps two-ways in their own unit): ask the commissioner (provision two-ways-main-roster)`, cite: rs.roster.source.locator });
+      }
+    }
   }
   return { ...base, verdict: r.verdict, payrollBefore: side.payroll, payrollAfter, bandBefore, band, allowedIn: r.allowedIn, rule: r.rule, cite: r.cite };
 }
@@ -283,12 +291,21 @@ export function stepienGaps(cap: Cap, owned: readonly DraftPick[]): Array<[numbe
   return gaps;
 }
 
-function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[], band: CapBand | undefined, findings: CapFinding[]): void {
+function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[], band: CapBand | undefined, findings: CapFinding[], date: string): void {
   const start = Number(cap.season.slice(0, 4));
   const gives = side.givesPicks ?? [];
+  // The season's draft has no fixed date (announced each offseason, CBA Pg. 11): from June 1 of its year until the cap
+  // season is rolled by hand, it may already have been held, so the horizon may be one draft later than the season says.
+  // What turns on that is unknown, never illegal (audit, Nov 24).
+  const nextDraft = start + 1;
+  const draftMayBeHeld = date >= `${nextDraft}-06-01`;
+  const mayBeHeld = `the ${nextDraft} draft may already have been held (the cap season is still ${cap.season}): checked again once it is rolled`;
   // Each pick once, for the team sending it: the other side's check reads the same pick as its own gives (audit BUG-220).
   for (const p of gives) {
-    if (p.year > start + cap.picks.yearsOut) findings.push({ level: "illegal", team: side.team, text: `${pickLabel(p)} is more than ${cap.picks.yearsOut} drafts out`, cite: cite(cap.picks) });
+    if (p.year > start + cap.picks.yearsOut) {
+      const oneLater = draftMayBeHeld && p.year === start + cap.picks.yearsOut + 1;
+      findings.push({ level: oneLater ? "unknown" : "illegal", team: side.team, text: `${pickLabel(p)} is more than ${cap.picks.yearsOut} drafts out${oneLater ? `, unless ${mayBeHeld}` : ""}`, cite: cite(cap.picks) });
+    }
   }
   const frozen = start + cap.apron2FrozenPickYearsOut.value;
   if (band === "apron2") for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} picks are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
@@ -300,7 +317,11 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
   const gone = new Set(gives.map(pickKey));
   const after = [...side.ownedPicks.filter((p) => !gone.has(pickKey(p))), ...getsPicks];
   const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
-  for (const [a, b] of stepienGaps(cap, after)) if (!before.has(a)) findings.push({ level: "illegal", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule)`, cite: cite(cap.picks) });
+  for (const [a, b] of stepienGaps(cap, after)) {
+    if (before.has(a)) continue;
+    if (draftMayBeHeld && a === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule), but ${mayBeHeld}`, cite: cite(cap.picks) });
+    else findings.push({ level: "illegal", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule)`, cite: cite(cap.picks) });
+  }
 }
 
 /**
@@ -326,8 +347,8 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   if (date < from) findings.push({ level: "note", text: `players signed or extended this offseason cannot be traded before ${from}; signing dates are not read, so check anyone who signed or extended since the summer`, cite: cite(cap.offseasonSignedTradeableFrom) });
   const sa = checkSide(rs, cap, a, b.gives, b.team, findings);
   const sb = checkSide(rs, cap, b, a.gives, a.team, findings);
-  checkPicks(cap, a, b.givesPicks ?? [], sa.band, findings);
-  checkPicks(cap, b, a.givesPicks ?? [], sb.band, findings);
+  checkPicks(cap, a, b.givesPicks ?? [], sa.band, findings, input.date);
+  checkPicks(cap, b, a.givesPicks ?? [], sb.band, findings, input.date);
   const verdict = worst([sa.verdict, sb.verdict, ...findings.filter((f) => f.level !== "note").map((f) => f.level as CapVerdict)]);
   return { verdict, sides: [sa, sb], findings };
 }
