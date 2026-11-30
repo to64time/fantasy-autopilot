@@ -2,12 +2,14 @@
  * Grades the Hawks' past days once their box scores are in: every `hawks-plan` snapshot (the latest per day) from the
  * last 10 days without a `hawks-grade` snapshot, when sportsdataverse's player_box file has rows for every game that
  * day. Runs daily at 6 AM Pacific (the box file updates at 07:00 UTC); a day whose rows are not all in yet waits.
+ * First, every lineup row of a day already over that is still open is expired (`expirePastLineups`).
  */
 import { logger, schedules } from "@trigger.dev/sdk";
-import { type Db, actions, openPostgres, snapshots } from "@fa/db";
+import type { ActionStatus } from "@fa/core";
+import { type Db, actions, openPostgres, snapshots, transition } from "@fa/db";
 import { type NbaGame, type NbaPlayerGame, SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseNbaPlayerBox, parseNbaSchedule, saveSnapshot } from "@fa/ingest";
 import type { Ruleset } from "@fa/rules";
-import { and, desc, eq, gte, like } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { env } from "../lib/env";
 import { hawksConfig } from "../lib/hawks";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../lib/hawks-grade";
@@ -16,11 +18,42 @@ import { HAWKS_LEAGUE_ID } from "./hawks-daily";
 export interface HawksGradeReport {
   graded: string[];
   waiting: string[];
+  /** Lineup rows of days already over that were still open, now expired (`expirePastLineups`). */
+  expired: string[];
+}
+
+/** A lineup row still open: waiting on Kyle, alerted, or approved and not run. */
+const OPEN_LINEUP: ActionStatus[] = ["proposed", "awaiting_approval", "alerted", "submitted"];
+
+/**
+ * The Hawks' end of day, as `grade-week`'s `expireOpen` is the NFL's end of week: every lineup row of a day already over
+ * (Eastern, the executor's day) that is still open is expired. Later runs of the same day close that day's earlier
+ * rows, and the executor expires a submitted row of a past day when it runs, but nothing closed a row of a day with no
+ * later run: the 3 PM row of Oct 23 2026 was left `awaiting_approval` after its Approve ran out. Database only (no
+ * browser, no box scores), so it runs whether or not a day can be graded yet. Only `set_lineup`: the contract
+ * reminders' rows close in `contractReminders`.
+ */
+export async function expirePastLineups(db: Db, now: Date): Promise<string[]> {
+  const today = easternDay(now);
+  const rows = await db
+    .select({ id: actions.id, status: actions.status, periodKey: actions.periodKey })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.type, "set_lineup"), inArray(actions.status, OPEN_LINEUP)));
+  const expired: string[] = [];
+  for (const r of rows) {
+    const day = r.periodKey.slice(-10);
+    if (day >= today) continue;
+    const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note: `day over: lineup for ${day}, it is ${today}` });
+    if (t.ok) expired.push(r.id);
+  }
+  return expired;
 }
 
 /** The grading pass on an open database, with the sources injected (the job loads them; tests hand them over). */
 export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date; sources: () => Promise<{ schedule: NbaGame[]; box: NbaPlayerGame[] }> }): Promise<HawksGradeReport> {
   const { now, ruleset } = deps;
+  const expired = await expirePastLineups(db, now);
+  if (expired.length) logger.info("hawks lineups expired (day over)", { expired });
   const since = new Date(now.getTime() - 10 * 86_400_000);
   const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, "hawks-plan"), gte(snapshots.fetchedAt, since))).orderBy(desc(snapshots.fetchedAt));
   const grades = await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, "hawks-grade"), gte(snapshots.fetchedAt, since)));
@@ -34,7 +67,7 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
     if (!latestPerDay.has(key)) latestPerDay.set(key, p.payload as HawksPlanForGrade);
     firstPerDay.set(key, p.payload as HawksPlanForGrade); // newest first: the last set is the day's first plan
   }
-  const report: HawksGradeReport = { graded: [], waiting: [] };
+  const report: HawksGradeReport = { graded: [], waiting: [], expired };
   if (!latestPerDay.size) return report;
   const { schedule, box } = await deps.sources();
   for (const [date, plan] of [...latestPerDay.entries()].sort()) {

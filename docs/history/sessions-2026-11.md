@@ -14,6 +14,11 @@ entries as they were written.
   Bombs). Hawks `auto` saves confirmed each morning Nov 27-30; HypeSeason's w12 lineup confirmed Nov 29 from the cloud
   browser. Two stale ledger rows (Hawks 2026-10-23 `awaiting_approval`, HypeSeason w12 `proposed` from Nov 24).
 - HANDOFF rewritten.
+- Kyle: "yes go ahead" (the stale rows). **Hawks:** a lineup row was closed only by a later run of the same day (or,
+  submitted, by the executor), so the Oct 23 3 PM row stayed `awaiting_approval`. `hawks-grade` now runs
+  `expirePastLineups` first (every open `set_lineup` row of a day before today, Eastern, expired through `transition`,
+  actor `policy`; database only), test in `hawks-grade.test.ts`. **HypeSeason:** not a bug, `grade-week` expires the w12
+  row Tue Dec 1. Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +

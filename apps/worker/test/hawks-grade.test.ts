@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
-import { leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { actions, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { type NbaGame, type NbaPlayerGame, saveSnapshot } from "@fa/ingest";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../src/lib/hawks-grade";
-import { gradeHawksDays } from "../src/trigger/hawks-grade";
+import { expirePastLineups, gradeHawksDays } from "../src/trigger/hawks-grade";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(root + "leagues/hawks/ruleset.v1.json", "utf8")));
@@ -112,6 +112,45 @@ describe("gradeHawksDays (the job on an in-memory database)", () => {
       const r2 = await gradeHawksDays(db, { ruleset, now, sources: async () => ({ schedule, box }) });
       expect(r2.graded).toEqual([]);
       expect((await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"))).length).toBe(1);
+    } finally {
+      await handle.close();
+    }
+  });
+});
+
+describe("expirePastLineups (a day over closes its open lineup rows)", () => {
+  it("expires every open lineup row of a past day, keeps today's, a finished row and other move types; a rerun does nothing", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      const lineup = async (date: string, n: number, to?: "awaiting_approval" | "alerted" | "submitted" | "confirmed") => {
+        const r = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: `p${n}` }] }, actor: "planner:hawks" });
+        if (to === "confirmed") {
+          await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
+          await transition(db, { actionId: r.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
+        } else if (to) await transition(db, { actionId: r.action.id, from: "proposed", to, actor: "notifier" });
+        return r.action.id;
+      };
+      // Oct 23 2026: the 9 AM row saved, the 3 PM row left waiting on Approve after its time ran out (the real case).
+      const saved = await lineup("2026-10-23", 1, "confirmed");
+      const waiting = await lineup("2026-10-23", 2, "awaiting_approval");
+      const proposed = await lineup("2026-11-28", 3);
+      const alerted = await lineup("2026-11-28", 4, "alerted");
+      const approved = await lineup("2026-11-29", 5, "submitted");
+      const today = await lineup("2026-11-30", 6, "awaiting_approval");
+      const other = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-11-01" }, type: "add_drop", payload: { add: "x" }, actor: "planner:hawks" });
+
+      const now = new Date("2026-11-30T14:00:00Z"); // 6 AM PT, Eastern Nov 30
+      const report = await gradeHawksDays(db, { ruleset, now, sources: async () => ({ schedule: [], box: [] }) });
+      expect([...report.expired].sort()).toEqual([waiting, proposed, alerted, approved].sort());
+      const status = async (id: string) => (await db.select({ s: actions.status }).from(actions).where(eq(actions.id, id)))[0]!.s;
+      for (const id of [waiting, proposed, alerted, approved]) expect(await status(id)).toBe("expired");
+      expect(await status(saved)).toBe("confirmed");
+      expect(await status(today)).toBe("awaiting_approval");
+      expect(await status(other.action.id)).toBe("proposed");
+
+      expect((await expirePastLineups(db, now))).toEqual([]);
     } finally {
       await handle.close();
     }

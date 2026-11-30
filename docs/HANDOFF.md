@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 10:45 AM PST
+# Handoff — Mon Nov 30, 2026, 11:00 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4q). Kyle's decisions: `docs/DECISIONS.md`.
@@ -16,9 +16,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Broken or waiting
 - **Migrations 0011 and 0012 are not applied** (the database has 11 of 13; no lifecycle trigger on `actions`). The
   code does not depend on them. From Dec 1: Actions → Set up database.
-- Two stale ledger rows: Hawks `set_lineup` 2026-10-23 still `awaiting_approval` (its approval ran out Oct 23) and
-  HypeSeason `set_lineup` 2026-w12 `proposed` since Nov 24 (a later w12 lineup was confirmed Nov 29). Neither can act;
-  worth a look at why neither was expired.
+- **On this branch, not merged:** `hawks-grade` now expires every Hawks lineup row of a finished day that is still
+  open (`expirePastLineups`). Nothing had closed one: the 3 PM row of Oct 23 sits `awaiting_approval` (hidden on the
+  site, its Approve ran out). It expires at the first 6 AM grade after the deploy. The HypeSeason w12 row (`proposed`
+  Nov 24) is not a bug: `grade-week` expires each week's leftovers on Tuesday, as it did for weeks 7-11.
 - Memphis's Fox offer (DM, Nov 24) is declined (Kyle, Nov 25); one of its versions was "after 12/1".
 - Open, deferred: BUG-119 / 120 / 122 (H0 backtest); audit needs-confirmation items left as reports (session log 4o).
 
@@ -28,8 +29,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Dec 1 or later: Actions → **Set up database** (applies 0011 and 0012).
 
 ## Next
-1. Check the first trade-offer push when another owner sends one, and the contracts board built from the full FODS
-   read; find why the two stale ledger rows were never expired.
+1. Merge this branch (code PR, CI from Dec 1), deploy; check the first trade-offer push when another owner sends one,
+   and the contracts board built from the full FODS read.
 2. A session with the raw downloads: `pnpm crosswalk:build` (folds 3 duplicate players, #61) and `pnpm backtest`
    (refreshes `meanRegret` after the always-fill optimizer, #58).
 3. Dec 1: the first CI run on a code PR.
