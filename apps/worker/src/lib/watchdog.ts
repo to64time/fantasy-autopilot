@@ -79,7 +79,18 @@ export interface Gap {
   title: string;
   /** Unique per gap (it carries the day or the slot): the exception's dedupe key. */
   message: string;
+  /**
+   * When it matters by, so the push rings in the quiet hours (11 PM-7 AM PT) when it cannot wait for 7 AM (audit, Nov
+   * 24: a London Sunday's lineup locks at 6:30 AM PT). Absent: held to 7 AM like any warning.
+   */
+  dueBy?: Date;
 }
+
+/**
+ * The planner's gaps ring at once on a Sunday (Pacific): the NFL's international games (London, Germany) kick off at
+ * 6:30 AM PT on Sundays, and without the planner their T-90 and lock check were never booked. Another day they wait.
+ */
+const plannerDue = (now: Date, tz: string): Date | undefined => (new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(now) === "Sun" ? now : undefined);
 
 const clock = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(d);
 const taskLabel = (task: string) => (task === "hawks-daily" ? "Hawks plan" : task === "plan-and-alert" ? "NFL plan" : task);
@@ -98,17 +109,20 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
 
   const planner = beats.filter((b) => b.payload.task === "daily-planner" && b.periodKey === today);
   if (!planner.length && now >= localInstant(today, PLANNER_DUE, tz)) {
+    const due = plannerDue(now, tz);
     gaps.push({
       leagueId: null,
       title: "The 4 AM planner did not run",
       message: `daily-planner did not finish on ${today}: today's plan runs, lock checks and waiver run were not booked. Start it again on Trigger.dev (it books nothing twice).`,
+      ...(due ? { dueBy: due } : {}),
     });
   }
   // Errors from the newest planner run only: a retry that booked everything clears them.
   const newestPlanner = [...planner].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
   for (const p of newestPlanner ? [newestPlanner] : []) {
     for (const e of p.payload.errors ?? []) {
-      gaps.push({ leagueId: e.league ?? null, title: "The 4 AM planner hit an error", message: `daily-planner on ${today}${e.league ? ` (${e.league})` : ""}: ${e.message}` });
+      const due = plannerDue(now, tz);
+      gaps.push({ leagueId: e.league ?? null, title: "The 4 AM planner hit an error", message: `daily-planner on ${today}${e.league ? ` (${e.league})` : ""}: ${e.message}`, ...(due ? { dueBy: due } : {}) });
     }
   }
 
@@ -137,6 +151,9 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
         leagueId: b.league === "all" ? null : b.league,
         title: `${taskLabel(b.task)}: a run did not finish`,
         message: `${taskLabel(b.task)} "${b.reason}" booked for ${clock(at, tz)} PT on ${localParts(at, tz).date} did not finish (no heartbeat).`,
+        // A run is booked inside the quiet hours only for an early lock (a London Sunday's T-90, an early tip-off):
+        // the warning cannot wait for 7 AM.
+        dueBy: at,
       });
     }
   }

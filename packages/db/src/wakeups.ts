@@ -38,7 +38,14 @@ export async function takeWakeups(db: Db, actionIds: readonly string[], opts: { 
  * `submitted` from another status), not the notes an executor writes on a held move. A read-only pass (the cloud's
  * roster read) leaves `last_pass_at` alone (`acquireLease` `runsMoves: false`), so a tap made just before it still wakes
  * the PC (audit BUG-049).
+ *
+ * An event's time is its transaction's start, so an Approve that began just before a pass and committed after the pass
+ * read the queue looks older than the pass, which never saw it (audit, Nov 24: the move then waited for the loop's next
+ * interval). A tap up to `APPROVAL_RACE_MS` before the pass still counts when the pass left no trace on the move (a pass
+ * that read it confirmed it, failed it or wrote a hold note).
  */
+export const APPROVAL_RACE_MS = 30_000;
+
 export async function approvedSinceLastPass(db: Db, leagueId: string): Promise<boolean> {
   const rows = await db
     .select({ id: actionEvents.id })
@@ -51,7 +58,14 @@ export async function approvedSinceLastPass(db: Db, leagueId: string): Promise<b
         eq(actions.status, "submitted"),
         eq(actionEvents.toStatus, "submitted"),
         sql`${actionEvents.fromStatus} is distinct from 'submitted'`,
-        or(isNull(executorLeases.lastPassAt), gt(actionEvents.at, executorLeases.lastPassAt)),
+        or(
+          isNull(executorLeases.lastPassAt),
+          gt(actionEvents.at, executorLeases.lastPassAt),
+          and(
+            gt(actionEvents.at, sql`${executorLeases.lastPassAt} - ${APPROVAL_RACE_MS} * interval '1 millisecond'`),
+            sql`not exists (select 1 from action_events e2 where e2.action_id = ${actions.id} and e2.at >= ${executorLeases.lastPassAt})`,
+          ),
+        ),
       ),
     )
     .limit(1);

@@ -111,7 +111,7 @@ export const scansDispatch = schedules.task({
             // A system warning about any league (a Hawks run too), not a football alert (audit BUG-208).
             tags: ["warning"],
           });
-          return push(db, { leagueId: g.leagueId, group: "warning", kind: "job-missed", path: "/exceptions" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          return push(db, { leagueId: g.leagueId, group: "warning", kind: "job-missed", path: "/exceptions", ...(g.dueBy ? { dueBy: g.dueBy } : {}) }, alert, { warn: (m, d) => logger.warn(m, d) });
         },
       }).catch((e: unknown) => {
         logger.error("watchdog pass failed", { error: (e as Error).message });

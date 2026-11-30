@@ -43,9 +43,10 @@ describe("executor wakeups", () => {
     // No pass yet: an approval counts.
     await applyDecision(db, { actionIds: [nfl], decision: "approve", actor: "kyle:link" });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
-    // A pass starts (the lease's last_pass_at): the tap is now behind it.
+    // A pass starts (the lease's last_pass_at) just after the tap: until it leaves a trace on the move, the tap may have
+    // committed after the pass read the queue, so it still wakes (the race below).
     await acquireLease(db, "hypeseason", "pc:host:1");
-    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
     // The pass held the move: a note, still submitted, does not wake the PC again.
     await recordNote(db, { actionId: nfl, status: "submitted", actor: "executor:yahoo", note: "held: page unavailable" });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
@@ -73,7 +74,26 @@ describe("executor wakeups", () => {
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
     // A pass that runs the moves does count it.
     await releaseLease(db, "hypeseason", "cloud:read_1");
-    expect((await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date(Date.now() + 2000), runsMoves: true })).ok).toBe(true);
+    expect((await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date(Date.now() + 60_000), runsMoves: true })).ok).toBe(true);
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    await close();
+  });
+
+  it("a tap that committed after the pass read the queue still wakes the PC, until the pass touches it or 30 s pass (audit, Nov 24)", async () => {
+    const { db, close } = await setup();
+    const id = await alerted(db, "hypeseason", 1);
+    // The approval's transaction began just before the pass, and committed after the pass loaded its queue.
+    await applyDecision(db, { actionIds: [id], decision: "approve", actor: "kyle:link" });
+    await acquireLease(db, "hypeseason", "pc:host:1");
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
+    // Once a pass touched the move (a hold note at or after its start), it is handled.
+    await recordNote(db, { actionId: id, status: "submitted", actor: "executor:yahoo", note: "held: page unavailable" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    // A tap more than 30 s before the pass started was there to see: no wake.
+    const id2 = await alerted(db, "hypeseason", 2);
+    await applyDecision(db, { actionIds: [id2], decision: "approve", actor: "kyle:link" });
+    await releaseLease(db, "hypeseason", "pc:host:1");
+    await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date(Date.now() + 31_000) });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
     await close();
   });
