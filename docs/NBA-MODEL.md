@@ -47,6 +47,39 @@ ships without a new study.
 - **Recorded:** the run adds its 2 comparisons to `docs/backtest/ledger.json` before it scores; the report is
   `docs/backtest/nba-f1.json`.
 
+### Results and decision of F1 (Nov 30, 2026, about 12:15 PM PST; `pnpm backtest:nba:f1`, `docs/backtest/nba-f1.json`)
+**F1a fails (v1.4 keeps no season roll); F1b passes, under the bar, and goes to Kyle.** The ledger had 38 comparisons on
+2026 with these two, so the bar was z 3.01.
+
+**F1a, the season roll** (decision band; MSE vs v1.4 positive = worse):
+
+| | Train 2024-2025 | Test 2026 |
+| --- | --- | --- |
+| All band rows | n 25,559; v1.4 bias +0.309, F1a +0.310; MSE +0.0089 ± 0.0063 | n 13,130; bias +0.231 both; MSE **+0.0019 ± 0.0096** (z −0.19) |
+| Rows the roll changes | n 389; bias +2.71 → +2.77; MSE +0.59 ± 0.40 | n 212; bias +1.60 → +1.62; MSE +0.11 ± 0.66 |
+| Team games 1-5 (described) | n 1,744; MSE +0.155 ± 0.095 | n 901; MSE −0.066 ± 0.126 |
+
+League-like lineups vs v1.4 (test): +0.003 ± 0.002 per roster-night (75.70 both; oracle 81.47). Gate (a) fails (the band
+MSE is not below v1.4's), gate (b) passes. The rows the harness can score are each player's first game of a season, and
+there v1.4 already runs high (+1.6 to +2.7); shrinking toward last season with the 0.25 carry raises it a little, not
+lowers it. What the harness cannot score is the production case the audit found (a player with no box row yet, whom
+production's v1.4 shrinks toward the league's rate); it stays as it is, the code off (`seasonRoll` unset).
+
+**F1b, 23 flags** (round 5's samples; L20 = v1.4's rule on the last 20 flags, today's number; F23 the same rule on 23):
+
+| | Train 2024-2025 | Test 2026 |
+| --- | --- | --- |
+| Samples; where the two differ | 70,485; 1,069 (239 players) | 34,468; 504 (140 players) |
+| MSE all, L20 → F23 | 0.065203 → 0.065146 | 0.067208 → 0.067165 |
+| Paired gain (clustered by player) | 5.70e-5 ± 1.94e-5 (z 2.94) | **4.31e-5 ± 3.21e-5 (z 1.34)** |
+| Rotation MSE (as 23 flags define it) | n 2,653: 0.07097 → 0.06980 | n 1,383: 0.06968 → 0.06830 |
+
+Realized vs L20 vs F23 by games since the absence (test, rotation): 1 → 0.688, 0.659, 0.682 (n 140); 2 → 0.695, 0.674,
+0.685 (134); 3-5 → 0.687, 0.688, 0.694 (382); 6-10 → 0.696, 0.678, 0.689 (500); 11-15 → 0.728, 0.678, 0.684 (227). The
+gate passes (gain > 0), on train and test alike, but under the bar: **beats v1.4, not shown to matter.** It touches the
+rest-of-season P(plays) of 1.5% of samples, by about +0.01 on average for a rotation player back from an absence, who
+still runs low. With Kyle's OK it ships as `nba-daily-v1.5` (v1.4 + `appearanceHistory: 23`).
+
 ## D4 — a team change, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below changes after the run.
 
