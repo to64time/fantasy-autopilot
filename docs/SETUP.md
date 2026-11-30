@@ -99,7 +99,9 @@ Reject (or Done / Skip) buttons; the scorecard, trade ideas, role changes, scan 
    that workspace (your profile → ⋮ → Copy member ID) for a DM, or a private channel id. Both must be set; with one
    missing the jobs push to ntfy only. Then Actions → **Deploy jobs**.
 5. Vercel: `SLACK_SIGNING_SECRET` = the signing secret (with `APPROVAL_SECRET`, already set), then redeploy the site so
-   a button tap is accepted (`apps/web/app/api/slack/interact/route.ts`, actor `kyle:slack`).
+   a button tap is accepted (`apps/web/app/api/slack/interact/route.ts`, actor `kyle:slack`). Also `SLACK_CHANNEL`, the
+   same member id as on Trigger.dev: a tap is then taken only from that member (audit #12, Nov 30 2026; without it every
+   signed tap is taken, which is safe while the alerts go only to his DM).
 6. Test any time: Trigger.dev → Tasks → **push-test** → Test (empty payload). One ntfy message and one DM with a "Test
    the button" button; the run's output lists the channels that delivered. A tap that shows no warning in Slack means
    the signing secret matches (the route answers "Link malformed" and touches nothing; `apps/worker/src/lib/push-test.ts`).

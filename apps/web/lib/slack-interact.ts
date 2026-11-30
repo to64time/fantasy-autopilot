@@ -27,6 +27,19 @@ interface InteractPayload {
   type?: string;
   actions?: Array<{ value?: string }>;
   response_url?: string;
+  /** Who tapped (Slack's member id). */
+  user?: { id?: unknown };
+}
+
+/**
+ * The member a tap must come from (audit #12): `SLACK_CHANNEL`, the alerts' destination, when it is a member id (a DM to
+ * Kyle, `U…`). Unset, or a channel id, and every signed tap is taken as before: safe while the alerts go only to his DM,
+ * where nobody else can see the buttons. Setting `SLACK_CHANNEL` on Vercel too (the same value as on Trigger.dev) turns
+ * the check on.
+ */
+export function slackApprover(env: Record<string, string | undefined> = process.env): string | undefined {
+  const c = env.SLACK_CHANNEL?.trim();
+  return c && /^[UW][A-Z0-9]{2,}$/.test(c) ? c : undefined;
 }
 
 /** Only Slack's own webhook host gets a reply: the payload is signed, but a reply never goes anywhere else. */
@@ -80,6 +93,13 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
       log(`slack interact: response_url failed: ${(e as Error).message}`);
     }
   };
+
+  // Signed by Slack but tapped by someone the alerts are not for: nothing is recorded.
+  const approver = slackApprover();
+  if (approver && payload.user?.id !== approver) {
+    deps.defer(() => reply("Only the account these alerts go to can decide them. Nothing was recorded."));
+    return ack();
+  }
 
   const first = Array.isArray(payload.actions) ? payload.actions[0] : undefined;
   const value = typeof first?.value === "string" ? first.value : "";
