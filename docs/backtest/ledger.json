@@ -90,6 +90,12 @@
           "study": "D4: a team change (R1, R2, R3 vs v1.4)",
           "comparisons": 3,
           "note": "pre-registered in docs/NBA-MODEL.md → D4; movers' first game was seen in the audit's exploratory look (2027) and D1's train factors"
+        },
+        {
+          "date": "2026-11-30",
+          "study": "F1: the audit's model fixes (F1a season roll BUG-119, F1b 23 flags BUG-122, each vs v1.4)",
+          "comparisons": 2,
+          "note": "pre-registered in docs/NBA-MODEL.md → F1; the audit's code findings BUG-119 (reproduced on 2027 live data) and BUG-122 (arithmetic), never scored on 2024-2026"
         }
       ]
     },

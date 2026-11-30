@@ -17,6 +17,7 @@ import { type BoardValue, type ContractBoard, type OffseasonAction, type Expirin
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
+import { nbaSeasonOfDay } from "@fa/models";
 
 export const HAWKS = "hawks";
 export const CONTRACTS_ACTOR = "operations:contracts";
@@ -57,10 +58,8 @@ export function knownSeason(season: unknown): number | undefined {
   return typeof season === "number" && Number.isInteger(season) && season >= 2000 && season <= 2100 ? season : undefined;
 }
 
-/** The NBA season a Pacific day belongs to: from July on, the next one (2026-11-02 → 2027, i.e. 2026-27). */
-export function nbaSeasonOfDay(day: string): number {
-  return Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 7 ? 1 : 0);
-}
+/** The NBA season a Pacific day belongs to: from July on, the next one (2026-11-02 → 2027, i.e. 2026-27). One definition, in `@fa/models`. */
+export { nbaSeasonOfDay };
 
 /** A team's values as `hawksTeamValues` / the plan carry them (only what the board reads). */
 export interface TeamValuesLike {

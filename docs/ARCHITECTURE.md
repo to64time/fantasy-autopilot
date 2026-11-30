@@ -138,7 +138,10 @@ When a change alters what a section below says, update the section in the same c
   mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
   from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
   `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
-  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points). `pnpm backtest:nba` reproduces
+  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points; two fit options for the audit's
+  BUG-119 / BUG-122, scored by study F1, Nov 30 2026, `pnpm backtest:nba:f1`: `seasonRoll`, the state rolled to the
+  projected season first (`rollState`; every caller passes the season, `nbaSeasonOfDay`), failed and off; and
+  `appearanceHistory`, the flags `nbaAppearances` and the harness keep, 20 without it, **23 since `nba-daily-v1.5`**). `pnpm backtest:nba` reproduces
   the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
   `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
   shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
@@ -163,8 +166,9 @@ When a change alters what a section below says, update the section in the same c
   pre-draft order), `draft.byRank` re-derived on that curve, `pnpm backtest:nba:real-drafts --write-fit`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
-  checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
-  A2, flagged)**; fit `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on
+  checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games, its features measured over
+  exactly its own games as the study fitted them, `seasonStartAtCheckpoints` / `startFeaturesAt` (audit BUG-120, Nov 30
+  2026); a player with no game yet keeps A2, flagged)**; fit `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on
   2003-2026 from `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`;
   `--write-fit`), `pnpm backtest:nba:dynasty:start` (study C, `docs/backtest/nba-dynasty-start.json`; `--write-fit`
   adds `aging.start`), `pnpm backtest:nba:y1 [--record]` (study Y1, Nov 19 2026, `packages/backtest/src/nba-y1.ts`:

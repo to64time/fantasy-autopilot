@@ -25,12 +25,12 @@ describe("fit versions (audit BUG-033, BUG-075)", () => {
   });
   it("refuses an older, equal or foreign label over the live fit; allows a higher one or no live fit", () => {
     const live = fixture("nba-v1.json").version as string;
-    expect(live).toBe("nba-daily-v1.4");
+    expect(live).toBe("nba-daily-v1.5");
     expect(versionRefusal("nba-daily-v1", live)).toMatch(/higher version/);
-    expect(versionRefusal("nba-daily-v1.3", live)).toMatch(/higher version/);
     expect(versionRefusal("nba-daily-v1.4", live)).toMatch(/higher version/);
-    expect(versionRefusal("nba-dynasty-v1.5", live)).toMatch(/same model/);
-    expect(versionRefusal("nba-daily-v1.5", live)).toBeUndefined();
+    expect(versionRefusal("nba-daily-v1.5", live)).toMatch(/higher version/);
+    expect(versionRefusal("nba-dynasty-v1.6", live)).toMatch(/same model/);
+    expect(versionRefusal("nba-daily-v1.6", live)).toBeUndefined();
     expect(versionRefusal("nba-daily-v1", undefined)).toBeUndefined();
     expect(versionRefusal("nfl-forecast-v1.2", fixture("nfl-v1.json").version)).toMatch(/higher version/);
   });

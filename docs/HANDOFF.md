@@ -1,43 +1,43 @@
-# Handoff — Mon Nov 30, 2026, 11:45 AM PST
+# Handoff — Mon Nov 30, 2026, 12:45 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4q). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **`main` at `3ddacee`** (PRs #146, #148, #149 merged; no open PRs). **The worker runs that code**, read from the
-  production data on Nov 30 (not from Trigger.dev): Slack posts carry the `offers` field (#149) and FODS My Team reads
-  in full (every unit, 5 seasons, the picks). HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC
-  executor is looping (last pass Nov 30, 10:38 AM PST), the cloud session was re-sealed Nov 29, 3:36 PM PST. Hawks
-  (Fantrax): lineups on `auto`, a confirmed save each morning Nov 27-30. Slack read hourly; nightly sweep Nov 29.
-- **The rookie options are made** (WOJ Bombs in #rostertransactions, Wed Nov 25, 2:11-2:13 PM PST): Topic's 2027-28
-  option declined, Essengue's exercised. Nothing left for the Nov 30 deadline.
+- **The worker runs `main` as of PR #149** (read from production data on Nov 30, not from Trigger.dev: Slack posts carry
+  `offers`, FODS My Team reads in full). HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor
+  loops, the cloud session was re-sealed Nov 29. Hawks (Fantrax): lineups on `auto`, a confirmed save each morning
+  Nov 27-30; NBA projection v1.4 until the deploy below. Slack read hourly; nightly sweep Nov 29.
+- **The rookie options are made** (Nov 25): Topic's 2027-28 option declined, Essengue's exercised.
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
-- **Migrations 0011 and 0012 are not applied** (the database has 11 of 13; no lifecycle trigger on `actions`). The
-  code does not depend on them. From Dec 1: Actions → Set up database.
-- **Merged, not deployed (PR #150):** `hawks-grade` now expires every Hawks lineup row of a finished day that is still
-  open (`expirePastLineups`). Nothing had closed one: the 3 PM row of Oct 23 sits `awaiting_approval` (hidden on the
-  site, its Approve ran out). It expires at the first 6 AM grade after the deploy. The HypeSeason w12 row (`proposed`
-  Nov 24) is not a bug: `grade-week` expires each week's leftovers on Tuesday, as it did for weeks 7-11.
-- Memphis's Fox offer (DM, Nov 24) is declined (Kyle, Nov 25); one of its versions was "after 12/1".
-- **Merged, not deployed (PR #151):** the crosswalk rebuilt from the Nov 30 downloads (Dontae McMillan,
-  Squirrel White and Le'Veon Moss now one record each, audit #61) and the NFL backtest re-run after the always-fill
-  optimizer (#58): every model within 0.2 points a week, all of it from data revisions; M3 still ships, vs B0 now
-  +0.45 [+0.02, +0.86] (`docs/MODEL.md` → Re-run Nov 30).
-- Open, deferred: BUG-119 / 120 / 122 (H0 backtest); audit needs-confirmation items left as reports (session log 4o).
+- **Merged, not deployed: PRs #150, #151, #152** (one worker deploy covers all three):
+  - #150: `hawks-grade` expires every Hawks lineup row of a finished day still open; the Oct 23 3 PM row
+    (`awaiting_approval`, hidden on the site) goes at the first 6 AM grade after the deploy.
+  - #151: the NFL crosswalk rebuilt (audit #61's three duplicates fold); the NFL backtest re-run, M3 still ships.
+  - #152: the audit's deferred model bugs. **BUG-120 fixed** (live dynasty values: start features measured at the
+    checkpoint, as study C fitted them). **Study F1** (pre-registered, `docs/NBA-MODEL.md` → F1): BUG-119's season roll
+    **failed** (band MSE +0.002 ± 0.010 vs v1.4) and stays off; BUG-122's 23 flags **passed under the bar** (z 1.34),
+    shipped as **`nba-daily-v1.5`** (Kyle: "Ship v1.5"). Only rest-of-season P(plays) moves, for ~1.5% of samples.
+- **Migrations 0011 and 0012 are not applied** (11 of 13 in the database); the code does not depend on them.
+- The HypeSeason w12 leftover row expires Tue Dec 1 at the weekly grade, as every week's does.
+- Memphis's Fox offer (DM, Nov 24) is declined; one of its versions was "after 12/1".
+- Open: audit needs-confirmation items left as reports (session log 4o). BUG-119's production case (a player with no
+  box row yet is shrunk toward the league's rate) is unscored by the harness; no study planned.
 
 ## Waiting on Kyle
-- **Ask the commissioner:** Dec 31 or Jan 15 for the trade deadline; whether dead money and a declined option's cap
-  hold (Topic's, now real) count in next season's totals.
+- **Deploy `main` from his PC** (PowerShell): `cd $HOME\fantasy-autopilot; git pull; pnpm install; cd apps\worker; pnpm
+  run deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2).
 - Dec 1 or later: Actions → **Set up database** (applies 0011 and 0012).
-- **Deploy `main` from his PC** (PR #150): `cd $HOME\fantasy-autopilot; git pull; pnpm install; cd apps\worker; pnpm run
-  deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2).
+- **Ask the commissioner:** Dec 31 or Jan 15 for the trade deadline; whether dead money and a declined option's cap
+  hold (Topic's) count in next season's totals.
 
 ## Next
-1. Deploy `main` from Kyle's PC (PRs #150, #151), then check that the Oct 23 row expired at the next 6 AM grade; check
-   the first trade-offer push when another owner sends one, and the contracts board built from the full FODS read.
+1. After the deploy: the Hawks plan shows `projection nba-daily-v1.5`; the Oct 23 row expired at the 6 AM grade; the
+   first trade-offer push when another owner sends one; the contracts board from the full FODS read.
 2. Dec 1: the first CI run on a code PR; Actions → Set up database.
-3. Open, deferred: BUG-119 / 120 / 122 (the H0 backtest).
+3. After Apr 20 2027: the holdout runs, once each (`pnpm backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
-  en.wikipedia.org, ESPN's two API hosts; Node's fetch needs `NODE_USE_ENV_PROXY=1`).
+  en.wikipedia.org, ESPN's two API hosts and GitHub release downloads for nflverse / sportsdataverse; Node's fetch
+  needs `NODE_USE_ENV_PROXY=1`).

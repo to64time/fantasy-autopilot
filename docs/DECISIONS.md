@@ -380,3 +380,14 @@ Kept verbatim so nothing of the old wording is lost.
   group DMs with him, and public posts that ask for one of his players). An offer he has already answered is not
   pushed and shows his reply. Lives in `@fa/planner` `nba/trade-offers.ts`, the worker's `hawks-slack`, the Trades page.
 - The PR for it: **"open the pr and merge it when tests pass"**.
+
+**Nov 30**
+- The Hawks' stale-row fix and the crosswalk rebuild with the backtest re-run (multiple choice, twice): **"Open PR and
+  merge"** (PRs #150 and #151, merged on the local checks; CI cannot start until Dec 1).
+- The deferred model bugs: **"fix BUG-119, 120 and 122"** (they had waited on the H0 backtest since Nov 19). BUG-120 is
+  fixed in production (the start features measured at the checkpoint, as the study fitted them); BUG-119 and BUG-122
+  are fit options scored by the pre-registered study F1 (`docs/NBA-MODEL.md` → F1), shipped only with his OK as
+  `nba-daily-v1.5`.
+- F1's results (about 12:20 PM PST, multiple choice): the season roll (BUG-119) failed its gate and stays off; for the
+  23 flags (BUG-122), which beat v1.4 under the bar, **"Ship v1.5"** (`fixtures/models/nba-v1.json` =
+  `nba-daily-v1.5`); the branch, **"Open PR and merge"**.

@@ -3,6 +3,87 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## F1 — the audit's two model fixes, pre-registered (Nov 30, 2026, before the run)
+Written and committed before `pnpm backtest:nba:f1` runs; nothing below changes after the run. Kyle, Nov 30 2026: "fix
+BUG-119, 120 and 122" (deferred on Nov 19 for the H0 backtest). BUG-120 is not here: production now measures the start
+features at the checkpoint, which is what the dynasty start study fitted and scored (`seasonStartAtCheckpoints`), so it
+ships without a new study.
+
+- **Where they came from (forking paths, said up front):** the November audit read the code, not the test season.
+  BUG-119 was reproduced on 2027 live data (Butler 27.82 projected vs 28.95 with the season rolled); BUG-122 is
+  arithmetic. Neither has been scored on 2024-2026.
+- **F1a, BUG-119, the season roll (`seasonRoll` in the fit's params):** before projecting, a player's state is rolled to
+  the season being projected, as his first row of that season would roll it (last season becomes the prior, the 0.25
+  carry applies). In the harness this moves every sample whose state has not folded a row of the sample's season yet:
+  in practice each player's first sample of each season. v1.4 in the harness shrinks those toward the season before
+  last; production's v1.4 toward the league's rate (it loads two seasons), for every player with no box row yet this
+  season (injured inactive players are not in ESPN's box). The harness can only score the first kind.
+- **F1b, BUG-122, 23 appearance flags (`appearanceHistory` 23):** round 6's offset by games since a 5+ game absence
+  (+0.008 at 11-15) needs 3 flags before the gap + 5 + up to 15 since = 23; with 20 it can fire only 11-12 games since.
+  23 is the least that lets every bucket fire as documented. Tonight's rules read their own windows (A1 the last 3,
+  round 3 B the last 3 and 20, the returned rule and the ramp a trailing run after a 5+ gap) and are unchanged; only
+  `rosRotation` reads the flags before the gap, so the rest-of-season P(plays) is the only number that moves. Every
+  fitted value stays v1.4's (no refit).
+- **Data (H0's harness):** 2023 as burn-in (folded, never scored), train 2024-2025 (reported), test 2026 (gated); 2027 is
+  the holdout, scored once after its regular season.
+- **F1a metrics:** the decision band (played, V0's mean of the last 15 at 15+, every variant projecting): bias, RMSE and
+  the paired squared-error difference against v1.4, two-way clustered by day and player, on all band rows and on the rows
+  where the two differ; league-like lineup points (4 leagues × 30 rosters of 15).
+- **F1b metrics:** round 5's samples (`rosReturnSamples` over days built with 23 flags: realized played share over the
+  team's next 20 games, 10 or more on record), v1.4's rule on the last 20 flags (L20, today's number) against the same
+  rule on 23 (F23): MSE on all samples, the paired gain (L20's squared error − F23's) over all samples clustered by
+  player, the samples where the two differ, and realized vs predicted by bucket of games since.
+- **Gates on the test season (each fix on its own; 2 comparisons on 2026, 38 with D1 and D4's, so the ledger's bar is
+  z 3.0):**
+  - **F1a:** (a) band MSE below v1.4's (the paired difference's mean < 0 over all band rows), and (b) league-like lineup
+    points not below v1.4's by more than one two-way SE.
+  - **F1b:** the paired gain over all samples > 0 (F23's MSE below L20's).
+  - Both are corrections of known code faults, not hypotheses picked from data, so each is gated on beating v1.4 (CLAUDE.md
+    → Models) and not on the ledger's bar; its z against the bar is reported, and a pass under the bar is reported as
+    "beats v1.4, not shown to matter", never as a finding.
+- **Then:** a fix that passes goes to Kyle with the numbers and, with his OK, ships as `nba-daily-v1.5` (v1.4's params
+  plus `seasonRoll: true` and/or `appearanceHistory: 23`; the production code reads both already). A fix that fails stays
+  off (v1.4 unchanged) and is reported with its numbers. The 2027 holdout reports both beside v1.4 at season's end.
+- **Recorded:** the run adds its 2 comparisons to `docs/backtest/ledger.json` before it scores; the report is
+  `docs/backtest/nba-f1.json`.
+
+### Results and decision of F1 (Nov 30, 2026, about 12:15 PM PST; `pnpm backtest:nba:f1`, `docs/backtest/nba-f1.json`)
+**F1a fails (v1.4 keeps no season roll); F1b passes, under the bar, and goes to Kyle.** The ledger had 38 comparisons on
+2026 with these two, so the bar was z 3.01.
+
+**F1a, the season roll** (decision band; MSE vs v1.4 positive = worse):
+
+| | Train 2024-2025 | Test 2026 |
+| --- | --- | --- |
+| All band rows | n 25,559; v1.4 bias +0.309, F1a +0.310; MSE +0.0089 ± 0.0063 | n 13,130; bias +0.231 both; MSE **+0.0019 ± 0.0096** (z −0.19) |
+| Rows the roll changes | n 389; bias +2.71 → +2.77; MSE +0.59 ± 0.40 | n 212; bias +1.60 → +1.62; MSE +0.11 ± 0.66 |
+| Team games 1-5 (described) | n 1,744; MSE +0.155 ± 0.095 | n 901; MSE −0.066 ± 0.126 |
+
+League-like lineups vs v1.4 (test): +0.003 ± 0.002 per roster-night (75.70 both; oracle 81.47). Gate (a) fails (the band
+MSE is not below v1.4's), gate (b) passes. The rows the harness can score are each player's first game of a season, and
+there v1.4 already runs high (+1.6 to +2.7); shrinking toward last season with the 0.25 carry raises it a little, not
+lowers it. What the harness cannot score is the production case the audit found (a player with no box row yet, whom
+production's v1.4 shrinks toward the league's rate); it stays as it is, the code off (`seasonRoll` unset).
+
+**F1b, 23 flags** (round 5's samples; L20 = v1.4's rule on the last 20 flags, today's number; F23 the same rule on 23):
+
+| | Train 2024-2025 | Test 2026 |
+| --- | --- | --- |
+| Samples; where the two differ | 70,485; 1,069 (239 players) | 34,468; 504 (140 players) |
+| MSE all, L20 → F23 | 0.065203 → 0.065146 | 0.067208 → 0.067165 |
+| Paired gain (clustered by player) | 5.70e-5 ± 1.94e-5 (z 2.94) | **4.31e-5 ± 3.21e-5 (z 1.34)** |
+| Rotation MSE (as 23 flags define it) | n 2,653: 0.07097 → 0.06980 | n 1,383: 0.06968 → 0.06830 |
+
+Realized vs L20 vs F23 by games since the absence (test, rotation): 1 → 0.688, 0.659, 0.682 (n 140); 2 → 0.695, 0.674,
+0.685 (134); 3-5 → 0.687, 0.688, 0.694 (382); 6-10 → 0.696, 0.678, 0.689 (500); 11-15 → 0.728, 0.678, 0.684 (227). The
+gate passes (gain > 0), on train and test alike, but under the bar: **beats v1.4, not shown to matter.** It touches the
+rest-of-season P(plays) of 1.5% of samples, by about +0.01 on average for a rotation player back from an absence, who
+still runs low. With Kyle's OK it ships as `nba-daily-v1.5` (v1.4 + `appearanceHistory: 23`).
+
+**Shipped** (Kyle, Nov 30 2026, multiple choice: "Ship v1.5"): `fixtures/models/nba-v1.json` = `nba-daily-v1.5`. The F1
+tool rebuilds v1.4 from it (the two options removed), so its holdout run scores the same comparison; a dry run on the
+shipped fixture reproduced every number of `nba-f1.json`.
+
 ## D4 — a team change, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below changes after the run.
 
@@ -254,16 +335,18 @@ band RMSE on one common set of rows (BUG-035). Every round was re-run from the f
 The re-fitted numbers are not swapped in: that would be a new version, and a model change ships only after beating
 the live one on its own pre-registered comparison (CLAUDE.md → Models). Kyle's call whether that is worth a round.
 
-## Where it stands (Oct 29, 2026) — read this first
-Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.4`**. Tonight's expectation = EW minutes (half-life 3; × 0.95 on
+## Where it stands (Nov 30, 2026) — read this first
+Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.5`** (v1.4's rules with 23 appearance flags, study F1, Kyle's OK
+Nov 30). Tonight's expectation = EW minutes (half-life 3; × 0.95 on
 the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
 season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regular-season rows only. P(plays) tonight:
 the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices) when ESPN lists him, else the 3-game appearance rate lifted to
 0.55 / 0.72 one / two games into a return. Rest of season: half 3-game + half 20-game share; for a rotation player
 (3+ games before the gap, played at 0.8 or more) back from a 5+ game absence, plus 0.218 / 0.115 / 0.042 / 0.044 /
-0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. With 20 appearance flags kept (3 before
-the gap + a 5-game gap), the last bucket can only fire 11-12 games since, rarely (85 samples in round 6's study;
-audit BUG-122); carrying 23+ flags would change A1 and needs the H0 backtest. Matchup odds: the lineup's P(plays) and
+0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. 23 appearance flags are kept since v1.5
+(3 before the gap + a 5-game gap + 15 since), so every bucket fires as written (audit BUG-122; F1: tonight's rules read
+the same windows, the rest-of-season P(plays) beats v1.4's, under the bar). A player with no box row yet this season
+is still shrunk toward the league's rate (BUG-119's season roll failed F1 and stays off). Matchup odds: the lineup's P(plays) and
 projection (return rule, context, ramp; audit BUG-129), each player's own spread, independent draws.
 
 | Round | Question | Result | Shipped |

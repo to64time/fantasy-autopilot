@@ -82,7 +82,9 @@ export interface NbaDay {
  *   used to be skipped, because the pool needed a prior row for the team. The sample carries what production would have
  *   (no appearance flags for the team yet; a mover keeps his state from his old team).
  */
-export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset): NbaDay[] {
+export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset, opts: { flags?: number } = {}): NbaDay[] {
+  // The appearance flags kept per player (APPEARANCE_HISTORY, or a fit's `appearanceHistory`: audit BUG-122, study F1).
+  const keep = opts.flags ?? APPEARANCE_HISTORY;
   const byDay = new Map<string, NbaPlayerGame[]>();
   for (const g of games) {
     if (g.seasonType !== 2 || !g.team) continue;
@@ -144,7 +146,7 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
             opponent: first.opponent,
             position: row?.position || p.position,
             context: { ...ctx },
-            appearances: p.flags.slice(-APPEARANCE_HISTORY),
+            appearances: p.flags.slice(-keep),
             teamGame,
             played,
             points: played ? pointsOf(ruleset, "G", row!) : 0,
@@ -152,7 +154,7 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
           });
         }
         p.flags.push(played);
-        if (p.flags.length > APPEARANCE_HISTORY) p.flags.splice(0, p.flags.length - APPEARANCE_HISTORY);
+        if (p.flags.length > keep) p.flags.splice(0, p.flags.length - keep);
       }
       // A first game for this team (a rookie's debut, a mover's first game for his new team): a sample too (BUG-145).
       for (const row of teamRows) {
@@ -478,7 +480,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
         const refIndex = variants.findIndex((v) => v.useVacated);
         for (const s of day.samples) {
           const st = states.get(s.athleteId);
-          const min = st ? projectedMinutes(st[refIndex]!, refParams) : undefined;
+          const min = st ? projectedMinutes(st[refIndex]!, refParams, s.season) : undefined;
           if (min === undefined || min < ROTATION) continue;
           const t = teamVacated.get(s.team) ?? { vacated: 0, present: 0 };
           const missedLast = s.appearances.length > 0 && s.appearances[s.appearances.length - 1] === false;
@@ -508,7 +510,8 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
             e = v0Mean;
           } else if (st) {
             const base: NbaContext = v.useContext ? ctx : { returnRun: ctx.returnRun };
-            const p = projectFromState(st[i]!, v.params!, v.method!, v.useVacated ? { ...base, ...vacatedCtx } : base);
+            // The sample's season: a fit with `seasonRoll` projects a player with no row yet this season from last season (BUG-119).
+            const p = projectFromState(st[i]!, v.params!, v.method!, v.useVacated ? { ...base, ...vacatedCtx } : base, s.season);
             e = p?.expected;
             if (opts.contextFacts === i && e !== undefined && s.played) {
               facts.push({ season: s.season, predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed, minutesPredicted: p?.minutes, minutesActual: s.minutes, returnRun: ctx.returnRun });

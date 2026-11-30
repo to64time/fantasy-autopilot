@@ -12,7 +12,7 @@
  * Also returned: the value over the next `horizonDays` (the current and next matchup).
  */
 import type { NbaGame, NbaInjuryRow, NbaPlayerGame, NbaTeam } from "@fa/ingest";
-import { type NbaFit, projectNba, rosPlayRate } from "@fa/models";
+import { type NbaFit, nbaSeasonOfDay, projectNba, rosPlayRate } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { availabilityFactor } from "./expected";
 
@@ -87,7 +87,7 @@ export function nbaRestOfSeason(input: RosInput): RosPlayerValue[] {
   const out: RosPlayerValue[] = [];
   for (const p of input.players) {
     const dates = p.team ? games.get(p.team) ?? [] : [];
-    const projection = projectNba({ ruleset: input.ruleset, position: p.position, history: p.history, fit: input.fit });
+    const projection = projectNba({ ruleset: input.ruleset, position: p.position, history: p.history, fit: input.fit, season: nbaSeasonOfDay(input.date) });
     let perGame = projection?.expected ?? 0;
     let note = projection ? `${perGame.toFixed(1)}/g` : "no games on record";
     if (!projection && p.priorMinutes !== undefined) {

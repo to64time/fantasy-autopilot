@@ -57,7 +57,8 @@ describe("NBA dynasty values", () => {
   it("the current season's start moves the later seasons from the smallest shipped checkpoint on, for a player with a game (study C)", () => {
     expect(fit.aging.start?.rule).toBe("C2");
     const smallest = Math.min(...fit.aging.start!.checkpoints.map((c) => c.n));
-    const start = (n: number, g: number, rate: number) => ({ teamGames: new Map([["ATL", n], ["BOS", n]]), players: new Map([["vet", { g, points: (rate * g) / 82 }]]) });
+    // The same line at every checkpoint (BUG-120's own test below gives each checkpoint its own).
+    const start = (n: number, g: number, rate: number) => ({ teamGames: new Map([["ATL", n], ["BOS", n]]), byCheckpoint: new Map(fit.aging.start!.checkpoints.map((c) => [c.n, new Map([["vet", { g, points: (rate * g) / 82 }]])] as const)) });
     const vet = { id: "1", name: "Vet", athleteId: "vet", dateOfBirth: "1993-01-15", team: "ATL" };
     const [plain] = nbaDynastyValues(ctx, [vet]);
     const [hot] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 2800) }, [vet]);
@@ -76,6 +77,22 @@ describe("NBA dynasty values", () => {
     // A player whose team is unknown takes the median team's games.
     const [noTeam] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 2800) }, [{ ...vet, team: undefined }]);
     expect(noTeam!.start?.n).toBe(smallest);
+  });
+
+  it("a checkpoint's coefficients get that checkpoint's own line, not every game so far (audit BUG-120)", () => {
+    const cps = fit.aging.start!.checkpoints.map((c) => c.n).sort((a, b) => a - b);
+    const [lo, hi] = [cps[1]!, cps[2]!]; // 10 and 20 in the shipped fit
+    const mid = lo + 3; // 13 team games: the 10-game checkpoint applies
+    const vet = { id: "1", name: "Vet", athleteId: "vet", dateOfBirth: "1993-01-15", team: "ATL" };
+    const line = (g: number, rate: number) => new Map([["vet", { g, points: (rate * g) / 82 }]]);
+    // Hot over his team's first 10 games, cold after: the 13-game line is not what the 10-game fit was fitted on.
+    const byCheckpoint = new Map(cps.map((n) => [n, n <= lo ? line(n, 2800) : line(n, 1200)] as const));
+    const at = (teamGames: number) => nbaDynastyValues({ ...ctx, start: { teamGames: new Map([["ATL", teamGames]]), byCheckpoint } }, [vet])[0]!;
+    expect(at(mid).start).toMatchObject({ n: lo, g: lo, checkpoint: lo });
+    expect(at(mid).later).toEqual(at(lo).later);
+    // From the next checkpoint on, its own line.
+    expect(at(hi).start).toMatchObject({ n: hi, g: hi, checkpoint: hi });
+    expect(at(hi).later).not.toEqual(at(lo).later);
   });
 
   it("the namesake guard: a past season's name match onto a held player is refused, and the value says why", () => {
