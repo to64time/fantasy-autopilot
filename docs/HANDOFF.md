@@ -1,39 +1,50 @@
-# Handoff — Mon Nov 30, 2026, 3:45 PM PST
+# Handoff — Mon Nov 30, 2026, 3:15 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4q). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **The worker runs `main` as of PR #149** (read from production data on Nov 30: the 9 AM Hawks plan still says
-  `nba-daily-v1.4`). HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops, the cloud session
-  was re-sealed Nov 29. Hawks (Fantrax): lineups on `auto`, a confirmed save each morning Nov 27-30. Slack read hourly.
+- **The worker runs `20261123.1` (`8a25430`, deployed Nov 22, 6:34 PM PST), rolled back to at 3:05 PM PST Nov 30.**
+  Trigger.dev lists no deploy between Nov 22 and Nov 30, so PRs #145-#153 are all merged and not live (Session 4q's
+  "runs `main` as of #149" was read from data and was wrong). The 3 PM Hawks plan, replayed on `20261123.1`, completed:
+  `nba-daily-v1.4`, no moves.
+- HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops, the cloud session was re-sealed
+  Nov 29. Hawks (Fantrax): lineups on `auto`, a confirmed save each morning Nov 27-30. Slack read hourly.
 - **The rookie options are made** (Nov 25): Topic's 2027-28 option declined, Essengue's exercised.
-- No open exceptions, no pauses, 1 push subscription.
+- **Vercel has `SLACK_CHANNEL`** (Production, the member id on Trigger.dev), added Nov 30; it takes effect at the next
+  production deploy of the site (any merge to `main`; a manual Redeploy asks Kyle for an emailed code).
+- No open exceptions, no pauses, 1 push subscription. The PC's checkout is `main` at `db5fab8` (PR #153).
 
 ## Broken or waiting
-- **Merged, not deployed: PRs #150-#153.** One worker deploy covers them all: #150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk rebuilt, the backtest
-  re-run; #152 BUG-120 fixed, study F1 (`nba-daily-v1.5`, 23 appearance flags; the season roll failed and is off).
-- **#153, the Nov 24 audit's leftovers** (`docs/ARCHITECTURE.md` → "leftovers"):
-  the dispatcher's backoff, `grade-week`'s week choice, Slack's tapper check, FODS's inline sign-in and IR / two-way
-  rows, two-ways toward the 15 (flagged) and Stepien after the draft (unknown), `firstLegal`, NBA name folding and two
-  draft names, the watchdog in the quiet hours, the raced Approve. Checks: typecheck clean, 186 files, 1,823 passed.
-- **Migrations 0011 and 0012 are not applied** (11 of 13); the code does not depend on them.
+- **A deploy from Kyle's Windows PC leaves the bundled files out.** `20261130.1` (`db5fab8`, 2:52 PM PST) built and
+  went live, then `hawks-execute` (2:55 PM) and `hawks-daily` (3:00 PM) failed: `ENOENT
+  /app/leagues/hawks/ruleset.v1.json`. `additionalFiles` in `apps/worker/trigger.config.ts` ("../../leagues/**")
+  copied nothing from Windows; every earlier version came from Actions → Deploy jobs (Linux). Kyle: "Roll back +
+  replay 3 PM". **Do not deploy from the PC again until this is fixed or checked** (the build log lists each copy).
+- **The repo's Trigger.dev CLI (4.7.3) can no longer log in**; `npx trigger.dev@latest login` (4.8.10) did, and the
+  4.7.3 deploy then ran. Bumping `trigger.dev` / `@trigger.dev/*` is its own change with tests.
+- **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
+  BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
+- **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
+  `actions_no_delete` only); the code does not depend on them.
+- The Oct 23 Hawks row (`7485b7a6`) is still `awaiting_approval` until #150 is live and a 6 AM `hawks-grade` runs.
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page) and the seven skipped real-page
   tests in `packages/connectors/yahoo/test/real-page.test.ts`.
 
 ## Waiting on Kyle
-- **Deploy `main` from his PC** (PowerShell): `cd $HOME\fantasy-autopilot; git pull; pnpm install; cd apps\worker; pnpm
-  run deploy`. Dec 1 or later: Actions → **Set up database** (0011, 0012).
-- **Vercel: `SLACK_CHANNEL`** (the same member id as on Trigger.dev) turns on the Slack tapper check (SETUP §5); a chat
-  with his computer attached does it.
-- **Ask the commissioner:** Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in next season's
-  totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
+- **Dec 1 or later** (Actions minutes are back): Actions → **Deploy jobs** on `main`, then Actions → **Set up
+  database** (0011, 0012). A chat with his computer attached does both and checks them.
+- **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
+  draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
+  next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
 
 ## Next
-1. After the deploy: the Hawks plan shows `projection nba-daily-v1.5`; the Oct 23 row expired at the 6 AM grade; the
-   first trade-offer push when another owner sends one; the contracts board from the full FODS read.
-2. Dec 1: the first CI run on a code PR; Actions → Set up database.
-3. After Apr 20 2027: the holdout runs, once each (`pnpm backtest:nba:d1|d4|f1 --final-holdout`).
+1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection
+   nba-daily-v1.5`; the Oct 23 row `expired` after the next 6 AM PT `hawks-grade`; no new open exceptions; drizzle has
+   13 migrations and the lifecycle triggers are on `actions`.
+2. Why `additionalFiles` copies nothing on Windows (the "../.." globs), and the CLI bump to 4.8.x.
+3. Dec 1: the first CI run on a code PR. After Apr 20 2027: the holdout runs, once each (`pnpm
+   backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
   en.wikipedia.org, ESPN's two API hosts and GitHub release downloads for nflverse / sportsdataverse; Node's fetch
   needs `NODE_USE_ENV_PROXY=1`).

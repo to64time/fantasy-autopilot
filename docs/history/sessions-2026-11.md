@@ -6,6 +6,28 @@ entries as they were written.
 
 ---
 
+## Session 4r, Mon Nov 30 (about 2:15-3:15 PM PST) — the deploy from Kyle's PC, rolled back (cloud chat with his PC attached)
+- Kyle: finish the Nov 30 to-do (deploy, Vercel `SLACK_CHANNEL`, migrations if Dec 1, the Supabase checks, the Slack
+  draft, the handoff).
+- **Pull:** GitHub Desktop pulled `main` on the PC (153 commits, now `db5fab8`). The Cowork shell cannot reach GitHub
+  or api.trigger.dev, and computer use cannot type in a terminal, so Kyle pasted the deploy line himself.
+- **Trigger.dev before the deploy:** Current was `20261123.1` (`8a25430`, Nov 22); no deploy after it. Session 4q's
+  finding that the worker ran `main` as of #149 was wrong.
+- **Deploy:** the repo's CLI 4.7.3 refused to log in ("This version of the Trigger.dev CLI can no longer log in");
+  `npx trigger.dev@latest login; pnpm run deploy` worked: **`20261130.1`** (`db5fab8`), live 2:52 PM PST, 18 tasks.
+- **It was broken:** `hawks-execute` (2:55 PM) and the 3:00 PM `hawks-daily` failed on it with `ENOENT: no such file
+  or directory, open '/app/leagues/hawks/ruleset.v1.json'`: the Windows build copied none of `additionalFiles`.
+  Kyle (multiple choice): **"Roll back + replay 3 PM"**. Rolled back to `20261123.1` on Trigger.dev (3:05 PM), replayed
+  the 3 PM run on it: completed 3:06 PM, `hawks-plan` snapshot `projection nba-daily-v1.4`, 0 moves (lineup already
+  best, 70.0). No exception rows, no notifications from the two failures.
+- **Vercel:** `SLACK_CHANNEL` added (Production, Config type, the member id read from Trigger.dev's one variable, no
+  other value revealed). Redeploy asked for a 6-digit code emailed to Kyle; not sent. The next merge to `main` deploys
+  the site with it.
+- **Migrations:** skipped (still Nov 30). Supabase: 11 migrations; triggers on `actions`: `actions_immutable_core`,
+  `actions_no_delete`; action `7485b7a6` `awaiting_approval`; 0 open exceptions (the last one created Nov 21).
+- **Slack:** the DM to Memphis (`U02F23TJ5BM`) drafted in chat with the three questions; not posted. Kyle: "merge it and dont dm memphis".
+- HANDOFF rewritten. No code changed.
+
 ## Session 4q, Mon Nov 30 (about 10:30-10:45 AM PST) — catch-up, read-only (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "lets get caught up to date". Read-only Supabase queries and the repo; no deploy, no request to any site.
 - **Found:** `main` unchanged since PR #149 (`3ddacee`), no open PRs. The worker runs the merged code (Slack posts
