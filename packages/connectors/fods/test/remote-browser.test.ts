@@ -228,7 +228,7 @@ const playwrightTimeout = (action: string, selector: string, value?: string) =>
   new Error(`page.${action}: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('${selector}')\n${value !== undefined ? `  -   ${action}("${value}")\n` : ""}`);
 
 /** A FODS stand-in with a session: signed out until the stored login is typed and sent; the session cookie then signs in later connections. */
-function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string; failFill?: string; failClick?: boolean; cookiesError?: string } = {}) {
+function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string; failFill?: string; failClick?: boolean; cookiesError?: string; inline?: boolean; slowSubmitMs?: number } = {}) {
   const log = { connects: 0, closes: 0, typed: [] as Array<{ selector: string; value: string; url: string }>, checked: [] as string[], submits: 0, added: [] as string[] };
   const connect = async (): Promise<FodsRemoteBrowser> => {
     log.connects++;
@@ -258,7 +258,8 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
                   current = url;
                   html = myTeam;
                 } else {
-                  current = opts.signInOrigin ? `${opts.signInOrigin}/login` : LOGIN_URL;
+                  // `inline`: FODS shows its form in place, on the page asked for (audit #5).
+                  current = opts.inline ? url : opts.signInOrigin ? `${opts.signInOrigin}/login` : LOGIN_URL;
                   html = loginPage(opts.loginExtra);
                 }
                 return 200;
@@ -275,6 +276,14 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
             const fields = new Map<string, string>();
             const submit = () => {
               log.submits++;
+              // A real browser: the page changes a moment after the click, not within it.
+              if (opts.slowSubmitMs) {
+                setTimeout(apply, opts.slowSubmitMs);
+                return;
+              }
+              apply();
+            };
+            const apply = () => {
               if (fields.get('input[name="username"]') === "kyle" && fields.get('input[name="password"]') === (opts.password ?? "hunter2")) {
                 if (opts.afterSubmit) {
                   html = opts.afterSubmit;
@@ -305,7 +314,8 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
                 submit();
               },
               press: async () => submit(),
-              waitForURL: (pred) => new Promise<void>((res, rej) => void (pending = { pred, res, rej })),
+              // As Playwright: a page already at a matching URL resolves at once.
+              waitForURL: (pred) => (pred(new URL(current)) ? Promise.resolve() : new Promise<void>((res, rej) => void (pending = { pred, res, rej }))),
             };
           },
         };
@@ -331,6 +341,20 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     expect(signInForm(loginPage('<div class="g-recaptcha" data-sitekey="x"></div>'))?.captcha).toBe(true);
     expect(asksForCode('<input name="otp" autocomplete="one-time-code">')).toBe(true);
     expect(asksForCode(myTeam)).toBe(false);
+  });
+
+  it("signs in on a form FODS shows in place (not on /login): waits for the form to go, not for the URL (audit #5)", async () => {
+    const { connect, log } = fakeFods({ inline: true, slowSubmitMs: 30 });
+    const b = new BrowserFodsBrowser({ connect, login, clock: () => 0, pollMs: 5 });
+    const page = await b.get(MY_TEAM_URL);
+    expect(page.html).toBe(myTeam);
+    expect(b.signIns).toBe(1);
+    expect(log.typed.map((t) => t.url)).toEqual([MY_TEAM_URL, MY_TEAM_URL]);
+    // A wrong password in place: the form stays, refused once the wait runs out.
+    const wrong = fakeFods({ inline: true, slowSubmitMs: 5, password: "other" });
+    const w = new BrowserFodsBrowser({ connect: wrong.connect, login, clock: () => 0, pollMs: 5, timeoutMs: 100 });
+    await expect(w.get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInRefusedError);
+    expect(wrong.log.submits).toBe(1);
   });
 
   it("signs in on FODS's own form when the page bounces to it, once, and keeps the session for the next connections", async () => {
