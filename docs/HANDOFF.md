@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 3:15 PM PST
+# Handoff — Mon Nov 30, 2026, 4:10 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -16,11 +16,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription. The PC's checkout is `main` at `db5fab8` (PR #153).
 
 ## Broken or waiting
-- **A deploy from Kyle's Windows PC leaves the bundled files out.** `20261130.1` (`db5fab8`, 2:52 PM PST) built and
-  went live, then `hawks-execute` (2:55 PM) and `hawks-daily` (3:00 PM) failed: `ENOENT
-  /app/leagues/hawks/ruleset.v1.json`. `additionalFiles` in `apps/worker/trigger.config.ts` ("../../leagues/**")
-  copied nothing from Windows; every earlier version came from Actions → Deploy jobs (Linux). Kyle: "Roll back +
-  replay 3 PM". **Do not deploy from the PC again until this is fixed or checked** (the build log lists each copy).
+- **A deploy from Kyle's Windows PC left the bundled files out** (`20261130.1`, 2:52 PM PST, rolled back 3:05 PM:
+  `ENOENT /app/leagues/hawks/ruleset.v1.json`). Cause: Trigger.dev's `additionalFiles` (4.7.3, still in 4.8.10) strips
+  `../..` by splitting on "/", so on Windows every file landed two directories above the bundle. **Fixed in PR #155**
+  (merged, Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
+  Windows-safe, failing the build when a group copies nothing. Not yet proven on a real build (the cloud cannot log in to
+  Trigger.dev): the next deploy's log must say "[repo-files] copied N files". Until then, deploy from Actions.
 - **The repo's Trigger.dev CLI (4.7.3) can no longer log in**; `npx trigger.dev@latest login` (4.8.10) did, and the
   4.7.3 deploy then ran. Bumping `trigger.dev` / `@trigger.dev/*` is its own change with tests.
 - **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
@@ -42,7 +43,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection
    nba-daily-v1.5`; the Oct 23 row `expired` after the next 6 AM PT `hawks-grade`; no new open exceptions; drizzle has
    13 migrations and the lifecycle triggers are on `actions`.
-2. Why `additionalFiles` copies nothing on Windows (the "../.." globs), and the CLI bump to 4.8.x.
+2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven); the CLI bump to 4.8.x.
 3. Dec 1: the first CI run on a code PR. After Apr 20 2027: the holdout runs, once each (`pnpm
    backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
