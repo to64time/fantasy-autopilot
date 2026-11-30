@@ -61,10 +61,14 @@ export const gradeWeek = schedules.task({
         // A scorecard an earlier attempt graded but could not push (the retry skips the grading as done): sent now.
         if (league.mode === "recommend") for (const p of await pendingPushes(db, league.id, { prefix: "scorecard|", since: new Date(Date.now() - 8 * 86_400_000) })) await deliver(league.id, p.key, p.message);
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
-        const graded = await gradeLeagueWeek(db, { league, ruleset, season, allGames, facts }, { deliver, log: logger });
-        if (!graded) continue;
-        scorecard.set(league.id, { periodKey: graded.periodKey, text: graded.text });
-        out.push({ league: league.id, periodKey: graded.periodKey, benchPointsLeft: graded.benchPointsLeft, recommendations: graded.recommendations });
+        // Every week ready and not graded yet, oldest first (audit #7: a week its Tuesday could not grade is graded the
+        // next Tuesday, not skipped for the newer one). At most a few: the look-back is three weeks.
+        for (let i = 0; i < 4; i++) {
+          const graded = await gradeLeagueWeek(db, { league, ruleset, season, allGames, facts }, { deliver, log: logger });
+          if (!graded) break;
+          scorecard.set(league.id, { periodKey: graded.periodKey, text: graded.text });
+          out.push({ league: league.id, periodKey: graded.periodKey, benchPointsLeft: graded.benchPointsLeft, recommendations: graded.recommendations });
+        }
       }
       // Trade ideas for the coming week, from the same inputs the planner uses.
       const now = new Date();
@@ -113,8 +117,23 @@ export const gradeWeek = schedules.task({
   },
 });
 
+/** How far back an ungraded week is still graded: its last game within three weeks. */
+export const GRADE_LOOKBACK_MS = 21 * 86_400_000;
+
 /**
- * Grade one league's newest fully played week: the grade, the recommendations' counterfactual grade, the week's open
+ * A week is ready to grade when every regular-season game of it has a final score and the stats file has player rows
+ * for every team that played (audit #7: the Tuesday 6 AM download can lag Monday night's game; graded then, Monday's
+ * players would score 0). A week not ready waits for the next run.
+ */
+export function weekReadyToGrade(allGames: readonly Game[], facts: readonly PlayerWeekFact[], season: number, week: number): boolean {
+  const games = allGames.filter((g) => g.season === season && g.week === week && g.gameType === "REG");
+  if (!games.length || games.some((g) => g.homeScore === undefined)) return false;
+  const withRows = new Set(facts.filter((f) => f.season === season && f.week === week && f.position !== "DEF").map((f) => f.team as string));
+  return games.every((g) => withRows.has(g.home) && withRows.has(g.away));
+}
+
+/**
+ * Grade one league's oldest ungraded week that is ready (`weekReadyToGrade`), within the look-back: the grade, the recommendations' counterfactual grade, the week's open
  * moves expired, the week in review, the scorecard push (recommend mode). The `grade` snapshot is the week's "done"
  * marker and is written last (audit BUG-176: it was written first, so a run that died after it, on `expireOpen` or an
  * out-of-memory kill, left the week marked graded and the retry skipped it: the expiry, the review and the scorecard
@@ -125,17 +144,26 @@ export const gradeWeek = schedules.task({
  */
 export async function gradeLeagueWeek(
   db: Db,
-  input: { league: { id: string; myTeam: number; mode?: string }; ruleset: Ruleset; season: number; allGames: readonly Game[]; facts: PlayerWeekFact[] },
+  input: { league: { id: string; myTeam: number; mode?: string }; ruleset: Ruleset; season: number; allGames: readonly Game[]; facts: PlayerWeekFact[]; now?: Date },
   deps: { deliver: (leagueId: string, key: string, message: OutboxPush) => Promise<unknown>; log?: { info: (message: string, data: Record<string, unknown>) => void; error: (message: string, data: Record<string, unknown>) => void } },
 ): Promise<{ periodKey: string; benchPointsLeft: number; recommendations?: string; text: string } | undefined> {
   const { league, ruleset, season, allGames, facts } = input;
   const log = deps.log ?? { info: () => undefined, error: () => undefined };
-  // The most recent plan whose week has fully played (last game final).
-  const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
-  const plan = plans.map((p) => p.payload as Plan).find((p) => allGames.filter((g) => g.season === season && g.week === p.period.week && g.gameType === "REG").every((g) => g.homeScore !== undefined));
+  const now = input.now ?? new Date();
+  // Each week's latest plan, this season, not graded yet, ready, its last game within the look-back: the oldest first.
+  const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(60);
+  const gradedKeys = new Set((await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade")))).map((g) => g.periodKey));
+  const latestPerWeek = new Map<string, Plan>();
+  for (const row of plans) {
+    const p = row.payload as Plan;
+    if (!latestPerWeek.has(p.periodKey)) latestPerWeek.set(p.periodKey, p);
+  }
+  const lastKickoff = (week: number) => Math.max(...allGames.filter((g) => g.season === season && g.week === week && g.gameType === "REG").map((g) => g.kickoff.getTime()));
+  const plan = [...latestPerWeek.values()]
+    .filter((p) => p.period.season === season && p.period.week !== undefined && !gradedKeys.has(p.periodKey))
+    .filter((p) => now.getTime() - lastKickoff(p.period.week!) <= GRADE_LOOKBACK_MS && weekReadyToGrade(allGames, facts, season, p.period.week!))
+    .sort((a, b) => a.period.week! - b.period.week!)[0];
   if (!plan) return undefined;
-  const already = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), eq(snapshots.periodKey, plan.periodKey))).limit(1);
-  if (already[0]) return undefined;
   // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
   const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);
   const priorGrades = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), lt(snapshots.periodKey, plan.periodKey)))).map((g) => g.payload as Grade).filter((g) => g.periodKey.startsWith(`${season}-`));
