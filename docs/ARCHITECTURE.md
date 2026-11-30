@@ -337,7 +337,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   Kyle cancelled) with an information push that warns when the executor has not passed in 20 minutes; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally; `hawks-daily` at level `auto` submits the lineup itself (`autoSubmit`, actor `policy:auto`) and starts
-  `hawks-execute-now`; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
+  `hawks-execute-now`; `hawks-grade` (6 AM PT) first expires every Hawks lineup row of a day already over that is still
+  open (`expirePastLineups`, actor `policy`, the NFL's `expireOpen` for a day; Nov 30 2026), then grades past days once
+  their box scores are in; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
   shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
   site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:

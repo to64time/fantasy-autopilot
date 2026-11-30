@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 4q, Mon Nov 30 (about 10:30-10:45 AM PST) — catch-up, read-only (branch `claude/festive-hopper-y7f5x3`)
+- Kyle: "lets get caught up to date". Read-only Supabase queries and the repo; no deploy, no request to any site.
+- **Found:** `main` unchanged since PR #149 (`3ddacee`), no open PRs. The worker runs the merged code (Slack posts
+  carry `offers`; FODS My Team reads in full), so the deploy from Kyle's PC happened after Nov 26. Migrations 0011 /
+  0012 not applied (11 of 13). Both rookie options were made Nov 25 (Topic declined, Essengue exercised, posted by WOJ
+  Bombs). Hawks `auto` saves confirmed each morning Nov 27-30; HypeSeason's w12 lineup confirmed Nov 29 from the cloud
+  browser. Two stale ledger rows (Hawks 2026-10-23 `awaiting_approval`, HypeSeason w12 `proposed` from Nov 24).
+- HANDOFF rewritten.
+- Kyle: "yes go ahead" (the stale rows). **Hawks:** a lineup row was closed only by a later run of the same day (or,
+  submitted, by the executor), so the Oct 23 3 PM row stayed `awaiting_approval`. `hawks-grade` now runs
+  `expirePastLineups` first (every open `set_lineup` row of a day before today, Eastern, expired through `transition`,
+  actor `policy`; database only), test in `hawks-grade.test.ts`. **HypeSeason:** not a bug, `grade-week` expires the w12
+  row Tue Dec 1. Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #150,
+  merged on the local checks (CI starts Dec 1). Not deployed.
+
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +
   Poole, or Fox for Kuzma or Poole + Achiuwa "after 12/1"); the contracts were read from the archived FODS cap table
