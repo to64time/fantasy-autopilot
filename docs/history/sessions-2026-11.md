@@ -49,6 +49,17 @@ entries as they were written.
   the expected version); the Brainstorm page shows it as a line; provision `withheld-salary` now records the league's
   practice from six trades on FODS's books (still `ask-commissioner` for which figure the matching uses).
 - Kyle posted the waiver follow-up himself (the offseason pull-forward, an in-season date, an uneven stretch).
+- PR #157 merged after CI passed. A correction made to Kyle: "Offer grading from Slack", offered earlier as a build,
+  already exists (Nov 25: `detectTradeOffers`, the offer push and the Trades page grade).
+- Built on "League contracts page": `@fa/planner` `league-contracts.ts` (`leagueContracts`, its tests on made-up
+  teams), the worker's `buildLeagueContractsSnapshot` beside the board (nightly sweep only; tests: saved with the
+  board's rate and line, not saved under 20 good tables), the site's Contracts tab (`lib/league-contracts.ts`, filter
+  tests). Run on the real Nov 21 pages it gives tonight's hand review back: the Hawks 17th of 30, Peterson +$36.0M A,
+  Thomas −$46.6M F, Ejiofor +$31.2M A, Flagg +$58.6M; the Hawks' expiring count is 5, as Topic's declined option is
+  still a team option on the Nov 21 table (the next monthly read shows the hold).
+- Found running it: Brooklyn's cap table failed its own check, as the parser left a two-way's cap-hold year (Justin
+  Minaya) out of the Year Total although FODS's legend counts it. Fixed in `cap-page.ts` with a test first; all 30 of
+  the Nov 21 tables check out, so Brooklyn's contracts also join the going rate.
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`

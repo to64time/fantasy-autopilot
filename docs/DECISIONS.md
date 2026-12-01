@@ -153,6 +153,8 @@ session log (`docs/history/`) has the conversations.
 - Next build (multiple choice): **"Retention + picks in ideas"**; how keeping half should raise the ask: **"Facts
   only"** (no pricing rule: each sell idea shows the buyer's salary, payroll, band and league fees with half kept;
   `BrainstormIdea.keepHalf`). His trade-block players join the Brainstorm's sell list (`trades.sell.names`).
+- Its pull request: **"Open PR and merge"** (PR #157, merged once CI passed). Next build (multiple choice): **"League
+  contracts page"** (the Contracts tab).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

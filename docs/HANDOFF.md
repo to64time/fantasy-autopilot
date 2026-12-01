@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 8:05 PM PST
+# Handoff — Mon Nov 30, 2026, 8:55 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -29,11 +29,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the Cap tab's "If you waive him" table and unpaid-fees tag (`@fa/rules` `waiver.ts`; the table shows once a salary read
   stores the ruleset with `waivers-dead-money`, so after the worker deploy and one read), the calendar's rookie-option
   entry, `trigger.dev` / `@trigger.dev/*` 4.8.10 (not proven on a real build: the next Actions deploy is the proof).
-- **Built after it, on `claude/festive-wright-08btfl`** (Kyle: "Retention + picks in ideas", then "Facts only"): the
-  Brainstorm sells the four more players on his trade block (Thybulle, Jackson, Trent, Achiuwa: `front-office.json`
-  `trades.sell.names`); each sell idea says what keeping half does for the buyer (`keepHalf`: his salary to them, their
-  payroll and band, the league fees saved; never in the grade); `withheld-salary` now records the league's practice
-  (the kept share is the sender's dead money that season only).
+- **Merged Nov 30 evening, PR #157 (CI green):** the Brainstorm sells Kyle's whole trade block (Thybulle, Jackson,
+  Trent, Achiuwa added to `trades.sell.names`) and each sell idea says what keeping half does for the buyer
+  (`keepHalf`, facts only); `withheld-salary` records the league's practice. Needs the worker deploy.
+- **Built after it, on `claude/festive-wright-08btfl`** (Kyle: "League contracts page"): the Contracts tab, every
+  contract in the league graded nightly (`@fa/planner` `league-contracts.ts`, snapshot `hawks-league-contracts`);
+  and a parser fix: a two-way in his cap-hold year counts in a cap table's Year Total, so Brooklyn's table checks out
+  (30 of 30 on the Nov 21 read, was 29; Brooklyn's contracts now join the going rate's fit).
 - **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and

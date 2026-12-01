@@ -13,6 +13,7 @@
     "./nba-calendar": "./src/nba/calendar.ts",
     "./trade-notes": "./src/trade-notes.ts",
     "./nba-contracts": "./src/nba/contracts.ts",
+    "./nba-league-contracts": "./src/nba/league-contracts.ts",
     "./nba-offseason": "./src/nba/offseason.ts",
     "./nba-free-agents": "./src/nba/free-agents.ts",
     "./nba-league-talk": "./src/nba/league-talk.ts",

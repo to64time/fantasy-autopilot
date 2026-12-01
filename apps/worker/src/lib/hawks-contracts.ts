@@ -13,7 +13,7 @@ import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { type EspnAthleteNews, espnAthleteOverviewUrl, parseEspnAthleteNews, saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type LeagueContractsSnapshot, leagueContracts, nbaNameKey, type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -292,7 +292,56 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
     nbaNews: mergeContractNews(contractNewsFromReads(await archivedFantraxNews(db, new Date(deps.now.getTime() - NBA_NEWS_DAYS * 86_400_000))), espnContractNews(await latestPayload<EspnNewsSnapshot>(db, ESPN_NEWS_KIND))),
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: deps.now, payload: snap });
+  // Every team's contracts graded with the same rate and line (Kyle, Nov 30 2026: "League contracts page"): from the
+  // nightly sweep only (its values are new; the salary read's rebuild would store the same ~270 KB again), and only
+  // from cap tables that check out, so a month without a cap-table read keeps the last good page.
+  if (capTables && deps.league && league) {
+    const lc = buildLeagueContractsSnapshot({ now: deps.now, capTables, league, board: snap, ...(rostersRead?.payload.page ? { rosters: rostersRead.payload.page } : {}) });
+    if (lc) await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: LEAGUE_CONTRACTS_KIND, periodKey: snap.date, fetchedAt: deps.now, payload: lc });
+  }
   return snap;
+}
+
+export const LEAGUE_CONTRACTS_KIND = "hawks-league-contracts";
+export type { LeagueContractsSnapshot };
+
+
+/**
+ * Every team's contracts from the cap tables that check out, graded against tonight's values with the board's rate and
+ * starter line; undefined when fewer than `RATE_MIN_CAP_TABLES` tables check out.
+ */
+export function buildLeagueContractsSnapshot(input: { now: Date; capTables: NonNullable<BoardBuildInput["capTables"]>; league: NonNullable<BoardBuildInput["league"]>; board: ContractBoard; rosters?: FodsRostersPage }): LeagueContractsSnapshot | undefined {
+  const good = input.capTables.teams.filter((t) => t.page?.units.length && !t.error);
+  if (good.length < RATE_MIN_CAP_TABLES) return undefined;
+  const nowTeam = new Map<string, string>();
+  for (const t of input.rosters?.teams ?? []) for (const c of t.contracts) nowTeam.set(nbaNameKey(c.name), t.name);
+  const payrollOf = new Map((input.rosters?.teams ?? []).filter((t) => t.payroll !== undefined).map((t) => [franchiseKey(t.name), t.payroll!]));
+  const k = Math.max(0, input.board.competeSeason - input.board.currentSeason);
+  const line = input.board.starterLine;
+  const lc = leagueContracts({
+    currentSeason: seasonText(input.board.currentSeason),
+    teams: good.map((t) => {
+      const page = t.page!;
+      const payroll = payrollOf.get(franchiseKey(t.name)) ?? page.payroll;
+      return {
+        name: t.name,
+        ...(payroll !== undefined ? { payroll } : {}),
+        contracts: page.units.flatMap((u) => u.contracts).map((c) => ({ name: c.name, unit: c.unit, ...(c.position ? { position: c.position } : {}), ...(c.acquired ? { acquired: c.acquired } : {}), years: c.years })),
+        dead: page.deadMoney ?? [],
+      };
+    }),
+    values: Object.values(input.league.values).map((v) => ({ team: v.teamName ?? v.teamId ?? "", values: boardValues(v) })),
+    ...(input.board.rate ? { rate: input.board.rate } : {}),
+    ...(line ? { starterLine: { season: line.season, value: line.value, k } } : {}),
+    teamNow: (name) => nowTeam.get(nbaNameKey(name)),
+  });
+  return {
+    ...lc,
+    generatedAt: input.now.toISOString(),
+    ...(input.board.rate ? { rate: input.board.rate } : {}),
+    ...(line ? { starterLine: { season: line.season, value: line.value } } : {}),
+    sources: { capTablesAt: input.capTables.at.toISOString(), valuesAt: input.league.at.toISOString(), teams: good.length, of: input.capTables.teams.length },
+  };
 }
 
 // ---- Real-NBA contract news: the bad-news push (Kyle, Nov 22 2026: "Bad news only") ----

@@ -115,3 +115,9 @@ prints the `rules` block for `leagues/hawks/ruleset.v1.json`. If the fit is not 
    projected points, bench the rest, IR and minors untouched; an Approve alert; the executor runs `setLineup`.
 4. My Team parser (cap sheet, billing flag) and the activity feed for verify-by-re-read of roster moves, when a later
    rung of the ladder opens them.
+
+## The cap table's Year Total (Nov 30 2026)
+The page's own check adds the first season's main-roster salaries, the dead money, and every two-way whose first season
+is his cap-hold year (FODS's legend: "off-cap, except the cap-hold year (the final, green year), which counts toward the
+cap and is included in the Year Total"). Before, the two-ways were left out and Brooklyn's Nov 21 table (Justin Minaya
+in his hold year) failed its check, so it sat out of the going rate's fit.
