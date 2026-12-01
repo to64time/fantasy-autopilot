@@ -10,7 +10,9 @@ import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
 import { type BooksRow, type ContractFact, type DynastyPayload, type TradeTeamInput, booksBySeason, booksChange, feeTableRows, gradeHawksTrade, offerCapTable, offerVersionIndex, pickKey, pickOwnerRanks, redTeamCase, verdictTone } from "@/lib/hawks-trade";
+import { FINISH_KIND, type FinishSnapshot, tradeFinishEffect } from "@fa/planner/nba-finish-odds";
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
+import { type TradeLotteryView, moved, tradeLotteryView } from "@/lib/finish-odds";
 import { storedRuleset } from "@/lib/today";
 
 type Status = TradeTeamInput["players"][number]["status"];
@@ -99,6 +101,28 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         })
       : undefined;
   const competeSeason = contractsSnap?.payload.competeSeason;
+  // The lottery effect (Kyle, Dec 1 2026: "build the lottery effect into trade grades"): the season played out with and
+  // without the trade on tonight's finish-odds inputs, the same runs both ways. Facts beside the grade, not in it.
+  let lottery: TradeLotteryView | undefined;
+  let lotteryNote: string | undefined;
+  if (result && team) {
+    const finish = await latestSnapshot<FinishSnapshot>(l.id, FINISH_KIND);
+    const f = finish?.payload;
+    if (!f?.inputs) lotteryNote = "The lottery effect needs tonight's finish odds with their inputs (the nightly league sweep, once the worker runs the version that saves them).";
+    else if (!ruleset) lotteryNote = "The lottery effect needs the lineup rules from a FODS read.";
+    else {
+      try {
+        const eff = tradeFinishEffect({ inputs: f.inputs, ruleset, c: f.c, tau: f.tau, trade: { a: f.myTeamId, b: team.id, aGives: give, bGives: get } });
+        const year = f.seasonEnds ? Number(f.seasonEnds.slice(0, 4)) : (f.picks[0]?.year ?? 0);
+        const giveCodes = (capSnap?.payload.page.picks ?? []).filter((p) => givePicks.includes(pickKey(p)) && p.year === year && p.round === 1).map((p) => p.from);
+        const getFirsts = (values?.payload.picks ?? []).filter((p) => getPicks.includes(pickKey(p)) && p.year === year && p.round === 1);
+        lottery = tradeLotteryView({ before: eff.before, after: eff.after, myTeamId: f.myTeamId, theirTeamId: team.id, myFirsts: f.picks, giveCodes, getFirsts, year });
+        lotteryNote = `${lottery.sims.toLocaleString("en-US")} seasons each way from tonight's finish odds (rosters as read ${when(finish!.fetchedAt)}), the same draws with and without the trade; picks after #1 assume every pick is drawn by the balls.`;
+      } catch (e) {
+        lotteryNote = `The lottery effect failed: ${(e as Error).message}`;
+      }
+    }
+  }
   const books = result ? booksBySeason(result.contracts) : [];
   const ages = new Map((values?.payload.dynasty?.values ?? []).filter((v) => v.age !== undefined).map((v) => [v.id, v.age!]));
   const redTeam = result && values ? redTeamCase({ result, books, theirName: values.payload.teamName, ...(competeSeason ? { competeSeason } : {}), ...(ruleset?.cap ? { cap: ruleset.cap } : {}), ages, ...(offer && offer.teamId === team?.id ? { notes: offer.notes, unresolved: offer.unresolved } : {}) }) : [];
@@ -153,7 +177,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
         ) : null}
-        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} /> : null}
+        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -273,7 +297,38 @@ export function Books({ books, competeSeason }: { books: BooksRow[]; competeSeas
   );
 }
 
-function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number }) {
+/** The trade's lottery effect: both teams' finish and every 2027 first in play, before → after. */
+export function LotteryEffect({ view, note }: { view?: TradeLotteryView; note?: string }) {
+  if (!view) return note ? <div className="muted">{note}</div> : null;
+  const wins = (x: number) => x.toFixed(1);
+  const slot = (x: number | undefined) => (x === undefined ? "—" : x.toFixed(1));
+  return (
+    <div className="stack-sm">
+      <h3 className="eyebrow" style={{ margin: 0 }}>Lottery effect</h3>
+      <div className="scroll">
+        <table>
+          <thead><tr><th scope="col">Team</th><th scope="col" className="r">Wins</th><th scope="col" className="r">Playoffs</th><th scope="col" className="r">Play-in</th><th scope="col" className="r">3 balls</th><th scope="col" className="r">Bottom 3</th><th scope="col" className="r">#1 pick</th></tr></thead>
+          <tbody>{view.teams.map((t) => (
+            <tr key={t.teamId} className={t.me ? "me" : undefined}><td>{t.name}</td><td className="r">{moved(t.wins, wins)}</td><td className="r">{moved(t.playoffs)}</td><td className="r">{moved(t.playIn)}</td><td className="r">{moved(t.threeBalls)}</td><td className="r">{moved(t.bottomThree)}</td><td className="r">{moved(t.firstPick)}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {view.picks.length ? (
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">2027 first</th><th scope="col" className="r">In the lottery</th><th scope="col" className="r">#1</th><th scope="col" className="r">Average pick</th></tr></thead>
+            <tbody>{view.picks.map((p) => (
+              <tr key={p.label + p.side}><td>{p.label} · <span className={p.side === "you give" ? "warn" : p.side === "you get" ? "good" : "muted"}>{p.side}</span></td><td className="r">{moved(p.inLottery)}</td><td className="r">{moved(p.firstPick)}</td><td className="r">{p.avgSlot[0] === p.avgSlot[1] || slot(p.avgSlot[0]) === slot(p.avgSlot[1]) ? slot(p.avgSlot[0]) : `${slot(p.avgSlot[0])} → ${slot(p.avgSlot[1])}`}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : null}
+      {note ? <div className="muted">{note} The 3 worst records get 2 balls, not 3 (CBA Pg. 10), so losing more does not always help a pick: compare the #1 chance, not the wins.</div> : null}
+    </div>
+  );
+}
+
+function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
   const { grade, check, dynasty } = result;
   // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
   const feeRows = feeTableRows(result);
@@ -319,6 +374,7 @@ function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, cap
           {result.dynastyNote ? <div className="warn">This season only: {result.dynastyNote}</div> : null}
         </>
       )}
+      <LotteryEffect {...(lottery ? { view: lottery } : {})} {...(lotteryNote ? { note: lotteryNote } : {})} />
       {feeRows.length ? (
         <div className="scroll">
           <table>

@@ -36,6 +36,7 @@ export function finishPlayers(v: Values): FinishPlayer[] {
 }
 
 const gamesOf = (s: StandingsRow) => s.wins + s.losses + s.ties;
+const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Pure: tonight's odds from tonight's reads and the last run's habit totals and pending period. */
 export function buildFinishOdds(input: {
@@ -118,6 +119,15 @@ export function buildFinishOdds(input: {
     odds: result.teams,
     picks,
     habit: folded.habit,
+    // What the Trades page needs to play a trade out against tonight's season (`tradeFinishEffect`).
+    inputs: {
+      standings: input.standings.map((s) => ({ teamId: s.teamId, name: s.name, wins: s.wins, losses: s.losses, ties: s.ties, pointsFor: s.pointsFor })),
+      rosters: Object.fromEntries([...byTeam].map(([id, ps]) => [id, ps.map((p) => ({ ...p, perGame: round2(p.perGame), pPlay: round2(p.pPlay) }))])),
+      ratios: Object.fromEntries([...ratios].map(([id, r]) => [id, Math.round(r * 1e4) / 1e4])),
+      periods: left.map((p) => ({ period: p.period, dates: p.dates })),
+      playing: Object.fromEntries(left.flatMap((p) => p.dates).map((d) => [d, [...playingOn(d)].sort()])),
+      mu: Object.fromEntries(teams.map((t) => [t.teamId, t.mu.map(round2)])),
+    },
     ...(pending ? { pending } : {}),
     notes,
   };

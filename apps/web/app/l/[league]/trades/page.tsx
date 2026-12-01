@@ -16,6 +16,8 @@ import { actUrl } from "@/lib/act";
 import { siteDay } from "@/lib/site-time";
 
 export const dynamic = "force-dynamic";
+// A Hawks grade plays the season out twice for its lottery effect (about 2-4 s; the Hobby default is 10 s).
+export const maxDuration = 30;
 
 type MarketPlayer = { market: number; ownValue: number; prePosRank?: number; curPosRank?: number };
 type Valuation = { kind: "expected" | "simulated"; draws: number; seedKey: string; firstWeek: number };

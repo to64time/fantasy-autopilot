@@ -168,6 +168,9 @@ session log (`docs/history/`) has the conversations.
 - Indiana's offer for Poole, graded with the finish odds (Dec 1): the advice was to counter with Ayton + OKC's 2027 first
   (settle at Indiana's 2028 first; the two seconds only near Dec 31). On the drafted DM: **"no dont send it to gino"**:
   nothing goes to Gino from a chat.
+- "whats left t obuild", then **"build the lottery effect into trade grades"** (Dec 1): every Hawks trade grade plays the
+  season out with and without the trade; shown beside the verdict, not in it (as his "Facts only" for keeping half a
+  salary, Nov 30); `docs/NBA-FINISH-ODDS.md` → In the trade grade.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

@@ -29,7 +29,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     season rate's 0.2299 (90% −0.024 to −0.006). On the Nov 30 read: Hawks 13-30 → about 25 wins; play-in 13%, 3 balls
     81%, bottom 3 7%, #1 pick 7.6%; Cleveland's first (Kyle's) bottom 3 96%; OKC's first (Indiana holds it) bottom 3 62%.
   - New provision `lottery-draw` (ask-commissioner): how many picks the draw decides; P(#1) = balls ÷ 37 needs nothing more.
-- **Merged, not deployed:** PRs #145-#158 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
+- **Built on `claude/peaceful-ritchie-kosugu` after #161 (Session 4u):** the lottery effect in every Hawks trade grade
+  (Kyle: "build the lottery effect into trade grades"): the Trades page plays the season out with and without the trade
+  (`tradeFinishEffect`, 6,000 seasons each way, same draws) and shows both teams' finish and every 2027 first in play,
+  before → after, beside the verdict. Needs a nightly snapshot with `inputs`, so after the deploy and one sweep.
+- **Merged, not deployed:** PRs #145-#161 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
   #155 the Windows deploy fix, #156 waiver table + fees + Trigger.dev 4.8.10, #157 trade-block sells, #158 Contracts tab).
   Migrations 0011 and 0012 not applied. The Windows fix is proven only when a deploy log says "[repo-files] copied N files".
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.

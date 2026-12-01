@@ -3,7 +3,7 @@
  * lottery chances"; docs/NBA-FINISH-ODDS.md). Pure shaping of the nightly `hawks-finish-odds` snapshot; the Odds tab and
  * the Hawks' team page draw from it.
  */
-import type { FinishOdds, FinishPick, FinishSnapshot } from "@fa/planner/nba-finish-odds";
+import type { FinishOdds, FinishPick, FinishResult, FinishSnapshot } from "@fa/planner/nba-finish-odds";
 
 /** A chance for a person: "<1%" and ">99%" at the ends, never "0%" or "100%" unless it never or always happened. */
 export function chance(x: number | undefined): string {
@@ -80,4 +80,86 @@ export function oddsNotes(s: Pick<FinishSnapshot, "sims" | "periodsLeft" | "sche
     "The lottery's balls are the CBA's (Pg. 10). The #1 pick chance needs nothing more; where a pick lands after that assumes every pick is drawn by the balls, until the league's odds chart says otherwise. A tie for the 3rd-worst record is split at random (the CBA is silent).",
     ...s.notes,
   ];
+}
+
+/** One team's finish before and after a trade. */
+export interface TeamSwing {
+  teamId: string;
+  name: string;
+  me: boolean;
+  wins: [number, number];
+  playoffs: [number, number];
+  playIn: [number, number];
+  threeBalls: [number, number];
+  bottomThree: [number, number];
+  firstPick: [number, number];
+}
+
+/** A 2027 first in the trade or in my hands after it, before and after. */
+export interface PickSwing {
+  label: string;
+  side: "yours" | "you give" | "you get";
+  fromName: string;
+  inLottery: [number, number];
+  firstPick: [number, number];
+  /** The average pick when it is in the lottery (the every-pick-drawn reading); undefined when it never is. */
+  avgSlot: [number | undefined, number | undefined];
+}
+
+export interface TradeLotteryView {
+  teams: TeamSwing[];
+  picks: PickSwing[];
+  sims: number;
+}
+
+const avgSlot = (dist: readonly number[]): number | undefined => {
+  const mass = dist.reduce((s, x) => s + x, 0);
+  return mass > 0 ? dist.reduce((s, x, i) => s + x * (i + 1), 0) / mass : undefined;
+};
+
+/**
+ * The trade's lottery effect for the Trades page (Kyle, Dec 1 2026: "build the lottery effect into trade grades"): both
+ * teams' finish before and after, and every 2027 first that is mine now, that I give or that I get, by its original team's
+ * finish before and after. Facts beside the grade.
+ */
+export function tradeLotteryView(input: {
+  before: Pick<FinishResult, "teams" | "sims">;
+  after: Pick<FinishResult, "teams">;
+  myTeamId: string;
+  theirTeamId: string;
+  /** My firsts in the draft tonight (the snapshot's `picks`). */
+  myFirsts: ReadonlyArray<{ from: string; fromTeamId?: string; fromName?: string }>;
+  /** The codes of my firsts I send. */
+  giveCodes: readonly string[];
+  /** Their firsts in the draft I get. */
+  getFirsts: ReadonlyArray<{ from: string; fromTeamId?: string; fromName?: string }>;
+  year: number;
+}): TradeLotteryView {
+  const b = new Map(input.before.teams.map((t) => [t.teamId, t]));
+  const a = new Map(input.after.teams.map((t) => [t.teamId, t]));
+  const swing = (id: string): TeamSwing | undefined => {
+    const x = b.get(id);
+    const y = a.get(id);
+    if (!x || !y) return undefined;
+    return { teamId: id, name: x.name, me: id === input.myTeamId, wins: [x.expectedWins, y.expectedWins], playoffs: [x.pPlayoffs, y.pPlayoffs], playIn: [x.pPlayIn, y.pPlayIn], threeBalls: [x.pThreeBalls, y.pThreeBalls], bottomThree: [x.pBottomThree, y.pBottomThree], firstPick: [x.pFirstPick, y.pFirstPick] };
+  };
+  const teams = [swing(input.myTeamId), swing(input.theirTeamId)].filter((t): t is TeamSwing => t !== undefined);
+  const pickRow = (p: { from: string; fromTeamId?: string; fromName?: string }, side: PickSwing["side"]): PickSwing | undefined => {
+    const x = p.fromTeamId ? b.get(p.fromTeamId) : undefined;
+    const y = p.fromTeamId ? a.get(p.fromTeamId) : undefined;
+    if (!x || !y) return undefined;
+    return { label: `${input.year} 1st (${p.from})`, side, fromName: p.fromName ?? x.name, inLottery: [x.pLottery, y.pLottery], firstPick: [x.pFirstPick, y.pFirstPick], avgSlot: [avgSlot(x.pickDist), avgSlot(y.pickDist)] };
+  };
+  const give = new Set(input.giveCodes);
+  const picks = [
+    ...input.myFirsts.map((p) => pickRow(p, give.has(p.from) ? "you give" : "yours")),
+    ...input.getFirsts.map((p) => pickRow(p, "you get")),
+  ].filter((p): p is PickSwing => p !== undefined);
+  return { teams, picks, sims: input.before.sims };
+}
+
+/** "13% → 3%", or the one figure when it does not move. */
+export function moved(pair: readonly [number, number], fmt: (x: number) => string = chance): string {
+  const [x, y] = pair;
+  return fmt(x) === fmt(y) ? fmt(x) : `${fmt(x)} → ${fmt(y)}`;
 }
