@@ -6,6 +6,23 @@ entries as they were written.
 
 ---
 
+## Session 4t — Mon Nov 30, 2026 (cloud): the league contract review (a page, no code)
+- Kyle: "go review every single contract of everysingle player in the league. then i want a in depth break down of
+  every player on my roaster", then "when doing my team i want you to look how long each deal is".
+- Published https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk (private to Kyle). Sources, all read from the database:
+  the 30 archived cap-table pages in the `fods-cap-tables` snapshot (read Nov 21, 6:48 PM PT; parsed in the session, 558
+  contracts and 40 dead-money rows), `fods-rosters` and `fods-my-team` (Nov 29, 11:39 PM PT), `hawks-league` values and
+  ideas, `hawks-contracts` (the going rate $5.36M + $12,125 a point, the 762 starter line), `hawks-plan`, and
+  `hawks-league-talk` for the option decisions posted through Nov 30, 11:42 AM PT (declined: Topic, Devin Carter,
+  Carlton Carrington; every other 2027-28 rookie-scale option shown as exercised, the Nov 30 default).
+- The page's grades are its own rule (average yearly surplus at the going rate over the guaranteed and option
+  seasons through 2030-31: A +$8M, B +$2.5M, C within $2.5M, D to -$10M, F below), not a model in the repo.
+- Hawks deal lengths: six end this season ($106.7M), Trent after 2027-28, six after 2028-29 (Thomas, Essengue,
+  Ejiofor, the three G-League deals), four reach 2029-30 (Peterson, Achiuwa, Jackson, Thybulle).
+- Noticed, not changed: `leagues/hawks/calendar.json` still titles the Nov 30 rookie-option entry "undecided" (both
+  were decided Nov 25); asked Kyle, no answer yet. FODS's My Team still shows "need billing: yes" (paid up to $164.96M).
+- No code, ruleset or database change; no deploy.
+
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`
   was rolled back, Session 4r); the 3:06 PM Hawks plan says `nba-daily-v1.4`; 11 migrations; the Oct 23 row still

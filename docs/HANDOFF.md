@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 4:10 PM PST
+# Handoff — Mon Nov 30, 2026, 5:15 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The rookie options are made** (Nov 25): Topic's 2027-28 option declined, Essengue's exercised.
 - **Vercel has `SLACK_CHANNEL`** (Production, the member id on Trigger.dev), added Nov 30; it takes effect at the next
   production deploy of the site (any merge to `main`; a manual Redeploy asks Kyle for an emailed code).
+- **The league contract review** (Session 4t, Kyle: "review every single contract ... then a in depth break down of every
+  player on my roaster"): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk — all 558 contracts graded at the going
+  rate, the Hawks' 17 players with each deal's length. A page only; nothing in the repo or the database changed.
 - No open exceptions, no pauses, 1 push subscription. The PC's checkout is `main` at `db5fab8` (PR #153).
 
 ## Broken or waiting
