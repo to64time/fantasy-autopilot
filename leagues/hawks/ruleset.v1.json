@@ -62,6 +62,13 @@
       "kind": "rulebook",
       "capturedAt": "2026-11-22",
       "note": "Read through Kyle's claude.ai Slack connector and the hourly read (docs/SLACK-INTEL.md); each citation's locator links the post."
+    },
+    {
+      "id": "slack-waiver-answer-2026-11-30",
+      "title": "An assistant commissioner's answer to Kyle's waiver questions in the league's Slack, Nov 30 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-11-30",
+      "note": "Washington Wizards (Joey), an assistant commissioner (CBA Pg. 1), 5:13 PM by Kyle's Slack clock; Kyle pasted a screenshot into the session (Session 4t). Not yet read through the Slack connector, so no permalink."
     }
   ],
   "scoring": {
@@ -744,6 +751,16 @@
         "source": "slack-league-announcements",
         "locator": "#league-announcements, Memphis Grizzlies (Commish), Mon Nov 16 2026 7:06 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1794841600622959)",
         "quote": "To follow the real NBA, teams must now accept or decline team options on 1st-round rookie-scale contracts by NOVEMBER 30th. This applies to any player drafted in the 1st round of our league who has a 3rd- or 4th-year team option on next season's contract. ... we have decided to put that date at 11/30 for this season. Next season and moving forward it will be October 25th. To do this, please navigate to My Team → scroll to bottom right → exercise or decline. Any players that have not been decided on by November 30th will be auto-accepted."
+      }
+    },
+    {
+      "id": "waivers-dead-money",
+      "summary": "A waived player's full remaining contract stays on the waiving team's books as dead money and he is a free agent at once. With several seasons left, the team may pull all remaining salary, options included, forward into the current season when it waives him, or waive and stretch it over several seasons (through the agent, up to five, CBA Pg. 10). No limit on the number of players waived or stretched. Dead money cannot be traded. Every waiver is a cap move Kyle makes himself; the system never waives. Not encoded in `cap`: a waiver's effect on a season's payroll is worked out by hand.",
+      "status": "manual-only",
+      "source": {
+        "source": "slack-waiver-answer-2026-11-30",
+        "locator": "The league's Slack, Washington Wizards (Joey), Mon Nov 30 2026 5:13 PM (Kyle's screenshot)",
+        "quote": "1 - A standard waive keeps the players full remaining contract on your books as dead money. None of it comes off, and the player becomes a Free Agent immediately. 2 - If a player has multiple years left, you can pull all remaining salary, including any options, forward into this year to waive it all at once. ... Or I can waive and stretch, and spread the money over multiple years. 3 - There is no limit to number of waived, or waived and stretched players. 4 - Dead money is not tradable, and remains with the team that waives the player."
       }
     }
   ]

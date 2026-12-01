@@ -140,6 +140,15 @@ session log (`docs/history/`) has the conversations.
   check runs after Apr 20 2027; registering more candidates for it stays open until then); Y1-L's branch, "PR and merge".
 
 ---
+- The Hawks' trade block (Nov 30, Session 4t): **"i want to get draft capital in return. im willing to keep half the
+  salary of a player if i get the right return"**; no rookies on it; then **"add precious achiuwa"** (the board's one
+  frontcourt keeper, his call) and **"post it to tradeblock"**: posted as him to #tradeblock
+  (https://thedynastyassociation.slack.com/archives/C02EJ5Q9NK0/p1796085003128539): Poole, Kuzma, Achiuwa, Thybulle,
+  Jackson, Bogdanovic, Williams, Trent, Thomas, Anthony; Peterson not available. Retention is year 1 only (CBA Pg. 5).
+- Waivers (Nov 30): he posted the four waiver questions to the commissioner himself (what a plain waiver leaves on
+  the books, future seasons, how many players, whether dead money trades). No one is waived until the answer.
+- What to build next (Nov 30 evening, multiple choice): **"Waiver calc + league fees"**, and for the calendar's stale
+  rookie-option entry and the Trigger.dev CLI bump, **"Both"**. Built on `claude/festive-wright-08btfl`.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

@@ -13,6 +13,10 @@ When a change alters what a section below says, update the section in the same c
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
   under the cap, two-ways out of matching, the deadline, the Nov 15 reminder, Stepien and the apron #2 pick freeze,
   the main-roster limit; open points come back `unclear` or as a note, never guessed; the withholding is only a hint).
+  `waiver.ts` (Nov 30 2026; provision `waivers-dead-money`): `waiverRows` works out, for each contract owing salary
+  after this season, the later seasons pulled into this one (payroll, band, fees added, salary to shed for no fee),
+  the five-season stretch and the next-offseason waiver (not ruled on); `feesUnpaid` is the fee between FODS's "Paid
+  Up To" and the payroll. The Cap page shows both; nothing is worked out under a ruleset without the provision.
 - `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
 - `packages/players` — player id crosswalk (gsis, Sleeper, Yahoo, FantasyPros, ESPN ids; exact-name fallback), team codes

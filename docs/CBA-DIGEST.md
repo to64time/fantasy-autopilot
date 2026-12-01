@@ -110,6 +110,9 @@ minimum salaries), the number is not in this document.
   max (Pg. 10).
 - Waivers: anytime, immediate free agency; apron-#1+ teams cannot sign in-season waived players. Waive-and-stretch up to 5
   years of dead money; one-year buyouts; retirement within 60 days of signing voids half of year 1 and the rest (Pg. 10).
+  **Ruled Nov 30 2026** (assistant commissioner, Slack; ruleset provision `waivers-dead-money`): a plain waiver keeps the
+  full remaining contract as dead money; the remaining seasons, options included, may be pulled forward into the
+  current season at the waiver; no limit on players waived or stretched; dead money cannot be traded.
 
 ## Draft and contracts (Pg. 10-11)
 - Lottery: NBA 3-2-1 relegation style for the 16 non-playoff teams; worst 3 get 2 balls, next 7 get 3, 9th/10th

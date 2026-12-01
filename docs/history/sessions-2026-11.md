@@ -6,6 +6,40 @@ entries as they were written.
 
 ---
 
+## Session 4t — Mon Nov 30, 2026 (cloud): the league contract review (a page, no code)
+- Kyle: "go review every single contract of everysingle player in the league. then i want a in depth break down of
+  every player on my roaster", then "when doing my team i want you to look how long each deal is".
+- Published https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk (private to Kyle). Sources, all read from the database:
+  the 30 archived cap-table pages in the `fods-cap-tables` snapshot (read Nov 21, 6:48 PM PT; parsed in the session, 558
+  contracts and 40 dead-money rows), `fods-rosters` and `fods-my-team` (Nov 29, 11:39 PM PT), `hawks-league` values and
+  ideas, `hawks-contracts` (the going rate $5.36M + $12,125 a point, the 762 starter line), `hawks-plan`, and
+  `hawks-league-talk` for the option decisions posted through Nov 30, 11:42 AM PT (declined: Topic, Devin Carter,
+  Carlton Carrington; every other 2027-28 rookie-scale option shown as exercised, the Nov 30 default).
+- The page's grades are its own rule (average yearly surplus at the going rate over the guaranteed and option
+  seasons through 2030-31: A +$8M, B +$2.5M, C within $2.5M, D to -$10M, F below), not a model in the repo.
+- Hawks deal lengths: six end this season ($106.7M), Trent after 2027-28, six after 2028-29 (Thomas, Essengue,
+  Ejiofor, the three G-League deals), four reach 2029-30 (Peterson, Achiuwa, Jackson, Thybulle).
+- Noticed, not changed: `leagues/hawks/calendar.json` still titles the Nov 30 rookie-option entry "undecided" (both
+  were decided Nov 25); asked Kyle, no answer yet. FODS's My Team still shows "need billing: yes" (paid up to $164.96M).
+- Waivers: read CBA Pg. 10 (waive any time; waive-and-stretch and buyouts through the agent, up to five years; no
+  refund for lowering payroll, Pg. 2). The CBA does not say what a plain waiver leaves; FODS's dead-money rows show
+  whole contracts kept (Jaden Ivey, OKC: $22.0M / $23.1M / $24.2M / $25.3M). Advice: waive no one; ask Thomas's agent for
+  a buyout number. Drafted the four questions for the commissioner; Kyle posted them himself.
+- Trade block: drafted, Kyle added Achiuwa, "post it to tradeblock": posted as him through the claude.ai Slack
+  connector (one message, https://thedynastyassociation.slack.com/archives/C02EJ5Q9NK0/p1796085003128539).
+- The waiver answer (5:13 PM PST, Washington's Joey, an assistant commissioner; Kyle's screenshot): the full contract
+  stays as dead money, the later seasons may be pulled forward into this season, no limit on players, dead money does
+  not trade. Added to `leagues/hawks/ruleset.v1.json` as `waivers-dead-money` (manual-only, source
+  `slack-waiver-answer-2026-11-30`) and to `docs/CBA-DIGEST.md`. Worked by hand from the fee bands (Pg. 1): Thomas's
+  $51.75M pulled forward is +$248 in fees with nothing shed, +$84 with $30M shed, $0 with $51.75M shed; the fees for
+  today's $199.4M payroll come to $41.76 and FODS shows them unpaid.
+- Built on Kyle's picks ("Waiver calc + league fees"; "Both"), test first: `packages/rules/src/waiver.ts`
+  (`waiverRows`: the later seasons pulled into this one with the payroll, band, fees added and the salary to shed for
+  no fee; the five-season stretch; the next-offseason waiver, marked not ruled on; `feesUnpaid`; `waiverRuling`, which
+  gates the table on the provision) and the Cap page's "If you waive him" table and paid-up-to tag. The calendar's
+  rookie-option title now says what was decided. `trigger.dev`, `@trigger.dev/sdk`, `@trigger.dev/build` 4.7.3 → 4.8.10.
+- Checks: typecheck clean; 188 files, 1,835 passed, 5 skipped. Not merged, not deployed; no database change.
+
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`
   was rolled back, Session 4r); the 3:06 PM Hawks plan says `nba-daily-v1.4`; 11 migrations; the Oct 23 row still

@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 4:10 PM PST
+# Handoff — Mon Nov 30, 2026, 7:10 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The rookie options are made** (Nov 25): Topic's 2027-28 option declined, Essengue's exercised.
 - **Vercel has `SLACK_CHANNEL`** (Production, the member id on Trigger.dev), added Nov 30; it takes effect at the next
   production deploy of the site (any merge to `main`; a manual Redeploy asks Kyle for an emailed code).
+- **The league contract review** (Session 4t, Kyle: "review every single contract ... then a in depth break down of every
+  player on my roaster"): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk — all 558 contracts graded at the going
+  rate, the Hawks' 17 players with each deal's length. A page only; nothing in the repo or the database changed.
 - No open exceptions, no pauses, 1 push subscription. The PC's checkout is `main` at `db5fab8` (PR #153).
 
 ## Broken or waiting
@@ -22,8 +25,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   (merged, Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
   Windows-safe, failing the build when a group copies nothing. Not yet proven on a real build (the cloud cannot log in to
   Trigger.dev): the next deploy's log must say "[repo-files] copied N files". Until then, deploy from Actions.
-- **The repo's Trigger.dev CLI (4.7.3) can no longer log in**; `npx trigger.dev@latest login` (4.8.10) did, and the
-  4.7.3 deploy then ran. Bumping `trigger.dev` / `@trigger.dev/*` is its own change with tests.
+- **Built Nov 30 evening, on branch `claude/festive-wright-08btfl`, not merged, not deployed** (Kyle: "Waiver calc +
+  league fees", "Both"): the Cap tab's "If you waive him" table and the unpaid-fees tag (`@fa/rules` `waiver.ts`;
+  shown once a salary read stores the ruleset with `waivers-dead-money`, so after the worker deploy and one read); the
+  calendar's rookie-option entry corrected; `trigger.dev` / `@trigger.dev/*` 4.7.3 → 4.8.10 (typecheck and tests pass;
+  not proven on a real build: the next Actions deploy is the proof, and rolls back if it fails).
 - **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
@@ -35,6 +41,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Dec 1 or later** (Actions minutes are back): Actions → **Deploy jobs** on `main`, then Actions → **Set up
   database** (0011, 0012). A chat with his computer attached does both and checks them.
+- **The trade block is posted** (Nov 30, as Kyle, #tradeblock): ten vets for draft capital, up to 50% of this season's
+  salary retained (year 1 only, CBA Pg. 5), Achiuwa on it by his call. Offers and DMs come in through the hourly Slack
+  read; grade each through the front office before he answers.
+- **The waiver rule is answered** (Nov 30, 5:13 PM PST, assistant commissioner Joey, Washington; ruleset provision
+  `waivers-dead-money`): a plain waiver keeps the whole contract as dead money; the later seasons can be pulled forward
+  into this season; no limit on players; dead money cannot be traded. For Cameron Thomas: pulling his $51.75M forward
+  with no salary shed puts payroll at $251.2M (apron #2, about $248 more in league fees); it costs nothing extra once
+  $51.75M of salary has left in trades. So: trades first, then decide. Kyle has not decided.
 - **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
   draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
   next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
@@ -43,7 +57,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection
    nba-daily-v1.5`; the Oct 23 row `expired` after the next 6 AM PT `hawks-grade`; no new open exceptions; drizzle has
    13 migrations and the lifecycle triggers are on `actions`.
-2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven); the CLI bump to 4.8.x.
+2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven), on CLI 4.8.10 once this branch is
+   merged.
 3. Dec 1: the first CI run on a code PR. After Apr 20 2027: the holdout runs, once each (`pnpm
    backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
