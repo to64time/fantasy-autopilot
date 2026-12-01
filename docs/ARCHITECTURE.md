@@ -450,7 +450,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `lib/hawks-finish.ts` `refreshFinishOdds` runs in the nightly league sweep after `hawks-league` is saved (no extra
   Browserless: tonight's standings, periods, values and schedule) → `hawks-finish-odds` (every team's zones, seeds,
   #1-pick chance and pick distribution; the Hawks' 2027 firsts; the habit totals and the pending period). The site:
-  the **Odds** tab (`/l/hawks/odds`, `lib/finish-odds.ts`) and three tiles under the East race on `/app/hawks`. The
+  the **Odds** tab (`/l/hawks/odds`, `lib/finish-odds.ts`) and three tiles under the East race on `/app/hawks`. **In the trade grade**
+  (Kyle, Dec 1 2026): the snapshot's `inputs` (standings, every roster, habit ratios, the periods and days left, who plays
+  each day, each team's μ) let the Hawks' Trades page play a trade out (`tradeFinishEffect`: the two teams' μ rebuilt from
+  their rosters after it, 6,000 seasons each way on one seed) and show both teams' finish and every 2027 first in play
+  before → after (`components/HawksTrades.tsx` `LotteryEffect`, `lib/finish-odds.ts` `tradeLotteryView`); beside the
+  verdict, never in it. The page's `maxDuration` is 30 s. The
   backtest: `@fa/backtest` `nba-finish-odds.ts`, `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` on the nightly
   snapshots exported to `data/raw/hawks/`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's

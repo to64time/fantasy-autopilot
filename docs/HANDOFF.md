@@ -29,7 +29,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     season rate's 0.2299 (90% −0.024 to −0.006). On the Nov 30 read: Hawks 13-30 → about 25 wins; play-in 13%, 3 balls
     81%, bottom 3 7%, #1 pick 7.6%; Cleveland's first (Kyle's) bottom 3 96%; OKC's first (Indiana holds it) bottom 3 62%.
   - New provision `lottery-draw` (ask-commissioner): how many picks the draw decides; P(#1) = balls ÷ 37 needs nothing more.
-- **Merged, not deployed:** PRs #145-#158 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
+- **Built on `claude/peaceful-ritchie-kosugu` after #161 (Session 4u):** the lottery effect in every Hawks trade grade
+  (Kyle: "build the lottery effect into trade grades"): the Trades page plays the season out with and without the trade
+  (`tradeFinishEffect`, 6,000 seasons each way, same draws) and shows both teams' finish and every 2027 first in play,
+  before → after, beside the verdict. Needs a nightly snapshot with `inputs`, so after the deploy and one sweep.
+- **Merged, not deployed:** PRs #145-#161 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
   #155 the Windows deploy fix, #156 waiver table + fees + Trigger.dev 4.8.10, #157 trade-block sells, #158 Contracts tab).
   Migrations 0011 and 0012 not applied. The Windows fix is proven only when a deploy log says "[repo-files] copied N files".
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
@@ -49,8 +53,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward
   deadline, the end of the regular season, is Feb 10? (2) For the 2027 lottery, is every pick 1-16 drawn by the
   balls, or only the first few, with the rest by record?"
-- **Indiana's offer for Poole** (Gino, Nov 30): Ayton's expiring and two seconds (2029+). Advice: ask for OKC's 2027
-  first (62% a bottom-3 record tonight) or Indiana's 2028 first. No replies under the #tradeblock post yet.
+- **Indiana's offer for Poole** (Gino, Nov 30): Ayton's expiring and two seconds (2029+). Graded Dec 1 with the finish
+  odds: counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds only near Dec 31 (trading Poole leaves
+  the Hawks' own pick flat: bottom 3 6.7% → 19.1%, play-in 12.8% → 2.9%, #1 7.6% → 7.5%). **Kyle: "no dont send it to
+  gino"**: no DM to Gino from a chat. No replies under the #tradeblock post yet.
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
   by Dec 31 Thybulle, Poole, Kuzma, Jackson; Trent as filler; let Bogdanovic, Williams, Topic, Anthony expire. Thomas:
   keep until summer 2027, then waive with the pull into 2027-28 (now the in-season pull's last day is Feb 10).

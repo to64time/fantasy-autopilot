@@ -13,7 +13,9 @@ import {
   habitRatios,
   normalCdf,
   remainingPeriods,
+  rostersAfterTrade,
   simulateFinish,
+  tradeFinishEffect,
   teamDayExpected,
   teamPeriodMean,
   winVsField,
@@ -172,5 +174,43 @@ describe("the season played out (simulateFinish)", () => {
     expect(simulateFinish({ teams, c: 0.28, tau: 0, sims: 2000, seed: 11 })).toEqual(run);
     expect(run.schedule).toBe("random-pairings");
     expect(run.periodsLeft).toBe(20);
+  });
+});
+
+describe("a trade played out (tradeFinishEffect, the Trades page's lottery effect)", () => {
+  const star = (id: string, perGame: number): FinishPlayer => ({ id, positions: ["G", "F", "C"], perGame, pPlay: 1, nbaTeam: "BOS", status: "active" });
+  const days = ["2026-12-02", "2026-12-03"];
+  const rosters: Record<string, FinishPlayer[]> = Object.fromEntries(ids.map((t) => [t.id, Array.from({ length: 6 }, (_, k) => star(`${t.id}-${k}`, 20))]));
+  rosters[HAWKS]!.push(star("big", 60));
+  const inputs = {
+    standings: ids.map((t) => ({ teamId: t.id, name: t.name, wins: 20, losses: 23, ties: 0, pointsFor: 5000 })),
+    rosters,
+    ratios: Object.fromEntries(ids.map((t) => [t.id, 1])),
+    periods: Array.from({ length: 10 }, (_, i) => ({ period: 24 + i, dates: days })),
+    playing: Object.fromEntries(days.map((d) => [d, ["BOS"]])),
+    mu: Object.fromEntries(ids.map((t) => [t.id, Array(10).fill(240)])),
+  };
+  const CHA = ids.find((t) => t.name === "Charlotte Hornets")!.id;
+
+  it("moves each player with his projection, landing on the bench", () => {
+    const after = rostersAfterTrade(rosters, { a: HAWKS, b: CHA, aGives: ["big"], bGives: [`${CHA}-0`] });
+    expect(after[HAWKS]!.some((p) => p.id === "big")).toBe(false);
+    expect(after[CHA]!.find((p) => p.id === "big")).toMatchObject({ perGame: 60, status: "reserve" });
+    expect(after[HAWKS]!.find((p) => p.id === `${CHA}-0`)).toMatchObject({ status: "reserve" });
+    expect(rosters[HAWKS]!.some((p) => p.id === "big")).toBe(true); // the input is not changed
+  });
+
+  it("plays both seasons on the same draws: a trade of picks only changes nothing", () => {
+    const e = tradeFinishEffect({ inputs, ruleset, c: 0.28, tau: 0, trade: { a: HAWKS, b: CHA, aGives: [], bGives: [] }, sims: 300, seed: 5 });
+    expect(e.after).toEqual(e.before);
+  });
+
+  it("sends the wins with the player: the giver's fall and the taker's rise, every seat still filled", () => {
+    const e = tradeFinishEffect({ inputs, ruleset, c: 0.28, tau: 0, trade: { a: HAWKS, b: CHA, aGives: ["big"], bGives: [] }, sims: 1500, seed: 5 });
+    const w = (r: typeof e.before, id: string) => r.teams.find((t) => t.teamId === id)!.expectedWins;
+    expect(w(e.before, HAWKS)).toBeGreaterThan(w(e.after, HAWKS) + 1.5);
+    expect(w(e.after, CHA)).toBeGreaterThan(w(e.before, CHA) + 1.5);
+    expect(e.after.teams.reduce((s, t) => s + t.pBottomThree, 0)).toBeCloseTo(3, 9);
+    expect(e.after.teams.reduce((s, t) => s + t.pFirstPick, 0)).toBeCloseTo(1, 9);
   });
 });

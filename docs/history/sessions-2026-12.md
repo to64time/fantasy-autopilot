@@ -83,3 +83,15 @@ entries as they were written.
 - Checks: `pnpm typecheck` clean; `pnpm test` 193 files, 1,874 passed, 5 skipped. Not rendered against the database
   (none in the container); the Vercel preview of the PR is the first look.
 - Kyle (multiple choice): **"PR and merge on green CI"**: PR #161 opened and subscribed; merged when CI is green.
+- PR #161 merged after CI passed. Kyle: "whats foxs contract on memphis" (FODS Nov 21: $46.5M / 51.9 / 54.4 / 56.9, 2030-31
+  $59.3M player option). "grade indiana's offer for poole with the lottery odds": the finish odds run with and without
+  the trade (Nov 30 read; a script not kept), pick values from the dynasty fit, the salary check legal. Advice: counter
+  for OKC's 2027 first. Kyle: "no dont send it to gino": nothing sent.
+- Kyle: "whats left t obuild" (the list, the lottery effect in trade grades first), then **"build the lottery effect
+  into trade grades"**. Built: the snapshot's `inputs`; `tradeFinishEffect` and `rostersAfterTrade` in `@fa/planner`
+  (the two teams' μ rebuilt, both seasons on one seed: a picks-only trade plays once); the Trades page's Lottery effect
+  block (`LotteryEffect`, `tradeLotteryView`, `maxDuration` 30). Timed: 6,000 seasons about 1 s here, the replay 2.3 s
+  on the Nov 30 data; Poole for Ayton through it gives the hand run back (Hawks 24.7 → 22.6 wins, play-in 13% → 3%,
+  bottom 3 6% → 19%, #1 8%; Indiana's playoffs 65% → 75%). Beside the verdict, not in it. Checks: typecheck clean;
+  193 files, 1,880 passed, 5 skipped.
+
