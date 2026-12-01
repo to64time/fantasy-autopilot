@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LeagueTalk as Talk } from "../lib/league-talk";
 
 // Vitest compiles the component's JSX to React.createElement (Next uses the automatic runtime), so React is a global here.
@@ -33,7 +33,12 @@ describe("League talk days (audit BUG-150)", () => {
     expect(html).not.toContain("2026-11-19");
   });
 
+  afterEach(() => vi.useRealTimers());
+
   it("links a post that offers a trade to its Trades page, and says when Kyle replied (Nov 25 2026)", () => {
+    // The page shows a time within the week by its weekday (`when`, against the clock): the clock is the read's.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-25T20:00:00.000Z"));
     const at = "2026-11-24T17:16:00.000Z";
     const post = { id: "D0MEMPHISDM001:1795540560.000100", at, channel: { id: "D0MEMPHISDM001", kind: "dm" as const }, kind: "dm" as const, author: "Memphis Grizzlies (Commish)", teamId: "mem", teamName: "Memphis Grizzlies", mine: false, text: "Fox for Kuzma?", shopping: [], wants: [], mentions: [], needs: [], offers: [], openToAll: false, unmatched: [] };
     const talk: Talk = {

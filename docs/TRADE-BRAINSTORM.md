@@ -8,7 +8,7 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
 1. **Timeline: stay the course.** Compete in 2029-30 (the charter's "three years from now"); sell vets for young
    players and picks, take no long salary unless the player fits 2029-30 or we are paid to take it.
 2. **Sell first:** the expiring vets (Kuzma, Poole, Bogdanovic, Grant Williams, Cole Anthony: $101.5M off the books
-   after 2026-27) by the trade deadline (Jan 15 in the CBA; Fantrax says Dec 31, the working date since Nov 19 2026), and **Cam Thomas's contract** ($24.2M, through 2028-29), even at a cost.
+   after 2026-27) by the trade deadline (Jan 15: the CBA and the commissioner's announcement of Dec 1 2026; Fantrax's Dec 31 was the working date from Nov 19 until then), and **Cam Thomas's contract** ($24.2M, through 2028-29), even at a cost.
 3. **Untouchable:** Darryn Peterson.
 4. **Picks back** (Kyle: "when doing trades i usually want to get more picks for now"): rebuilders' firsts, near
    firsts (2027-28) and far firsts (2029 on) all count; seconds are filler. A pick keeps the round's average slot as

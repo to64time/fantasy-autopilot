@@ -10,7 +10,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
    line that season; a player below it is sold (or developed, on a rookie deal).
 2. **The league's going rate**: dollars per point of value across all 30 teams, from FODS's Rosters page and the
    nightly league map; until that page is read, no rate (not a stand-in from his own roster).
-3. **An expiring vet below the line: sell by the trade deadline (Dec 31 on Fantrax; the CBA says Jan 15: Kyle plans for Dec 31 until the commissioner answers, Nov 19 2026)**; the trade ideas lead with him; if unsold,
+3. **An expiring vet below the line: sell by the trade deadline (Jan 15: the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle, Dec 1: "Plan for Jan 15"; it was Fantrax's Dec 31 from Nov 19 until then)**; the trade ideas lead with him; if unsold,
    let him expire and renounce his cap hold in the offseason for room.
 4. **Reminders: push + to-do**, 14 and 3 days before each deadline.
 
@@ -49,7 +49,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   below the line: **develop** (a rookie deal), **sell by the deadline** (a standard deal ending this season; Kyle's
   default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
   whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A"). The sale's
-  date is the calendar's `trade-deadline` entry (Dec 31 on Fantrax; the CBA's Jan 15, `cba-trade-deadline`, beside it),
+  date is the calendar's `trade-deadline` entry (Jan 15, the commissioner's; the separate `cba-trade-deadline` entry is gone since Dec 1 2026),
   in the card and the header alike, never a date in the code. **After a date passes the call follows it** (audit
   BUG-178 / BUG-221): after the trade deadline an unsold vet's call is **let expire** (and he leaves the sell list);
   after Jan 1 a keeper whose deal ends this season is a **keeper** to re-sign with Bird rights (the extension window
@@ -71,7 +71,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   `operations:contracts`) and one push opening the Cap tab; from 3 days before, one more push for the rows still open
   (a "3-day reminder" ledger note makes it once); after the date, open rows expire; a row whose player left the
   deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Jan 1 (final-year extensions: every
-  final-season standard or 2nd-round deal), Dec 31 (the trade deadline on Fantrax, the working date since Nov 19 2026: every sell; the CBA's Jan 15 is on the calendar as `cba-trade-deadline`)
+  final-season standard or 2nd-round deal), Jan 15 (the trade deadline, the commissioner's announcement of Dec 1 2026: every sell)
   and **the rookie-scale options' day** (a calendar entry whose id starts `rookie-team-options`: Nov 30 2026, every
   first-round option due that day, one row each: "Decide <name>'s <season> team option ($) by Nov 30 on FODS; left
   undecided it is accepted"). Later seasons' Oct 25 shows on each card; it reminds once that season's calendar lists it.

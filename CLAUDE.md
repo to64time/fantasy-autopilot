@@ -42,13 +42,15 @@ part for what you change). The session log: `docs/history/` (never required read
   - **The front office:** every Hawks question is answered through the charter's nine agents and the GM's decision
     format (`docs/HAWKS-FRONT-OFFICE.md`); Operations surfaces deadlines within 14 days at the start of a session
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Slack posts** (Kyle, Nov
-    22 2026: "Post when I say so"): when Kyle tells a chat to send a specific message, that chat posts it as him
-    through his claude.ai Slack connector, one message per say-so; the system's own jobs stay read-only (its token
-    cannot post). Compete season 2029-30
+    22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"): when Kyle tells a chat to
+    send a specific message, that chat posts it as him through his claude.ai Slack connector, one message per say-so;
+    nothing else is ever posted, drafts included; the system's own jobs stay read-only (its token cannot post) and
+    notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
-    deadline is planned for Dec 31** (Fantrax) until the commissioner says whether the CBA's Jan 15 governs (provision
-    `trade-deadline`).
+    deadline is Jan 15** (the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle: "Plan for Jan 15";
+    provision `trade-deadline`). Fantrax's settings said Dec 31 at the last read: a trade after Dec 31 may need the
+    commissioner on Fantrax.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run

@@ -353,22 +353,12 @@
   },
   "trades": {
     "deadline": "2027-01-15",
-    "disputedEarlierDeadline": {
-      "date": "2026-12-31",
-      "provision": "trade-deadline",
-      "source": {
-        "source": "fantrax-rules",
-        "locator": "League settings: Trades",
-        "quote": "Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST",
-        "note": "Fantrax is where trades are executed (CBA Pg. 1), so a trade after this may be refused there. Found by the Nov 2026 audit (BUG-081)."
-      }
-    },
     "review": "commissioner",
     "source": {
       "source": "cba-2026-27",
       "locator": "Pg. 10 Trade Deadline; Pg. 5-7 Trades",
       "quote": "The trade deadline occurs on January 15th of every season.",
-      "note": "Salary matching 125% + $100k (110% within apron #1; equal-or-less and no aggregation within apron #2), Stepien rule, Deni Avdija rule, sign-and-trade apron limits, G-League cash as considerations, no trading offseason signings before Nov 15, 48-hour reversal of lopsided or illegal trades. Trades are posted on WordPress and executed on Fantrax; the commissioner's office has the final say (Pg. 1). Every trade send is Kyle's own decision (CLAUDE.md)."
+      "note": "Salary matching 125% + $100k (110% within apron #1; equal-or-less and no aggregation within apron #2), Stepien rule, Deni Avdija rule, sign-and-trade apron limits, G-League cash as considerations, no trading offseason signings before Nov 15 (Dec 1 in 2026-27, by the commissioner: cap.offseasonSignedTradeableFrom), 48-hour reversal of lopsided or illegal trades. Trades are posted on WordPress and executed on Fantrax; the commissioner's office has the final say (Pg. 1). Every trade send is Kyle's own decision (CLAUDE.md)."
     }
   },
   "playoffs": {
@@ -493,11 +483,12 @@
       }
     },
     "offseasonSignedTradeableFrom": {
-      "value": "11-15",
+      "value": "12-01",
       "source": {
-        "source": "cba-2026-27",
-        "locator": "Pg. 6",
-        "quote": "Players signed or extended in the offseason prior may not be traded until November 15th of that given year."
+        "source": "slack-league-announcements",
+        "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)",
+        "quote": "The 12/1 trade restriction (for recently signed or extended players) is now lifted. This means ALL players are available to be moved.",
+        "note": "The CBA (Pg. 6) says November 15th: \"Players signed or extended in the offseason prior may not be traded until November 15th of that given year.\" The commissioner ran 2026-27's restriction to Dec 1 (the Memphis DM of Nov 24 said the same, \"Prescious (after 12/1)\"); whether later seasons keep Dec 1 or go back to Nov 15 is not said."
       }
     },
     "picks": {
@@ -649,7 +640,7 @@
     },
     {
       "id": "trade-restrictions",
-      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), two-ways out of matching, Stepien rule and the apron #2 pick freeze, offseason signings untradeable before Nov 15, deadline Jan 15 in the CBA, Dec 31 on Fantrax (provision trade-deadline): encoded in `cap` and checked by @fa/rules checkTradeSalary (grade only). Not encoded: sign-and-trades and their apron limits, the Deni Avdija rule, G-League cash considerations, the 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
+      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), two-ways out of matching, Stepien rule and the apron #2 pick freeze, offseason signings untradeable before Nov 15 (Dec 1 in 2026-27, the commissioner's), deadline Jan 15 (the CBA and the commissioner; provision trade-deadline): encoded in `cap` and checked by @fa/rules checkTradeSalary (grade only). Not encoded: sign-and-trades and their apron limits, the Deni Avdija rule, G-League cash considerations, the 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
       "status": "encoded",
       "source": {
         "source": "cba-2026-27",
@@ -736,18 +727,18 @@
     },
     {
       "id": "trade-deadline",
-      "summary": "Two deadlines: the CBA (Pg. 10) says trades close Jan 15; Fantrax's league settings say Thu Dec 31, 2026 8:59 PM PST, and trades are executed on Fantrax. Which governs is the commissioner's answer. Until then a trade dated Jan 1-15 checks as `unclear`, and the calendar, the contracts board and the reminders plan for Dec 31 (Kyle, Nov 19 2026: \"Plan for Dec 31\").",
-      "status": "ask-commissioner",
+      "summary": "Trades close Jan 15: the commissioner's announcement of Dec 1 2026 settles it, as the CBA (Pg. 10) says; Kyle, Dec 1 2026: \"Plan for Jan 15\" (before it, Nov 19: \"Plan for Dec 31\", Fantrax's date, until the commissioner answered). Fantrax's league settings said Thu Dec 31, 2026 8:59 PM PST at the Oct 21 read, and trades are executed on Fantrax: until that setting is changed, a trade made after Dec 31 may need the commissioner on Fantrax. The calendar, the contracts board, the reminders and the trade check use Jan 15.",
+      "status": "encoded",
       "encodedBy": [
         "trades.deadline",
-        "trades.disputedEarlierDeadline",
-        "@fa/rules checkTradeSalary"
+        "@fa/rules checkTradeSalary",
+        "leagues/hawks/calendar.json trade-deadline"
       ],
       "source": {
-        "source": "cba-2026-27",
-        "locator": "Pg. 10 Trade Deadline",
-        "quote": "The trade deadline occurs on January 15th of every season.",
-        "note": "Against fantrax-rules: \"Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST\"."
+        "source": "slack-league-announcements",
+        "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)",
+        "quote": "Happy trading season until the Trade Deadline of 1/15.",
+        "note": "Agrees with cba-2026-27 Pg. 10: \"The trade deadline occurs on January 15th of every season.\" Against fantrax-rules (Oct 21 read): \"Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST\" (audit BUG-081)."
       }
     },
     {

@@ -11,6 +11,13 @@ const M = 1_000_000;
 const c = (name: string, millions: number, extra: Partial<CapContract> = {}): CapContract => ({ id: name, name, salary: Math.round(millions * M), ...extra });
 const side = (team: string, payrollM: number, gives: CapContract[], extra: Partial<CapTradeSide> = {}): CapTradeSide => ({ team, payroll: Math.round(payrollM * M), gives, ...extra });
 const check = (a: CapTradeSide, b: CapTradeSide, date = "2026-12-01") => checkTradeSalary(rs, { date, a, b });
+/** An earlier deadline from another source, as the ruleset held one until the commissioner answered (Fantrax's Dec 31). */
+const fantraxDec31 = { date: "2026-12-31", provision: "trade-deadline", source: { source: "fantrax-rules", locator: "League settings: Trades", quote: "Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST" } };
+const withDisputed = () => {
+  const r = structuredClone(raw);
+  r.trades.disputedEarlierDeadline = structuredClone(fantraxDec31);
+  return r;
+};
 
 describe("the Hawks' cap block", () => {
   it("loads with every citation resolved and the new open points flagged", () => {
@@ -31,10 +38,10 @@ describe("the Hawks' cap block", () => {
     const options = structuredClone(raw);
     options.cap.rookieOptionsDue.source.source = "no-such-source";
     expect(loadRuleset(options)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["cap.rookieOptionsDue"] })]) });
-    const deadline = structuredClone(raw);
+    const deadline = withDisputed();
     deadline.trades.disputedEarlierDeadline.source.source = "no-such-source";
     expect(loadRuleset(deadline)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["trades.disputedEarlierDeadline"] })]) });
-    const provision = structuredClone(raw);
+    const provision = withDisputed();
     provision.trades.disputedEarlierDeadline.provision = "no-such-provision";
     expect(loadRuleset(provision)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-provision", ids: ["no-such-provision"] })]) });
   });
@@ -42,7 +49,7 @@ describe("the Hawks' cap block", () => {
   it("BUG-217: dates are YYYY-MM-DD, so they compare as dates", () => {
     for (const set of [
       (r: typeof raw) => { r.trades.deadline = "1/15/2027"; },
-      (r: typeof raw) => { r.trades.disputedEarlierDeadline.date = "2026-12-1"; },
+      (r: typeof raw) => { r.trades.disputedEarlierDeadline = { ...structuredClone(fantraxDec31), date: "2026-12-1" }; },
       (r: typeof raw) => { r.effective.fromDate = "Oct 20 2026"; },
     ]) {
       const bad = structuredClone(raw);
@@ -213,22 +220,34 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(check(side("Me", 190, [c("A", 10)]), { team: "Them", gives: [c("B", 10)] }).sides[1].verdict).toBe("unknown");
   });
 
-  it("refuses a trade after the deadline and reminds about offseason signings before Nov 15", () => {
+  it("refuses a trade after the deadline and reminds about offseason signings before Dec 1 (the commissioner's 12/1)", () => {
     expect(check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), "2027-01-16").verdict).toBe("illegal");
-    const early = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), "2026-10-27");
+    const early = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), "2026-11-24");
     expect(early.verdict).toBe("legal");
-    expect(early.findings.some((f) => f.text.includes("2026-11-15"))).toBe(true);
+    expect(early.findings.some((f) => f.text.includes("2026-12-01"))).toBe(true);
+    // The restriction is lifted on Dec 1 (#league-announcements, Dec 1 2026 6:24 AM PST).
+    expect(check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), "2026-12-01").findings.some((f) => f.text.includes("cannot be traded before"))).toBe(false);
   });
 
-  it("between Fantrax's deadline (Dec 31) and the CBA's (Jan 15) a trade is unclear, never legal (audit BUG-081)", () => {
+  it("the commissioner's Jan 15 governs (Dec 1 2026): a trade through Jan 15 is legal, after it illegal", () => {
     const trade = (date: string) => check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), date);
+    expect(trade("2026-12-31").verdict).toBe("legal");
+    expect(trade("2027-01-10").verdict).toBe("legal");
+    expect(trade("2027-01-15").verdict).toBe("legal");
+    expect(trade("2027-01-16").verdict).toBe("illegal");
+    expect(rs.trades.disputedEarlierDeadline).toBeUndefined();
+    expect(rs.provisions.find((p) => p.id === "trade-deadline")).toMatchObject({ status: "encoded", source: { source: "slack-league-announcements" } });
+  });
+
+  it("with a disputed earlier deadline, a trade between the two is unclear, never legal (audit BUG-081)", () => {
+    const disputed = requireRuleset(withDisputed());
+    const trade = (date: string) => checkTradeSalary(disputed, { date, a: side("Me", 190, [c("A", 10)]), b: side("Them", 195, [c("B", 10)]) });
     expect(trade("2026-12-31").verdict).toBe("legal");
     const jan10 = trade("2027-01-10");
     expect(jan10.verdict).toBe("unclear");
     expect(jan10.findings).toContainEqual(expect.objectContaining({ level: "unclear", text: expect.stringContaining("provision trade-deadline") }));
     expect(trade("2027-01-15").verdict).toBe("unclear");
     expect(trade("2027-01-16").verdict).toBe("illegal");
-    expect(rs.provisions.find((p) => p.id === "trade-deadline")).toMatchObject({ status: "ask-commissioner" });
   });
 
   it("flags a main roster over 15 after the trade", () => {

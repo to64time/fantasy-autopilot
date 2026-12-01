@@ -11,7 +11,7 @@ When a change alters what a section below says, update the section in the same c
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
-  under the cap, two-ways out of matching, the deadline, the Nov 15 reminder, Stepien and the apron #2 pick freeze,
+  under the cap, two-ways out of matching, the deadline, the offseason-signing reminder (Dec 1 in 2026-27, the commissioner's; the CBA's Nov 15), Stepien and the apron #2 pick freeze,
   the main-roster limit; open points come back `unclear` or as a note, never guessed; the withholding is only a hint).
   `waiver.ts` (Nov 30 2026; provision `waivers-dead-money`): `waiverRows` works out, for each contract owing salary
   after this season, the later seasons pulled into this one (payroll, band, fees added, salary to shed for no fee),
