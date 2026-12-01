@@ -33,7 +33,12 @@ entries as they were written.
   `slack-waiver-answer-2026-11-30`) and to `docs/CBA-DIGEST.md`. Worked by hand from the fee bands (Pg. 1): Thomas's
   $51.75M pulled forward is +$248 in fees with nothing shed, +$84 with $30M shed, $0 with $51.75M shed; the fees for
   today's $199.4M payroll come to $41.76 and FODS shows them unpaid.
-- One ruleset entry and docs; no code or database change; no deploy.
+- Built on Kyle's picks ("Waiver calc + league fees"; "Both"), test first: `packages/rules/src/waiver.ts`
+  (`waiverRows`: the later seasons pulled into this one with the payroll, band, fees added and the salary to shed for
+  no fee; the five-season stretch; the next-offseason waiver, marked not ruled on; `feesUnpaid`; `waiverRuling`, which
+  gates the table on the provision) and the Cap page's "If you waive him" table and paid-up-to tag. The calendar's
+  rookie-option title now says what was decided. `trigger.dev`, `@trigger.dev/sdk`, `@trigger.dev/build` 4.7.3 → 4.8.10.
+- Checks: typecheck clean; 188 files, 1,835 passed, 5 skipped. Not merged, not deployed; no database change.
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`

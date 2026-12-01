@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 6:20 PM PST
+# Handoff — Mon Nov 30, 2026, 7:10 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -25,8 +25,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   (merged, Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
   Windows-safe, failing the build when a group copies nothing. Not yet proven on a real build (the cloud cannot log in to
   Trigger.dev): the next deploy's log must say "[repo-files] copied N files". Until then, deploy from Actions.
-- **The repo's Trigger.dev CLI (4.7.3) can no longer log in**; `npx trigger.dev@latest login` (4.8.10) did, and the
-  4.7.3 deploy then ran. Bumping `trigger.dev` / `@trigger.dev/*` is its own change with tests.
+- **Built Nov 30 evening, on branch `claude/festive-wright-08btfl`, not merged, not deployed** (Kyle: "Waiver calc +
+  league fees", "Both"): the Cap tab's "If you waive him" table and the unpaid-fees tag (`@fa/rules` `waiver.ts`;
+  shown once a salary read stores the ruleset with `waivers-dead-money`, so after the worker deploy and one read); the
+  calendar's rookie-option entry corrected; `trigger.dev` / `@trigger.dev/*` 4.7.3 → 4.8.10 (typecheck and tests pass;
+  not proven on a real build: the next Actions deploy is the proof, and rolls back if it fails).
 - **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
@@ -54,7 +57,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection
    nba-daily-v1.5`; the Oct 23 row `expired` after the next 6 AM PT `hawks-grade`; no new open exceptions; drizzle has
    13 migrations and the lifecycle triggers are on `actions`.
-2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven); the CLI bump to 4.8.x.
+2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven), on CLI 4.8.10 once this branch is
+   merged.
 3. Dec 1: the first CI run on a code PR. After Apr 20 2027: the holdout runs, once each (`pnpm
    backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,

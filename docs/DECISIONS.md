@@ -147,6 +147,8 @@ session log (`docs/history/`) has the conversations.
   Jackson, Bogdanovic, Williams, Trent, Thomas, Anthony; Peterson not available. Retention is year 1 only (CBA Pg. 5).
 - Waivers (Nov 30): he posted the four waiver questions to the commissioner himself (what a plain waiver leaves on
   the books, future seasons, how many players, whether dead money trades). No one is waived until the answer.
+- What to build next (Nov 30 evening, multiple choice): **"Waiver calc + league fees"**, and for the calendar's stale
+  rookie-option entry and the Trigger.dev CLI bump, **"Both"**. Built on `claude/festive-wright-08btfl`.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

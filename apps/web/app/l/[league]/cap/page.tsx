@@ -1,5 +1,5 @@
 import type { FodsCapPage } from "@fa/connector-fods";
-import { CAP_BAND_LABEL, money } from "@fa/rules";
+import { CAP_BAND_LABEL, feesUnpaid, money, waiverRows, waiverRuling } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
 import { OffseasonPlan } from "@/components/OffseasonPlan";
@@ -48,6 +48,10 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   // The contracts and the Stepien check stand without FODS's payroll total (audit BUG-179).
   const facts = capFacts(page, rs?.cap);
   const seasons = page.seasons;
+  // The waiver table: only under a ruleset that carries the ruling, and only for the 15-man unit (the cap's payroll).
+  const ruling = rs ? waiverRuling(rs) : undefined;
+  const waivers = ruling && view && rs?.cap ? waiverRows(rs.cap, view.sheet.payroll, page.units.filter((u) => u.unit === "active").flatMap((u) => u.contracts)) : [];
+  const unpaid = view && rs?.cap && page.paidUpTo !== undefined ? feesUnpaid(rs.cap, view.sheet.payroll, page.paidUpTo) : undefined;
   return (
     <>
       <Flash sp={await searchParams} />
@@ -61,6 +65,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
             </div>
             <div className="row">
               {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 3)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
+              {unpaid !== undefined && page.paidUpTo !== undefined ? <span className={`tag ${unpaid > 0 ? "bad" : "good"}`}>{unpaid > 0 ? `Paid up to ${millions(page.paidUpTo)} on FODS: about $${unpaid.toFixed(2)} of fees not paid yet` : `Paid up to ${millions(page.paidUpTo)} on FODS: nothing owed`}</span> : null}
               <span className="tag">League fee over the cap ≈ ${view.sheet.fee.toFixed(2)} (estimate: the league&apos;s Salary Calculator decides)</span>
             </div>
             <div className="tiles">
@@ -94,6 +99,29 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
         <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
         {read}
       </section>
+      {ruling && view && waivers.length ? (
+        <section className="card tight" aria-labelledby="waive">
+          <h2 id="waive" className="eyebrow" style={{ margin: "0 8px 8px" }}>If you waive him · {waivers.length}</h2>
+          <p className="notes" style={{ margin: "0 8px 8px" }}>A plain waiver changes nothing on the books: the whole contract stays as dead money and cannot be traded. These are the three ways to move the money. Payroll today {millions(view.sheet.payroll)}.</p>
+          <div className="scroll">
+            <table>
+              <thead><tr><th scope="col">Player</th><th scope="col" className="r">Owed after this season</th><th scope="col" className="r">Pulled into this season: payroll</th><th scope="col" className="r">Fees added</th><th scope="col" className="r">Shed first for no fee</th><th scope="col" className="r">Stretched, a season</th><th scope="col" className="r">Waived next offseason</th></tr></thead>
+              <tbody>{waivers.map((w) => (
+                <tr key={w.name}>
+                  <td>{w.name} <span className="muted">{w.later.length} more {w.later.length === 1 ? "season" : "seasons"}</span></td>
+                  <td className="r num">{millions(w.laterTotal)}</td>
+                  <td className="r num">{millions(w.pullForward.payroll)} <span className={w.pullForward.band === "apron1" || w.pullForward.band === "apron2" ? "bad" : "muted"}>{CAP_BAND_LABEL[w.pullForward.band]}</span></td>
+                  <td className="r num">${w.pullForward.feeAdded.toFixed(2)}</td>
+                  <td className="r num">{millions(w.pullForward.shedForNoFee)}</td>
+                  <td className="r num">{millions(w.stretch.perSeason)} <span className="muted">to {w.stretch.through}</span></td>
+                  <td className="r num">{w.nextOffseason ? <>{millions(w.nextOffseason.dead)} <span className="muted">all in {w.nextOffseason.season}</span></> : "—"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="notes" style={{ margin: "8px 8px 0" }}>Pulled into this season: every later season, options included, counts now and nothing after. Fees added is the league fee on that payroll less today&apos;s; it falls to $0 once the salary in the next column has left in trades with none coming back. Stretched: the later money in five even parts from {waivers[0]!.stretch.from}, if his agent agrees (CBA Pg. 10); a buyout can make the total smaller. Waived next offseason: the seasons after next pulled into next, not ruled on yet. Source: {ruling.cite}. Nothing here is a move.</p>
+        </section>
+      ) : null}
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
       {offseason ? <OffseasonPlan plan={offseason.payload} /> : board ? <p className="empty">No offseason plan yet: it is built with the next contracts board.</p> : null}
       <section className="card tight" aria-labelledby="contracts">

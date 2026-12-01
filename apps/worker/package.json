@@ -21,12 +21,12 @@
     "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
-    "@trigger.dev/sdk": "4.7.3",
+    "@trigger.dev/sdk": "4.8.10",
     "drizzle-orm": "0.45.4",
     "playwright-core": "1.64.0"
   },
   "devDependencies": {
-    "@trigger.dev/build": "4.7.3",
-    "trigger.dev": "4.7.3"
+    "@trigger.dev/build": "4.8.10",
+    "trigger.dev": "4.8.10"
   }
 }
