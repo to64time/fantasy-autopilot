@@ -114,3 +114,16 @@ trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**.
   is counted back. In "shadow" the versions and the ranking are tonight's and the ideas built and ranked by the net are
   saved beside (`hawks-brainstorm` `salaryIdeas`); "on" picks the ask / expected / walk-away versions and ranks by the
   net.
+
+## The trade block and keeping half (Kyle, Nov 30 2026)
+- **More to sell.** Kyle's #tradeblock post (draft capital back; up to 50% of this season's salary kept "if i get the
+  right return") lists Thybulle, Jackson, Trent and Achiuwa beside the expiring vets and Thomas: they are in
+  `trades.sell.names`, so the generator builds sell ideas for them and may use them as salary in a buy.
+- **Keeping half: facts only** (multiple choice). No pricing rule: withholding is still tried only when a version fails
+  on salary. Each sell idea carries `keepHalf` when the cap block, the buyer's payroll and the player's salary are
+  known: the dollars kept (`withhold.maxShare`, to the $1,000 below), his salary to the buyer, the buyer's payroll and
+  band after the expected version in full and with the share kept, and the league fees it saves them. The page shows
+  it as one line; it is not in the grade or the ranking.
+- **How a kept share counts** (provision `withheld-salary`, the league's books): the sender's dead money for that
+  season only; the receiver carries the rest; later seasons go in full. Which figure the salary matching uses on each
+  side is still the commissioner's to say, so a version that withholds stays `unclear`.

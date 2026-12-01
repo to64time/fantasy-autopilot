@@ -38,7 +38,17 @@ entries as they were written.
   no fee; the five-season stretch; the next-offseason waiver, marked not ruled on; `feesUnpaid`; `waiverRuling`, which
   gates the table on the provision) and the Cap page's "If you waive him" table and paid-up-to tag. The calendar's
   rookie-option title now says what was decided. `trigger.dev`, `@trigger.dev/sdk`, `@trigger.dev/build` 4.7.3 → 4.8.10.
-- Checks: typecheck clean; 188 files, 1,835 passed, 5 skipped. Not merged, not deployed; no database change.
+- Checks: typecheck clean; 188 files, 1,835 passed, 5 skipped. PR #156, merged after CI passed (the first CI run
+  since the Actions minutes reset); no database change, not deployed to the worker.
+- A correction made to Kyle: I had said the nightly ideas knew nothing of retention or picks back. The Brainstorm
+  already sold the expiring vets and Thomas for picks (17 of the Nov 29 night's 26 ideas) and withheld salary when a
+  version failed on matching; only the League tab's ideas are player-for-player.
+- Built on "Retention + picks in ideas" / "Facts only": `trades.sell.names` gains Thybulle, Jackson, Trent and Achiuwa
+  (his #tradeblock post); `brainstormTrades` takes the ruleset's `cap` and gives each sell idea `keepHalf` (the kept
+  dollars, his salary to the buyer, the buyer's payroll and band in full and with half kept, the league fees saved, on
+  the expected version); the Brainstorm page shows it as a line; provision `withheld-salary` now records the league's
+  practice from six trades on FODS's books (still `ask-commissioner` for which figure the matching uses).
+- Kyle posted the waiver follow-up himself (the offseason pull-forward, an in-season date, an uneven stretch).
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`

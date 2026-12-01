@@ -715,12 +715,13 @@
     },
     {
       "id": "withheld-salary",
-      "summary": "A team may withhold up to 50% of a player's year-1 salary to comply (Pg. 5), but how the withheld part counts (still on the sender's payroll? off the receiver's matching?) is not written. The checker never assumes a withholding; it says how much would have to be withheld to make a failed match fit.",
+      "summary": "A team may withhold up to 50% of a player's year-1 salary (Pg. 5). On the league's books (FODS cap tables of Nov 21 2026, six trades this season) the withheld share stays with the sending team as dead money for that season only, the receiving team carries the rest of that season's salary, and later seasons go to it in full: Ja Morant ($17.0M dead in Portland, $17.0M at Golden State, his $34.0M option whole), Paul George, Jaren Jackson, Amen Thompson, Derrick White, Lauri Markkanen. Shares other than half are used (Thompson 33.6%; Julian Champagnie 13.6%, announced Nov 22, after that read). Still not written: which figure each side's salary matching uses. The checker never assumes a withholding; it says how much would have to be withheld to make a failed match fit.",
       "status": "ask-commissioner",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 5 Trades",
-        "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant."
+        "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant.",
+        "note": "The league's practice: the commissioner's #woj-bombs posts (Morant \"50% retained\", Nov 19 2026, https://thedynastyassociation.slack.com/archives/C02NMC6KXU2/p1795127254155969; Champagnie \"retaining 13.6%\", Nov 22; George \"retaining 50%\" and Thompson \"retaining 33.6%\", Nov 6) against the Dead Money rows of FODS's cap tables read Nov 21 2026 (the fods-cap-tables snapshot)."
       }
     },
     {

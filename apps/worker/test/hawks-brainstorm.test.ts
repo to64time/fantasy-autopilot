@@ -101,7 +101,10 @@ describe("the brainstorm in the worker", () => {
 
   it("sells the expiring vets and Cam Thomas, never Peterson; my picks from FODS with the dynasty table; real payrolls in the check", () => {
     const snap = build();
-    expect(snap.notes[0]).toMatch(/to sell \(Kyle Kuzma, Jordan Poole, Cameron Thomas, Grant Williams\)/);
+    // The contracts ending this season, Cam Thomas, and the four Kyle put on the trade block on Nov 30 2026 (front-office.json).
+    expect(snap.notes[0]).toMatch(/^8 to sell \(/);
+    for (const name of ["Kyle Kuzma", "Jordan Poole", "Cameron Thomas", "Grant Williams", "Matisse Thybulle", "Isaiah Jackson", "Gary Trent", "Precious Achiuwa"]) expect(snap.notes[0]).toContain(name);
+    expect(snap.notes[0]).not.toMatch(/to sell \([^)]*Darryn Peterson/);
     expect(snap.ideas.flatMap((i) => i.versions.flatMap((v) => v.giveNames))).not.toContain("Darryn Peterson");
     expect(snap.ideas.length).toBeGreaterThan(0);
     for (const i of snap.ideas) {

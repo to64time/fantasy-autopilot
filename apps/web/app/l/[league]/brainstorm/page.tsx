@@ -1,3 +1,4 @@
+import { CAP_BAND_LABEL } from "@fa/rules";
 import type { BrainstormIdea, BrainstormTag } from "@fa/planner/nba-brainstorm";
 import { Flash } from "@/components/Flash";
 import { type BrainstormSnapshot, REASON_LABEL } from "@/lib/brainstorm";
@@ -81,6 +82,13 @@ function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; lea
         {KIND_LABEL[idea.kind]} {idea.focus.name} · {idea.teamName} <span className="muted" style={{ fontSize: 14 }}>({idea.timeline})</span>
       </h2>
       {idea.tags.length ? <div>{idea.tags.map((t) => <span key={t} className="tag good" style={{ marginRight: 6 }}>{TAG_LABEL[t]}</span>)}</div> : null}
+      {idea.keepHalf ? (
+        <p className="notes">
+          If you keep half ({money(idea.keepHalf.amount)} this season): he costs them {money(idea.keepHalf.theirSalary)}, their payroll is {money(idea.keepHalf.payrollHalf)} instead of {money(idea.keepHalf.payrollFull)}
+          {idea.keepHalf.feeSaved > 0 ? `, about $${idea.keepHalf.feeSaved.toFixed(2)} less in league fees` : ", no league fees either way"}
+          {idea.keepHalf.bandFull !== idea.keepHalf.bandHalf ? `, and they are ${CAP_BAND_LABEL[idea.keepHalf.bandHalf].toLowerCase()} instead of ${CAP_BAND_LABEL[idea.keepHalf.bandFull].toLowerCase()}` : ""}. The kept half stays on your books as dead money this season; later seasons go to them in full. A fact for the pitch, not in the grade.
+        </p>
+      ) : null}
       <div className="scroll">
         <table>
           <thead><tr><th scope="col">Version</th><th scope="col">I give</th><th scope="col">I get</th><th scope="col" className="r">Me /g</th><th scope="col" className="r">Them /g</th><th scope="col">Salaries</th><th scope="col"><span className="sr-only">Like</span></th></tr></thead>

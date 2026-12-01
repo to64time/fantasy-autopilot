@@ -341,3 +341,43 @@ describe("firstLegal (audit, Nov 24)", () => {
     expect(firstLegal(input, team, "expected", cands.slice(0, 49), new Set())).toBeUndefined();
   });
 });
+
+describe("keeping half a sold player's salary (Kyle, Nov 30 2026: facts only)", () => {
+  const cap = JSON.parse(readFileSync(root + "leagues/hawks/ruleset.v1.json", "utf8")).cap;
+  it("says what it does for the buyer: his salary to them, the fees saved, the band", () => {
+    const out = brainstormTrades(base({ cap }));
+    const sells = out.ideas.filter((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma");
+    expect(sells.length).toBeGreaterThan(0);
+    for (const idea of sells) {
+      const k = idea.keepHalf!;
+      expect(k.amount).toBe(17_500_000);
+      expect(k.theirSalary).toBe(17_500_000);
+      expect(k.payrollFull - k.payrollHalf).toBe(17_500_000);
+      expect(k.feeSaved).toBeGreaterThanOrEqual(0);
+    }
+    // The contender at $205.0M taking Kuzma for picks alone: $240.0M in full (apron #2), $222.5M with half kept.
+    const con = sells.find((i) => i.teamId === "con" && i.versions.find((v) => v.label === "expected")!.getNames.every((n) => n.includes("(")));
+    if (con) {
+      expect(con.keepHalf).toMatchObject({ payrollFull: 240_000_000, payrollHalf: 222_500_000, bandFull: "apron2", bandHalf: "apron2" });
+      // 17.5M inside apron #2 at $5.50 a $1M
+      expect(con.keepHalf!.feeSaved).toBeCloseTo(96.25, 2);
+    }
+  });
+  it("is left off without the cap, the buyer's payroll or a salary, and off buys and absorbs", () => {
+    expect(brainstormTrades(base()).ideas.every((i) => i.keepHalf === undefined)).toBe(true);
+    const out = brainstormTrades(base({ cap }));
+    expect(out.ideas.filter((i) => i.kind !== "sell").every((i) => i.keepHalf === undefined)).toBe(true);
+    const noPayroll = brainstormTrades(base({ cap, teams: [{ ...contender(), payroll: undefined }] }));
+    expect(noPayroll.ideas.every((i) => i.keepHalf === undefined)).toBe(true);
+  });
+  it("counts the salary the expected version brings back to us off their payroll", () => {
+    const out = brainstormTrades(base({ cap }));
+    const mine = new Map(me().players.map((p) => [p.name, p.salary ?? 0]));
+    for (const idea of out.ideas.filter((i) => i.keepHalf)) {
+      const exp = idea.versions.find((v) => v.label === "expected")!;
+      const team = [contender(), seller(), apron()].find((t) => t.teamId === idea.teamId)!;
+      const back = exp.get.reduce((s, id) => s + (team.players.find((p) => p.id === id)?.salary ?? 0), 0);
+      expect(idea.keepHalf!.payrollFull).toBe(team.payroll! - back + mine.get(idea.focus.name)!);
+    }
+  });
+});

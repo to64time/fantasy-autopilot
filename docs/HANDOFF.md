@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 7:10 PM PST
+# Handoff — Mon Nov 30, 2026, 8:05 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -25,11 +25,15 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   (merged, Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
   Windows-safe, failing the build when a group copies nothing. Not yet proven on a real build (the cloud cannot log in to
   Trigger.dev): the next deploy's log must say "[repo-files] copied N files". Until then, deploy from Actions.
-- **Built Nov 30 evening, on branch `claude/festive-wright-08btfl`, not merged, not deployed** (Kyle: "Waiver calc +
-  league fees", "Both"): the Cap tab's "If you waive him" table and the unpaid-fees tag (`@fa/rules` `waiver.ts`;
-  shown once a salary read stores the ruleset with `waivers-dead-money`, so after the worker deploy and one read); the
-  calendar's rookie-option entry corrected; `trigger.dev` / `@trigger.dev/*` 4.7.3 → 4.8.10 (typecheck and tests pass;
-  not proven on a real build: the next Actions deploy is the proof, and rolls back if it fails).
+- **Merged Nov 30 evening, PR #156 (CI green, the first run since the minutes reset), not deployed to the worker:**
+  the Cap tab's "If you waive him" table and unpaid-fees tag (`@fa/rules` `waiver.ts`; the table shows once a salary read
+  stores the ruleset with `waivers-dead-money`, so after the worker deploy and one read), the calendar's rookie-option
+  entry, `trigger.dev` / `@trigger.dev/*` 4.8.10 (not proven on a real build: the next Actions deploy is the proof).
+- **Built after it, on `claude/festive-wright-08btfl`** (Kyle: "Retention + picks in ideas", then "Facts only"): the
+  Brainstorm sells the four more players on his trade block (Thybulle, Jackson, Trent, Achiuwa: `front-office.json`
+  `trades.sell.names`); each sell idea says what keeping half does for the buyer (`keepHalf`: his salary to them, their
+  payroll and band, the league fees saved; never in the grade); `withheld-salary` now records the league's practice
+  (the kept share is the sender's dead money that season only).
 - **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
@@ -49,6 +53,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   into this season; no limit on players; dead money cannot be traded. For Cameron Thomas: pulling his $51.75M forward
   with no salary shed puts payroll at $251.2M (apron #2, about $248 more in league fees); it costs nothing extra once
   $51.75M of salary has left in trades. So: trades first, then decide. Kyle has not decided.
+- **Kyle posted the waiver follow-up himself** (Nov 30): does an offseason waiver pull the last season into the new
+  one, is there an in-season date for the pull-forward, can a stretch be uneven. Not answered yet. If the offseason
+  pull is allowed, Thomas waived next summer puts $51.75M on 2027-28 (about $124M guaranteed, under the cap, no fees).
 - **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
   draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
   next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
