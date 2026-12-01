@@ -165,6 +165,9 @@ session log (`docs/history/`) has the conversations.
   bottom-3 record with 2 balls, for every team); then **"also build it out for lottery chances"** (where each pick
   can land in the draw).
 - Its pull request (multiple choice): **"PR and merge on green CI"** (PR #161).
+- Indiana's offer for Poole, graded with the finish odds (Dec 1): the advice was to counter with Ayton + OKC's 2027 first
+  (settle at Indiana's 2028 first; the two seconds only near Dec 31). On the drafted DM: **"no dont send it to gino"**:
+  nothing goes to Gino from a chat.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

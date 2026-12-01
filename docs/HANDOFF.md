@@ -46,8 +46,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward
   deadline, the end of the regular season, is Feb 10? (2) For the 2027 lottery, is every pick 1-16 drawn by the
   balls, or only the first few, with the rest by record?"
-- **Indiana's offer for Poole** (Gino, Nov 30): Ayton's expiring and two seconds (2029+). Advice: ask for OKC's 2027
-  first (62% a bottom-3 record tonight) or Indiana's 2028 first. No replies under the #tradeblock post yet.
+- **Indiana's offer for Poole** (Gino, Nov 30): Ayton's expiring and two seconds (2029+). Graded Dec 1 with the finish
+  odds: counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds only near Dec 31 (trading Poole leaves
+  the Hawks' own pick flat: bottom 3 6.7% → 19.1%, play-in 12.8% → 2.9%, #1 7.6% → 7.5%). **Kyle: "no dont send it to
+  gino"**: no DM to Gino from a chat. No replies under the #tradeblock post yet.
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
   by Dec 31 Thybulle, Poole, Kuzma, Jackson; Trent as filler; let Bogdanovic, Williams, Topic, Anthony expire. Thomas:
   keep until summer 2027, then waive with the pull into 2027-28 (now the in-season pull's last day is Feb 10).
