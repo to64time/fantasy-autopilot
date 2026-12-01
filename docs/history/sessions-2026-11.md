@@ -21,6 +21,12 @@ entries as they were written.
   Ejiofor, the three G-League deals), four reach 2029-30 (Peterson, Achiuwa, Jackson, Thybulle).
 - Noticed, not changed: `leagues/hawks/calendar.json` still titles the Nov 30 rookie-option entry "undecided" (both
   were decided Nov 25); asked Kyle, no answer yet. FODS's My Team still shows "need billing: yes" (paid up to $164.96M).
+- Waivers: read CBA Pg. 10 (waive any time; waive-and-stretch and buyouts through the agent, up to five years; no
+  refund for lowering payroll, Pg. 2). The CBA does not say what a plain waiver leaves; FODS's dead-money rows show
+  whole contracts kept (Jaden Ivey, OKC: $22.0M / $23.1M / $24.2M / $25.3M). Advice: waive no one; ask Thomas's agent for
+  a buyout number. Drafted the four questions for the commissioner; Kyle posted them himself.
+- Trade block: drafted, Kyle added Achiuwa, "post it to tradeblock": posted as him through the claude.ai Slack
+  connector (one message, https://thedynastyassociation.slack.com/archives/C02EJ5Q9NK0/p1796085003128539).
 - No code, ruleset or database change; no deploy.
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
