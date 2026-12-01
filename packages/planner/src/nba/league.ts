@@ -10,6 +10,7 @@
  *   across theirs (contenders × 0.5, the middle × 0.8, rebuilders × 0.9); the CBA's salary check, when salaries are
  *   known, drops the illegal ones (the Capologist's veto). The best few per team with different targets.
  */
+import type { TradeLotteryView } from "./finish-odds";
 import type { CapContract, CapTradeSide, DraftPick, Ruleset, TradeCheck } from "@fa/rules";
 import { checkTradeSalary, stepienGaps } from "@fa/rules";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
@@ -303,6 +304,8 @@ export interface LeagueIdea {
   mePerGameNet?: number;
   /** The salary it adds (dollars, negative: off my books) in each season of the window. */
   salaryBySeason?: number[];
+  /** The lottery effect (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas"): the season with and without it. */
+  lottery?: TradeLotteryView;
   /** Players in it whose salary is not known (counted as none). */
   salaryUnknown?: string[];
 }

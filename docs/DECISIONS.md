@@ -176,6 +176,9 @@ session log (`docs/history/`) has the conversations.
   (`docs/SLACK-INTEL.md` → Trade offers; `docs/NBA-FINISH-ODDS.md` → In the offer alert).
 - **"fix the dates"** (Nov 30, about 9:50 PM PST): Session 4u had written the UTC date (Dec 1) for work done Mon Nov 30
   evening PST; corrected in its docs, rulebook note and code comments.
+- "whats left to build", then **"build the lottery effect into the trade ideas"** (Nov 30, about 10 PM PST): every
+  League-tab idea and every Brainstorm idea's expected version carries its lottery effect, one line beside the grade
+  (`docs/NBA-FINISH-ODDS.md` → On the nightly trade ideas); the sweep's time limit is 10 minutes.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

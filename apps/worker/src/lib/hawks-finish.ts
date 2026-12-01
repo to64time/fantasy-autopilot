@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { type NbaGame, gamesOn, saveSnapshot } from "@fa/ingest";
-import { FINISH_MODEL, type FinishFit, type FinishPick, type FinishPlayer, type FinishSnapshot, type PendingPeriod, foldPending, habitRatios, remainingPeriods, simulateFinish, teamPeriodMean } from "@fa/planner/nba-finish-odds";
+import { FINISH_MODEL, type FinishFit, type FinishPick, type FinishPlayer, type FinishSnapshot, type PendingPeriod, type TradeLotteryView, finishReplayer, foldPending, parseIdeaPick, tradeLotteryView, habitRatios, remainingPeriods, simulateFinish, teamPeriodMean } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -146,3 +146,70 @@ export async function refreshFinishOdds(db: Db, input: Omit<Parameters<typeof bu
   await saveSnapshot(db, { leagueId: FINISH_LEAGUE_ID, source: "worker", kind: FINISH_KIND, periodKey: input.date, fetchedAt: input.now, payload: snap });
   return snap;
 }
+
+/** One idea's trade, as the ideas write it: my players and picks ("pick:2027|1|OKC") out, theirs in. */
+export interface IdeaTrade {
+  key: string;
+  teamId: string;
+  give: readonly string[];
+  get: readonly string[];
+}
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const pair = (p: readonly [number, number]): [number, number] => [r3(p[0]), r3(p[1])];
+
+/**
+ * The lottery effect of each nightly idea (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas"): the season
+ * without a trade played once on tonight's finish-odds inputs, then each idea's own (`finishReplayer`, 2,000 seasons on
+ * one seed), the same trade twice computed once. Ideas past the time budget get none; the count says so.
+ */
+export function ideaLotteries(input: {
+  finish: FinishSnapshot;
+  ruleset: Ruleset;
+  trades: readonly IdeaTrade[];
+  /** The other team's Fantrax picks (for the firsts an idea gets). */
+  theirPicks: (teamId: string) => ReadonlyArray<{ year: number; round: 1 | 2; from: string; fromTeamId?: string; fromName?: string }>;
+  sims?: number;
+  budgetMs?: number;
+  clock?: () => number;
+}): { byKey: Map<string, TradeLotteryView>; done: number; skipped: number } {
+  const byKey = new Map<string, TradeLotteryView>();
+  const f = input.finish;
+  if (!f.inputs) return { byKey, done: 0, skipped: input.trades.length };
+  const clock = input.clock ?? (() => Date.now());
+  const start = clock();
+  const budget = input.budgetMs ?? 60_000;
+  const replay = finishReplayer({ inputs: f.inputs, ruleset: input.ruleset, c: f.c, tau: f.tau, sims: input.sims ?? 2000 });
+  const year = f.seasonEnds ? Number(f.seasonEnds.slice(0, 4)) : (f.picks[0]?.year ?? 0);
+  const seen = new Map<string, TradeLotteryView>();
+  let done = 0;
+  let skipped = 0;
+  for (const t of input.trades) {
+    const players = (ids: readonly string[]) => ids.filter((id) => !id.startsWith("pick:"));
+    const firsts = (ids: readonly string[]) => ids.map(parseIdeaPick).filter((p): p is NonNullable<typeof p> => !!p && p.year === year && p.round === 1);
+    const sig = `${t.teamId}|${[...t.give].sort().join(",")}|${[...t.get].sort().join(",")}`;
+    const cached = seen.get(sig);
+    if (cached) {
+      byKey.set(t.key, cached);
+      continue;
+    }
+    if (clock() - start > budget) {
+      skipped += 1;
+      continue;
+    }
+    const after = replay.after({ a: f.myTeamId, b: t.teamId, aGives: players(t.give), bGives: players(t.get) });
+    const getCodes = new Set(firsts(t.get).map((p) => p.from));
+    const getFirsts = input.theirPicks(t.teamId).filter((p) => p.year === year && p.round === 1 && getCodes.has(p.from));
+    const v = tradeLotteryView({ before: replay.before, after, myTeamId: f.myTeamId, theirTeamId: t.teamId, myFirsts: f.picks, giveCodes: firsts(t.give).map((p) => p.from), getFirsts, year });
+    const view: TradeLotteryView = {
+      sims: v.sims,
+      teams: v.teams.map((x) => ({ ...x, wins: pair(x.wins), playoffs: pair(x.playoffs), playIn: pair(x.playIn), threeBalls: pair(x.threeBalls), bottomThree: pair(x.bottomThree), firstPick: pair(x.firstPick) })),
+      picks: v.picks.map((p) => ({ ...p, inLottery: pair(p.inLottery), firstPick: pair(p.firstPick), avgSlot: [p.avgSlot[0] === undefined ? undefined : r3(p.avgSlot[0]), p.avgSlot[1] === undefined ? undefined : r3(p.avgSlot[1])] })),
+    };
+    seen.set(sig, view);
+    byKey.set(t.key, view);
+    done += 1;
+  }
+  return { byKey, done, skipped };
+}
+

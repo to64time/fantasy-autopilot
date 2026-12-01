@@ -81,6 +81,10 @@ export const hawksLeague = task({
   id: HAWKS_LEAGUE_TASK,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
+  // The finish odds and each idea's lottery effect add about a minute (Nov 30 2026; the ideas' own budget is 60 s):
+  // 10 minutes instead of the project's 5, so a slow night never cuts the map off. About $0.12 a month more of the free
+  // plan's $5 credit at small-2x.
+  maxDuration: 600,
   run: async () => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {

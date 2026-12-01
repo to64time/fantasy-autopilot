@@ -4,7 +4,7 @@ import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
 import type { NbaGame } from "@fa/ingest";
 import { HAWKS_ALIGNMENT } from "@fa/planner/nba-race";
 import { requireRuleset } from "@fa/rules";
-import { buildFinishOdds, finishFit, finishPlayers } from "../src/lib/hawks-finish";
+import { buildFinishOdds, finishFit, finishPlayers, ideaLotteries } from "../src/lib/hawks-finish";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
 const HAWKS = "ey8ec4urmo1jpsti";
@@ -82,5 +82,33 @@ describe("the nightly finish odds (buildFinishOdds)", () => {
 
   it("reads a roster's positions and status from Fantrax and its numbers from the projection", () => {
     expect(finishPlayers(values[0]!)[0]).toEqual({ id: values[0]!.players[0]!.id, name: "P0", positions: ["G"], status: "active", nbaTeam: "BOS", perGame: 25, pPlay: 1 });
+  });
+});
+
+describe("each nightly idea's lottery effect (ideaLotteries)", () => {
+  const snap = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date("2026-12-01T07:39:00Z"), myTeamId: HAWKS, standings, periods, values, schedule, sims: 200, seed: 3 });
+  const OKC = teams.find((t) => t.name === "Oklahoma City Thunder")!.id;
+  const okcPicks = () => [{ year: 2027, round: 1 as const, from: "OKC", fromTeamId: OKC }];
+  const sell = { key: "a", teamId: CLE, give: [`${HAWKS}-0`], get: ["pick:2027|1|OKC"] };
+
+  it("plays each idea once, reuses a repeated trade, and names the firsts that change hands", () => {
+    const r = ideaLotteries({ finish: snap, ruleset, trades: [sell, { ...sell, key: "b" }], theirPicks: okcPicks, sims: 300 });
+    expect(r).toMatchObject({ done: 1, skipped: 0 });
+    expect(r.byKey.get("b")).toBe(r.byKey.get("a"));
+    const v = r.byKey.get("a")!;
+    expect(v.teams.map((t) => t.me)).toEqual([true, false]);
+    expect(v.picks.find((p) => p.side === "you get")?.label).toBe("2027 1st (OKC)");
+    expect(v.picks.find((p) => p.side === "yours")?.label).toBe("2027 1st (CLE)");
+  });
+
+  it("stops at its time budget and says how many it left out", () => {
+    let t = 0;
+    const r = ideaLotteries({ finish: snap, ruleset, trades: [sell, { key: "c", teamId: CLE, give: [`${HAWKS}-1`], get: [] }], theirPicks: okcPicks, sims: 100, budgetMs: 10, clock: () => (t += 20) });
+    expect(r).toMatchObject({ done: 0, skipped: 2 });
+  });
+
+  it("gives none without the finish odds' inputs", () => {
+    const { inputs: _drop, ...bare } = snap;
+    expect(ideaLotteries({ finish: bare, ruleset, trades: [sell], theirPicks: okcPicks })).toMatchObject({ done: 0, skipped: 1 });
   });
 });

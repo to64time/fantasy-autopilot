@@ -13,6 +13,7 @@
  * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
+import type { TradeLotteryView } from "./finish-odds";
 import { type Cap, type CapBand, capBand, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
@@ -185,6 +186,11 @@ export interface BrainstormIdea {
   notes: string[];
   /** The ranking key: the expected version's gain for me, plus tag and reaction adjustments. */
   score: number;
+  /**
+   * The lottery effect of the expected version (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas"):
+   * the season with and without it, beside the grade, never in it.
+   */
+  lottery?: TradeLotteryView;
 }
 
 export interface Brainstorm {

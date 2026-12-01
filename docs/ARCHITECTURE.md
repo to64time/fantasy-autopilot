@@ -455,7 +455,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   each day, each team's μ) let the Hawks' Trades page play a trade out (`tradeFinishEffect`: the two teams' μ rebuilt from
   their rosters after it, 6,000 seasons each way on one seed) and show both teams' finish and every 2027 first in play
   before → after (`components/HawksTrades.tsx` `LotteryEffect`, `lib/finish-odds.ts` `tradeLotteryView`); beside the
-  verdict, never in it. The page's `maxDuration` is 30 s. The
+  verdict, never in it. The page's `maxDuration` is 30 s. **On the nightly ideas** (Kyle, Nov 30 2026): the sweep builds the finish odds
+  before the ideas; `ideaLotteries` (`finishReplayer`: the no-trade season once, each idea's own on the same 2,000 runs, a
+  repeated trade once, a 60 s budget) puts `lottery` on each `LeagueIdea` and on each `BrainstormIdea` (its expected
+  version); the League tab and the Brainstorm show it as one line (`lotteryIdeaLine`). The `hawks-league` task's
+  `maxDuration` is 600 s. The
   backtest: `@fa/backtest` `nba-finish-odds.ts`, `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` on the nightly
   snapshots exported to `data/raw/hawks/`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
