@@ -568,7 +568,7 @@
     },
     {
       "id": "schedule",
-      "summary": "82 matchups per the CBA; Fantrax's calendar has 92 scoring periods from Oct 20 2026 to Apr 11 2027 (two-day, with one-day periods on heavy days), read from the rules page. The same page's Playoffs setting starts the playoffs in period 63 (Feb 11-12 2027) for 30 periods, so the regular season is periods 1-62 and ends Wed Feb 10 2027; the standings agree (each team 43-game record after period 23: one game in period 1, two in each of periods 2-21, one since, so the 82nd game is period 62). Kyle plans for Feb 10 (Dec 1 2026) until the assistant commissioner confirms. The head-to-head schedule is on Fantrax's Matchups page (not parsed).",
+      "summary": "82 matchups per the CBA; Fantrax's calendar has 92 scoring periods from Oct 20 2026 to Apr 11 2027 (two-day, with one-day periods on heavy days), read from the rules page. The same page's Playoffs setting starts the playoffs in period 63 (Feb 11-12 2027) for 30 periods, so the regular season is periods 1-62 and ends Wed Feb 10 2027; the standings agree (each team 43-game record after period 23: one game in period 1, two in each of periods 2-21, one since, so the 82nd game is period 62). Kyle plans for Feb 10 (Nov 30 2026) until the assistant commissioner confirms. The head-to-head schedule is on Fantrax's Matchups page (not parsed).",
       "status": "manual-only",
       "source": {
         "source": "fantrax-rules",

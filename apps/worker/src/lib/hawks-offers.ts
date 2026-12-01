@@ -74,7 +74,7 @@ export async function withOffers(db: Db, talk: LeagueTalk, league: HawksLeagueSn
 }
 
 /**
- * The lottery effect of an offer's first version for its push (Kyle, Dec 1 2026: "build the lottery effect into offer
+ * The lottery effect of an offer's first version for its push (Kyle, Nov 30 2026: "build the lottery effect into offer
  * alerts"): the season played out with and without it on last night's finish odds (`tradeFinishEffect`, as the Trades
  * page plays it), in a few lines. Empty, with the reason, when the finish odds or their inputs are not there yet.
  */

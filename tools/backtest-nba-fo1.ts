@@ -1,5 +1,5 @@
 /**
- * FO-1 (docs/NBA-FINISH-ODDS.md → Study FO-1, pre-registered Dec 1 2026): which forecast of a team's period score the
+ * FO-1 (docs/NBA-FINISH-ODDS.md → Study FO-1, pre-registered Nov 30 2026): which forecast of a team's period score the
  * finish odds use.
  *   pnpm backtest:nba:fo1 [--raw ./data/raw/hawks] [--schedule ./data/raw/nba/nba_schedule_2027.csv]
  *                         [--out docs/backtest/nba-fo1.json] [--record]

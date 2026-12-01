@@ -6,7 +6,7 @@ import { when } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 /**
- * The finish odds and lottery chances (Kyle, Dec 1 2026: "Build the playoff-chance model", "Every finish zone", "also
+ * The finish odds and lottery chances (Kyle, Nov 30 2026: "Build the playoff-chance model", "Every finish zone", "also
  * build it out for lottery chances"; docs/NBA-FINISH-ODDS.md): the nightly `hawks-finish-odds` snapshot. Read-only.
  */
 export default async function Odds({ params }: { params: Promise<{ league: string }> }) {
