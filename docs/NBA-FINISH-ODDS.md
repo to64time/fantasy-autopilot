@@ -179,3 +179,14 @@ and any of Kyle's own whose #1 chance moves a point or more. The trade view and 
 into `@fa/planner` (`tradeLotteryView`, `chance`, `moved`; the site re-exports them), so the page and the push say the
 same thing. Without finish odds with inputs, the push goes out as before and the run's note says why.
 
+## On the nightly trade ideas (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas")
+The nightly sweep now builds the finish odds first, before the ideas, and gives every League-tab idea and the expected
+version of every Brainstorm idea its lottery effect (`apps/worker` `lib/hawks-finish.ts` `ideaLotteries`; `@fa/planner`
+`finishReplayer`): the season without a trade is played once (every team's μ rebuilt from tonight's rosters, the way a
+trade's are), then each idea plays only its own season, 2,000 runs on the same seed, so every difference is the idea's.
+The same trade twice is played once; a trade of picks only gives the season back unchanged. A 60-second budget caps it
+(an idea past it carries none, and the run's note counts them); on the Nov 30 data a night's 73 ideas took 33 s, and the
+sweep's time limit went from 5 to 10 minutes. Shown as one line on each idea (`lotteryIdeaLine`: my wins, play-in,
+bottom-3 and #1-pick chances, their playoff chance, the firsts that change hands), beside the grade and never in it;
+ranking and verdicts are unchanged.
+

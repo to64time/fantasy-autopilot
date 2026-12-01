@@ -9,10 +9,13 @@ import {
   type LotteryEntry,
   type PendingPeriod,
   drawLottery,
+  finishReplayer,
   foldPending,
   habitRatios,
   lotteryAlertLines,
+  lotteryIdeaLine,
   normalCdf,
+  parseIdeaPick,
   remainingPeriods,
   rostersAfterTrade,
   simulateFinish,
@@ -236,4 +239,51 @@ it("words a trade's lottery effect for an alert: my finish, theirs, and the firs
     "Indiana: playoffs 65% → 75%, 39.4 → 40.9 wins.",
     "2027 1st (OKC) (you get): in the lottery 100%, #1 6% → 7%, about 7.8 on average.",
   ]);
+});
+
+describe("many ideas against one season (finishReplayer, the nightly ideas)", () => {
+  const p = (id: string, perGame: number): FinishPlayer => ({ id, positions: ["G", "F", "C"], perGame, pPlay: 1, nbaTeam: "BOS", status: "active" });
+  const days = ["2026-12-02"];
+  const rosters: Record<string, FinishPlayer[]> = Object.fromEntries(ids.map((t) => [t.id, Array.from({ length: 6 }, (_, k) => p(`${t.id}-${k}`, 20))]));
+  rosters[HAWKS]!.push(p("vet", 50));
+  const CHA = ids.find((t) => t.name === "Charlotte Hornets")!.id;
+  const inputs = {
+    standings: ids.map((t) => ({ teamId: t.id, name: t.name, wins: 20, losses: 23, ties: 0, pointsFor: 5000 })),
+    rosters,
+    ratios: Object.fromEntries(ids.map((t) => [t.id, 1])),
+    periods: Array.from({ length: 12 }, (_, i) => ({ period: 24 + i, dates: days })),
+    playing: { "2026-12-02": ["BOS"] },
+    mu: {},
+  };
+  const r = finishReplayer({ inputs, ruleset, c: 0.28, tau: 0, sims: 800, seed: 9 });
+
+  it("plays the season once and gives it back for a trade of picks only", () => {
+    expect(r.after({ a: HAWKS, b: CHA, aGives: ["pick:2027|2|ATL"], bGives: [] })).toBe(r.before);
+  });
+  it("plays each trade on the same draws: selling the vet costs wins and the buyer gains them", () => {
+    const after = r.after({ a: HAWKS, b: CHA, aGives: ["vet"], bGives: [] });
+    const w = (x: typeof after, id: string) => x.teams.find((t) => t.teamId === id)!.expectedWins;
+    expect(w(after, HAWKS)).toBeLessThan(w(r.before, HAWKS) - 1);
+    expect(w(after, CHA)).toBeGreaterThan(w(r.before, CHA) + 1);
+  });
+});
+
+it("reads an idea's pick id and words its lottery effect on one line", () => {
+  expect(parseIdeaPick("pick:2027|1|OKC")).toEqual({ year: 2027, round: 1, from: "OKC" });
+  expect(parseIdeaPick("05uj1")).toBeUndefined();
+  const line = lotteryIdeaLine(
+    {
+      sims: 2000,
+      teams: [
+        { teamId: "atl", name: "Atlanta Hawks", me: true, wins: [24.7, 22.6], playoffs: [0.007, 0.001], playIn: [0.128, 0.029], threeBalls: [0.8, 0.78], bottomThree: [0.067, 0.191], firstPick: [0.076, 0.075] },
+        { teamId: "ind", name: "Indiana Pacers", me: false, wins: [39.4, 40.9], playoffs: [0.651, 0.747], playIn: [0.9, 0.84], threeBalls: [0, 0], bottomThree: [0, 0], firstPick: [0.026, 0.02] },
+      ],
+      picks: [
+        { label: "2027 1st (ATL)", side: "yours", fromName: "Atlanta Hawks", inLottery: [1, 1], firstPick: [0.076, 0.075], avgSlot: [7.7, 7.6] },
+        { label: "2027 1st (OKC)", side: "you get", fromName: "Oklahoma City Thunder", inLottery: [1, 1], firstPick: [0.064, 0.066], avgSlot: [7.9, 7.8] },
+      ],
+    },
+    "Indiana",
+  );
+  expect(line).toBe("you 24.7 → 22.6 wins, play-in 13% → 3%, bottom 3 7% → 19%, #1 pick 8% · Indiana playoffs 65% → 75% · 2027 1st (OKC) (you get) #1 6% → 7%");
 });

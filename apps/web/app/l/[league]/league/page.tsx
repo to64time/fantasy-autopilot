@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { type LeagueSettings, leagues } from "@fa/db";
 import type { LeagueIdea } from "@fa/planner/nba-league";
+import { lotteryIdeaLine } from "@fa/planner/nba-finish-odds";
+import { teamShortName } from "@fa/planner/nba-trade-offers";
 import { whenText } from "@fa/planner/nba-calendar";
 import { Flash } from "@/components/Flash";
 import { FreeAgents } from "@/components/FreeAgents";
@@ -141,6 +143,7 @@ export default async function League({ params, searchParams }: { params: Promise
                   ) : null}
                 </div>
                 {nextSummerLine(offseason, i.salaryBySeason) ? <p className="note-line muted" style={{ margin: 0 }}>{nextSummerLine(offseason, i.salaryBySeason)}</p> : null}
+                {i.lottery ? <p className="note-line muted" style={{ margin: 0 }}>Lottery: {lotteryIdeaLine(i.lottery, teamShortName(i.teamName, s.map))}</p> : null}
                 <IdeaButtons idea={i} date={s.date} league={l.id} filters={f} />
               </li>
             ))}
@@ -150,6 +153,7 @@ export default async function League({ params, searchParams }: { params: Promise
           <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice; &quot;today&quot; under it is the old × 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9 with this season at half (your Nov 5 choice: a rebuilding team does not pay for this season&apos;s points), except that what their rising young players (25 or under, worth their pace in 2029-30) add counts at the league&apos;s × 0.9, since a contender can flip them (since Nov 5 2026, as the Brainstorm and the Trades page count it, so all three show the same figure for them). Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
           <li>{s.sell?.length ? `Ideas selling a player the contracts board marks to sell (${s.sell.map((id) => names.get(id) ?? id).join(", ")}) come first; each team keeps its best one beyond the three (the Cap tab has the board).` : s.contractsNote ? `No sell list tonight: ${s.contractsNote}.` : "The contracts board's sell list leads these ideas once FODS's salaries are read."}</li>
           <li>👍 drafts the WordPress post with the reasoning and puts &quot;post it&quot; on your to-do (Done / Skip); you post it and make the trade on Fantrax yourself. 👎 hides it for good.{s.ideas.length > hidden ? ` ${s.ideas.length - hidden} of tonight's ideas are hidden: liked or declined.` : ""}</li>
+          <li>Lottery: the season played out with and without each idea on tonight&apos;s finish odds (2,000 seasons each way, the same draws; the Odds tab), your wins and chances, theirs, and any 2027 first that changes hands. A fact beside the grade, not in it. The 3 worst records get 2 balls, not 3, so losing more does not always help your pick.</li>
           <li>Slack: {s.talkNote ?? "not read for this map"}. An idea with a team that is shopping a player you would get comes first.</li>
           <li>Salaries: {s.salaries.mine && s.salaries.rosters ? `${s.salaries.mine}; ${s.salaries.rosters}. An illegal trade is never listed.` : "not checked yet: FODS has not been read (FODS_COOKIE on Trigger.dev, docs/SETUP.md §10). Check any idea on the Trades page before you post it."}</li>
         </ul>

@@ -34,6 +34,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   (version 1 of the offer, last night's finish odds; `docs/SLACK-INTEL.md` → Trade offers). Both need a
   nightly snapshot with `inputs`, so after the deploy and one sweep. The offer reader itself (Nov 25) is not live yet:
   production's talk holds no offers, Gino's DM of Nov 30 included.
+- **Merged Nov 30, PR #166:** this session's dates corrected (it had written the UTC date, Dec 1). **Built after it, on
+  `claude/peaceful-ritchie-kosugu`:** the lottery effect on every nightly idea (League tab and Brainstorm, one line each;
+  `ideaLotteries`, 2,000 seasons each, a 60 s budget; 73 ideas took 33 s on the Nov 30 data); the sweep's limit is 10
+  minutes.
 - **Merged, not deployed:** PRs #145-#165 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
   #155 the Windows deploy fix, #156 waiver table + fees + Trigger.dev 4.8.10, #157 trade-block sells, #158 Contracts tab, #161 finish odds, #163 and #165 the lottery effect).
   Migrations 0011 and 0012 not applied. The Windows fix is proven only when a deploy log says "[repo-files] copied N files".

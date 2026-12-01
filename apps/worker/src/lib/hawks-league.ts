@@ -23,7 +23,8 @@ import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConf
 import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshOffseasonPlan } from "./hawks-offseason";
-import { refreshFinishOdds } from "./hawks-finish";
+import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
+import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
@@ -275,6 +276,33 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const seasons = dynastyFit.window.seasons;
   const inputs = values.map((v) => leagueInput(v, standings?.find((s) => s.teamId === v.teamId), seasons));
   const mineV = values.find((v) => v.teamId === myTeamId)!;
+  // The finish odds and lottery chances (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md): tonight's standings and values,
+  // before the ideas, which carry each one's lottery effect from them.
+  let finishNote = "";
+  let finish: FinishSnapshot | undefined;
+  if (standings && periods) {
+    try {
+      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
+      const me = finish.odds.find((o) => o.teamId === myTeamId);
+      finishNote = `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
+    } catch (e) {
+      finishNote = `; finish odds failed: ${(e as Error).message}`;
+    }
+  } else finishNote = "; finish odds skipped (no standings tonight)";
+  // Each idea's lottery effect (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas"): one shared season,
+  // then each idea's own, within a minute in all; ideas past it carry none.
+  const theirPicks = (teamId: string) => values.find((v) => v.teamId === teamId)?.picks ?? [];
+  const withLottery = <T extends { lottery?: TradeLotteryView }>(items: readonly T[], tradeOf: (x: T) => IdeaTrade | undefined): { items: T[]; note: string } => {
+    if (!finish?.inputs) return { items: [...items], note: "" };
+    try {
+      const trades = items.map(tradeOf).filter((t): t is IdeaTrade => !!t);
+      const r = ideaLotteries({ finish, ruleset, trades, theirPicks });
+      const keyOf = new Map(items.map((x) => [x, tradeOf(x)?.key]));
+      return { items: items.map((x): T => { const v = r.byKey.get(keyOf.get(x) ?? ""); return v ? { ...x, lottery: v } : { ...x }; }), note: `${r.done} played out${r.skipped ? `, ${r.skipped} past the minute left without` : ""}` };
+    } catch (e) {
+      return { items: [...items], note: `failed (${(e as Error).message})` };
+    }
+  };
   const myName = mineV.teamName;
   // Every team's picks (Kyle, Oct 28 2026): valued by round from the rookie season on (`pickWindowValues`; the round's outcome spread since nba-dynasty-v1.2), Stepien by the CBA.
   // (a dynasty block without inputs says currentSeason 0: the NBA season then stands in)
@@ -371,7 +399,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   // The league's Slack (Kyle, Oct 28 2026): a team shopping a player we would get comes first; the talk rides on each idea.
   const talk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
   const positionsOf = (id: string) => mineV.players.find((p) => p.id === id)?.positions ?? [];
-  const ideas = rankIdeasByTalk(ranked, talk?.payload, positionsOf);
+  const talked = rankIdeasByTalk(ranked, talk?.payload, positionsOf);
+  const ideaKey = (i: LeagueIdea) => `idea:${i.teamId}:${i.give.join(",")}:${i.get.join(",")}`;
+  const lotteryIdeas = withLottery(talked, (i) => ({ key: ideaKey(i), teamId: i.teamId, give: i.give, get: i.get }));
+  const ideas = lotteryIdeas.items;
+  if (lotteryIdeas.note) finishNote += `; ideas' lottery effect: ${lotteryIdeas.note}`;
   // In shadow, the salary-weighed ranking is saved beside tonight's, for Kyle to compare before he switches it on.
   const salaryIdeas = salaryCost && !salaryCost.rank ? rankIdeasByTalk(ideasWith({ ...salaryCost, rank: true }), talk?.payload, positionsOf) : undefined;
   const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
@@ -402,6 +434,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         })
       : undefined;
     if (snap) {
+      // The expected version of each brainstorm idea, played out like the League tab's ideas.
+      const versionOf = (i: (typeof snap.ideas)[number]) => i.versions.find((v) => v.label === "expected") ?? i.versions[0];
+      const b = withLottery(snap.ideas, (i) => { const v = versionOf(i); return v ? { key: i.key, teamId: i.teamId, give: v.give, get: v.get } : undefined; });
+      snap.ideas = b.items;
+      if (b.note) finishNote += `; brainstorm's lottery effect: ${b.note}`;
       await saveBrainstorm(db, snap, deps.now);
       brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
     } else brainstormNote = rules ? "no brainstorm: no dynasty values for the Hawks tonight" : "no brainstorm: front-office.json has no trades rules";
@@ -471,17 +508,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  // The finish odds and lottery chances (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md): tonight's standings and values.
-  let finishNote = "";
-  if (standings && periods) {
-    try {
-      const f = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
-      const me = f.odds.find((o) => o.teamId === myTeamId);
-      finishNote = `; finish odds (${f.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
-    } catch (e) {
-      finishNote = `; finish odds failed: ${(e as Error).message}`;
-    }
-  } else finishNote = "; finish odds skipped (no standings tonight)";
   const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}${finishNote}`;
   return { text, snapshot };
 }

@@ -625,3 +625,48 @@ export function lotteryAlertLines(view: TradeLotteryView, ctx: { theirShort: str
   for (const p of moving) lines.push(`${p.label} (${p.side}): in the lottery ${moved(p.inLottery)}, #1 ${moved(p.firstPick)}${slot(p.avgSlot[1])}.`);
   return lines;
 }
+
+/**
+ * Many trades against one season (Kyle, Nov 30 2026: "build the lottery effect into the trade ideas"): the season
+ * without a trade is played once, every team's μ rebuilt from tonight's rosters the same way a trade's are, and each
+ * trade then plays only its own season, on the same seed and runs (so every difference is the trade's).
+ */
+export function finishReplayer(input: { inputs: FinishInputs; ruleset: Ruleset; c: number; tau: number; sims?: number; seed?: number; alignment?: Alignment }): { before: FinishResult; after: (trade: FinishTrade) => FinishResult } {
+  const { inputs } = input;
+  const playing = new Map(Object.entries(inputs.playing).map(([d, teams]) => [d, new Set(teams)]));
+  const playingOn = (d: string): ReadonlySet<string> => playing.get(d) ?? new Set();
+  const muOf = (teamId: string, players: readonly FinishPlayer[]) => {
+    const r = inputs.ratios[teamId] ?? 1;
+    return inputs.periods.map((p) => (p.dates.length ? teamPeriodMean(input.ruleset, players, p.dates, playingOn) * r : 0));
+  };
+  const base: Record<string, number[]> = Object.fromEntries(inputs.standings.map((s) => [s.teamId, muOf(s.teamId, inputs.rosters[s.teamId] ?? [])]));
+  const common = { c: input.c, tau: input.tau, sims: input.sims ?? 2000, seed: input.seed ?? 20261201, ...(input.alignment ? { alignment: input.alignment } : {}) };
+  const teamsWith = (mu: Record<string, number[]>): FinishTeam[] => inputs.standings.map((s) => ({ ...s, mu: mu[s.teamId] ?? inputs.periods.map(() => 0) }));
+  const before = simulateFinish({ teams: teamsWith(base), ...common });
+  return {
+    before,
+    after: (trade) => {
+      const set = new Set(Object.keys(inputs.rosters).flatMap((k) => inputs.rosters[k]!.map((p) => p.id)));
+      if (!trade.aGives.some((id) => set.has(id)) && !trade.bGives.some((id) => set.has(id))) return before; // picks only
+      const after = rostersAfterTrade(inputs.rosters, trade);
+      return simulateFinish({ teams: teamsWith({ ...base, [trade.a]: muOf(trade.a, after[trade.a] ?? []), [trade.b]: muOf(trade.b, after[trade.b] ?? []) }), ...common });
+    },
+  };
+}
+
+/** A pick id of the ideas ("pick:2027|1|OKC") → its year, round and original team's code. */
+export function parseIdeaPick(id: string): { year: number; round: number; from: string } | undefined {
+  const m = /^pick:(\d{4})\|([12])\|(.+)$/.exec(id);
+  return m ? { year: Number(m[1]), round: Number(m[2]), from: m[3]! } : undefined;
+}
+
+/** The lottery effect in one line for an idea's card: mine, then theirs. */
+export function lotteryIdeaLine(view: TradeLotteryView, theirShort: string): string {
+  const me = view.teams.find((t) => t.me);
+  const them = view.teams.find((t) => !t.me);
+  const parts: string[] = [];
+  if (me) parts.push(`you ${moved(me.wins, (x) => x.toFixed(1))} wins, play-in ${moved(me.playIn)}, bottom 3 ${moved(me.bottomThree)}, #1 pick ${moved(me.firstPick)}`);
+  if (them) parts.push(`${theirShort} playoffs ${moved(them.playoffs)}`);
+  for (const p of view.picks.filter((x) => x.side !== "yours")) parts.push(`${p.label} (${p.side}) #1 ${moved(p.firstPick)}`);
+  return parts.join(" · ");
+}

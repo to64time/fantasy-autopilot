@@ -126,3 +126,10 @@ entries as they were written.
   written Dec 1 (the UTC date) for its work of Mon Nov 30 evening PST; corrected in the decisions, the handoff, this
   heading, `docs/NBA-FINISH-ODDS.md`, the CBA digest, SLACK-INTEL, ARCHITECTURE, the ruleset's `schedule` note and the
   code comments ("Kyle, Nov 30 2026"). Recorded files keep their UTC `ranAt` stamps.
+- PR #166 (the dates) merged after CI passed. Kyle: "whats left to build", then **"build the lottery effect into the trade
+  ideas"**. Built: `finishReplayer`, `parseIdeaPick`, `lotteryIdeaLine` (planner); the ideas' `lottery` field
+  (`LeagueIdea`, `BrainstormIdea`); the worker's `ideaLotteries` (cache by trade, 60 s budget) and the sweep's new order
+  (finish odds before the ideas); the League tab and Brainstorm lines; `hawks-league` `maxDuration` 600. Timed on the
+  Nov 30 data: 73 ideas in 33 s; Poole for Ayton gives the hand run back. Checks: typecheck clean; 193 files, 1,889
+  passed, 5 skipped.
+

@@ -1,5 +1,8 @@
 import { CAP_BAND_LABEL } from "@fa/rules";
 import type { BrainstormIdea, BrainstormTag } from "@fa/planner/nba-brainstorm";
+import { lotteryIdeaLine } from "@fa/planner/nba-finish-odds";
+import { teamShortName } from "@fa/planner/nba-trade-offers";
+import { HAWKS_ALIGNMENT } from "@fa/planner/nba-race";
 import { Flash } from "@/components/Flash";
 import { type BrainstormSnapshot, REASON_LABEL } from "@/lib/brainstorm";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
@@ -9,6 +12,8 @@ import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
 
 export const dynamic = "force-dynamic";
 
+/** The league's 30 names, so "Los Angeles" never stands for two teams in a short name. */
+const TEAM_NAMES = HAWKS_ALIGNMENT.conferences.flatMap((c) => c.divisions.flatMap((d) => d.teams.map((t) => ({ name: t.name }))));
 const KIND_LABEL: Record<BrainstormIdea["kind"], string> = { sell: "Sell", buy: "Buy", absorb: "Absorb" };
 const TAG_LABEL: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contender for our vets", "sells-for-picks": "Our vets for picks" };
 const VERSION_LABEL: Record<string, string> = { ask: "Ask", expected: "Expected", "walk-away": "Walk-away" };
@@ -89,6 +94,7 @@ function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; lea
           {idea.keepHalf.bandFull !== idea.keepHalf.bandHalf ? `, and they are ${CAP_BAND_LABEL[idea.keepHalf.bandHalf].toLowerCase()} instead of ${CAP_BAND_LABEL[idea.keepHalf.bandFull].toLowerCase()}` : ""}. The kept half stays on your books as dead money this season; later seasons go to them in full. A fact for the pitch, not in the grade.
         </p>
       ) : null}
+      {idea.lottery ? <p className="notes">Lottery, the expected version: {lotteryIdeaLine(idea.lottery, teamShortName(idea.teamName, TEAM_NAMES))}. Played out on tonight&apos;s finish odds (the Odds tab), with and without it; a fact beside the grade, not in it.</p> : null}
       <div className="scroll">
         <table>
           <thead><tr><th scope="col">Version</th><th scope="col">I give</th><th scope="col">I get</th><th scope="col" className="r">Me /g</th><th scope="col" className="r">Them /g</th><th scope="col">Salaries</th><th scope="col"><span className="sr-only">Like</span></th></tr></thead>
