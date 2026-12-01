@@ -27,7 +27,13 @@ entries as they were written.
   a buyout number. Drafted the four questions for the commissioner; Kyle posted them himself.
 - Trade block: drafted, Kyle added Achiuwa, "post it to tradeblock": posted as him through the claude.ai Slack
   connector (one message, https://thedynastyassociation.slack.com/archives/C02EJ5Q9NK0/p1796085003128539).
-- No code, ruleset or database change; no deploy.
+- The waiver answer (5:13 PM PST, Washington's Joey, an assistant commissioner; Kyle's screenshot): the full contract
+  stays as dead money, the later seasons may be pulled forward into this season, no limit on players, dead money does
+  not trade. Added to `leagues/hawks/ruleset.v1.json` as `waivers-dead-money` (manual-only, source
+  `slack-waiver-answer-2026-11-30`) and to `docs/CBA-DIGEST.md`. Worked by hand from the fee bands (Pg. 1): Thomas's
+  $51.75M pulled forward is +$248 in fees with nothing shed, +$84 with $30M shed, $0 with $51.75M shed; the fees for
+  today's $199.4M payroll come to $41.76 and FODS shows them unpaid.
+- One ruleset entry and docs; no code or database change; no deploy.
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`

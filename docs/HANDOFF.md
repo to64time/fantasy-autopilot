@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 5:50 PM PST
+# Handoff — Mon Nov 30, 2026, 6:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -41,9 +41,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The trade block is posted** (Nov 30, as Kyle, #tradeblock): ten vets for draft capital, up to 50% of this season's
   salary retained (year 1 only, CBA Pg. 5), Achiuwa on it by his call. Offers and DMs come in through the hourly Slack
   read; grade each through the front office before he answers.
-- **Kyle asked the commissioner about waivers** (Nov 30, his own post): what a plain waiver leaves on the books, and
-  whether several players can be waived. The CBA (Pg. 10) is silent; FODS shows full contracts as dead money (Ivey,
-  OKC). No waiver, stretch or buyout of Cameron Thomas until the answer.
+- **The waiver rule is answered** (Nov 30, 5:13 PM PST, assistant commissioner Joey, Washington; ruleset provision
+  `waivers-dead-money`): a plain waiver keeps the whole contract as dead money; the later seasons can be pulled forward
+  into this season; no limit on players; dead money cannot be traded. For Cameron Thomas: pulling his $51.75M forward
+  with no salary shed puts payroll at $251.2M (apron #2, about $248 more in league fees); it costs nothing extra once
+  $51.75M of salary has left in trades. So: trades first, then decide. Kyle has not decided.
 - **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
   draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
   next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
