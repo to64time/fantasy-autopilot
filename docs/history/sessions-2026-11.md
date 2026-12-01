@@ -60,6 +60,10 @@ entries as they were written.
 - Found running it: Brooklyn's cap table failed its own check, as the parser left a two-way's cap-hold year (Justin
   Minaya) out of the Year Total although FODS's legend counts it. Fixed in `cap-page.ts` with a test first; all 30 of
   the Nov 21 tables check out, so Brooklyn's contracts also join the going rate.
+- The waiver follow-up answered (Joey, 6:18 PM PST; Kyle's screenshot): "this year" is the new season in the offseason;
+  the pull-forward deadline is the end of the regular season; a stretch is spread evenly. Recorded in the ruleset
+  (`waivers-dead-money`, its source now both posts), the calendar (`waiver-pull-forward-deadline`, Apr 11 2027, from
+  the Fantrax season's end already on the calendar), the CBA digest, and the Cap page's waiver note.
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`

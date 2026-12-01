@@ -2,7 +2,9 @@
  * What a waiver does to the books, by the assistant commissioner's ruling of Nov 30 2026 (ruleset provision
  * `waivers-dead-money`): the whole remaining contract stays as dead money; the later seasons, options included, may be
  * pulled forward into the current season at the waiver, or stretched through the player's agent over up to five
- * seasons (CBA Pg. 10). Arithmetic only: every waiver is a cap move Kyle makes himself.
+ * seasons (CBA Pg. 10), evenly. Follow-up answers the same evening: the pull-forward can be made until the end of the
+ * regular season, and in the offseason it lands in the new season. Arithmetic only: every waiver is a cap move Kyle
+ * makes himself.
  */
 import { type CapBand, capBand, taxBill } from "./cap";
 import type { Cap, Ruleset } from "./schema";
@@ -38,9 +40,9 @@ export interface WaiverRow {
   laterTotal: number;
   /** Every later season pulled into this one. */
   pullForward: { payroll: number; band: CapBand; feeAdded: number; shedForNoFee: number };
-  /** The later money spread evenly, if the agent agrees to five seasons. */
+  /** The later money spread evenly (the league's process), if the agent agrees to five seasons. */
   stretch: { seasons: number; perSeason: number; from: string; through: string };
-  /** Waived next offseason instead, the seasons after next pulled into next: not ruled on yet. */
+  /** Waived next offseason instead: the seasons after next pulled into next (ruled Nov 30 2026). */
   nextOffseason?: { season: string; dead: number; pulled: number };
 }
 

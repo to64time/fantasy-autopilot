@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 8:55 PM PST
+# Handoff — Mon Nov 30, 2026, 9:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
@@ -55,9 +55,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   into this season; no limit on players; dead money cannot be traded. For Cameron Thomas: pulling his $51.75M forward
   with no salary shed puts payroll at $251.2M (apron #2, about $248 more in league fees); it costs nothing extra once
   $51.75M of salary has left in trades. So: trades first, then decide. Kyle has not decided.
-- **Kyle posted the waiver follow-up himself** (Nov 30): does an offseason waiver pull the last season into the new
-  one, is there an in-season date for the pull-forward, can a stretch be uneven. Not answered yet. If the offseason
-  pull is allowed, Thomas waived next summer puts $51.75M on 2027-28 (about $124M guaranteed, under the cap, no fees).
+- **The waiver follow-up is answered** (Joey, 6:18 PM PST Nov 30): an offseason waiver pulls into the new season; the
+  pull-forward can be made until the end of the regular season (calendar `waiver-pull-forward-deadline`, Apr 11
+  2027), so after the trade deadline too; a stretch is spread evenly. For Thomas: by Apr 11, $51.75M into 2026-27 (fees
+  by what has been shed), or in summer 2027, $26.45M more into 2027-28 (about $123.8M guaranteed, under the cap; next
+  summer's room about $41.2M instead of $67.6M), or keep him. Kyle has not decided.
 - **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
   draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
   next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).

@@ -45,6 +45,13 @@
       "source": { "source": "cba-2026-27", "locator": "Pg. 10", "quote": "The trade deadline occurs on January 15th of every season. ... The DPE expires at the trade deadline each year." }
     },
     {
+      "id": "waiver-pull-forward-deadline",
+      "date": "2027-04-11",
+      "title": "Last day to waive a player and pull his later seasons into 2026-27 (the end of the regular season); a waiver in the offseason pulls them into 2027-28 instead",
+      "owner": "Capologist",
+      "source": { "source": "slack-waiver-answer-2026-11-30", "locator": "The league's Slack, Washington Wizards (Joey), Mon Nov 30 2026 6:18 PM PST (Kyle's screenshot)", "quote": "1 - Yes, this year means the new season. If you waive in summer ‘27 then the salary pulled forward is pulled into the 27-28 season 2 - Deadline is end of the regular season" }
+    },
+    {
       "id": "regular-season-ends",
       "date": "2027-04-11",
       "title": "Regular season ends: rosters lock (no two-way moves between the G-League and the main roster after)",
