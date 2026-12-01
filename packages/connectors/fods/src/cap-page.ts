@@ -426,13 +426,16 @@ export function parseCapTablePage(html: string): FodsCapPage {
     if (totals.length) active.totals = totals;
   }
   // The page's own check: its count of contracts, and its first season's Year Total against the rows that count toward
-  // it (the main roster and the dead money; the two-way and G-League units are off the cap that season).
+  // it: the main roster, the dead money, and a two-way whose first season is his cap-hold year ("off-cap, except the
+  // cap-hold year (the final, green year), which counts toward the cap and is included in the Year Total"; Brooklyn's
+  // table of Nov 21 2026 failed its check on Justin Minaya's). The G-League unit is off the cap.
   const problems: string[] = [];
   const countText = root.querySelectorAll(".tc-section-header__count").map(txt).find((t) => /CONTRACTS?/i.test(t));
   const shown = countText ? Number(countText.match(/(\d+)/)?.[1]) : undefined;
   const contracts = units.reduce((n, u) => n + u.contracts.length, 0);
   if (shown !== undefined && shown !== contracts) problems.push(`${contracts} contracts read, the page says ${shown}`);
-  const counted = [...(active?.contracts ?? []).map((c) => c.years[0]?.salary ?? 0), ...deadMoney.map((d) => d.years[0]?.salary ?? 0)];
+  const holds = units.filter((u) => u.unit === "two-way").flatMap((u) => u.contracts).filter((c) => c.years[0]?.kind === "cap-hold");
+  const counted = [...(active?.contracts ?? []).map((c) => c.years[0]?.salary ?? 0), ...holds.map((c) => c.years[0]?.salary ?? 0), ...deadMoney.map((d) => d.years[0]?.salary ?? 0)];
   const listed = counted.reduce((t, v) => t + v, 0);
   const yearTotal = yearTotals?.[0] ?? undefined;
   // A season cell is cut down to the $0.1M ($13,195,320 shows "$13.1M"), so the rows fall short by under $100,000 each.

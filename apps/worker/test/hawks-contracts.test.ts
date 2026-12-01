@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, ESPN_NEWS_KIND, type EspnNewsSnapshot, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, readEspnPlayerNews, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { LEAGUE_CONTRACTS_KIND, type LeagueContractsSnapshot, type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, ESPN_NEWS_KIND, type EspnNewsSnapshot, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, readEspnPlayerNews, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -478,5 +478,42 @@ describe("Kyle's trade rules (Oct 31 2026, front-office.json trades)", () => {
     expect(() => parseTradeRules({ ...ok, weights: [0.5, 0.7, 0.9, 1, 1.2] }, 5)).toThrow(/between 0 and 1/);
     expect(() => parseTradeRules({ ...ok, withhold: { maxShare: 0.6, flag: "ask-commissioner" } }, 5)).toThrow(/at most 0\.5/);
     expect(parseTradeRules(undefined, 5)).toBeUndefined();
+  });
+});
+
+describe("every contract in the league, graded (Kyle, Nov 30 2026: \"League contracts page\")", () => {
+  const capTables = (now: Date) =>
+    league().rosters.teams.map((t, i) => ({
+      name: t.name,
+      teamId: `fods-team-${i}`,
+      at: now.toISOString(),
+      page: { team: t.name, seasons: ["2026-27", "2027-28"], space: {}, tradeRestrictions: [], capacity: {}, units: [{ code: "MAIN", title: "Main Roster", unit: "active" as const, contracts: t.contracts }], picks: [], deadMoney: i === 0 ? [{ name: "Old Deal", years: [{ season: "2026-27", salary: 3_000_000 }] }] : [] },
+    }));
+
+  it("is saved beside the board from the cap tables, with the board's rate and line", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-cap-tables", periodKey: "2026-12-18", fetchedAt: now, payload: { teams: capTables(now), loaded: 29, of: 29, verified: true } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, LEAGUE_CONTRACTS_KIND));
+    const lc = row!.payload as LeagueContractsSnapshot;
+    expect(lc.sources).toMatchObject({ teams: 29, of: 29 });
+    expect(lc.rate).toEqual(b.rate);
+    expect(lc.starterLine).toEqual({ season: "2029-30", value: b.starterLine!.value });
+    expect(lc.totals.contracts).toBe(29 * 15);
+    // Every contract matched its team's player and was graded.
+    expect(lc.rows.every((r) => r.values && r.grade)).toBe(true);
+    expect(lc.teams[0]!.deadThisSeason).toBe(3_000_000);
+    await close();
+  });
+
+  it("is not saved without enough cap tables that check out", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    const few = capTables(now).map((t, i) => (i < 12 ? t : { ...t, page: undefined, error: "no roster units" }));
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-cap-tables", periodKey: "2026-12-18", fetchedAt: now, payload: { teams: few, loaded: 29, of: 29, verified: false } });
+    await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL });
+    expect(await db.select().from(snapshots).where(eq(snapshots.kind, LEAGUE_CONTRACTS_KIND))).toEqual([]);
+    await close();
   });
 });

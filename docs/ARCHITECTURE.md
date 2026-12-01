@@ -397,7 +397,15 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   league sweep, `fetchJsonsInBrowser` one connection for every player), the call
   against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
-  Rosters page × the league map), next season's books; subpath `nba-contracts`). **The 2027 offseason plan** (Kyle,
+  Rosters page × the league map), next season's books; subpath `nba-contracts`). **Every contract in the league** (Kyle, Nov 30
+  2026: "League contracts page"): `@fa/planner` `nba/league-contracts.ts` (`leagueContracts`, subpath
+  `nba-league-contracts`): each cap-table contract priced at the board's going rate season by season (worth, surplus
+  this season and over the deal's own seasons, options in, holds and QOs out), a display grade by the average surplus a
+  season (`GRADE_LINES`, main roster only), names matched on the team then uniquely in the league; per-team sums
+  (payroll, dead money now and later, expiring, best and worst) and next summer's free-agent class. The worker's
+  `buildLeagueContractsSnapshot` saves `hawks-league-contracts` from the nightly sweep's board rebuild only (about
+  270 KB, from cap tables that check out, at least 20); the site's Contracts tab (`/l/hawks/contracts`,
+  `lib/league-contracts.ts` filters and sorts from a plain GET form). **The 2027 offseason plan** (Kyle,
   Nov 23 2026; `docs/OFFSEASON-PLANNER.md`): `nba/offseason.ts` (`offseasonPlan`: each contract's 2027-28 status on
   FODS and its call (Kyle's `front-office.json` `offseason.decided` first; options for keepers or when worth it, holds
   re-signed for keepers at their worth and renounced otherwise, QOs for keepers), three scenarios (FODS's books, the plan,

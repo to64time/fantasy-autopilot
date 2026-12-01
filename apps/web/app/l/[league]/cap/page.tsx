@@ -119,7 +119,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
               ))}</tbody>
             </table>
           </div>
-          <p className="notes" style={{ margin: "8px 8px 0" }}>Pulled into this season: every later season, options included, counts now and nothing after. Fees added is the league fee on that payroll less today&apos;s; it falls to $0 once the salary in the next column has left in trades with none coming back. Stretched: the later money in five even parts from {waivers[0]!.stretch.from}, if his agent agrees (CBA Pg. 10); a buyout can make the total smaller. Waived next offseason: the seasons after next pulled into next, not ruled on yet. Source: {ruling.cite}. Nothing here is a move.</p>
+          <p className="notes" style={{ margin: "8px 8px 0" }}>Pulled into this season: every later season, options included, counts now and nothing after; possible until the end of the regular season, so after the trade deadline too. Fees added is the league fee on that payroll less today&apos;s; it falls to $0 once the salary in the next column has left in trades with none coming back. Stretched: the later money in five even parts from {waivers[0]!.stretch.from}, if his agent agrees (CBA Pg. 10); a buyout can make the total smaller. Waived next offseason: the seasons after next pulled into next season. Source: {ruling.cite}. Nothing here is a move.</p>
         </section>
       ) : null}
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}

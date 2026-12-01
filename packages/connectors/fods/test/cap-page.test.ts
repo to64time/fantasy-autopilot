@@ -206,6 +206,26 @@ describe("parseCapTablePage on the real cap tables (Nov 21 2026)", () => {
     expect(okc.check!.problems).toEqual(["the rows add up to $36,200,000, the Year Total says $187,305,370"]);
   });
 
+  it("counts a two-way in his cap-hold year in the season's Year Total, as the legend says (Brooklyn's table, Nov 21)", () => {
+    const head = "<h1 class=\"tc-page-header__title\">Brooklyn Nets <em>Cap Table</em></h1><table class=\"tc-table\"><thead><tr><th>Player</th><th>Pos</th><th>Acquired</th><th>2026-27</th><th>2027-28</th><th>2028-29</th><th>2029-30</th><th>2030-31</th><th>2031-32</th><th>2032-33</th><th>2033-34</th><th>2034-35</th><th>2035-36</th><th>Total</th></tr></thead><tbody>";
+    const faint = '<td style="color: var(--tc-text-faint)"> — </td>';
+    const total = (v: string) => `<td style="color: var(--tc-amber)"> ${v} <div style="color: var(--tc-text-mid)">1p</div> </td>`;
+    const page = (yearTotal: string) =>
+      parseCapTablePage(`${head}<tr><td colspan="14" style="color: var(--tc-cyan)">Main Roster</td></tr>
+      <tr> <td> <a href="/nba/player/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa">Main Man</a> </td> <td>G</td> <td style="color: var(--tc-text-mid)">—</td> <td style="color: var(--tc-cyan-soft)"> $10.0M </td> ${faint.repeat(9)} <td> $10,000,000 </td> </tr>
+      <tr> <td style="color: var(--tc-amber)">Year Total</td> <td></td> <td style="color: var(--tc-text-dim)">PLAYERS&nbsp;↓</td> ${total(yearTotal)}${total("—").repeat(9)} <td></td> </tr>
+      <tr><td colspan="14" style="color: var(--tc-cyan)">Two-Way <span style="color: var(--tc-text-dim)">— off-cap, except the cap-hold year (the final, green year), which counts toward the cap and is included in the Year Total</span></td></tr>
+      <tr> <td> <a href="/nba/player/bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb">Justin Minaya</a> <span class="tc-tag tc-tag--cyan">2W</span> </td> <td>F</td> <td style="color: var(--tc-text-mid)">—</td> <td style="color: #3FA34D"> $1.8M </td> ${faint.repeat(9)} <td> $1,850,000 </td> </tr>
+      <tr> <td> <a href="/nba/player/cccccccc-1111-4111-8111-cccccccccccc">Isaac Jones</a> <span class="tc-tag tc-tag--cyan">2W</span> </td> <td>F</td> <td style="color: var(--tc-text-mid)">—</td> <td style="color: var(--tc-cyan-soft)"> $1.9M </td> <td style="color: #3FA34D"> $1.9M </td> ${faint.repeat(8)} <td> $3,800,000 </td> </tr>
+      </tbody></table>`);
+    // $10.0M on the main roster and Minaya's $1.85M hold this season; Isaac Jones's two-way salary is off the cap.
+    const ok = page("$11,850,000");
+    expect(ok.units.find((u) => u.unit === "two-way")!.contracts[0]!.years[0]).toEqual({ season: "2026-27", salary: 1.8 * M, kind: "cap-hold" });
+    expect(ok.check).toMatchObject({ ok: true, listed: 11_800_000, yearTotal: 11_850_000 });
+    // Jones's salary counted too would be too much.
+    expect(page("$13,750,000").check!.ok).toBe(false);
+  });
+
   it("reads money as the cap table prints it", () => {
     expect(capTableDollars(" $24.1M ")).toBe(24_100_000);
     expect(capTableDollars("$950K")).toBe(950_000);
