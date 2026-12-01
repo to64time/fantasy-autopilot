@@ -17,8 +17,11 @@ gives a chance of a seed or of a lottery tier.
   doubleheaders, both one-day and two-day periods), 1 in each since (43 after period 23, Nov 30 snapshot), so the 82nd is
   period 62. **Found Dec 1 2026; the calendar said Apr 11 until then.** Kyle: "Plan for Feb 10" (ruleset provision
   `schedule`; a question for Joey). 39 periods are left after period 23, one game each.
-- **Points:** Fantrax's points-for is the points scored, once (the league's average rose about 125 a day through
-  Nov 29 whether a period was a doubleheader or not), so a period's score is the points-for gained over its days.
+- **Points:** written before FO-1 ran, and **wrong**: "Fantrax's points-for is the points scored, once ... so a period's
+  score is the points-for gained over its days." FO-1's run showed that a doubleheader counts the period's score
+  **twice** in points-for (one per result): the gain was 1.9-2.1 × the roster forecast in every period 5-21 and 0.96 and
+  0.93 × in periods 22-23, the first two single periods (see FO-1's results). So a period's score is the points-for
+  gained ÷ the results it gave.
 - **Seeding (CBA Pg. 4, `race.ts`):** per conference, by record; ties: division winner, head-to-head, fantasy points
   scored, coin flip. 1-6 are playoff seeds, 7-10 the play-in (7 v 8, 9 v 10, then the 7-8 loser v the 9-10 winner).
 - **The lottery (CBA Pg. 10):** 16 teams. The 3 worst records (of the 10 teams outside the play-in, both conferences)
@@ -81,3 +84,40 @@ layer**, and the study picks it:
   minus the part the per-period spread explains (c² ÷ the periods scored), floored at 0; from the shipped candidate.
 - **What the study cannot check:** the season's final standings (one season, not over until Feb 10). The finish odds
   are a decision aid built on the tested layer, not a fitted forecast of the table.
+
+### FO-1. Results (Dec 1 2026; `pnpm backtest:nba:fo1 --record`, `docs/backtest/nba-fo1.json`)
+| Candidate | Brier (780 results) | Score RMSE | Levelled RMSE | 80% range holds | c |
+|---|---|---|---|---|---|
+| B0 all equal | 0.2500 | 109.6 | 108.6 | (broken, below) | (broken) |
+| B1 season's rate | **0.2299** | 99.1 | 103.2 | 86.4% | 0.556 |
+| M rosters | 0.2308 | 122.9 | 75.8 | 80.0% | 1.028 |
+| M2 rosters × habit | 0.2277 | 121.5 | 75.6 | 80.5% | 1.047 |
+
+Paired against B1 (90% bootstrap over periods): M +0.0009 (−0.0055 to +0.0069), M2 −0.0022 (−0.0075 to +0.0027), B0
++0.0201 (+0.0147 to +0.0253). **The gate's verdict as recorded: B1** (M2 had the lowest Brier but failed the score RMSE
+against B1; B1 beats B0 clearly).
+
+**The run is flawed, found after it (not by the gate):** the score target double-counts the doubleheaders (above). In
+periods 5-21 the actual "score" was about 2 × M's, so M's spread c came out about 1.03 (a forecast missing by half its
+own size every period), which flattens M's and M2's win chances and costs them Brier; their raw RMSE carries the same
+factor of 2 (levelled, M's RMSE is 75.8 against B1's 103.2). B1 hides the error, as its rate comes from the doubled
+points-for itself, until periods 22-23, where it forecast 265 for actual 97 and 137. Also a harness slip: B0's first
+warm-up period had no earlier level, so its c is meaningless (B0's Brier is 0.25 whatever c is). FO-1's verdict is kept
+as the record and is not shipped: B1's c is built on the doubled target too.
+
+### Study FO-1b, the corrected target, pre-registered (Dec 1 2026, after FO-1's run, before this one)
+- **Forking paths, said up front:** written after seeing FO-1's numbers, including that M ranks teams better than B1
+  (levelled RMSE). The only change is the data error FO-1 exposed, plus the definitions it forces; candidates, periods,
+  metrics and the gate are FO-1's. **Because of that, the candidate FO-1b ships is confirmed once on fresh periods
+  (FO-1c below) and goes back to B1 if it fails there.**
+- **Target:** a team-period's score = points-for gained ÷ the results the period gave (1 or 2); its wins as in FO-1.
+- **B1:** the team's points-for ÷ the league's average points-for (the doubleheaders were the same for every team, so the
+  share is unaffected) × the league's average score per day over the earlier periods (corrected) × the period's days.
+  In the first warm-up period, with no earlier period, the level is the league's average points-for ÷ 2 ÷ the days
+  played (periods 2-4 were doubleheaders).
+- **B0:** the same level for every team (B0's Brier is 0.25 whatever its level).
+- **M, M2:** as in FO-1 (M2's ratios on the corrected target).
+- **Spread, metrics, bootstrap, gate, τ:** as in FO-1 (the gate's RMSE on the corrected target).
+- **FO-1c, the confirmation (pre-registered now, run once after Dec 15 2026):** periods 24-31 (Nov 30 - Dec 15, all
+  single games, no data seen yet), each forecast from the nightly read before it, c and M2's ratios carried in from
+  periods 5-23. The FO-1b winner stays if its Brier over those periods is below B1's; otherwise the odds go back to B1.
