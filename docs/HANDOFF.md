@@ -1,7 +1,7 @@
-# Handoff — Mon Nov 30, 2026, 9:20 PM PST
+# Handoff — Tue Dec 1, 2026 (after Session 4t's three PRs)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4r). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md`. Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
 - **The worker runs `20261123.1` (`8a25430`, deployed Nov 22, 6:34 PM PST), rolled back to at 3:05 PM PST Nov 30.**
@@ -32,11 +32,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Merged Nov 30 evening, PR #157 (CI green):** the Brainstorm sells Kyle's whole trade block (Thybulle, Jackson,
   Trent, Achiuwa added to `trades.sell.names`) and each sell idea says what keeping half does for the buyer
   (`keepHalf`, facts only); `withheld-salary` records the league's practice. Needs the worker deploy.
-- **Built after it, on `claude/festive-wright-08btfl`** (Kyle: "League contracts page"): the Contracts tab, every
-  contract in the league graded nightly (`@fa/planner` `league-contracts.ts`, snapshot `hawks-league-contracts`);
-  and a parser fix: a two-way in his cap-hold year counts in a cap table's Year Total, so Brooklyn's table checks out
-  (30 of 30 on the Nov 21 read, was 29; Brooklyn's contracts now join the going rate's fit).
-- **Merged, not deployed: PRs #145-#153** (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
+- **PR #158, open, its second CI run in progress (merge when green):** the Contracts tab, every contract in the league graded nightly
+  (`@fa/planner` `league-contracts.ts`, snapshot `hawks-league-contracts`; it fills after the worker deploy and one
+  nightly sweep); a two-way's cap-hold year counts in a cap table's Year Total (30 of 30 tables check out on the Nov 21
+  read, Brooklyn was the one failing); the waiver follow-up ruling and its Apr 11 deadline.
+- **Merged, not deployed: PRs #145-#153** (and #155-#157 above) (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
   `actions_no_delete` only); the code does not depend on them.
@@ -50,16 +50,22 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The trade block is posted** (Nov 30, as Kyle, #tradeblock): ten vets for draft capital, up to 50% of this season's
   salary retained (year 1 only, CBA Pg. 5), Achiuwa on it by his call. Offers and DMs come in through the hourly Slack
   read; grade each through the front office before he answers.
-- **The waiver rule is answered** (Nov 30, 5:13 PM PST, assistant commissioner Joey, Washington; ruleset provision
-  `waivers-dead-money`): a plain waiver keeps the whole contract as dead money; the later seasons can be pulled forward
-  into this season; no limit on players; dead money cannot be traded. For Cameron Thomas: pulling his $51.75M forward
-  with no salary shed puts payroll at $251.2M (apron #2, about $248 more in league fees); it costs nothing extra once
-  $51.75M of salary has left in trades. So: trades first, then decide. Kyle has not decided.
-- **The waiver follow-up is answered** (Joey, 6:18 PM PST Nov 30): an offseason waiver pulls into the new season; the
-  pull-forward can be made until the end of the regular season (calendar `waiver-pull-forward-deadline`, Apr 11
-  2027), so after the trade deadline too; a stretch is spread evenly. For Thomas: by Apr 11, $51.75M into 2026-27 (fees
-  by what has been shed), or in summer 2027, $26.45M more into 2027-28 (about $123.8M guaranteed, under the cap; next
-  summer's room about $41.2M instead of $67.6M), or keep him. Kyle has not decided.
+- **Indiana's offer for Poole** (Gino, DM, Nov 30, 4:43 PM PST): Ayton's expiring contract and two seconds (2029 or
+  later). Kyle answered that he would see what interest there is; nothing was sent from a chat. The front office's
+  advice: ask for OKC's 2027 first (Indiana holds it; OKC was 12-31) or Indiana's own 2028 first before taking seconds.
+  No replies under the #tradeblock post yet.
+- **The plan by player** (advice of Nov 30, Kyle has not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a
+  first; sell by Dec 31 Thybulle (now, at his peak), Poole, Kuzma, Jackson (for any pick); Trent as salary filler; let
+  Bogdanovic, Williams, Topic and Anthony expire; the three stashes stay in the G-League.
+- **The waiver rule, both answers** (assistant commissioner Joey, Washington, Nov 30, 5:13 and 6:18 PM PST; provision
+  `waivers-dead-money`): a plain waiver keeps the whole contract as dead money; later seasons can be pulled into this
+  one until the regular season ends (Apr 11 2027, calendar `waiver-pull-forward-deadline`); an offseason waiver pulls
+  into the new season; a stretch is spread evenly; no limit on players; dead money cannot be traded. For Thomas, the
+  advice: keep him until summer 2027, then waive with the pull ($51.75M on 2027-28, about $123.8M guaranteed, under
+  the cap, no fees, 2028-29 clean). Waiving this season is free of fees only once $51.75M of salary has left in
+  trades (with none shed: payroll $251.2M, apron #2, about $248 more in fees).
+- **League fees:** FODS shows the Hawks' fees unpaid (about $42 by the Cap tab's count); an unpaid roster scores no
+  points (CBA Pg. 2).
 - **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
   draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
   next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
@@ -68,9 +74,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection
    nba-daily-v1.5`; the Oct 23 row `expired` after the next 6 AM PT `hawks-grade`; no new open exceptions; drizzle has
    13 migrations and the lifecycle triggers are on `actions`.
-2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven), on CLI 4.8.10 once this branch is
-   merged.
-3. Dec 1: the first CI run on a code PR. After Apr 20 2027: the holdout runs, once each (`pnpm
+2. The deploy's log shows "[repo-files] copied N files" (the Windows fix proven), on CLI 4.8.10; then one salary read
+   and one nightly sweep, so the Cap tab's waiver table and the Contracts tab fill.
+3. After Apr 20 2027: the holdout runs, once each (`pnpm
    backtest:nba:d1|d4|f1 --final-holdout`).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
   en.wikipedia.org, ESPN's two API hosts and GitHub release downloads for nflverse / sportsdataverse; Node's fetch
