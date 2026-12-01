@@ -5,7 +5,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Live now
 - **The worker runs `20261123.1` (`8a25430`, deployed Nov 22, 6:34 PM PST)**, rolled back to on Nov 30. Everything
-  merged since (PRs #145-#158) is not running in the jobs until the next deploy.
+  merged since (PRs #145-#163) is not running in the jobs until the next deploy.
 - HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`,
   a confirmed save each morning. Slack read hourly. Rookie options made Nov 25 (Topic declined, Essengue exercised).
 - The league contract review page (Session 4t): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk
