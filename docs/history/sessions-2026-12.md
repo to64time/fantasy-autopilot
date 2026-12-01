@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 4x — Tue Dec 1, 2026 UTC, Mon Nov 30 about 8 PM PST (cloud): the usage cut's Vercel half, not reachable (branch `claude/zealous-brown-eodpdp`)
+- Kyle asked a chat to finish the usage cut with his signed-in browser and PC: Vercel's usage page, the build log and
+  settings, the site loading with him signed in, GitHub's "Automatically delete head branches", and the PC checkout's
+  `git pull`. The chat ran in the cloud with no computer attached: no browser or computer-use tools; Remote Control
+  offered no folder a cloud session can use; the proxy refused `fantasy-autopilot.vercel.app` (403).
+- GitHub's API was reachable with admin rights, but the cloud's GitHub proxy refuses repository-settings writes
+  ("Repository settings writes are not permitted through this proxy"): "Automatically delete head branches" is still
+  off. Nothing was changed on Vercel or GitHub.
+- From GitHub: PR #162's merge `d6c3092` landed Mon Nov 30 at 8:02 PM PST and Vercel's status reads "Deployment has
+  completed" the same minute. Sessions 4v-4w's "Dec 1" is the UTC date; in PT they ran Mon Nov 30 evening.
+- Left for a chat started on Kyle's PC (HANDOFF → Waiting on Kyle).
+
 ## Session 4w — Tue Dec 1, 2026 (cloud): merging the usage cut (branch `claude/cut-usage-limits`)
 - Kyle asked a chat to take over his computer and finish the usage cut: the Vercel and GitHub dashboards, the merge and
   the checks. No computer was attached (Remote Control offered no folder a cloud session can use) and vercel.com is not

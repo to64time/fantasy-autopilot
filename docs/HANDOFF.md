@@ -1,7 +1,7 @@
-# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances; 4w: the usage cut merged)
+# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances; 4w: the usage cut merged; 4x: its Vercel half still waits)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u-4w). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-4x). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
 - **The worker runs `20261123.1` (`8a25430`, deployed Nov 22, 6:34 PM PST)**, rolled back to on Nov 30. Everything
@@ -35,11 +35,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **The usage cut's Vercel half** (merged from the cloud, which cannot reach vercel.com; a chat with his computer
-  attached does it): in the project's Settings → Build and Deployment, note the old "Ignored Build Step" (`vercel.json`
-  now overrides it) and turn on "Skip deployments when there are no changes to the root directory or its
-  dependencies"; check the site loads with him still signed in; `git pull` the PC's checkout if it is on `main` with no
-  local changes.
+- **The usage cut's Vercel half, still not done** (two cloud chats could not reach it: no computer attached, vercel.com
+  and the site blocked, and the cloud's GitHub proxy refuses repository-settings writes). A chat **started on his PC**
+  (Claude desktop app, Computer use on) does it: in the project's Settings → Build and Deployment, note the old
+  "Ignored Build Step" (`vercel.json` now overrides it) and turn on "Skip deployments when there are no changes to the
+  root directory or its dependencies"; the build log of `d6c3092`'s production deployment (Mon Nov 30, 8:02 PM PST)
+  should say "files the site is built from changed ... build"; check the site loads with him still signed in; GitHub
+  Settings → General → turn on "Automatically delete head branches" (still off); `git pull` the PC's checkout if it is
+  on `main` with no local changes.
 - After PR #161: Actions → **Deploy jobs** and **Set up
   database** (0011, 0012): a chat with his computer attached does both and checks them.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
