@@ -378,7 +378,7 @@
       "source": "cba-2026-27",
       "locator": "Pg. 4 Playoffs",
       "quote": "Each conference will have six automatic qualifiers seeded 1-6. Teams seeded 7-10 will have a two-day play in game.",
-      "note": "6 seeds plus a 7-10 play-in per conference = 20 teams in the postseason picture; 7-game series as 3 two-day matchups and 1 single day. `weeks` stays empty: Fantrax's 92 regular-season periods run to Apr 11 2027 and the playoff periods are not on the rules page yet (provision schedule)."
+      "note": "6 seeds plus a 7-10 play-in per conference = 20 teams in the postseason picture; 7-game series as 3 two-day matchups and 1 single day. `weeks` stays empty (it counts NFL weeks). On Fantrax the regular season is periods 1-62 (Oct 20 2026 - Wed Feb 10 2027, 82 games: periods 2-21 were doubleheaders) and the playoffs periods 63-92 (Feb 11 - Apr 11 2027), from the rules page's Playoffs setting (provision schedule); Kyle plans for Feb 10 until the assistant commissioner confirms."
     }
   },
   "cap": {
@@ -568,20 +568,30 @@
     },
     {
       "id": "schedule",
-      "summary": "82 matchups per the CBA; Fantrax's calendar has 92 scoring periods from Oct 20 2026 to Apr 11 2027 (two-day, with one-day periods on heavy days), read from the rules page. Playoff periods are not published yet; the head-to-head schedule is on Fantrax's Matchups page (not parsed).",
+      "summary": "82 matchups per the CBA; Fantrax's calendar has 92 scoring periods from Oct 20 2026 to Apr 11 2027 (two-day, with one-day periods on heavy days), read from the rules page. The same page's Playoffs setting starts the playoffs in period 63 (Feb 11-12 2027) for 30 periods, so the regular season is periods 1-62 and ends Wed Feb 10 2027; the standings agree (each team 43-game record after period 23: one game in period 1, two in each of periods 2-21, one since, so the 82nd game is period 62). Kyle plans for Feb 10 (Dec 1 2026) until the assistant commissioner confirms. The head-to-head schedule is on Fantrax's Matchups page (not parsed).",
       "status": "manual-only",
       "source": {
         "source": "fantrax-rules",
-        "locator": "Schedule: Custom Periods Used (92 rows)"
+        "locator": "Schedule: Custom Periods Used (92 rows); Playoffs: \"Playoffs will begin in this Scoring Period: 63 (Feb 11/27 - Feb 12/27) and last for 30 periods (rounds).\""
       }
     },
     {
       "id": "seeding-tiebreakers",
-      "summary": "Playoff seeding ties: division winner, head-to-head, fantasy points scored, coin flip. Encoded nowhere yet (no standings model for the NBA side).",
+      "summary": "Playoff seeding ties: division winner, head-to-head, fantasy points scored, coin flip. Encoded in @fa/planner race.ts (the East race) and the finish odds, both without head-to-head (not read): a tie it would settle goes to points scored, marked provisional.",
       "status": "manual-only",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 4, Playoffs, Tiebreakers"
+      }
+    },
+    {
+      "id": "lottery-draw",
+      "summary": "The 2027 lottery (3-2-1): 16 teams; the 3 worst records outside the play-in 2 balls and no pick lower than 12th, the other 7 outside it 3 balls, the 9th and 10th play-in seeds 2, the two 7 v 8 losers 1 (37 balls); others no lower than 16th. Unclear: how many picks the draw decides (the CBA defers to an odds chart distributed before the lottery) and how a tie for the 3rd-worst record is broken. The finish odds give P(#1) = balls / 37, and the rest of a pick's distribution on the reading that every pick is drawn by the balls, shown as such (docs/NBA-FINISH-ODDS.md).",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 10, Draft Lottery and Rookie Draft",
+        "quote": "the 3 worst records receive only 2 lottery balls rather than 3, while the remaining 7 non-Play-In teams receive 3 balls, the 9th and 10th Play-In seeds receive 2 balls, and the 2 losers of the 7 vs. 8 Play-In games receive 1 ball. Full odds charts are available online and will be distributed to the league prior to the 2027 draft lottery. (A) Relegated teams (the 3 worst records) cannot receive a pick lower than 12th overall. All other lottery teams can pick as low as 16th."
       }
     },
     {

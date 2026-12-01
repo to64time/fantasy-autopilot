@@ -155,6 +155,15 @@ session log (`docs/history/`) has the conversations.
   `BrainstormIdea.keepHalf`). His trade-block players join the Brainstorm's sell list (`trades.sell.names`).
 - Its pull request: **"Open PR and merge"** (PR #157, merged once CI passed). Next build (multiple choice): **"League
   contracts page"** (the Contracts tab).
+- Dec 1 2026 (Session 4u): the handoff pull request, **"open the PR and merge it"** (PR #159). **"lets foucs on
+  basketball right now"**; the first Hawks work (multiple choice): **"Build the playoff-chance model"**.
+- The season's end (Dec 1, multiple choice): Fantrax's settings and the standings put the regular season's end at Wed
+  Feb 10 2027 (period 62), not Apr 11. **"Plan for Feb 10"**: the calendar's `regular-season-ends` and
+  `waiver-pull-forward-deadline` move to Feb 10, and a one-line question goes to Joey, which Kyle posts when he
+  chooses (ruleset provision `schedule`).
+- What the odds show (multiple choice): **"Every finish zone"** (a top-6 seed, the play-in, 3 lottery balls, a
+  bottom-3 record with 2 balls, for every team); then **"also build it out for lottery chances"** (where each pick
+  can land in the draw).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

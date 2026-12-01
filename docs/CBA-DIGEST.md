@@ -61,6 +61,10 @@ minimum salaries), the number is not in this document.
   Fantrax's own calendar for 2026-27 has **92 scoring periods**, Oct 20 2026 → Apr 11 2027, mostly two-day (the first:
   Oct 20-21), with one-day periods on heavy Wednesdays (`fixtures/hawks/fantrax/rules-2026-10-21.html`). Lineup
   periods on Fantrax are daily (Oct 21 = lineup period 2).
+- **The regular season ends Wed Feb 10 2027 (period 62), found Dec 1 2026:** Fantrax's rules page starts the playoffs in
+  period 63 (Feb 11-12) for 30 periods to Apr 11, and the standings count it out: one game in period 1, two in each of
+  periods 2-21 (the CBA's doubleheaders), one since, so 43 after period 23 and the 82nd in period 62. Kyle plans for
+  Feb 10 (rosters lock, the waiver pull-forward's last day) until the assistant commissioner confirms.
 - Playoffs: NBA format, 6 seeds + 7-10 play-in per conference (two-day play-in games), 7-game series as 3 two-day
   matchups + 1 one-day (Pg. 4). Seeding ties: division winner, head-to-head, fantasy points scored, coin flip (the
   document numbers them 1, 2, 4, 5).
