@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FinishOdds, FinishSnapshot } from "@fa/planner/nba-finish-odds";
-import { chance, finishLine, oddsByConference, oddsNotes, pickSummary } from "../lib/finish-odds";
+import { chance, finishLine, moved, oddsByConference, oddsNotes, pickSummary, tradeLotteryView } from "../lib/finish-odds";
 
 const odds = (teamId: string, conference: string, expectedWins: number, over: Partial<FinishOdds> = {}): FinishOdds => ({
   teamId,
@@ -54,5 +54,25 @@ describe("the finish odds on the site", () => {
     expect(n.some((x) => /pairs the teams at random/.test(x))).toBe(true);
     expect(n.some((x) => /too sure/.test(x))).toBe(true);
     expect(n.at(-1)).toBe("period 24 is under way");
+  });
+});
+
+describe("a trade's lottery effect on the Trades page", () => {
+  const dist = (first: number) => [first, ...Array(15).fill((1 - first) / 15)];
+  const before = { sims: 6000, teams: [odds("atl", "East", 24.7, { pPlayIn: 0.128, pBottomThree: 0.067, pFirstPick: 0.076, pickDist: dist(0.076) }), odds("ind", "East", 39.4, { pPlayoffs: 0.651, pLottery: 0.632, pFirstPick: 0.026, pickDist: dist(0.026) }), odds("okc", "West", 20.2, { pFirstPick: 0.064, pickDist: dist(0.064) }), odds("cle", "East", 16.1, { pFirstPick: 0.055, pickDist: dist(0.055) })] };
+  const after = { teams: [odds("atl", "East", 22.5, { pPlayIn: 0.029, pBottomThree: 0.191, pFirstPick: 0.075, pickDist: dist(0.075) }), odds("ind", "East", 40.9, { pPlayoffs: 0.747, pLottery: 0.511, pFirstPick: 0.02, pickDist: dist(0.02) }), before.teams[2]!, before.teams[3]!] };
+  const v = tradeLotteryView({ before, after, myTeamId: "atl", theirTeamId: "ind", myFirsts: [{ from: "ATL", fromTeamId: "atl" }, { from: "CLE", fromTeamId: "cle" }], giveCodes: ["CLE"], getFirsts: [{ from: "OKC", fromTeamId: "okc", fromName: "Oklahoma City Thunder" }], year: 2027 });
+
+  it("shows both teams before → after, mine first", () => {
+    expect(v.teams.map((t) => [t.teamId, t.me])).toEqual([["atl", true], ["ind", false]]);
+    expect(moved(v.teams[0]!.playIn)).toBe("13% → 3%");
+    expect(moved(v.teams[1]!.playoffs)).toBe("65% → 75%");
+    expect(moved(v.teams[0]!.wins, (x) => x.toFixed(1))).toBe("24.7 → 22.5");
+  });
+
+  it("lists my firsts (the one I send marked) and the ones I get, each by its own team's finish", () => {
+    expect(v.picks.map((p) => [p.label, p.side])).toEqual([["2027 1st (ATL)", "yours"], ["2027 1st (CLE)", "you give"], ["2027 1st (OKC)", "you get"]]);
+    expect(moved(v.picks[2]!.firstPick)).toBe("6%");
+    expect(v.sims).toBe(6000);
   });
 });

@@ -64,6 +64,17 @@ describe("the nightly finish odds (buildFinishOdds)", () => {
     expect(next.notes).toContain("period 25 folded into each manager's habit");
   });
 
+  it("saves what a trade's replay needs: rosters, ratios, the days and who plays, each team's μ per period left", () => {
+    const i = snap.inputs!;
+    expect(i.standings).toHaveLength(30);
+    expect(Object.keys(i.rosters)).toHaveLength(30);
+    expect(i.periods.map((p) => p.period)).toEqual([24, 25, 62]);
+    expect(i.periods[0]!.dates).toEqual(["2026-12-01"]); // period 24's day left
+    expect(i.playing["2026-12-01"]).toEqual(["BOS", "LAL"]);
+    expect(i.mu[HAWKS]).toHaveLength(3);
+    expect(i.mu[HAWKS]![0]).toBeCloseTo(25 * 6 * i.ratios[HAWKS]!, 1);
+  });
+
   it("says when a team's roster was not read tonight", () => {
     const partial = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date(), myTeamId: HAWKS, standings, periods, values: values.filter((v) => v.teamId !== CLE), schedule, sims: 100 });
     expect(partial.notes.some((n) => n.includes("Cleveland Cavaliers"))).toBe(true);

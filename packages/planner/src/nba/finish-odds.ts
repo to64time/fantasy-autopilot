@@ -449,5 +449,70 @@ export interface FinishSnapshot {
   habit: { throughPeriod: number; teams: Record<string, HabitTotals> };
   pending?: PendingPeriod;
   notes: string[];
+  /** What a trade's replay needs (`tradeFinishEffect`; Kyle, Dec 1 2026: "build the lottery effect into trade grades"). */
+  inputs?: FinishInputs;
+}
+
+/** Tonight's season as the simulation saw it, so a trade can be played out against it on the site. */
+export interface FinishInputs {
+  standings: RaceTeam[];
+  /** Every roster as read tonight, as the forecast reads it. */
+  rosters: Record<string, FinishPlayer[]>;
+  /** Each manager's habit ratio (M2). */
+  ratios: Record<string, number>;
+  /** The periods left, each with its days from tonight on. */
+  periods: Array<{ period: number; dates: string[] }>;
+  /** The NBA teams that play each of those days. */
+  playing: Record<string, string[]>;
+  /** Each team's μ per period left (M × its ratio), as tonight's run used it. */
+  mu: Record<string, number[]>;
+}
+
+export interface FinishTrade {
+  a: string;
+  b: string;
+  /** Player ids each side sends. */
+  aGives: readonly string[];
+  bGives: readonly string[];
+}
+
+/** The rosters after a trade: each player moves with his projection; a starter or bench player lands on the bench. */
+export function rostersAfterTrade(rosters: Readonly<Record<string, readonly FinishPlayer[]>>, t: FinishTrade): Record<string, FinishPlayer[]> {
+  const out: Record<string, FinishPlayer[]> = Object.fromEntries(Object.entries(rosters).map(([k, v]) => [k, [...v]]));
+  const move = (from: string, to: string, ids: readonly string[]) => {
+    const set = new Set(ids);
+    const leaving = (out[from] ?? []).filter((p) => set.has(p.id));
+    out[from] = (out[from] ?? []).filter((p) => !set.has(p.id));
+    out[to] = [...(out[to] ?? []), ...leaving.map((p) => ({ ...p, status: p.status === "active" ? "reserve" : p.status }))];
+  };
+  move(t.a, t.b, t.aGives);
+  move(t.b, t.a, t.bGives);
+  return out;
+}
+
+/**
+ * A trade played out: the season with tonight's rosters and with the two teams' rosters after it, on the same seed and
+ * the same number of runs, so the difference is the trade's and not the draw's (every run draws the same random numbers
+ * in the same order whatever the μ). The two teams' μ are rebuilt from their rosters (each keeps its own manager's
+ * habit ratio); every other team keeps tonight's. Facts beside the grade, never in it.
+ */
+export function tradeFinishEffect(input: { inputs: FinishInputs; ruleset: Ruleset; c: number; tau: number; trade: FinishTrade; sims?: number; seed?: number; alignment?: Alignment }): { before: FinishResult; after: FinishResult } {
+  const { inputs, trade } = input;
+  const playing = new Map(Object.entries(inputs.playing).map(([d, teams]) => [d, new Set(teams)]));
+  const playingOn = (d: string): ReadonlySet<string> => playing.get(d) ?? new Set();
+  const muOf = (teamId: string, players: readonly FinishPlayer[]) => {
+    const r = inputs.ratios[teamId] ?? 1;
+    return inputs.periods.map((p) => (p.dates.length ? teamPeriodMean(input.ruleset, players, p.dates, playingOn) * r : 0));
+  };
+  const after = rostersAfterTrade(inputs.rosters, trade);
+  // Both sides rebuilt the same way, before and after, so the stored μ's rounding can never pass for the trade's effect.
+  const muBefore: Record<string, number[]> = { ...inputs.mu, [trade.a]: muOf(trade.a, inputs.rosters[trade.a] ?? []), [trade.b]: muOf(trade.b, inputs.rosters[trade.b] ?? []) };
+  const muAfter: Record<string, number[]> = { ...inputs.mu, [trade.a]: muOf(trade.a, after[trade.a] ?? []), [trade.b]: muOf(trade.b, after[trade.b] ?? []) };
+  const teamsWith = (mu: Record<string, number[]>): FinishTeam[] => inputs.standings.map((s) => ({ ...s, mu: mu[s.teamId] ?? inputs.periods.map(() => 0) }));
+  const common = { c: input.c, tau: input.tau, sims: input.sims ?? 6000, seed: input.seed ?? 20261201, ...(input.alignment ? { alignment: input.alignment } : {}) };
+  const before = simulateFinish({ teams: teamsWith(muBefore), ...common });
+  // Picks only: nobody's strength moves, so the season is the same one (and half the time).
+  if (!trade.aGives.length && !trade.bGives.length) return { before, after: before };
+  return { before, after: simulateFinish({ teams: teamsWith(muAfter), ...common }) };
 }
 

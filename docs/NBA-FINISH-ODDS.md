@@ -155,3 +155,17 @@ JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv`
 `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` prints the data checks; `--record` runs the comparison once and writes
 `docs/backtest/nba-<study>.json`. FO-1c needs reads through Dec 16 (the night after period 31) and fails its data
 check until then. Run on Dec 1 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
+
+## In the trade grade (Kyle, Dec 1 2026: "build the lottery effect into trade grades")
+The Hawks' Trades page plays the season out twice for any graded trade: with tonight's rosters and with the two teams'
+rosters after it (`@fa/planner` `tradeFinishEffect`; each moved player keeps his projection and lands on the bench, each
+team keeps its own manager's habit ratio, every other team keeps tonight's μ). Both runs use the same seed and the same
+6,000 seasons, and every run draws the same random numbers in the same order whatever the μ, so the difference is the
+trade's and not the draw's. A trade of picks only plays the season once. The nightly snapshot carries what this needs
+(`inputs`: standings, every roster, the habit ratios, the periods left with their days, the NBA teams playing each day,
+each team's μ; about 80 KB). Shown under the verdict, **beside it, not in it** (as with keeping half a salary, Kyle's
+"Facts only" of Nov 30): both teams' expected wins, playoff, play-in, 3-ball and bottom-3 chances and #1-pick chance
+before → after, and every 2027 first that is Kyle's now, that he sends or that he gets, by its own team's finish. The
+verdict is unchanged: pricing a pick by these odds instead of its owner's rank would be a model change and needs a
+study first. Poole for Ayton on the Nov 30 read: Hawks 24.7 → 22.6 wins, play-in 13% → 3%, bottom 3 6% → 19%, #1 8%
+both ways; Indiana's playoffs 65% → 75%.
