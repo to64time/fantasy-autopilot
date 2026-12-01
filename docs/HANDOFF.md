@@ -12,7 +12,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
-- **Built on `claude/peaceful-ritchie-kosugu`, not merged (Session 4u):**
+- **[PR #161](https://github.com/to64time/fantasy-autopilot/pull/161), merged once CI is green (Kyle: "PR and merge on green CI"; Session 4u):**
   - **The regular season ends Wed Feb 10 2027 (period 62), not Apr 11.** Fantrax's rules page starts the playoffs in
     period 63 (Feb 11) for 30 periods; the standings count 82 games to period 62 (periods 2-21 were doubleheaders).
     Kyle: "Plan for Feb 10": the calendar's `regular-season-ends` and `waiver-pull-forward-deadline` moved to Feb 10
@@ -31,7 +31,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **Merge this branch** (multiple choice at the end of Session 4u), then Actions → **Deploy jobs** and **Set up
+- After PR #161: Actions → **Deploy jobs** and **Set up
   database** (0011, 0012): a chat with his computer attached does both and checks them.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
   season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward

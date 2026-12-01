@@ -164,6 +164,7 @@ session log (`docs/history/`) has the conversations.
 - What the odds show (multiple choice): **"Every finish zone"** (a top-6 seed, the play-in, 3 lottery balls, a
   bottom-3 record with 2 balls, for every team); then **"also build it out for lottery chances"** (where each pick
   can land in the draw).
+- Its pull request (multiple choice): **"PR and merge on green CI"** (PR #161).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

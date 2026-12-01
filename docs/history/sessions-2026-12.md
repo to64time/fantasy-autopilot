@@ -43,4 +43,4 @@ entries as they were written.
   for 20,000 seasons.
 - Checks: `pnpm typecheck` clean; `pnpm test` 193 files, 1,874 passed, 5 skipped. Not rendered against the database
   (none in the container); the Vercel preview of the PR is the first look.
-
+- Kyle (multiple choice): **"PR and merge on green CI"**: PR #161 opened and subscribed; merged when CI is green.
