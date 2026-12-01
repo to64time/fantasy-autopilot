@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4u — Tue Dec 1, 2026 (cloud): PR #158 waiting on CI, the handoff (branch `claude/peaceful-ritchie-kosugu`)
+## Session 4u — Tue Dec 1, 2026 (cloud): PR #158, the handoff, then the finish odds and lottery chances (branch `claude/peaceful-ritchie-kosugu`)
 - Picked up from Kyle's pasted summary of Session 4t. `pnpm hawks:deadlines`: nothing new within 14 days.
 - PR #158 (the Contracts tab, the cap table's two-way cap-hold year, the waiver follow-up ruling) is open with its
   second CI run in progress (the first failed on a site test that did not expect the Apr 11 calendar entry); it is
@@ -17,3 +17,30 @@ entries as they were written.
   with the pull into 2027-28), and the unpaid league fees.
 - PR #158's second CI run passed and it was merged (so PRs #145-#158 are the ones not deployed).
 - Still not deployed: everything merged since Nov 22 (PRs #145-#157); migrations 0011 and 0012 not applied.
+- Kyle: "open the PR and merge it": PR #159 (the handoff, markdown only, no CI) opened and merged. "whats left to
+  build": a list from the build queue, the plan summary and the handoff. "lets foucs on basketball right now"; the first
+  Hawks work (multiple choice): **"Build the playoff-chance model"**.
+- **Found: the regular season ends Wed Feb 10 2027 (period 62).** Fantrax's rules page (the Oct 21 capture) starts the
+  playoffs in period 63 (Feb 11-12) for 30 periods; the nightly standings show 1 result in period 1, 2 in each of
+  periods 2-21 and 1 since (43 after period 23), so the 82nd game is period 62. The calendar, the ruleset and the CBA
+  digest had Apr 11 (the last Fantrax period), and PR #158 put the waiver pull-forward deadline there. Kyle (multiple
+  choice): **"Plan for Feb 10"**; a question for Joey drafted (HANDOFF). Then (multiple choice) **"Every finish zone"**,
+  and mid-build **"also build it out for lottery chances"**.
+- `docs/NBA-FINISH-ODDS.md`: the format, the unknowns (the pairings not read, the 3rd-worst tie, how many picks the
+  draw decides: new provision `lottery-draw`), the model and study FO-1, committed and pushed before it ran (`443fb38`).
+  FO-1 on 33 nightly reads (Oct 28 - Nov 30; 14 scored periods, 420 team-periods): **B1 by its gate**; then found that
+  a doubleheader counts the period's score twice in points-for (actual ÷ M about 2 in periods 5-21, 0.96 and 0.93 in
+  22-23), which my pre-registration had stated the other way. Recorded as is, the flaw written up, FO-1b (the
+  corrected target, forking paths said up front) and FO-1c (a confirmation on fresh periods 24-31 after Dec 15)
+  pre-registered and pushed (`ca6a2e9`) before FO-1b ran. FO-1 reproduces exactly with the refactored code. **FO-1b:
+  M2 ships** (Brier 0.2147; B1 0.2299; M 0.2167; B0 0.25; M2 − B1 −0.0152, 90% −0.0243 to −0.0060; score RMSE 31.7 vs
+  B1's 44.1); c 0.281, τ 0; fit `fixtures/models/nba-finish-v1.json` written by the tool (`--write-fit`).
+- Built: `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`), the worker's `lib/hawks-finish.ts` in the
+  nightly sweep (`hawks-finish-odds`), the site's Odds tab and the tiles under the East race; tests in the planner
+  (12, a fast-check property for the 12th-pick floor), the worker (6) and the site (5). On the Nov 30 read: the Hawks
+  13-30 → 24.7 wins; play-in 12.8%, 3 balls 80.6%, bottom 3 6.7%, #1 7.6%; Cleveland's first bottom 3 95.6%; the
+  Clippers' first a playoff pick; every seat sums exactly (12 top-6, 3 bottom-3, 16 lottery, #1 chances 1.000). 4.8 s
+  for 20,000 seasons.
+- Checks: `pnpm typecheck` clean; `pnpm test` 193 files, 1,874 passed, 5 skipped. Not rendered against the database
+  (none in the container); the Vercel preview of the PR is the first look.
+- Kyle (multiple choice): **"PR and merge on green CI"**: PR #161 opened and subscribed; merged when CI is green.

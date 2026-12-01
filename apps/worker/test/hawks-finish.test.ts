@@ -1,0 +1,75 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
+import type { NbaGame } from "@fa/ingest";
+import { HAWKS_ALIGNMENT } from "@fa/planner/nba-race";
+import { requireRuleset } from "@fa/rules";
+import { buildFinishOdds, finishFit, finishPlayers } from "../src/lib/hawks-finish";
+
+const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+const HAWKS = "ey8ec4urmo1jpsti";
+const CLE = "z76sg6tsmo1jpsti";
+const teams = HAWKS_ALIGNMENT.conferences.flatMap((c) => c.divisions.flatMap((d) => d.teams));
+const standings: StandingsRow[] = teams.map((t, i) => ({ teamId: t.id, name: t.name, rank: i + 1, wins: 20, losses: 23, ties: 0, pointsFor: 5000, pointsAgainst: 5000 }));
+const period = (n: number, start: string, end: string, dates: string[]): MatchupPeriod => ({ period: n, start, end, dates, label: `${n}` });
+const periods: MatchupPeriod[] = [
+  period(24, "2026-11-30", "2026-12-01", ["2026-11-30", "2026-12-01"]),
+  period(25, "2026-12-02", "2026-12-02", ["2026-12-02"]),
+  period(62, "2027-02-10", "2027-02-10", ["2027-02-10"]),
+  period(63, "2027-02-11", "2027-02-12", ["2027-02-11", "2027-02-12"]),
+];
+const game = (day: string, home: string, away: string): NbaGame => ({ id: `${day}${home}`, season: 2027, seasonType: 2, gameDate: day, tipoff: new Date(`${day}T23:00:00Z`), home: home as NbaGame["home"], away: away as NbaGame["away"], completed: false });
+const schedule = ["2026-12-01", "2026-12-02", "2027-02-10"].map((d) => game(d, "BOS", "LAL"));
+const roster = (teamId: string, teamName: string, perGame: number) => ({
+  teamId,
+  teamName,
+  players: ["G", "G", "F", "F", "C", "G"].map((pos, i) => ({ id: `${teamId}-${i}`, name: `P${i}`, positions: [pos], status: "active" as const, nbaTeam: "BOS" })),
+  ros: ["G", "G", "F", "F", "C", "G"].map((_, i) => ({ id: `${teamId}-${i}`, name: `P${i}`, team: "BOS" as const, gamesRemaining: 40, perGame, pPlay: 1, ros: 0, horizonGames: 0, horizon: 0, note: "" })),
+  picks: teamId === HAWKS ? [{ year: 2027, round: 1 as const, from: "CLE", fromTeamId: CLE }, { year: 2028, round: 1 as const, from: "ATL", fromTeamId: HAWKS }] : [],
+});
+const values = teams.map((t) => roster(t.id, t.name, t.id === CLE ? 5 : 25));
+
+describe("the nightly finish odds (buildFinishOdds)", () => {
+  const snap = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date("2026-12-01T07:39:00Z"), myTeamId: HAWKS, standings, periods, values, schedule, sims: 1500, seed: 3 });
+
+  it("plays out the regular season's periods left (to period 62) and reads the season's end", () => {
+    expect(snap.periodsLeft).toBe(3); // 24 (its last day), 25 and 62
+    expect(snap.seasonEnds).toBe("2027-02-10");
+    expect(snap.model).toBe("nba-finish-v1");
+    expect(snap.odds).toHaveLength(30);
+    expect(snap.notes.some((n) => /period 24 is under way/.test(n))).toBe(true);
+  });
+
+  it("gives each 2027 first the Hawks hold its team's lottery chances, the weak team's first near the top", () => {
+    expect(snap.picks).toHaveLength(1);
+    const cle = snap.picks[0]!;
+    expect(cle).toMatchObject({ year: 2027, from: "CLE", fromTeamId: CLE, fromName: "Cleveland Cavaliers" });
+    expect(cle.pLottery).toBeGreaterThan(0.5);
+    expect(cle.pickDist).toHaveLength(16);
+  });
+
+  it("starts the habit from the fit and saves no pending period while one is under way", () => {
+    expect(snap.habit.throughPeriod).toBe(finishFit().throughPeriod);
+    expect(snap.pending).toBeUndefined();
+  });
+
+  it("saves the period starting tomorrow-Eastern with its M, and folds it the night after it ends", () => {
+    const night = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-02", now: new Date("2026-12-02T07:39:00Z"), myTeamId: HAWKS, standings, periods, values, schedule, sims: 200, seed: 3, previous: { habit: snap.habit } });
+    expect(night.pending).toMatchObject({ period: 25, start: "2026-12-02", end: "2026-12-02" });
+    expect(night.pending!.m[HAWKS]).toBeCloseTo(25 * 6, 6);
+    const after = standings.map((s) => ({ ...s, wins: s.wins + 1, pointsFor: s.pointsFor + 140 }));
+    const next = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-03", now: new Date("2026-12-03T07:39:00Z"), myTeamId: HAWKS, standings: after, periods, values, schedule, sims: 200, seed: 3, previous: night });
+    expect(next.habit.throughPeriod).toBe(25);
+    expect(next.habit.teams[HAWKS]!.periods).toBe(finishFit().teams[HAWKS]!.periods + 1);
+    expect(next.notes).toContain("period 25 folded into each manager's habit");
+  });
+
+  it("says when a team's roster was not read tonight", () => {
+    const partial = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date(), myTeamId: HAWKS, standings, periods, values: values.filter((v) => v.teamId !== CLE), schedule, sims: 100 });
+    expect(partial.notes.some((n) => n.includes("Cleveland Cavaliers"))).toBe(true);
+  });
+
+  it("reads a roster's positions and status from Fantrax and its numbers from the projection", () => {
+    expect(finishPlayers(values[0]!)[0]).toEqual({ id: values[0]!.players[0]!.id, name: "P0", positions: ["G"], status: "active", nbaTeam: "BOS", perGame: 25, pPlay: 1 });
+  });
+});

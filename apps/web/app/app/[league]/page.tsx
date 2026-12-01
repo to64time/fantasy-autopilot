@@ -3,10 +3,12 @@ import type { FodsCapPage } from "@fa/connector-fods";
 import type { TradeIdea } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, actions, leagues } from "@fa/db";
 import type { LeagueTalk } from "@fa/planner/nba-league-talk";
+import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
+import { chance, finishLine, pickSummary } from "@/lib/finish-odds";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
@@ -107,7 +109,7 @@ function IdeaCard({ href, team, gain, give, get }: { href: string; team: string;
 async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] }) {
   const now = new Date();
   const base = `/l/${l.id}`;
-  const [hawks, capSnap, board, leagueSnap, injuries, talk, offseason] = await Promise.all([
+  const [hawks, capSnap, board, leagueSnap, injuries, talk, offseason, finish] = await Promise.all([
     latestHawksPlan(l.id),
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
@@ -115,6 +117,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
     latestSnapshot<unknown>(l.id, "nba-injuries-live"),
     latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk"),
     latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
+    latestSnapshot<FinishSnapshot>(l.id, FINISH_KIND),
   ]);
   const plan = hawks?.plan;
   const starters = (plan?.starters ?? []) as HawksPlanRow[];
@@ -149,6 +152,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
   const gap = race ? raceGap(race) : undefined;
   const lottery = race ? lotteryLine(race) : undefined;
+  // The finish odds and lottery chances (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md), from the nightly simulation.
+  const odds = finish?.payload.odds.find((o) => o.teamId === myTeamId);
   // Yesterday's plan is the last plan, not tonight's (audit BUG-167).
   const day = plan ? hawksPlanView(plan, hawks?.action, now) : undefined;
   const m = plan?.matchup;
@@ -284,6 +289,16 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
               </div>
             </div>
             {lottery ? <p className="note-line warn">Lottery: {lottery}</p> : null}
+            {odds ? (
+              <div className="stack-sm">
+                <div className="tiles">
+                  <div className="tile"><div className="lbl">PLAY-IN</div><div className="val">{chance(odds.pPlayIn + odds.pTop6)}</div><div className="txt">top 10; top 6 {chance(odds.pTop6)}</div></div>
+                  <div className="tile"><div className="lbl">LOTTERY</div><div className="val">{chance(odds.pLottery)}</div><div className="txt">bottom 3 {chance(odds.pBottomThree)}</div></div>
+                  <div className="tile"><div className="lbl">#1 PICK</div><div className="val">{chance(odds.pFirstPick)}</div><div className="txt">about {odds.expectedWins.toFixed(0)} wins at the end</div></div>
+                </div>
+                <p className="notes">Finish odds: {finishLine(odds)}.{finish!.payload.picks.length ? ` ${finish!.payload.picks.map((p) => pickSummary(p).text).join(" ")}` : ""}</p>
+              </div>
+            ) : null}
             <ul className="prows">
               {raceWindow(race).map((r, i, shown) => {
                 const me = r.teamId === race.mine!.teamId;
@@ -319,7 +334,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
           </ul>
         ) : plan?.record ? <p>{plan.record}{plan.rank ? ` · ${plan.rank}` : ""}</p> : <p className="empty">No standings read yet.</p>}
         {leagueSnap ? <p className="notes">Fantrax standings read {when(leagueSnap.fetchedAt)}. Fantrax&apos;s &ldquo;% Playoffs&rdquo; is each team&apos;s chance of winning its division, so it is left out.</p> : null}
-        <More links={[[`${base}/league#map`, "League map"]]} />
+        <More links={[[`${base}/odds`, "Finish odds"], [`${base}/league#map`, "League map"]]} />
       </section>
       </div>
     </>

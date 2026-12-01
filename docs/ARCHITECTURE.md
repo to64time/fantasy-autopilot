@@ -437,7 +437,22 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   (not read, never guessed); zones 1-6 playoff, 7-10 play-in, 11-15 lottery (CBA Pg. 4); games behind the 6th / 10th
   seeds; the lottery tier among the 10 teams outside the play-in (3 worst: 2 balls, no pick lower than 12th; the next
   7: 3 balls; a tie across that line reported `on-the-line`, the CBA silent on it; Pg. 10). On `/app/hawks` as the
-  "East race" (`lib/today.ts` `raceGap`, `lotteryLine`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  "East race" (`lib/today.ts` `raceGap`, `lotteryLine`); `seededConference` is exported for the finish odds. **The
+  finish odds and lottery chances** (Kyle, Dec 1 2026: "Build the playoff-chance model", "Every finish zone", "also
+  build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, fit
+  `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
+  `teamPeriodMean` (each day's best legal lineup on P(plays) × points per game, players whose NBA team plays, never IR
+  or the minors, summed over a period), `habitRatios` (each manager's actual ÷ M, shrunk n / (n + 4)), `foldPending`
+  (folds the period that ended yesterday into the habit totals; a missed night skips it, as the study did),
+  `remainingPeriods` (to period 62, Feb 10 2027), `simulateFinish` (20,000 seeded seasons: Normal(μ, c·μ) per period,
+  random pairings until Fantrax's schedule is read, the conference seeding, the play-in, the CBA's 37 lottery balls,
+  `drawLottery` on the every-pick-drawn reading with the 12th-pick floor, provision `lottery-draw`). The worker's
+  `lib/hawks-finish.ts` `refreshFinishOdds` runs in the nightly league sweep after `hawks-league` is saved (no extra
+  Browserless: tonight's standings, periods, values and schedule) → `hawks-finish-odds` (every team's zones, seeds,
+  #1-pick chance and pick distribution; the Hawks' 2027 firsts; the habit totals and the pending period). The site:
+  the **Odds** tab (`/l/hawks/odds`, `lib/finish-odds.ts`) and three tiles under the East race on `/app/hawks`. The
+  backtest: `@fa/backtest` `nba-finish-odds.ts`, `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` on the nightly
+  snapshots exported to `data/raw/hawks/`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by

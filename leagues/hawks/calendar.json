@@ -46,17 +46,17 @@
     },
     {
       "id": "waiver-pull-forward-deadline",
-      "date": "2027-04-11",
-      "title": "Last day to waive a player and pull his later seasons into 2026-27 (the end of the regular season); a waiver in the offseason pulls them into 2027-28 instead",
+      "date": "2027-02-10",
+      "title": "Last day to waive a player and pull his later seasons into 2026-27 (the end of the regular season, Feb 10 by Fantrax's settings: Kyle plans for it until Joey confirms); a waiver in the offseason pulls them into 2027-28 instead",
       "owner": "Capologist",
       "source": { "source": "slack-waiver-answer-2026-11-30", "locator": "The league's Slack, Washington Wizards (Joey), Mon Nov 30 2026 6:18 PM PST (Kyle's screenshot)", "quote": "1 - Yes, this year means the new season. If you waive in summer ‘27 then the salary pulled forward is pulled into the 27-28 season 2 - Deadline is end of the regular season" }
     },
     {
       "id": "regular-season-ends",
-      "date": "2027-04-11",
-      "title": "Regular season ends: rosters lock (no two-way moves between the G-League and the main roster after)",
+      "date": "2027-02-10",
+      "title": "Regular season ends (period 62, the 82nd game): rosters lock (no two-way moves between the G-League and the main roster after); the playoffs run Feb 11 - Apr 11. Read from Fantrax's settings; Kyle plans for it until Joey confirms",
       "owner": "Operations",
-      "source": { "source": "cba-2026-27 + fantrax-rules-2026-10-21", "locator": "Pg. 3; Fantrax's calendar (92 periods, the last ending Apr 11 2027)", "quote": "Rosters must be locked when the regular season ends, this means two-way contracts cannot be moved between the main roster and the G-League roster once the regular season is complete." }
+      "source": { "source": "cba-2026-27 + fantrax-rules-2026-10-21", "locator": "Pg. 3; Fantrax's rules page, Playoffs (\"Playoffs will begin in this Scoring Period: 63 (Feb 11/27 - Feb 12/27) and last for 30 periods (rounds)\"); the standings: 43 games after period 23 (periods 2-21 doubleheaders), 82 at period 62", "quote": "Rosters must be locked when the regular season ends, this means two-way contracts cannot be moved between the main roster and the G-League roster once the regular season is complete." }
     }
   ],
   "undated": [

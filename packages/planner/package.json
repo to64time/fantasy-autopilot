@@ -19,6 +19,7 @@
     "./nba-league-talk": "./src/nba/league-talk.ts",
     "./nba-trade-offers": "./src/nba/trade-offers.ts",
     "./nba-race": "./src/nba/race.ts",
+    "./nba-finish-odds": "./src/nba/finish-odds.ts",
     "./scans": "./src/scans.ts"
   },
   "dependencies": {

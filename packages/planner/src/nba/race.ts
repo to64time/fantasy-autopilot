@@ -99,7 +99,8 @@ const pctOf = (t: RaceTeam): number => {
 export const gamesBehind = (a: RaceTeam, b: RaceTeam): number => (a.wins - b.wins + (b.losses - a.losses)) / 2;
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
-function seededConference(conference: Alignment["conferences"][number], byId: ReadonlyMap<string, RaceTeam>): { rows: RaceRow[]; missing: string[] } {
+/** One conference seeded by the CBA's order (record, division winner, points scored); also the finish odds' seeding. */
+export function seededConference(conference: Alignment["conferences"][number], byId: ReadonlyMap<string, RaceTeam>): { rows: RaceRow[]; missing: string[] } {
   const missing: string[] = [];
   const teams: Array<RaceTeam & { division: string; pct: number }> = [];
   for (const d of conference.divisions) {
