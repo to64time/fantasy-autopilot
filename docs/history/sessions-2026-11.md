@@ -64,6 +64,14 @@ entries as they were written.
   the pull-forward deadline is the end of the regular season; a stretch is spread evenly. Recorded in the ruleset
   (`waivers-dead-money`, its source now both posts), the calendar (`waiver-pull-forward-deadline`, Apr 11 2027, from
   the Fantrax season's end already on the calendar), the CBA digest, and the Cap page's waiver note.
+- PR #158 (the Contracts tab, the Brooklyn parser fix, the follow-up ruling): CI failed once on a site test
+  (`hawks-league.test.ts` expected only `regular-season-ends` after Jan 15; the new Apr 11 entry joined it), fixed and
+  green; Kyle merged it himself at 6:47 PM PST.
+- Kyle: "lets go over every player now and what i should do". The plan (in HANDOFF → Waiting on Kyle). Read on Slack
+  first: no replies on the #tradeblock post; Indiana (Gino) DM'd at 4:39 PM, offering Ayton's expiring contract and
+  two 2nds for Poole; Kyle answered at 4:45 PM that he would see what interest there is. A counter was drafted;
+  Kyle: "dont send anything to gino i already responded" — nothing sent.
+- Kyle asked for a detailed summary of the session (given in the chat).
 
 ## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
 - Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`
