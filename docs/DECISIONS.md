@@ -419,3 +419,8 @@ Kept verbatim so nothing of the old wording is lost.
 - The audit's leftovers (after "what's next on the list"): **"fix the audit leftovers"** (the Nov 24 audit's reported,
   not fixed items; `docs/ARCHITECTURE.md` → "The Nov 24 2026 audit's leftovers"). Two-ways toward the 15 is not
   decided by the system: a commissioner question (provision `two-ways-main-roster`). The PR for it: **"Open PR and merge"** (PR #153).
+- GitHub and Vercel usage (about 7:30 PM PST, after a review of November's usage; multiple choice): for Vercel
+  **"Stop Claude-branch previews"** and **"Skip builds when site unchanged"**; for CI **"CI only when PR is ready"**.
+  Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
+  docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
+  `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.

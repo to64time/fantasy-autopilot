@@ -1,7 +1,7 @@
-# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances)
+# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances; 4w: the usage cut merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-4w). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
 - **The worker runs `20261123.1` (`8a25430`, deployed Nov 22, 6:34 PM PST)**, rolled back to on Nov 30. Everything
@@ -9,6 +9,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`,
   a confirmed save each morning. Slack read hourly. Rookie options made Nov 25 (Topic declined, Essengue exercised).
 - The league contract review page (Session 4t): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk
+- **The usage cut** (Session 4v's branch, merged Dec 1 by Session 4w after a green CI run): a draft PR runs no CI
+  (open PRs as drafts, mark them ready when done); `claude/**` branches make no Vercel deployment, so a PR has no
+  preview link; a merge that changes only docs, the worker, the PC executor or tests builds no site
+  (`apps/web/ignore-build.sh`). CLAUDE.md → Commands → CI and Vercel.
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
@@ -31,6 +35,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
+- **The usage cut's Vercel half** (merged from the cloud, which cannot reach vercel.com; a chat with his computer
+  attached does it): in the project's Settings → Build and Deployment, note the old "Ignored Build Step" (`vercel.json`
+  now overrides it) and turn on "Skip deployments when there are no changes to the root directory or its
+  dependencies"; check the site loads with him still signed in; `git pull` the PC's checkout if it is on `main` with no
+  local changes.
 - After PR #161: Actions → **Deploy jobs** and **Set up
   database** (0011, 0012): a chat with his computer attached does both and checks them.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular

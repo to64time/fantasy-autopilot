@@ -156,6 +156,15 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   and tests on each pull request that touches code, a new push cancelling that PR's run in progress. A PR changing only
   markdown (HANDOFF, DECISIONS, history, docs) or the other files in its `paths-ignore` gets no run and no check: merge
   it without waiting for one. Nothing runs on the push to main; Actions → CI → Run workflow runs it by hand.
+  **Open every PR as a draft and mark it ready when the work is done** (Kyle, Nov 30 2026: "CI only when PR is
+  ready"): a draft runs nothing, so a session's pushes while it works cost no minutes; CI runs once it is ready, and
+  again on each push after. Merge after that run passes.
+- **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
+  `claude/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
+  preview link on a PR: check a change on the live site after the merge. A merge to `main` builds the site only when
+  something it is built from changed (`apps/web/ignore-build.sh`: markdown, `docs/`, `.claude/`, `.github/`,
+  `apps/worker`, `apps/pc-executor` and tests skip it), plus Vercel's "skip unaffected projects" setting. Put the
+  handoff's docs in the code PR itself rather than a docs-only PR after it.
 - **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
   window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
   and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`

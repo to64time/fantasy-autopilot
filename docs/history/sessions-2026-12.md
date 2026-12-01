@@ -6,6 +6,33 @@ entries as they were written.
 
 ---
 
+## Session 4w — Tue Dec 1, 2026 (cloud): merging the usage cut (branch `claude/cut-usage-limits`)
+- Kyle asked a chat to take over his computer and finish the usage cut: the Vercel and GitHub dashboards, the merge and
+  the checks. No computer was attached (Remote Control offered no folder a cloud session can use) and vercel.com is not
+  reachable from the cloud, so the merge and the GitHub-side checks were done here; the Vercel settings, the signed-in
+  check of the site and the PC's `git pull` wait (HANDOFF → Waiting on Kyle).
+- The branch matched Kyle's description and sat on top of `main`. PR #162 was opened ready, not as a draft; its CI run
+  passed in 7 min 57 s. PR #161 had merged two minutes after it opened, and both edit the handoff and this log, so the
+  branch was rebased onto `main` (main's text kept, this branch's lines re-added) and CI ran again; merged after it
+  passed. Deployments were checked through Vercel's commit statuses on GitHub (a commit Vercel
+  never deployed has none): none on the branch's commits, as `git.deploymentEnabled` intends.
+- The handoff went into the PR itself (CLAUDE.md → Commands → Vercel), so no docs-only PR follows it.
+
+## Session 4v — Tue Dec 1, 2026 (cloud): cutting GitHub Actions and Vercel usage (branch `claude/cut-usage-limits`)
+- Kyle asked why he keeps hitting his GitHub and Vercel limits. November, from this repo's notes and history: CI used
+  about 1,959 of the 2,000 Actions minutes (Session 4k's count; its Nov 22 fix is in place); 74 PRs merged to `main`,
+  each a production build of the site, 23 of them docs-only; every push to the 80 `claude/*` branches made a preview
+  deployment, all against Vercel Hobby's 100 deployments a day for the whole account.
+- Kyle's choices (multiple choice, `docs/DECISIONS.md` → Nov 30): stop Claude-branch previews, skip builds when the
+  site did not change, CI only when a PR is ready.
+- Built: `apps/web/vercel.json` (`git.deploymentEnabled` `claude/**: false`, `ignoreCommand`), `apps/web/ignore-build.sh`
+  (skips a build when only markdown, `docs/`, `.claude/`, `.github/`, `apps/worker`, `apps/pc-executor` or tests
+  changed since the last deploy; anything else, or a failed comparison, builds), `ci.yml` (`ready_for_review`; the job
+  is skipped on a draft), CLAUDE.md (open PRs as drafts; the Vercel rules), the handoff.
+- Not done from the cloud (vercel.com is not reachable here): Vercel's "skip unaffected projects" setting, and the
+  check that the first merge still deploys `main` and a Claude branch makes no deployment. Left for a chat with Kyle's
+  computer attached (HANDOFF → Waiting on Kyle).
+
 ## Session 4u — Tue Dec 1, 2026 (cloud): PR #158, the handoff, then the finish odds and lottery chances (branch `claude/peaceful-ritchie-kosugu`)
 - Picked up from Kyle's pasted summary of Session 4t. `pnpm hawks:deadlines`: nothing new within 14 days.
 - PR #158 (the Contracts tab, the cap table's two-way cap-hold year, the waiver follow-up ruling) is open with its

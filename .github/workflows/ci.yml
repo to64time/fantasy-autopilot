@@ -4,8 +4,11 @@ name: CI
 # all went here). Not on the push to main after a merge: the PR's run already tested the merge with main, and nothing
 # waits on a main run (Deploy jobs, Set up database and Trigger.dev runs are started by hand; no status badge). Run it by
 # hand on any branch, main included: Actions → CI → Run workflow.
+# Draft pull requests run nothing (Kyle, Nov 30 2026: "CI only when PR is ready"): a session opens its PR as a draft while
+# it works and marks it ready when done; CI runs then, and on each push after it.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     # Files no typecheck or test reads: a PR changing only these runs nothing. main has no branch protection, so a
     # skipped run leaves no check waiting; if "check" is ever made a required status check, a PR changing only these
     # would wait for it forever, so swap this list for a job that reports success on such a PR. Not ignored: JSON or
@@ -19,6 +22,8 @@ on:
       - ".github/workflows/deploy-jobs.yml"
       - ".github/workflows/setup-db.yml"
       - ".github/workflows/trigger-runs.yml"
+      - "apps/web/vercel.json"
+      - "apps/web/ignore-build.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +37,8 @@ concurrency:
 
 jobs:
   check:
+    # A draft's run is skipped before a runner starts, so it costs no minutes.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
