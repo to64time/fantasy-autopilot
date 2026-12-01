@@ -13,6 +13,7 @@
  * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
+import { type Cap, type CapBand, capBand, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
@@ -101,6 +102,11 @@ export interface BrainstormInput {
   competeSeason?: number;
   /** The apron #2 line (the ruleset's cap bands): a team above it is tagged. */
   apron2?: number;
+  /**
+   * The ruleset's cap block (bands and fee tiers): with it, each sell idea says what keeping the CBA's share of the
+   * sold player's salary does for the buyer (`keepHalf`; Kyle, Nov 30 2026: "Facts only"). Nothing is priced on it.
+   */
+  cap?: Cap;
   lineup?: NbaTradeWeights;
   /** The CBA's check for a version; `excess` is the incoming salary over the allowance when it fails on matching. */
   salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number };
@@ -145,6 +151,19 @@ export interface BrainstormVersion {
   salaryUnknown?: string[];
 }
 
+export interface KeepHalf {
+  /** The dollars we keep this season, and his salary on their books with it. */
+  amount: number;
+  theirSalary: number;
+  /** Their payroll after the expected version, taking him in full and with the share kept. */
+  payrollFull: number;
+  payrollHalf: number;
+  bandFull: CapBand;
+  bandHalf: CapBand;
+  /** League-fee dollars the kept share saves them this season (the fee tiers on each payroll). */
+  feeSaved: number;
+}
+
 export interface BrainstormIdea {
   key: string;
   kind: BrainstormKind;
@@ -154,6 +173,12 @@ export interface BrainstormIdea {
   tags: BrainstormTag[];
   focus: { id: string; name: string };
   versions: BrainstormVersion[];
+  /**
+   * A sell only: what keeping `rules.withhold.maxShare` of his year-1 salary does for the buyer, on the expected
+   * version (their payroll less the salary it sends back, plus his): facts for the pitch, never a price. By the
+   * league's books the kept share stays with us as dead money this season and later seasons go to them in full.
+   */
+  keepHalf?: KeepHalf;
   /** The Red Team's case against (charter Agent 8), and the GM's answer. */
   redTeam: string[];
   rebuttal: string;
@@ -414,6 +439,27 @@ function redTeam(input: BrainstormInput, idea: Omit<BrainstormIdea, "redTeam" | 
   return { redTeam: out, rebuttal };
 }
 
+/** What keeping the CBA's share of a sold player's salary does for the buyer on the expected version; undefined without the cap, their payroll or his salary. */
+function keepHalfOf(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, exp: BrainstormVersion): KeepHalf | undefined {
+  const salary = focus.salary ?? 0;
+  if (!input.cap || team.payroll === undefined || salary <= 0) return undefined;
+  const amount = Math.floor((input.rules.withhold.maxShare * salary) / 1000) * 1000;
+  if (amount <= 0) return undefined;
+  const theirs = new Map(team.players.map((a) => [a.id, a.salary ?? 0]));
+  const back = exp.get.reduce((s, id) => s + (theirs.get(id) ?? 0), 0);
+  const payrollFull = team.payroll - back + salary;
+  const payrollHalf = payrollFull - amount;
+  return {
+    amount,
+    theirSalary: salary - amount,
+    payrollFull,
+    payrollHalf,
+    bandFull: capBand(input.cap, payrollFull),
+    bandHalf: capBand(input.cap, payrollHalf),
+    feeSaved: r2(taxBill(input.cap, payrollFull).fee - taxBill(input.cap, payrollHalf).fee),
+  };
+}
+
 export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const rules = input.rules;
   const perFocus = input.perFocus ?? 3;
@@ -436,8 +482,9 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     const key = `${kind}:${nameKey(focus.name)}:${team.teamId}`;
     if (!versions?.length || isSnoozed(key)) return;
     const tags = tagsOf(input, team, kind);
-    const base = { key, kind, teamId: team.teamId, teamName: team.name, timeline: team.timeline, tags, focus: { id: focus.id, name: focus.name }, versions, notes };
     const exp = versions.find((v) => v.label === "expected")!;
+    const keepHalf = kind === "sell" ? keepHalfOf(input, team, focus, exp) : undefined;
+    const base = { key, kind, teamId: team.teamId, teamName: team.name, timeline: team.timeline, tags, focus: { id: focus.id, name: focus.name }, versions, notes, ...(keepHalf ? { keepHalf } : {}) };
     const bonusTags = tags.filter((t) => t !== "sells-for-picks").length;
     const gain = input.salaryCost?.rank ? (exp.mePerGameNet ?? exp.mePerGame) : exp.mePerGame;
     ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(gain + 0.05 * bonusTags - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });

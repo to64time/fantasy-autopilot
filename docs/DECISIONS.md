@@ -149,6 +149,10 @@ session log (`docs/history/`) has the conversations.
   the books, future seasons, how many players, whether dead money trades). No one is waived until the answer.
 - What to build next (Nov 30 evening, multiple choice): **"Waiver calc + league fees"**, and for the calendar's stale
   rookie-option entry and the Trigger.dev CLI bump, **"Both"**. Built on `claude/festive-wright-08btfl`.
+- The pull request for it: **"Open PR and merge"** (PR #156, merged once CI passed).
+- Next build (multiple choice): **"Retention + picks in ideas"**; how keeping half should raise the ask: **"Facts
+  only"** (no pricing rule: each sell idea shows the buyer's salary, payroll, band and league fees with half kept;
+  `BrainstormIdea.keepHalf`). His trade-block players join the Brainstorm's sell list (`trades.sell.names`).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

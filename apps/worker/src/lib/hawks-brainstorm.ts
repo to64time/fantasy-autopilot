@@ -165,7 +165,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     // "This season" as the dynasty values count it, as the League tab does (audit BUG-098: the ruleset's fixed "2026-27"
     // would keep the compete index and the expiring list on last season after the rollover).
     currentSeason: seasonText(mine.dynasty.currentSeason),
-    ...(ctx.ruleset.cap ? { apron2: ctx.ruleset.cap.bands.apron2 } : {}),
+    ...(ctx.ruleset.cap ? { apron2: ctx.ruleset.cap.bands.apron2, cap: ctx.ruleset.cap } : {}),
     // A side whose salaries are not read still carries its picks: the Stepien rule needs nothing else (audit BUG-123).
     salary: (teamId, give, get, withheld) => {
       const theirs = ctx.bookFor(teamId);
