@@ -15,4 +15,5 @@ entries as they were written.
   seconds for Poole; Kyle: he would see what interest there is). Nothing sent.
 - The handoff now carries Indiana's offer, the plan by player and the Thomas advice (keep until summer 2027, then waive
   with the pull into 2027-28), and the unpaid league fees.
+- PR #158's second CI run passed and it was merged (so PRs #145-#158 are the ones not deployed).
 - Still not deployed: everything merged since Nov 22 (PRs #145-#157); migrations 0011 and 0012 not applied.

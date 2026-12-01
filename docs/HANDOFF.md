@@ -32,11 +32,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Merged Nov 30 evening, PR #157 (CI green):** the Brainstorm sells Kyle's whole trade block (Thybulle, Jackson,
   Trent, Achiuwa added to `trades.sell.names`) and each sell idea says what keeping half does for the buyer
   (`keepHalf`, facts only); `withheld-salary` records the league's practice. Needs the worker deploy.
-- **PR #158, open, its second CI run in progress (merge when green):** the Contracts tab, every contract in the league graded nightly
+- **Merged Dec 1, PR #158 (CI green on its second run):** the Contracts tab, every contract in the league graded nightly
   (`@fa/planner` `league-contracts.ts`, snapshot `hawks-league-contracts`; it fills after the worker deploy and one
   nightly sweep); a two-way's cap-hold year counts in a cap table's Year Total (30 of 30 tables check out on the Nov 21
   read, Brooklyn was the one failing); the waiver follow-up ruling and its Apr 11 deadline.
-- **Merged, not deployed: PRs #145-#153** (and #155-#157 above) (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
+- **Merged, not deployed: PRs #145-#153** (and #155-#158 above) (#150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk; #152
   BUG-120, `nba-daily-v1.5`; #153 the Nov 24 audit's leftovers, `docs/ARCHITECTURE.md` → "leftovers").
 - **Migrations 0011 and 0012 are not applied** (11 of 13; `actions` has `actions_immutable_core` and
   `actions_no_delete` only); the code does not depend on them.
