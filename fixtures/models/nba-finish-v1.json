@@ -1,0 +1,161 @@
+{
+  "model": "nba-finish-v1",
+  "study": "FO-1b",
+  "fittedAt": "2026-12-01T03:18:05.582Z",
+  "c": 0.2811263443686212,
+  "tau": 0,
+  "shrinkPeriods": 4,
+  "throughPeriod": 23,
+  "teams": {
+    "r0rf6p3bmo1jpstj": {
+      "actual": 2506.25,
+      "m": 2421.7848674382076,
+      "periods": 17
+    },
+    "w5swaj3gmo1jpstj": {
+      "actual": 2542.25,
+      "m": 2488.5077022930823,
+      "periods": 17
+    },
+    "jm9endj9mo1jpstj": {
+      "actual": 2071.25,
+      "m": 2239.670531231584,
+      "periods": 17
+    },
+    "zq9qshezmo1jpstj": {
+      "actual": 2253.25,
+      "m": 2290.9340035028054,
+      "periods": 17
+    },
+    "xi63kixomo1jpstj": {
+      "actual": 1963.75,
+      "m": 1977.831076823505,
+      "periods": 17
+    },
+    "wl5cs2g9mo1jpstj": {
+      "actual": 2426.5,
+      "m": 2359.5924897026716,
+      "periods": 17
+    },
+    "n506h542mo1jpstj": {
+      "actual": 1955.25,
+      "m": 2168.6693576105267,
+      "periods": 17
+    },
+    "pfs3odd6mo1jpstj": {
+      "actual": 2438.75,
+      "m": 2386.0409087232633,
+      "periods": 17
+    },
+    "ntqrpbj7mo1jpstj": {
+      "actual": 2403.75,
+      "m": 2369.3613562213463,
+      "periods": 17
+    },
+    "ajywxgydmo1jpstj": {
+      "actual": 1856.25,
+      "m": 1988.460532013138,
+      "periods": 17
+    },
+    "nc9617e5mo1jpsti": {
+      "actual": 2438.5,
+      "m": 2426.437941232887,
+      "periods": 17
+    },
+    "83t7atzdmo1jpstj": {
+      "actual": 2597.25,
+      "m": 2367.378586664258,
+      "periods": 17
+    },
+    "7mrroyt3mo1jpsti": {
+      "actual": 1281.75,
+      "m": 1638.1963840590188,
+      "periods": 17
+    },
+    "moll1pqfmo1jpstj": {
+      "actual": 1965.5,
+      "m": 1900.2527998734038,
+      "periods": 17
+    },
+    "arndseb2mo1jpsti": {
+      "actual": 1993.5,
+      "m": 2227.999312339066,
+      "periods": 17
+    },
+    "81imbx1nmo1jpstj": {
+      "actual": 2131,
+      "m": 2196.9269512123365,
+      "periods": 17
+    },
+    "n8oc3tr2mo1jpstj": {
+      "actual": 2508.5,
+      "m": 2328.8760562770167,
+      "periods": 17
+    },
+    "el70y9qdmo1jpstj": {
+      "actual": 2400.5,
+      "m": 2285.754463648866,
+      "periods": 17
+    },
+    "n4w6rz9kmo1jpstj": {
+      "actual": 1839.75,
+      "m": 1901.545277965297,
+      "periods": 17
+    },
+    "o7bgp8f3mo1jpstj": {
+      "actual": 1810.75,
+      "m": 1993.5248656240442,
+      "periods": 17
+    },
+    "xrzweflomo1jpstj": {
+      "actual": 1087.5,
+      "m": 1771.2946846314533,
+      "periods": 17
+    },
+    "vahjirtkmo1jpstj": {
+      "actual": 1913.25,
+      "m": 2041.8844976737744,
+      "periods": 17
+    },
+    "qdkzaiycmo1jpstj": {
+      "actual": 1427,
+      "m": 1647.865576016589,
+      "periods": 17
+    },
+    "ey8ec4urmo1jpsti": {
+      "actual": 1504,
+      "m": 1435.7794436600457,
+      "periods": 17
+    },
+    "chbdztyimo1jpstj": {
+      "actual": 1415.5,
+      "m": 2013.6073070489992,
+      "periods": 17
+    },
+    "o2w0x90tmo1jpsti": {
+      "actual": 2002.5,
+      "m": 1926.6916576901617,
+      "periods": 17
+    },
+    "5plpm1skmo1jpstj": {
+      "actual": 1542,
+      "m": 1680.8009986472007,
+      "periods": 17
+    },
+    "swa0oyyamo1jpsti": {
+      "actual": 1404.5,
+      "m": 1574.5328094015379,
+      "periods": 17
+    },
+    "4cdfwzztmo1jpsti": {
+      "actual": 1354,
+      "m": 1405.622719125614,
+      "periods": 17
+    },
+    "z76sg6tsmo1jpsti": {
+      "actual": 1197.25,
+      "m": 1350.0325592404934,
+      "periods": 17
+    }
+  }
+}

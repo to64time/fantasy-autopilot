@@ -1,0 +1,258 @@
+{
+  "study": "FO-1b",
+  "target": "per-result",
+  "ranAt": "2026-12-01T03:18:05.570Z",
+  "inputs": {
+    "standings": "a772f3e745c864a1",
+    "values": "5333cf3fd64c7ff6",
+    "schedule": "640b59a1d1055427"
+  },
+  "dataChecks": [
+    {
+      "period": 5,
+      "teams": 30,
+      "days": 1,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        24
+      ]
+    },
+    {
+      "period": 6,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        6,
+        20
+      ]
+    },
+    {
+      "period": 7,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        14,
+        8
+      ]
+    },
+    {
+      "period": 8,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        30,
+        0
+      ]
+    },
+    {
+      "period": 9,
+      "teams": 30,
+      "days": 1,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        28
+      ]
+    },
+    {
+      "period": 10,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        4,
+        18
+      ]
+    },
+    {
+      "period": 13,
+      "teams": 30,
+      "days": 1,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        20
+      ]
+    },
+    {
+      "period": 14,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        8,
+        18
+      ]
+    },
+    {
+      "period": 15,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        10,
+        18
+      ]
+    },
+    {
+      "period": 16,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        16,
+        10
+      ]
+    },
+    {
+      "period": 17,
+      "teams": 30,
+      "days": 1,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        24
+      ]
+    },
+    {
+      "period": 18,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        8,
+        18
+      ]
+    },
+    {
+      "period": 19,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        12,
+        14
+      ]
+    },
+    {
+      "period": 20,
+      "teams": 30,
+      "days": 2,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        20,
+        6
+      ]
+    },
+    {
+      "period": 21,
+      "teams": 30,
+      "days": 1,
+      "results": 2,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        18
+      ]
+    },
+    {
+      "period": 22,
+      "teams": 30,
+      "days": 2,
+      "results": 1,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        0,
+        22
+      ]
+    },
+    {
+      "period": 23,
+      "teams": 30,
+      "days": 2,
+      "results": 1,
+      "withValues": 30,
+      "nbaTeamsPlaying": [
+        10,
+        20
+      ]
+    }
+  ],
+  "table": [
+    {
+      "candidate": "B0",
+      "brier": 0.25,
+      "results": 780,
+      "rmse": 49.363358914803904,
+      "rmseLevelled": 49.81534116326064,
+      "coverage80": 0.8714285714285714,
+      "lastC": 0.5364673450074169
+    },
+    {
+      "candidate": "B1",
+      "brier": 0.22990949684018477,
+      "results": 780,
+      "rmse": 44.13885288839304,
+      "rmseLevelled": 44.453727928109465,
+      "coverage80": 0.8952380952380953,
+      "lastC": 0.5299533554646442
+    },
+    {
+      "candidate": "M",
+      "brier": 0.21672699519079355,
+      "results": 780,
+      "rmse": 32.01982627755829,
+      "rmseLevelled": 31.897239749017583,
+      "coverage80": 0.7976190476190477,
+      "lastC": 0.2689584866935927
+    },
+    {
+      "candidate": "M2",
+      "brier": 0.2146819542102157,
+      "results": 780,
+      "rmse": 31.699501450169617,
+      "rmseLevelled": 31.330409880450045,
+      "coverage80": 0.7904761904761904,
+      "lastC": 0.2757674832170477
+    }
+  ],
+  "vsB1": {
+    "M": {
+      "diff": -0.013182501649391243,
+      "lo": -0.022415203862996766,
+      "hi": -0.0032986879395974274
+    },
+    "M2": {
+      "diff": -0.015227542629969112,
+      "lo": -0.024257316937305935,
+      "hi": -0.006035822234517873
+    },
+    "B0": {
+      "diff": 0.020090503159815216,
+      "lo": 0.014674418281407458,
+      "hi": 0.02534203438297372
+    }
+  },
+  "decision": {
+    "shipped": "M2",
+    "reason": "M2 has the lowest Brier of M and M2 and beats B1 and B0 on Brier and B1 on score RMSE"
+  },
+  "fit": {
+    "candidate": "M2",
+    "c": 0.2811263443686212,
+    "tau": 0
+  }
+}

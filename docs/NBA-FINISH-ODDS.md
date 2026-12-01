@@ -121,3 +121,37 @@ as the record and is not shipped: B1's c is built on the doubled target too.
 - **FO-1c, the confirmation (pre-registered now, run once after Dec 15 2026):** periods 24-31 (Nov 30 - Dec 15, all
   single games, no data seen yet), each forecast from the nightly read before it, c and M2's ratios carried in from
   periods 5-23. The FO-1b winner stays if its Brier over those periods is below B1's; otherwise the odds go back to B1.
+
+### FO-1b. Results and decision (Dec 1 2026; `pnpm backtest:nba:fo1 --study fo1b --record`, `docs/backtest/nba-fo1b.json`)
+| Candidate | Brier (780 results) | Score RMSE | 80% range holds | c (last) |
+|---|---|---|---|---|
+| B0 all equal | 0.2500 | 49.4 | 87.1% | 0.536 |
+| B1 season's rate | 0.2299 | 44.1 | 89.5% | 0.530 |
+| M rosters | 0.2167 | 32.0 | 79.8% | 0.269 |
+| **M2 rosters × habit** | **0.2147** | **31.7** | 79.0% | 0.276 |
+
+Paired against B1 (90% bootstrap over periods): M −0.0132 (−0.0224 to −0.0033), **M2 −0.0152 (−0.0243 to −0.0060)**, B0
++0.0201 (+0.0147 to +0.0253). FO-1's run reproduces exactly with the same code (`--study fo1`), and B1's Brier is the
+same in both runs, as it should be (a level common to all teams does not move a win chance).
+
+**Decision (the gate): M2 ships** as `nba-finish-v1`: the lowest Brier of M and M2, below B1 and B0, and a score RMSE
+below B1's. The fit (`fixtures/models/nba-finish-v1.json`): **c = 0.281** (M2's spread over the 420 scored
+team-periods); **τ = 0** (the method of moments found no team-level error beyond the period noise once M2's ratios are
+in; the runs therefore vary a team's strength only period by period, which is too sure over ten weeks if a star is hurt:
+said on the page); each team's habit ratio seeded from periods 5-23 and extended nightly. Still owed: **FO-1c** after
+Dec 15 (periods 24-31, fresh); B1 comes back if M2 does not beat it there.
+
+### Reproducing FO-1 / FO-1b, and running FO-1c
+The inputs are gitignored exports of the production `snapshots` table (league `hawks`, kind `hawks-league`), saved as
+JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv` in `data/raw/nba/`:
+- `standings-history.json`: `select fetched_at, payload->>'date' d, payload->'standings' st from snapshots where
+  league_id='hawks' and kind='hawks-league' order by fetched_at;`
+- `values-history.json`: `select s.fetched_at::text f, v.key team, p->>'id' id, p->'positions' pos, p->>'status' st,
+  coalesce(p->>'nbaTeam', r->>'team') nba, (r->>'perGame')::float pg, (r->>'pPlay')::float pp from snapshots s,
+  jsonb_each(s.payload->'values') v, jsonb_array_elements(v.value->'players') p left join lateral (select x r from
+  jsonb_array_elements(v.value->'ros') x where x->>'id' = p->>'id' limit 1) rr on true where s.league_id='hawks' and
+  s.kind='hawks-league' order by 1,2;`
+
+`pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` prints the data checks; `--record` runs the comparison once and writes
+`docs/backtest/nba-<study>.json`. FO-1c needs reads through Dec 16 (the night after period 31) and fails its data
+check until then. Run on Dec 1 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).

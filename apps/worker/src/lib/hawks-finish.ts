@@ -1,0 +1,138 @@
+/**
+ * The finish odds and lottery chances, nightly in the league sweep (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md, model
+ * `nba-finish-v1` from study FO-1b). From tonight's standings, every roster's values and the NBA schedule: each team's
+ * μ for each period left (`teamPeriodMean` × its habit ratio), the season played out (`simulateFinish`), and the lottery
+ * chances of every 2027 first the Hawks hold. The habit totals start from the fit and grow by one period each night a
+ * period ends (`foldPending`). One `hawks-finish-odds` snapshot per run; reads nothing from any site.
+ */
+import { readFileSync } from "node:fs";
+import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
+import { type Db, snapshots } from "@fa/db";
+import { type NbaGame, gamesOn, saveSnapshot } from "@fa/ingest";
+import { FINISH_MODEL, type FinishFit, type FinishPick, type FinishPlayer, type FinishSnapshot, type PendingPeriod, foldPending, habitRatios, remainingPeriods, simulateFinish, teamPeriodMean } from "@fa/planner/nba-finish-odds";
+import type { Ruleset } from "@fa/rules";
+import { and, desc, eq } from "drizzle-orm";
+import { repoFile } from "./env";
+import type { HawksTeamValues } from "./hawks";
+
+export { FINISH_KIND, type FinishPick, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
+import { FINISH_KIND } from "@fa/planner/nba-finish-odds";
+export const FINISH_LEAGUE_ID = "hawks";
+
+export function finishFit(): FinishFit {
+  return JSON.parse(readFileSync(repoFile("fixtures/models/nba-finish-v1.json"), "utf8")) as FinishFit;
+}
+
+type Values = Pick<HawksTeamValues, "teamId" | "teamName" | "ros" | "players" | "picks">;
+
+/** A roster as the finish odds read it: Fantrax's positions and status, the projection's per game and P(plays). */
+export function finishPlayers(v: Values): FinishPlayer[] {
+  const ros = new Map(v.ros.map((r) => [r.id, r]));
+  return v.players.map((p) => {
+    const r = ros.get(p.id);
+    const nbaTeam = r?.team ?? p.nbaTeam;
+    return { id: p.id, name: p.name, positions: p.positions, status: p.status, ...(nbaTeam ? { nbaTeam } : {}), perGame: r?.perGame ?? 0, pPlay: r?.pPlay ?? 0 };
+  });
+}
+
+const gamesOf = (s: StandingsRow) => s.wins + s.losses + s.ties;
+
+/** Pure: tonight's odds from tonight's reads and the last run's habit totals and pending period. */
+export function buildFinishOdds(input: {
+  ruleset: Ruleset;
+  fit: FinishFit;
+  date: string;
+  now: Date;
+  myTeamId: string;
+  standings: readonly StandingsRow[];
+  periods: readonly MatchupPeriod[];
+  values: readonly Values[];
+  schedule: readonly NbaGame[];
+  previous?: Pick<FinishSnapshot, "habit" | "pending">;
+  sims?: number;
+  seed?: number;
+}): FinishSnapshot {
+  const notes: string[] = [];
+  const playing = new Map<string, Set<string>>();
+  const playingOn = (d: string): ReadonlySet<string> => {
+    let s = playing.get(d);
+    if (!s) {
+      s = new Set(gamesOn(input.schedule, d, { regularSeasonOnly: true }).teams.keys());
+      playing.set(d, s);
+    }
+    return s;
+  };
+  // The habit totals: the fit's, or last night's, plus the period that ended yesterday.
+  const start = input.previous?.habit && input.previous.habit.throughPeriod >= input.fit.throughPeriod ? input.previous.habit : { throughPeriod: input.fit.throughPeriod, teams: input.fit.teams };
+  const folded = foldPending(start, input.previous?.pending, input.standings, input.date);
+  if (folded.folded) notes.push(`period ${folded.habit.throughPeriod} folded into each manager's habit`);
+  const ratios = habitRatios(folded.habit.teams, input.fit.shrinkPeriods);
+  const left = remainingPeriods(input.periods, input.date);
+  const byTeam = new Map(input.values.map((v) => [v.teamId, finishPlayers(v)]));
+  const missing = input.standings.filter((s) => !byTeam.has(s.teamId)).map((s) => s.name);
+  if (missing.length) notes.push(`no roster read tonight for ${missing.join(", ")}: their μ is 0, so their odds are not meaningful`);
+  const mOf = new Map<string, number[]>();
+  for (const s of input.standings) {
+    const players = byTeam.get(s.teamId) ?? [];
+    mOf.set(s.teamId, left.map((p) => (p.dates.length ? teamPeriodMean(input.ruleset, players, p.dates, playingOn) : 0)));
+  }
+  const teams = input.standings.map((s) => ({ teamId: s.teamId, name: s.name, wins: s.wins, losses: s.losses, ties: s.ties, pointsFor: s.pointsFor, mu: (mOf.get(s.teamId) ?? []).map((m) => m * (ratios.get(s.teamId) ?? 1)) }));
+  const result = simulateFinish({ teams, c: input.fit.c, tau: input.fit.tau, ...(input.sims ? { sims: input.sims } : {}), ...(input.seed !== undefined ? { seed: input.seed } : {}) });
+  // The period that starts today: its M saved for tomorrow night's fold (only a period not begun yet: the study's rule).
+  const next = left.find((p) => p.start === input.date);
+  const pending: PendingPeriod | undefined =
+    folded.keep ??
+    (next
+      ? {
+          period: next.period,
+          start: next.start,
+          end: next.end,
+          m: Object.fromEntries(input.standings.map((s) => [s.teamId, mOf.get(s.teamId)?.[left.indexOf(next)] ?? 0])),
+          before: Object.fromEntries(input.standings.map((s) => [s.teamId, { pointsFor: s.pointsFor, games: gamesOf(s) }])),
+        }
+      : undefined);
+  const inProgress = left.find((p) => p.start < input.date);
+  if (inProgress) notes.push(`period ${inProgress.period} is under way: its days played are not counted toward its result (the pairings are not read)`);
+  const odds = new Map(result.teams.map((t) => [t.teamId, t]));
+  const nameOf = new Map(input.standings.map((s) => [s.teamId, s.name]));
+  const mine = input.values.find((v) => v.teamId === input.myTeamId);
+  const draftYear = Math.max(...input.periods.map((p) => Number(p.end.slice(0, 4))));
+  const picks: FinishPick[] = (mine?.picks ?? [])
+    .filter((p) => p.year === draftYear && p.round === 1)
+    .map((p) => {
+      const o = p.fromTeamId ? odds.get(p.fromTeamId) : undefined;
+      return { year: p.year, round: p.round, from: p.from, ...(p.fromTeamId ? { fromTeamId: p.fromTeamId } : {}), ...(p.fromTeamId && nameOf.get(p.fromTeamId) ? { fromName: nameOf.get(p.fromTeamId)! } : {}), ...(o ? { pLottery: o.pLottery, pFirstPick: o.pFirstPick, pickDist: o.pickDist } : {}) };
+    });
+  const last = input.periods.find((p) => p.period === 62);
+  return {
+    date: input.date,
+    generatedAt: input.now.toISOString(),
+    model: FINISH_MODEL,
+    myTeamId: input.myTeamId,
+    c: input.fit.c,
+    tau: input.fit.tau,
+    sims: result.sims,
+    periodsLeft: result.periodsLeft,
+    ...(last ? { seasonEnds: last.end } : {}),
+    schedule: result.schedule,
+    odds: result.teams,
+    picks,
+    habit: folded.habit,
+    ...(pending ? { pending } : {}),
+    notes,
+  };
+}
+
+/** Tonight's odds, saved; the last run's habit and pending period read from the database. */
+export async function refreshFinishOdds(db: Db, input: Omit<Parameters<typeof buildFinishOdds>[0], "previous" | "fit"> & { fit?: FinishFit }): Promise<FinishSnapshot> {
+  const [prev] = await db
+    .select({ payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, FINISH_LEAGUE_ID), eq(snapshots.kind, FINISH_KIND)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const previous = prev?.payload as FinishSnapshot | undefined;
+  const snap = buildFinishOdds({ ...input, fit: input.fit ?? finishFit(), ...(previous ? { previous } : {}) });
+  await saveSnapshot(db, { leagueId: FINISH_LEAGUE_ID, source: "worker", kind: FINISH_KIND, periodKey: input.date, fetchedAt: input.now, payload: snap });
+  return snap;
+}

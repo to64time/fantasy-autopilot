@@ -1,0 +1,453 @@
+/**
+ * The Hawks' finish odds and lottery chances (Kyle, Dec 1 2026: "Build the playoff-chance model", "Every finish zone",
+ * "also build it out for lottery chances"; docs/NBA-FINISH-ODDS.md). The rest of the regular season (through period 62,
+ * Wed Feb 10 2027) is played out many times, seeded:
+ * - each team's score in each remaining period is Normal(μ × f, c × μ × f): μ the forecast layer the study FO-1 chose
+ *   (`teamPeriodMean`: the best legal lineup each day on that night's projection), c the per-period spread, f a
+ *   season-long factor ~ Normal(1, τ) per team and run (an injury lasts weeks);
+ * - the pairings are Fantrax's when read, else a random perfect matching each period (said on the page);
+ * - each conference is seeded as the CBA orders it (`seededConference`: record, the division winner, points scored; no
+ *   head-to-head, which is not read); 1-6 playoff seeds, 7-10 the play-in (7 v 8; 9 v 10; the 7-8 loser v the 9-10
+ *   winner for the 8th seed), each game drawn from the two teams' average period;
+ * - the lottery (CBA Pg. 10): of the 10 teams outside the play-in, the 3 worst records 2 balls and no pick lower than
+ *   12th, the other 7 3 balls; the 9th and 10th seeds 2; the two 7 v 8 losers 1 (37 balls). A tie across the 3rd-worst
+ *   line (the CBA is silent) is split at random and counted. P(#1 pick) is balls / 37 exactly; the rest of a pick's
+ *   distribution assumes every pick is drawn by the balls (provision `lottery-draw`, ask-commissioner).
+ */
+import { seededRandom } from "@fa/core";
+import type { Ruleset } from "@fa/rules";
+import { type DailyPlayer, optimizeDailyLineup } from "./daily";
+import { type Alignment, HAWKS_ALIGNMENT, type RaceRow, type RaceTeam, seededConference } from "./race";
+
+export const FINISH_MODEL = "nba-finish-v1";
+/** The nightly snapshot's kind (apps/worker lib/hawks-finish.ts). */
+export const FINISH_KIND = "hawks-finish-odds";
+/** The last regular-season period (Wed Feb 10 2027; Fantrax's Playoffs setting, ruleset provision `schedule`). */
+export const LAST_REGULAR_PERIOD = 62;
+export const LOTTERY_TEAMS = 16;
+export const RELEGATED_FLOOR = 12;
+
+export interface FinishPlayer {
+  id: string;
+  name?: string;
+  positions: readonly string[];
+  /** Fantrax's status: active, reserve, ir, minors. IR players never start; the minors are off the main roster. */
+  status?: string;
+  /** His NBA team's abbreviation, as the schedule writes it. */
+  nbaTeam?: string;
+  perGame: number;
+  pPlay: number;
+}
+
+/** A team's best legal lineup on expected points for one day: players whose NBA team plays that day. */
+export function teamDayExpected(ruleset: Ruleset, players: readonly FinishPlayer[], playing: ReadonlySet<string>): number {
+  const pool: DailyPlayer[] = players
+    .filter((p) => p.status !== "minors")
+    .map((p) => ({
+      id: p.id,
+      name: p.name ?? p.id,
+      positions: p.positions,
+      currentSlot: p.status === "ir" ? "IR" : "BN",
+      expected: p.nbaTeam && playing.has(p.nbaTeam) ? Math.max(0, p.pPlay * p.perGame) : 0,
+      note: "",
+    }));
+  return optimizeDailyLineup(ruleset, pool).expected;
+}
+
+/** μ for one period: the day's best lineup summed over its days (model M of study FO-1). */
+export function teamPeriodMean(ruleset: Ruleset, players: readonly FinishPlayer[], dates: readonly string[], playingOn: (date: string) => ReadonlySet<string>): number {
+  let s = 0;
+  for (const d of dates) s += teamDayExpected(ruleset, players, playingOn(d));
+  return s;
+}
+
+/** Standard normal CDF (Abramowitz-Stegun 7.1.26 on erf; |error| < 1.5e-7). */
+export function normalCdf(x: number): number {
+  const z = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * z);
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+  return x >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+}
+
+/** P(team i outscores a random other team), each score Normal(μ, σ): the study's forecast when opponents are unknown. */
+export function winVsField(mu: readonly number[], sd: readonly number[]): number[] {
+  return mu.map((m, i) => {
+    let s = 0;
+    for (let j = 0; j < mu.length; j++) {
+      if (j === i) continue;
+      const v = Math.sqrt(sd[i]! ** 2 + sd[j]! ** 2);
+      s += v > 0 ? normalCdf((m - mu[j]!) / v) : m > mu[j]! ? 1 : m < mu[j]! ? 0 : 0.5;
+    }
+    return mu.length > 1 ? s / (mu.length - 1) : 0.5;
+  });
+}
+
+function gaussian(rnd: () => number): number {
+  let u = 0;
+  while (u <= 0) u = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd());
+}
+
+export interface LotteryEntry {
+  teamId: string;
+  balls: number;
+  /** One of the 3 worst records: no pick lower than 12th. */
+  relegated: boolean;
+}
+
+/**
+ * One draw of the whole order, on the reading that every pick is drawn by the balls (provision `lottery-draw`): each
+ * pick from the balls of the teams not yet drawn; once the picks left through 12th equal the relegated teams left, the
+ * pick is drawn among them only. Returns team ids, pick 1 first.
+ */
+export function drawLottery(entries: readonly LotteryEntry[], rnd: () => number): string[] {
+  const left = [...entries];
+  const order: string[] = [];
+  for (let pick = 1; left.length; pick++) {
+    const relegatedLeft = left.filter((e) => e.relegated).length;
+    const forced = pick <= RELEGATED_FLOOR && relegatedLeft > 0 && relegatedLeft >= RELEGATED_FLOOR - pick + 1;
+    const pool = forced ? left.filter((e) => e.relegated) : left;
+    const total = pool.reduce((s, e) => s + Math.max(0, e.balls), 0);
+    let r = rnd() * total;
+    let chosen = pool[pool.length - 1]!;
+    if (total > 0) {
+      for (const e of pool) {
+        r -= Math.max(0, e.balls);
+        if (r < 0) {
+          chosen = e;
+          break;
+        }
+      }
+    } else chosen = pool[Math.floor(rnd() * pool.length)]!;
+    order.push(chosen.teamId);
+    left.splice(left.indexOf(chosen), 1);
+  }
+  return order;
+}
+
+export interface FinishTeam extends RaceTeam {
+  /** μ for each remaining period, in order (the same length for every team). */
+  mu: readonly number[];
+}
+
+export interface FinishInput {
+  teams: readonly FinishTeam[];
+  /** Each remaining period's pairings, when read from Fantrax; otherwise random perfect matchings. */
+  pairings?: ReadonlyArray<ReadonlyArray<readonly [string, string]>>;
+  /** σ = c × μ. */
+  c: number;
+  /** The season-long factor's spread. */
+  tau: number;
+  sims?: number;
+  seed?: number;
+  alignment?: Alignment;
+}
+
+export interface FinishOdds {
+  teamId: string;
+  name: string;
+  conference: string;
+  division: string;
+  wins: number;
+  losses: number;
+  expectedWins: number;
+  expectedLosses: number;
+  /** P(seed k), k = 1..15 inside the conference (index 0 = seed 1). */
+  seeds: number[];
+  pTop6: number;
+  /** P(seed 7-10). */
+  pPlayIn: number;
+  /** P(a playoff team: seeds 1-6, or through the play-in). */
+  pPlayoffs: number;
+  /** Outside the play-in, not one of the 3 worst: 3 balls. */
+  pThreeBalls: number;
+  /** One of the 3 worst records: 2 balls, no pick lower than 12th. */
+  pBottomThree: number;
+  /** How often a tie across the 3rd-worst line was split at random for this team (the CBA is silent). */
+  pLineTie: number;
+  pLottery: number;
+  expectedBalls: number;
+  /** balls / 37, averaged over the runs: needs nothing beyond the CBA. */
+  pFirstPick: number;
+  /** P(pick k), k = 1..16 (index 0 = pick 1), on the every-pick-drawn reading. */
+  pickDist: number[];
+}
+
+export interface FinishResult {
+  model: string;
+  sims: number;
+  seed: number;
+  c: number;
+  tau: number;
+  periodsLeft: number;
+  schedule: "fantrax" | "random-pairings";
+  teams: FinishOdds[];
+}
+
+/** Ball counts for the 16 lottery teams of one finished regular season and play-in. */
+function lotteryEntries(confRows: readonly RaceRow[][], sevenEightLosers: readonly string[], rnd: () => number, lineTie: Set<string>): LotteryEntry[] {
+  const outside = confRows.flatMap((rows) => rows.filter((r) => r.seed >= 11));
+  // Worst first; equal records in random order, and a tie across the 3rd-worst line is counted.
+  const keyed = outside.map((r) => ({ r, k: rnd() })).sort((a, b) => a.r.pct - b.r.pct || a.k - b.k).map((x) => x.r);
+  const third = keyed[2];
+  const fourth = keyed[3];
+  if (third && fourth && Math.abs(third.pct - fourth.pct) < 1e-9) for (const r of keyed) if (Math.abs(r.pct - third.pct) < 1e-9) lineTie.add(r.teamId);
+  const entries: LotteryEntry[] = keyed.map((r, i) => ({ teamId: r.teamId, balls: i < 3 ? 2 : 3, relegated: i < 3 }));
+  for (const rows of confRows) for (const r of rows) if (r.seed === 9 || r.seed === 10) entries.push({ teamId: r.teamId, balls: 2, relegated: false });
+  for (const id of sevenEightLosers) entries.push({ teamId: id, balls: 1, relegated: false });
+  return entries;
+}
+
+/** Plays out the rest of the regular season, the play-in and the lottery `sims` times. */
+export function simulateFinish(input: FinishInput): FinishResult {
+  const sims = input.sims ?? 20_000;
+  const seed = input.seed ?? 20261201;
+  const alignment = input.alignment ?? HAWKS_ALIGNMENT;
+  const rnd = seededRandom(seed);
+  const teams = input.teams;
+  const ids = teams.map((t) => t.teamId);
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const periods = Math.max(0, ...teams.map((t) => t.mu.length));
+  const avgMu = teams.map((t) => (t.mu.length ? t.mu.reduce((s, x) => s + x, 0) / t.mu.length : 0));
+  const n = teams.length;
+  const acc = teams.map(() => ({ wins: 0, losses: 0, seeds: Array(15).fill(0) as number[], top6: 0, playIn: 0, playoffs: 0, three: 0, bottom: 0, lineTie: 0, lottery: 0, balls: 0, first: 0, picks: Array(LOTTERY_TEAMS).fill(0) as number[] }));
+  const conferenceOf = new Map<string, string>();
+  const divisionOf = new Map<string, string>();
+  for (const c of alignment.conferences) for (const d of c.divisions) for (const t of d.teams) {
+    conferenceOf.set(t.id, c.name);
+    divisionOf.set(t.id, d.name);
+  }
+
+  const score = (mu: number, f: number): number => Math.max(0, mu * f * (1 + input.c * gaussian(rnd)));
+  for (let s = 0; s < sims; s++) {
+    const f = teams.map(() => Math.max(0.2, 1 + input.tau * gaussian(rnd)));
+    const wins = teams.map((t) => t.wins);
+    const losses = teams.map((t) => t.losses);
+    const pf = teams.map((t) => t.pointsFor);
+    for (let p = 0; p < periods; p++) {
+      let pairs: Array<readonly [number, number]>;
+      const given = input.pairings?.[p];
+      if (given) pairs = given.map(([a, b]) => [index.get(a) ?? -1, index.get(b) ?? -1] as const).filter(([a, b]) => a >= 0 && b >= 0);
+      else {
+        const order = ids.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(rnd() * (i + 1));
+          [order[i], order[j]] = [order[j]!, order[i]!];
+        }
+        pairs = [];
+        for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i]!, order[i + 1]!]);
+      }
+      for (const [a, b] of pairs) {
+        const sa = score(teams[a]!.mu[p] ?? 0, f[a]!);
+        const sb = score(teams[b]!.mu[p] ?? 0, f[b]!);
+        pf[a]! += sa;
+        pf[b]! += sb;
+        if (sa > sb || (sa === sb && rnd() < 0.5)) {
+          wins[a]! += 1;
+          losses[b]! += 1;
+        } else {
+          wins[b]! += 1;
+          losses[a]! += 1;
+        }
+      }
+    }
+    const byId = new Map<string, RaceTeam>(teams.map((t, i) => [t.teamId, { teamId: t.teamId, name: t.name, wins: wins[i]!, losses: losses[i]!, ties: t.ties, pointsFor: pf[i]! }]));
+    const confRows = alignment.conferences.map((c) => seededConference(c, byId).rows);
+    // The play-in, per conference.
+    const game = (x: string, y: string): [string, string] => {
+      const a = index.get(x)!;
+      const b = index.get(y)!;
+      const sa = score(avgMu[a]!, f[a]!);
+      const sb = score(avgMu[b]!, f[b]!);
+      return sa > sb || (sa === sb && rnd() < 0.5) ? [x, y] : [y, x];
+    };
+    const sevenEightLosers: string[] = [];
+    const playoffTeams = new Set<string>();
+    for (const rows of confRows) {
+      for (const r of rows) if (r.seed <= 6) playoffTeams.add(r.teamId);
+      const at = (k: number) => rows[k - 1]?.teamId;
+      const s7 = at(7);
+      const s8 = at(8);
+      const s9 = at(9);
+      const s10 = at(10);
+      if (!s7 || !s8 || !s9 || !s10) continue;
+      const [w78, l78] = game(s7, s8);
+      const [w910] = game(s9, s10);
+      const [eighth] = game(l78, w910);
+      playoffTeams.add(w78);
+      playoffTeams.add(eighth);
+      sevenEightLosers.push(l78);
+    }
+    const lineTie = new Set<string>();
+    const entries = lotteryEntries(confRows, sevenEightLosers, rnd, lineTie);
+    const totalBalls = entries.reduce((x, e) => x + e.balls, 0);
+    const order = drawLottery(entries, rnd);
+    for (let i = 0; i < n; i++) {
+      acc[i]!.wins += wins[i]!;
+      acc[i]!.losses += losses[i]!;
+      if (playoffTeams.has(ids[i]!)) acc[i]!.playoffs += 1;
+      if (lineTie.has(ids[i]!)) acc[i]!.lineTie += 1;
+    }
+    for (const rows of confRows) for (const r of rows) {
+      const a = acc[index.get(r.teamId)!]!;
+      a.seeds[r.seed - 1]! += 1;
+      if (r.seed <= 6) a.top6 += 1;
+      else if (r.seed <= 10) a.playIn += 1;
+    }
+    for (const e of entries) {
+      const a = acc[index.get(e.teamId)!]!;
+      a.lottery += 1;
+      a.balls += e.balls;
+      a.first += totalBalls > 0 ? e.balls / totalBalls : 0;
+      if (e.relegated) a.bottom += 1;
+      else if (e.balls === 3) a.three += 1;
+    }
+    order.forEach((id, k) => {
+      acc[index.get(id)!]!.picks[k]! += 1;
+    });
+  }
+
+  const out: FinishOdds[] = teams.map((t, i) => {
+    const a = acc[i]!;
+    return {
+      teamId: t.teamId,
+      name: t.name,
+      conference: conferenceOf.get(t.teamId) ?? "",
+      division: divisionOf.get(t.teamId) ?? "",
+      wins: t.wins,
+      losses: t.losses,
+      expectedWins: a.wins / sims,
+      expectedLosses: a.losses / sims,
+      seeds: a.seeds.map((x) => x / sims),
+      pTop6: a.top6 / sims,
+      pPlayIn: a.playIn / sims,
+      pPlayoffs: a.playoffs / sims,
+      pThreeBalls: a.three / sims,
+      pBottomThree: a.bottom / sims,
+      pLineTie: a.lineTie / sims,
+      pLottery: a.lottery / sims,
+      expectedBalls: a.balls / sims,
+      pFirstPick: a.first / sims,
+      pickDist: a.picks.map((x) => x / sims),
+    };
+  });
+  return { model: FINISH_MODEL, sims, seed, c: input.c, tau: input.tau, periodsLeft: periods, schedule: input.pairings ? "fantrax" : "random-pairings", teams: out };
+}
+
+/** The fit `fixtures/models/nba-finish-v1.json` (study FO-1b): the spread, the season term and each team's habit totals. */
+export interface FinishFit {
+  model: string;
+  study: string;
+  c: number;
+  tau: number;
+  shrinkPeriods: number;
+  /** The last period folded into `teams`. */
+  throughPeriod: number;
+  /** Per team: Σ actual score (points-for gained ÷ results) and Σ M over the periods read, and how many. */
+  teams: Record<string, HabitTotals>;
+}
+
+export interface HabitTotals {
+  actual: number;
+  m: number;
+  periods: number;
+}
+
+/** Each team's habit ratio (M2): 1 + n / (n + k) × (its actual ÷ M ÷ the league's − 1). */
+export function habitRatios(teams: Readonly<Record<string, HabitTotals>>, shrinkPeriods: number): Map<string, number> {
+  const all = Object.values(teams);
+  const league = all.reduce((s, t) => s + t.actual, 0) / Math.max(1e-9, all.reduce((s, t) => s + t.m, 0));
+  const out = new Map<string, number>();
+  for (const [id, t] of Object.entries(teams)) {
+    if (t.periods <= 0 || t.m <= 0 || league <= 0) {
+      out.set(id, 1);
+      continue;
+    }
+    const raw = t.actual / t.m / league;
+    out.set(id, 1 + (t.periods / (t.periods + shrinkPeriods)) * (raw - 1));
+  }
+  return out;
+}
+
+/** A period whose M was saved the night before it began, to be folded into the habit once it is over. */
+export interface PendingPeriod {
+  period: number;
+  start: string;
+  end: string;
+  /** M per team. */
+  m: Record<string, number>;
+  /** Points-for and results per team the night before. */
+  before: Record<string, { pointsFor: number; games: number }>;
+}
+
+const nextDay = (d: string): string => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Folds a pending period into the habit totals when tonight's read is the one right after its last day (the study's
+ * rule: a period without reads on both sides is skipped). Returns the totals and whether it folded, and keeps the
+ * pending period when it has not ended yet.
+ */
+export function foldPending(
+  habit: { throughPeriod: number; teams: Record<string, HabitTotals> },
+  pending: PendingPeriod | undefined,
+  standings: readonly RaceTeam[],
+  date: string,
+): { habit: { throughPeriod: number; teams: Record<string, HabitTotals> }; folded: boolean; keep?: PendingPeriod } {
+  if (!pending || pending.period <= habit.throughPeriod) return { habit, folded: false };
+  if (pending.end >= date) return { habit, folded: false, keep: pending };
+  if (nextDay(pending.end) !== date) return { habit, folded: false }; // a missed night: skipped
+  const teams: Record<string, HabitTotals> = Object.fromEntries(Object.entries(habit.teams).map(([k, v]) => [k, { ...v }]));
+  for (const s of standings) {
+    const b = pending.before[s.teamId];
+    const m = pending.m[s.teamId];
+    if (!b || m === undefined) continue;
+    const results = s.wins + s.losses + s.ties - b.games;
+    if (results < 1) continue;
+    const t = (teams[s.teamId] ??= { actual: 0, m: 0, periods: 0 });
+    t.actual += (s.pointsFor - b.pointsFor) / results;
+    t.m += m;
+    t.periods += 1;
+  }
+  return { habit: { throughPeriod: pending.period, teams }, folded: true };
+}
+
+/** The regular season's periods still to play from `date` (Eastern), each with its days from `date` on. */
+export function remainingPeriods(periods: ReadonlyArray<{ period: number; start: string; end: string; dates: readonly string[] }>, date: string, lastPeriod = LAST_REGULAR_PERIOD): Array<{ period: number; start: string; end: string; dates: string[] }> {
+  return periods
+    .filter((p) => p.period <= lastPeriod && p.end >= date)
+    .map((p) => ({ period: p.period, start: p.start, end: p.end, dates: p.dates.filter((d) => d >= date) }));
+}
+
+/** The nightly snapshot (`hawks-finish-odds`), as the worker saves it and the site reads it. */
+export interface FinishPick {
+  year: number;
+  round: 1 | 2;
+  /** The original team's short name, as Fantrax lists the pick. */
+  from: string;
+  fromTeamId?: string;
+  fromName?: string;
+  pLottery?: number;
+  pFirstPick?: number;
+  pickDist?: number[];
+}
+
+export interface FinishSnapshot {
+  date: string;
+  generatedAt: string;
+  model: string;
+  myTeamId: string;
+  c: number;
+  tau: number;
+  sims: number;
+  periodsLeft: number;
+  /** The last regular-season day (period 62). */
+  seasonEnds?: string;
+  schedule: "fantrax" | "random-pairings";
+  odds: FinishOdds[];
+  /** The 2027 firsts the Hawks hold, with each one's lottery chances. */
+  picks: FinishPick[];
+  habit: { throughPeriod: number; teams: Record<string, HabitTotals> };
+  pending?: PendingPeriod;
+  notes: string[];
+}
+

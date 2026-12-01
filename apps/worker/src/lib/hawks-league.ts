@@ -12,7 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
-import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
+import { type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
@@ -23,6 +23,7 @@ import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConf
 import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshOffseasonPlan } from "./hawks-offseason";
+import { refreshFinishOdds } from "./hawks-finish";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
@@ -216,6 +217,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const rosters: FantraxRoster[] = [];
   const failures: HawksLeagueSnapshot["failures"] = [];
   let standings: StandingsRow[] | undefined;
+  let periods: MatchupPeriod[] | undefined;
   let standingsError: string | undefined;
   let myTeamId: string;
   let pool: PoolPlayer[] | undefined;
@@ -229,7 +231,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     myTeamId = mine.teamId;
     rosters.push(mine);
     try {
-      standings = (await fetchStandings(fx.client, deps.season - 1)).standings;
+      ({ standings, periods } = await fetchStandings(fx.client, deps.season - 1));
     } catch (e) {
       standingsError = (e as Error).message;
     }
@@ -469,6 +471,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}`;
+  // The finish odds and lottery chances (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md): tonight's standings and values.
+  let finishNote = "";
+  if (standings && periods) {
+    try {
+      const f = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
+      const me = f.odds.find((o) => o.teamId === myTeamId);
+      finishNote = `; finish odds (${f.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
+    } catch (e) {
+      finishNote = `; finish odds failed: ${(e as Error).message}`;
+    }
+  } else finishNote = "; finish odds skipped (no standings tonight)";
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}${finishNote}`;
   return { text, snapshot };
 }
