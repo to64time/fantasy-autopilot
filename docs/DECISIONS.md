@@ -155,9 +155,9 @@ session log (`docs/history/`) has the conversations.
   `BrainstormIdea.keepHalf`). His trade-block players join the Brainstorm's sell list (`trades.sell.names`).
 - Its pull request: **"Open PR and merge"** (PR #157, merged once CI passed). Next build (multiple choice): **"League
   contracts page"** (the Contracts tab).
-- Dec 1 2026 (Session 4u): the handoff pull request, **"open the PR and merge it"** (PR #159). **"lets foucs on
-  basketball right now"**; the first Hawks work (multiple choice): **"Build the playoff-chance model"**.
-- The season's end (Dec 1, multiple choice): Fantrax's settings and the standings put the regular season's end at Wed
+- Nov 30 2026, evening PST (Session 4u; the UTC date was Dec 1): the handoff pull request, **"open the PR and merge
+  it"** (PR #159). **"lets foucs on basketball right now"**; the first Hawks work (multiple choice): **"Build the playoff-chance model"**.
+- The season's end (Nov 30, multiple choice): Fantrax's settings and the standings put the regular season's end at Wed
   Feb 10 2027 (period 62), not Apr 11. **"Plan for Feb 10"**: the calendar's `regular-season-ends` and
   `waiver-pull-forward-deadline` move to Feb 10, and a one-line question goes to Joey, which Kyle posts when he
   chooses (ruleset provision `schedule`).
@@ -165,15 +165,17 @@ session log (`docs/history/`) has the conversations.
   bottom-3 record with 2 balls, for every team); then **"also build it out for lottery chances"** (where each pick
   can land in the draw).
 - Its pull request (multiple choice): **"PR and merge on green CI"** (PR #161).
-- Indiana's offer for Poole, graded with the finish odds (Dec 1): the advice was to counter with Ayton + OKC's 2027 first
+- Indiana's offer for Poole, graded with the finish odds (Nov 30): the advice was to counter with Ayton + OKC's 2027 first
   (settle at Indiana's 2028 first; the two seconds only near Dec 31). On the drafted DM: **"no dont send it to gino"**:
   nothing goes to Gino from a chat.
-- "whats left t obuild", then **"build the lottery effect into trade grades"** (Dec 1): every Hawks trade grade plays the
+- "whats left t obuild", then **"build the lottery effect into trade grades"** (Nov 30): every Hawks trade grade plays the
   season out with and without the trade; shown beside the verdict, not in it (as his "Facts only" for keeping half a
   salary, Nov 30); `docs/NBA-FINISH-ODDS.md` → In the trade grade.
 - Its pull request (multiple choice): **"PR and merge on green CI"** (PR #163). "whats left to build", then **"build the
-  lottery effect into offer alerts"** (Dec 1): every offer push carries its first version's lottery effect
+  lottery effect into offer alerts"** (Nov 30): every offer push carries its first version's lottery effect
   (`docs/SLACK-INTEL.md` → Trade offers; `docs/NBA-FINISH-ODDS.md` → In the offer alert).
+- **"fix the dates"** (Nov 30, about 9:50 PM PST): Session 4u had written the UTC date (Dec 1) for work done Mon Nov 30
+  evening PST; corrected in its docs, rulebook note and code comments.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

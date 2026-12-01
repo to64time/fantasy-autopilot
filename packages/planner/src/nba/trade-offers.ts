@@ -870,7 +870,7 @@ export function offerPush(o: TradeOffer, ctx: { salaryOf?: (id: string) => numbe
     ...(o.capped ? [`The post has ${o.capped.of} versions; the first ${o.versions.length} are here.`] : []),
     ...(o.unresolved.length ? [`Not matched, left out: ${o.unresolved.map((u) => u.text).join(", ")}.`] : []),
   ];
-  // The lottery effect of version 1 (Kyle, Dec 1 2026), when the worker could play it out.
+  // The lottery effect of version 1 (Kyle, Nov 30 2026), when the worker could play it out.
   lines.push(...(ctx.lottery ?? []));
   lines.push(`${shown ? "This season's salaries from FODS. " : ""}On the Trades page: every contract and pick, your books by season, the grade${ctx.lottery?.length ? ", the lottery effect of each version" : ""} and the case against.`);
   return { postId: o.id, teamId: o.teamId, title: `${who} offers ${titleSide(v1, "get")} for ${titleSide(v1, "give")}${n > 1 ? ` (${n} versions)` : ""}`, body: lines.join("\n"), path: offerPath(o, 0, ctx.league) };

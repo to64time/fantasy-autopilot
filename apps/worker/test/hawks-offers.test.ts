@@ -259,7 +259,7 @@ function finishSnapshot(mem: string): FinishSnapshot {
   };
 }
 
-describe("the lottery effect in an offer alert (Kyle, Dec 1 2026)", () => {
+describe("the lottery effect in an offer alert (Kyle, Nov 30 2026)", () => {
   const MEM_REAL = "w5swaj3gmo1jpstj"; // the Memphis Grizzlies in the league's alignment
 
   it("adds version 1's lottery effect to the push, from last night's finish odds", async () => {

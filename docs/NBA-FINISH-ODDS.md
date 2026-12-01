@@ -1,6 +1,6 @@
 # The Hawks' finish odds and lottery chances — deep dive
 
-Kyle, Dec 1 2026 (multiple choice): **"Build the playoff-chance model"**, then **"Every finish zone"** (a top-6 seed, the
+Kyle, Nov 30 2026 (multiple choice): **"Build the playoff-chance model"**, then **"Every finish zone"** (a top-6 seed, the
 play-in, 3 lottery balls, a bottom-3 record with 2 balls, for every team) and **"also build it out for lottery
 chances"** (where each pick can land). Same rule as every model (CLAUDE.md → Models): sources, evidence and a backtest
 against the baselines before anything ships; the study's rules below were committed before it ran.
@@ -15,7 +15,7 @@ gives a chance of a seed or of a lottery tier.
   Playoffs): "Playoffs will begin in this Scoring Period: 63 (Feb 11/27 - Feb 12/27) and last for 30 periods". The
   standings agree to the game: every team had 1 result after period 1, 2 more in each of periods 2-21 (the
   doubleheaders, both one-day and two-day periods), 1 in each since (43 after period 23, Nov 30 snapshot), so the 82nd is
-  period 62. **Found Dec 1 2026; the calendar said Apr 11 until then.** Kyle: "Plan for Feb 10" (ruleset provision
+  period 62. **Found Nov 30 2026; the calendar said Apr 11 until then.** Kyle: "Plan for Feb 10" (ruleset provision
   `schedule`; a question for Joey). 39 periods are left after period 23, one game each.
 - **Points:** written before FO-1 ran, and **wrong**: "Fantrax's points-for is the points scored, once ... so a period's
   score is the points-for gained over its days." FO-1's run showed that a doubleheader counts the period's score
@@ -62,7 +62,7 @@ layer**, and the study picks it:
 - **The spread:** σ = c × μ, c the root-mean-square of (actual ÷ μ − 1) over the earlier periods (each candidate its
   own c; for B0, μ is the league's average per day of the earlier periods × the period's days).
 
-### Study FO-1, pre-registered (Dec 1 2026, before the run)
+### Study FO-1, pre-registered (Nov 30 2026, before the run)
 - **Data:** the nightly `hawks-league` snapshots (Oct 28 - Nov 30 2026), standings and `values`, taken at 11:39 PM PT,
   after the day's games. A period's score and results are the change in points-for and wins between the snapshot the
   night before its first day and the one after its last. Periods 5-23 have both, except 11 and 12 (no snapshot after
@@ -85,7 +85,7 @@ layer**, and the study picks it:
 - **What the study cannot check:** the season's final standings (one season, not over until Feb 10). The finish odds
   are a decision aid built on the tested layer, not a fitted forecast of the table.
 
-### FO-1. Results (Dec 1 2026; `pnpm backtest:nba:fo1 --record`, `docs/backtest/nba-fo1.json`)
+### FO-1. Results (Nov 30 2026; `pnpm backtest:nba:fo1 --record`, `docs/backtest/nba-fo1.json`)
 | Candidate | Brier (780 results) | Score RMSE | Levelled RMSE | 80% range holds | c |
 |---|---|---|---|---|---|
 | B0 all equal | 0.2500 | 109.6 | 108.6 | (broken, below) | (broken) |
@@ -105,7 +105,7 @@ points-for itself, until periods 22-23, where it forecast 265 for actual 97 and 
 warm-up period had no earlier level, so its c is meaningless (B0's Brier is 0.25 whatever c is). FO-1's verdict is kept
 as the record and is not shipped: B1's c is built on the doubled target too.
 
-### Study FO-1b, the corrected target, pre-registered (Dec 1 2026, after FO-1's run, before this one)
+### Study FO-1b, the corrected target, pre-registered (Nov 30 2026, after FO-1's run, before this one)
 - **Forking paths, said up front:** written after seeing FO-1's numbers, including that M ranks teams better than B1
   (levelled RMSE). The only change is the data error FO-1 exposed, plus the definitions it forces; candidates, periods,
   metrics and the gate are FO-1's. **Because of that, the candidate FO-1b ships is confirmed once on fresh periods
@@ -122,7 +122,7 @@ as the record and is not shipped: B1's c is built on the doubled target too.
   single games, no data seen yet), each forecast from the nightly read before it, c and M2's ratios carried in from
   periods 5-23. The FO-1b winner stays if its Brier over those periods is below B1's; otherwise the odds go back to B1.
 
-### FO-1b. Results and decision (Dec 1 2026; `pnpm backtest:nba:fo1 --study fo1b --record`, `docs/backtest/nba-fo1b.json`)
+### FO-1b. Results and decision (Nov 30 2026; `pnpm backtest:nba:fo1 --study fo1b --record`, `docs/backtest/nba-fo1b.json`)
 | Candidate | Brier (780 results) | Score RMSE | 80% range holds | c (last) |
 |---|---|---|---|---|
 | B0 all equal | 0.2500 | 49.4 | 87.1% | 0.536 |
@@ -154,9 +154,9 @@ JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv`
 
 `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` prints the data checks; `--record` runs the comparison once and writes
 `docs/backtest/nba-<study>.json`. FO-1c needs reads through Dec 16 (the night after period 31) and fails its data
-check until then. Run on Dec 1 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
+check until then. Run on Nov 30 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
 
-## In the trade grade (Kyle, Dec 1 2026: "build the lottery effect into trade grades")
+## In the trade grade (Kyle, Nov 30 2026: "build the lottery effect into trade grades")
 The Hawks' Trades page plays the season out twice for any graded trade: with tonight's rosters and with the two teams'
 rosters after it (`@fa/planner` `tradeFinishEffect`; each moved player keeps his projection and lands on the bench, each
 team keeps its own manager's habit ratio, every other team keeps tonight's μ). Both runs use the same seed and the same
@@ -170,7 +170,7 @@ verdict is unchanged: pricing a pick by these odds instead of its owner's rank w
 study first. Poole for Ayton on the Nov 30 read: Hawks 24.7 → 22.6 wins, play-in 13% → 3%, bottom 3 6% → 19%, #1 8%
 both ways; Indiana's playoffs 65% → 75%.
 
-## In the offer alert (Kyle, Dec 1 2026: "build the lottery effect into offer alerts")
+## In the offer alert (Kyle, Nov 30 2026: "build the lottery effect into offer alerts")
 The hourly Slack read plays out the first version of every offer it pushes (at most 3 a run) on the latest
 `hawks-finish-odds` (`apps/worker` `lib/hawks-offers.ts` `offerLotteryLines`) and adds a few lines to the push
 (`@fa/planner` `lotteryAlertLines`): "Lottery effect of version 1: you 24.7 → 22.6 wins · play-in 13% → 3% · bottom 3

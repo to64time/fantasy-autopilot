@@ -123,7 +123,7 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
   1st", "your 2027 1st", "the 2028 2nd (LAC)", "1st from LAC", "a first"): the side is the one "my" / "your" names, else
   the side of the "for" the pick sits on; resolved on that team's Fantrax pick list when exactly one pick fits ("my"
   prefers the poster's own); else kept as written and flagged ("a first": Portland has 3 1sts that fit).
-- **The lottery effect in the push** (Kyle, Dec 1 2026: "build the lottery effect into offer alerts"): an offer that is
+- **The lottery effect in the push** (Kyle, Nov 30 2026: "build the lottery effect into offer alerts"): an offer that is
   pushed carries the lottery effect of its first version, from last night's finish odds (`docs/NBA-FINISH-ODDS.md` → In
   the trade grade; `offerLotteryLines`, the same replay as the Trades page): Kyle's wins, play-in, bottom-3 and #1-pick
   chances before → after, the poster's playoff chance and wins, every 2027 first that changes hands, and Kyle's own

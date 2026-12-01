@@ -1,11 +1,11 @@
 /**
- * The finish odds and lottery chances on the site (Kyle, Dec 1 2026: "Every finish zone", "also build it out for
+ * The finish odds and lottery chances on the site (Kyle, Nov 30 2026: "Every finish zone", "also build it out for
  * lottery chances"; docs/NBA-FINISH-ODDS.md). Pure shaping of the nightly `hawks-finish-odds` snapshot; the Odds tab and
  * the Hawks' team page draw from it.
  */
 import { type FinishOdds, type FinishPick, type FinishSnapshot, chance } from "@fa/planner/nba-finish-odds";
 
-// Shared with the worker's offer alerts (Kyle, Dec 1 2026: "build the lottery effect into offer alerts").
+// Shared with the worker's offer alerts (Kyle, Nov 30 2026: "build the lottery effect into offer alerts").
 export { type PickSwing, type TeamSwing, type TradeLotteryView, chance, moved, tradeLotteryView } from "@fa/planner/nba-finish-odds";
 
 export interface OddsRow extends FinishOdds {

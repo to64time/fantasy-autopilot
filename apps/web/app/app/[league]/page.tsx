@@ -152,7 +152,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
   const gap = race ? raceGap(race) : undefined;
   const lottery = race ? lotteryLine(race) : undefined;
-  // The finish odds and lottery chances (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md), from the nightly simulation.
+  // The finish odds and lottery chances (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md), from the nightly simulation.
   const odds = finish?.payload.odds.find((o) => o.teamId === myTeamId);
   // Yesterday's plan is the last plan, not tonight's (audit BUG-167).
   const day = plan ? hawksPlanView(plan, hawks?.action, now) : undefined;

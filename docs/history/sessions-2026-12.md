@@ -65,7 +65,7 @@ entries as they were written.
   check that the first merge still deploys `main` and a Claude branch makes no deployment. Left for a chat with Kyle's
   computer attached (HANDOFF → Waiting on Kyle).
 
-## Session 4u — Tue Dec 1, 2026 (cloud): PR #158, the handoff, then the finish odds and lottery chances (branch `claude/peaceful-ritchie-kosugu`)
+## Session 4u — Mon Nov 30, 2026, about 6:40-9:50 PM PST (Tue Dec 1 UTC; cloud): PR #158, the handoff, the finish odds and lottery chances, the lottery effect in trade grades and offer alerts (branch `claude/peaceful-ritchie-kosugu`)
 - Picked up from Kyle's pasted summary of Session 4t. `pnpm hawks:deadlines`: nothing new within 14 days.
 - PR #158 (the Contracts tab, the cap table's two-way cap-hold year, the waiver follow-up ruling) is open with its
   second CI run in progress (the first failed on a site test that did not expect the Apr 11 calendar entry); it is
@@ -122,4 +122,7 @@ entries as they were written.
   lines and not the push). Found: production's latest talk holds no offers, as the worker still runs Nov 22's code
   (the offer reader is Nov 25's), so Gino's DM of Nov 30 was never read as one; it will be after the deploy, but at over
   a day old it will not be pushed. Checks: typecheck clean; 193 files, 1,883 passed, 5 skipped.
-
+- PR #165 merged after CI passed (9:40 PM PST). Kyle asked for a full summary, then **"fix the dates"**: this session had
+  written Dec 1 (the UTC date) for its work of Mon Nov 30 evening PST; corrected in the decisions, the handoff, this
+  heading, `docs/NBA-FINISH-ODDS.md`, the CBA digest, SLACK-INTEL, ARCHITECTURE, the ruleset's `schedule` note and the
+  code comments ("Kyle, Nov 30 2026"). Recorded files keep their UTC `ranAt` stamps.

@@ -1,5 +1,5 @@
 /**
- * FO-1 (docs/NBA-FINISH-ODDS.md → Study FO-1, pre-registered Dec 1 2026, before the run): which forecast of a team's
+ * FO-1 (docs/NBA-FINISH-ODDS.md → Study FO-1, pre-registered Nov 30 2026, before the run): which forecast of a team's
  * period score the finish odds should use. Each period's score and results come from the nightly `hawks-league`
  * snapshots (the change in points-for and wins between the night before its first day and the night after its last);
  * every forecast reads only the snapshot the night before. Candidates: B0 all equal, B1 the season's rate, M the rosters

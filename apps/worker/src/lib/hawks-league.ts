@@ -471,7 +471,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  // The finish odds and lottery chances (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md): tonight's standings and values.
+  // The finish odds and lottery chances (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md): tonight's standings and values.
   let finishNote = "";
   if (standings && periods) {
     try {

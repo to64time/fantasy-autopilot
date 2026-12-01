@@ -1,5 +1,5 @@
 /**
- * The Hawks' finish odds and lottery chances (Kyle, Dec 1 2026: "Build the playoff-chance model", "Every finish zone",
+ * The Hawks' finish odds and lottery chances (Kyle, Nov 30 2026: "Build the playoff-chance model", "Every finish zone",
  * "also build it out for lottery chances"; docs/NBA-FINISH-ODDS.md). The rest of the regular season (through period 62,
  * Wed Feb 10 2027) is played out many times, seeded:
  * - each team's score in each remaining period is Normal(μ × f, c × μ × f): μ the forecast layer the study FO-1 chose
@@ -449,7 +449,7 @@ export interface FinishSnapshot {
   habit: { throughPeriod: number; teams: Record<string, HabitTotals> };
   pending?: PendingPeriod;
   notes: string[];
-  /** What a trade's replay needs (`tradeFinishEffect`; Kyle, Dec 1 2026: "build the lottery effect into trade grades"). */
+  /** What a trade's replay needs (`tradeFinishEffect`; Kyle, Nov 30 2026: "build the lottery effect into trade grades"). */
   inputs?: FinishInputs;
 }
 
@@ -562,7 +562,7 @@ const avgSlot = (dist: readonly number[]): number | undefined => {
 };
 
 /**
- * The trade's lottery effect for the Trades page (Kyle, Dec 1 2026: "build the lottery effect into trade grades"): both
+ * The trade's lottery effect for the Trades page (Kyle, Nov 30 2026: "build the lottery effect into trade grades"): both
  * teams' finish before and after, and every 2027 first that is mine now, that I give or that I get, by its original team's
  * finish before and after. Facts beside the grade.
  */
@@ -609,7 +609,7 @@ export function moved(pair: readonly [number, number], fmt: (x: number) => strin
 }
 
 /**
- * The lottery effect in a few lines for an offer alert (Kyle, Dec 1 2026: "build the lottery effect into offer alerts"):
+ * The lottery effect in a few lines for an offer alert (Kyle, Nov 30 2026: "build the lottery effect into offer alerts"):
  * my finish, the other team's playoff chance, the firsts that change hands, and my own firsts whose #1 chance moves.
  */
 export function lotteryAlertLines(view: TradeLotteryView, ctx: { theirShort: string; version?: number; versions?: number }): string[] {

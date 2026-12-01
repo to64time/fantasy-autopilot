@@ -228,7 +228,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // (a backlog after a gap in the reads is no news); a push that failed earlier keeps its own day of retries.
     const maxAge = deps.offerMaxAgeMs ?? OFFER_PUSH_MAX_AGE_MS;
     const offersOwed = (talk.offers ?? []).filter((o) => owed(o.id) && !o.reply && (waitingSince.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge));
-    // Each pushed offer's lottery effect (Kyle, Dec 1 2026: "build the lottery effect into offer alerts"), from last
+    // Each pushed offer's lottery effect (Kyle, Nov 30 2026: "build the lottery effect into offer alerts"), from last
     // night's finish odds; an offer whose effect cannot be played out is pushed without it.
     const finish = offersOwed.length ? await latestPayload<FinishSnapshot>(db, FINISH_KIND) : undefined;
     let lotteryNote = "";

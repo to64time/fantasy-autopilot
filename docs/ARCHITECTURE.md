@@ -438,7 +438,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   seeds; the lottery tier among the 10 teams outside the play-in (3 worst: 2 balls, no pick lower than 12th; the next
   7: 3 balls; a tie across that line reported `on-the-line`, the CBA silent on it; Pg. 10). On `/app/hawks` as the
   "East race" (`lib/today.ts` `raceGap`, `lotteryLine`); `seededConference` is exported for the finish odds. **The
-  finish odds and lottery chances** (Kyle, Dec 1 2026: "Build the playoff-chance model", "Every finish zone", "also
+  finish odds and lottery chances** (Kyle, Nov 30 2026: "Build the playoff-chance model", "Every finish zone", "also
   build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, fit
   `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
   `teamPeriodMean` (each day's best legal lineup on P(plays) × points per game, players whose NBA team plays, never IR
@@ -451,7 +451,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   Browserless: tonight's standings, periods, values and schedule) → `hawks-finish-odds` (every team's zones, seeds,
   #1-pick chance and pick distribution; the Hawks' 2027 firsts; the habit totals and the pending period). The site:
   the **Odds** tab (`/l/hawks/odds`, `lib/finish-odds.ts`) and three tiles under the East race on `/app/hawks`. **In the trade grade**
-  (Kyle, Dec 1 2026): the snapshot's `inputs` (standings, every roster, habit ratios, the periods and days left, who plays
+  (Kyle, Nov 30 2026): the snapshot's `inputs` (standings, every roster, habit ratios, the periods and days left, who plays
   each day, each team's μ) let the Hawks' Trades page play a trade out (`tradeFinishEffect`: the two teams' μ rebuilt from
   their rosters after it, 6,000 seasons each way on one seed) and show both teams' finish and every 2027 first in play
   before → after (`components/HawksTrades.tsx` `LotteryEffect`, `lib/finish-odds.ts` `tradeLotteryView`); beside the
@@ -477,7 +477,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   first FODS contract by name; `offerPush` / `offerPath`); `lib/hawks-offers.ts` (`withOffers`: the offers on the
   rebuilt talk, contracts from My Team / their cap table (kept pages read again) / the Rosters page; `offerPushFor`;
   `offerLotteryLines`, the first version's lottery effect from the latest `hawks-finish-odds` (`tradeFinishEffect`,
-  `lotteryAlertLines`), Kyle, Dec 1 2026);
+  `lotteryAlertLines`), Kyle, Nov 30 2026);
   `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),

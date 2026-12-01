@@ -1,5 +1,5 @@
 /**
- * The finish odds and lottery chances, nightly in the league sweep (Kyle, Dec 1 2026; docs/NBA-FINISH-ODDS.md, model
+ * The finish odds and lottery chances, nightly in the league sweep (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md, model
  * `nba-finish-v1` from study FO-1b). From tonight's standings, every roster's values and the NBA schedule: each team's
  * μ for each period left (`teamPeriodMean` × its habit ratio), the season played out (`simulateFinish`), and the lottery
  * chances of every 2027 first the Hawks hold. The habit totals start from the fit and grow by one period each night a

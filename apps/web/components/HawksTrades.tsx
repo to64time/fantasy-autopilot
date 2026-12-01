@@ -101,7 +101,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         })
       : undefined;
   const competeSeason = contractsSnap?.payload.competeSeason;
-  // The lottery effect (Kyle, Dec 1 2026: "build the lottery effect into trade grades"): the season played out with and
+  // The lottery effect (Kyle, Nov 30 2026: "build the lottery effect into trade grades"): the season played out with and
   // without the trade on tonight's finish-odds inputs, the same runs both ways. Facts beside the grade, not in it.
   let lottery: TradeLotteryView | undefined;
   let lotteryNote: string | undefined;
