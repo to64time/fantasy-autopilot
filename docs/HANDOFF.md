@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances; 4w: the usage cut merged; 4x: its Vercel half still waits)
+# Handoff — Tue Dec 1, 2026 (Session 4u: the Hawks' finish odds and lottery chances; 4w: the usage cut merged; 4y: its Vercel half checked from his PC)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4x). Kyle's decisions: `docs/DECISIONS.md`.
@@ -39,14 +39,15 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **The usage cut's Vercel half, still not done** (two cloud chats could not reach it: no computer attached, vercel.com
-  and the site blocked, and the cloud's GitHub proxy refuses repository-settings writes). A chat **started on his PC**
-  (Claude desktop app, Computer use on) does it: in the project's Settings → Build and Deployment, note the old
-  "Ignored Build Step" (`vercel.json` now overrides it) and turn on "Skip deployments when there are no changes to the
-  root directory or its dependencies"; the build log of `d6c3092`'s production deployment (Mon Nov 30, 8:02 PM PST)
-  should say "files the site is built from changed ... build"; check the site loads with him still signed in; GitHub
-  Settings → General → turn on "Automatically delete head branches" (still off); `git pull` the PC's checkout if it is
-  on `main` with no local changes.
+- **The usage cut's Vercel half, checked Mon Nov 30 about 9 PM PST** (Session 4y, a cloud chat linked to his PC, the
+  app's built-in browser). Done: `d6c3092`'s build log says "[web] files the site is built from changed since 0375644:
+  build"; "Ignored Build Step" holds "Automatic" (marked Overridden: `vercel.json` wins) and "Skip deployments when
+  there are no changes to the root directory or its dependencies" was already on; GitHub's "Automatically delete head
+  branches" is on. November on Vercel: no limit was over; the nearest was builds in a day, about 90 on Nov 23 against
+  100 deployments a day (this project: 298 of the account's 541 builds). **Left for Kyle:** `git pull` in
+  `$HOME\fantasy-autopilot` (on `main`, 29 behind, untracked `_to_delete/` and `restart-loop.cmd`; the chat's shell
+  could not pull it safely). The site is `fantasy-autopilot-nine.vercel.app` (it loaded to the site-password page: that
+  browser is not signed in); `fantasy-autopilot.vercel.app` is somebody else's site.
 - After PR #161: Actions → **Deploy jobs** and **Set up
   database** (0011, 0012): a chat with his computer attached does both and checks them.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular

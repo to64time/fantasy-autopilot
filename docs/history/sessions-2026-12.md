@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 4y — Tue Dec 1, 2026 UTC, Mon Nov 30 about 9 PM PST (cloud chat linked to Kyle's PC): the usage cut's Vercel half, checked (branch `claude/zealous-brown-eodpdp`)
+- The chat ran in the cloud with his PC linked through the desktop app: the app's built-in browser was signed in to
+  Vercel and GitHub. Its shell on the PC is a Linux sandbox that sees only the folders Kyle approves (he approved
+  `fantasy-autopilot`), not a Windows shell.
+- Vercel usage, the 30 days to Nov 30 (Hobby): nothing over a limit. The account made 541 builds, 298 of them this
+  project's; the busiest day was Nov 23 with about 90 builds against 100 deployments a day. Fast Data Transfer 1.12 GB of
+  100 GB for the account (this project 29.28 MB); 1.2K function invocations; 69K CDN requests; build CPU time 21h 16m
+  for the account (this project 16h 18m), shown with no limit.
+- `d6c3092`'s production build log (Mon Nov 30, 8:02 PM PST): `Running "bash ignore-build.sh"`, then "[web] files the
+  site is built from changed since 0375644: build" (`apps/web/ignore-build.sh`, `apps/web/vercel.json`).
+- Project Settings → Build and Deployment: root `apps/web`; "Ignored Build Step" holds "Automatic", marked Overridden;
+  "Skip deployments when there are no changes to the root directory or its dependencies" was already Enabled. Nothing
+  changed there.
+- GitHub → Settings → General: "Automatically delete head branches" turned on. No branch deleted.
+- The site: the project's domain is `fantasy-autopilot-nine.vercel.app`; it loaded to the site-password page (the
+  built-in browser holds no sign-in for it). `fantasy-autopilot.vercel.app` belongs to somebody else's site.
+- The PC's checkout: `main` at `976ff7f`, 29 commits behind, untracked `_to_delete/` and `restart-loop.cmd`. From the
+  Linux sandbox the two tracked docs read as changed (line endings only) and git there cannot delete files, so the chat
+  did not pull: left for Kyle (HANDOFF → Waiting on Kyle).
+
 ## Session 4x — Tue Dec 1, 2026 UTC, Mon Nov 30 about 8 PM PST (cloud): the usage cut's Vercel half, not reachable (branch `claude/zealous-brown-eodpdp`)
 - Kyle asked a chat to finish the usage cut with his signed-in browser and PC: Vercel's usage page, the build log and
   settings, the site loading with him signed in, GitHub's "Automatically delete head branches", and the PC checkout's
