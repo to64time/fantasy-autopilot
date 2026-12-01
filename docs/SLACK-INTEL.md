@@ -123,6 +123,12 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
   1st", "your 2027 1st", "the 2028 2nd (LAC)", "1st from LAC", "a first"): the side is the one "my" / "your" names, else
   the side of the "for" the pick sits on; resolved on that team's Fantrax pick list when exactly one pick fits ("my"
   prefers the poster's own); else kept as written and flagged ("a first": Portland has 3 1sts that fit).
+- **The lottery effect in the push** (Kyle, Dec 1 2026: "build the lottery effect into offer alerts"): an offer that is
+  pushed carries the lottery effect of its first version, from last night's finish odds (`docs/NBA-FINISH-ODDS.md` → In
+  the trade grade; `offerLotteryLines`, the same replay as the Trades page): Kyle's wins, play-in, bottom-3 and #1-pick
+  chances before → after, the poster's playoff chance and wins, every 2027 first that changes hands, and Kyle's own
+  firsts whose #1 chance moves a point or more. The other versions are on the Trades page. No finish odds yet (or no
+  inputs): the push goes out without it and the run's note says why.
 - **Versions**: a line of dashes or a line "Or" splits alternatives; "X (or Y)" and "X or Y" on one side are one version
   per choice; at most 6 (`MAX_OFFER_VERSIONS`), and a post with more says how many. A parenthesis that is neither an
   alternative nor a pick's team ("(after 12/1)") is a timing note on the name before it.

@@ -114,4 +114,12 @@ entries as they were written.
   on the Nov 30 data; Poole for Ayton through it gives the hand run back (Hawks 24.7 → 22.6 wins, play-in 13% → 3%,
   bottom 3 6% → 19%, #1 8%; Indiana's playoffs 65% → 75%). Beside the verdict, not in it. Checks: typecheck clean;
   193 files, 1,880 passed, 5 skipped.
+- PR #163 merged after CI passed. Kyle: "whats left to build", then **"build the lottery effect into offer alerts"**.
+  Built: `lotteryAlertLines` and the shared `tradeLotteryView` / `chance` / `moved` in `@fa/planner` (moved from the
+  site, re-exported there); `offerPush` takes the lines (`ctx.lottery`) before its closing line, which then names "the
+  lottery effect of each version"; the worker's `offerLotteryLines` (version 1, last night's finish odds) and the Slack
+  read's hookup (the finish snapshot read only when an offer is due, the ruleset from the repo, a failure costs the
+  lines and not the push). Found: production's latest talk holds no offers, as the worker still runs Nov 22's code
+  (the offer reader is Nov 25's), so Gino's DM of Nov 30 was never read as one; it will be after the deploy, but at over
+  a day old it will not be pushed. Checks: typecheck clean; 193 files, 1,883 passed, 5 skipped.
 

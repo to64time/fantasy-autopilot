@@ -15,7 +15,9 @@ import { saveSnapshot } from "@fa/ingest";
 import type { LeagueTalk, OfferPush, TalkPush } from "@fa/planner";
 import { and, desc, eq } from "drizzle-orm";
 import { LEAGUE_TALK_KIND, TALK_PUSHED_KIND, readSlack } from "../src/lib/hawks-slack";
-import { MAX_OFFER_PUSHES, offerTeams } from "../src/lib/hawks-offers";
+import { MAX_OFFER_PUSHES, offerLotteryLines, offerTeams } from "../src/lib/hawks-offers";
+import { FINISH_KIND, type FinishPlayer, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
+import { HAWKS_ALIGNMENT } from "@fa/planner/nba-race";
 
 const ATL = "ey8ec4urmo1jpsti";
 const MEM = "mem0000000000001";
@@ -37,7 +39,8 @@ const reply = dm("1795633980.000100", "no thanks im not looking for that long te
 const look = dm("1795541101.000100", "I'll look into it ", "U0ATL00000001");
 const LIFTED = Number.POSITIVE_INFINITY;
 
-function leagueMap() {
+function leagueMap(mem = MEM) {
+  const MEM = mem;
   const team = (teamId: string, teamName: string, players: Array<[string, string]>, picks: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> = []) => ({ teamId, teamName, date: "2026-11-24", model: "t", ros: [], players: players.map(([id, name]) => ({ id, name, positions: ["G"], status: "active" })), unmatched: [], picks });
   return {
     date: "2026-11-24",
@@ -92,10 +95,10 @@ const myTeamPage: FodsCapPage = {
   picks: [],
 };
 
-async function setup() {
+async function setup(mem = MEM) {
   const h = await openMemoryDb();
   await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
-  await saveSnapshot(h.db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-11-23", fetchedAt: new Date("2026-11-24T07:00:00Z"), payload: leagueMap() });
+  await saveSnapshot(h.db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-11-23", fetchedAt: new Date("2026-11-24T07:00:00Z"), payload: leagueMap(mem) });
   await saveSnapshot(h.db, { leagueId: "hawks", source: "fods", kind: "fods-my-team", periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T07:39:00Z"), payload: { page: myTeamPage, ruleset: {} } });
   await saveSnapshot(h.db, { leagueId: "hawks", source: "fods", kind: "fods-rosters", periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T07:40:00Z"), payload: { page: { teams: [{ name: "Atlanta Hawks", contracts: [{ id: "a", name: "Precious Achiuwa", tags: [], unit: "active", salary: 6_000_000, years: [{ season: "2026-27", salary: 6_000_000 }] }] }], unassigned: 0, verified: true, layout: "cards", season: "2026-27" } } });
   // Production's read of Nov 22: every page kept, none parsed then ("no roster units"); today's parser reads it again.
@@ -231,5 +234,55 @@ describe("trade offers on Slack", () => {
   it("gives the offer reader each team's code and Fantrax picks from the map", () => {
     const teams = offerTeams(leagueMap() as never);
     expect(teams.find((t) => t.teamId === MEM)).toEqual({ teamId: MEM, name: "Memphis Grizzlies", shortName: "MEM", players: [{ id: "fox", name: "De'Aaron Fox" }, { id: "zion", name: "Zion Williamson" }], picks: [{ year: 2027, round: 1, from: "MEM", fromTeamId: MEM }] });
+  });
+});
+
+/** Last night's finish odds with their inputs: 30 teams level at 20-23, every player a 20-point regular but the four in the offer. */
+function finishSnapshot(mem: string): FinishSnapshot {
+  const teams = HAWKS_ALIGNMENT.conferences.flatMap((c) => c.divisions.flatMap((d) => d.teams));
+  const days = ["2026-11-25", "2026-11-26"];
+  const p = (id: string, perGame: number): FinishPlayer => ({ id, positions: ["G", "F", "C"], perGame, pPlay: 1, nbaTeam: "BOS", status: "active" });
+  const rosters: Record<string, FinishPlayer[]> = Object.fromEntries(teams.map((t) => [t.id, Array.from({ length: 4 }, (_, k) => p(`${t.id}-${k}`, 20))]));
+  rosters[ATL]!.push(p("kuzma", 35), p("poole", 35), p("achiuwa", 15));
+  rosters[mem]!.push(p("fox", 30), p("zion", 20));
+  return {
+    date: "2026-11-24", generatedAt: "2026-11-24T07:39:00Z", model: "nba-finish-v1", myTeamId: ATL, c: 0.28, tau: 0, sims: 6000, periodsLeft: 8, seasonEnds: "2027-02-10", schedule: "random-pairings", odds: [],
+    picks: [{ year: 2027, round: 1, from: "ATL", fromTeamId: ATL }], habit: { throughPeriod: 23, teams: {} }, notes: [],
+    inputs: {
+      standings: teams.map((t) => ({ teamId: t.id, name: t.name, wins: 20, losses: 23, ties: 0, pointsFor: 5000 })),
+      rosters,
+      ratios: Object.fromEntries(teams.map((t) => [t.id, 1])),
+      periods: Array.from({ length: 8 }, (_, i) => ({ period: 24 + i, dates: days })),
+      playing: Object.fromEntries(days.map((d) => [d, ["BOS"]])),
+      mu: Object.fromEntries(teams.map((t) => [t.id, Array(8).fill(240)])),
+    },
+  };
+}
+
+describe("the lottery effect in an offer alert (Kyle, Dec 1 2026)", () => {
+  const MEM_REAL = "w5swaj3gmo1jpstj"; // the Memphis Grizzlies in the league's alignment
+
+  it("adds version 1's lottery effect to the push, from last night's finish odds", async () => {
+    const { db, close, offerPushes, notify, notifyOffer } = await setup(MEM_REAL);
+    await saveSnapshot(db, { leagueId: "hawks", source: "worker", kind: FINISH_KIND, periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T07:39:00Z"), payload: finishSnapshot(MEM_REAL) });
+    await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+    const r = await readSlack(db, { now: new Date("2026-11-24T18:00:00Z"), client: new RecordedSlack({ messages: [hello, offer], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(r.pushed).toEqual([offer.id]);
+    const lines = offerPushes[0]!.body.split("\n");
+    // The three versions, then the effect of the first (Fox for Kuzma + Poole), then the closing line.
+    expect(lines[1]).toMatch(/^1\. You get Fox/);
+    const effect = lines.find((l) => l.startsWith("Lottery effect of version 1: you "))!;
+    const [before, after] = effect.match(/you ([\d.]+) → ([\d.]+) wins/)!.slice(1).map(Number);
+    expect(after!).toBeLessThan(before!); // two 35-point players out, one 30 in
+    expect(effect).toMatch(/play-in .* · bottom 3 .* · #1 pick .*\.$/);
+    expect(lines).toContainEqual(expect.stringMatching(/^Memphis: playoffs .*, [\d.]+ → [\d.]+ wins\.$/));
+    expect(lines.at(-1)).toBe("This season's salaries from FODS. On the Trades page: every contract and pick, your books by season, the grade, the lottery effect of each version and the case against.");
+    await close();
+  });
+
+  it("leaves the effect out, saying why, without the finish odds' inputs", () => {
+    const talkOffer = { id: "x", versions: [{ give: [], get: [], givePicks: [], getPicks: [], giveNames: [], getNames: [], unresolvedPicks: [] }], teamId: MEM, teamName: "Memphis Grizzlies" } as unknown as Parameters<typeof offerLotteryLines>[0];
+    const { inputs: _drop, ...bare } = finishSnapshot("w5swaj3gmo1jpstj");
+    expect(offerLotteryLines(talkOffer, { finish: bare, ruleset: {} as never, theirPicks: [], teams: [] })).toEqual({ lines: [], note: "no finish odds with their inputs yet" });
   });
 });

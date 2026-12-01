@@ -171,6 +171,9 @@ session log (`docs/history/`) has the conversations.
 - "whats left t obuild", then **"build the lottery effect into trade grades"** (Dec 1): every Hawks trade grade plays the
   season out with and without the trade; shown beside the verdict, not in it (as his "Facts only" for keeping half a
   salary, Nov 30); `docs/NBA-FINISH-ODDS.md` → In the trade grade.
+- Its pull request (multiple choice): **"PR and merge on green CI"** (PR #163). "whats left to build", then **"build the
+  lottery effect into offer alerts"** (Dec 1): every offer push carries its first version's lottery effect
+  (`docs/SLACK-INTEL.md` → Trade offers; `docs/NBA-FINISH-ODDS.md` → In the offer alert).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

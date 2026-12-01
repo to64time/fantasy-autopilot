@@ -11,7 +11,9 @@
  */
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
-import { type LeagueTalk, type OfferContractSource, type OfferPush, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPush } from "@fa/planner";
+import { type LeagueTalk, type OfferContractSource, type OfferPush, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPush, teamShortName } from "@fa/planner";
+import { type FinishSnapshot, lotteryAlertLines, tradeFinishEffect, tradeLotteryView } from "@fa/planner/nba-finish-odds";
+import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksLeagueSnapshot } from "./hawks-league";
 
@@ -71,11 +73,37 @@ export async function withOffers(db: Db, talk: LeagueTalk, league: HawksLeagueSn
   return { offers: out, note: `${out.length} trade offer${out.length === 1 ? "" : "s"} (${sources.join(", ")})` };
 }
 
+/**
+ * The lottery effect of an offer's first version for its push (Kyle, Dec 1 2026: "build the lottery effect into offer
+ * alerts"): the season played out with and without it on last night's finish odds (`tradeFinishEffect`, as the Trades
+ * page plays it), in a few lines. Empty, with the reason, when the finish odds or their inputs are not there yet.
+ */
+export function offerLotteryLines(
+  offer: TradeOffer,
+  input: { finish?: FinishSnapshot; ruleset: Ruleset; theirPicks: ReadonlyArray<{ year: number; round: 1 | 2; from: string; fromTeamId?: string; fromName?: string }>; teams: ReadonlyArray<{ name: string }>; sims?: number },
+): { lines: string[]; note?: string } {
+  const f = input.finish;
+  if (!f?.inputs) return { lines: [], note: "no finish odds with their inputs yet" };
+  const v = offer.versions[0];
+  if (!v) return { lines: [], note: "the offer has no version" };
+  const year = f.seasonEnds ? Number(f.seasonEnds.slice(0, 4)) : (f.picks[0]?.year ?? 0);
+  const parse = (key: string) => {
+    const [y, r, from] = key.split("|");
+    return { year: Number(y), round: Number(r), from: from ?? "" };
+  };
+  const giveCodes = v.givePicks.map(parse).filter((p) => p.year === year && p.round === 1).map((p) => p.from);
+  const getKeys = new Set(v.getPicks);
+  const getFirsts = input.theirPicks.filter((p) => p.year === year && p.round === 1 && getKeys.has(`${p.year}|${p.round}|${p.from}`));
+  const eff = tradeFinishEffect({ inputs: f.inputs, ruleset: input.ruleset, c: f.c, tau: f.tau, trade: { a: f.myTeamId, b: offer.teamId, aGives: v.give, bGives: v.get }, ...(input.sims ? { sims: input.sims } : {}) });
+  const view = tradeLotteryView({ before: eff.before, after: eff.after, myTeamId: f.myTeamId, theirTeamId: offer.teamId, myFirsts: f.picks, giveCodes, getFirsts, year });
+  return { lines: lotteryAlertLines(view, { theirShort: teamShortName(offer.teamName, input.teams), version: 1, versions: offer.capped?.of ?? offer.versions.length }) };
+}
+
 /** The offer's push, with this season's salary of each player named (his contract's first season, as FODS shows it). */
-export function offerPushFor(offer: TradeOffer, teams: ReadonlyArray<{ name: string }>): OfferPush {
+export function offerPushFor(offer: TradeOffer, teams: ReadonlyArray<{ name: string }>, lottery?: readonly string[]): OfferPush {
   const salary = (id: string) => {
     const c = offer.contracts?.find((x) => x.id === id);
     return c?.source ? (c.salary ?? c.years[0]?.salary ?? null) : undefined;
   };
-  return offerPush(offer, { salaryOf: salary, teams });
+  return offerPush(offer, { salaryOf: salary, teams, ...(lottery?.length ? { lottery } : {}) });
 }
