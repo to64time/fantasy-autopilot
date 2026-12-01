@@ -31,6 +31,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
+- **The usage cut** (Session 4v, Nov 30, branch `claude/cut-usage-limits`, no PR yet): CI skips draft PRs; Claude
+  branches make no Vercel deployment; a merge that changes only docs or the worker builds no site
+  (`apps/web/ignore-build.sh`). Merge it from a chat with his computer attached, which also turns on Vercel's "skip
+  unaffected projects" and checks the first merge still deploys (CLAUDE.md → Commands → Vercel).
 - After PR #161: Actions → **Deploy jobs** and **Set up
   database** (0011, 0012): a chat with his computer attached does both and checks them.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
