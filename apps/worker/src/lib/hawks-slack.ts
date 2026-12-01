@@ -22,7 +22,9 @@ import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import type { HawksLeagueSnapshot } from "./hawks-league";
-import { MAX_OFFER_PUSHES, OFFER_PUSH_MAX_AGE_MS, offerPushFor, withOffers } from "./hawks-offers";
+import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
+import { type Ruleset, requireRuleset } from "@fa/rules";
+import { MAX_OFFER_PUSHES, OFFER_PUSH_MAX_AGE_MS, offerLotteryLines, offerPushFor, withOffers } from "./hawks-offers";
 
 export const HAWKS = "hawks";
 export const SLACK_MESSAGES_KIND = "slack-messages";
@@ -130,6 +132,8 @@ export interface ReadSlackDeps {
   /** Pushes on (Kyle: yes). */
   push?: boolean;
   config?: SlackConfig;
+  /** The Hawks' ruleset for an offer's lottery effect (its lineup slots); read from the repo when not given. */
+  ruleset?: Ruleset;
 }
 
 export interface ReadSlackResult {
@@ -223,7 +227,24 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // Never an offer Kyle has answered in the same DM or thread (Kyle, Nov 25 2026), nor a new one posted over a day ago
     // (a backlog after a gap in the reads is no news); a push that failed earlier keeps its own day of retries.
     const maxAge = deps.offerMaxAgeMs ?? OFFER_PUSH_MAX_AGE_MS;
-    const offersDue = (talk.offers ?? []).filter((o) => owed(o.id) && !o.reply && (waitingSince.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge)).map((o) => offerPushFor(o, teamNames));
+    const offersOwed = (talk.offers ?? []).filter((o) => owed(o.id) && !o.reply && (waitingSince.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge));
+    // Each pushed offer's lottery effect (Kyle, Dec 1 2026: "build the lottery effect into offer alerts"), from last
+    // night's finish odds; an offer whose effect cannot be played out is pushed without it.
+    const finish = offersOwed.length ? await latestPayload<FinishSnapshot>(db, FINISH_KIND) : undefined;
+    let lotteryNote = "";
+    const lotteryOf = (o: (typeof offersOwed)[number]): string[] => {
+      if (!finish) return [];
+      try {
+        const ruleset = deps.ruleset ?? requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
+        const r = offerLotteryLines(o, { finish: finish.payload, ruleset, theirPicks: league.payload.values[o.teamId]?.picks ?? [], teams: teamNames });
+        if (r.note) lotteryNote = `; lottery effect left out (${r.note})`;
+        return r.lines;
+      } catch (e) {
+        lotteryNote = `; lottery effect failed (${(e as Error).message})`;
+        return [];
+      }
+    };
+    const offersDue = offersOwed.map((o, k) => offerPushFor(o, teamNames, k < MAX_OFFER_PUSHES ? lotteryOf(o) : undefined));
     const due = talkPushes(
       talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id)),
       { targets: [...targets].map(([id, name]) => ({ id, name })), sells, ideasWith },
@@ -249,7 +270,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const offersSent = offersDue.slice(0, MAX_OFFER_PUSHES).filter((p) => pushed.includes(p.postId)).length;
     pushNote =
       due.length || offersDue.length
-        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
+        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
         : "";
   }
   const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;

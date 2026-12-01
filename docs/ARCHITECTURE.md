@@ -475,7 +475,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   dash / "Or" lines and "(or X)" / "X or Y" (at most 6, `capped`), timing notes, unresolved names never guessed;
   `repliesTo` / `replyTo`, Kyle's later posts in the same DM or thread up to the next offer there; `offersInOrder`, open first; `offerContracts`, each player's
   first FODS contract by name; `offerPush` / `offerPath`); `lib/hawks-offers.ts` (`withOffers`: the offers on the
-  rebuilt talk, contracts from My Team / their cap table (kept pages read again) / the Rosters page; `offerPushFor`);
+  rebuilt talk, contracts from My Team / their cap table (kept pages read again) / the Rosters page; `offerPushFor`;
+  `offerLotteryLines`, the first version's lottery effect from the latest `hawks-finish-odds` (`tradeFinishEffect`,
+  `lotteryAlertLines`), Kyle, Dec 1 2026);
   `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),

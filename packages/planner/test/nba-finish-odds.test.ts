@@ -11,6 +11,7 @@ import {
   drawLottery,
   foldPending,
   habitRatios,
+  lotteryAlertLines,
   normalCdf,
   remainingPeriods,
   rostersAfterTrade,
@@ -213,4 +214,26 @@ describe("a trade played out (tradeFinishEffect, the Trades page's lottery effec
     expect(e.after.teams.reduce((s, t) => s + t.pBottomThree, 0)).toBeCloseTo(3, 9);
     expect(e.after.teams.reduce((s, t) => s + t.pFirstPick, 0)).toBeCloseTo(1, 9);
   });
+});
+
+it("words a trade's lottery effect for an alert: my finish, theirs, and the firsts that move", () => {
+  const lines = lotteryAlertLines(
+    {
+      sims: 6000,
+      teams: [
+        { teamId: "atl", name: "Atlanta Hawks", me: true, wins: [24.7, 22.6], playoffs: [0.007, 0.001], playIn: [0.128, 0.029], threeBalls: [0.806, 0.779], bottomThree: [0.067, 0.191], firstPick: [0.076, 0.075] },
+        { teamId: "ind", name: "Indiana Pacers", me: false, wins: [39.4, 40.9], playoffs: [0.651, 0.747], playIn: [0.916, 0.841], threeBalls: [0, 0], bottomThree: [0, 0], firstPick: [0.026, 0.02] },
+      ],
+      picks: [
+        { label: "2027 1st (ATL)", side: "yours", fromName: "Atlanta Hawks", inLottery: [1, 1], firstPick: [0.076, 0.075], avgSlot: [7.7, 7.6] },
+        { label: "2027 1st (OKC)", side: "you get", fromName: "Oklahoma City Thunder", inLottery: [1, 1], firstPick: [0.064, 0.066], avgSlot: [7.9, 7.8] },
+      ],
+    },
+    { theirShort: "Indiana", version: 1, versions: 1 },
+  );
+  expect(lines).toEqual([
+    "Lottery effect: you 24.7 → 22.6 wins · play-in 13% → 3% · bottom 3 7% → 19% · #1 pick 8%.",
+    "Indiana: playoffs 65% → 75%, 39.4 → 40.9 wins.",
+    "2027 1st (OKC) (you get): in the lottery 100%, #1 6% → 7%, about 7.8 on average.",
+  ]);
 });

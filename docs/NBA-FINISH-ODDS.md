@@ -169,3 +169,13 @@ before → after, and every 2027 first that is Kyle's now, that he sends or that
 verdict is unchanged: pricing a pick by these odds instead of its owner's rank would be a model change and needs a
 study first. Poole for Ayton on the Nov 30 read: Hawks 24.7 → 22.6 wins, play-in 13% → 3%, bottom 3 6% → 19%, #1 8%
 both ways; Indiana's playoffs 65% → 75%.
+
+## In the offer alert (Kyle, Dec 1 2026: "build the lottery effect into offer alerts")
+The hourly Slack read plays out the first version of every offer it pushes (at most 3 a run) on the latest
+`hawks-finish-odds` (`apps/worker` `lib/hawks-offers.ts` `offerLotteryLines`) and adds a few lines to the push
+(`@fa/planner` `lotteryAlertLines`): "Lottery effect of version 1: you 24.7 → 22.6 wins · play-in 13% → 3% · bottom 3
+7% → 19% · #1 pick 8%.", "Indiana: playoffs 65% → 75%, 39.4 → 40.9 wins.", then each 2027 first that changes hands
+and any of Kyle's own whose #1 chance moves a point or more. The trade view and the chance wording moved from the site
+into `@fa/planner` (`tradeLotteryView`, `chance`, `moved`; the site re-exports them), so the page and the push say the
+same thing. Without finish odds with inputs, the push goes out as before and the run's note says why.
+
