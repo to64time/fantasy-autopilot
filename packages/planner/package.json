@@ -18,6 +18,7 @@
     "./nba-free-agents": "./src/nba/free-agents.ts",
     "./nba-league-talk": "./src/nba/league-talk.ts",
     "./nba-trade-offers": "./src/nba/trade-offers.ts",
+    "./nba-trade-inquiries": "./src/nba/trade-inquiries.ts",
     "./nba-race": "./src/nba/race.ts",
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
     "./scans": "./src/scans.ts"

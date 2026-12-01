@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 1, 2026, about 2 PM PST (Session 4z: the Knicks' Achiuwa inquiry graded; the trade deadline is Jan 15; inquiry counters in progress)
+# Handoff — Tue Dec 1, 2026, about 3:30 PM PST (Session 4z: the Knicks' Achiuwa inquiry graded; the trade deadline is Jan 15; inquiry counters built)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -14,17 +14,20 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
-- **The trade deadline is Jan 15** (Session 4z, branch `claude/trade-deadline-jan-15`): the commissioner's post in
+- **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is
   encoded on it (no disputed Dec 31 in `trades`: a trade through Jan 15 checks legal), `cap.offseasonSignedTradeableFrom`
   is 12-01, the calendar's single `trade-deadline` entry is Jan 15 (`cba-trade-deadline` folded in), the contracts
   board sells "by Jan 15". **Risk:** Fantrax's settings said Thu Dec 31 8:59 PM PST at the Oct 21 read, and trades are
   made on Fantrax: one after Dec 31 may need the commissioner there.
-- **Inquiry counters, being built (Session 4z, next PR):** an owner's DM asking about a Hawks player without offering
-  anything gets the Brainstorm's ask / expected / walk-away with that team (Stepien-legal picks only) plus a version on
-  any player of theirs named, each graded with the salary check and lottery effect, as a notification to Kyle; nothing
-  posted (DECISIONS → Dec 1). Today a "want" ("Interested in precious") gets no push at all.
+- **Inquiry counters, built (Session 4z, branch `claude/inquiry-counters`, stacked on #168):** an owner's DM asking about
+  a Hawks player without offering anything (now read: "Interested in precious", "Maybe Achiuwa or Poole") is notified
+  once, answered or not, with the Brainstorm's ask / expected / walk-away with that team (Stepien-legal picks only;
+  when none leaves them even, the best for Kyle within 1 a game), the version built on the players of theirs named in
+  the DM after it (its own notification when named later), the contracts board's call, the lead counter's lottery
+  effect and a drafted reply marked not sent; nothing posted (`docs/SLACK-INTEL.md` → Trade inquiries). Notifies only
+  after the deploy (the hourly read runs Nov 22's code).
 - **Merged, not deployed:** PRs #145-#167 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
   #155 the Windows deploy fix, #156 waiver table + fees + Trigger.dev 4.8.10, #157 trade-block sells, #158 Contracts tab,
   #161 finish odds, #163 / #165 / #167 the lottery effect in grades, offer alerts and ideas, #166 dates). Migrations 0011
@@ -41,6 +44,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   FODS's cap table shows Bagley at $14.2M and $15.0M in 2027-28 (they called him expiring). Their only Stepien-legal
   first is Brooklyn's 2030. Counter: Bagley + Proctor + that first (+2.5, legal); floor: Bagley + Proctor + a second
   (+1.0; the Hawks' play-in chance 18% → 41%, the tax band by $0.2M). A drafted reply is in the chat; **nothing sent**.
+- **The Lakers** (DM Tue Dec 1, 1:59 PM PST, answering Kyle's "is there anybody on my team your interested in"):
+  "Maybe Achiuwa or Poole currently after bigger fish but maybe lemme know the am on either". Not graded yet.
 - **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
   only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
@@ -57,7 +62,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Next
 1. The deploy, then: no `ENOENT`, "[repo-files] copied N files", `nba-daily-v1.5` in the next plan, 13 migrations; the
    first `hawks-finish-odds` snapshot (the sweep's text ends "finish odds (N periods left) ..."), the Odds tab filled.
-2. Inquiry counters (above): build, test, a draft PR made ready when done.
+2. Merge #168 (the deadline) and then the inquiry counters' PR on green CI; both act only after the deploy.
 3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
    `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;
    M2 stays only if it beats B1 on periods 24-31.

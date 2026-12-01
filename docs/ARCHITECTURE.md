@@ -481,12 +481,23 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   first FODS contract by name; `offerPush` / `offerPath`); `lib/hawks-offers.ts` (`withOffers`: the offers on the
   rebuilt talk, contracts from My Team / their cap table (kept pages read again) / the Rosters page; `offerPushFor`;
   `offerLotteryLines`, the first version's lottery effect from the latest `hawks-finish-odds` (`tradeFinishEffect`,
-  `lotteryAlertLines`), Kyle, Nov 30 2026);
+  `lotteryAlertLines`), Kyle, Nov 30 2026); `readOffer` also returns the one-sided readings (`oneSided`), and takes a
+  lower-case first name right after an asking phrase. **Trade inquiries** (Kyle, Dec 1 2026; docs/SLACK-INTEL.md →
+  Trade inquiries): `nba/trade-inquiries.ts` (subpath `nba-trade-inquiries`: `detectInquiries`, an owner's DM naming
+  Hawks players with nothing of theirs, asking, plus their players named after it in the DM within a day; `inquiryPush`,
+  `counterPath`, `counterLine`, `leadCounter`, `draftInquiryReply`); `nba/brainstorm.ts` `inquiryCounters` (the sell
+  engine's ask / expected / walk-away for one player with one team, `sellReturns` / `sellCandidates` shared with the
+  nightly sell; else `bestForYou` within `BEST_FOR_YOU_SLACK`; `theirs` as named, kept when illegal);
+  `lib/hawks-brainstorm.ts` `brainstormInput` (split from `buildBrainstorm`, values as the sweep's or the snapshot's);
+  `lib/hawks-inquiries.ts` (`inquiriesIn`, `inquiryInput` from the stored reads, `inquiryPushes` with the lead counter's
+  lottery effect via `ideaLotteries` and the contracts board's call);
   `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),
   `hawks-talk-pushed`; one push per new offer post (kind `trade-offer`, at most 3 a run beside League talk's 3, never
-  also as League talk, never when Kyle has answered it or it is over a day old);
+  also as League talk, never when Kyle has answered it or it is over a day old); `inquiries` on the talk and one push
+  per new inquiry, answered or not, and per later post naming their players (kind `trade-offer`, at most 3 a read, the
+  rest pending for the next; never also as League talk, never over a day old);
   `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
   by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,

@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { type SlackConversation, type SlackMessage, type SlackReader, type SlackUser, SlackAuthError } from "@fa/connector-slack";
 import { type Db, exceptions, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type LeagueTalk, type OfferPush, type TalkPush, type TalkTeam, pacificDay, parseLeagueTalk, talkPushes, talkSummary } from "@fa/planner";
+import { type InquiryPush, type LeagueTalk, type OfferPush, type TalkPush, type TalkTeam, inquiryPush, pacificDay, parseLeagueTalk, talkPushes, talkSummary } from "@fa/planner";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
@@ -25,6 +25,7 @@ import type { HawksLeagueSnapshot } from "./hawks-league";
 import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { MAX_OFFER_PUSHES, OFFER_PUSH_MAX_AGE_MS, offerLotteryLines, offerPushFor, withOffers } from "./hawks-offers";
+import { MAX_INQUIRY_PUSHES, type InquiryDue, inquiriesIn, inquiryPushes } from "./hawks-inquiries";
 
 export const HAWKS = "hawks";
 export const SLACK_MESSAGES_KIND = "slack-messages";
@@ -177,6 +178,9 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const prevTalk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
   let talk: LeagueTalk | undefined = prevTalk?.payload;
   let offerNote = "";
+  let inquiryNote = "";
+  let ruleset: Ruleset | undefined = deps.ruleset;
+  const rulesetOf = () => (ruleset ??= requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8"))));
   // Rebuilt on new messages, and at least once a Pacific day so posts leave the window as they age past it.
   if (fresh.length || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now)) {
     const windowSince = deps.now.getTime() - days * 86_400_000;
@@ -194,6 +198,17 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
       }
     } catch (e) {
       offerNote = `; trade offers not read (${(e as Error).message})`;
+    }
+    // The trade inquiries (Kyle, Dec 1 2026: "Counters for inquiries", "DMs only"): a DM asking about one of his players
+    // without offering anything. A failure here costs the inquiries, never the talk, its offers or its pushes.
+    try {
+      const inquiries = league ? inquiriesIn(talk, league.payload, config.nicknames) : [];
+      if (inquiries.length) {
+        talk.inquiries = inquiries;
+        inquiryNote = `; ${inquiries.length} trade inquir${inquiries.length === 1 ? "y" : "ies"}`;
+      }
+    } catch (e) {
+      inquiryNote = `; trade inquiries not read (${(e as Error).message})`;
     }
     await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: LEAGUE_TALK_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: talk });
   }
@@ -235,8 +250,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const lotteryOf = (o: (typeof offersOwed)[number]): string[] => {
       if (!finish) return [];
       try {
-        const ruleset = deps.ruleset ?? requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
-        const r = offerLotteryLines(o, { finish: finish.payload, ruleset, theirPicks: league.payload.values[o.teamId]?.picks ?? [], teams: teamNames });
+        const r = offerLotteryLines(o, { finish: finish.payload, ruleset: rulesetOf(), theirPicks: league.payload.values[o.teamId]?.picks ?? [], teams: teamNames });
         if (r.note) lotteryNote = `; lottery effect left out (${r.note})`;
         return r.lines;
       } catch (e) {
@@ -245,8 +259,40 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
       }
     };
     const offersDue = offersOwed.map((o, k) => offerPushFor(o, teamNames, k < MAX_OFFER_PUSHES ? lotteryOf(o) : undefined));
+    // A trade inquiry (Kyle, Dec 1 2026: "Counters for inquiries"; "Notify me, post nothing"): notified once, whether or
+    // not Kyle has answered it, with its counters; a later post naming their players, once the inquiry was notified, gets
+    // its own push. Never also as League talk: one push a post. Nothing is posted anywhere.
+    const inquiries = talk.inquiries ?? [];
+    const postOf = new Map(talk.posts.map((p) => [p.id, p]));
+    const recent = (id: string, at: string) => owed(id) && (waitingSince.has(id) || deps.now.getTime() - Date.parse(at) <= maxAge);
+    const inquiriesDue: InquiryDue[] = [
+      ...inquiries.filter((q) => recent(q.id, q.at)).map((q) => ({ q })),
+      ...inquiries
+        .filter((q) => done.has(q.id))
+        .flatMap((q) =>
+          [...new Set(q.theirs.map((t) => t.postId))]
+            .map((id) => postOf.get(id))
+            .filter((p): p is NonNullable<typeof p> => !!p && recent(p.id, p.at))
+            .map((p) => ({ q, followUp: { postId: p.id, at: p.at, text: p.text } })),
+        ),
+    ];
+    const inquiryIds = new Set(inquiries.flatMap((q) => [q.id, ...q.theirs.map((t) => t.postId)]));
+    let inquiriesSent: InquiryPush[] = [];
+    let inquiryPushNote = "";
+    if (inquiriesDue.length) {
+      const batch = inquiriesDue.slice(0, MAX_INQUIRY_PUSHES);
+      try {
+        const r = await inquiryPushes(db, batch, league.payload, { now: deps.now, ruleset: rulesetOf(), talk, teams: teamNames });
+        inquiriesSent = r.pushes;
+        inquiryPushNote = r.note;
+      } catch (e) {
+        // The counters failed: the inquiry still reaches Kyle, saying why it has none.
+        inquiryPushNote = `; inquiries' counters failed (${(e as Error).message})`;
+        inquiriesSent = batch.map((d) => inquiryPush({ ...d.q, countersNote: `No counters: ${(e as Error).message}.` }, { teams: teamNames, ...(d.followUp ? { followUp: d.followUp } : {}) }));
+      }
+    }
     const due = talkPushes(
-      talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id)),
+      talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id)),
       { targets: [...targets].map(([id, name]) => ({ id, name })), sells, ideasWith },
     );
     const pending: TalkPushedSnapshot["pending"] = [];
@@ -261,6 +307,12 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
       }
     };
     for (const p of offersDue.slice(0, MAX_OFFER_PUSHES)) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(p));
+    for (const p of inquiriesSent) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(p));
+    // Inquiries past this read's cap wait for the next read, as a push no channel took does.
+    for (const d of inquiriesDue.slice(inquiriesSent.length)) {
+      const id = d.followUp?.postId ?? d.q.id;
+      if (!pending.some((x) => x.id === id)) pending.push({ id, since: waitingSince.get(id) ?? deps.now.toISOString() });
+    }
     for (const p of due.slice(0, MAX_PUSHES)) await send(p.postId, () => deps.notify(p));
     if (pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
       await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed], ...(pending.length ? { pending } : {}) } satisfies TalkPushedSnapshot });
@@ -268,12 +320,14 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const more = due.length - Math.min(due.length, MAX_PUSHES);
     const moreOffers = offersDue.length - Math.min(offersDue.length, MAX_OFFER_PUSHES);
     const offersSent = offersDue.slice(0, MAX_OFFER_PUSHES).filter((p) => pushed.includes(p.postId)).length;
+    const inquiriesPushed = inquiriesSent.filter((p) => pushed.includes(p.postId)).length;
+    const moreInquiries = inquiriesDue.length - inquiriesSent.length;
     pushNote =
-      due.length || offersDue.length
-        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
+      due.length || offersDue.length || inquiriesDue.length
+        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
         : "";
   }
-  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
+  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${inquiryNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
   return { note, fresh: fresh.length, ...(talk ? { talk } : {}), pushed, backfill };
 }
 

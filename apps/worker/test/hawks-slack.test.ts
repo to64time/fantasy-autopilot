@@ -81,7 +81,8 @@ describe("the Slack read", () => {
     expect(pushes[0]).toMatchObject({ title: "League talk: Portland Trail Blazers is shopping Keegan Murray", path: "/l/hawks/league#talk" });
     expect(pushes[0]!.body).toContain("1 idea with them on the League tab");
     expect(r2.talk!.teams.find((t) => t.teamId === POR)!.shopping.map((s) => s.name)).toEqual(["Keegan Murray", "Myles Turner", "Victor Wembanyama"]);
-    expect(r2.note).toMatch(/1 new; 6 posts in 30 days from 2 teams in 3 conversations; 3 players named as shopped; 2 DMs; 2 posters not matched to a team; 1 push$/);
+    // Denver's DM ("Would you move Kuzma? I need a forward …") is a trade inquiry (Kyle, Dec 1 2026), from the backfill: never pushed.
+    expect(r2.note).toMatch(/1 new; 6 posts in 30 days from 2 teams in 3 conversations; 3 players named as shopped; 2 DMs; 2 posters not matched to a team; 1 trade inquiry; 1 push$/);
     const stored2 = await kinds(db, SLACK_MESSAGES_KIND);
     expect(stored2).toHaveLength(2);
     expect((stored2.find((s) => s.fetchedAt.getTime() === now2.getTime())!.payload as SlackMessagesSnapshot).messages.map((m) => m.id)).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);

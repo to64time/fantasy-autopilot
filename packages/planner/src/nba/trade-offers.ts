@@ -81,6 +81,12 @@ export interface OfferReading {
   typos: Array<{ written: string; name: string }>;
   /** It reads as an offer: a "for" between the two sides, or an asking phrase ("would you", "offer", "trade"…). */
   cue: boolean;
+  /**
+   * Readings with something on one side only, never an offer (Kyle, Dec 1 2026: "Counters for inquiries"): `mine`, the
+   * Hawks' players or picks alone ("Interested in precious": a want); `theirs`, the poster's alone ("I have bagley on a
+   * very similar deal"). Each as a version with the other side empty; at most `MAX_OFFER_VERSIONS` each.
+   */
+  oneSided?: { mine: OfferVersion[]; theirs: OfferVersion[] };
 }
 
 /** A traded player's contract as the worker found it for the offer (FODS: the cap tables, the Rosters page, My Team). */
@@ -108,7 +114,7 @@ export interface OfferReply {
   permalink?: string;
 }
 
-export interface TradeOffer extends Omit<OfferReading, "cue"> {
+export interface TradeOffer extends Omit<OfferReading, "cue" | "oneSided"> {
   /** The post's id (`<channel>:<ts>`): one offer per post. */
   id: string;
   ts?: string;
@@ -377,6 +383,8 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
   const all: OfferVersion[] = [];
   const seen = new Set<string>();
   let counted = 0;
+  const oneSided: { mine: OfferVersion[]; theirs: OfferVersion[] } = { mine: [], theirs: [] };
+  const seenOneSided = new Set<string>();
 
   for (const block of blocksOf(clean)) {
     const toks = tokenize(block);
@@ -491,7 +499,9 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
         const firstOnly = e.first && !e.last;
         if (firstOnly) {
           if (COMMON_WORD_FIRST_NAMES.has(key) || COMMON_WORD_SURNAMES.has(key) || notFirst.has(key)) continue;
-          if (caseSignal && !t.capital) continue;
+          // Lower case in a post with capitals: only right after an asking phrase ("Interested in precious": the Knicks'
+          // DM of Dec 1 2026), where an everyday word is not what is asked about.
+          if (caseSignal && !t.capital && !afterAsk(toks, i)) continue;
           if (GREETINGS.has(toks[i - 1]?.key ?? "") && sameLine(i - 1, i)) continue;
           if (i === 0 && /^\s*,/.test(block.slice(t.end))) continue; // "Kyle, would you…": he is talking to someone
           if (sameLine(i + n, i) && stranger(toks[i + n], i + n)) continue; // another player's first name ("Zion Harrison")
@@ -659,7 +669,16 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
       v.getNames.push(...pickNames.get);
       const mineSide = v.give.length + v.givePicks.length + v.unresolvedPicks.filter((u) => u.side === "give").length;
       const theirSide = v.get.length + v.getPicks.length + v.unresolvedPicks.filter((u) => u.side === "get").length;
-      if (!mineSide || !theirSide) continue;
+      if (!mineSide || !theirSide) {
+        // A one-sided reading is no offer; kept apart for the inquiries (players or picks resolved on one side only).
+        const side = mineSide ? oneSided.mine : theirSide ? oneSided.theirs : undefined;
+        const sig1 = JSON.stringify([mineSide ? "mine" : "theirs", [...v.give].sort(), [...v.get].sort(), [...v.givePicks].sort(), [...v.getPicks].sort()]);
+        if (side && !seenOneSided.has(sig1) && side.length < (o.maxVersions ?? MAX_OFFER_VERSIONS) && (v.give.length + v.get.length + v.givePicks.length + v.getPicks.length > 0)) {
+          seenOneSided.add(sig1);
+          side.push(v);
+        }
+        continue;
+      }
       const sig = JSON.stringify([[...v.give].sort(), [...v.get].sort(), [...v.givePicks].sort(), [...v.getPicks].sort(), v.unresolvedPicks.map((u) => u.text)]);
       if (seen.has(sig)) continue;
       seen.add(sig);
@@ -667,7 +686,13 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
       if (all.length < (o.maxVersions ?? MAX_OFFER_VERSIONS)) all.push(v);
     }
   }
-  return { versions: all, ...(counted > all.length ? { capped: { of: counted } } : {}), notes, unresolved, typos, cue };
+  return { versions: all, ...(counted > all.length ? { capped: { of: counted } } : {}), notes, unresolved, typos, cue, ...(oneSided.mine.length || oneSided.theirs.length ? { oneSided } : {}) };
+}
+
+/** Asking phrases a lower-case first name may follow: "interested in", "what about", "would you move"… */
+const ASK_BEFORE: ReadonlyArray<readonly string[]> = [["interested", "in"], ["interest", "in"], ["what", "about"], ["how", "about"], ["thoughts", "on"], ["move"], ["trade"], ["sell"], ["available"]];
+function afterAsk(toks: readonly Tok[], i: number): boolean {
+  return ASK_BEFORE.some((ph) => ph.length <= i && ph.every((w, k) => toks[i - ph.length + k]?.key === w && toks[i - ph.length + k]!.line === toks[i]!.line));
 }
 
 /** Kyle's first name from his Slack name ("Atlanta Hawks (Kyle)" → "Kyle"). */
@@ -685,7 +710,7 @@ export interface DetectOffersOptions {
 const tsOf = (id: string) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : undefined);
 
 /** Do two posts sit in the same conversation: the same DM, or in a channel the same thread? */
-const sameConversation = (a: Pick<TalkPost, "id" | "channel" | "threadTs">, b: Pick<TalkPost, "id" | "channel" | "threadTs">) => {
+export const sameConversation = (a: Pick<TalkPost, "id" | "channel" | "threadTs">, b: Pick<TalkPost, "id" | "channel" | "threadTs">) => {
   if (a.channel.id !== b.channel.id) return false;
   if (a.channel.kind === "dm" || a.channel.kind === "group-dm") return true;
   const thread = a.threadTs ?? tsOf(a.id);
@@ -734,7 +759,7 @@ export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOpt
     if (!r.cue || !r.versions.length) continue;
     // A public post is an offer to Kyle only when it asks for one of his players (Kyle's "DMs + public posts").
     if (!dm && !r.versions.some((v) => v.give.length)) continue;
-    const { cue: _cue, ...reading } = r;
+    const { cue: _cue, oneSided: _oneSided, ...reading } = r;
     const ts = tsOf(p.id);
     out.push({ id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading });
   }
