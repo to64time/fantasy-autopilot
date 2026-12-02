@@ -100,6 +100,11 @@ entries as they were written.
     `ws` override (a lockfile change), the backtest tools' ledger order and `--write-fit` gates, the duplicated
     `franchiseKey`, the dead ingest sources, the off-hours read retry, a held push rung twice when its mark fails.
 
+- **PR #172 merged on green CI (`bdd74b6`) and deployed, about 12:47 PM PST:** Set up database (14 migrations, the
+  four indexes of 0013 seen in production, the league rows' platform fields unchanged), Deploy jobs ("The database has
+  all 14 migrations", version `20261202.2`). No open exception after it; the PC loop passing. The site could not be
+  opened from the cloud chat (its host is not on the session's network list).
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's

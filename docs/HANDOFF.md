@@ -1,14 +1,15 @@
-# Handoff — Wed Dec 2, 2026, about 12:45 PM PST (Session 5a: the audit's fixes; batches 1, 3, 4 merged; 1 and 3 deployed; 5-10 in PR #172)
+# Handoff — Wed Dec 2, 2026, about 1:00 PM PST (Session 5a: the Dec 1 audit's fixes, batches 1-10 merged (#170-#172) and deployed)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **The worker runs `20261202.1` (`7933a42`, deployed Wed Dec 2, 8:53 AM PST)**, from the cloud chat: Actions → Set up
-  database (all 13 migrations applied, 0011's index and 0012's triggers checked in production), then Actions → Deploy
-  jobs (its new check: "The database has all 13 migrations"; "[repo-files] copied 20 files into the bundle", so the
-  Windows fix is proven). Everything merged through PR #170 runs. Both workflows start from a cloud chat with
-  `gh api -X POST .../actions/workflows/<file>/dispatches -f ref=main`: no computer needed.
+- **The worker runs `20261202.2` (`bdd74b6`, deployed Wed Dec 2, about 12:47 PM PST)**, from the cloud chat: Actions →
+  Set up database (14 migrations; 0013's four indexes checked in production), then Actions → Deploy jobs ("The
+  database has all 14 migrations", "[repo-files] copied 20 files into the bundle"). Everything merged through PR #172
+  runs. Both workflows start from a cloud chat with `gh api -X POST .../actions/workflows/<file>/dispatches -f
+  ref=main`: no computer needed. The first deploy of the day (`20261202.1`, 8:53 AM) was checked on the 9:00 AM Hawks
+  plan: `nba-daily-v1.5`, the save confirmed at 9:00:51.
 - HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`,
   a confirmed save each morning. Slack read hourly. Rookie options made Nov 25 (Topic declined, Essengue exercised).
 - The league contract review page (Session 4t): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk
@@ -17,27 +18,19 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
-- **The audit of Dec 1 (Session 5a; the report is in that chat):** no critical or high finding. Kyle's order: "start
-  with 1 then go 2 and 3". **1 and 3 merged (PR #170), 2 done** (the deploy above).
-  - 1: the inquiry detector asks only in the player's own sentence, skips a no, never reads "Kyle" as Kuzma; Deploy
-    jobs refuses to deploy onto a database behind the repo's migrations (`pnpm db:check`).
-  - 3 (NFL, before Week 15): the earlier ranks are the newest file of each of six earlier weeks (were six files, about
-    a week); no trade ideas after the league's trade deadline (Nov 28), the values still stored; `grade-week` holds its
-    ideas on stale inputs and says so; the plan says when a week does not count (a playoff bye, eliminated, season
-    over) and a free agent's "this week" is his own forecast.
-  - 4 (silent failures, PR #171, **merged, not deployed**): a database outage is pushed without the database; the
-    watchdog covers the pre-tip run and Tuesday's `grade-week`; the sweep stops when Fantrax stops answering; one more
-    Fantrax re-read before a save is called unverified; FODS busy at sign-in; a Slack timeout.
-  - 5-10 (PR #172): the Yahoo second-lineup merge keeps Kyle's own edits, a lone drop needs a whole page, an empty
-    import is refused (**the PC executor needs `git pull`**); the site warns when the PC loop is off for a move built
-    there, lets a turned-off phone sign up again, eight small display fixes; the to-do read once per request, field
-    reads of the big snapshots, loading pages; **migration 0013** (four indexes: run Set up database before the next
-    Deploy jobs, which checks it); the executor's lighter per-pass reads; three Hawks planner fixes; the form handlers
-    no longer server actions; the seed updates a league row's platform fields.
-  - **After #172 merges:** Set up database, then Deploy jobs (batches 4-10's worker parts), then check the next run.
-  - **Left for Kyle's word:** snapshot pruning (deletes production history), `next/link` navigation (the INBOX count
-    would not refresh on every tap), the kicker / QB play rate (a model change, through the backtest), the ideas
-    search's CPU, the Trades page's season replay; and the small ones listed in the session log.
+- **The audit of Dec 1 (Session 5a; the report is in that chat): batches 1-10 are merged and deployed** (PRs #170,
+  #171, #172; what each changed is in `docs/history/sessions-2026-12.md`). No critical or high finding was in it.
+  - **Left for Kyle's word** (each changes data or behaviour he has not picked): pruning old snapshots (deletes
+    production history; the table grows about 1.2 MB a day against Supabase's 500 MB, `hawks-league-talk` 41% of
+    it); `next/link` navigation (faster taps, but the layout's INBOX count would not refresh on every tap); the
+    kicker / QB deep-tier play rate (64% for a healthy K15+, which alone triggers a K stream: a model change, through
+    the backtest); the nightly ideas search's CPU; the Trades page's 12,000-season replay.
+  - **Small ones not done:** the hourly Slack read's unconditional loads, the bounded history queries, the app badge
+    against the capped count, the `ws` override (a lockfile change), the backtest tools' ledger order and
+    `--write-fit` gates, the duplicated `franchiseKey`, the dead ingest sources, the off-hours read retry, a held push
+    rung twice when its mark fails, the NBA schedule / roster max ages.
+  - **Not checked in a browser:** the site changes (the cloud chat cannot reach the site); `next build` and the tests
+    pass. Worth a look on the phone: the loading line on a tab switch, Devices after "Turn off", the Exceptions tags.
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is
@@ -52,15 +45,16 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the DM after it (its own notification when named later), the contracts board's call, the lead counter's lottery
   effect and a drafted reply marked not sent; nothing posted (`docs/SLACK-INTEL.md` → Trade inquiries). Notifies only
   since the deploy of Dec 2. Tightened in Session 5a (see above).
-- **First runs to watch on the new version:** tonight's 10:40 PM salary read and the sweep after it (the first
+- **First runs to watch on the new version:** today's 3:00 PM Hawks plan and its pre-tip booking (a
+  `hawks-daily-booking` heartbeat), tonight's 10:40 PM salary read and the sweep after it (the first
   `hawks-finish-odds` snapshot, the Odds tab, `hawks-league-contracts`, the offer reader), Thursday 6 AM `hawks-grade`
-  (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`); the 9:00 AM plan of Dec 2 ran on
-  `nba-daily-v1.5` and its save was confirmed, and the first inquiry notification (a DM
-  already stored before the deploy is not notified again: the Knicks' and the Lakers' will not come).
+  (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`), and the first inquiry notification (a DM
+  stored before the deploy is not notified again: the Knicks' and the Lakers' will not come).
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- `git pull` in `$HOME\fantasy-autopilot` on his PC (the PC executor runs the repo's code as checked out there).
+- **`git pull` in `$HOME\fantasy-autopilot` on his PC, then restart the loop:** the PC executor runs the repo's code as
+  checked out there, and the Yahoo save-path fixes (the second-lineup merge, the lone drop, the lighter reads) are in it.
 - **The Knicks' interest in Achiuwa** (DM Tue Dec 1, 6:33-7:21 AM PST; Kyle: he would see what interest there is),
   graded on the Nov 30 11:39 PM read: what they hinted (Bagley + their 2030 and 2031 seconds) rejects at -3.3 a game.
   FODS's cap table shows Bagley at $14.2M and $15.0M in 2027-28 (they called him expiring). Their only Stepien-legal
@@ -84,9 +78,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the trade deadline one is answered (Jan 15).
 
 ## Next
-1. Kyle's pick from the audit's list: the kicker / QB deep-tier play rate (through the backtest), the silent
-   failures (a database outage tells nobody; the watchdog misses `grade-week` and the pre-tip run; one failed Fantrax
-   re-read blocks the auto lineups), the Yahoo lineup merge, site speed, snapshot pruning.
+1. Kyle's word on the items left (above), snapshot pruning first.
 2. Thursday morning: the checks under "First runs to watch".
 3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
    `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;
