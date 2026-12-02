@@ -38,6 +38,12 @@ entries as they were written.
   prints "weeks 18-undefined". Nothing is withheld on the bracket's reading. Not done: the kicker's deep-tier play
   rate (a model change). CI did not start on the PR by itself; started by hand (Actions → CI on the branch).
 
+- **The deploy (step 2), Wed Dec 2, from the cloud chat.** PR #170 merged on green CI (`7933a42`). Actions → Set up
+  database, started with `gh api ... /actions/workflows/setup-db.yml/dispatches`: success; production then showed 13
+  migrations, the `actions_idempotency_key_prefix` index and the ledger lifecycle triggers. Actions → Deploy jobs the
+  same way: "The database has all 13 migrations", "[repo-files] copied 20 files into the bundle", version
+  `20261202.1` deployed at 8:53 AM PST. The handoff no longer asks for a chat with his computer for a deploy.
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's
