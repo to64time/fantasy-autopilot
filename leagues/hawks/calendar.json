@@ -4,10 +4,10 @@
   "dates": [
     {
       "id": "offseason-signings-tradeable",
-      "date": "2026-11-15",
-      "title": "Players signed or extended this offseason become tradeable",
+      "date": "2026-12-01",
+      "title": "Players signed or extended this offseason become tradeable (the commissioner's Dec 1; the CBA, Pg. 6, says Nov 15)",
       "owner": "Capologist",
-      "source": { "source": "cba-2026-27", "locator": "Pg. 6", "quote": "Players signed or extended in the offseason prior may not be traded until November 15th of that given year." }
+      "source": { "source": "slack-league-announcements", "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)", "quote": "The 12/1 trade restriction (for recently signed or extended players) is now lifted. This means ALL players are available to be moved." }
     },
     {
       "id": "rookie-team-options",
@@ -32,17 +32,10 @@
     },
     {
       "id": "trade-deadline",
-      "date": "2026-12-31",
-      "title": "Trade deadline on Fantrax (Thu Dec 31, 8:59 PM PST); the CBA says Jan 15, a question for the commissioner (provision trade-deadline); Kyle plans for Dec 31",
-      "owner": "Trade Desk",
-      "source": { "source": "fantrax-rules", "locator": "League settings: Trades (fixtures/hawks/fantrax/rules-2026-10-21.html)", "quote": "Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST" }
-    },
-    {
-      "id": "cba-trade-deadline",
       "date": "2027-01-15",
-      "title": "The CBA's trade deadline, if the commissioner rules it governs; the Disabled Player Exception expires",
+      "title": "Trade deadline (the commissioner's announcement of Dec 1, as the CBA says); the Disabled Player Exception expires with it (CBA Pg. 10). Fantrax's settings said Dec 31 at the last read: a trade after Dec 31 may need the commissioner on Fantrax",
       "owner": "Trade Desk",
-      "source": { "source": "cba-2026-27", "locator": "Pg. 10", "quote": "The trade deadline occurs on January 15th of every season. ... The DPE expires at the trade deadline each year." }
+      "source": { "source": "slack-league-announcements", "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)", "quote": "Happy trading season until the Trade Deadline of 1/15." }
     },
     {
       "id": "waiver-pull-forward-deadline",

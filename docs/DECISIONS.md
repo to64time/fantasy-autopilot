@@ -113,7 +113,8 @@ session log (`docs/history/`) has the conversations.
 **Nov 19** (the November audit, `AUDIT-2026-11.md`)
 - Fix first: "The two Highs", "Silent failures", "Yahoo executor ledger", "Hawks numbers".
 - The trade deadline: "Plan for Dec 31". Fantrax's Dec 31 until the commissioner answers whether the CBA's Jan 15
-  governs (provision `trade-deadline`, audit BUG-081).
+  governs (provision `trade-deadline`, audit BUG-081). Replaced Dec 1 2026, once the commissioner answered: "Plan for
+  Jan 15".
 - The NBA studies next: "Harness + early-season level" (H0, then D1, pre-registered).
 - The handoff: "One page + history" (`docs/HANDOFF.md` one page; the log in `docs/history/`; this file; the layout in
   detail in `docs/ARCHITECTURE.md`).
@@ -179,6 +180,29 @@ session log (`docs/history/`) has the conversations.
 - "whats left to build", then **"build the lottery effect into the trade ideas"** (Nov 30, about 10 PM PST): every
   League-tab idea and every Brainstorm idea's expected version carries its lottery effect, one line beside the grade
   (`docs/NBA-FINISH-ODDS.md` → On the nightly trade ideas); the sweep's time limit is 10 minutes.
+
+## December
+
+**Dec 1** (Tue; a cloud chat started from his pasted summary)
+- The Knicks' DM about Achiuwa (6:33-7:21 AM PST), multiple choice: **"Grade Knicks offer"**. Graded on the Nov 30
+  11:39 PM PST read: Bagley + their 2030 and 2031 seconds rejects (-3.3 a game); the Stepien rule leaves Brooklyn's 2030
+  first the only first they can send; the counter is Bagley + Proctor + that first (+2.5), the floor Bagley + Proctor +
+  a second (+1.0). Nothing sent.
+- "whats next to build" (multiple choice): **"Counters for inquiries"**. Its answers: **"DMs only"** (an owner's DM or
+  group DM with him that asks about one of his players without offering anything); **"3 versions + theirs"** (the
+  Brainstorm's ask / expected / walk-away with that team, only the picks Stepien lets them send, plus a version built on
+  any player of theirs they name, each with the grade, the salary check and the lottery effect, and a drafted reply;
+  when no version leaves both sides ahead, the best one for him with what they would lose); on whether to push one he
+  has already answered: **"dont post anything until i tell you to"**, then (multiple choice) **"Notify me, post
+  nothing"**: the counters come to him as a notification, and nothing is ever posted to the other owner until he tells
+  a chat to (CLAUDE.md → Slack posts).
+- The commissioner's post in #league-announcements (Tue Dec 1, 6:24 AM PST: "The 12/1 trade restriction ... is now
+  lifted ... Happy trading season until the Trade Deadline of 1/15"), shown by Kyle as a screenshot; the deadline
+  (multiple choice): **"Plan for Jan 15"** (replaces Nov 19's "Plan for Dec 31"). The ruleset's provision
+  `trade-deadline` is encoded on his post, the disputed Dec 31 is gone from `trades`, and the calendar, the contracts
+  board, the reminders and the trade check use Jan 15; Fantrax's Dec 31 setting stays a stated risk. This season's
+  offseason-signing restriction ran to Dec 1 by the same post (`cap.offseasonSignedTradeableFrom` 12-01; the CBA says
+  Nov 15).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

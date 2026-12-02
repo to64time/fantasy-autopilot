@@ -91,8 +91,8 @@ minimum salaries), the number is not in this document.
 - **G-League cash** ($1k minimum) may be the only consideration when absorbing a contract into cap space (Pg. 5).
 - Trades are posted on WordPress with reasoning and executed on Fantrax; once accepted on either they are final, but a
   lopsided or illegal one is reversed within 48 h (roster limits, unpaid salary increase, league integrity) (Pg. 6).
-- **Players signed or extended in the offseason cannot be traded until Nov 15** (Pg. 6).
-- **Trade deadline Jan 15** (Pg. 10); Fantrax's league settings say Thu Dec 31, 8:59 PM PST, and trades are executed there: provision `trade-deadline`, ask-commissioner; Kyle plans for Dec 31 (Nov 19 2026). Disabled Player Exception (50% of an injured-for-season player's salary, one
+- **Players signed or extended in the offseason cannot be traded until Nov 15** (Pg. 6). In 2026-27 the commissioner ran the restriction to Dec 1 (#league-announcements, Tue Dec 1 2026 6:24 AM PST: "The 12/1 trade restriction ... is now lifted"): `cap.offseasonSignedTradeableFrom` is 12-01.
+- **Trade deadline Jan 15** (Pg. 10); the commissioner confirmed it on Tue Dec 1 2026 (#league-announcements, 6:24 AM PST: "Happy trading season until the Trade Deadline of 1/15"), and Kyle plans for it ("Plan for Jan 15"). Fantrax's league settings said Thu Dec 31, 8:59 PM PST at the Oct 21 read, and trades are executed there: a trade after Dec 31 may need the commissioner on Fantrax (provision `trade-deadline`, encoded). Disabled Player Exception (50% of an injured-for-season player's salary, one
   transaction, expiring contract or 1-year deal, expires at the deadline, commissioner-approved) (Pg. 10).
 
 ## Cap mechanics (Pg. 6-10) — the "cap" layer; every move here is Kyle's approval

@@ -404,10 +404,9 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   const runsThrough = end !== undefined && end >= input.competeSeason;
   const worthNext = card.worth?.next !== undefined ? `; worth about ${M(card.worth.next)} a season at the league rate` : "";
   // The dates come from the calendar and the CBA, and the words change once they pass (audit BUG-178 / BUG-221): the
-  // working trade deadline is the calendar's (Dec 31 on Fantrax; the CBA's Jan 15 is a question for the commissioner),
-  // and a final-season extension closes on Jan 1 of that season (CBA Pg. 11).
+  // trade deadline is the calendar's (Jan 15: the commissioner's announcement of Dec 1 2026, as the CBA says), and a
+  // final-season extension closes on Jan 1 of that season (CBA Pg. 11).
   const tradeBy = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
-  const cbaTradeBy = input.calendar?.dates.find((d) => d.id === "cba-trade-deadline")?.date;
   const extendBy = `${input.currentSeason}-01-01`;
   const passed = (date: string | undefined) => date !== undefined && daysUntil(input.date, date) < 0;
   if (card.keeper) {
@@ -425,7 +424,7 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   if (endsNow) {
     const hold = card.after?.hold ? ` and renounce his ${M(card.after.hold)} cap hold for room` : "";
     if (input.expiringDefault === "sell" && passed(tradeBy)) return { call: "let-expire", why: `${below}; his deal ends this season and the trade deadline passed (${longDay(tradeBy!)}): unsold, let him expire (Bird rights kept)${hold} in the offseason` };
-    const sellBy = tradeBy ? ` (${shortDay(tradeBy)}${cbaTradeBy && cbaTradeBy !== tradeBy ? `; the CBA says ${shortDay(cbaTradeBy)}` : ""})` : "";
+    const sellBy = tradeBy ? ` (${shortDay(tradeBy)})` : "";
     if (input.expiringDefault === "sell") return { call: "sell-by-deadline", why: `${below}; his deal ends this season: sell by the trade deadline${sellBy}; if unsold, let him expire${hold} in the offseason` };
     if (input.expiringDefault === "expire") return { call: "let-expire", why: `${below}; his deal ends this season: let him expire (Bird rights kept), then re-sign or renounce${hold ? " his cap hold" : ""} in the offseason` };
     return { call: "unknown", why: `${below}; his deal ends this season` };
@@ -483,7 +482,7 @@ const shortDay = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Nu
 
 function deadlinesFor(cards: readonly ContractCard[], input: BoardInput): BoardDeadline[] {
   const out: BoardDeadline[] = [];
-  // The working trade deadline is the calendar's (Dec 31 on Fantrax since the Nov 2026 audit, BUG-081), not a date in the code.
+  // The trade deadline is the calendar's (Jan 15 since the commissioner's announcement of Dec 1 2026), not a date in the code.
   const tradeDeadline = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
   const sellBy = tradeDeadline ? shortDay(tradeDeadline) : "the trade deadline";
   for (const d of input.calendar?.dates ?? []) {

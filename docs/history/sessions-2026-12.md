@@ -6,6 +6,43 @@ entries as they were written.
 
 ---
 
+## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
+- Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
+  open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's
+  DM unchanged; new, **the Knicks' DM** (6:33-7:21 AM PST): "Interested in precious", then Bagley "on a very similar
+  deal, but expiring", no firsts, seconds, maybe a cheaper player; Kyle: he would see what interest there is.
+- Kyle (multiple choice): **"Grade Knicks offer"**. A one-off script (gitignored `.cache/knicks/`, not kept) on the
+  production `hawks-league` read of Mon Nov 30 11:39 PM PST, the site's own functions (`gradeNbaDynastyTrade` with the
+  Knicks by their contender window, `rankedPickValues`, `checkTradeSalary`, `tradeFinishEffect` at 20,000 seasons,
+  the habit ratios from `nba-finish-v1.json`, the sportsdataverse 2027 schedule). Found: FODS's cap table (Nov 22) has
+  Bagley at $14.2M and $15.0M in 2027-28, not expiring; the Knicks own no 2028 or 2032 first, so the Stepien rule
+  leaves Brooklyn's 2030 first the only one they can send (their 2027, 2029, 2031 and 2033 firsts check illegal); their
+  seconds are 2030-33 (worth about nothing in the window). Grades: Bagley + 2030 and 2031 seconds -3.3 a game (reject);
+  Bagley + the BKN 2030 first -1.4 (reject: the window counts a 2030 pick only in 2030-31); Bagley + Proctor + a 2030
+  second +1.0 (accept, they -2.5); Bagley + Proctor + the BKN first +2.5 (accept, they -4.6). Lottery effect: Bagley
+  alone leaves the Hawks flat (25.1 → 24.9 wins, #1 7.5%); with Proctor 27.3 wins, play-in 18% → 41%, bottom 3 5% → 1%.
+  The contracts board's call on Achiuwa: keeper (813 in 2029-30 against the line's 758). Advice: counter with Bagley +
+  Proctor + Brooklyn's 2030 first; a drafted reply; nothing sent. The baseline differs from Session 4u's (play-in 13%)
+  because that one ran on the Nov 29 read: 4u ended before the Nov 30 read existed.
+- Kyle: "whats next to build". The deploy outranks any build (nothing merged since Nov 22 runs). Kyle (multiple
+  choice): **"Counters for inquiries"**. Mapped: League talk already reads "Interested in precious" as a want, the offer
+  reader drops a post naming only Hawks players, `talkPushes` pushes only targets and needs, and the Brainstorm's sell
+  engine builds ask / expected / walk-away for one player with any team.
+- Mid-build, Kyle sent a screenshot of the commissioner's #league-announcements post (Tue Dec 1, 6:24 AM PST): the 12/1
+  restriction on recently signed or extended players lifted, "Happy trading season until the Trade Deadline of 1/15".
+  Kyle (multiple choice): **"Plan for Jan 15"**; for the counters **"DMs only"**, **"3 versions + theirs"**, and on
+  pushing an answered one **"dont post anything until i tell you to"**, then **"Notify me, post nothing"**.
+- Built (this branch): the ruleset (`trades.disputedEarlierDeadline` removed; provision `trade-deadline` encoded on the
+  post; `cap.offseasonSignedTradeableFrom` 12-01 on the same post, the CBA's Nov 15 in its note); the calendar (one
+  `trade-deadline` entry, Jan 15, the DPE with it; `offseason-signings-tradeable` Dec 1); the contracts board's text
+  (no "the CBA says"); tests (cap: Jan 1-15 legal, the disputed-deadline path kept on an injected entry; the board,
+  the reminders, the site's deadlines); CLAUDE.md (the deadline; Slack posts: "dont post anything until i tell you to"),
+  DECISIONS (Dec 1), CBA-DIGEST, CONTRACTS-BOARD, TRADE-BRAINSTORM, ARCHITECTURE, front-office.json's note; the handoff.
+- The full run found 6 failures on unchanged `main` too: `league-talk-day.test.ts` read the real clock (a reply of Nov
+  25 shows its weekday only within 6 days: from Dec 1 on it read "Nov 25, 11:13 AM"), now on a fake clock at the read's
+  time; `approval-links.test.ts` took this cloud environment's `SLACK_CHANNEL` (a member id) as the approver and
+  refused every tap, now stubbed empty before each test (CI has none, so it had passed there).
+
 ## Session 4y — Tue Dec 1, 2026 UTC, Mon Nov 30 about 9 PM PST (cloud chat linked to Kyle's PC): the usage cut's Vercel half, checked (branch `claude/zealous-brown-eodpdp`)
 - The chat ran in the cloud with his PC linked through the desktop app: the app's built-in browser was signed in to
   Vercel and GitHub. Its shell on the PC is a Linux sandbox that sees only the folders Kyle approves (he approved

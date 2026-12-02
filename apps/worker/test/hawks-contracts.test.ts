@@ -283,8 +283,9 @@ describe("the board in the worker", () => {
 
 /**
  * The reminder mechanics (14 and 3 days out, expiry, retries) are tested on a fixed calendar: the extension deadline
- * Jan 1 and a trade deadline Jan 15, the calendar these tests were written on. The live file moved the working trade
- * deadline to Dec 31 (audit BUG-081); the test after this block checks that.
+ * Jan 1 and a trade deadline Jan 15. The live file had moved the working trade deadline to Fantrax's Dec 31 (audit
+ * BUG-081) until the commissioner's announcement of Dec 1 2026 put it back at Jan 15; the test after this block checks
+ * the live file.
  */
 const CAL = parseHawksCalendar({
   season: "2026-27",
@@ -295,16 +296,16 @@ const CAL = parseHawksCalendar({
   undated: [],
 });
 
-describe("the live calendar's trade deadline (audit BUG-081)", () => {
-  it("is Fantrax's Dec 31: the sells are reminded 14 days before it, beside the Jan 1 extensions", async () => {
-    const dec17 = new Date("2026-12-17T17:00:00Z");
-    const { db, close } = await setup(dec17);
-    const b = (await refreshContractBoard(db, { now: dec17, ruleset, season: 2027, league: leagueInput(dec17), fo: FO }))!;
-    expect(b.deadlines.map((d) => [d.id, d.date, d.daysLeft])).toEqual([["trade-deadline", "2026-12-31", 14], ["final-year-extensions", "2027-01-01", 15]]);
-    expect(b.deadlines[0]!.items[0]!.text).toMatch(/ by Dec 31 \(/);
+describe("the live calendar's trade deadline (the commissioner's, Dec 1 2026)", () => {
+  it("is Jan 15: the sells are reminded 14 days before it, after the Jan 1 extensions", async () => {
+    const dec18 = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(dec18);
+    const b = (await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO }))!;
+    expect(b.deadlines.map((d) => [d.id, d.date, d.daysLeft])).toEqual([["final-year-extensions", "2027-01-01", 14], ["trade-deadline", "2027-01-15", 28]]);
+    expect(b.deadlines[1]!.items[0]!.text).toMatch(/ by Jan 15 \(/);
     const pushes: ReminderPush[] = [];
-    await contractReminders(db, { now: dec17, notify: async (p) => void pushes.push(p) });
-    expect(pushes.map((p) => p.title)).toEqual(["Hawks: the trade deadline is Dec 31 (in 14 days)"]);
+    await contractReminders(db, { now: dec18, notify: async (p) => void pushes.push(p) });
+    expect(pushes.map((p) => p.title)).toEqual(["Hawks: the extension deadline is Jan 1 (in 14 days)"]);
     await close();
   });
 });

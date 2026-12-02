@@ -83,9 +83,9 @@ describe("the Hawks' trade grade on the site", () => {
     expect(me.payrollAfter).toBe(199_446_757 - 30_235_957 + 35_000_000);
     expect(them).toMatchObject({ team: "Boston Celtics", verdict: "legal" });
     expect(r.salaryNotes.some((n) => n.includes("sum of this season's salaries"))).toBe(true);
-    // the 2030 1st can go (2029 and 2031 still hold 1sts); before Nov 15 the offseason-signing reminder shows
+    // the 2030 1st can go (2029 and 2031 still hold 1sts); before Dec 1 (the commissioner's 12/1) the offseason-signing reminder shows
     expect(r.check!.verdict).toBe("legal");
-    expect(r.check!.findings.some((f) => f.text.includes("2026-11-15"))).toBe(true);
+    expect(r.check!.findings.some((f) => f.text.includes("2026-12-01"))).toBe(true);
   });
 
   it("the verdict is the five-season grade when both sides carry dynasty values; contracts and the fee are facts beside it", async () => {

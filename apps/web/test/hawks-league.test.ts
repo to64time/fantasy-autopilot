@@ -171,7 +171,8 @@ describe("filters and deadlines", () => {
   it("lists the calendar's deadlines from today, with days left", () => {
     const cal = parseHawksCalendar(JSON.parse(readFileSync(`${root}leagues/hawks/calendar.json`, "utf8")));
     const d = deadlinesFrom(cal, "2026-11-10");
-    expect(d[0]).toMatchObject({ id: "offseason-signings-tradeable", daysLeft: 5 });
+    // The offseason signings became tradeable on Dec 1 this season (the commissioner's 12/1; the CBA says Nov 15).
+    expect(d.slice(0, 2)).toMatchObject([{ id: "rookie-team-options", daysLeft: 20 }, { id: "offseason-signings-tradeable", daysLeft: 21 }]);
     // After the CBA's trade deadline only the season's end is left: the last day for a waiver's pull-forward (the
     // assistant commissioner's answer of Nov 30 2026) and the rosters' lock, both Feb 10 (period 62, Fantrax's settings).
     expect(deadlinesFrom(cal, "2027-01-16").map((x) => x.id)).toEqual(["waiver-pull-forward-deadline", "regular-season-ends"]);

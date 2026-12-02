@@ -3,7 +3,7 @@
  * Slack's ack-then-reply on `response_url` (audit BUG-038).
  */
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actions, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { signApproval } from "@fa/notify";
@@ -34,6 +34,9 @@ async function waiting() {
 }
 const ctx = (token: string) => ({ params: Promise.resolve({ token }) });
 
+// A session whose own environment sets SLACK_CHANNEL (a cloud chat's) would make every tap below "not the approver":
+// each test starts without one, and the test of the approver sets its own.
+beforeEach(() => vi.stubEnv("SLACK_CHANNEL", ""));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("approval links without a usable APPROVAL_SECRET (audit BUG-040)", () => {
