@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 1, 2026, about 8:30 PM PST (Session 5a: the read-only audit; its fix batch 1; #168 and #169 merged)
+# Handoff — Wed Dec 2, 2026, about 8:30 AM PST (Session 5a: the read-only audit; its fix batches 1 and 3; #168 and #169 merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -15,12 +15,16 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Broken or waiting
 - **The audit of Dec 1 (Session 5a; the report is in that chat):** no critical or high finding. Kyle's order: "start
-  with 1 then go 2 and 3". **1 done** (this session's PR): the inquiry detector asks only in the player's own sentence,
-  skips a no, never reads "Kyle" as Kuzma; Deploy jobs refuses to deploy onto a database behind the repo's migrations
-  (`pnpm db:check`). **2** the deploy. **3** the NFL items before Week 15: the earlier-ranks query
-  (`apps/worker/src/lib/context.ts:125`, six files reach back a week, not a month), no trade ideas after the trade
-  deadline, the freshness gate in `grade-week`, a playoff bye / elimination / Week 18 in the plan; the kicker's 64%
-  deep-tier play rate separately, through the backtest. The rest of the list waits on Kyle's pick.
+  with 1 then go 2 and 3". **1 and 3 are in this session's PR (#170)**, 2 is the deploy.
+  - 1: the inquiry detector asks only in the player's own sentence, skips a no, never reads "Kyle" as Kuzma; Deploy
+    jobs refuses to deploy onto a database behind the repo's migrations (`pnpm db:check`).
+  - 3 (NFL, before Week 15): the earlier ranks are the newest file of each of six earlier weeks (were six files, about
+    a week); no trade ideas after the league's trade deadline (Nov 28), the values still stored; `grade-week` holds its
+    ideas on stale inputs and says so; the plan says when a week does not count (a playoff bye, eliminated, season
+    over) and a free agent's "this week" is his own forecast.
+  - **Not done, Kyle's pick:** the kicker / QB deep-tier play rate (64% for a healthy K15+, which alone triggers a K
+    stream; a model change, through the backtest), and the rest of the report's list (silent failures, the Yahoo
+    lineup merge, site speed, snapshot pruning...).
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is

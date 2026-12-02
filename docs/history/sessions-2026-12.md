@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5a — Tue Dec 1, 2026, about 4:45-8:30 PM PST (cloud chat): the read-only audit, then its fix batch 1 (branch `claude/focused-rubin-ilrsc2`)
+## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
   14 days; Kyle had answered the Lakers himself at 3:08 PM ("a pair of 2nd round picks ... the price to beat").
 - Kyle asked for a **full read-only audit** (bugs, performance, security, reliability, maintenance). Ten parallel
@@ -27,6 +27,16 @@ entries as they were written.
   so the old bracket-only rule found nothing, in the offer reader too). The audit's sentences are tests. Deploy jobs
   now checks the database has every migration before deploying (`pnpm db:check`, `tools/db-migrations-check.ts`,
   `@fa/db/migrate` `appliedMigrationTimes`; read-only; a warning when the `DATABASE_URL` secret is missing).
+
+- **Batch 3 (NFL, before Week 15), same PR.** `rememberEcr` (`apps/worker/src/lib/context.ts`): the newest file of
+  each of the six earlier weeks of the season (`PRIOR_ECR_WEEKS`), not the six newest files. `tradeDeadlinePassed`
+  (`packages/planner/src/trades.ts`): after the ruleset's `trades.deadline` (its own day still counts, Pacific)
+  `tradeIdeas` and `tradeIdeasSnapshot` propose nothing and say so, the snapshot still carrying every team's values;
+  the trade-watch scan raises no idea from a snapshot stored before it. `grade-week` runs `checkFreshness` before the
+  ideas and role changes: stale inputs store nothing and send one notice. The plan notes a week that does not count
+  (weights 0 by the playoff odds) and `FreeAgentRow.week` is the player's own forecast; `restOfSeason` no longer
+  prints "weeks 18-undefined". Nothing is withheld on the bracket's reading. Not done: the kicker's deep-tier play
+  rate (a model change). CI did not start on the PR by itself; started by hand (Actions → CI on the branch).
 
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing

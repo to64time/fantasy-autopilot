@@ -3,7 +3,7 @@
  * roster import in the database. One place that knows where everything comes from.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
 import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
@@ -116,13 +116,24 @@ export async function rememberRos(db: Db, leagueId: string, periodKey: string, r
  * weeks no snapshot covers. Players on bye or inactive are missing from the weekly page; this is what values
  * them for the rest of the season.
  */
+/** How many earlier weeks' consensus pages come back as `priorEcr` (one file each, the week's newest). */
+export const PRIOR_ECR_WEEKS = 6;
+
 export async function rememberEcr(db: Db, leagueId: string, season: number, periodKey: string, rows: EcrRow[]): Promise<EcrRow[]> {
   const compact = rows.map(compactEcr);
   const scrape = compact.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), "");
   const sha256 = sha256Hex(JSON.stringify(compact));
   const same = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), eq(snapshots.sha256, sha256))).limit(1);
   if (!same[0]) await saveSnapshot(db, { leagueId, source: "fantasypros", kind: "ecr-weekly", periodKey, fetchedAt: new Date(), sha256, payload: { scrapeDate: scrape, rows: compact } });
-  const earlier = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), lt(snapshots.periodKey, periodKey))).orderBy(desc(snapshots.periodKey)).limit(6);
+  // The newest file of each of the six earlier weeks of this season, not the six newest files: a week holds 4 to 8
+  // files (one per distinct page), so six files reached back about a week and a player off the page for two weeks
+  // had no earlier rank at all, against the planner's 31 days (audit, Dec 1 2026; docs/MODEL.md asks for six weeks).
+  const earlier = await db
+    .selectDistinctOn([snapshots.periodKey], { payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), lt(snapshots.periodKey, periodKey), gte(snapshots.periodKey, `${season}-w00`)))
+    .orderBy(desc(snapshots.periodKey), desc(snapshots.fetchedAt))
+    .limit(PRIOR_ECR_WEEKS);
   const prior: EcrRow[] = earlier.flatMap((s) => (s.payload as { rows: EcrRow[] }).rows);
   const seedPath = repoFile(`fixtures/ingest/fp-ecr-weekly-${season}-seed.csv`);
   if (existsSync(seedPath)) {

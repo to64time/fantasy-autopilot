@@ -14,6 +14,7 @@ import { type PlayoffOdds, teamPlayoffWeights } from "./playoffs";
 
 export { type TradeNote, matchesNote } from "./trade-notes";
 import { type TradeNote, matchesNote } from "./trade-notes";
+import { localParts } from "./waivers";
 
 function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number; give: readonly string[]; get: readonly string[] }) => { kind: "declined" | "pending"; note: TradeNote } | undefined {
   const names = new Map<string, string>();
@@ -209,12 +210,24 @@ function withoutNoted(input: PlanInput, ctx: TradeContext, ideas: TradeIdea[]): 
   return { ideas: kept, notes: dropped ? [`${dropped} trade idea(s) left out: already declined or pending (owner notes).`] : [] };
 }
 
+/**
+ * The league's trade deadline when it has passed: the Pacific day of `now` is after the ruleset's `trades.deadline`
+ * (its last day still counts). Nothing is proposed after it (audit, Dec 1 2026: "Trade ideas" went out three days
+ * after HypeSeason's Nov 28 deadline); the values and offer grades still stand.
+ */
+export function tradeDeadlinePassed(ruleset: PlanInput["ruleset"], now: Date): string | undefined {
+  const deadline = ruleset.trades?.deadline;
+  return deadline && localParts(now, "America/Los_Angeles").date > deadline ? deadline : undefined;
+}
+const deadlineNote = (deadline: string) => `No trade ideas: the league's trade deadline was ${deadline} (the ruleset's trades.deadline).`;
+
 export function tradeIdeas(input: PlanInput, opts: TradeValueOptions & { limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[]; market?: TradeIdeasSnapshot["market"] } {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
-  const raw = proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0), ...marketOpts(ctx) });
-  const filtered = withoutNoted(input, ctx, raw);
+  const closed = tradeDeadlinePassed(input.ruleset, input.now);
+  const raw = closed ? [] : proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0), ...marketOpts(ctx) });
+  const filtered = closed ? { ideas: [], notes: [deadlineNote(closed)] } : withoutNoted(input, ctx, raw);
   const out: ReturnType<typeof tradeIdeas> = { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
   if (ctx.market) out.market = marketBlock(ctx.market);
   return out;
@@ -273,8 +286,10 @@ export function tradeIdeasSnapshot(input: PlanInput, opts: TradeValueOptions & {
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
   const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
   const noted = (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0);
-  const raw = proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), protectedIds: protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + noted, ...marketOpts(ctx) });
-  const filtered = withoutNoted(input, ctx, raw);
+  // After the deadline the snapshot still carries every team's values (the Trades page grades from them) and no ideas.
+  const closed = tradeDeadlinePassed(input.ruleset, opts.now ?? input.now);
+  const raw = closed ? [] : proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), protectedIds: protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + noted, ...marketOpts(ctx) });
+  const filtered = closed ? { ideas: [], notes: [deadlineNote(closed)] } : withoutNoted(input, ctx, raw);
   const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
   const snapshot: TradeIdeasSnapshot = {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,

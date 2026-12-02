@@ -523,7 +523,8 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
   const first = input.period.week!;
   const playoffStart = input.ruleset.playoffs?.weeks.length ? Math.min(...input.ruleset.playoffs.weeks) : 18;
   const weightsByWeek = opts.weights ?? (opts.playoffs ? playoffWeights(opts.playoffs) : undefined);
-  const last = opts.throughWeek ?? (opts.playoffs && !opts.weights ? playoffHorizon(opts.playoffs) : playoffStart - 1);
+  // No week left to cover (week 18): an empty span, never "weeks 18-undefined".
+  const last = opts.throughWeek ?? (opts.playoffs && !opts.weights ? (playoffHorizon(opts.playoffs) as number | undefined) ?? first - 1 : playoffStart - 1);
   const weeks: number[] = [];
   for (let w = first; w <= last; w++) weeks.push(w);
   const weights = weeks.map((w) => weightsByWeek?.[w] ?? 1);
@@ -728,6 +729,11 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     freeAgentPool.push({ id, name: rec?.name ?? r.name, position: r.position, team: r.team ?? rec?.team }); // today's team first (audit BUG-006)
   }
   const ros = restOfSeason(input, { playoffs, extra: freeAgentPool });
+  // A week that does not count for Kyle by the playoff odds (a first-round bye, eliminated, or no fantasy week left):
+  // said once, so zero values and a lineup that changes nothing are not read as a fault. Nothing is withheld on it:
+  // the bracket is the plan's reading (its own note says so).
+  if (playoffs && ros.weeksEquivalent === 0) notes.push(`No fantasy week left counts for you by the playoff odds (eliminated, or the season is over): rest-of-season values, pickups and stashes read 0. Week ${week}'s lineup and K / DEF moves change nothing in the standings.`);
+  else if (playoffs && ros.weights[0] === 0) notes.push(`Week ${week} does not count for you by the playoff odds (a first-round bye, or you are out this week): its lineup and K / DEF moves change nothing; later weeks are valued by your chance of playing them.`);
   const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);
   // Every rest-of-season row read for a value, rostered or free agent, so the stash simulation finds its inputs here.
   const rosRows = new Map<string, RestOfSeasonPlayer>(ros.players);
@@ -753,7 +759,12 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const freeAgentRows: FreeAgentRow[] = [...kdefFreeAgents];
   for (const pos of ["QB", "RB", "WR", "TE"] as const) {
     const best = freeAgents.filter((f) => f.position === pos).sort((a, b) => b.value - a.value).slice(0, FREE_AGENTS_PER_POSITION);
-    for (const f of best) freeAgentRows.push({ id: f.id, name: f.name, position: pos, team: freeAgentPool.find((p) => p.id === f.id)?.team, week: rosRows.get(f.id)?.weekly[0] ?? 0, ros: f.value });
+    // This week's own expectation, not the playoff-weighted one: on a bye or after elimination the weight is 0 and
+    // every free agent read "0.0 this week" (audit, Dec 1 2026).
+    for (const f of best) {
+      const row = rosRows.get(f.id);
+      freeAgentRows.push({ id: f.id, name: f.name, position: pos, team: freeAgentPool.find((p) => p.id === f.id)?.team, week: row ? (row.meanIfPlays[0] ?? 0) * (row.pPlay[0] ?? 0) : 0, ros: f.value });
+    }
   }
   const replacement = new Map<FantasyPosition, { name: string; value: number }>();
   for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
