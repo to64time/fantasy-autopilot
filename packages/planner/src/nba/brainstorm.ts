@@ -338,7 +338,7 @@ function countFirsts(picks: readonly BrainstormAsset[]): { firsts: number; rebui
   return { firsts: firsts.length, rebuilderFirsts: firsts.filter((p) => p.pick?.fromTimeline === "rebuilder").length };
 }
 
-function version(input: BrainstormInput, team: BrainstormTeam, label: BrainstormVersion["label"], c: Candidate): BrainstormVersion | undefined {
+function version<L extends CounterVersion["label"]>(input: BrainstormInput, team: BrainstormTeam, label: L, c: Candidate, keepIllegal = false): (Omit<BrainstormVersion, "label"> & { label: L }) | undefined {
   let salary: SalaryVerdict & { excess?: number } = input.salary ? input.salary(team.teamId, c.give, c.get) : { verdict: "unchecked" };
   let withheld: BrainstormVersion["withheld"];
   // Withholding (Kyle: "i dont mind keeping half the players salary"): only when the version fails on salary, on a
@@ -356,7 +356,7 @@ function version(input: BrainstormInput, team: BrainstormTeam, label: Brainstorm
       }
     }
   }
-  if (salary.verdict === "illegal") return undefined;
+  if (salary.verdict === "illegal" && !keepIllegal) return undefined;
   const { excess: _excess, ...verdict } = salary;
   // Salary weighed: a withheld share stays on my books this season, so it is counted again with it.
   const sal = withheld && c.v.cost !== undefined ? salaryCostOf(input, c.give, c.get, withheld.amount) : c.v;
@@ -466,6 +466,102 @@ function keepHalfOf(input: BrainstormInput, team: BrainstormTeam, focus: Brainst
   };
 }
 
+/**
+ * What a team can send back for one of ours (the sell's returns): up to two of its picks, alone or with one of its
+ * rising young players or one of its cheapest salaries (filler for matching), or a young player alone or with filler.
+ * The young players and the filler are four each at most.
+ */
+function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: BrainstormAsset[]; returns: BrainstormAsset[][] } {
+  const compete = competeOf(input);
+  const competeValue = (a: BrainstormAsset) => a.values[compete.k] ?? 0;
+  const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
+  const young = [...team.players].filter((a) => isRising(input, a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
+  const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
+  const returns: BrainstormAsset[][] = [];
+  for (const ps of subsets(team.picks, 2)) {
+    returns.push(ps);
+    for (const y of young) returns.push([y, ...ps]);
+    for (const f of filler) returns.push([f, ...ps]);
+  }
+  for (const y of young) {
+    returns.push([y]);
+    for (const f of filler) returns.push([y, f]);
+  }
+  return { young, returns };
+}
+
+/** Every return for one of ours, graded, without a "wrong player" Kyle named for it. */
+function sellCandidates(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, returns: readonly BrainstormAsset[][], banned: ReadonlySet<string>): Candidate[] {
+  return returns
+    .filter((r) => r.filter((a) => a.kind === "player").length <= input.rules.maxPerSide && !r.some((a) => banned.has(nameKey(a.name))))
+    .map((get) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...countFirsts(get) }));
+}
+
+/** A counter's version: the Brainstorm's three, or the inquiry's own two (Kyle, Dec 1 2026: "3 versions + theirs"). */
+export type CounterVersion = Omit<BrainstormVersion, "label"> & { label: BrainstormVersion["label"] | "best-for-you" | "theirs" };
+
+/** When no version leaves the other team even, the best one for Kyle costs them at most this much a game. */
+export const BEST_FOR_YOU_SLACK = 1;
+
+/**
+ * Counters for an owner who asks about one of Kyle's players (Kyle, Dec 1 2026: "Counters for inquiries"; "3 versions +
+ * theirs"): the Brainstorm's sell of that player to that team (ask / expected / walk-away: their picks the Stepien rule
+ * lets them send, their young players and filler, as the nightly ideas build it, Kyle's reactions on that idea
+ * included); when none leaves them even, the best one for Kyle that costs them at most `BEST_FOR_YOU_SLACK` a game
+ * (else the one that costs them least), with what they lose; and the version built on the players of theirs they named,
+ * as named, kept even when its salaries do not match (the check says why). An untouchable player gets no counter.
+ * Undefined when the team or the player is not in the input.
+ */
+export interface InquiryCounter {
+  teamId: string;
+  teamName: string;
+  timeline: Timeline;
+  focus: { id: string; name: string };
+  untouchable?: boolean;
+  versions: CounterVersion[];
+  bestForYou?: CounterVersion;
+  theirs?: CounterVersion;
+  redTeam: string[];
+  rebuttal: string;
+  notes: string[];
+}
+
+export function inquiryCounters(input: BrainstormInput, q: { teamId: string; focusId: string; theirIds?: readonly string[] }): InquiryCounter | undefined {
+  const team = input.teams.find((t) => t.teamId === q.teamId);
+  const focus = input.me.players.find((a) => a.id === q.focusId);
+  if (!team || !focus) return undefined;
+  const base = { teamId: team.teamId, teamName: team.name, timeline: team.timeline, focus: { id: focus.id, name: focus.name } };
+  if (input.rules.untouchable.some((n) => nameKey(n) === nameKey(focus.name))) {
+    return { ...base, untouchable: true, versions: [], redTeam: [], rebuttal: "", notes: [`${focus.name} is untouchable (front-office.json trades.untouchable): no counter.`] };
+  }
+  const reactions = input.reactions ?? [];
+  const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
+  const floor = PRICE_STEP * reactions.filter((r) => r.key === key && r.reason === "gives-too-much").length;
+  const banned = new Set(reactions.filter((r) => r.kind === "sell" && nameKey(r.focus) === nameKey(focus.name) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));
+  const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned);
+  const versions: CounterVersion[] = threeVersions(input, team, cands, "sell", floor) ?? [];
+  const notes: string[] = floor ? [`your "gives too much" on this idea raised the least we take by ${floor.toFixed(2)} a game`] : [];
+  let bestForYou: CounterVersion | undefined;
+  if (!versions.length) {
+    const near = cands.filter((c) => c.v.me > floor && c.firsts <= MAX_FIRSTS_ASK && c.v.them >= -BEST_FOR_YOU_SLACK);
+    const pick = firstLegal(input, team, "expected", [...near].sort((a, b) => better(a, b, (c) => c.v.me)), new Set()) ?? firstLegal(input, team, "expected", cands.filter((c) => c.v.me > floor).sort((a, b) => b.v.them - a.v.them), new Set());
+    if (pick) {
+      bestForYou = { ...pick.v, label: "best-for-you" };
+      notes.push(`no version leaves ${team.name} even: the best one for you ${pick.c.v.them >= -BEST_FOR_YOU_SLACK ? `that costs them at most ${BEST_FOR_YOU_SLACK} a game` : "costs them the least of those that gain you anything"} (${r2(pick.c.v.them)} a game for them).`);
+    } else notes.push(`no counter with ${team.name} gains you anything for ${focus.name}.`);
+  }
+  let theirs: CounterVersion | undefined;
+  const named = (q.theirIds ?? []).map((id) => team.players.find((a) => a.id === id) ?? team.picks.find((a) => a.id === id)).filter((a): a is BrainstormAsset => !!a);
+  if (named.length) {
+    const c: Candidate = { give: [focus], get: named, v: evaluate(input, team, [focus], named), ...countFirsts(named) };
+    theirs = version(input, team, "theirs", c, true);
+  }
+  const lead = versions.find((v) => v.label === "expected") ?? bestForYou;
+  const idea = { key, kind: "sell" as const, ...base, tags: [], versions: lead ? [{ ...lead, label: "expected" as const }] : [], notes };
+  const rt = lead ? redTeam(input, idea, focus) : { redTeam: [], rebuttal: "" };
+  return { ...base, versions, ...(bestForYou ? { bestForYou } : {}), ...(theirs ? { theirs } : {}), ...rt, notes };
+}
+
 export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const rules = input.rules;
   const perFocus = input.perFocus ?? 3;
@@ -503,25 +599,11 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
   for (const team of input.teams) {
     const theirPicks = team.picks;
-    const young = [...team.players].filter((a) => isRising(input, a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
-    const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
+    const { young, returns } = sellReturns(input, team);
 
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
-    const returns: BrainstormAsset[][] = [];
-    for (const ps of subsets(theirPicks, 2)) {
-      returns.push(ps);
-      for (const y of young) returns.push([y, ...ps]);
-      for (const f of filler) returns.push([f, ...ps]);
-    }
-    for (const y of young) {
-      returns.push([y]);
-      for (const f of filler) returns.push([y, f]);
-    }
     for (const focus of sells) {
-      const banned = wrongPlayers("sell", focus.name);
-      const cands: Candidate[] = returns
-        .filter((r) => r.filter((a) => a.kind === "player").length <= maxPlayers && !r.some((a) => banned.has(nameKey(a.name))))
-        .map((get) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...countFirsts(get) }));
+      const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name));
       const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
       const floor = priceFloor(key);
       finish("sell", team, focus, threeVersions(input, team, cands, "sell", floor), floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : []);

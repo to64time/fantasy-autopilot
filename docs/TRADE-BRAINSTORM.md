@@ -127,3 +127,12 @@ trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**.
 - **How a kept share counts** (provision `withheld-salary`, the league's books): the sender's dead money for that
   season only; the receiver carries the rest; later seasons go in full. Which figure the salary matching uses on each
   side is still the commissioner's to say, so a version that withholds stays `unclear`.
+
+## Counters for inquiries (Kyle, Dec 1 2026)
+When an owner's DM asks about one of Kyle's players without offering anything ("Interested in precious": the Knicks,
+Dec 1 2026), the same engine builds the counters with that team alone (`inquiryCounters`): the sell's ask / expected /
+walk-away from the same returns and checks (the Stepien rule on their picks, withholding tried when salaries fail, his
+reactions on that idea); when no version leaves them even, the best one for him that costs them at most 1 a game;
+and the version built on the players of theirs they name in the DM, as named. Any of his players can be asked about,
+not only the sell list; Peterson gets a note, no counter. One notification each, the drafted reply marked not sent
+(Kyle: "Notify me, post nothing"). Details: `docs/SLACK-INTEL.md` → Trade inquiries.

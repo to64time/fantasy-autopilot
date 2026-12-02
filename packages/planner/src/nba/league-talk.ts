@@ -22,6 +22,7 @@
  */
 import type { LeagueIdea } from "./league";
 import type { TradeOffer } from "./trade-offers";
+import type { TradeInquiry } from "./trade-inquiries";
 import { pacificDay } from "./calendar";
 import { nbaNameKey } from "./league";
 
@@ -157,6 +158,11 @@ export interface LeagueTalk {
    * adds them to the stored talk, newest first.
    */
   offers?: TradeOffer[];
+  /**
+   * The DMs that ask about one of Kyle's players without offering anything (`detectInquiries`, Kyle, Dec 1 2026:
+   * "Counters for inquiries"), newest first; those notified carry their counters.
+   */
+  inquiries?: TradeInquiry[];
 }
 
 export interface TalkOptions {

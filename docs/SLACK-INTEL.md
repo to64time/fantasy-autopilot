@@ -159,6 +159,45 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
   trade, age by 2029-30, the other side gaining more, what is unknown or unmatched). League talk marks an offer post and
   links its Trades page.
 
+## Trade inquiries (Kyle, Dec 1 2026: "Counters for inquiries")
+His multiple-choice answers: **"DMs only"**, **"3 versions + theirs"**, and on whether to notify one he has already
+answered, "dont post anything until i tell you to", then **"Notify me, post nothing"**. The case that asked for it: the
+Knicks' DM of Tue Dec 1 2026, 6:33 AM PST, "Interested in precious", then at 7:11 "I have bagley on a very similar deal,
+but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now). `@fa/planner` `nba/trade-inquiries.ts`
+(subpath `nba-trade-inquiries`; pure) and `inquiryCounters` in `nba/brainstorm.ts`; the worker's `lib/hawks-inquiries.ts`.
+- **Which posts** (`detectInquiries`): another owner's DM or group DM with Kyle (never a channel), not an offer, that names
+  at least one Hawks player and reads as asking (an offer phrase, or an interest word: "interested", "maybe", "lemme
+  know", "available", "price"…). The names are the offer reader's (`readOffer` on the two rosters), which now keeps the
+  readings with one side only (`oneSided`: Kyle's side, a want; theirs, what they put up) instead of dropping them, and
+  takes a lower-case first name right after an asking phrase ("Interested in precious"; elsewhere a lower-case word in a
+  post with capitals is still never a first name). League talk's own matcher had missed "precious": its `wants` stay as
+  they were. At most 3 players a post ("Maybe Achiuwa or Poole": both).
+- **Theirs**: the poster's later posts in the same DM, up to a day and before their next inquiry or offer there, that name
+  players of their own and none of Kyle's ("I have bagley…" → Bagley; Indiana's "offering Ayton's expiring contract + two
+  2s" after "Interested in Poole" → Ayton). Kyle's posts after it are its replies; they stop nothing.
+- **The counters** (`inquiryCounters`, per player asked about): the Brainstorm's sell of that player to that team, ask /
+  expected / walk-away, built from the same candidates as the nightly ideas (up to two of their picks, alone or with a
+  rising young player or their cheapest salary, Kyle's "wrong player" and "gives too much" on that idea applied), each
+  version through the CBA check, which refuses a pick the Stepien rule keeps them from sending and tries withholding when
+  the salaries fail; when no version leaves them even, **the best one for Kyle that costs them at most 1 a game**
+  (`BEST_FOR_YOU_SLACK`), else the one that costs them least of those that gain him anything, saying what they lose;
+  and **theirs, as named** (his player for their named players), kept even when its salaries fail (the check says why).
+  An untouchable player (Peterson) gets a note, no counter. The input is the nightly brainstorm's (`brainstormInput`),
+  built from the stored reads: the `hawks-league` snapshot's values, map and window, FODS's My Team and Rosters pages,
+  the talk, Kyle's reactions; salary is checked, not weighed (the going rate is the board's, at night).
+- **The push** (`inquiryPush`, inbox kind `trade-offer`): one per inquiry, whether or not Kyle has answered it, and one
+  per later post that names their players once the inquiry was notified ("New York named Bagley for Achiuwa", with the
+  version built on them); never from the backfill or a capped read, never for a post over a day old, never also as
+  League talk, at most 3 a read (`MAX_INQUIRY_PUSHES`; the rest wait for the next read). Title "New York asks about
+  Achiuwa: your counters"; body: the post (Pacific time), what they named, per player every counter as a line (what
+  comes back, both sides' change a game, the salary check), the notes, **the contracts board's call** on the player
+  ("Your contracts board: keeper, 1,021 now → 813 in 2029-30 (line 758)."), **the lead counter's lottery effect** (last
+  night's finish odds with inputs, as an offer's), and **a drafted reply marked "not sent"**: nothing is posted; Kyle
+  tells a chat to send it (CLAUDE.md → Slack posts). It opens the Trades page with the lead counter loaded (his player,
+  their players, their picks as `tpicks`), where the grade, the contracts and the case against are.
+- Without dynasty values or trade rules the inquiry is still notified, saying why it has no counters; a counter that
+  fails outright the same.
+
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a
   team filter links to its posts); the posts themselves, newest first, each with its kind, team, text, link into Slack,

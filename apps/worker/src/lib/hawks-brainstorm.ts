@@ -62,11 +62,12 @@ export interface BuildContext {
   date: string;
   ruleset: Ruleset;
   rules: HawksTradeRules;
-  values: readonly HawksTeamValues[];
+  /** Every team's values, as the sweep reads them or as the `hawks-league` snapshot stores them. */
+  values: readonly BrainstormValues[];
   myTeamId: string;
   map: readonly LeagueTeamView[];
   /** Each team's players as league assets (`teamAssets`: this season's rest of season, then the dynasty seasons). */
-  assets: (v: HawksTeamValues) => Array<{ id: string; name: string; kind: "player" | "pick"; values: number[]; note?: string; flags?: string[] }>;
+  assets: (v: BrainstormValues) => Array<{ id: string; name: string; kind: "player" | "pick"; values: number[]; note?: string; flags?: string[] }>;
   capRead?: { payload: { page: FodsCapPage } };
   rostersPage?: FodsRostersPage;
   talk?: LeagueTalk;
@@ -80,8 +81,15 @@ export interface BuildContext {
   salaryNote?: string;
 }
 
-/** The brainstorm from tonight's reads; undefined without dynasty values for the Hawks. */
-export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefined {
+/** What the brainstorm reads of a team's values: the sweep's, or the `hawks-league` snapshot's. */
+export type BrainstormValues = Pick<HawksTeamValues, "teamId" | "teamName" | "players" | "ros" | "dynasty" | "picks">;
+
+/**
+ * The brainstorm's input from tonight's reads (every team's players and picks with their values, salaries and the CBA's
+ * check, Kyle's rules and reactions); undefined without dynasty values for the Hawks. The nightly brainstorm and the
+ * inquiries' counters (`hawks-inquiries.ts`) read the same.
+ */
+export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   if (!mine?.dynasty?.values.length) return undefined;
   const timelineOf = new Map(ctx.map.map((t) => [t.teamId, t.timeline]));
@@ -100,13 +108,13 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
       mine.dynasty!.currentSeason,
       rankOf.get(p.fromTeamId ?? teamOfCode.get(p.from) ?? ""),
     );
-  const ageOf = (v: HawksTeamValues) => new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
+  const ageOf = (v: BrainstormValues) => new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
   const myContracts = ctx.capRead?.payload.page.units.flatMap((u) => u.contracts) ?? [];
   const contractFor = <T extends { name: string }>(contracts: readonly T[], name: string): T | undefined => {
     const hits = contracts.filter((c) => nbaNameKey(c.name) === nbaNameKey(name));
     return hits.length === 1 ? hits[0] : undefined;
   };
-  const players = (v: HawksTeamValues, salaryOf: (name: string) => { salary?: number | null; through?: string }): BrainstormAsset[] => {
+  const players = (v: BrainstormValues, salaryOf: (name: string) => { salary?: number | null; through?: string }): BrainstormAsset[] => {
     const ages = ageOf(v);
     return ctx.assets(v).filter((a) => a.kind === "player").map((a) => {
       const age = ages.get(a.id);
@@ -189,6 +197,14 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     competeSeason: frontOfficeConfig().competeSeason,
     ...(ctx.salaryCost ? { salaryCost: ctx.salaryCost } : {}),
   };
+  return input;
+}
+
+/** The brainstorm from tonight's reads; undefined without dynasty values for the Hawks. */
+export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefined {
+  const input = brainstormInput(ctx);
+  const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
+  if (!input || !mine) return undefined;
   const brainstorm = brainstormTrades(input);
   // In shadow, the ideas built and ranked by my gain less the salary's cost, saved beside for Kyle to compare.
   const salaryIdeas = ctx.salaryCost && !ctx.salaryCost.rank ? brainstormTrades({ ...input, salaryCost: { ...ctx.salaryCost, rank: true } }).ideas : undefined;

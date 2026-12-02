@@ -42,6 +42,24 @@ entries as they were written.
   25 shows its weekday only within 6 days: from Dec 1 on it read "Nov 25, 11:13 AM"), now on a fake clock at the read's
   time; `approval-links.test.ts` took this cloud environment's `SLACK_CHANNEL` (a member id) as the approver and
   refused every tap, now stubbed empty before each test (CI has none, so it had passed there).
+- PR #168 (the deadline) opened as a draft, marked ready, CI running. Production's talk read (Dec 1, 2:42 PM PST) showed
+  League talk had not matched "precious" (lower case after a capital; its `wants` empty) and a new DM: the Lakers at
+  1:59 PM PST, answering Kyle's "is there anybody on my team your interested in": "Maybe Achiuwa or Poole currently after
+  bigger fish but maybe lemme know the am on either".
+- Built, branch `claude/inquiry-counters` (stacked on #168): `readOffer` keeps one-sided readings (`oneSided`) and takes a
+  lower-case first name right after an asking phrase; `nba/trade-inquiries.ts` (`detectInquiries`: DMs only, an offer
+  phrase or an interest word, their players named after it within a day, Kyle's replies; `inquiryPush`, `counterPath`,
+  `counterLine`, `leadCounter`, `draftInquiryReply`); `nba/brainstorm.ts` `inquiryCounters` (the sell engine for one
+  player and one team: `sellReturns` / `sellCandidates` now shared with the nightly sell, unchanged there; `bestForYou`
+  within `BEST_FOR_YOU_SLACK` 1 a game; `theirs` as named, kept when illegal; Peterson a note); the worker's
+  `brainstormInput` (split from `buildBrainstorm`), `lib/hawks-inquiries.ts` (the input from the stored reads, the
+  counters, the lead counter's lottery effect through `ideaLotteries`, the contracts board's call) and `readSlack`
+  (`talk.inquiries`; one push per new inquiry, answered or not, and per later post naming their players; at most 3 a
+  read, the rest pending; never also as League talk). Tests: the Knicks', Indiana's and the Lakers' DMs verbatim, the
+  counters (Stepien, fallback, theirs, untouchable), the push, and the hourly read end to end on PGlite (the inquiry
+  once, Bagley once, nothing twice or stale, no counters said so). The Slack test fixture's Denver DM ("Would you move
+  Kuzma?") now counts as an inquiry, from the backfill, never pushed.
+- Docs: SLACK-INTEL (Trade inquiries), TRADE-BRAINSTORM (Counters for inquiries), ARCHITECTURE, the handoff.
 
 ## Session 4y — Tue Dec 1, 2026 UTC, Mon Nov 30 about 9 PM PST (cloud chat linked to Kyle's PC): the usage cut's Vercel half, checked (branch `claude/zealous-brown-eodpdp`)
 - The chat ran in the cloud with his PC linked through the desktop app: the app's built-in browser was signed in to

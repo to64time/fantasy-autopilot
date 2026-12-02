@@ -17,5 +17,6 @@ export * from "./contract-news";
 export * from "./free-agents";
 export * from "./league-talk";
 export * from "./trade-offers";
+export * from "./trade-inquiries";
 export * from "./pick-ranks";
 export * from "./league-contracts";
