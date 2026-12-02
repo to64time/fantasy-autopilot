@@ -5,7 +5,8 @@ import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
 import type { TradeIdea } from "@fa/decisions";
-import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, keepPreviousSlots, lineupPayload, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, keepPreviousSlots, lineupPayload, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeDeadlinePassed, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { evaluateScan } from "../src/scans";
 import { gradeTrade, optimizeLineup } from "@fa/decisions";
 import { freeAgentCandidates } from "../src/market";
 import { idempotencyKey } from "@fa/core";
@@ -206,6 +207,23 @@ describe("trades", () => {
     expect(snap.ideas.length).toBeLessThanOrEqual(3);
     expect(snap.ideas.every((i) => i.offer.give[0] !== "qb1")).toBe(true);
     expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /^Trade ideas \(weeks 6-14\):\n  team 4:/ : /none clear the bar/);
+  });
+  it("proposes nothing after the league's trade deadline (Nov 28), and still stores every team's values (audit, Dec 1 2026)", () => {
+    expect(base.ruleset.trades.deadline).toBe("2026-11-28");
+    // The deadline's own day still counts, in Pacific time: Nov 28 11 PM PST is Nov 29 in UTC.
+    expect(tradeDeadlinePassed(base.ruleset, new Date("2026-11-29T07:00:00Z"))).toBeUndefined();
+    expect(tradeDeadlinePassed(base.ruleset, new Date("2026-11-29T08:30:00Z"))).toBe("2026-11-28");
+    const after = new Date("2026-12-01T14:25:00Z");
+    const snap = tradeIdeasSnapshot({ ...base, now: after }, { now: after, limit: 3 });
+    expect(snap.ideas).toEqual([]);
+    expect(snap.notes).toContain("No trade ideas: the league's trade deadline was 2026-11-28 (the ruleset's trades.deadline).");
+    expect(Object.keys(snap.teams).sort()).toEqual(["4", "6"]);
+    expect(tradeIdeas({ ...base, now: after }).ideas).toEqual([]);
+    // A snapshot stored before the deadline still lists ideas: the trade-watch scan raises none of them after it.
+    const before = tradeIdeasSnapshot({ ...base, now }, { now, limit: 3 });
+    const scan = (at: Date) => evaluateScan("trade-watch", { minGain: -100 }, { leagueId: "hypeseason", now: at, tz: "America/Los_Angeles", tradeIdeas: before });
+    expect(scan(after)).toEqual([]);
+    if (before.ideas.length) expect(scan(now).length).toBeGreaterThan(0);
   });
   it("v1.3: values by the seeded availability simulation, reproducibly, and the snapshot grades an offer exactly as the live path did", () => {
     const ctx = tradeContext({ ...base, now });
@@ -771,6 +789,15 @@ describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
     expect(out.playoffs!.mine.playing).toEqual([0]);
     expect(out.stashes).toEqual([]);
     expect(out.notes).toContain("No playoff stashes: no playoff game left for my team.");
+    // The audit of Dec 1 2026: the plan says the week does not count, and a free agent's "this week" is his own
+    // forecast, not the playoff-weighted 0.
+    expect(out.rosWeeksEquivalent).toBe(0);
+    expect(out.notes.some((n) => /^No fantasy week left counts for you by the playoff odds/.test(n))).toBe(true);
+    const offense = (out.freeAgents ?? []).filter((f) => f.position !== "K" && f.position !== "DEF");
+    expect(offense.every((f) => f.ros === 0)).toBe(true);
+    if (offense.length) expect(offense.some((f) => f.week > 0)).toBe(true);
+    // A counting week says nothing of the kind.
+    expect(planWeek({ ...wk16, schedule, standings, draws: 500, playoffAlive: [6, 4] }).notes.some((n) => /does not count for you|No fantasy week left/.test(n))).toBe(false);
   });
 
   it("BUG-032: the other side of a trade is valued in its own playoff weeks and divided by its own week-equivalents", () => {

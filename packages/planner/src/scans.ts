@@ -15,7 +15,7 @@
  */
 import type { ScanKind, ScanParams, ScanSchedule } from "@fa/db";
 import type { Plan } from "./index";
-import type { TradeIdeasSnapshot } from "./trades";
+import { type TradeIdeasSnapshot, tradeDeadlinePassed } from "./trades";
 import { localInstant, localParts } from "./waivers";
 
 export const SCAN_LABELS: Record<ScanKind, string> = {
@@ -215,7 +215,8 @@ function tradeWatch(plan: Plan | undefined, minGain: number, i: ScanInputs): Sca
     });
   }
   const snap = i.tradeIdeas;
-  if (snap) {
+  // A snapshot built before the trade deadline still lists ideas: none are raised once it has passed.
+  if (snap && !(snap.ruleset && tradeDeadlinePassed(snap.ruleset, i.now))) {
     const ideas = snap.ideas.filter((x) => x.grade.mine.perWeek >= minGain).sort((a, b) => b.grade.mine.perWeek - a.grade.mine.perWeek).slice(0, IDEAS_PER_RUN);
     for (const x of ideas) {
       out.push({

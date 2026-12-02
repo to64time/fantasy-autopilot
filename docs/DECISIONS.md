@@ -203,6 +203,9 @@ session log (`docs/history/`) has the conversations.
   board, the reminders and the trade check use Jan 15; Fantrax's Dec 31 setting stays a stated risk. This season's
   offseason-signing restriction ran to Dec 1 by the same post (`cap.offseasonSignedTradeableFrom` 12-01; the CBA says
   Nov 15).
+- The audit's fix order (the read-only audit of Dec 1, Session 5a): "start with 1 then go 2 and 3": 1 the inquiry
+  detector and the deploy's migration check, 2 the deploy, 3 the NFL items before Week 15. The rest of the list waits
+  on his pick (`docs/HANDOFF.md`).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

@@ -166,8 +166,13 @@ Knicks' DM of Tue Dec 1 2026, 6:33 AM PST, "Interested in precious", then at 7:1
 but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now). `@fa/planner` `nba/trade-inquiries.ts`
 (subpath `nba-trade-inquiries`; pure) and `inquiryCounters` in `nba/brainstorm.ts`; the worker's `lib/hawks-inquiries.ts`.
 - **Which posts** (`detectInquiries`): another owner's DM or group DM with Kyle (never a channel), not an offer, that names
-  at least one Hawks player and reads as asking (an offer phrase, or an interest word: "interested", "maybe", "lemme
-  know", "available", "price"…). The names are the offer reader's (`readOffer` on the two rosters), which now keeps the
+  at least one Hawks player **in a sentence that asks** ("interested", "lemme know", "available", "price", "what would
+  it take", "would you move"…; `ASKING`) and does not say no ("not interested in Poole anymore", "pass on"; `DECLINING`).
+  Since the audit of Dec 1 2026 the asking words count only in the player's own sentence and the everyday verbs alone
+  ("need", "want", "maybe", "thoughts", "deal", "do you") are not asking: "Did you see Poole last night? I need to
+  watch more" is small talk. Kyle's own first name is never a player's (`ownFirstNames`, from his posts' author, with
+  or without brackets: "Kyle what would it take to get Poole" asks about Poole, not Kyle Kuzma; the offer reader uses
+  the same list). The names are the offer reader's (`readOffer` on the two rosters), which now keeps the
   readings with one side only (`oneSided`: Kyle's side, a want; theirs, what they put up) instead of dropping them, and
   takes a lower-case first name right after an asking phrase ("Interested in precious"; elsewhere a lower-case word in a
   post with capitals is still never a first name). League talk's own matcher had missed "precious": its `wants` stay as

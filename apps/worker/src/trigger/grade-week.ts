@@ -10,7 +10,7 @@ import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, expireOpen, openPostgres, snapshots } from "@fa/db";
-import { type Game, SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
+import { type Game, SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
 import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan, type RecommendationsSnapshot } from "@fa/planner";
 import { buildPlanInput } from "../lib/context";
@@ -76,10 +76,21 @@ export const gradeWeek = schedules.task({
       const week = upcoming[0]?.week;
       const ideasOut: Array<{ league: string; periodKey: string; ideas: number }> = [];
       const breakoutsOut: Array<{ league: string; periodKey: string; alerts: number }> = [];
+      const staleOut: Array<{ league: string; message: string }> = [];
       if (week) {
         for (const league of nflLeagues) {
           try {
             const input = await buildPlanInput(db, league, week, now);
+            // The same gate as the plan and the scans (audit, Dec 1 2026): ideas, values and role changes built on stale
+            // rosters or ranks are not stored or pushed; the last good snapshot stays the newest.
+            const fresh = checkFreshness(input.inputAges, now);
+            if (!fresh.ok) {
+              logger.error("trade ideas skipped: stale inputs", { league: league.id, message: describeStale(fresh) });
+              staleOut.push({ league: league.id, message: describeStale(fresh) });
+              const key = `${season}-w${String(week).padStart(2, "0")}`;
+              if (league.mode === "recommend") await deliver(league.id, `trade-ideas-stale|${key}`, { title: `Trade ideas ${key} not built: stale data`, body: `${describeStale(fresh)}. The Trades page keeps last week's values until the next good run.`, priority: 2, tags: ["warning"] });
+              continue;
+            }
             const playoffs = input.schedule && Object.keys(input.schedule).length ? playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: 3000 }) : undefined;
             const snap = tradeIdeasSnapshot(input, { now, playoffs });
             await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "trade-ideas", periodKey: snap.periodKey, fetchedAt: now, payload: snap });
@@ -110,7 +121,7 @@ export const gradeWeek = schedules.task({
       // Every channel refused a push: fail the run so the platform's retry sends what is kept (graded weeks are not
       // graded again; the ideas and role changes already delivered are not sent twice). Audit BUG-059.
       if (undelivered.length) throw new Error(`push not delivered (${undelivered.join("; ")}); kept for the retry`);
-      return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut, scorecards: [...scorecard.keys()] };
+      return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut, ...(staleOut.length ? { stale: staleOut } : {}), scorecards: [...scorecard.keys()] };
     } finally {
       await close();
     }

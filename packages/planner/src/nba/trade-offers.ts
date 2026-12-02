@@ -698,6 +698,24 @@ function afterAsk(toks: readonly Tok[], i: number): boolean {
 /** Kyle's first name from his Slack name ("Atlanta Hawks (Kyle)" → "Kyle"). */
 const parenFirstName = (author: string) => author.match(/\(([^)]+)\)/)?.[1]?.trim().split(/\s+/)[0];
 
+/**
+ * Kyle's own first names as the league addresses him, from his own posts' author: the name in brackets ("Atlanta Hawks
+ * (Kyle)") or, for a plain Slack name ("Kyle C"), its first word unless it is a franchise word. "Kyle what would it
+ * take…" is then never Kyle Kuzma (audit, Dec 1 2026: his Slack name has no brackets, so the bracket rule alone found
+ * nothing).
+ */
+export function ownFirstNames(posts: ReadonlyArray<Pick<TalkPost, "mine" | "author">>, teams: readonly OfferTeam[]): string[] {
+  const franchise = new Set(teams.flatMap((t) => nbaNameKey(t.name).split(" ")));
+  const out = new Set<string>();
+  for (const p of posts) {
+    if (!p.mine) continue;
+    const paren = parenFirstName(p.author);
+    const first = paren ?? p.author.trim().split(/\s+/)[0];
+    if (first && (paren || !franchise.has(nbaNameKey(first)))) out.add(first);
+  }
+  return [...out];
+}
+
 export interface DetectOffersOptions {
   myTeamId: string;
   /** Every team in the league with its roster and picks (the league map); the Hawks too. */
@@ -747,7 +765,7 @@ export function offersInOrder<T extends Pick<TradeOffer, "at" | "reply">>(offers
 export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOptions): TradeOffer[] {
   const mine = o.teams.find((t) => t.teamId === o.myTeamId);
   if (!mine) return [];
-  const notFirstNames = [...new Set(posts.filter((p) => p.mine).map((p) => parenFirstName(p.author)).filter((n): n is string => !!n))];
+  const notFirstNames = ownFirstNames(posts, o.teams);
   const out: TradeOffer[] = [];
   for (const p of posts) {
     if (p.mine || !p.teamId || p.teamId === o.myTeamId) continue;
