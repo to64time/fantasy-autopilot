@@ -180,7 +180,11 @@ function contractRow(tr: HTMLElement, seasons: readonly string[], unit: FodsUnit
   // skipped), the action menu left out: a cell with other text ("UFA", "$2,000,000*") is no amount in its own season
   // instead of moving every later season one column left (audit of Nov 24 2026, needs-confirmation item 4).
   const after = cells.slice(idx + 2).filter((td) => !td.querySelector("details"));
-  const first = after.findIndex((td) => /^(-?\$-?[\d,]+|—|-|)$/.test(txt(td)));
+  const found = after.findIndex((td) => /^(-?\$-?[\d,]+|—|-|)$/.test(txt(td)));
+  // When the first season's own cell is the one with other text ("$1,000,000*"), the search above lands on the second
+  // season and every later year moved one column left (audit, Dec 1 2026). Too few cells left for the seasons, with
+  // enough in the row, means exactly that: the seasons are then the row's last cells.
+  const first = found >= 0 && after.length - found < seasons.length && after.length >= seasons.length ? after.length - seasons.length : found;
   const moneyCells = first >= 0 ? after.slice(first, first + seasons.length) : [];
   const years: FodsContractYear[] = seasons.map((season, k) => {
     const cell = moneyCells[k];

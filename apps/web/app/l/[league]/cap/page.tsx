@@ -6,7 +6,7 @@ import { OffseasonPlan } from "@/components/OffseasonPlan";
 import { ReadButton } from "@/components/ReadButton";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
-import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
+import { latestReadRequest, latestSnapshot, latestSnapshotFields, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import { type HawksLeagueSnapshot, picksCheckLine } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
@@ -23,8 +23,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   const l = await leagueOr404(league);
   const base = `/l/${l.id}/cap`;
   if (l.sport !== "nba") return <p className="empty">This league has no salary cap.</p>;
-  const snap = await latestSnapshot<{ page: FodsCapPage; ruleset: unknown; from?: "cap-table"; problem?: string; picksFrom?: string }>(l.id, "fods-my-team");
-  const last = await latestReadRequest(l.id, "fods-cap");
+  const [snap, last] = await Promise.all([latestSnapshot<{ page: FodsCapPage; ruleset: unknown; from?: "cap-table"; problem?: string; picksFrom?: string }>(l.id, "fods-my-team"), latestReadRequest(l.id, "fods-cap")]);
   const read = <ReadButton kind="fods-cap" label="the salaries from FODS" back={base} last={last} cta="Read from FODS now" />;
   if (!snap) {
     return (
@@ -38,9 +37,13 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       </>
     );
   }
-  const board = await latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts");
-  const offseason = await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason");
-  const picksCheck = (await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"))?.payload.picksCheck;
+  // Together, and only the league map's one field this page shows (the map is about 500 KB).
+  const [board, offseason, mapPicks] = await Promise.all([
+    latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
+    latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
+    latestSnapshotFields<HawksLeagueSnapshot, "picksCheck">(l.id, "hawks-league", ["picksCheck"]),
+  ]);
+  const picksCheck = mapPicks?.payload.picksCheck;
   const page = snap.payload.page;
   // The read's stored rules, never thrown on (audit section 5, item 9): without them the contracts still show.
   const rs = storedRuleset(snap.payload.ruleset, "fods-my-team read");

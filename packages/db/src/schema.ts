@@ -238,7 +238,14 @@ export const snapshots = pgTable(
     payload: jsonb("payload").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("snapshots_lookup").on(t.leagueId, t.kind, t.fetchedAt)],
+  (t) => [
+    index("snapshots_lookup").on(t.leagueId, t.kind, t.fetchedAt),
+    // The reads with no league (the watchdog's heartbeats every 15 minutes, the freshness strip) and the reads by
+    // period (a week's plans, a day's digest marker): each walked the whole table or every row of the kind (audit,
+    // Dec 1 2026; migration 0013).
+    index("snapshots_kind_fetched").on(t.kind, t.fetchedAt),
+    index("snapshots_league_kind_period").on(t.leagueId, t.kind, t.periodKey),
+  ],
 );
 
 /**
@@ -278,6 +285,8 @@ export const actions = pgTable(
     index("actions_idempotency_key_prefix").on(t.idempotencyKey.op("text_pattern_ops")),
     index("actions_league_status").on(t.leagueId, t.status),
     index("actions_league_period").on(t.leagueId, t.periodKey),
+    // What waits on Kyle across every league (the to-do, the app badge on every push).
+    index("actions_status").on(t.status),
   ],
 );
 
@@ -573,6 +582,8 @@ export const notifications = pgTable(
   },
   (t) => [
     index("notifications_league_created").on(t.leagueId, t.createdAt),
+    // The inbox's All tab: newest first with no league.
+    index("notifications_created").on(t.createdAt),
     index("notifications_held").on(t.delivery, t.heldUntil),
     check("notifications_group", sql`${t.group} in ('decision', 'warning', 'outcome', 'intel', 'reminder', 'report')`),
     check("notifications_delivery", sql`${t.delivery} in ('ring', 'held', 'inbox')`),

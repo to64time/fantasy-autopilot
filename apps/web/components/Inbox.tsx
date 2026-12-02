@@ -25,12 +25,10 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
   } catch {
     rows = undefined; // the table arrives with migration 0009 (Set up database)
   }
-  const items = await todo(leagueId);
-  // The team tabs' INBOX count is every league's, as on Home and the team pages (audit BUG-231).
-  const everywhere = leagueId ? await todo() : items;
-  // The icon's number is everything that waits on Kyle, the same count the pushes carry: a league's tab used to set it
-  // to that league's own count (audit BUG-149).
-  const waiting = await waitingOnKyleCount(db()).catch(() => undefined);
+  // The team tabs' INBOX count is every league's, as on Home and the team pages (audit BUG-231); both lists come from
+  // one read (`todo` reads once per request). The icon's number is everything that waits on Kyle, the same count the
+  // pushes carry: a league's tab used to set it to that league's own count (audit BUG-149).
+  const [items, everywhere, waiting] = await Promise.all([todo(leagueId), todo(), waitingOnKyleCount(db()).catch(() => undefined)]);
   const count = (n: number | undefined) => (n ? ` · ${n}` : "");
   const total = [...unread.values()].reduce((a, b) => a + b, 0);
   const tabs = [{ href: "/inbox", label: `All${count(total)}` }, ...tabOrder(leagues).map((l) => ({ href: `/inbox/${encodeURIComponent(l.id)}`, label: `${tabLabel(l.name)}${count(unread.get(l.id))}` }))];

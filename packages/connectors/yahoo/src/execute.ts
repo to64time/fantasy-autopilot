@@ -9,7 +9,7 @@ import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPo
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
-import { and, desc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
 import { latestImport, fetchTeamPage, rosterFromTeamPage } from "./roster";
@@ -44,9 +44,11 @@ export async function approvedByKyle(db: Db, actionId: string): Promise<boolean>
  * Kyle's approval). Read from the newest `plan` snapshot for the league; empty when there is none.
  */
 export async function valuablePlayerIds(db: Db, leagueId: string): Promise<Map<string, string>> {
-  const rows = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.kind, "plan"), eq(snapshots.leagueId, leagueId))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  const plan = rows[0]?.payload as { valuable?: Array<{ id: string; name: string; reason: string }> } | undefined;
-  return new Map((plan?.valuable ?? []).map((v) => [v.id, `${v.name}: ${v.reason}`]));
+  // The one field, picked in the database: every pass ran this, and the whole plan is about 100 KB (audit, Dec 1 2026).
+  const rows = await db.select({ valuable: sql<unknown>`${snapshots.payload} -> 'valuable'` }).from(snapshots).where(and(eq(snapshots.kind, "plan"), eq(snapshots.leagueId, leagueId))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const raw = rows[0]?.valuable;
+  const valuable = (typeof raw === "string" ? JSON.parse(raw) : raw) as Array<{ id: string; name: string; reason: string }> | null | undefined;
+  return new Map((Array.isArray(valuable) ? valuable : []).map((v) => [v.id, `${v.name}: ${v.reason}`]));
 }
 
 /** Sending a trade (a proposal, or accepting an offer) always needs Kyle's own approval, whatever the ladder says. */

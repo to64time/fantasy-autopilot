@@ -9,7 +9,7 @@
  * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { getTableColumns, and, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { raiseException, resolveException } from "./exceptions";
 import { editLeagueSettings, SettingsError } from "./site-settings";
@@ -327,15 +327,18 @@ export async function markNoticesFailed(db: Db, ids: readonly string[], error: s
   await db.update(notifications).set({ error }).where(inArray(notifications.id, [...ids]));
 }
 
-export interface InboxItem extends Notification {
+/** A notice as the inbox lists it: every column but the stored push `message` (the body three times over, never shown there). */
+export interface InboxItem extends Omit<Notification, "message"> {
   /** The move it is about, as the ledger has it now. */
   action?: { id: string; status: string; type: string };
 }
 
+const { message: _message, ...inboxColumns } = getTableColumns(notifications);
+
 /** The inbox, newest first: every league, or one. */
 export async function inboxNotices(db: Db, opts: { leagueId?: string; limit?: number } = {}): Promise<InboxItem[]> {
   const rows = await db
-    .select({ n: notifications, a: { id: actions.id, status: actions.status, type: actions.type } })
+    .select({ n: inboxColumns, a: { id: actions.id, status: actions.status, type: actions.type } })
     .from(notifications)
     .leftJoin(actions, eq(actions.id, notifications.actionId))
     .where(opts.leagueId ? eq(notifications.leagueId, opts.leagueId) : undefined)

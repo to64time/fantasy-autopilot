@@ -222,6 +222,12 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
 }
 
 /** The latest roster import: when it was read, for which week, and the rosters (the executor's re-import check reads the first two). */
+/** When the newest roster import was read and for which period: the stale check of every pass, without its rosters. */
+export async function latestImportStamp(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date } | undefined> {
+  const [row] = await db.select({ periodKey: snapshots.periodKey, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return row ? { periodKey: row.periodKey, fetchedAt: new Date(row.fetchedAt) } : undefined;
+}
+
 export async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date; rosters: Record<string, ImportedPlayer[]> } | undefined> {
   const rows = await db
     .select()

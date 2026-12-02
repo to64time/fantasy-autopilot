@@ -341,6 +341,9 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     expect(signInForm(loginPage('<div class="g-recaptcha" data-sitekey="x"></div>'))?.captcha).toBe(true);
     expect(asksForCode('<input name="otp" autocomplete="one-time-code">')).toBe(true);
     expect(asksForCode(myTeam)).toBe(false);
+    // The words in a link on a signed-in page are no question; beside a code field they are (audit, Dec 1 2026).
+    expect(asksForCode(`${myTeam}<a href="/settings/security">Enable two-factor authentication</a><form action="/search"><input type="text" name="q"></form>`)).toBe(false);
+    expect(asksForCode('<h1>Enter your verification code</h1><form><input type="text" name="code" maxlength="6"><button>Verify</button></form>')).toBe(true);
   });
 
   it("signs in on a form FODS shows in place (not on /login): waits for the form to go, not for the URL (audit #5)", async () => {

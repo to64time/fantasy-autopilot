@@ -8,7 +8,7 @@ import { openMemoryDb } from "@fa/db/testing";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
-const { latestSnapshot, latestSnapshotField, latestSnapshotWithList } = await import("../lib/data");
+const { latestSnapshot, latestSnapshotField, latestSnapshotFields, latestSnapshotWithList, todo } = await import("../lib/data");
 const { liveInjuryList } = await import("../lib/today");
 
 describe("the newest snapshot with a list", () => {
@@ -49,6 +49,49 @@ describe("one field of the newest snapshot", () => {
       expect((await latestSnapshotField("hawks", "hawks-league-talk", "missing"))?.value).toBeUndefined();
       expect(await latestSnapshotField("hawks", "nothing-here", "offers")).toBeUndefined();
       await expect(latestSnapshotField("hawks", "hawks-league-talk", "x'; drop")).rejects.toThrow(/not a field name/);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("several fields of the newest snapshot, and the to-do read once (audit, Dec 1 2026)", () => {
+  it("picks the fields in the database, leaves nested nulls alone, and leaves out a field the snapshot lacks", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    try {
+      await h.db.insert(leagues).values({ id: "hawks", name: "Atlanta Hawks", sport: "nba", platform: "fantrax", platformLeagueId: "L", platformTeamId: "T", settings: {} });
+      const payload = { map: [{ teamId: "a", timeline: "contender", note: null }], standings: [{ name: "A", wins: 3, losses: 1 }], values: { a: { players: new Array(50).fill({ id: "p" }) } } };
+      await h.db.insert(snapshots).values({ id: "m1", leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-12-01", fetchedAt: new Date("2026-12-01T07:39:00Z"), sha256: "m1", payload });
+      const r = await latestSnapshotFields<typeof payload & { picksCheck?: unknown }, "map" | "standings" | "picksCheck">("hawks", "hawks-league", ["map", "standings", "picksCheck"]);
+      expect(r?.fetchedAt.toISOString()).toBe("2026-12-01T07:39:00.000Z");
+      expect(r?.payload).toEqual({ map: payload.map, standings: payload.standings });
+      expect("values" in (r!.payload as object)).toBe(false);
+      expect(await latestSnapshotFields("hawks", "nothing", ["map"] as never)).toBeUndefined();
+      await expect(latestSnapshotFields("hawks", "hawks-league", ["map'; drop table snapshots; --"] as never)).rejects.toThrow(/not a field name/);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("a league's to-do is its own items and the all-league exceptions, from the one read", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    try {
+      const { exceptions } = await import("@fa/db");
+      await h.db.insert(leagues).values([
+        { id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", settings: {} },
+        { id: "hawks", name: "Atlanta Hawks", sport: "nba", platform: "fantrax", settings: {} },
+      ]);
+      await h.db.insert(exceptions).values([
+        { id: "e1", leagueId: "hawks", kind: "unverified-write", message: "hawks one", status: "open" },
+        { id: "e2", leagueId: "hypeseason", kind: "login-challenge", message: "yahoo one", status: "open" },
+        { id: "e3", leagueId: null, kind: "job-missed", message: "everyone's", status: "open", blocks: false },
+      ]);
+      const titles = (t: Awaited<ReturnType<typeof todo>>) => [...t.needsYou, ...t.fyi].map((i) => i.leagueId).sort();
+      expect(titles(await todo())).toEqual(["hawks", "hypeseason", null].sort());
+      expect(titles(await todo("hawks"))).toEqual(["hawks", null].sort());
+      expect(titles(await todo("hypeseason"))).toEqual(["hypeseason", null].sort());
     } finally {
       await h.close();
     }

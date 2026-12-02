@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about noon PST (Session 5a: the audit; batches 1, 3, 4 merged; 1 and 3 deployed; 5 and 6 in their PR)
+# Handoff — Wed Dec 2, 2026, about 12:45 PM PST (Session 5a: the audit's fixes; batches 1, 3, 4 merged; 1 and 3 deployed; 5-10 in PR #172)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -28,12 +28,16 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   - 4 (silent failures, PR #171, **merged, not deployed**): a database outage is pushed without the database; the
     watchdog covers the pre-tip run and Tuesday's `grade-week`; the sweep stops when Fantrax stops answering; one more
     Fantrax re-read before a save is called unverified; FODS busy at sign-in; a Slack timeout.
-  - 5 and 6 (this session's third PR): the Yahoo second-lineup merge keeps Kyle's own edits, a lone drop needs a
-    whole page, an empty import is refused (**the PC executor needs `git pull`**); the site warns when the PC loop is
-    off for a move built there, lets a turned-off phone sign up again, and fixes eight small display items.
-  - Kyle, Dec 2: "keep fixing the rest of the bugs when the time is right". **Left, in the report's order:** site
-    speed, database growth and load (snapshot pruning first), the Hawks planner items, housekeeping. **Not without
-    his word:** the kicker / QB deep-tier play rate (a model change, through the backtest).
+  - 5-10 (PR #172): the Yahoo second-lineup merge keeps Kyle's own edits, a lone drop needs a whole page, an empty
+    import is refused (**the PC executor needs `git pull`**); the site warns when the PC loop is off for a move built
+    there, lets a turned-off phone sign up again, eight small display fixes; the to-do read once per request, field
+    reads of the big snapshots, loading pages; **migration 0013** (four indexes: run Set up database before the next
+    Deploy jobs, which checks it); the executor's lighter per-pass reads; three Hawks planner fixes; the form handlers
+    no longer server actions; the seed updates a league row's platform fields.
+  - **After #172 merges:** Set up database, then Deploy jobs (batches 4-10's worker parts), then check the next run.
+  - **Left for Kyle's word:** snapshot pruning (deletes production history), `next/link` navigation (the INBOX count
+    would not refresh on every tap), the kicker / QB play rate (a model change, through the backtest), the ideas
+    search's CPU, the Trades page's season replay; and the small ones listed in the session log.
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is

@@ -106,6 +106,13 @@ describe("parseMyTeamPage on Kyle's real page (Oct 20 2026)", () => {
     }
   });
 
+  it("the first season's own cell with a mark on it still leaves the later seasons in their columns (audit, Dec 1 2026)", () => {
+    // Isaiah Jackson's '26-'27 cell with a mark: no amount in its own season, the other four where they were.
+    const odd = parseMyTeamPage(myTeam.replace(">$15,250,000</td>", ">$15,250,000*</td>"));
+    const jackson = odd.units.find((u) => u.unit === "active")!.contracts.find((c) => c.name === "Isaiah Jackson")!;
+    expect(jackson.years.map((y) => y.salary)).toEqual([null, 16_012_500, 16_775_000, 17_537_500, 17_537_500]);
+  });
+
   it("reads the 33 picks with their Stepien status", () => {
     expect(page.picks).toHaveLength(33);
     expect(page.picks[0]).toEqual({ year: 2027, round: 1, from: "ATL", stepien: "✓ TRADEABLE", tradeable: true });

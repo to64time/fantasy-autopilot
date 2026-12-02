@@ -75,6 +75,31 @@ entries as they were written.
   - Not done from these two groups: the app badge against the capped inbox count (differs only past 20 exceptions
     or 30 scan findings).
 
+- CI failed on PR #172 first: a worker test (`hawks-offers.test.ts`) also asserted the offer contracts note's UTC day;
+  updated with the Pacific day. The whole suite is run locally before each push from here on.
+- **Batches 7-10, added to PR #172.**
+  - Site speed: the to-do is read once per request for every league and filtered (`todoEverywhere`, its four reads
+    together); the inbox no longer runs it twice or loads each notice's stored push message (`InboxItem` leaves the
+    column out); `latestSnapshotFields` picks fields in the database, used on the Cap tab (the league map's
+    `picksCheck`), the Contracts tab (`map`, `standings`), the League and Brainstorm pages (the offseason plan's
+    `scenarios`, `season`); the League and Cap pages run their reads together; `loading.tsx` under both league
+    layouts shows at once.
+  - Database load: migration 0013 (`snapshots (kind, fetched_at)`, `snapshots (league_id, kind, period_key)`,
+    `actions (status)`, `notifications (created_at)`); the executor's per-pass reads take only what they use
+    (`valuablePlayerIds` the plan's `valuable`, `latestImportStamp` the newest import's time and period).
+  - Hawks planner: "Most room" keeps an option Kyle exercised; a FODS contract row whose first season cell carries a
+    mark keeps its later seasons in their columns; the FODS 2-step check needs a code field beside the words.
+  - Housekeeping: the six form-handler modules are no longer `"use server"` (only `/api/act/<name>`, which checks the
+    session and origin, calls them; sign-in's is the one server action left); Set up database updates an existing
+    league row's platform fields (`onConflictDoUpdate`; production's already match the file). `next build` passes.
+  - **Left for Kyle's word** (each changes data or behaviour he has not picked): pruning old snapshots (deletes
+    production history; `hawks-league-talk` is 41% of the growth), `next/link` navigation (faster taps, but the
+    layout's INBOX count would no longer refresh on every tap), the kicker / QB play rate (a model change), the ideas
+    search's CPU (a refactor to measure first), the Trades page's 12,000-season replay. **Small ones not done:** the
+    hourly Slack read's unconditional loads, the bounded history queries, the app badge against the capped count, the
+    `ws` override (a lockfile change), the backtest tools' ledger order and `--write-fit` gates, the duplicated
+    `franchiseKey`, the dead ingest sources, the off-hours read retry, a held push rung twice when its mark fails.
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's

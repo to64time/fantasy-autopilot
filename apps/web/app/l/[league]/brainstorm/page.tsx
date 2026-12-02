@@ -5,10 +5,10 @@ import { teamShortName } from "@fa/planner/nba-trade-offers";
 import { HAWKS_ALIGNMENT } from "@fa/planner/nba-race";
 import { Flash } from "@/components/Flash";
 import { type BrainstormSnapshot, REASON_LABEL } from "@/lib/brainstorm";
-import { latestSnapshot, leagueOr404 } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields, leagueOr404 } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { actUrl } from "@/lib/act";
-import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
+import { type HawksOffseasonSnapshot, type NextSummerPlan, nextSummerLine, nextSummerPlan } from "@/lib/offseason";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +38,8 @@ export default async function BrainstormPage({ params, searchParams }: { params:
   const l = await leagueOr404(league);
   const q = await searchParams;
   if (l.sport !== "nba") return <p className="empty">The trade brainstorm is built for the Hawks.</p>;
-  const snap = await latestSnapshot<BrainstormSnapshot>(l.id, "hawks-brainstorm");
-  const offseason = (await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"))?.payload;
+  const [snap, offseasonRead] = await Promise.all([latestSnapshot<BrainstormSnapshot>(l.id, "hawks-brainstorm"), latestSnapshotFields<HawksOffseasonSnapshot, "scenarios" | "season">(l.id, "hawks-offseason", ["scenarios", "season"])]);
+  const offseason = nextSummerPlan(offseasonRead?.payload);
   if (!snap) {
     return (
       <>
@@ -79,7 +79,7 @@ export default async function BrainstormPage({ params, searchParams }: { params:
   );
 }
 
-function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; league: string; date: string; offseason?: HawksOffseasonSnapshot }) {
+function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; league: string; date: string; offseason?: NextSummerPlan }) {
   const named = [...new Set(idea.versions.flatMap((v) => (idea.kind === "buy" ? v.giveNames : v.getNames)).filter((n) => !n.includes("(")))];
   return (
     <section id={idea.key} className="card stack-sm" aria-labelledby={`h-${idea.key}`}>

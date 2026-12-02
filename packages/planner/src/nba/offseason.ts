@@ -280,7 +280,9 @@ function scenarioPayroll(rows: readonly OffseasonRow[], id: OffseasonScenario["i
     if (!countsOnPayroll(r)) continue;
     if (id === "books") t += r.listed;
     else if (id === "plan") t += r.cost;
-    else if (r.status === "contract" || r.status === "player-option" || r.pastDue) t += r.listed;
+    // "Most room" lets go of everything that can be let go: a team option Kyle already exercised cannot (audit, Dec 1
+    // 2026: while FODS still coloured Essengue's year as an option, his salary dropped out and the room was overstated).
+    else if (r.status === "contract" || r.status === "player-option" || r.pastDue || (r.decided && r.action === "exercise")) t += r.listed;
   }
   return r0(t);
 }
