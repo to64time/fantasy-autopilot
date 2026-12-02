@@ -12,7 +12,7 @@ import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type Brainstorm
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
-import { frontOfficeConfig } from "./hawks-contracts";
+import { franchiseKey, frontOfficeConfig } from "./hawks-contracts";
 
 export const HAWKS = "hawks";
 export const BRAINSTORM_KIND = "hawks-brainstorm";
@@ -43,7 +43,8 @@ export function dealThrough(c: Pick<FodsContract, "years">): string | undefined 
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as in `hawks-league.ts` and on the site). */
-export const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
+// One definition (lib/hawks-contracts.ts); re-exported for this module's callers.
+export { franchiseKey };
 
 /**
  * My picks: FODS's (the Stepien lock is FODS's) when its My Team read lists any, else Fantrax's. An empty FODS list is

@@ -95,8 +95,8 @@ export async function snapshotsOf<T>(leagueId: string, kind: string, limit: numb
 /** A guard only: the needs-you query is not capped in practice (audit BUG-039). */
 const NEEDS_YOU_LIMIT = 1000;
 const FYI_LIMIT = 50;
-/** Open exceptions listed, every league together (20 a league before the lists were read once per request). */
-const OPEN_EXCEPTIONS_LIMIT = 50;
+/** Open exceptions listed, every league together: a guard, not a cap that can make the count differ from the badge. */
+const OPEN_EXCEPTIONS_LIMIT = 500;
 
 /**
  * The to-do list for one league, or for every league when `leagueId` is left out. Read once per request for every
@@ -135,7 +135,8 @@ const todoEverywhere = cache(async (): Promise<{ needsYou: TodoItem[]; fyi: Todo
       .limit(FYI_LIMIT),
     d.select().from(exceptions).where(eq(exceptions.status, "open")).orderBy(desc(exceptions.createdAt)).limit(OPEN_EXCEPTIONS_LIMIT),
     // The scans' findings (migration 0008); a database without the table yet just has none.
-    openScanHits(d).catch((): ScanHit[] => []),
+    // Guards only, far above anything real: the headline count is then the app badge's own count (audit, Dec 1 2026).
+    openScanHits(d, undefined, 500).catch((): ScanHit[] => []),
   ]);
   const rows = [...needs, ...info];
   const [events, canRun] = await Promise.all([

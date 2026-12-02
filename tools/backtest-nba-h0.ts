@@ -38,7 +38,7 @@ import {
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
+import { requireBoxFiles, LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
 
 const { values } = parseArgs({
   options: {
@@ -73,6 +73,7 @@ if (!FINAL) guardHoldout([...train, ...test]);
 const STUDY = "H0 re-baseline: the live fit and its layers on the fixed harness";
 const ledger = readLedger();
 // The final run is on record before season 2027 is read (refused before Apr 20 2027 and a second time).
+requireBoxFiles(values.raw!, [...burnIn, ...train, ...test]);
 const final = FINAL ? openFinalHoldout(ledger, { study: STUDY, comparisons: 0, note: "the holdout run: every shipped layer scored once on season 2027; descriptive, no decision taken on it" }, { today: pacificToday(), save: saveLedger() }) : undefined;
 const seasons = [...new Set([...burnIn, ...train, ...test])].sort();
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));

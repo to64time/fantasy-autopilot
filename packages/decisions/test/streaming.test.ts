@@ -2,6 +2,24 @@ import { describe, expect, it } from "vitest";
 import { lateScratchSwaps, streamingDecision } from "../src/index";
 
 describe("streamingDecision", () => {
+  it("two untagged kickers are compared on their points if they play, not on a rank tier's play rate (Kyle, Dec 2 2026: the stopgap)", () => {
+    // K15 at the deep tier's 64%: 8.1 if he plays, 5.2 expected. K14 at the startable rate: 8.4 either way.
+    const mine = { id: "k15", name: "My Kicker", expected: 5.2, ifHealthy: 8.1 };
+    const fa = { id: "k14", name: "FA Kicker", expected: 8.4, ifHealthy: 8.4 };
+    const d = streamingDecision("K", mine, [fa]);
+    expect(d.recommend).toBe(false);
+    expect(d.gain).toBeCloseTo(0.3, 6);
+    // A real edge still streams, and the best free agent is the best on the same measure.
+    const better = streamingDecision("K", mine, [fa, { id: "k3", name: "Top Kicker", expected: 9.9, ifHealthy: 10.2 }, { id: "k20", name: "Deep Kicker", expected: 6.0, ifHealthy: 9.4 }]);
+    expect(better).toMatchObject({ recommend: true, best: { id: "k3" } });
+    expect(better.gain).toBeCloseTo(2.1, 6);
+    // A starter with a tag (no ifHealthy) keeps the expectation on both sides: his chance of playing is real news.
+    const hurt = streamingDecision("K", { id: "k15", name: "My Kicker", expected: 4.0 }, [fa]);
+    expect(hurt).toMatchObject({ recommend: true });
+    expect(hurt.gain).toBeCloseTo(4.4, 6);
+    // A free agent with a tag is measured on his expectation against the healthy starter.
+    expect(streamingDecision("K", mine, [{ id: "kq", name: "Questionable Kicker", expected: 5.0 }]).recommend).toBe(false);
+  });
   const cur = { id: "k1", name: "Current K", expected: 7.5 };
   it("streams only when the gain clears the threshold", () => {
     const small = streamingDecision("K", cur, [{ id: "k2", name: "FA K", expected: 8.5 }]);

@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 1:00 PM PST (Session 5a: the Dec 1 audit's fixes, batches 1-10 merged (#170-#172) and deployed)
+# Handoff — Wed Dec 2, 2026, about 1:30 PM PST (Session 5a: the Dec 1 audit's fixes; batches 1-10 deployed; the last batch in its PR)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -20,15 +20,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Broken or waiting
 - **The audit of Dec 1 (Session 5a; the report is in that chat): batches 1-10 are merged and deployed** (PRs #170,
   #171, #172; what each changed is in `docs/history/sessions-2026-12.md`). No critical or high finding was in it.
-  - **Left for Kyle's word** (each changes data or behaviour he has not picked): pruning old snapshots (deletes
-    production history; the table grows about 1.2 MB a day against Supabase's 500 MB, `hawks-league-talk` 41% of
-    it); `next/link` navigation (faster taps, but the layout's INBOX count would not refresh on every tap); the
-    kicker / QB deep-tier play rate (64% for a healthy K15+, which alone triggers a K stream: a model change, through
-    the backtest); the nightly ideas search's CPU; the Trades page's 12,000-season replay.
-  - **Small ones not done:** the hourly Slack read's unconditional loads, the bounded history queries, the app badge
-    against the capped count, the `ws` override (a lockfile change), the backtest tools' ledger order and
-    `--write-fit` gates, the duplicated `franchiseKey`, the dead ingest sources, the off-hours read retry, a held push
-    rung twice when its mark fails, the NBA schedule / roster max ages.
+  - **The last batch (this session's PR; needs Deploy jobs after its merge)**, after Kyle's "finish the bugs please"
+    and his three choices (`docs/DECISIONS.md`, Dec 2): the nightly prune of rebuilt copies (`lib/prune.ts`); the
+    kicker stopgap in `streamingDecision` (no forecast changes); no client-side navigation ("Keep full reloads"); the
+    Slack read's lighter loads, the to-do's caps, `ws` 8.23, the study tools' file check, reads started at any hour,
+    Fantrax's signed-out code.
+  - **Still open, on purpose** (why is in the session log): the kicker / QB play-rate study itself (docs/MODEL.md);
+    the nightly ideas search's CPU and the Trades page's season replay (measure on production first); bounds on the
+    claim and trade history queries; max ages for the NBA schedule and rosters; the unused ingest sources.
   - **Not checked in a browser:** the site changes (the cloud chat cannot reach the site); `next build` and the tests
     pass. Worth a look on the phone: the loading line on a tab switch, Devices after "Turn off", the Exceptions tags.
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in

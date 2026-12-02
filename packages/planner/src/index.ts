@@ -1036,7 +1036,10 @@ function toSim(f: PlayerForecast): SimPlayer {
   return { id: f.id, meanIfPlays: f.meanIfPlays, sdIfPlays: f.sdIfPlays, pPlay: f.pPlay };
 }
 function toCandidate(f: PlayerForecast): Candidate {
-  return { id: f.id, name: f.name, expected: f.expected, locked: f.locked };
+  // `ifHealthy` (the K / DEF stream's comparison, `streamingDecision`): only for a player on this week's rank page with
+  // no injury tag, no bye and no owner override, whose play rate is the rank tier's and nothing else.
+  const untagged = !f.status && !f.onBye && !f.override && f.rank !== undefined && f.pPlay > 0;
+  return { id: f.id, name: f.name, expected: f.expected, locked: f.locked, ...(untagged ? { ifHealthy: f.meanIfPlays } : {}) };
 }
 function normalizeStatus(s: string): GameStatus {
   const u = s.toUpperCase();

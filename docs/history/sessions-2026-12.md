@@ -105,6 +105,22 @@ entries as they were written.
   all 14 migrations", version `20261202.2`). No open exception after it; the PC loop passing. The site could not be
   opened from the cloud chat (its host is not on the session's network list).
 
+- Kyle: **"finish the bugs please"**, and three choices: "Rebuilt copies only" (the prune), "Keep full reloads"
+  (no client-side navigation), "Stopgap now" (the kicker). **The last batch (one PR):**
+  - The nightly prune (`lib/prune.ts`, after the sweep): the six rebuilt kinds past their days, never the newest.
+  - The kicker stopgap: `streamingDecision` compares two untagged players on points if they play
+    (`Candidate.ifHealthy`, set in the planner's `toCandidate` for a ranked player with no tag, bye or override).
+  - The hourly Slack read loads the league map only for a rebuild or a push. The to-do's caps are guards (500), so
+    the headline count is the badge's. `franchiseKey` has one definition. The `ws` override is 8.23 (lockfile: `ws`
+    only). The NBA study tools check their box files before entering a ledger line (`requireBoxFiles`); FO-1's
+    `--write-fit` needs `--force` over an existing fit. The 15-minute dispatcher starts reads the site asked for at
+    any hour. Fantrax's signed-out page error is recognised with underscores (`isSignedOut`).
+  - **Deliberately not done:** bounding the claim and trade history queries (a claim's "lost" is read from an import
+    after its settle time, so a tighter window could mis-state it; they are small today); max ages for the NBA
+    schedule and rosters (a false alarm would hold the Hawks plan over the All-Star break); the nightly ideas search's
+    CPU and the Trades page's season replay (to measure on production first); removing the unused ingest sources
+    (dead code, no effect); the held push rung twice (already retried once; the window left is two failed writes).
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's

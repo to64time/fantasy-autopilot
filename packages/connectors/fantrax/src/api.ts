@@ -52,6 +52,13 @@ export class FantraxTransportError extends Error {
   }
 }
 
+/**
+ * A page error that means "signed out". Codes come with underscores ("WARNING_NOT_LOGGED_IN"), which the old test
+ * (`login|sign in|not logged`) did not match: an expired cookie then read as an ordinary API error, with no sign-in
+ * alert (audit, Dec 1 2026; the code's exact spelling is from public Fantrax clients, not from a capture of ours).
+ */
+export const isSignedOut = (text: string): boolean => /log(?:ged)?[ _-]?in|sign(?:ed)?[ _-]?in|not[ _-]?logged|unauthori[sz]ed|session[ _-]?expired/i.test(text);
+
 export class LoginRequiredError extends Error {
   /**
    * @param beforeSend true when the stop came before the request left (the browser transport's origin-page check), so
@@ -116,7 +123,7 @@ export class FantraxClient {
     const first = json.responses?.[0];
     const err = first?.pageError ?? json.pageError;
     if (err) {
-      if (/login|sign in|not logged/i.test(`${err.code} ${err.text}`)) throw new LoginRequiredError(err.text ?? err.code ?? "pageError");
+      if (isSignedOut(`${err.code} ${err.text}`)) throw new LoginRequiredError(err.text ?? err.code ?? "pageError");
       throw new FantraxApiError(method, err.code ?? "pageError", err.text ?? "");
     }
     if (!first || first.data === undefined) throw new FantraxApiError(method, "empty", "no response data");

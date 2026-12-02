@@ -1501,7 +1501,11 @@ of a half-season of starter-weeks, so by the time the running mean knows it the 
 unshrunk version is worse than no level at all in every fold. The two follow-ups this points at, for the backlog, not
 for this item: (1) the deep-tier bias is a play-probability or rank-curve problem below the startable range (the
 unconditional rank curve divided by 0.93, then × P(play), overstates deep players who sit; a tier-specific divisor or a
-deep-tier calibration is the test); (2) the lineup-total bias (−1.7 to −7.1 points per lineup per season) is the P(play)
+deep-tier calibration is the test; **until that study, a stopgap in the decision layer only** (Kyle, Dec 2 2026, "Stopgap
+now"; the audit of Dec 1 2026: a healthy kicker ranked 15th or worse carries the deep tier's 0.638, so K14 projects 8.4
+and K15 5.4, a 3-point "gain" on a 1.5 threshold): `streamingDecision` compares a K / DEF stream on points if they
+play when the starter and the free agent both have no injury tag, no bye and no override, `Candidate.ifHealthy`; every
+forecast, lineup total and playoff number is unchanged); (2) the lineup-total bias (−1.7 to −7.1 points per lineup per season) is the P(play)
 discount on starters who then play; a conditional lineup total (sum of mean-if-plays for those who play) is what the
 matchup simulation already draws, so the site should show that, not the unconditional sum. Kyle's question (apply to
 every week or this week only) is moot.

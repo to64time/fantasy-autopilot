@@ -428,3 +428,11 @@ describe("the client", () => {
     expect(rulesSlot(roster.players.find((p) => p.scorerId === NGOY)!)).toBeUndefined();
   });
 });
+
+describe("a signed-out page error", () => {
+  it("is recognised with spaces or underscores, and an ordinary error is not (audit, Dec 1 2026)", async () => {
+    const { isSignedOut } = await import("../src/api");
+    for (const t of ["WARNING_NOT_LOGGED_IN You must be logged in to view this page", "NOT_LOGGED_IN", "Please log in", "You are not logged in", "Sign in to continue", "SESSION_EXPIRED"]) expect(isSignedOut(t), t).toBe(true);
+    for (const t of ["INVALID_REQUEST The roster period is closed", "LEAGUE_NOT_FOUND", "undefined Too many requests"]) expect(isSignedOut(t), t).toBe(false);
+  });
+});

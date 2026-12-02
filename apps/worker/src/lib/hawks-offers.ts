@@ -9,6 +9,7 @@
  * push per offer post, with this season's salaries; `readSlack` sends it only for an offer that is new, under a day old
  * and not yet answered by Kyle. Reads only: nothing goes to Slack or FODS from here.
  */
+import { franchiseKey } from "./hawks-contracts";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
 import { type LeagueTalk, type OfferContractSource, type OfferPush, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPush, teamShortName } from "@fa/planner";
@@ -24,7 +25,6 @@ export const MAX_OFFER_PUSHES = 3;
 export const OFFER_PUSH_MAX_AGE_MS = 24 * 3_600_000;
 
 /** "LA Clippers" and "Los Angeles Clippers" are one franchise (as on the site and the cap tables). */
-const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
 /** The league map's teams as the offer reader wants them: each roster (Fantrax ids), code and Fantrax picks. */
 export function offerTeams(league: Pick<HawksLeagueSnapshot, "values" | "map">): OfferTeam[] {
