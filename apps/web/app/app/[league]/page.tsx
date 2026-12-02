@@ -292,7 +292,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
             {odds ? (
               <div className="stack-sm">
                 <div className="tiles">
-                  <div className="tile"><div className="lbl">PLAY-IN</div><div className="val">{chance(odds.pPlayIn + odds.pTop6)}</div><div className="txt">top 10; top 6 {chance(odds.pTop6)}</div></div>
+                  <div className="tile"><div className="lbl">TOP 10</div><div className="val">{chance(odds.pPlayIn + odds.pTop6)}</div><div className="txt">play-in {chance(odds.pPlayIn)}; top 6 {chance(odds.pTop6)}</div></div>
                   <div className="tile"><div className="lbl">LOTTERY</div><div className="val">{chance(odds.pLottery)}</div><div className="txt">bottom 3 {chance(odds.pBottomThree)}</div></div>
                   <div className="tile"><div className="lbl">#1 PICK</div><div className="val">{chance(odds.pFirstPick)}</div><div className="txt">about {odds.expectedWins.toFixed(0)} wins at the end</div></div>
                 </div>

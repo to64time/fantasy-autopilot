@@ -89,6 +89,12 @@ describe("each contract's 2027-28 call (CBA Pg. 8-11)", () => {
     expect(row(decided, "Nikola Topic")).toMatchObject({ action: "decline", cost: 0, decided: true });
     expect(row(decided, "Noa Essengue")).toMatchObject({ action: "exercise", decided: true });
     expect(row(decided, "Nikola Topic").why).toMatch(/your call/);
+    // "Most room" keeps an option Kyle already exercised on the books while FODS still shows the year as an option
+    // (audit, Dec 1 2026): exercising Topic's option adds his salary to it, declining leaves it out.
+    const mostRoom = (p: ReturnType<typeof offseasonPlan>) => p.scenarios.find((x) => x.id === "most-room")!.beforePicks;
+    const kept = offseasonPlan(input({ decided: { "Nikola Topic": "exercise" } }));
+    expect(row(kept, "Nikola Topic")).toMatchObject({ status: "team-option", action: "exercise", decided: true });
+    expect(mostRoom(kept) - mostRoom(decided)).toBe(row(kept, "Nikola Topic").listed);
   });
 
   it("keeps guaranteed salary; a sell-high stays a trade, not an offseason call", () => {

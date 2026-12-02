@@ -65,6 +65,27 @@ export async function latestSnapshotField<T>(leagueId: string, kind: string, key
   return { value, fetchedAt: row.fetchedAt };
 }
 
+/**
+ * Some top-level fields of the newest snapshot of a kind, picked in the database: a page that shows two fields of a
+ * 500 KB league map does not download the map (audit, Dec 1 2026). `keys` are plain field names; a field the snapshot
+ * lacks is left out.
+ */
+export async function latestSnapshotFields<T, K extends keyof T & string>(leagueId: string, kind: string, keys: readonly K[]): Promise<{ payload: Partial<Pick<T, K>>; fetchedAt: Date } | undefined> {
+  for (const k of keys) if (!/^[A-Za-z]+$/.test(k)) throw new Error(`not a field name: ${k}`);
+  const picked = sql.join(keys.map((k) => sql.raw(`'${k}', "snapshots"."payload" -> '${k}'`)), sql.raw(", "));
+  const [row] = await db()
+    .select({ value: sql<unknown>`jsonb_build_object(${picked})`, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  if (!row) return undefined;
+  const value = (typeof row.value === "string" ? JSON.parse(row.value) : (row.value ?? {})) as Record<string, unknown>;
+  // A field the snapshot lacks comes back null: left out, as on the whole payload (nothing inside a field is touched).
+  for (const k of keys) if (value[k] === null) delete value[k];
+  return { payload: value as Partial<Pick<T, K>>, fetchedAt: row.fetchedAt };
+}
+
 /** Snapshots of a kind for a league, newest first (by period, then fetch time). */
 export async function snapshotsOf<T>(leagueId: string, kind: string, limit: number): Promise<T[]> {
   const rows = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.periodKey), desc(snapshots.fetchedAt)).limit(limit);
@@ -74,48 +95,56 @@ export async function snapshotsOf<T>(leagueId: string, kind: string, limit: numb
 /** A guard only: the needs-you query is not capped in practice (audit BUG-039). */
 const NEEDS_YOU_LIMIT = 1000;
 const FYI_LIMIT = 50;
+/** Open exceptions listed, every league together (20 a league before the lists were read once per request). */
+const OPEN_EXCEPTIONS_LIMIT = 50;
 
-/** The to-do list for one league, or for every league when `leagueId` is left out. */
-export async function todo(leagueId?: string, now: Date = new Date()): Promise<{ needsYou: TodoItem[]; fyi: TodoItem[] }> {
-  const d = db();
-  const leagueRows = await allLeagues();
-  const since = new Date(now.getTime() - 48 * 3_600_000);
-  const inLeague = leagueId ? eq(actions.leagueId, leagueId) : undefined;
-  // What needs Kyle, in full (audit BUG-039: one query capped at 50 rows, Hawks drafts and expired approvals included,
-  // let the oldest needs-you items drop off and the headline count go wrong): every by-hand move, and every move waiting
-  // for Approve whose approval has not expired (an expired one can never be approved, so it is left out here, in SQL).
-  const needs = await d
-    .select()
-    .from(actions)
-    .where(and(inLeague, or(eq(actions.status, "alerted"), and(eq(actions.status, "awaiting_approval"), or(isNull(actions.approvalExpiresAt), gt(actions.approvalExpiresAt, now))))))
-    .orderBy(desc(actions.updatedAt))
-    .limit(NEEDS_YOU_LIMIT);
-  // For information: approved moves waiting for an executor, and failures of the last two days.
-  const info = await d
-    .select()
-    .from(actions)
-    .where(and(inLeague, or(eq(actions.status, "submitted"), and(eq(actions.status, "failed"), gte(actions.updatedAt, since)))))
-    .orderBy(desc(actions.updatedAt))
-    .limit(FYI_LIMIT);
-  const rows = [...needs, ...info];
-  const events = rows.length ? await d.select({ actionId: actionEvents.actionId, note: actionEvents.note, at: actionEvents.at }).from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))) : [];
-  // Approve only where the ladder in force lets an executor run the type (audit BUG-012).
-  const canRun = await ladderCheck(d, [...new Set(rows.map((r) => r.leagueId))]);
-  const open = await d
-    .select()
-    .from(exceptions)
-    .where(and(eq(exceptions.status, "open"), leagueId ? or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId)) : undefined))
-    .orderBy(desc(exceptions.createdAt))
-    .limit(20);
-  // The scans' findings (migration 0008); a database without the table yet just has none.
-  let scanHits: ScanHit[] = [];
-  try {
-    scanHits = await openScanHits(d, leagueId);
-  } catch {
-    scanHits = [];
-  }
-  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
+/**
+ * The to-do list for one league, or for every league when `leagueId` is left out. Read once per request for every
+ * league and filtered here (audit, Dec 1 2026: the app's layout and its page each ran the whole pipeline, and the
+ * inbox twice plus the count): a league's list is its own items and the all-league exceptions.
+ */
+export async function todo(leagueId?: string): Promise<{ needsYou: TodoItem[]; fyi: TodoItem[] }> {
+  const all = await todoEverywhere();
+  if (!leagueId) return all;
+  const mine = (i: TodoItem) => i.leagueId === leagueId || i.leagueId === null;
+  return { needsYou: all.needsYou.filter(mine), fyi: all.fyi.filter(mine) };
 }
+
+const todoEverywhere = cache(async (): Promise<{ needsYou: TodoItem[]; fyi: TodoItem[] }> => {
+  const now = new Date();
+  const d = db();
+  const since = new Date(now.getTime() - 48 * 3_600_000);
+  // The four reads are independent: together, not one after another.
+  const [leagueRows, needs, info, open, scanHits] = await Promise.all([
+    allLeagues(),
+    // What needs Kyle, in full (audit BUG-039: one query capped at 50 rows, Hawks drafts and expired approvals included,
+    // let the oldest needs-you items drop off and the headline count go wrong): every by-hand move, and every move
+    // waiting for Approve whose approval has not expired (an expired one can never be approved, so it is left out here).
+    d
+      .select()
+      .from(actions)
+      .where(or(eq(actions.status, "alerted"), and(eq(actions.status, "awaiting_approval"), or(isNull(actions.approvalExpiresAt), gt(actions.approvalExpiresAt, now)))))
+      .orderBy(desc(actions.updatedAt))
+      .limit(NEEDS_YOU_LIMIT),
+    // For information: approved moves waiting for an executor, and failures of the last two days.
+    d
+      .select()
+      .from(actions)
+      .where(or(eq(actions.status, "submitted"), and(eq(actions.status, "failed"), gte(actions.updatedAt, since))))
+      .orderBy(desc(actions.updatedAt))
+      .limit(FYI_LIMIT),
+    d.select().from(exceptions).where(eq(exceptions.status, "open")).orderBy(desc(exceptions.createdAt)).limit(OPEN_EXCEPTIONS_LIMIT),
+    // The scans' findings (migration 0008); a database without the table yet just has none.
+    openScanHits(d).catch((): ScanHit[] => []),
+  ]);
+  const rows = [...needs, ...info];
+  const [events, canRun] = await Promise.all([
+    rows.length ? d.select({ actionId: actionEvents.actionId, note: actionEvents.note, at: actionEvents.at }).from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))) : Promise.resolve([]),
+    // Approve only where the ladder in force lets an executor run the type (audit BUG-012).
+    ladderCheck(d, [...new Set(rows.map((r) => r.leagueId))]),
+  ]);
+  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
+});
 
 /** The freshness strip for one league (plus the cloud browser), or for every league. */
 export async function freshness(leagueId?: string, now: Date = new Date()): Promise<Chip[]> {

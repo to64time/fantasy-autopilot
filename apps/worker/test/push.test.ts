@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exceptions, inboxNotices, leagues, recordIntent, transition, updateNotifyGroups } from "@fa/db";
+import { notifications as notificationsTable, exceptions, inboxNotices, leagues, recordIntent, transition, updateNotifyGroups } from "@fa/db";
 import { type PushMessage, fromStored, storedMessage } from "@fa/notify";
 import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
@@ -142,8 +142,12 @@ describe("push through the inbox (docs/NOTIFICATIONS-APP.md)", () => {
     expect(calls).toHaveLength(2);
     const rows = await inboxNotices(db);
     expect(rows).toHaveLength(4);
-    expect(JSON.stringify(rows.map((r) => r.message))).not.toContain("secret-topic");
-    expect(rows.find((r) => r.kind === "saved")).toMatchObject({ path: "/l/hypeseason/activity", channels: ["ntfy"], message: { ntfy: { title: "Saved on Yahoo", body: "b", priority: 4 } } });
+    // The stored message is read from the table: the inbox list leaves that column out (audit, Dec 1 2026).
+    const stored = await db.select().from(notificationsTable);
+    expect(JSON.stringify(stored.map((r) => r.message))).not.toContain("secret-topic");
+    expect(rows.find((r) => r.kind === "saved")).toMatchObject({ path: "/l/hypeseason/activity", channels: ["ntfy"] });
+    expect(rows.every((r) => !("message" in r))).toBe(true);
+    expect(stored.find((r) => r.kind === "saved")).toMatchObject({ message: { ntfy: { title: "Saved on Yahoo", body: "b", priority: 4 } } });
     await close();
   });
 

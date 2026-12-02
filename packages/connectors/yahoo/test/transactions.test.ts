@@ -359,6 +359,13 @@ describe("addDrop", () => {
     const dropped = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6.filter((r) => r.yahooId !== benchRow.yahooId), index) });
     expect(await addDrop(dropped, { ...base(), kind: "drop", drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: false, dropped: benchWr.id, added: undefined });
     expect(dropped.posts).toEqual([]);
+    // With the size of the roster at the latest import: the whole roster minus him still confirms; a page cut short
+    // (half the rows, him among the missing) is never "already dropped" (audit, Dec 1 2026).
+    expect(await addDrop(new RecordedBrowser({ [teamUrl]: renderTeamPage(team6.filter((r) => r.yahooId !== benchRow.yahooId), index) }), { ...base(), kind: "drop", drop: benchWr.id, expectedRosterSize: team6.length })).toMatchObject({ outcome: "confirmed", posted: false });
+    const cut = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6.filter((r) => r.yahooId !== benchRow.yahooId).slice(0, Math.floor(team6.length / 2)), index) });
+    const short = await addDrop(cut, { ...base(), kind: "drop", drop: benchWr.id, expectedRosterSize: team6.length });
+    expect(short.outcome).not.toBe("confirmed");
+    expect(cut.posts).toEqual([]);
     const added = new RecordedBrowser({ [teamUrl]: renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index) });
     expect(await addDrop(added, { ...base(), kind: "add", add: fa.id })).toMatchObject({ outcome: "confirmed", posted: false, added: fa.id });
     // Half of it is not the move: the player came some other way while the drop is still there, so it is refused as before.

@@ -161,6 +161,10 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   ledgerMoved?: ReadonlySet<string>;
 }): Promise<ImportResult> {
   const reads = await readLeagueRosters(browser, input);
+  // No team read, or my own team missing: saved as the newest import, it read as an empty league to every job after
+  // it (audit, Dec 1 2026; `tools/import-roster.ts` already refuses this, BUG-184).
+  if (!reads.length) throw new Error("roster import: no team was read (check --teams); nothing saved");
+  if (!reads.some((r) => r.team === input.ref.team)) throw new Error(`roster import: my team (${input.ref.team}) is not among the teams read (${reads.map((r) => r.team).join(", ")}); nothing saved`);
   const previous = await latestImport(db, input.leagueId);
   const rosters: Record<string, ImportedPlayer[]> = {};
   const standings: Record<string, TeamOverview> = {};
@@ -218,6 +222,12 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
 }
 
 /** The latest roster import: when it was read, for which week, and the rosters (the executor's re-import check reads the first two). */
+/** When the newest roster import was read and for which period: the stale check of every pass, without its rosters. */
+export async function latestImportStamp(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date } | undefined> {
+  const [row] = await db.select({ periodKey: snapshots.periodKey, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return row ? { periodKey: row.periodKey, fetchedAt: new Date(row.fetchedAt) } : undefined;
+}
+
 export async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date; rosters: Record<string, ImportedPlayer[]> } | undefined> {
   const rows = await db
     .select()

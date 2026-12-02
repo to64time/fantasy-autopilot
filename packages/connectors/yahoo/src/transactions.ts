@@ -61,6 +61,11 @@ export interface TransactionInput {
    */
   claimedByOtherMoves?: readonly string[];
   /**
+   * How many players the latest roster import showed on my team. A drop alone is taken as already made only on a page
+   * showing at least one fewer (the whole roster minus him), never on a page cut short (audit, Dec 1 2026).
+   */
+  expectedRosterSize?: number;
+  /**
    * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
    * (the executor renews its lease and re-checks the move is still approved).
    */
@@ -150,7 +155,11 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   // after a save asks for: the added player on the roster and the dropped one gone, or a pending claim naming the player.
   // Confirmed from this read, nothing posted, instead of a false "not made" (audit BUG-043).
   const onRoster = (id: string) => before.players.some((p) => p.id === id);
-  if ((!wantsAdd || onRoster(input.add!)) && (!wantsDrop || !onRoster(input.drop!))) {
+  // A drop alone is "done" only on a page that shows the whole roster: a page missing a table or cut short has no row
+  // for the player either, and used to confirm a drop that never happened (audit, Dec 1 2026; the re-read after a
+  // post already asks for this, BUG-163). With an add, the added player's own row is the proof.
+  const wholePage = wantsAdd || input.expectedRosterSize === undefined || before.players.length >= input.expectedRosterSize - 1;
+  if (wholePage && (!wantsAdd || onRoster(input.add!)) && (!wantsDrop || !onRoster(input.drop!))) {
     return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
   }
   if (wantsAdd && (input.kind === "waiver_claim" || input.claimIfOnWaivers)) {

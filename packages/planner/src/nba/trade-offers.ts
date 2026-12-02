@@ -822,7 +822,7 @@ export function offerContracts(offer: Pick<TradeOffer, "versions" | "teamName">,
     }
   }
   const LABEL: Record<OfferContractSource["source"], string> = { "my-team": "My Team", "cap-table": "the cap table (every season)", rosters: "the Rosters page (this season only)" };
-  const used = (side: OfferSide) => [...new Set(out.filter((c) => c.side === side && c.source).map((c) => `${LABEL[c.source!]}, read ${c.at!.slice(0, 10)}`))];
+  const used = (side: OfferSide) => [...new Set(out.filter((c) => c.side === side && c.source).map((c) => `${LABEL[c.source!]}, read ${pacificDay(c.at!)}`))];
   const missing = out.filter((c) => !c.source).map((c) => c.name);
   const note = [
     `The Hawks' contracts: ${used("give").join("; ") || "not read"}`,
@@ -876,6 +876,8 @@ export function offerWhere(o: Pick<TradeOffer, "channel">): string {
 
 /** The post's time in Pacific ("Tue, Nov 24, 9:16 AM PST"). */
 export const offerTime = (iso: string) => PT.format(new Date(iso));
+/** The Pacific calendar day of an instant, as YYYY-MM-DD (never the UTC day: a 5 PM PT read is not "tomorrow"). */
+const pacificDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(iso));
 
 /**
  * One push per offer post: the trade in the title ("Memphis offers Fox for Kuzma + Poole (3 versions)"), every version

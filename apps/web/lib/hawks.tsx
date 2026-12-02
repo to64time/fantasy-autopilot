@@ -7,6 +7,11 @@ import { siteClock, siteStamp } from "@/lib/site-time";
 import type { DynastyPayload } from "@/lib/hawks-trade";
 import { hawksPlanView } from "@/lib/today";
 
+/** "Injuries as of …": ESPN's live read in Pacific time when the run used it, else the daily file's day (audit, Dec 1 2026). */
+export function injuriesAsOf(a: { injuries?: string; liveInjuries?: string }): string {
+  return a.liveInjuries ? `Injuries: ESPN live ${siteStamp(new Date(a.liveInjuries))}` : `Injuries as of ${a.injuries ?? "?"}`;
+}
+
 export interface HawksPlanPayload {
   date: string;
   /** Kyle's Fantrax team id (plans since Oct 27 2026). */
@@ -36,7 +41,8 @@ export interface HawksPlanPayload {
   matchupNote?: string;
   /** The lock heuristic against the schedule at plan time (plans since Oct 22 2026). */
   lockCheck?: { at: string; started: Array<{ name: string; fantraxLocked: boolean }>; lockedBeforeTipoff: Array<{ name: string }>; verdict: string };
-  sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
+  /** `liveInjuries`: when ESPN's live list was read (ISO), when the run used it; `injuries` is the daily file's day. */
+  sourcesAsOf: { injuries?: string; liveInjuries?: string; depth?: string; fetchedAt: string };
 }
 
 /** One line for the lock check, or nothing while no run has seen a started game. */
@@ -125,7 +131,7 @@ export function HawksToday({ hawks }: { hawks: HawksView | undefined }) {
       {p.emptyValueSlots.length > 0 && <p>Slots with nobody worth starting: {p.emptyValueSlots.join(", ")}</p>}
       {p.unmatched.length > 0 && <p className="muted">No ESPN data: {p.unmatched.join(", ")}</p>}
       {lockCheckLine(p.lockCheck) && <p className="muted">{lockCheckLine(p.lockCheck)}</p>}
-      <p className="notes">Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {siteStamp(hawks.fetchedAt)}</p>
+      <p className="notes">{injuriesAsOf(p.sourcesAsOf)} · planned {siteStamp(hawks.fetchedAt)}</p>
     </section>
   );
 }

@@ -151,7 +151,11 @@ export function signInForm(html: string): SignInForm | undefined {
 
 /** A page asking for a one-time code after the password (2-step sign-in): never answered. */
 export function asksForCode(html: string): boolean {
-  return /autocomplete\s*=\s*["']?one-time-code|name\s*=\s*["']?(otp|totp|mfa_code|two_factor|2fa)\b|two-factor|2-step|verification code|authenticator app/i.test(html);
+  if (/autocomplete\s*=\s*["']?one-time-code|name\s*=\s*["']?(otp|totp|mfa_code|two_factor|2fa)\b/i.test(html)) return true;
+  // The words alone are no question: a link in the header ("Enable two-factor authentication") on the page a good
+  // sign-in lands on used to stop every read (audit, Dec 1 2026). They count beside a field made for a code.
+  const codeField = /<input\b[^>]*(?:\b(?:name|id|placeholder|aria-label)\s*=\s*["'][^"']*(?:code|otp|token)[^"']*["']|inputmode\s*=\s*["']?numeric|maxlength\s*=\s*["']?[4-8]["'\s>])/i;
+  return /two-factor|2-step|verification code|authenticator app/i.test(html) && codeField.test(html);
 }
 /** The Playwright `Browser` methods used (connectOverCDP's result). */
 export interface FodsRemoteBrowser {

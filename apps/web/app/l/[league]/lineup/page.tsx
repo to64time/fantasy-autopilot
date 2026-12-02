@@ -5,7 +5,7 @@ import { RoleChanges, latestBreakouts } from "@/lib/breakouts";
 import { db } from "@/lib/db";
 import { latestSnapshot, leagueOr404, snapshotsOf } from "@/lib/data";
 import { periodLabel, signed, when } from "@/lib/format";
-import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
+import { type HawksPlanPayload, injuriesAsOf, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
 import { siteClock, siteStamp } from "@/lib/site-time";
 import { type HawksPlanRow, dayFlag, hawksPlanView, lineupState, storedRuleset } from "@/lib/today";
@@ -257,7 +257,7 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
         {plan.unmatched.length > 0 && <p className="notes" style={{ margin: "8px 8px 0" }}>No ESPN data (treated as no game): {plan.unmatched.join(", ")}</p>}
         {lockCheckLine(plan.lockCheck) && <p className="notes" style={{ margin: "8px 8px 0" }}>{lockCheckLine(plan.lockCheck)}</p>}
         <p className="notes" style={{ margin: "8px 8px 0" }}>
-          Injuries as of {plan.sourcesAsOf.injuries ?? "?"}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {when(latest.fetchedAt)} · &quot;Days&quot; = games played / graded days with a projection; &quot;Last games&quot; = actual points, oldest first; &quot;ROS&quot; = projection × remaining regular-season games (OUT misses 5, GTD half a game, OFS 0: assumptions).
+          {injuriesAsOf(plan.sourcesAsOf)}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {when(latest.fetchedAt)} · &quot;Days&quot; = games played / graded days with a projection; &quot;Last games&quot; = actual points, oldest first; &quot;ROS&quot; = projection × remaining regular-season games (OUT misses 5, GTD half a game, OFS 0: assumptions).
         </p>
       </section>
       <section className="stack-sm" aria-labelledby="ledger">

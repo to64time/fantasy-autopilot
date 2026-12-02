@@ -9,12 +9,13 @@ import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPo
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
-import { and, desc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
-import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { latestImport, fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage } from "./team-page";
 import { describeOwnEdits } from "./lineup-merge";
+import { normalizeSlot } from "./roster-form";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
 import { teamPageUrl, type YahooLeagueRef } from "./urls";
@@ -43,9 +44,11 @@ export async function approvedByKyle(db: Db, actionId: string): Promise<boolean>
  * Kyle's approval). Read from the newest `plan` snapshot for the league; empty when there is none.
  */
 export async function valuablePlayerIds(db: Db, leagueId: string): Promise<Map<string, string>> {
-  const rows = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.kind, "plan"), eq(snapshots.leagueId, leagueId))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  const plan = rows[0]?.payload as { valuable?: Array<{ id: string; name: string; reason: string }> } | undefined;
-  return new Map((plan?.valuable ?? []).map((v) => [v.id, `${v.name}: ${v.reason}`]));
+  // The one field, picked in the database: every pass ran this, and the whole plan is about 100 KB (audit, Dec 1 2026).
+  const rows = await db.select({ valuable: sql<unknown>`${snapshots.payload} -> 'valuable'` }).from(snapshots).where(and(eq(snapshots.kind, "plan"), eq(snapshots.leagueId, leagueId))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const raw = rows[0]?.valuable;
+  const valuable = (typeof raw === "string" ? JSON.parse(raw) : raw) as Array<{ id: string; name: string; reason: string }> | null | undefined;
+  return new Map((Array.isArray(valuable) ? valuable : []).map((v) => [v.id, `${v.name}: ${v.reason}`]));
 }
 
 /** Sending a trade (a proposal, or accepting an offer) always needs Kyle's own approval, whatever the ladder says. */
@@ -388,7 +391,12 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
     const note = (result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)") + kept;
     // The lineup Yahoo showed when it confirmed this save (`after`): the next lineup of the week built on an older read is
     // merged against it (planBase; audit BUG-181).
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}`, data: { after: result.after } });
+    // `changed`: the players this row itself set out to move (its payload against its own base), so the next row
+    // takes only those from `after` and still sees Kyle's own edits as his (audit, Dec 1 2026). Absent for his own
+    // whole-lineup save, which is the base as a whole.
+    const baseSlot = base ? new Map(base.map((x) => [x.playerId, normalizeSlot(x.slot)])) : undefined;
+    const changed = baseSlot ? payload.lineup.filter((x) => baseSlot.get(x.playerId) !== normalizeSlot(x.slot)).map((x) => x.playerId) : undefined;
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}`, data: { after: result.after, ...(changed ? { changed } : {}) } });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
   }
@@ -435,7 +443,17 @@ export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<P
       .orderBy(desc(actionEvents.at));
     const reread = (x: { data: unknown }) => (x.data as { after?: unknown } | null)?.after;
     const newer = saves.find((x) => x.id !== a.id && isLineup(reread(x)));
-    return newer ? (reread(newer) as SlotAssignment[]) : prev;
+    if (!newer) return prev;
+    const after = reread(newer) as SlotAssignment[];
+    // The earlier save's own changes only, laid over this plan's read: everything else in `after` that differs from the
+    // read is Kyle's own edit on Yahoo, and taking `after` whole made this row put his players back without a word
+    // (audit, Dec 1 2026). A save with no `changed` list (his own lineup from the site, or one from before this) is the
+    // base as a whole, as before.
+    const changed = (newer.data as { changed?: unknown } | null)?.changed;
+    if (!Array.isArray(changed) || !changed.every((c) => typeof c === "string")) return after;
+    const moved = new Set(changed as string[]);
+    const afterSlot = new Map(after.map((x) => [x.playerId, x.slot]));
+    return prev.map((x) => (moved.has(x.playerId) && afterSlot.has(x.playerId) ? { slot: afterSlot.get(x.playerId)!, playerId: x.playerId } : x));
   }
   return undefined;
 }
@@ -458,6 +476,8 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
     claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), claimedByOtherMoves, beforePost,
+    // A drop alone: the size of my roster at the latest import, so a page cut short never reads as "already dropped".
+    ...(kind === "drop" ? { expectedRosterSize: (await latestImport(db, input.leagueId))?.rosters[String(input.ref.team)]?.length } : {}),
   });
   if (result.outcome === "confirmed") {
     // Not posted: the first read already showed the move (an earlier save of it cut off before its ledger write, or made

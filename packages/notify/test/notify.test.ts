@@ -196,3 +196,17 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     expect(ntfyOn({ NTFY_ON: "0" })).toBe(false);
   });
 });
+
+describe("a long Slack body", () => {
+  it("is cut at a line break with a note saying so, never silently (audit, Dec 1 2026)", async () => {
+    const { SLACK_BODY_MAX, clipBody, slackBlocks } = await import("../src/slack");
+    expect(clipBody("short")).toBe("short");
+    const long = Array.from({ length: 80 }, (_, i) => `line ${i}: ${"x".repeat(40)}`).join("\n");
+    const cut = clipBody(long);
+    expect(cut.length).toBeLessThanOrEqual(SLACK_BODY_MAX);
+    expect(cut.endsWith("… (cut here: the rest is on the site)")).toBe(true);
+    expect(long.startsWith(cut.slice(0, cut.lastIndexOf("\n…")))).toBe(true);
+    expect(cut.slice(0, cut.lastIndexOf("\n…")).split("\n").every((l) => /^line \d+: x{40}$/.test(l))).toBe(true);
+    expect(JSON.stringify(slackBlocks("t", long))).toContain("cut here");
+  });
+});

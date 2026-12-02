@@ -35,6 +35,10 @@ export const growthLabel = (g: number) => (g ? `+${Math.round(g * 100)}%` : "fla
  * One trade idea's line about next summer: the 2027-28 salary it adds (committed: options in, holds and QOs out) and the
  * plan's cap room before the picks after it, flat and grown. Undefined without the idea's salaries or a plan.
  */
+/** What the next-summer line needs of the plan (the pages read only these two fields of the snapshot). */
+export type NextSummerPlan = Pick<OffseasonPlan, "scenarios" | "season">;
+export const nextSummerPlan = (p: Partial<NextSummerPlan> | undefined): NextSummerPlan | undefined => (p?.scenarios && p.season !== undefined ? { scenarios: p.scenarios, season: p.season } : undefined);
+
 export function nextSummerLine(plan: Pick<OffseasonPlan, "scenarios" | "season"> | undefined, salaryBySeason: readonly number[] | undefined): string | undefined {
   const added = salaryBySeason?.[1];
   if (!plan || added === undefined) return undefined;

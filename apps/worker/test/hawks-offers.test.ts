@@ -151,7 +151,7 @@ describe("trade offers on Slack", () => {
       { season: "2030-31", salary: 59_300_000, kind: "player-option" },
       { season: "2031-32", salary: null, kind: "ufa-year" },
     ]);
-    expect(o.contractsNote).toBe("The Hawks' contracts: My Team, read 2026-11-24; the Rosters page (this season only), read 2026-11-24. Memphis Grizzlies': the cap table (every season), read 2026-11-22.");
+    expect(o.contractsNote).toBe("The Hawks' contracts: My Team, read 2026-11-23; the Rosters page (this season only), read 2026-11-23. Memphis Grizzlies': the cap table (every season), read 2026-11-21.");
     expect((await latestOf<{ ids: string[] }>(db, TALK_PUSHED_KIND)).ids).toEqual([offer.id]);
 
     // The next hour: nothing new, nothing pushed again; the offer stays on the talk.

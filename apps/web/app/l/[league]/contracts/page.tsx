@@ -1,6 +1,6 @@
 import type { LeagueContractRow, LeagueContractsSnapshot } from "@fa/planner/nba-league-contracts";
 import { GRADE_LINES } from "@fa/planner/nba-league-contracts";
-import { latestSnapshot, leagueOr404 } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { CONTRACT_SORTS, ENDS, ENDS_LABEL, SORT_LABEL, UNITS, contractQuery, filterContracts, parseContractFilters, rowTeam } from "@/lib/league-contracts";
@@ -40,7 +40,8 @@ export default async function Contracts({ params, searchParams }: { params: Prom
   const snap = await latestSnapshot<LeagueContractsSnapshot>(l.id, "hawks-league-contracts");
   if (!snap) return <p className="empty">No league contracts yet. They are built with the contracts board once FODS&apos;s cap tables (read monthly) and the nightly league map are both in.</p>;
   const s = snap.payload;
-  const map = (await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"))?.payload;
+  // Only the map's teams and standings (the timeline and record columns), not every team's values.
+  const map = (await latestSnapshotFields<HawksLeagueSnapshot, "map" | "standings">(l.id, "hawks-league", ["map", "standings"]))?.payload;
   const timeline = new Map((map?.map ?? []).map((t) => [franchise(t.name), t.timeline]));
   const record = new Map((map?.standings ?? []).map((t) => [franchise(t.name), `${t.wins}-${t.losses}`]));
   const f = parseContractFilters(await searchParams);

@@ -51,7 +51,13 @@ try {
         platformTeamId: l.platformTeamId ?? String(l.myTeam),
         settings: { strategy: "compete", automation: { set_lineup: "observe" } },
       })
-      .onConflictDoNothing();
+      // An existing row keeps its name and settings (edited on the site) and takes the file's platform fields: the
+      // jobs read them (the team a lineup is saved for), and a changed id in the file used to be dropped while this
+      // printed "ready" (audit, Dec 1 2026).
+      .onConflictDoUpdate({
+        target: leagues.id,
+        set: { sport: l.sport ?? "nfl", platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"), platformLeagueId: l.platformLeagueId ?? (l.id === "hypeseason" ? "751011" : null), platformTeamId: l.platformTeamId ?? String(l.myTeam) },
+      });
     console.log(`league ${l.id} ready`);
     const reg = await seedRegistry(db, l, { overwrite: registryFromFile });
     console.log(`  registry: ${reg.changed.length ? `wrote ${reg.changed.join(", ")}` : "unchanged"}${reg.kept.length ? `; kept the site's ${reg.kept.join(", ")} (--registry-from-file puts the file's back)` : ""}`);

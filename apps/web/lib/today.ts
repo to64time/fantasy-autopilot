@@ -265,12 +265,20 @@ export const PLAN_STALE_MS = 2 * 86_400_000;
  * the save line carries its date and says "that day", and its tone is never green. The plan's date is the NBA
  * (Eastern) day, so a plan dated ahead of the Pacific day (a run after 9 PM PT) is still tonight's.
  */
+/** The Hawks' first plan run of the day, Pacific (booked by `daily-planner`). */
+const FIRST_PLAN_HOUR = 9;
+const siteHour = (d: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d));
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 export function hawksPlanView(
   plan: { date: string; games: number; moves: readonly unknown[] },
   action: { status: string; updatedAt: Date | null } | undefined,
   now: Date,
 ): { stale: boolean; heading: string; line: string; tone: "good" | "bad" | "muted" | "warn" } {
   const stale = plan.date < siteDay(now);
+  // Before the day's first booked run (9:00 AM PT) yesterday's plan being the newest is how it should be: said plainly,
+  // without the warning a missing plan gets later in the day (audit, Dec 1 2026).
+  const early = stale && siteHour(now) < FIRST_PLAN_HOUR && plan.date === dayBefore(siteDay(now));
   const saved = action
     ? `Lineup ${lineupState(action.status, "Fantrax")}${action.updatedAt ? (stale ? ` ${siteStamp(action.updatedAt)}` : ` at ${siteClock(action.updatedAt)}`) : ""}`
     : plan.moves.length
@@ -278,9 +286,9 @@ export function hawksPlanView(
       : "No lineup change needed";
   return {
     stale,
-    heading: stale ? `Last plan · ${shortDate(plan.date)}: no plan today` : "Tonight",
+    heading: early ? `Yesterday's plan · ${shortDate(plan.date)}: today's runs at 9 AM` : stale ? `Last plan · ${shortDate(plan.date)}: no plan today` : "Tonight",
     line: `${saved} · ${plan.games} NBA games ${stale ? "that day" : "today"}`,
-    tone: stale ? "warn" : action?.status === "confirmed" ? "good" : action?.status === "failed" ? "bad" : "muted",
+    tone: early ? "muted" : stale ? "warn" : action?.status === "confirmed" ? "good" : action?.status === "failed" ? "bad" : "muted",
   };
 }
 

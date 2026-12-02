@@ -185,6 +185,38 @@ describe("the executor reads the plan's base", () => {
     expect(await planBase(db, { ...b, provenance: { snapshotIds: [] } })).toBeUndefined();
     await close();
   });
+  it("takes only the earlier save's own changes from its re-read, so Kyle's edits before it stay his (audit, Dec 1 2026)", async () => {
+    const { db, close } = await setup();
+    const readAt = new Date("2026-10-11T15:00:00Z");
+    const mk = async (id: string, lineup: Array<{ slot: string; playerId: string }>) => {
+      await db.insert(snapshots).values({ id: `snap-${id}`, leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w05", fetchedAt: new Date("2026-10-11T15:30:00Z"), sha256: "x", payload: { previousLineup: read.lineup, rosterReadAt: readAt.toISOString() } });
+      return (await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "set_lineup", payload: { lineup }, actor: "planner", provenance: { snapshotIds: [`snap-${id}`] } })).action;
+    };
+    // Two of Kyle's own swaps on Yahoo after the read: a flex starter and a bench player trade places.
+    const slotOf = (id: string) => read.lineup.find((x) => x.playerId === id)!.slot;
+    const starter = read.lineup.find((x) => x.slot !== "BN" && x.slot !== "IR" && ![juwan.id, worthy.id].includes(x.playerId) && read.lineup.some((b) => b.slot === "BN" && b.playerId !== juwan.id && b.playerId !== worthy.id))!;
+    const bench = read.lineup.find((x) => x.slot === "BN" && x.playerId !== juwan.id && x.playerId !== worthy.id)!;
+    const kyles = { [starter.playerId]: "BN", [bench.playerId]: starter.slot };
+    // Plan A swaps Juwan and Worthy; it is saved on top of Kyle's edits, and Yahoo then shows both.
+    const aChange = { [juwan.id]: slotOf(worthy.id), [worthy.id]: slotOf(juwan.id) };
+    const a = await mk("a2", moved(read.lineup, aChange));
+    const afterA = moved(read.lineup, { ...kyles, ...aChange });
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
+    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved", data: { after: afterA, changed: [juwan.id, worthy.id] }, platformRef: "re-read" });
+    // Plan B, built on the same read, leaves Kyle's two players where the read had them.
+    const b = await mk("b2", read.lineup.map((x) => ({ slot: x.slot, playerId: x.playerId })));
+    const base = (await planBase(db, b))!;
+    expect(base).toEqual(moved(read.lineup, aChange));
+    const m = mergeApprovedLineup({ base, wanted: (b.payload as { lineup: typeof read.lineup }).lineup, live: afterA, locked: new Set() });
+    expect(m.ok).toBe(true);
+    if (!m.ok) return;
+    // B's own change (undoing A, the newest approval) is applied; Kyle's two players are not touched and are named as kept.
+    expect(m.apply.map((c) => c.playerId).sort()).toEqual([juwan.id, worthy.id].sort());
+    expect(m.ownEdits.map((c) => c.playerId).sort()).toEqual([starter.playerId, bench.playerId].sort());
+    expect(m.lineup.find((x) => x.playerId === bench.playerId)!.slot).toBe(starter.slot);
+    await close();
+  });
+
   it("merges the next lineup against Yahoo's re-read after the earlier save, not that save's payload (audit BUG-181)", async () => {
     const { db, close } = await setup();
     // A receiver picked up for a bench player after the first plan's read: on Yahoo's bench, absent from that plan's lineup.

@@ -12,10 +12,21 @@ export interface SlackButton {
   style?: "primary" | "danger";
 }
 
+/** Slack's section text holds 3,000 characters. */
+export const SLACK_BODY_MAX = 2900;
+const CUT_NOTE = "\n… (cut here: the rest is on the site)";
+/** The body as the block shows it: whole, or cut at a line break with a note saying so (never silently; audit, Dec 1 2026). */
+export function clipBody(body: string): string {
+  if (body.length <= SLACK_BODY_MAX) return body;
+  const room = SLACK_BODY_MAX - CUT_NOTE.length;
+  const at = body.lastIndexOf("\n", room);
+  return body.slice(0, at > room / 2 ? at : room) + CUT_NOTE;
+}
+
 export function slackBlocks(title: string, body: string, buttons: SlackButton[] = []): unknown[] {
   const blocks: unknown[] = [
     { type: "header", text: { type: "plain_text", text: title.slice(0, 150) } },
-    { type: "section", text: { type: "mrkdwn", text: "```" + body.slice(0, 2900) + "```" } },
+    { type: "section", text: { type: "mrkdwn", text: "```" + clipBody(body) + "```" } },
   ];
   if (buttons.length) {
     blocks.push({

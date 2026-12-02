@@ -81,6 +81,12 @@ describe("the app's team pages (Step 4, Nov 21 2026)", () => {
     expect(nextDay.line).not.toMatch(/today/);
     expect(nextDay.tone).toBe("warn");
     expect(hawksPlanView(plan, { status: "failed", updatedAt: null }, new Date("2026-11-25T18:00:00Z")).tone).toBe("warn");
+    // Before the day's first run (9 AM PT) yesterday's plan is expected: said plainly, no warning (audit, Dec 1 2026).
+    const early = hawksPlanView(plan, saved, new Date("2026-11-24T14:30:00Z")); // 6:30 AM PST Nov 24
+    expect(early).toMatchObject({ stale: true, tone: "muted" });
+    expect(early.heading).toMatch(/^Yesterday's plan · .*: today's runs at 9 AM$/);
+    // A plan two days old is a warning at any hour.
+    expect(hawksPlanView(plan, saved, new Date("2026-11-25T14:30:00Z")).tone).toBe("warn");
     expect(hawksPlanView(plan, { status: "failed", updatedAt: null }, new Date("2026-11-23T18:00:00Z")).tone).toBe("bad");
     expect(hawksPlanView({ ...plan, moves: [{}] }, undefined, new Date("2026-11-23T18:00:00Z")).line).toBe("Lineup changes planned · 9 NBA games today");
     expect(hawksPlanView(plan, undefined, new Date("2026-11-23T18:00:00Z"))).toMatchObject({ line: "No lineup change needed · 9 NBA games today", tone: "muted" });

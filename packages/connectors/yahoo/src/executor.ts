@@ -14,7 +14,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { OutOfTimeError, executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
-import { importRosters, latestImport } from "./roster";
+import { importRosters, latestImportStamp } from "./roster";
 import type { YahooLeagueRef } from "./urls";
 
 export interface PassContext {
@@ -88,7 +88,7 @@ export async function planWeek(db: Db, leagueId: string, season: number): Promis
  */
 export async function reimportIfStale(ctx: PassContext, week: number | undefined, hours: number): Promise<boolean> {
   if (!(hours > 0) || !week) return false;
-  const latest = await latestImport(ctx.db, ctx.leagueId);
+  const latest = await latestImportStamp(ctx.db, ctx.leagueId);
   const key = `${ctx.season}-w${String(week).padStart(2, "0")}`;
   const ageHours = latest ? (Date.now() - latest.fetchedAt.getTime()) / 3_600_000 : Infinity;
   if (latest && latest.periodKey === key && ageHours < hours) return false;

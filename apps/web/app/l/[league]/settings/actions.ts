@@ -1,4 +1,6 @@
-"use server";
+// Not a "use server" module (audit, Dec 1 2026): every form posts to /api/act/<name>, which checks the session and the
+// origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
+// an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, editPreferences, isActionType, leagues, listScans, noticeGroups, pause, readRegistry, settingsInForce, updateLadder, updateNotifyGroups, updateRegistry, updateScan } from "@fa/db";
@@ -139,6 +141,8 @@ export async function changeScan(formData: FormData): Promise<void> {
     await deleteScan(db(), id);
     done(l.id, "scan-deleted");
   }
+  // Only the three words the page's buttons send: anything else used to read as "turn it off" (audit, Dec 1 2026).
+  if (what !== "on" && what !== "off") redirect(back(l.id, `error=${encodeURIComponent("That scan change was not understood; nothing changed.")}`));
   await updateScan(db(), id, { enabled: what === "on" });
   done(l.id, what === "on" ? "scan-on" : "scan-off");
 }

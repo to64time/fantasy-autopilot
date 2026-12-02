@@ -9,12 +9,12 @@ import { FreeAgents } from "@/components/FreeAgents";
 import { LeagueTalk } from "@/components/LeagueTalk";
 import { type LeagueTalk as LeagueTalkSnapshot, saysText } from "@/lib/league-talk";
 import { type HawksFreeAgentsSnapshot, likedFreeAgents, signingDrafts } from "@/lib/free-agents";
-import { latestSnapshot, leagueOr404 } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
 import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters, picksCheckLine, talkIdeas } from "@/lib/hawks-league";
 import { actUrl } from "@/lib/act";
-import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
+import { type HawksOffseasonSnapshot, nextSummerLine, nextSummerPlan } from "@/lib/offseason";
 
 export const dynamic = "force-dynamic";
 
@@ -42,22 +42,27 @@ export default async function League({ params, searchParams }: { params: Promise
   }
   const s = snap.payload;
   const f = parseLeagueFilters(q);
-  const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
+  // The page's other reads are independent of each other: together (they ran one after another; audit, Dec 1 2026).
+  const [[row], rows, signings, fa, talk, offseasonRead] = await Promise.all([
+    db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id)),
+    hawksTradeRows(db(), l.id),
+    signingDrafts(db(), l.id),
+    latestSnapshot<HawksFreeAgentsSnapshot>(l.id, "hawks-free-agents"),
+    latestSnapshot<LeagueTalkSnapshot>(l.id, "hawks-league-talk"),
+    latestSnapshotFields<HawksOffseasonSnapshot, "scenarios" | "season">(l.id, "hawks-offseason", ["scenarios", "season"]),
+  ]);
   const settings = (row?.settings ?? {}) as LeagueSettings;
-  const rows = await hawksTradeRows(db(), l.id);
   const names = new Map<string, string>();
   for (const v of Object.values(s.values)) for (const p of v.players) names.set(p.id, p.name);
   const ideas = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, f, (id) => names.get(id));
   const hidden = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, {}, (id) => names.get(id)).length;
   const deadlines = deadlinesFrom(s.calendar, pacificDay(new Date()));
-  const drafts = [...rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft), ...(await signingDrafts(db(), l.id))];
+  const drafts = [...rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft), ...signings];
   const base = `/l/${l.id}/league`;
   const myTeam = s.map.find((t) => t.teamId === s.myTeamId);
-  const fa = await latestSnapshot<HawksFreeAgentsSnapshot>(l.id, "hawks-free-agents");
   const liked = fa ? await likedFreeAgents(db(), l.id) : new Set<string>();
   const sell = new Set(s.sell ?? []);
-  const talk = await latestSnapshot<LeagueTalkSnapshot>(l.id, "hawks-league-talk");
-  const offseason = (await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"))?.payload;
+  const offseason = nextSummerPlan(offseasonRead?.payload);
   const talkTeams = new Map((talk?.payload.teams ?? []).map((t) => [t.teamId, t]));
   const likedIdeas = new Set(rows.map((r) => { const p = r.payload as { teamId?: string; give?: string[]; get?: string[] }; return `${p.teamId}|${[...(p.give ?? [])].sort().join(",")}|${[...(p.get ?? [])].sort().join(",")}`; }));
   const mine = [...(s.values[s.myTeamId]?.players ?? [])].sort((a, b) => Number(sell.has(b.id)) - Number(sell.has(a.id)) || a.name.localeCompare(b.name));

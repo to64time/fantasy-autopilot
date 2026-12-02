@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import { exceptions } from "@fa/db";
+import { NEVER_BLOCKS, exceptions } from "@fa/db";
 import { Flash } from "@/components/Flash";
 import { actUrl } from "@/lib/act";
 import { allLeagues } from "@/lib/data";
@@ -16,14 +16,14 @@ export default async function Exceptions({ searchParams }: { searchParams: Promi
     <main className="wrap stack">
       <div>
         <h1 className="disp" style={{ fontSize: 34 }}>Exceptions</h1>
-        <p className="muted" style={{ marginTop: 4 }}>Anything here stops the moves it blocks until you resolve it.</p>
+        <p className="muted" style={{ marginTop: 4 }}>A blocking exception stops its league&apos;s moves until you resolve it; a notice (a missed job, a failed push or read) only tells you and holds nothing.</p>
       </div>
       <Flash sp={await searchParams} />
-      {rows.length === 0 ? <p className="empty">Nothing is blocked.</p> : (
+      {rows.length === 0 ? <p className="empty">Nothing is open.</p> : (
         <ul className="cards-list">
           {rows.map((e) => (
             <li key={e.id} className="card stack-sm">
-              <div className="ctx muted" style={{ fontSize: 13, fontWeight: 600 }}>{e.leagueId ? (names.get(e.leagueId) ?? e.leagueId) : "All leagues"} · {e.kind} · {when(e.createdAt)}</div>
+              <div className="ctx muted" style={{ fontSize: 13, fontWeight: 600 }}>{e.leagueId ? (names.get(e.leagueId) ?? e.leagueId) : "All leagues"} · {e.blocks !== false && !NEVER_BLOCKS.has(e.kind) ? "blocking" : "notice"} · {e.kind} · {when(e.createdAt)}</div>
               <div style={{ fontSize: 18, fontWeight: 700 }}>{exceptionTitle(e.kind)}</div>
               <p className="ink2" style={{ overflowWrap: "anywhere" }}>{e.message}</p>
               {e.blocks ? <p className="notes mono">Blocks: {JSON.stringify(e.blocks)}</p> : null}
