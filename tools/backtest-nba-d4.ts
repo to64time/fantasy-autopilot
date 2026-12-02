@@ -31,7 +31,7 @@ import {
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
+import { requireBoxFiles, LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
 import { moverIndex } from "./lib/movers";
 
 const { values } = parseArgs({
@@ -67,6 +67,7 @@ const live = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1
 const ledger = readLedger();
 const bar = zBar(ledger, TEST[0]!, COMPARISONS);
 // The final run is on record before season 2027 is read (refused before Apr 20 2027 and a second time).
+requireBoxFiles(values.raw!, FOLDED);
 const final = FINAL ? openFinalHoldout(ledger, { study: STUDY, comparisons: COMPARISONS, note: "the holdout run: season 2027, scored once" }, { today: pacificToday(), save: saveLedger() }) : undefined;
 
 const t0 = Date.now();

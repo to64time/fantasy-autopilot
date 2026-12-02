@@ -174,15 +174,27 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(eq(exceptions.leagueId, HAWKS), eq(exceptions.kind, SLACK_EXCEPTION), eq(exceptions.status, "open")));
   for (const e of open) await resolveException(db, e.id, `Slack read again at ${deps.now.toISOString()}`);
 
-  const league = await latestPayload<HawksLeagueSnapshot>(db, "hawks-league");
   const prevTalk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
+  // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
+  // like the backfill, it pushes nothing, so days-old posts never arrive as a burst of "new" pushes.
+  const truncated = (read as { truncated?: boolean }).truncated === true;
+  const sent = await latestPayload<TalkPushedSnapshot>(db, TALK_PUSHED_KIND);
+  // Posts whose push no channel took at an earlier read (audit BUG-107: their messages were stored before the push, so
+  // the next hour they were no longer fresh and the push was lost for good). Tried again for a day, then dropped.
+  const waiting = (sent?.payload.pending ?? []).filter((w) => deps.now.getTime() - Date.parse(w.since) < PUSH_RETRY_MS);
+  const newTalk = fresh.length > 0 && !backfill && !truncated;
+  // Rebuilt on new messages, and at least once a Pacific day so posts leave the window as they age past it.
+  const rebuild = fresh.length > 0 || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now);
+  // The league map (about 500 KB) only when this read uses it: a rebuild or a push. A quiet hour, 18 reads a day,
+  // used to download it for nothing (audit, Dec 1 2026).
+  const needMap = rebuild || ((newTalk || waiting.length > 0) && deps.push !== false);
+  const league = needMap ? await latestPayload<HawksLeagueSnapshot>(db, "hawks-league") : undefined;
   let talk: LeagueTalk | undefined = prevTalk?.payload;
   let offerNote = "";
   let inquiryNote = "";
   let ruleset: Ruleset | undefined = deps.ruleset;
   const rulesetOf = () => (ruleset ??= requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8"))));
-  // Rebuilt on new messages, and at least once a Pacific day so posts leave the window as they age past it.
-  if (fresh.length || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now)) {
+  if (rebuild) {
     const windowSince = deps.now.getTime() - days * 86_400_000;
     const window = [...stored.filter((s) => s.fetchedAt.getTime() >= windowSince).flatMap((s) => s.messages), ...fresh];
     const seen = new Set<string>();
@@ -216,14 +228,6 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   // The pushes: new posts only, never the backfill, once per post.
   const pushed: string[] = [];
   let pushNote = "";
-  // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
-  // like the backfill, it pushes nothing, so days-old posts never arrive as a burst of "new" pushes.
-  const truncated = (read as { truncated?: boolean }).truncated === true;
-  const sent = await latestPayload<TalkPushedSnapshot>(db, TALK_PUSHED_KIND);
-  // Posts whose push no channel took at an earlier read (audit BUG-107: their messages were stored before the push, so
-  // the next hour they were no longer fresh and the push was lost for good). Tried again for a day, then dropped.
-  const waiting = (sent?.payload.pending ?? []).filter((w) => deps.now.getTime() - Date.parse(w.since) < PUSH_RETRY_MS);
-  const newTalk = fresh.length > 0 && !backfill && !truncated;
   if (talk && (newTalk || waiting.length) && deps.push !== false && league) {
     const freshIds = new Set(newTalk ? fresh.map((m) => m.id) : []);
     const waitingSince = new Map(waiting.map((w) => [w.id, w.since]));
@@ -327,7 +331,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
         ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
         : "";
   }
-  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${inquiryNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
+  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league || !needMap ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${inquiryNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
   return { note, fresh: fresh.length, ...(talk ? { talk } : {}), pushed, backfill };
 }
 

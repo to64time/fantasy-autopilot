@@ -9,7 +9,7 @@
  * checks only (which periods have both reads, team-periods per period). `--record` is the one scored run.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { FO1_CANDIDATES, FO1_OPTIONS, type Fo1Snapshot, fo1Bootstrap, fo1Decision, fo1Score, fo1Tau, fo1TeamPeriods } from "@fa/backtest";
@@ -26,6 +26,9 @@ const { values: args } = parseArgs({
     out: { type: "string" },
     record: { type: "boolean", default: false },
     "write-fit": { type: "string" },
+    // An existing fit file (the live one) is replaced only on purpose (audit, Dec 1 2026: this tool alone wrote a fit
+    // with no guard; the fit carries no version to compare, so the guard is the flag).
+    force: { type: "boolean", default: false },
   },
 });
 
@@ -120,6 +123,7 @@ console.log(`Recorded ${outFile}`);
 // seeded from every period read (warm-up and scored), and the worker extends it nightly.
 if (args["write-fit"]) {
   if (options.study !== "FO-1b" || decision.shipped !== "M2") throw new Error("--write-fit is for FO-1b's M2 only");
+  if (existsSync(args["write-fit"]) && !args.force) throw new Error(`${args["write-fit"]} exists (the live finish fit): pass --force to replace it`);
   const teams: Record<string, { actual: number; m: number; periods: number }> = {};
   for (const r of rows) {
     const t = (teams[r.teamId] ??= { actual: 0, m: 0, periods: 0 });

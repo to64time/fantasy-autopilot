@@ -211,6 +211,16 @@ session log (`docs/history/`) has the conversations.
 - After batches 1 and 3 and the deploy: "ok lets keep fixing the rest of the bugs when the time is right": the rest of
   the Dec 1 audit's list in the report's order, a PR per batch. The kicker / QB deep-tier play rate is a model change
   and waits for its study and his word.
+- "finish the bugs please" (about 1 PM PST), then three choices (multiple choice):
+  - Old snapshots: **"Rebuilt copies only"**: a nightly prune deletes only the kinds rebuilt whole each time and never
+    read again once replaced (league talk past 7 days; the brainstorm, the contracts board, the free agents, the
+    offseason plan and the league contracts past 30), never the newest copy, never a raw read, a plan or a league map
+    (`apps/worker/src/lib/prune.ts` `PRUNE_KEEP_DAYS`, after the nightly sweep).
+  - Navigation: **"Keep full reloads"**: every tap reloads, so the INBOX count is always current; no client-side
+    navigation.
+  - The kicker's 64%: **"Stopgap now"**: a K / DEF stream between two untagged players is compared on points if they
+    play (`@fa/decisions` `streamingDecision`, `Candidate.ifHealthy`); no forecast changes; the play-rate study stays
+    on the list (docs/MODEL.md).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

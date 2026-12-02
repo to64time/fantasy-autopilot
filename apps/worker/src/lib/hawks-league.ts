@@ -21,7 +21,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
 import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
-import { frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
+import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
@@ -75,7 +75,6 @@ export interface HawksLeagueSnapshot {
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
-const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
 /**
  * Each player's salary committed in each season of the window, by Fantrax id (Kyle, Nov 22 2026: salary weighed in the

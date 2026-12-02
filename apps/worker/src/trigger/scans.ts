@@ -6,8 +6,8 @@
  * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run,
  * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told).
  */
-import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
-import { openPostgres, readRegistry } from "@fa/db";
+import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
+import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -127,6 +127,17 @@ export const scansDispatch = schedules.task({
         if (databaseDown(e)) dbDown = (e as Error).message;
         return { gaps: 0, raised: 0 };
       });
+      // Reads the site asked for whose start failed (no token, or Trigger.dev refused it): started from here at any
+      // hour. Only the Hawks' executor pass did this, 9 AM-7:45 PM PT, so an evening "Read from FODS now" waited for the
+      // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
+      try {
+        for (const r of await stalePendingReads(db, { now })) {
+          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: `read-${r.id}` }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
+        }
+      } catch (e) {
+        logger.warn("waiting reads not checked", { error: (e as Error).message });
+        if (databaseDown(e)) dbDown = (e as Error).message;
+      }
       // The watchdog reads the database it would report on: with it unreachable nothing else can tell Kyle (audit,
       // Dec 1 2026). Once an hour while it lasts (the first pass of the hour), on the channels that need no database.
       if (dbDown && now.getUTCMinutes() < 15) {

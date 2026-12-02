@@ -12,7 +12,8 @@ import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
-import { HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
+import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
+import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
@@ -101,7 +102,14 @@ export const hawksLeague = task({
         },
       });
       logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
-      return { text: r.text };
+      // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts). Its own failure
+      // costs nothing but a night's growth.
+      const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {
+        logger.warn("snapshot prune failed", { error: (e as Error).message });
+        return {};
+      });
+      if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+      return { text: r.text, pruned };
     } catch (e) {
       // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.
       logger.warn("hawks league skipped", { error: (e as Error).message });

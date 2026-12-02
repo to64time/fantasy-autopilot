@@ -10,6 +10,12 @@ export interface Candidate {
   expected: number;
   /** True when the player's game has started (cannot be added/started now). */
   locked?: boolean;
+  /**
+   * His points if he plays, set only for a player with no injury tag, no bye and no owner override this week. A K / DEF
+   * stream between two such players is compared on it (Kyle, Dec 2 2026, "Stopgap now"): the model's pooled deep-tier
+   * play rate (64% for a healthy kicker ranked 15th or worse) made a 3-point gain out of nothing. No forecast changes.
+   */
+  ifHealthy?: number;
 }
 
 export interface StreamDecision {
@@ -29,11 +35,16 @@ export interface StreamDecision {
  */
 export function streamingDecision(position: "K" | "DEF", current: Candidate | undefined, freeAgents: readonly Candidate[], threshold = 1.5): StreamDecision {
   const pool = freeAgents.filter((c) => !c.locked);
-  const best = pool.reduce<Candidate | undefined>((b, c) => (!b || c.expected > b.expected ? c : b), undefined);
+  // An untagged starter against untagged free agents: both sides on their points if they play, so a rank-tier play
+  // rate never decides a stream. Anyone with a tag, a bye or an override keeps his expectation (his chance of playing
+  // is real news), and so does the whole comparison when the starter has one.
+  const healthy = current?.ifHealthy !== undefined;
+  const value = (c: Candidate) => (healthy && c.ifHealthy !== undefined ? c.ifHealthy : c.expected);
+  const best = pool.reduce<Candidate | undefined>((b, c) => (!b || value(c) > value(b) ? c : b), undefined);
   if (current?.locked) return { position, current, best, gain: 0, threshold, recommend: false, reason: `${current.name}'s game has started; keep ${current.name}` };
   if (!best) return { position, current, best: undefined, gain: 0, threshold, recommend: false, reason: "no available free agent" };
   if (!current) return { position, current, best, gain: best.expected, threshold, recommend: true, reason: `empty ${position} slot` };
-  const gain = best.expected - current.expected;
+  const gain = value(best) - value(current);
   const recommend = gain >= threshold;
   return {
     position, current, best, gain, threshold, recommend,
