@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
+import { FantraxBrowserUnavailableError, FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
 import { parseCapTablePage, parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
 import { windowSeasons } from "@fa/planner";
 import { leagues, snapshots } from "@fa/db";
@@ -60,6 +60,36 @@ function fantrax() {
 }
 
 describe("the nightly league map", () => {
+  it("stops when Fantrax stops answering, and never saves a map missing more than two teams (audit, Dec 1 2026)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const now = new Date("2026-10-28T06:00:00Z");
+    const session = (onTeam: (n: number, asked: string) => string) => {
+      let n = 0;
+      const transport = new RecordedTransport({
+        getStandings: standingsData,
+        getTeamRosterInfo: (data: Record<string, unknown>) => {
+          const asked = typeof data.teamId === "string" ? data.teamId : MINE;
+          const shown = asked === MINE ? MINE : onTeam(++n, asked);
+          return { ...rosterData, displayedSelections: { ...rosterData.displayedSelections, displayedFantasyTeamId: shown } };
+        },
+      });
+      return { transport, open: () => ({ client: new FantraxClient(transport, "42tulb4qmo1jpsta"), close: async () => undefined, connections: () => 1 }) };
+    };
+    // The browser drops on the fifth other team: the sweep stops there instead of trying the 24 after it.
+    const down = session((n, asked) => {
+      if (n >= 5) throw new FantraxBrowserUnavailableError("ECONNREFUSED");
+      return asked;
+    });
+    await expect(sweepHawksLeague(db, { now, season: 2027, openFantrax: down.open, sources })).rejects.toBeInstanceOf(FantraxBrowserUnavailableError);
+    expect(down.transport.posts.length).toBe(7); // my roster, the standings, five other teams
+    // Three teams answering with another team's roster: more than two failures, so nothing is saved as the newest map.
+    const three = session((n, asked) => (n <= 3 ? MINE : asked));
+    await expect(sweepHawksLeague(db, { now, season: 2027, openFantrax: three.open, sources })).rejects.toThrow(/league sweep stopped: 3 of 30 rosters could not be read/);
+    expect(await db.select({ id: snapshots.id }).from(snapshots).where(eq(snapshots.kind, "hawks-league"))).toEqual([]);
+    await close();
+  }, 60_000);
+
   it("reads every team in one session, maps the league, keeps the untrusted read out, and saves one snapshot", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);

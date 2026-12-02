@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 9:15 AM PST (Session 5a: the read-only audit; its fix batches 1 and 3 merged (#170); the worker deployed)
+# Handoff — Wed Dec 2, 2026, about 11:30 AM PST (Session 5a: the audit; batches 1 and 3 merged (#170) and deployed; batch 4 in its PR)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -25,9 +25,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     a week); no trade ideas after the league's trade deadline (Nov 28), the values still stored; `grade-week` holds its
     ideas on stale inputs and says so; the plan says when a week does not count (a playoff bye, eliminated, season
     over) and a free agent's "this week" is his own forecast.
-  - **Not done, Kyle's pick:** the kicker / QB deep-tier play rate (64% for a healthy K15+, which alone triggers a K
-    stream; a model change, through the backtest), and the rest of the report's list (silent failures, the Yahoo
-    lineup merge, site speed, snapshot pruning...).
+  - 4 (silent failures; this session's second PR, **not deployed yet**): a database outage is pushed without the
+    database; the watchdog covers the pre-tip run and Tuesday's `grade-week`; the sweep stops when Fantrax stops
+    answering; one more Fantrax re-read before a save is called unverified; FODS busy at sign-in; a Slack timeout.
+  - Kyle, Dec 2: "keep fixing the rest of the bugs when the time is right". **Left, in the report's order:** the
+    Yahoo save path (the second-lineup merge, a drop confirmed from a partial page, an empty import), site
+    correctness (own-move "within a minute", re-enabling a phone, the small display items), site speed, database
+    growth and load (snapshot pruning first), the Hawks planner items, housekeeping. **Not without his word:** the
+    kicker / QB deep-tier play rate (a model change, through the backtest).
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is
@@ -44,7 +49,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   since the deploy of Dec 2. Tightened in Session 5a (see above).
 - **First runs to watch on the new version:** tonight's 10:40 PM salary read and the sweep after it (the first
   `hawks-finish-odds` snapshot, the Odds tab, `hawks-league-contracts`, the offer reader), Thursday 6 AM `hawks-grade`
-  (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`), and the first inquiry notification (a DM
+  (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`); the 9:00 AM plan of Dec 2 ran on
+  `nba-daily-v1.5` and its save was confirmed, and the first inquiry notification (a DM
   already stored before the deploy is not notified again: the Knicks' and the Lakers' will not come).
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 

@@ -185,9 +185,20 @@ describe("setLineup", () => {
       const t = failing(n, err);
       await expect(setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).rejects.toBe(err);
     }
-    // After the execute went out, an unavailable browser on the re-read is an unverified post, as before.
+    // After the execute went out, an unavailable browser on the re-read gets one more read (a harmless read; the write
+    // is never re-sent): a re-read that then shows the lineup confirms it (audit, Dec 1 2026).
     const reRead = failing(4, new FantraxBrowserUnavailableError("ECONNREFUSED"));
-    expect(await setLineup(new FantraxClient(reRead, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
+    expect(await setLineup(new FantraxClient(reRead, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(reRead.posts.filter((p) => JSON.stringify(p).includes("confirmOrExecuteTeamRosterChanges")).length).toBeLessThanOrEqual(2); // the preview and one execute
+    // Twice in a row it is an unverified post, as before; so is any other error on the first re-read.
+    const twice = (() => {
+      const inner = playback({ previewChanges: changes });
+      let k = 0;
+      return { posts: inner.posts, post: async (url: string, body: unknown) => (++k >= 4 ? Promise.reject(new FantraxBrowserUnavailableError("ECONNREFUSED")) : inner.post(url, body)) };
+    })();
+    expect(await setLineup(new FantraxClient(twice, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read failed twice/) });
+    const other = failing(4, new Error("boom"));
+    expect(await setLineup(new FantraxClient(other, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read failed: boom/) });
   });
   it("a sign-in stop the transport hits before sending the execute goes to the caller, never 'posted' (audit BUG-017)", async () => {
     const changes = [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }];

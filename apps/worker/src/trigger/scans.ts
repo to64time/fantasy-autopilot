@@ -14,7 +14,7 @@ import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
 import { buildPlanInput } from "../lib/context";
 import { env } from "../lib/env";
-import { push, releaseHeld, sendEverywhere } from "../lib/push";
+import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { runWatchdog } from "../lib/watchdog";
@@ -79,11 +79,20 @@ export const scansDispatch = schedules.task({
     const now = new Date();
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const due = await dueLeagues(db, now, env.timezone());
-      for (const d of due) {
-        // One run per league and slot, even if two dispatches see the same slot.
-        const idempotencyKey = await idempotencyKeys.create(`scans|${d.leagueId}|${d.slot.toISOString()}`, { scope: "global" });
-        await scansRun.trigger({ leagueId: d.leagueId, scanIds: d.scanIds }, { idempotencyKey });
+      // On its own: a scan row that will not parse or a Trigger.dev API error must not cost this pass its held-push
+      // release and its watchdog below (audit, Dec 1 2026).
+      let dbDown: string | undefined;
+      let due: Awaited<ReturnType<typeof dueLeagues>> = [];
+      try {
+        due = await dueLeagues(db, now, env.timezone());
+        for (const d of due) {
+          // One run per league and slot, even if two dispatches see the same slot.
+          const idempotencyKey = await idempotencyKeys.create(`scans|${d.leagueId}|${d.slot.toISOString()}`, { scope: "global" });
+          await scansRun.trigger({ leagueId: d.leagueId, scanIds: d.scanIds }, { idempotencyKey });
+        }
+      } catch (e) {
+        logger.error("scans not dispatched", { error: (e as Error).message });
+        if (databaseDown(e)) dbDown = (e as Error).message;
       }
       if (due.length) logger.info("scans due", { due: due.map((d) => ({ league: d.leagueId, scans: d.scanIds.length, slot: d.slot.toISOString() })) });
       // The quiet hours' fallback: whatever they held and the 7 AM run (notify-release) did not send goes out here.
@@ -115,8 +124,14 @@ export const scansDispatch = schedules.task({
         },
       }).catch((e: unknown) => {
         logger.error("watchdog pass failed", { error: (e as Error).message });
+        if (databaseDown(e)) dbDown = (e as Error).message;
         return { gaps: 0, raised: 0 };
       });
+      // The watchdog reads the database it would report on: with it unreachable nothing else can tell Kyle (audit,
+      // Dec 1 2026). Once an hour while it lasts (the first pass of the hour), on the channels that need no database.
+      if (dbDown && now.getUTCMinutes() < 15) {
+        await pushDirect("The database is unreachable", `The jobs cannot read or write Supabase (${dbDown.slice(0, 120)}): plans, alerts and lineup saves are stopped until it is back. Check your lineups yourself; this repeats hourly while it lasts.`, { warn: (m, d) => logger.warn(m, d) });
+      }
       if (watchdog.gaps) logger.warn("watchdog", watchdog);
       return { due: due.length, released, watchdog };
     } finally {

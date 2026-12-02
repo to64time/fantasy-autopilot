@@ -12,7 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
-import { type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
+import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
@@ -210,6 +210,9 @@ export interface SweepDeps {
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
 }
 
+/** More rosters than this failing in one sweep, and the night's map is not saved (last night's stays the newest). */
+export const MAX_FAILED_ROSTERS = 2;
+
 export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text: string; snapshot: HawksLeagueSnapshot }> {
   const date = easternDay(deps.now);
   const { ruleset, fit, crosswalk, aliases, dynastyFit } = hawksConfig();
@@ -240,9 +243,16 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       try {
         rosters.push((await fetchTeamRosterInfo(fx.client, t.id)).roster);
       } catch (e) {
+        // Fantrax or the browser stopped answering (busy, a bot check, a sign-in page): stop here. Going on opened a
+        // new Browserless connection per remaining team against a site that had just refused us, and saved a map
+        // missing most teams as the newest (audit, Dec 1 2026). The caller skips the night; last night's map stays.
+        if (e instanceof FantraxBrowserUnavailableError || e instanceof LoginRequiredError) throw e;
         failures.push({ teamId: t.id, name: t.name, error: (e as Error).message });
       }
     }
+    // A map missing more than a couple of teams is not saved as the newest either: the hourly Slack read matches
+    // owners to its teams, and an owner missing from it gets no offer or inquiry alert.
+    if (failures.length > MAX_FAILED_ROSTERS) throw new Error(`league sweep stopped: ${failures.length} of ${mine.teams.length} rosters could not be read (${failures.slice(0, 3).map((f) => `${f.name}: ${f.error}`).join("; ")})`);
     // The free-agent pool (Kyle, Oct 28 2026), unverified: its first page is archived weekly until checked.
     try {
       const read = await fetchFreeAgents(fx.client, { pages: 3, perPage: 100 });

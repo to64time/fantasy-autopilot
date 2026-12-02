@@ -11,7 +11,7 @@ import { T_MINUS_MINUTES } from "../lib/bookings";
 import { cloudMode } from "../lib/cloud-browser";
 import { env } from "../lib/env";
 import { lineupAtLock, lockCheckPush } from "../lib/lock-check";
-import { push } from "../lib/push";
+import { databaseDown, push, pushDirect } from "../lib/push";
 
 export interface LockCheckPayload {
   leagueId: string;
@@ -31,14 +31,26 @@ export const lineupLockCheck = task({
   run: async (payload: LockCheckPayload) => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      // Kyle paused the lineups himself: nothing to warn about.
-      if (await isPaused(db, payload.leagueId, "set_lineup")) return { check: "paused", pushed: false };
       const now = new Date();
       const lockAt = new Date(payload.lockAt);
       // The T-90 ran 90 minutes before the lock; a few minutes' margin for a late start.
       const since = new Date(lockAt.getTime() - (T_MINUS_MINUTES + 10) * 60_000);
-      const check = await lineupAtLock(db, { leagueId: payload.leagueId, season: env.season(), week: payload.week, since });
-      const blocking = (await openExceptions(db, payload.leagueId)).map((e) => ({ kind: e.kind, message: e.message }));
+      let check: Awaited<ReturnType<typeof lineupAtLock>>;
+      let blocking: Array<{ kind: string; message: string }>;
+      try {
+        // Kyle paused the lineups himself: nothing to warn about.
+        if (await isPaused(db, payload.leagueId, "set_lineup")) return { check: "paused", pushed: false };
+        check = await lineupAtLock(db, { leagueId: payload.leagueId, season: env.season(), week: payload.week, since });
+        blocking = (await openExceptions(db, payload.leagueId)).map((e) => ({ kind: e.kind, message: e.message }));
+      } catch (e) {
+        // The database is unreachable: the check cannot say whether the lineup is saved, so Kyle hears that, on the
+        // channels that need no database (audit, Dec 1 2026). No retry: the next check is minutes away.
+        if (!databaseDown(e)) throw e;
+        logger.error("lock check: database unreachable", { error: (e as Error).message });
+        const clock = new Intl.DateTimeFormat("en-US", { timeZone: env.timezone(), hour: "numeric", minute: "2-digit" }).format(lockAt);
+        const out = await pushDirect(`Week ${payload.week} lineup: could not be checked`, `The database is unreachable, so the lock check for ${payload.slot} (${clock} PT) could not see whether your lineup is saved. Check it on Yahoo yourself.`, { warn: (m, d) => logger.warn(m, d) });
+        return { check: "database-down", pushed: out.delivered.length > 0 };
+      }
       const message = lockCheckPush(check, { week: payload.week, lockAt, slot: payload.slot, now, tz: env.timezone(), blocking, final: payload.final === true, cloud: cloudMode(process.env.YAHOO_CLOUD) === "run" });
       logger.info("lock check", { league: payload.leagueId, final: payload.final === true, check: check.kind, blocking: blocking.length, push: message?.title });
       if (!message) return { check: check.kind, pushed: false };

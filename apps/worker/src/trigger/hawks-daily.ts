@@ -34,7 +34,7 @@ import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData }
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { armReadToken } from "../lib/hawks-reads";
-import { withHeartbeat } from "../lib/watchdog";
+import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -226,6 +226,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       } catch (e) {
         logger.warn("hawks pre-tip run not booked", { at: preTip.at.toISOString(), error: (e as Error).message });
       }
+      // On record for the watchdog whether or not the booking went through: a pre-tip run that does not finish (it saves
+      // the lineup on late injury news) is told like the planner's own bookings (audit, Dec 1 2026).
+      await recordHeartbeat(db, { task: "hawks-daily-booking", leagueId: HAWKS_LEAGUE_ID, now, tz: env.timezone(), booked: [{ league: HAWKS_LEAGUE_ID, task: "hawks-daily", at: preTip.at.toISOString(), reason: preTip.reason }] }, { warn: (m, d) => logger.warn(m, d) });
     }
 
     if (day.sourcesAsOf.staleGameDays.length >= 2) {

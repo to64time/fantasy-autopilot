@@ -44,6 +44,21 @@ entries as they were written.
   same way: "The database has all 13 migrations", "[repo-files] copied 20 files into the bundle", version
   `20261202.1` deployed at 8:53 AM PST. The handoff no longer asks for a chat with his computer for a deploy.
 
+- **The 9:00 AM Hawks run on the new version checked** (production, 11 AM PST): the plan on `nba-daily-v1.5`, the
+  lineup saved and `confirmed` from the re-read at 9:00:51, its push rung, no exception.
+- Kyle: **"ok lets keep fixing the rest of the bugs when the time is right"**: the rest of the report in its order,
+  a PR per batch; the kicker's play rate stays out (a model change needs its study and his word).
+- **Batch 4 (silent failures).** A database outage is told: `pushDirect` / `databaseDown` (`apps/worker/src/lib/push.ts`,
+  the Slack DM straight from the environment, no inbox row); the lock check sends "could not be checked" instead of
+  failing, the dispatcher an hourly "The database is unreachable". The watchdog reads the bookings any job recorded
+  (the Hawks plan records its own pre-tip booking, task `hawks-daily-booking`) and tells a Tuesday with no
+  `grade-week` heartbeat by 8:30 AM PT in the NFL season (`GRADE_WEEK_DUE`; `grade-week` records one). The scan
+  dispatch is guarded on its own, so its failure no longer costs the pass its held-push release and watchdog. The
+  nightly sweep stops when Fantrax or the browser stops answering and saves no map missing more than two teams
+  (`MAX_FAILED_ROSTERS`). Fantrax `setLineup` re-reads once more after a passing failure before calling a save
+  unverified (the write is never re-sent). A busy answer on FODS's sign-in page is `FodsBrowserUnavailableError`.
+  Slack API calls time out at 20 s.
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's
