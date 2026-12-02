@@ -258,3 +258,25 @@ export async function pendingPushes(db: Db, leagueId: string, opts: { prefix: st
   for (const [key, message] of latest) if (!(await sentAlready(db, leagueId, key))) out.push({ key, message });
   return out;
 }
+
+/** An error that reads as the database being unreachable (the connection, not a query's own fault). */
+export function databaseDown(e: unknown): boolean {
+  const text = `${(e as { code?: string })?.code ?? ""} ${(e as Error)?.message ?? ""}`;
+  return /ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|connection terminated|too many clients|max client|remaining connection slots|the database system is|failed to connect/i.test(text);
+}
+
+/**
+ * A push that needs no database (audit, Dec 1 2026: with Supabase unreachable every job failed before it could push,
+ * the watchdog too, and nothing told Kyle): straight to the channels set in the environment (the Slack DM; ntfy when
+ * on). No inbox row and no app push, since both live in the database. Never throws.
+ */
+export async function pushDirect(title: string, body: string, opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushOutcome> {
+  try {
+    const out = await sendPush(env.pushChannels(), { ntfy: { topic: env.ntfyTopic(), title, body, priority: 5, tags: ["warning"] } }, opts.fetch ?? fetch);
+    for (const f of out.failed) opts.warn?.("direct push failed on a channel", f);
+    return out;
+  } catch (e) {
+    opts.warn?.("direct push failed", { error: (e as Error).message });
+    return { delivered: [], failed: [] };
+  }
+}

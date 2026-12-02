@@ -296,6 +296,10 @@ export class BrowserFodsBrowser implements FodsBrowser {
     if (here.origin !== FODS_ORIGIN) throw await stop(new LoginRequiredError(`${here.origin}${here.pathname} (a sign-in off FODS: the login is never typed there)`));
     const blocked = botCheck(res?.status() ?? 0, html);
     if (blocked) throw await stop(new FodsSignInStoppedError(blocked));
+    // A busy answer on the sign-in page is a passing outage, as on any other page: not "no sign-in form", which told
+    // Kyle to sign in himself (audit, Dec 1 2026). Nothing was typed.
+    const busy = busyAnswer(res?.status() ?? 0);
+    if (busy) throw await stop(new FodsBrowserUnavailableError(`${here.pathname} (${busy})`));
     const form = signInForm(html);
     if (!form) throw await stop(new FodsSignInStoppedError(`no sign-in form on ${here.pathname}`));
     if (form.captcha) throw await stop(new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"));

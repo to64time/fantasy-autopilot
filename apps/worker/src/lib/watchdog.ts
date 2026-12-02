@@ -25,6 +25,8 @@ export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
 /** The jobs whose runs the watchdog checks; others may record heartbeats too. */
 export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily"] as const;
+/** Tuesday's 6 AM grade-week is late when it has not finished by this Pacific time (the schedule fires up to an hour late). */
+export const GRADE_WEEK_DUE = "08:30";
 /** The 4 AM planner is late when it has not finished by this Pacific time. */
 export const PLANNER_DUE = "05:30";
 /** A booked run is late when it has not finished this long after its time … */
@@ -127,7 +129,10 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
   }
 
   const seen = new Set<string>();
-  for (const b of planner.flatMap((p) => p.payload.booked ?? [])) {
+  // The planner's bookings of today, and the bookings any other job recorded (the Hawks plan books its own pre-tip
+  // run: audit, Dec 1 2026). The six-hour lookback below bounds the others.
+  const bookers = [...planner, ...beats.filter((b) => b.payload.task !== "daily-planner")];
+  for (const b of bookers.flatMap((p) => p.payload.booked ?? [])) {
     if (!(WATCHED_RUNS as readonly string[]).includes(b.task)) continue;
     const key = `${b.league}|${b.task}|${b.at}`;
     if (seen.has(key)) continue;
@@ -156,6 +161,17 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
         dueBy: at,
       });
     }
+  }
+
+  // Tuesday's grade-week (the scorecard, the expiry of the finished week's open moves, the week's trade values): told
+  // when an NFL league planned within eight days and no run has finished by 8:30 AM PT (audit, Dec 1 2026).
+  if (new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(now) === "Tue" && now >= localInstant(today, GRADE_WEEK_DUE, tz) && !beats.some((b) => b.payload.task === "grade-week" && b.periodKey === today)) {
+    const inSeason = await db
+      .select({ at: snapshots.fetchedAt })
+      .from(snapshots)
+      .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, "worker:plan-and-alert"), gte(snapshots.fetchedAt, new Date(now.getTime() - 8 * 86_400_000))))
+      .limit(1);
+    if (inSeason.length) gaps.push({ leagueId: null, title: "Tuesday's scorecard did not run", message: `grade-week did not finish on ${today}: no scorecard, last week's open moves not expired, the Trades page on last week's values. Start it again on Trigger.dev (a graded week is not graded twice).` });
   }
 
   // The nightly league map, for an NBA league in season.

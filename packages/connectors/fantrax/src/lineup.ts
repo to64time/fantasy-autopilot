@@ -272,13 +272,24 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   }
 
   // 3. Confirm only from the re-read.
+  // The re-read is a harmless read: a passing failure (Fantrax busy, the browser dropping or failing to reopen) gets
+  // one more try before the save is called unverified, which blocks every Hawks move until Kyle clears it (audit,
+  // Dec 1 2026). The write itself is never sent again.
   let after: FantraxRoster;
-  try {
+  const reread = async () => {
     const read = await fetchRosterInfo(client);
     input.onRead?.("after", read.data);
-    after = read.roster;
-  } catch (e) {
-    return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed: ${(e as Error).message}` };
+    return read.roster;
+  };
+  try {
+    after = await reread();
+  } catch (first) {
+    if (!(first instanceof FantraxBrowserUnavailableError) && !passing(first, "re-read")) return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed: ${(first as Error).message}` };
+    try {
+      after = await reread();
+    } catch (e) {
+      return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed twice: ${(e as Error).message}` };
+    }
   }
   // The re-read must be of the same team and period as the read the change was built on, or it confirms nothing.
   if (after.teamId !== before.teamId || after.period !== before.period) {

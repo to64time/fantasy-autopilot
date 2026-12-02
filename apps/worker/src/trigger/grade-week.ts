@@ -18,11 +18,16 @@ import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
 import { type OutboxPush, type PushNotice, deliverOnce, pendingPushes, push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
+import { withHeartbeat } from "../lib/watchdog";
 
 export const gradeWeek = schedules.task({
   id: "grade-week",
   cron: { pattern: "0 6 * * 2", timezone: "America/Los_Angeles" },
-  run: async () => {
+  // The heartbeat after a run that returns is the watchdog's (lib/watchdog.ts): a Tuesday without one is told.
+  run: async () => withHeartbeat({ task: "grade-week", leagueId: null, databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d) }, () => runGradeWeek()),
+});
+
+async function runGradeWeek() {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       // The league registry (lib/registry.ts): NFL leagues with their planner config and mode.
@@ -125,8 +130,8 @@ export const gradeWeek = schedules.task({
     } finally {
       await close();
     }
-  },
-});
+}
+
 
 /** How far back an ungraded week is still graded: its last game within three weeks. */
 export const GRADE_LOOKBACK_MS = 21 * 86_400_000;

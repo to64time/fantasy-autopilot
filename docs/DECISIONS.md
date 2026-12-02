@@ -207,6 +207,11 @@ session log (`docs/history/`) has the conversations.
   detector and the deploy's migration check, 2 the deploy, 3 the NFL items before Week 15. The rest of the list waits
   on his pick (`docs/HANDOFF.md`).
 
+**Dec 2** (Wed; the same cloud chat)
+- After batches 1 and 3 and the deploy: "ok lets keep fixing the rest of the bugs when the time is right": the rest of
+  the Dec 1 audit's list in the report's order, a PR per batch. The kicker / QB deep-tier play rate is a model change
+  and waits for its study and his word.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

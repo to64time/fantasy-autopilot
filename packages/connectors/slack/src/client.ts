@@ -150,6 +150,9 @@ export interface SlackUserClientOptions {
   maxPages?: number;
 }
 
+/** One Slack API call's time limit. */
+export const SLACK_TIMEOUT_MS = 20_000;
+
 export class SlackUserClient implements SlackReader {
   private readonly fetchFn: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -169,7 +172,8 @@ export class SlackUserClient implements SlackReader {
   private async call(method: string, params: Record<string, string>, retried = false): Promise<Json> {
     this.calls.push({ method, params });
     const url = `https://slack.com/api/${method}?${new URLSearchParams(params).toString()}`;
-    const res = await this.fetchFn(url, { method: "GET", headers: { authorization: `Bearer ${this.token}` } });
+    // A hung connection would hold the hourly read to the job's whole time limit (audit, Dec 1 2026).
+    const res = await this.fetchFn(url, { method: "GET", headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(SLACK_TIMEOUT_MS) });
     if (res.status === 429 && !retried) {
       // Seconds, 1 to 60; a header that is no number of seconds (an HTTP date, blank) waits 5 s, not NaN = at once (audit BUG-210).
       const header = res.headers.get("retry-after")?.trim();

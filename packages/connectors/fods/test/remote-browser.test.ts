@@ -267,7 +267,7 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
               if (u.pathname === "/login") {
                 current = opts.signInOrigin ? `${opts.signInOrigin}/login` : url;
                 html = loginPage(opts.loginExtra);
-                return 200;
+                return (opts as { loginStatus?: number }).loginStatus ?? 200;
               }
               current = url;
               html = "";
@@ -398,6 +398,15 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     // The same run never types it again.
     await expect(b.get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInRefusedError);
     expect(log.submits).toBe(1);
+  });
+
+  it("a busy answer on the sign-in page is a passing outage, not a sign-in stop: nothing typed (audit, Dec 1 2026)", async () => {
+    for (const loginStatus of [503, 429]) {
+      const busy = fakeFods({ loginStatus } as never);
+      await expect(new BrowserFodsBrowser({ connect: busy.connect, login }).get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsBrowserUnavailableError);
+      expect(busy.log.typed).toEqual([]);
+      expect(busy.log.submits).toBe(0);
+    }
   });
 
   it("a CAPTCHA on the sign-in page, or a code asked after the password, stops it: nothing answered", async () => {

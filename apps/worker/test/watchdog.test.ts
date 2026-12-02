@@ -101,6 +101,32 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("15:45"), tz)).toEqual([]);
   });
 
+  it("watches the pre-tip run the Hawks plan booked itself (audit, Dec 1 2026)", async () => {
+    const { db } = await setup({ map: true });
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });
+    const preTip: BookedRun = { league: "hawks", task: "hawks-daily", at: pt("15:30").toISOString(), reason: "pre-tip 16:00" };
+    await recordHeartbeat(db, { task: "hawks-daily-booking", leagueId: "hawks", now: pt("09:01"), tz, booked: [preTip] });
+    expect(await watchdogGaps(db, pt("15:50"), tz)).toEqual([]);
+    expect(await watchdogGaps(db, pt("16:05"), tz)).toEqual([expect.objectContaining({ leagueId: "hawks", title: "Hawks plan: a run did not finish", message: expect.stringContaining('"pre-tip 16:00" booked for 3:30 PM PT') })]);
+    await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", reason: "pre-tip 16:00", outcome: "done", now: pt("15:31"), tz });
+    expect(await watchdogGaps(db, pt("16:05"), tz)).toEqual([]);
+  });
+
+  it("tells a Tuesday without the scorecard run, in the NFL season only (audit, Dec 1 2026)", async () => {
+    const tue = (hhmm: string) => pt(hhmm, "2026-11-24");
+    const { db } = await setup({ map: true });
+    await recordHeartbeat(db, { task: "daily-planner", now: tue("04:20"), tz, booked: [], errors: [] });
+    // No NFL plan in eight days: out of season, nothing to tell.
+    expect(await watchdogGaps(db, tue("09:00"), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: "T-90", outcome: "planned", now: pt("10:00", "2026-11-22"), tz });
+    expect(await watchdogGaps(db, tue("08:15"), tz)).toEqual([]); // not due yet
+    expect(await watchdogGaps(db, tue("09:00"), tz)).toEqual([expect.objectContaining({ leagueId: null, title: "Tuesday's scorecard did not run" })]);
+    await recordHeartbeat(db, { task: "grade-week", now: tue("06:40"), tz });
+    expect(await watchdogGaps(db, tue("09:00"), tz)).toEqual([]);
+    // Another weekday never asks for it.
+    expect((await watchdogGaps(db, pt("09:00", "2026-11-25"), tz)).some((g) => /scorecard/.test(g.title))).toBe(false);
+  });
+
   it("tells the errors the newest planner run caught, not those a retry fixed", async () => {
     const { db } = await setup();
     await recordHeartbeat(db, { task: "daily-planner", now: pt("04:10"), tz, booked: [], errors: [{ message: "the NFL schedule was not read" }] });
