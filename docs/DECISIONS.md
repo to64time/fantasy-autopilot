@@ -462,3 +462,6 @@ Kept verbatim so nothing of the old wording is lost.
   Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
   docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
   `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.
+- The audit's fix order (the read-only audit of Dec 1, Session 5a): "start with 1 then go 2 and 3": 1 the inquiry
+  detector and the deploy's migration check, 2 the deploy, 3 the NFL items before Week 15. The rest of the list waits
+  on his pick (`docs/HANDOFF.md`).

@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 1, 2026, about 4:50 PM PST (Session 4z: the Knicks' Achiuwa inquiry graded; the trade deadline is Jan 15; inquiry counters built; #168 and #169 merged)
+# Handoff — Tue Dec 1, 2026, about 8:30 PM PST (Session 5a: the read-only audit; its fix batch 1; #168 and #169 merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -14,6 +14,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
+- **The audit of Dec 1 (Session 5a; the report is in that chat):** no critical or high finding. Kyle's order: "start
+  with 1 then go 2 and 3". **1 done** (this session's PR): the inquiry detector asks only in the player's own sentence,
+  skips a no, never reads "Kyle" as Kuzma; Deploy jobs refuses to deploy onto a database behind the repo's migrations
+  (`pnpm db:check`). **2** the deploy. **3** the NFL items before Week 15: the earlier-ranks query
+  (`apps/worker/src/lib/context.ts:125`, six files reach back a week, not a month), no trade ideas after the trade
+  deadline, the freshness gate in `grade-week`, a playoff bye / elimination / Week 18 in the plan; the kicker's 64%
+  deep-tier play rate separately, through the backtest. The rest of the list waits on Kyle's pick.
 - **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
   #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
   restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is
@@ -27,7 +34,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   when none leaves them even, the best for Kyle within 1 a game), the version built on the players of theirs named in
   the DM after it (its own notification when named later), the contracts board's call, the lead counter's lottery
   effect and a drafted reply marked not sent; nothing posted (`docs/SLACK-INTEL.md` → Trade inquiries). Notifies only
-  after the deploy (the hourly read runs Nov 22's code).
+  after the deploy (the hourly read runs Nov 22's code). Tightened in Session 5a (see above).
 - **Merged, not deployed:** PRs #145-#169 (#150 expiry, #151 crosswalk, #152 `nba-daily-v1.5`, #153 audit leftovers,
   #155 the Windows deploy fix, #156 waiver table + fees + Trigger.dev 4.8.10, #157 trade-block sells, #158 Contracts tab,
   #161 finish odds, #163 / #165 / #167 the lottery effect in grades, offer alerts and ideas, #166 dates). Migrations 0011

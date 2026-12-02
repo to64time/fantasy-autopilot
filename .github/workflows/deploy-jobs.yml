@@ -5,7 +5,7 @@ name: Deploy jobs
 # profile → Personal Access Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the
 # rest) stay in Trigger.dev's environment variables. Re-run after a change to the jobs, the models or leagues.json.
 # Runs from main only (picked on another branch, the job is skipped), one deploy at a time, and deploys only code that
-# typechecks (audit BUG-185: CI no longer runs on main).
+# typechecks (audit BUG-185: CI no longer runs on main), after a check that the database has every migration.
 on:
   workflow_dispatch:
 
@@ -43,6 +43,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Both projects, as CI checks them (audit BUG-185): a commit that does not typecheck is not deployed.
       - run: pnpm typecheck
+      # Never jobs on a schema older than the code (audit BUG-185, the open part, Dec 1 2026): a read-only check that
+      # the database has every migration in the repo; when it is behind, run Set up database first. Skipped with a
+      # warning when the DATABASE_URL secret is not there.
+      - name: Check the database has every migration
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::warning::No DATABASE_URL secret: the migrations were not checked before this deploy."; exit 0; fi
+          pnpm db:check
       - run: pnpm exec trigger deploy --skip-update-check
         working-directory: apps/worker
         env:

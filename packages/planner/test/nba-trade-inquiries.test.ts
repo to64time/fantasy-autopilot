@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, BEST_FOR_YOU_SLACK, inquiryCounters, parseTradeRules } from "../src";
 import type { TalkPost } from "../src/nba/league-talk";
-import { type OfferTeam, readOffer } from "../src/nba/trade-offers";
+import { type OfferTeam, ownFirstNames, readOffer } from "../src/nba/trade-offers";
 import { type TradeInquiry, counterLine, counterPath, detectInquiries, draftInquiryReply, inquiryPush, leadCounter } from "../src/nba/trade-inquiries";
 
 const ATL = "ey8ec4urmo1jpsti";
@@ -76,6 +76,37 @@ describe("which DMs are inquiries", () => {
     expect(detectInquiries([channel, offer, mine, none, chat], { myTeamId: ATL, teams, offers: [{ id: offer.id }] })).toEqual([]);
     // The offer reader keeps the offer: both sides.
     expect(readOffer(offer.text, knicks, hawks, { teams }).versions).toHaveLength(1);
+  });
+
+  it("small talk that names a player is no inquiry: the asking words must be in the player's own sentence, and a no is a no (audit, Dec 1 2026)", () => {
+    const talk = [
+      "Did you see Poole last night? I need to watch more of your games lol",
+      "Congrats on the win, Kuzma went off. Maybe we play again in the finals",
+      "Peterson looks like the real deal, thoughts on the rookie class?",
+      "not interested in Poole anymore, thanks",
+      "Poole went off last night lol, what a game. Do you think he keeps it up",
+      "I'll pass on Kuzma, lmk if anything changes",
+    ];
+    for (const [k, text] of talk.entries()) expect(detectInquiries([dm(knicks, `2026-12-01T2${k}:00:00.000Z`, text, false, k)], { myTeamId: ATL, teams }), text).toEqual([]);
+    // Still asking, in other words.
+    const asks: Array<[string, string[]]> = [
+      ["Poole looked great. What would it take to get him? jk, what would it take for Poole", ["Jordan Poole"]],
+      ["Is Kuzma available?", ["Kyle Kuzma"]],
+      ["would you move Achiuwa", ["Precious Achiuwa"]],
+    ];
+    for (const [text, names] of asks) expect(detectInquiries([dm(knicks, "2026-12-01T20:00:00.000Z", text)], { myTeamId: ATL, teams }).map((q) => q.players.map((p) => p.name)), text).toEqual([names]);
+  });
+
+  it("\"Kyle …\" addresses Kyle, never Kyle Kuzma: his own first name comes from his posts' author, with or without brackets", () => {
+    const kyle = (text: string, author: string) => [dm(knicks, "2026-12-01T20:00:00.000Z", text, false, 2), { ...dm(knicks, "2026-12-01T19:00:00.000Z", "is there anybody on my team your interested in", true, 1), author }];
+    for (const author of ["Kyle C", "Atlanta Hawks (Kyle)"]) {
+      expect(detectInquiries(kyle("Kyle what would it take to get Poole", author), { myTeamId: ATL, teams }).map((q) => q.players.map((p) => p.name)), author).toEqual([["Jordan Poole"]]);
+      expect(detectInquiries(kyle("kyle you around? want to talk trade", author), { myTeamId: ATL, teams }), author).toEqual([]);
+      expect(detectInquiries(kyle("Kyle I need a center, anything available?", author), { myTeamId: ATL, teams }), author).toEqual([]);
+    }
+    expect(ownFirstNames([{ mine: true, author: "Atlanta Hawks" }, { mine: true, author: "Kyle C" }, { mine: false, author: "LA Lakers(Chris)" }], teams)).toEqual(["Kyle"]);
+    // His surname still reads.
+    expect(detectInquiries(kyle("Kyle, interested in Kuzma", "Kyle C"), { myTeamId: ATL, teams }).map((q) => q.players.map((p) => p.name))).toEqual([["Kyle Kuzma"]]);
   });
 
   it("theirs counts for a day, and stops at their next inquiry in the conversation", () => {

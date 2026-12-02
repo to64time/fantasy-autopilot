@@ -9,8 +9,9 @@
  *
  * - **Which posts**: another owner's DM or group DM with Kyle (never a channel: Kyle's "DMs only"), not an offer (an
  *   offer has both sides: `detectTradeOffers`), that names at least one Hawks player (`readOffer`'s one-sided reading on
- *   the two rosters: "Interested in precious", "Maybe Achiuwa or Poole") and reads as asking: an offer phrase or an
- *   interest word ("interested", "maybe", "lemme know"…).
+ *   the two rosters: "Interested in precious", "Maybe Achiuwa or Poole") in a sentence that asks ("interested",
+ *   "lemme know", "what would it take"…; `ASKING`) and does not say no ("not interested in Poole anymore"). Kyle's own
+ *   first name is never a player's ("Kyle what would it take…" is not Kyle Kuzma).
  * - **Theirs**: the poster's later posts in the same conversation, up to a day and before their next inquiry or offer
  *   there, that name players of their own and none of Kyle's ("I have bagley on a very similar deal": the Knicks, Dec 1
  *   2026): the version "theirs" is built on them.
@@ -19,14 +20,28 @@
  */
 import type { CounterVersion, InquiryCounter } from "./brainstorm";
 import type { TalkPost } from "./league-talk";
-import { type DetectOffersOptions, MAX_OFFER_VERSIONS, type OfferReply, type OfferTeam, type TradeOffer, offerTime, offerWhere, readOffer, repliesTo, sameConversation, teamShortName } from "./trade-offers";
+import { type DetectOffersOptions, MAX_OFFER_VERSIONS, type OfferReply, type OfferTeam, type TradeOffer, offerTime, offerWhere, ownFirstNames, readOffer, repliesTo, sameConversation, teamShortName } from "./trade-offers";
 
 /** Players asked about in one post at most (one set of counters each). */
 export const MAX_INQUIRY_PLAYERS = 3;
 /** Follow-ups that name their players count for this long after the inquiry. */
 export const INQUIRY_FOLLOW_UP_MS = 24 * 3_600_000;
-/** An interest word in a DM that names a Hawks player and offers nothing: "Interested in Poole", "Maybe Achiuwa or Poole … lemme know". */
-const INTEREST = /\b(interested|interest|maybe|available|asking|price|lemme know|let me know|lmk|what would it take|what do you want|what are you looking for|how much|on the block|shopping|looking at|want|wants|need|needs|thoughts|consider)\b/i;
+/**
+ * Asking words, counted only in the sentence that names the Hawks player ("Interested in Poole", "Maybe Achiuwa or Poole
+ * … lemme know", "what would it take to get Poole"). Everyday verbs on their own ("need", "want", "maybe", "thoughts",
+ * "deal", "do you") are not asking: "Did you see Poole last night? I need to watch more" is small talk (audit, Dec 1
+ * 2026).
+ */
+const ASKING =
+  /\b(interested|interest in|available|asking (?:price|for)|price|lemme know|let me know|lmk|what would it take|what(?:'s|’s| is|s)? it take|what do you want|what would you want|what are you looking for|how much|on the block|shopping|looking at|would you (?:move|trade|deal|sell|part with|consider|take)|wanna (?:move|trade|deal)|trade (?:for|me|you)|make (?:you )?an offer|offer (?:for|on)|how about|what about|(?:i|we|i'd|i’d|id|i would|we'd|we’d) (?:want|need|take)|thoughts on (?:moving|trading)|open to (?:moving|trading)|willing to (?:move|trade))\b/i;
+/** A sentence that says no: "not interested in Poole anymore", "I'll pass on Kuzma". */
+const DECLINING = /\b(?:not|no longer|never|isn['’]?t|aren['’]?t|wasn['’]?t|don['’]?t|doesn['’]?t|won['’]?t)\b[^.!?\n]{0,25}\b(?:interested|interest|looking|shopping|want|need)\b|\b(?:pass|passing|out) on\b|\bno (?:interest|thanks)\b/i;
+/** A post's sentences: a line break, "!" / "?", or a full stop that is not an initial's or "Jr." ("P.J. Washington"). */
+const sentencesOf = (text: string): string[] =>
+  text
+    .split(/\n+|(?<=[!?])\s+|(?<=(?<!\b[A-Za-z]|\b[JS]r)\.)\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
 
 export interface InquiryPlayer {
   id: string;
@@ -64,7 +79,9 @@ export function detectInquiries(posts: readonly TalkPost[], o: DetectOffersOptio
   const mine = o.teams.find((t) => t.teamId === o.myTeamId);
   if (!mine) return [];
   const offerIds = new Set((o.offers ?? []).map((x) => x.id));
-  const read = (p: TalkPost, poster: OfferTeam) => readOffer(p.text, poster, mine, { teams: o.teams, ...(o.nicknames ? { nicknames: o.nicknames } : {}), maxVersions: o.maxVersions ?? MAX_OFFER_VERSIONS });
+  const notFirstNames = ownFirstNames(posts, o.teams);
+  const readText = (text: string, poster: OfferTeam) => readOffer(text, poster, mine, { teams: o.teams, ...(o.nicknames ? { nicknames: o.nicknames } : {}), notFirstNames, maxVersions: o.maxVersions ?? MAX_OFFER_VERSIONS });
+  const read = (p: TalkPost, poster: OfferTeam) => readText(p.text, poster);
   const fromOwner = (p: TalkPost) => !p.mine && !!p.teamId && p.teamId !== o.myTeamId && (p.channel.kind === "dm" || p.channel.kind === "group-dm");
   const out: TradeInquiry[] = [];
   for (const p of posts) {
@@ -73,11 +90,18 @@ export function detectInquiries(posts: readonly TalkPost[], o: DetectOffersOptio
     if (!poster) continue;
     const r = read(p, poster);
     if (r.versions.length) continue; // an offer, which the offer reader has
-    const wanted = r.oneSided?.mine ?? [];
+    if (!r.oneSided?.mine.length) continue;
+    // Only a sentence that both asks and names his player counts, and never one that says no.
     const players: InquiryPlayer[] = [];
-    for (const v of wanted) v.give.forEach((id, k) => (players.some((x) => x.id === id) ? undefined : players.push({ id, name: v.giveNames[k]! })));
-    if (!players.length || !(r.cue || INTEREST.test(p.text))) continue;
-    out.push({ id: p.id, at: p.at, channel: p.channel, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), text: p.text, players: players.slice(0, MAX_INQUIRY_PLAYERS), theirs: [], typos: r.typos });
+    const typos: typeof r.typos = [];
+    for (const sentence of sentencesOf(p.text)) {
+      if (!ASKING.test(sentence) || DECLINING.test(sentence)) continue;
+      const rs = readText(sentence, poster);
+      for (const v of rs.oneSided?.mine ?? []) v.give.forEach((id, k) => (players.some((x) => x.id === id) ? undefined : players.push({ id, name: v.giveNames[k]! })));
+      for (const t of rs.typos) if (!typos.some((x) => x.written === t.written)) typos.push(t);
+    }
+    if (!players.length) continue;
+    out.push({ id: p.id, at: p.at, channel: p.channel, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), text: p.text, players: players.slice(0, MAX_INQUIRY_PLAYERS), theirs: [], typos });
   }
   // Theirs: the poster's later posts in the conversation naming players of their own only, up to a day, before their next
   // inquiry or offer there; Kyle's answers after it.

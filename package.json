@@ -50,6 +50,7 @@
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",
     "db:seed": "tsx tools/db-seed.ts",
+    "db:check": "tsx tools/db-migrations-check.ts",
     "roster:import": "tsx tools/import-roster.ts",
     "typecheck:web": "tsc -p apps/web/tsconfig.json",
     "yahoo:rehearse": "tsx tools/yahoo-rehearse.ts",
