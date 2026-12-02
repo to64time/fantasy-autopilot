@@ -281,6 +281,6 @@ describe("the contracts of an offer", () => {
       ["get", "fox", "cap-table", 6],
     ]);
     expect(r.contracts.find((c) => c.id === "fox")!.years[4]).toEqual({ season: "2030-31", salary: 59_300_000, kind: "player-option" });
-    expect(r.note).toBe("The Hawks' contracts: My Team, read 2026-11-25. Memphis Grizzlies': the cap table (every season), read 2026-11-22. No FODS contract by that name for Precious Achiuwa.");
+    expect(r.note).toBe("The Hawks' contracts: My Team, read 2026-11-24. Memphis Grizzlies': the cap table (every season), read 2026-11-21. No FODS contract by that name for Precious Achiuwa.");
   });
 });

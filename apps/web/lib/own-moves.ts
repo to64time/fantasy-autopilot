@@ -11,6 +11,7 @@ import { type Db, type RecordResult, actionEvents, actions, isAllowedTransition,
 import { type RosterPlayer, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { statusLabel } from "./format";
+import { staleExecutorLine } from "./wake";
 
 export type OwnMoveStatus = "submitted" | "awaiting_approval" | "alerted";
 
@@ -117,10 +118,16 @@ function alreadyText(what: string, status: string): string {
 }
 
 const STATUS_TEXT: Record<OwnMoveStatus, string> = {
-  submitted: "Sent to the executor: your PC's loop saves it within a minute and confirms it from Yahoo's re-read.",
+  submitted: "Sent to the executor: it saves it at its next pass (within a minute while your PC's loop runs) and confirms it from Yahoo's re-read.",
   awaiting_approval: "It drops a player the plan marks valuable, so it waits on your to-do for one more Approve.",
   alerted: "This kind of move is not on the ladder yet: it is on your to-do; make it on Yahoo, then tap Done.",
 };
+
+/**
+ * The same warning an Approve gets (Kyle, Nov 22 2026: "Warn me right away") for a move he built on the site that
+ * went straight to the executor: said when the PC loop has not passed in 20 minutes (audit, Dec 1 2026).
+ */
+const loopWarning = (db: Db, r: { actionId: string }, status: string): Promise<string> => (status === "submitted" ? staleExecutorLine(db, [r.actionId], []) : Promise.resolve(""));
 
 async function levelOf(db: Db, leagueId: string, type: ActionType) {
   const { settings } = await settingsInForce(db, leagueId);
@@ -136,7 +143,12 @@ export async function setOwnLineup(db: Db, input: { leagueId: string; periodKey:
   const errors = validateLineup(input.ruleset, input.roster, input.lineup, { previous: input.previous }).filter((v) => v.severity === "error");
   if (hasErrors(errors)) return { ok: false, text: `Not saved: ${errors.map((e) => (e.playerId ? e.message.replace(e.playerId, input.nameOf(e.playerId)) : e.message)).join("; ")}` };
   const moves = input.lineup.filter((a) => input.previous.find((p) => p.playerId === a.playerId)?.slot !== a.slot);
-  if (!moves.length) return { ok: false, text: "Nothing to save: that is the lineup Yahoo had at the last roster read." };
+  if (!moves.length) {
+    // Setting it back to Yahoo's lineup saves nothing, and an earlier lineup of his still approved would be saved at
+    // the next pass: said, so he can cancel it (audit, Dec 1 2026).
+    const waiting = await db.select({ id: actions.id }).from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, input.periodKey), eq(actions.status, "submitted"))).limit(1);
+    return { ok: false, text: `Nothing to save: that is the lineup Yahoo had at the last roster read.${waiting[0] ? " A lineup you already approved for this week still waits to be saved: cancel it on the to-do if you no longer want it." : ""}`, ...(waiting[0] ? { actionId: waiting[0].id } : {}) };
+  }
   const summary = `Your lineup: ${moves.map((a) => `${input.nameOf(a.playerId)} ${input.previous.find((p) => p.playerId === a.playerId)?.slot ?? "?"}→${a.slot}`).join(", ")}`;
   const status = ownMoveStatus(await levelOf(db, input.leagueId, "set_lineup"));
   // The planner's own payload shape, in the planner's order (the roster's), so the same lineup is the same move.
@@ -149,8 +161,8 @@ export async function setOwnLineup(db: Db, input: { leagueId: string; periodKey:
     .from(actions)
     .where(and(eq(actions.leagueId, input.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, input.periodKey), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])));
   for (const o of open) if (o.id !== r.actionId) await transition(db, { actionId: o.id, from: o.status as "proposed", to: "cancelled", actor: SITE_ACTOR, note: `replaced by Kyle's own lineup (${r.actionId})` });
-  if (r.how === "already") return { ok: true, text: `${alreadyText("That lineup", r.status)} It holds for the week.`, actionId: r.actionId, status: r.status as OwnMoveStatus };
-  return { ok: true, text: `${summary}. ${STATUS_TEXT[status]} It holds for the week: later plans only swap out a starter ruled out.`, actionId: r.actionId, status };
+  if (r.how === "already") return { ok: true, text: `${alreadyText("That lineup", r.status)} It holds for the week.${await loopWarning(db, r, r.status)}`, actionId: r.actionId, status: r.status as OwnMoveStatus };
+  return { ok: true, text: `${summary}. ${STATUS_TEXT[status]} It holds for the week: later plans only swap out a starter ruled out.${await loopWarning(db, r, status)}`, actionId: r.actionId, status };
 }
 
 /**
@@ -171,7 +183,7 @@ export async function ownPickup(db: Db, input: { leagueId: string; periodKey: st
   const r = await record(db, { leagueId: input.leagueId, periodKey: input.periodKey, type, payload: { add: add?.id ?? null, drop: drop?.id ?? null, ...(add ? { position: add.position } : {}) }, summary, status, note: "picked on the site" });
   if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
   if (r.how === "already") return { ok: true, text: alreadyText(summary, r.status), actionId: r.actionId, status: r.status as OwnMoveStatus };
-  return { ok: true, text: `${summary}. ${STATUS_TEXT[status]}${valuableDrop && status !== "alerted" ? ` (${valuableDrop})` : ""}`, actionId: r.actionId, status };
+  return { ok: true, text: `${summary}. ${STATUS_TEXT[status]}${valuableDrop && status !== "alerted" ? ` (${valuableDrop})` : ""}${await loopWarning(db, r, status)}`, actionId: r.actionId, status };
 }
 
 /**
@@ -188,5 +200,5 @@ export async function ownTradeProposal(db: Db, input: { leagueId: string; period
   const r = await record(db, { leagueId: input.leagueId, periodKey: input.periodKey, type: "trade_propose", payload: { team: input.team, give: [...input.give], get: [...input.get] }, summary, status, note: "built on the site" });
   if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
   if (r.how === "already") return { ok: true, text: alreadyText(summary, r.status), actionId: r.actionId, status: r.status as OwnMoveStatus };
-  return { ok: true, text: `${summary}. ${status === "submitted" ? "Sent to the executor: your PC's loop proposes it on Yahoo and confirms it from the re-read." : STATUS_TEXT[status]}`, actionId: r.actionId, status };
+  return { ok: true, text: `${summary}. ${status === "submitted" ? "Sent to the executor: it proposes it on Yahoo at its next pass and confirms it from the re-read." : STATUS_TEXT[status]}${await loopWarning(db, r, status)}`, actionId: r.actionId, status };
 }

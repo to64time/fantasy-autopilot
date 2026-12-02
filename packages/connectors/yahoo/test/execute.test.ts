@@ -452,6 +452,13 @@ describe("importRosters", () => {
   const teams = [...new Set(scrape.map((r) => r.team))].sort((a, b) => a - b);
   const pages = (rows: ScrapeRow[]) => Object.fromEntries(teams.map((t) => [teamPageUrl(ref, t, 5), renderTeamPage(rows.filter((r) => r.team === t), index)]));
 
+  it("refuses to save an import with no team read, or without my own team (audit, Dec 1 2026)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    await expect(importRosters(db, new RecordedBrowser({}), { ref, teams: [], leagueId: "hypeseason", period, ruleset, index })).rejects.toThrow(/no team was read/);
+    expect(await db.select({ id: snapshots.id }).from(snapshots)).toEqual([]);
+    await close();
+  });
   it("saves every team as a roster-import snapshot the planner can read", async () => {
     const { db, close } = await league("observe");
     const r = await importRosters(db, new RecordedBrowser(pages(scrape)), { ref, teams, leagueId: "hypeseason", period, ruleset, index });

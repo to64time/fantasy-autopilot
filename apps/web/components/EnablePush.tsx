@@ -15,7 +15,18 @@ type State = "checking" | "no-keys" | "unsupported" | "add-to-home" | "denied" |
  * to the Home Screen and opened from its icon, and asks only after a tap: so this says what is missing, registers the
  * service worker, and on the tap asks iOS, subscribes, and stores the subscription on the site.
  */
-export function EnablePush({ vapidPublicKey }: { vapidPublicKey?: string }) {
+/** SHA-256 of a string as hex, the browser's way (matches the site's `endpointHash`). */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * `activeHashes`: the hashes of the endpoints the site holds as on (undefined when it could not read them). A phone
+ * whose browser holds a subscription the site does not (turned off on this page, or its sign-up never stored) is "off"
+ * with the button, so it can be signed up again (audit, Dec 1 2026: it read "on" with no button, and no push came).
+ */
+export function EnablePush({ vapidPublicKey, activeHashes }: { vapidPublicKey?: string; activeHashes?: readonly string[] }) {
   const [state, setState] = useState<State>("checking");
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -29,12 +40,17 @@ export function EnablePush({ vapidPublicKey }: { vapidPublicKey?: string }) {
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       if (Notification.permission === "denied") return setState("denied");
       const sub = await reg.pushManager.getSubscription();
-      setState(sub && Notification.permission === "granted" ? "on" : "off");
+      if (!sub || Notification.permission !== "granted") return setState("off");
+      if (activeHashes && !activeHashes.includes(await sha256Hex(sub.endpoint))) {
+        setNote("It was turned off here, or its sign-up never reached the site: turn it on again.");
+        return setState("off");
+      }
+      setState("on");
     })().catch((e: unknown) => {
       setNote((e as Error).message);
       setState("error");
     });
-  }, [vapidPublicKey]);
+  }, [vapidPublicKey, activeHashes]);
 
   async function turnOn() {
     setState("working");
@@ -68,7 +84,7 @@ export function EnablePush({ vapidPublicKey }: { vapidPublicKey?: string }) {
   };
   return (
     <div className="stack-sm">
-      <p className="ink2">{say[state]}{state === "error" && note ? `: ${note}` : state === "on" && note ? ` ${note}` : ""}</p>
+      <p className="ink2">{say[state]}{state === "error" && note ? `: ${note}` : (state === "on" || state === "off") && note ? ` ${note}` : ""}</p>
       {state === "off" || state === "error" ? (
         <div className="row">
           <button type="button" className="btn go" onClick={turnOn}>Turn on notifications on this iPhone</button>

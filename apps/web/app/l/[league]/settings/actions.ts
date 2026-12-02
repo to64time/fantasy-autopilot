@@ -139,6 +139,8 @@ export async function changeScan(formData: FormData): Promise<void> {
     await deleteScan(db(), id);
     done(l.id, "scan-deleted");
   }
+  // Only the three words the page's buttons send: anything else used to read as "turn it off" (audit, Dec 1 2026).
+  if (what !== "on" && what !== "off") redirect(back(l.id, `error=${encodeURIComponent("That scan change was not understood; nothing changed.")}`));
   await updateScan(db(), id, { enabled: what === "on" });
   done(l.id, what === "on" ? "scan-on" : "scan-off");
 }

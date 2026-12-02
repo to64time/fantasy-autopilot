@@ -67,6 +67,8 @@ describe("the test push and turning a phone off", () => {
     const f = new FormData();
     f.set("back", "/devices");
     delete process.env.VAPID_PUBLIC_KEY;
+    // The keys are also derived from APPROVAL_SECRET: a shell that exports it must not change this test (audit, Dec 1 2026).
+    delete process.env.APPROVAL_SECRET;
     expect(await redirectOf(() => sendTestPush(f))).toMatch(/push keys are not set on the site yet: APPROVAL_SECRET or the VAPID pair/);
     process.env.VAPID_PUBLIC_KEY = "pub";
     process.env.VAPID_PRIVATE_KEY = "priv";
@@ -114,5 +116,15 @@ describe("the keys and the device names", () => {
     expect(deviceName(IPHONE)).toBe("iPhone");
     expect(deviceName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe("Windows PC");
     expect(deviceName(undefined)).toBe("This device");
+  });
+});
+
+describe("the phone's own state", () => {
+  it("the page's endpoint hash is the SHA-256 the browser computes, so a subscription the site holds as off reads off", async () => {
+    const { endpointHash } = await import("../lib/push-endpoint");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint));
+    const browser = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    expect(endpointHash(sub.endpoint)).toBe(browser);
+    expect(endpointHash(`${sub.endpoint}x`)).not.toBe(browser);
   });
 });

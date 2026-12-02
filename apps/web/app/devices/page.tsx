@@ -5,6 +5,7 @@ import { actUrl } from "@/lib/act";
 import { siteVapid } from "@/lib/vapid";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
+import { endpointHash } from "@/lib/push-endpoint";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function Devices({ searchParams }: { searchParams: Promise<
       <Flash sp={await searchParams} />
       <section className="card stack-sm" aria-labelledby="this">
         <h2 id="this" className="eyebrow">This phone</h2>
-        <EnablePush vapidPublicKey={siteVapid()?.publicKey} />
+        <EnablePush vapidPublicKey={siteVapid()?.publicKey} activeHashes={phones ? active.map((p) => endpointHash(p.endpoint)) : undefined} />
         <p className="notes">On an iPhone the notification shows its title and text with no buttons; a tap opens the alert in the app, where Approve / Reject wait. Slack&apos;s message keeps its one-tap buttons.</p>
       </section>
       <section className="card stack-sm" aria-labelledby="phones">

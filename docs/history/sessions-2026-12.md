@@ -59,6 +59,22 @@ entries as they were written.
   unverified (the write is never re-sent). A busy answer on FODS's sign-in page is `FodsBrowserUnavailableError`.
   Slack API calls time out at 20 s.
 
+- **Batch 4 merged (PR #171) on green CI.** **Batches 5 and 6, one PR.**
+  - Yahoo save path: `planBase` lays only the earlier save's own changes (`changed` on its confirming event) over the
+    plan's read, so Kyle's edits before that save stay his and a second approved lineup no longer puts his players
+    back unsaid; a drop alone is "already made" only on a page showing the whole roster minus him
+    (`expectedRosterSize` from the latest import); `importRosters` refuses an import with no team or without his own.
+  - Site: a move built on the site gets the PC-loop warning an Approve gets, and the text no longer promises "within
+    a minute"; setting the lineup back to Yahoo's says when an earlier approved lineup still waits; a phone the site
+    holds as off (or never stored) shows the sign-up button again (`activeHashes`, `lib/push-endpoint.ts`); Today's
+    tile reads "TOP 10" with the play-in beside; before 9 AM PT yesterday's Hawks plan is "Yesterday's plan ...
+    today's runs at 9 AM", muted; the Exceptions page tags each row blocking or notice; "Injuries: ESPN live <time>"
+    when the run used the live list; the offer contracts note uses the Pacific day; a Slack body over the limit is cut
+    at a line break with "cut here: the rest is on the site"; `changeScan` refuses an unknown value;
+    `devices.test.ts` no longer depends on `APPROVAL_SECRET` in the shell.
+  - Not done from these two groups: the app badge against the capped inbox count (differs only past 20 exceptions
+    or 30 scan findings).
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's

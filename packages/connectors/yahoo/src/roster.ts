@@ -161,6 +161,10 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   ledgerMoved?: ReadonlySet<string>;
 }): Promise<ImportResult> {
   const reads = await readLeagueRosters(browser, input);
+  // No team read, or my own team missing: saved as the newest import, it read as an empty league to every job after
+  // it (audit, Dec 1 2026; `tools/import-roster.ts` already refuses this, BUG-184).
+  if (!reads.length) throw new Error("roster import: no team was read (check --teams); nothing saved");
+  if (!reads.some((r) => r.team === input.ref.team)) throw new Error(`roster import: my team (${input.ref.team}) is not among the teams read (${reads.map((r) => r.team).join(", ")}); nothing saved`);
   const previous = await latestImport(db, input.leagueId);
   const rosters: Record<string, ImportedPlayer[]> = {};
   const standings: Record<string, TeamOverview> = {};
