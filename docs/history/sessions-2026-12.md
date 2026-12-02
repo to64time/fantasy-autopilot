@@ -121,6 +121,10 @@ entries as they were written.
     CPU and the Trades page's season replay (to measure on production first); removing the unused ingest sources
     (dead code, no effect); the held push rung twice (already retried once; the window left is two failed writes).
 
+- **PR #174 merged on green CI (`430a8ad`) and deployed at 1:21 PM PST:** version `20261202.3` ("The database has all
+  14 migrations"). At 2:00 PM: no open exception, the PC loop passing (1:58 PM). A check-in is booked for 3:12 PM PST
+  on the 3:00 PM Hawks plan.
+
 ## Session 4z — Tue Dec 1, 2026, about 10 AM-2 PM PST (cloud chat; the repo attached after the start): the Knicks' inquiry, the Jan 15 deadline (branch `claude/trade-deadline-jan-15`)
 - Started from Kyle's pasted summary of Session 4u-4y's evening. The repo matched it (#167 the last merge, nothing
   open). `pnpm hawks:deadlines`: nothing within 14 days. Slack: no replies under the #tradeblock post (2 🔥), Gino's
