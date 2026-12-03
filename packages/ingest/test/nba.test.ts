@@ -18,6 +18,9 @@ import {
   normalizeNbaTeam,
   parseCsv,
   parseNbaDepthCharts,
+  ESPN_INJURIES_PAGE_SCRIPT,
+  espnPageDate,
+  parseEspnInjuriesPage,
   parseEspnLiveInjuries,
   parseNbaInjuries,
   parseNbaPlayerBox,
@@ -265,3 +268,71 @@ describe("ESPN's live injury list", () => {
   });
 });
 
+
+describe("ESPN's injuries page (the last route, Dec 3 2026)", () => {
+  const fetchedAt = new Date("2026-12-03T23:00:00Z");
+  const player = (id: string, name: string) => ({ text: name, href: `https://www.espn.com/nba/player/_/id/${id}/${name.toLowerCase().replace(/ /g, "-")}` });
+  const head = ["NAME", "POS", "EST. RETURN DATE", "STATUS", "COMMENT"];
+  it("reads each team's table by its header: id from the link, status, return date, the comment's day and injury", () => {
+    const read = {
+      url: "https://www.espn.com/nba/injuries",
+      tables: [
+        {
+          team: "Atlanta Hawks",
+          teamHref: "https://www.espn.com/nba/team/_/name/atl/atlanta-hawks",
+          head,
+          rows: [
+            [player("4277905", "Trae Young"), { text: "PG" }, { text: "Dec 5" }, { text: "Out" }, { text: "Dec 2: Young (right calf) won't play Wednesday against the Magic." }],
+            [player("4065648", "Jalen Johnson"), { text: "F" }, { text: "Dec 4" }, { text: "Day-To-Day" }, { text: "Dec 3: Johnson is questionable for Thursday's game." }],
+          ],
+        },
+        { team: "Golden State Warriors", teamHref: "https://www.espn.com/nba/team/_/name/gs/golden-state-warriors", head, rows: [[player("6589", "Late Season"), { text: "G" }, { text: "Jan 10" }, { text: "Out For Season" }, { text: "" }]] },
+      ],
+    };
+    const rows = parseEspnInjuriesPage(read, fetchedAt)!;
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toEqual({ asOf: "2026-12-02", athleteId: "4277905", name: "Trae Young", team: "ATL", position: "PG", status: "Out", fantasyStatus: "OUT", returnDate: "2026-12-05", injury: "Right calf", comment: "Dec 2: Young (right calf) won't play Wednesday against the Magic." });
+    expect(rows[1]).toMatchObject({ athleteId: "4065648", fantasyStatus: "GTD", asOf: "2026-12-03", injury: undefined });
+    // No time on the page: never newer than a Fantrax tag with one.
+    expect(rows[1]!.updatedAt).toBeUndefined();
+    // A January return read in December is next year's; no comment: the read's day.
+    expect(rows[2]).toMatchObject({ team: "GSW", fantasyStatus: "OFS", returnDate: "2027-01-10", asOf: "2026-12-03", comment: undefined });
+  });
+  it("a table with no header: ESPN's column order; a header with no name or status column, or rows with no player link: skipped", () => {
+    const rows = parseEspnInjuriesPage(
+      {
+        tables: [
+          { head: [], rows: [[player("1", "No Header"), { text: "C" }, { text: "" }, { text: "Out" }, { text: "Oct 30: knee." }]] },
+          { head: ["TEAM", "W", "L"], rows: [[{ text: "Hawks" }, { text: "10" }, { text: "10" }]] },
+          { head, rows: [[{ text: "No Link" }, { text: "G" }, { text: "" }, { text: "Out" }, { text: "" }], [player("2", "No Status"), { text: "G" }, { text: "" }, { text: "" }, { text: "" }]] },
+        ],
+      },
+      fetchedAt,
+    )!;
+    expect(rows.map((r) => r.athleteId)).toEqual(["1"]);
+    expect(rows[0]).toMatchObject({ position: "C", returnDate: undefined, asOf: "2026-10-30", team: undefined });
+  });
+  it("a page with no table or nobody on it (a challenge page, a redirect): not used, the daily file stands; odd input never throws", () => {
+    expect(parseEspnInjuriesPage({ url: "x", tables: [], text: "Access Denied" }, fetchedAt)).toBeUndefined();
+    expect(parseEspnInjuriesPage({ tables: [{ head, rows: [] }] }, fetchedAt)).toBeUndefined();
+    expect(parseEspnInjuriesPage(undefined, fetchedAt)).toBeUndefined();
+    expect(parseEspnInjuriesPage({ tables: [null, { head: null, rows: [null, [null, 5]] }] }, fetchedAt)).toBeUndefined();
+  });
+  it("dates as the page writes them", () => {
+    expect(espnPageDate("Dec 5", fetchedAt)).toBe("2026-12-05");
+    expect(espnPageDate("Jan 10", fetchedAt)).toBe("2027-01-10");
+    expect(espnPageDate("Oct 15", fetchedAt)).toBe("2026-10-15");
+    // A comment's day looks back: a September note read in December is this year's, a December one read in January last year's.
+    expect(espnPageDate("Sept 9", fetchedAt, "back")).toBe("2026-09-09");
+    expect(espnPageDate("Dec 30", new Date("2027-01-04T20:00:00Z"), "back")).toBe("2026-12-30");
+    expect(espnPageDate("Jan 3", new Date("2027-01-04T20:00:00Z"), "back")).toBe("2027-01-03");
+    expect(espnPageDate("Feb 2, 2027", fetchedAt)).toBe("2027-02-02");
+    expect(espnPageDate("", fetchedAt)).toBeUndefined();
+    expect(espnPageDate("TBD", fetchedAt)).toBeUndefined();
+    expect(espnPageDate("Dec 45", fetchedAt)).toBeUndefined();
+  });
+  it("the browser's script is one expression the page can run", () => {
+    expect(() => new Function(`return ${ESPN_INJURIES_PAGE_SCRIPT}`)).not.toThrow();
+    expect(ESPN_INJURIES_PAGE_SCRIPT).toContain("/\\s+/g");
+  });
+});

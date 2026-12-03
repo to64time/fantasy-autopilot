@@ -5,7 +5,7 @@
  * The history (daily since Sep 8 2026) is the training set for an NBA injury-persistence fit later.
  */
 import { type Row, num } from "../csv";
-import { ESPN_TEAM_IDS, type NbaTeam } from "./teams";
+import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
 export type NbaInjuryStatus = "OUT" | "GTD" | "OFS" | "unknown";
 
@@ -121,3 +121,123 @@ export function parseEspnLiveInjuries(json: unknown, fetchedAt: Date): NbaLiveIn
   return out.length ? out : undefined;
 }
 
+
+/**
+ * The live list's other address: the same API on ESPN's `site.web.api` host (Dec 3 2026). From Dec 2 3 PM PT Akamai
+ * refused `site.api.espn.com` to the Browserless browser while `site.web.api.espn.com` kept answering the nightly
+ * per-player news read; the same path and answer there is unverified until the first read (the archive says the route).
+ */
+export const ESPN_NBA_INJURIES_MIRROR = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries";
+
+/** One cell of a table on ESPN's injuries page: its text and its first link. */
+export interface EspnPageCell {
+  text: string;
+  href?: string;
+}
+
+/**
+ * ESPN's injuries page (www.espn.com/nba/injuries) as the browser read it (`ESPN_INJURIES_PAGE_SCRIPT`): every table
+ * with its title (the team's name and link), header and rows, plus where the page was and how it starts, for the
+ * archive when nothing parses.
+ */
+export interface EspnInjuriesPageRead {
+  url?: string;
+  title?: string;
+  tables: Array<{ team?: string; teamHref?: string; head: string[]; rows: EspnPageCell[][] }>;
+  /** The page's first text, when it had no table (a challenge page, a redirect). */
+  text?: string;
+}
+
+/**
+ * The script the browser runs on ESPN's injuries page (`page.evaluate`, a string so no bundler rewrites it): reads every
+ * table as text and links only; the parsing is `parseEspnInjuriesPage`, here in Node, where the tests reach it.
+ */
+export const ESPN_INJURIES_PAGE_SCRIPT = `(() => {
+  const cell = (c) => { const a = c.querySelector("a[href]"); return { text: (c.innerText || c.textContent || "").replace(/\\s+/g, " ").trim(), href: a ? a.href : undefined }; };
+  const tables = Array.from(document.querySelectorAll("table")).map((t) => {
+    const box = t.closest(".ResponsiveTable") || t.parentElement;
+    const title = box ? box.querySelector(".Table__Title") : null;
+    const link = title ? title.querySelector("a[href]") : null;
+    return {
+      team: title ? (title.innerText || title.textContent || "").replace(/\\s+/g, " ").trim() : undefined,
+      teamHref: link ? link.href : undefined,
+      head: Array.from(t.querySelectorAll("thead th, thead td")).map((c) => (c.innerText || c.textContent || "").replace(/\\s+/g, " ").trim()),
+      rows: Array.from(t.querySelectorAll("tbody tr")).map((r) => Array.from(r.querySelectorAll("td")).map(cell)),
+    };
+  });
+  const text = tables.length ? undefined : ((document.body && (document.body.innerText || document.body.textContent)) || "").replace(/\\s+/g, " ").trim().slice(0, 1500);
+  return { url: location.href, title: document.title, tables, text };
+})()`;
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+/**
+ * "Dec 5" or "Dec 5, 2026" -> YYYY-MM-DD. Without a year, by which way the date looks from the read: a return date
+ * (`ahead`) more than about two months before it is next year's ("Jan 10" read in December); a comment's date (`back`)
+ * more than a week after it is last year's ("Dec 30" read in January).
+ */
+export function espnPageDate(text: string | undefined, fetchedAt: Date, toward: "ahead" | "back" = "ahead"): string | undefined {
+  const m = text?.trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,\s*(\d{4}))?/);
+  if (!m) return undefined;
+  const month = MONTHS[m[1]!.toLowerCase()];
+  const d = Number(m[2]);
+  if (!month || d < 1 || d > 31) return undefined;
+  if (m[3]) return ymd(Number(m[3]), month, d);
+  const y = fetchedAt.getUTCFullYear();
+  const same = Date.UTC(y, month - 1, d);
+  if (toward === "ahead") return same < fetchedAt.getTime() - 60 * 86_400_000 ? ymd(y + 1, month, d) : ymd(y, month, d);
+  return same > fetchedAt.getTime() + 7 * 86_400_000 ? ymd(y - 1, month, d) : ymd(y, month, d);
+}
+
+/**
+ * ESPN's injuries page -> the live list (`EspnInjuriesPageRead`): the last route when no address of the API answers.
+ * Columns by their header (NAME, POS, EST. RETURN DATE, STATUS, COMMENT), in that order when a table has no header; a
+ * player's id from his link (`/id/<n>/`), the team from the title's link (`/name/<code>/`). The page gives no time
+ * of update, so `updatedAt` stays unset (a disagreeing Fantrax tag with a time wins: `newestInjury`); the day is the
+ * one the comment starts with ("Dec 2: ..."), else the read's. The injury is the comment's first parenthesis ("(calf)").
+ * Undefined when nothing parses (the caller keeps the daily file); unverified until the first read of the page.
+ */
+export function parseEspnInjuriesPage(read: unknown, fetchedAt: Date): NbaLiveInjury[] | undefined {
+  const tables = (read as EspnInjuriesPageRead | undefined)?.tables;
+  if (!Array.isArray(tables)) return undefined;
+  const out: NbaLiveInjury[] = [];
+  const text = (c: EspnPageCell | undefined) => (typeof c?.text === "string" ? c.text.trim() : "");
+  for (const t of tables) {
+    if (!t || !Array.isArray(t.rows)) continue;
+    const head = (Array.isArray(t.head) ? t.head : []).map((h) => String(h ?? "").toUpperCase());
+    const col = (test: (h: string) => boolean, fallback: number) => {
+      const i = head.findIndex(test);
+      return i >= 0 ? i : head.length ? -1 : fallback;
+    };
+    const iName = col((h) => h === "NAME" || h === "PLAYER", 0);
+    const iPos = col((h) => h === "POS" || h.startsWith("POSITION"), 1);
+    const iReturn = col((h) => h.includes("RETURN"), 2);
+    const iStatus = col((h) => h === "STATUS", 3);
+    const iComment = col((h) => h.includes("COMMENT") || h.includes("DESCRIPTION"), 4);
+    if (iName < 0 || iStatus < 0) continue;
+    const team = normalizeNbaTeam(t.teamHref?.match(/\/name\/([a-z]+)\b/i)?.[1]);
+    for (const row of t.rows) {
+      if (!Array.isArray(row)) continue;
+      const athleteId = row[iName]?.href?.match(/\/id\/(\d+)/)?.[1];
+      const status = text(row[iStatus]);
+      if (!athleteId || !status) continue;
+      const comment = iComment >= 0 ? text(row[iComment]) || undefined : undefined;
+      const said = comment?.match(/^([A-Za-z]{3}[a-z]*\.?\s+\d{1,2}(?:,\s*\d{4})?):/)?.[1];
+      const injury = comment?.match(/\(([^)]+)\)/)?.[1]?.trim();
+      out.push({
+        asOf: espnPageDate(said, fetchedAt, "back") ?? fetchedAt.toISOString().slice(0, 10),
+        athleteId,
+        name: text(row[iName]),
+        team,
+        position: iPos >= 0 ? text(row[iPos]) : "",
+        status,
+        fantasyStatus: LIVE_STATUS[status.toLowerCase()] ?? "unknown",
+        returnDate: iReturn >= 0 ? espnPageDate(text(row[iReturn]), fetchedAt) : undefined,
+        injury: injury ? injury[0]!.toUpperCase() + injury.slice(1) : undefined,
+        comment,
+      });
+    }
+  }
+  return out.length ? out : undefined;
+}

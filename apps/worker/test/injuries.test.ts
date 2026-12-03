@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { NbaLiveInjury } from "@fa/ingest";
 import { loadEspnLiveInjuries, newestInjury, tagSinceFromReads, tagsInArchivedRead } from "../src/lib/hawks";
-import type { JsonBrowser } from "../src/lib/browserless";
+import { type JsonBrowser, readJsonInBrowser } from "../src/lib/browserless";
 
 const espn = (fantasyStatus: NbaLiveInjury["fantasyStatus"], updatedAt?: string): NbaLiveInjury => ({ asOf: "2026-10-24", athleteId: "1", name: "P", position: "G", status: "x", fantasyStatus, injury: "Knee", updatedAt: updatedAt ? new Date(updatedAt) : undefined });
 const out = { status: "OUT" as const, label: "Hamstring - Out - Expected return Oct 30" };
@@ -50,11 +50,14 @@ describe("since when Fantrax shows a tag", () => {
 
 describe("loadEspnLiveInjuries", () => {
   type Answer = { status: number; body: string; server?: string };
-  // `pages`: what each address answers on a goto; `fetched`: what a fetch from inside the page answers.
-  const browser = (pages: Record<string, Answer | Error>, fetched?: Answer | Error) => {
+  type Fetched = Answer | Error | Array<Answer | Error>;
+  // `pages`: what each address answers on a goto; `fetched`: what a fetch of each address from inside the page answers
+  // (a list: one answer per try); `scraped`: what the page's own tables read as.
+  const browser = (pages: Record<string, Answer | Error>, fetched: Record<string, Fetched> = {}, scraped?: unknown) => {
     const urls: string[] = [];
     const agents: Array<string | undefined> = [];
     let closed = false;
+    const tries = new Map<string, number>();
     const b: JsonBrowser = {
       newContext: async (options) => {
         agents.push(options.userAgent);
@@ -67,11 +70,22 @@ describe("loadEspnLiveInjuries", () => {
               if (a instanceof Error) throw a;
               return { status: () => a.status, text: async () => a.body, headers: (): Record<string, string> => (a.server ? { server: a.server } : {}) };
             },
-            evaluate: async <R, A>(_fn: (arg: A) => R | Promise<R>, arg: A) => {
-              urls.push(`fetch ${(arg as unknown as readonly [string, number])[0]}`);
-              if (!fetched) throw new Error("no fetch expected");
-              if (fetched instanceof Error) throw fetched;
-              return { status: fetched.status, server: fetched.server, body: fetched.body } as R;
+            waitForLoadState: async () => void urls.push("load"),
+            evaluate: async <R, A>(fn: string | ((arg: A) => R | Promise<R>), arg?: A) => {
+              if (typeof fn === "string") {
+                urls.push("read the page");
+                if (scraped instanceof Error) throw scraped;
+                return scraped as R;
+              }
+              const u = (arg as unknown as readonly [string, number])[0];
+              urls.push(`fetch ${u}`);
+              const all = fetched[u];
+              if (!all) throw new Error("no fetch expected");
+              const n = tries.get(u) ?? 0;
+              tries.set(u, n + 1);
+              const f = Array.isArray(all) ? all[Math.min(n, all.length - 1)]! : all;
+              if (f instanceof Error) throw f;
+              return { status: f.status, server: f.server, body: f.body } as R;
             },
           }),
         };
@@ -81,46 +95,79 @@ describe("loadEspnLiveInjuries", () => {
     return { connect: async () => b, urls, agents, closed: () => closed };
   };
   const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries";
+  const MIRROR = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries";
   const PAGE = "https://www.espn.com/nba/injuries";
   const doc = { injuries: [{ id: "1", injuries: [{ date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "9", displayName: "P" }, details: { fantasyStatus: { abbreviation: "OUT" } } }] }] };
+  const ok: Answer = { status: 200, body: JSON.stringify(doc) };
   const denied: Answer = { status: 403, server: "AkamaiGHost", body: "<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY>Reference #18.1</BODY></HTML>" };
+  const refused = (url: string) => `HTTP 403 from ${url} (server AkamaiGHost): Access Denied Reference #18.1`;
+  const page: Answer = { status: 200, body: "<html></html>" };
+  const destroyed = new Error("page.evaluate: Execution context was destroyed, most likely because of a navigation");
+  const tables = { url: PAGE, title: "NBA Injuries", tables: [{ team: "Atlanta Hawks", head: ["NAME", "POS", "EST. RETURN DATE", "STATUS", "COMMENT"], rows: [[{ text: "P", href: "https://www.espn.com/nba/player/_/id/9/p" }, { text: "G" }, { text: "Oct 30" }, { text: "Out" }, { text: "Oct 24: P (knee) is out." }]] }] };
   const now = t("2026-10-24T22:00:00Z");
-  it("reads ESPN's list in the browser, as a real Chrome, and keeps a trimmed record", async () => {
-    const b = browser({ [API]: { status: 200, body: JSON.stringify(doc) } });
+  it("reads ESPN's list in the browser, as a real Chrome, and keeps a trimmed record with the route", async () => {
+    const b = browser({ [API]: ok });
     const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: "Mozilla/5.0 Chrome/155" });
     expect(b.urls).toEqual([API]);
     expect(b.agents).toEqual(["Mozilla/5.0 Chrome/155"]);
     expect(b.closed()).toBe(true);
     expect(r.error).toBeUndefined();
     expect(r.live?.byAthlete.get("9")?.fantasyStatus).toBe("OUT");
-    expect(r.record).toMatchObject({ players: 1, fetchedAt: now.toISOString() });
+    expect(r.record).toMatchObject({ players: 1, fetchedAt: now.toISOString(), route: API, how: "address" });
+    expect(r.record).not.toHaveProperty("refused");
   });
-  it("the address refused: fetches it from ESPN's own injuries page in the same browser", async () => {
-    const b = browser({ [API]: denied, [PAGE]: { status: 200, body: "<html></html>" } }, { status: 200, body: JSON.stringify(doc) });
+  it("the address refused (Akamai, from Dec 2 2026): the site.web.api mirror in the same browser, the refusal on record", async () => {
+    const b = browser({ [API]: denied, [MIRROR]: ok });
     const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: undefined });
-    expect(b.urls).toEqual([API, PAGE, `fetch ${API}`]);
+    expect(b.urls).toEqual([API, MIRROR]);
+    expect(r.live?.byAthlete.get("9")?.fantasyStatus).toBe("OUT");
+    expect(r.record).toMatchObject({ route: MIRROR, how: "address", refused: [refused(API)] });
+  });
+  it("both addresses refused: fetched from ESPN's own page once it settled; a fetch its reload cut off is tried once more", async () => {
+    const b = browser({ [API]: denied, [MIRROR]: denied, [PAGE]: page }, { [API]: denied, [MIRROR]: [destroyed, ok] });
+    const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: undefined });
+    expect(b.urls).toEqual([API, MIRROR, PAGE, "load", `fetch ${API}`, `fetch ${MIRROR}`, "load", `fetch ${MIRROR}`]);
     expect(r.error).toBeUndefined();
     expect(r.live?.byAthlete.get("9")?.fantasyStatus).toBe("OUT");
+    expect(r.record).toMatchObject({ route: MIRROR, how: "page-fetch", refused: [refused(API), refused(MIRROR), `${API} from ${PAGE}: ${refused(API)}`] });
   });
-  it("both routes refused: who refused and how, on record", async () => {
-    const b = browser({ [API]: denied, [PAGE]: { status: 200, body: "<html></html>" } }, denied);
+  it("no address answers anywhere: the page's own tables, without a time of update", async () => {
+    const b = browser({ [API]: denied, [MIRROR]: denied, [PAGE]: page }, { [API]: denied, [MIRROR]: new Error("TypeError: Failed to fetch") }, tables);
+    const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: undefined });
+    expect(b.urls).toEqual([API, MIRROR, PAGE, "load", `fetch ${API}`, `fetch ${MIRROR}`, "read the page"]);
+    expect(r.error).toBeUndefined();
+    expect(r.live?.byAthlete.get("9")).toMatchObject({ fantasyStatus: "OUT", injury: "Knee", returnDate: "2026-10-30" });
+    expect(r.live?.byAthlete.get("9")?.updatedAt).toBeUndefined();
+    expect(r.record).toMatchObject({ players: 1, route: PAGE, how: "page" });
+    expect((r.record.refused as string[])[3]).toBe(`${MIRROR} from ${PAGE}: TypeError: Failed to fetch`);
+  });
+  it("every route refused: each one's reason on record, and what the page showed when nothing on it parsed", async () => {
+    const b = browser({ [API]: denied, [MIRROR]: denied, [PAGE]: page }, { [API]: denied, [MIRROR]: denied }, new Error("boom"));
     const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: undefined });
     expect(r.live).toBeUndefined();
-    expect(r.error).toBe(`HTTP 403 from ${API} (server AkamaiGHost): Access Denied Reference #18.1; through ${PAGE}: HTTP 403 from ${API} (server AkamaiGHost): Access Denied Reference #18.1`);
+    expect(r.error).toBe([refused(API), refused(MIRROR), `${API} from ${PAGE}: ${refused(API)}`, `${MIRROR} from ${PAGE}: ${refused(MIRROR)}`, `reading ${PAGE}: boom`].join("; "));
     expect(r.record).toMatchObject({ error: r.error });
-    const page = await loadEspnLiveInjuries({ connect: browser({ [API]: denied, [PAGE]: { ...denied } }).connect, now, userAgent: undefined });
-    expect(page.error).toMatch(/through https:\/\/www\.espn\.com\/nba\/injuries: HTTP 403 from https:\/\/www\.espn\.com\/nba\/injuries \(server AkamaiGHost\)/);
-    const cors = await loadEspnLiveInjuries({ connect: browser({ [API]: denied, [PAGE]: { status: 200, body: "" } }, new Error("TypeError: Failed to fetch")).connect, now, userAgent: undefined });
-    expect(cors.error).toMatch(/through .*: TypeError: Failed to fetch$/);
+    const empty = await loadEspnLiveInjuries({ connect: browser({ [API]: denied, [MIRROR]: denied, [PAGE]: page }, { [API]: denied, [MIRROR]: denied }, { url: "https://www.espn.com/challenge", tables: [], text: "Access Denied" }).connect, now, userAgent: undefined });
+    expect(empty.error).toBe("ESPN's injuries page had no player we could read");
+    expect(empty.record).toMatchObject({ error: "unrecognized answer", how: "page", raw: expect.stringContaining("challenge") });
+    const nothing = await loadEspnLiveInjuries({ connect: browser({ [API]: denied, [MIRROR]: denied, [PAGE]: page }, { [API]: denied, [MIRROR]: denied }, undefined).connect, now, userAgent: undefined });
+    expect(nothing.error).toMatch(/reading https:\/\/www\.espn\.com\/nba\/injuries: nothing on the page$/);
+    const pageDenied = await loadEspnLiveInjuries({ connect: browser({ [API]: denied, [MIRROR]: denied, [PAGE]: denied }).connect, now, userAgent: undefined });
+    expect(pageDenied.error).toBe(`${refused(API)}; ${refused(MIRROR)}; ${PAGE}: ${refused(PAGE)}`);
+  });
+  it("an address that answers with a page instead of JSON: the next route", async () => {
+    const b = browser({ [API]: { status: 200, body: "<html><body>Sign in</body></html>" }, [MIRROR]: ok });
+    const r = await loadEspnLiveInjuries({ connect: b.connect, now, userAgent: undefined });
+    expect(r.record).toMatchObject({ route: MIRROR, refused: [`not JSON from ${API}: Sign in`] });
   });
   it("a failed browser or an unrecognized answer: no live list, the reason on record, never a throw", async () => {
     const down = await loadEspnLiveInjuries({ connect: async () => { throw new Error("browserless down"); }, now });
     expect(down.error).toMatch(/browserless down/);
-    const timeout = await loadEspnLiveInjuries({ connect: browser({ [API]: new Error("Timeout 15000ms exceeded") }).connect, now });
-    expect(timeout.error).toMatch(/Timeout/);
+    const timeout = await loadEspnLiveInjuries({ connect: browser({ [API]: new Error("Timeout 15000ms exceeded"), [MIRROR]: new Error("Timeout 15000ms exceeded") }).connect, now });
+    expect(timeout.error).toMatch(/^Timeout 15000ms exceeded; Timeout.*; https:\/\/www\.espn\.com\/nba\/injuries: unexpected/);
     const odd = await loadEspnLiveInjuries({ connect: browser({ [API]: { status: 200, body: JSON.stringify({ items: [] }) } }).connect, now });
     expect(odd.error).toMatch(/expected shape/);
-    expect(odd.record).toMatchObject({ error: "unrecognized answer", raw: '{"items":[]}' });
+    expect(odd.record).toMatchObject({ error: "unrecognized answer", raw: '{"items":[]}', route: API });
   });
   it("odd entries in ESPN's answer (a numeric return date, a null entry) never throw out of the run (audit BUG-168)", async () => {
     const answer = { injuries: [null, { id: "1", injuries: [null, { date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "9", displayName: "P" }, details: { fantasyStatus: { abbreviation: "OUT" }, returnDate: 20261201 } }] }] };
@@ -128,5 +175,31 @@ describe("loadEspnLiveInjuries", () => {
     expect(r.error).toBeUndefined();
     expect(r.live?.byAthlete.get("9")).toMatchObject({ fantasyStatus: "OUT", returnDate: undefined });
     expect(r.record).toMatchObject({ players: 1 });
+  });
+});
+
+describe("readJsonInBrowser's time budget", () => {
+  it("routes after the budget are not tried, and say so", async () => {
+    let clock = 0;
+    const urls: string[] = [];
+    const b: JsonBrowser = {
+      newContext: async () => ({
+        newPage: async () => ({
+          goto: async (url: string) => {
+            urls.push(url);
+            clock += 30_000;
+            return { status: () => 403, text: async () => "", headers: () => ({}) };
+          },
+          evaluate: async () => {
+            throw new Error("not reached");
+          },
+        }),
+      }),
+      close: async () => undefined,
+    };
+    await expect(readJsonInBrowser(["a", "b", "c"], { connect: async () => b, now: () => clock, budgetMs: 40_000, via: "p" })).rejects.toThrow(
+      "HTTP 403 from a; HTTP 403 from b; c: not tried, the session's time budget ran out; p: not tried, the session's time budget ran out",
+    );
+    expect(urls).toEqual(["a", "b"]);
   });
 });
