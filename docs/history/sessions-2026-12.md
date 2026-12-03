@@ -211,6 +211,19 @@ entries as they were written.
   shadow rate (Fultz about -2.8, Sochan -2.7, V. Williams -1.1) against today's pick increments (2027 2nd +1.5, 2028
   2nd +0.9, 2029 1st +4.0, 2030 1st +2.1). Hawks 2027-28 committed: about $81.3M main roster, $94.3M with the G-League
   contracts (fods-my-team). Not graded with full rosters; nothing sent.
+- Replies read at 2:15 PM PST: Keith and Mikey none; Mike (NOP, 12:15-12:16 PM) "Ill think about it", "I dont wanna
+  give away all my picks", Kyle (12:19 PM, himself) "do u want to win a title this year or waste a year of luka"; Gino
+  (12:59 PM) "Sure thing", "Thanks"; Sam (2:03 PM) "I would more interested in the bigger but I gotta know extension
+  numbers before I would go forward", Kyle (2:04 PM, himself) "ok do you want to talk to billy? not sure if you allowed
+  to ask for a player on my team", Sam (2:12 PM) "Yeah I don't think so. It would have to be from you".
+- "lets wrtie a summay of everyting you have done and whats next to build": handoff rewritten to one page; six builds
+  proposed in `docs/BUILD-QUEUE.md` ("Proposed Dec 3": withheld salary in the checker, a refresh after a same-day
+  trade, re-sign or walk per player, a buyer screen, open offers in one list, summer 2027 in the offseason planner).
+- "i need to talk to billy the agent about what kuz extending would look like. tell him i might be moving him to. also
+  ask him about buy outs": the CBA (Pg. 10-11): a standard contract is extendable only in its last year, offseason
+  start to Jan 1 (Kuzma: until Jan 1, 2027); one-year buyouts are negotiated with the player's agent, part-buyout /
+  part-stretch at the agent's discretion, the rest spread evenly over up to five years, at any payroll status. A DM to
+  Billy the Kid Sports Agency (U05GVDWDNL8) drafted in chat; not sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
