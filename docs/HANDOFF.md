@@ -34,7 +34,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **Thybulle: sell by Jan 15 for seconds, Charlotte first** (Kyle: "im not getting a first for him"; nothing sent).
+- **Thybulle: sell by Jan 15 for seconds, Charlotte first** (Kyle: "im not getting a first for him"; Keith owns CHA; nothing sent).
   Ribs, back about Dec 6; $9.0M, then $9.36M / $9.72M / $10.08M through 2029-30 (237 points projected; starter line
   762). After salary (me / them): **CHA PHI 2027 2nd + CHA 2028 2nd +8.0** (CHA -0.4; under the cap, so no player
   back; the Hawks to $192.58M, 13 of 15); **the PHI 2027 2nd alone +7.0**; fallback **NOP Gary Harris + a 2027 2nd
