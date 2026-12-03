@@ -119,6 +119,15 @@ entries as they were written.
   + NY 2028 2nd +6.31; Thomas for Harris + Tshiebwe ($2.5M, $2.5M, team option 2028-29) with half kept +8.72, with the
   least ($11.505M) +8.77. Fees: now $47.45; Knicks deal (Bagley $14.25M + Proctor) $51.36 at $202.76M; Thybulle for
   Harris $32.75 at $194.78M; both $35.04.
+- The Lakers' new Achiuwa offer (Chris, DM 10:09 AM: "Well I can do Svi, Jordan, Reese for him"; 10:14 AM "Reese 1+1po
+  / Jordan 1 / Svi 2 + 1po"; their Fantrax offer cancelled with the traded 2nd). FODS cap tables (Nov 22): Reese
+  $1,770,540 + player option $2.4M 2027-28; Jordan $2,449,421 + hold; Mykhailiuk $5.0M, $5.2M, player option $5.5M
+  2028-29. Lakers about $205,445,073 after LaVine (FODS 11:39 PM minus Dort and LaRavia, plus LaVine). Graded (me /
+  LAL, after salary): nothing kept -3.76 / +2.47, +5.09, illegal (110% after the trade, $10.142M max); $3.423M kept
+  (Lakers $207.85M after, under apron 1, 125%) +4.78, the Hawks $199.18M (fee $41.24); half kept +4.40 ($203.28M, fee
+  $53.05); + MEM 2027 1st +12.23 / -4.46; + DEN 2028 1st illegal (Stepien). The checker asks $4.902M kept. Knicks on the
+  same basis: Bagley + Proctor (Proctor $1.98M, team option $2.2M, QO $2.4M) +0.78 / -1.27, +11.18; + NY 2030 2nd
+  +11.43. Advice: wait for Dayton.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

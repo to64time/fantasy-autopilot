@@ -45,8 +45,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     (6:01 AM Thu): "I'll think about it and get back to you EOD. Little skeptical with him only playing 7 min off the
     bench last night"; Kyle (9:47 AM): "ok let me know". Grades +0.5 (them -1.6). Bagley is $14.25M expiring, Proctor
     $1.98M: the Hawks would go to $202.76M ($2.34M over the tax line, fee $51.36); with the Thybulle trade too, $195.96M.
-  - **Lakers**: their offer is gone. At 6:23 AM Thu they sent Dort, LaRavia, LAC's 2033 2nd (the one offered) and their
-    2033 1st to Indiana for LaVine.
+  - **Lakers** (Chris, DM 10:09 AM Thu, after the 2nd went to Indiana with LaVine): "Well I can do Svi, Jordan, Reese
+    for him" (Mykhailiuk $5.0M, $5.2M, $5.5M player option 2028-29; Jordan $2.45M expiring; Reese $1.77M + a $2.4M
+    player option 2027-28). Grades -3.8 on points, +4.8 after salary (Lakers +2.5). Illegal as sent: the Lakers are about
+    $205.4M after LaVine, so at least $4.9M of Achiuwa kept (the checker; $3.42M if the matching uses the reduced
+    figure); the Hawks get 3 for 1 (16 on the main roster: waive Simmons or Keon Johnson with it). + MEM's 2027 1st (their
+    only tradable first): +12.2. Kyle: "Let me get back to you". **Advice: wait for the Knicks** (Bagley + Proctor: +0.8
+    on points, **+11.2 after salary**; Proctor is the young piece).
 - **Kuzma**: Gino (IND, 11:10 PM Wed): "Offering two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50%
   salary)"; Kyle: "I'll have to look at this in the morning". **That offer is gone**: at 6:26 AM Indiana sent DeRozan,
   Vanderbilt and their 2029 2nd to Chicago for OG Anunoby. Kyle owes Gino an answer (ask what he can do now; Indiana's
