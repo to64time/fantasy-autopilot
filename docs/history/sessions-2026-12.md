@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
+- Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
+  this trade". The hourly Slack read had already stored it as an offer (`hawks-league-talk` `offers`, versions and
+  contracts); the deadline check showed nothing within 14 days.
+- Graded with `gradeHawksTrade` (apps/web/lib/hawks-trade.ts, the Trades page's function) in a scratch script on the
+  Dec 1 11:41 PM `hawks-league` values and the Dec 1 FODS reads (nothing in the repo changed): -3.61 a game (reject),
+  today's x0.9 -3.67, the Lakers +2.58 by their middle window; this season's lineup -226; salary check illegal for the
+  Lakers unless the Hawks withhold at least $5.632M; the books -$7.6M, -$10.6M, -$11.0M, -$17.3M (2026-27 to 2029-30);
+  the brainstorm's salary weighing (shadow; $12,203 a point) +8.74 a game, net +5.13. Counters on the same data: + OKC
+  2029 1st +0.38 (them -0.97), + DEN 2028 1st +2.15 (-2.73), + MEM 2027 1st +3.45 (-4.40), + TOR 2027 2nd -2.15
+  (+1.00). Advice: counter with OKC's 2029 1st, walk away without a first. Nothing posted.
+- The finish-odds snapshot does not exist yet (the first one tonight), so the lottery effect was not computed.
+
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
   14 days; Kyle had answered the Lakers himself at 3:08 PM ("a pair of 2nd round picks ... the price to beat").

@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 2:00 PM PST (Session 5a: the Dec 1 audit's fixes, all merged (#170-#174) and deployed)
+# Handoff — Wed Dec 2, 2026, about 5:20 PM PST (Session 5b: the Lakers' offer for Achiuwa graded; Session 5a's audit fixes all merged (#170-#174) and deployed)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -60,10 +60,16 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   FODS's cap table shows Bagley at $14.2M and $15.0M in 2027-28 (they called him expiring). Their only Stepien-legal
   first is Brooklyn's 2030. Counter: Bagley + Proctor + that first (+2.5, legal); floor: Bagley + Proctor + a second
   (+1.0; the Hawks' play-in chance 18% → 41%, the tax band by $0.2M). A drafted reply is in the chat; **nothing sent**.
-- **The Lakers** (DM Tue Dec 1, 1:59 PM PST, answering Kyle's "is there anybody on my team your interested in"):
-  "Maybe Achiuwa or Poole currently after bigger fish but maybe lemme know the am on either". Kyle answered himself at
-  3:08 PM: a pair of seconds is offered for either, "thats the price to beat"; Chris: he will get back to him. Not
-  graded; nothing owed until Chris writes again.
+- **The Lakers' offer for Achiuwa** (Chris, DM Wed Dec 2, 3:59 PM PST, "discussing with my co owner"): DeAndre
+  Jordan + Svi Mykhailiuk + LAC's 2033 2nd for Achiuwa, "you cover half". Graded in Session 5b on the Dec 1 11:41 PM
+  map with the Trades page's own `gradeHawksTrade`: **reject, -3.6 a game** (they +2.6); illegal as written (the Lakers
+  take $15.04M for $7.45M out, up to $9.41M), legal only if the Hawks withhold at least $5.63M of this season's $15.04M
+  (provision `withheld-salary`, ask the commissioner). Achiuwa is not expiring: $15.0M / $15.8M / $16.5M / $17.3M through
+  2029-30, the contracts board's **keeper** (818 in 2029-30, line 764). Jordan 38 and expiring, Mykhailiuk 30 on $5.2M and
+  a $5.5M 2028-29 player option, the 2033 2nd worth 0 in the window. The shadow salary view (+8.7 a game of relief, net
+  +5.1) is noted, not the verdict. Counters tested: + OKC's 2029 1st **+0.4 (them -1.0, the counter)**; + DEN 2028 1st
+  +2.2 (them -2.7, the ask); + TOR 2027 2nd (Kyle's "pair of seconds") still -2.2. Advice: counter with OKC's 2029 1st;
+  walk away from any version without a first. A drafted reply is in the chat; **nothing sent**.
 - **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
   only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
