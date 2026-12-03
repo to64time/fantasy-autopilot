@@ -2,7 +2,7 @@ import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import type { RegisteredLeague } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
 import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
-import { CAP_BAND_LABEL, money, pickLabel } from "@fa/rules";
+import { CAP_BAND_LABEL, WITHHOLD_READING_LABEL, type WithholdFit, money, pickLabel } from "@fa/rules";
 import { ReadButton } from "@/components/ReadButton";
 import { latestReadRequest, latestSnapshot, latestSnapshotField, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
@@ -20,6 +20,11 @@ type TeamValues = { teamId: string; teamName: string; date: string; model: strin
 /** "2026-27" for 2027. */
 const seasonLabel = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
+/** "12.15" ($M, as typed) → 12,150,000; anything else nothing. */
+const millions = (v: string | string[] | undefined) => {
+  const x = typeof v === "string" ? Number(v.replace(/[$,\sM]/gi, "")) : NaN;
+  return Number.isFinite(x) && x > 0 ? Math.round(x * 1e6) : undefined;
+};
 const easternToday = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
 const HAWKS_FANTRAX_ID = "ey8ec4urmo1jpsti";
 
@@ -60,6 +65,25 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const values = fromMap && (!ownRead || fromMap.fetchedAt > ownRead.fetchedAt) ? fromMap : ownRead;
   const minePlayers: TradeTeamInput["players"] = plan.roster ?? [...plan.starters.map((s) => ({ id: s.id ?? s.name, name: s.name, status: "active" as Status })), ...plan.bench.map((b) => ({ id: b.id ?? b.name, name: b.name, status: (b.slot === "IR" ? "ir" : "reserve") as Status }))];
   const give = list(q.give), get = list(q.get), givePicks = list(q.picks), getPicks = list(q.tpicks);
+  // Salary kept (withheld, CBA Pg. 5) on a player I give or one they give (Kyle's build A, Dec 3 2026).
+  const keepId = typeof q.keep === "string" && q.keep ? q.keep : undefined;
+  const keepAmount = millions(q.keepm);
+  const tkeepId = typeof q.tkeep === "string" && q.tkeep ? q.tkeep : undefined;
+  const tkeepAmount = millions(q.tkeepm);
+  const keep = keepId && keepAmount ? { id: keepId, amount: keepAmount } : undefined;
+  const theyKeep = tkeepId && tkeepAmount ? { id: tkeepId, amount: tkeepAmount } : undefined;
+  // The same trade graded with an amount kept: the least-to-keep link.
+  const keepHref = (who: "me" | "them", id: string, amount: number) => {
+    const u = new URLSearchParams();
+    if (team) u.set("team", team.id);
+    if (offerId) u.set("offer", offerId);
+    for (const [k, v] of [["give", give], ["get", get], ["picks", givePicks], ["tpicks", getPicks]] as const) if (v.length) u.set(k, v.join(","));
+    const mine = who === "me" ? { id, amount } : keep;
+    const theirs = who === "them" ? { id, amount } : theyKeep;
+    if (mine) { u.set("keep", mine.id); u.set("keepm", String(mine.amount / 1e6)); }
+    if (theirs) { u.set("tkeep", theirs.id); u.set("tkeepm", String(theirs.amount / 1e6)); }
+    return `${base}?${u.toString()}`;
+  };
   // The original team's rank on tonight's map prices a first this season or next (B2, nba-dynasty-v1.3, Nov 5 2026);
   // its timeline is a note beside every pick.
   const ownerRank = leagueSnap ? pickOwnerRanks(leagueSnap.payload.map, Object.values(leagueSnap.payload.values).map((v) => v.picks ?? [])) : undefined;
@@ -98,6 +122,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           givePicks,
           getPicks,
           ruleset,
+          ...(keep ? { keep } : {}),
+          ...(theyKeep ? { theyKeep } : {}),
         })
       : undefined;
   const competeSeason = contractsSnap?.payload.competeSeason;
@@ -174,10 +200,18 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
                 <select name="tpicks" multiple size={10} defaultValue={getPicks}>{values.payload.picks.map((p) => <option key={pickKey(p)} value={pickKey(p)}>{pickLabel(p)}{pickValue(p)} · {timelineOf(p.fromTeamId, p.from)}</option>)}</select>
               </label>
             ) : null}
+            <label className="field">I keep (salary withheld)
+              <select name="keep" defaultValue={keepId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="keepm" inputMode="decimal" placeholder="$M this season, e.g. 12.15" defaultValue={keepAmount ? String(keepAmount / 1e6) : ""} />
+            </label>
+            <label className="field">They keep (salary withheld)
+              <select name="tkeep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tkeepm" inputMode="decimal" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
+            </label>
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
         ) : null}
-        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
+        {result ? <TradeResult result={result} keepHref={keepHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -328,7 +362,47 @@ export function LotteryEffect({ view, note }: { view?: TradeLotteryView; note?: 
   );
 }
 
-function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
+/**
+ * The least salary to keep for the matching to pass (Kyle's build A, Dec 3 2026), each reading of provision
+ * withheld-salary on its own line, with a link that grades the trade with it kept.
+ */
+export function LeastToKeep({ fits, myTeam, keepHref }: { fits: readonly WithholdFit[]; myTeam: string; keepHref: (who: "me" | "them", id: string, amount: number) => string }) {
+  if (!fits.length) return null;
+  const who = (team: string) => (team === myTeam ? "you" : team);
+  return (
+    <div className="stack-sm">
+      <h3 className="eyebrow" style={{ margin: 0 }}>Least salary to keep</h3>
+      <ul className="plain stack-sm">
+        {fits.map((f) => {
+          const how = WITHHOLD_READING_LABEL[f.reading];
+          const mine = f.after?.find((x) => x.team === myTeam);
+          const theirs = f.after?.find((x) => x.team !== myTeam);
+          return (
+            <li key={f.keeper + f.fits + f.reading} style={{ overflowWrap: "anywhere" }}>
+              <b>Matching {how}:</b>{" "}
+              {f.amount === undefined ? (
+                <span className="bad">{f.why}</span>
+              ) : f.amount === 0 ? (
+                <span className="good">fits with nothing kept</span>
+              ) : (
+                <>
+                  {f.fits === myTeam ? "Your side" : f.fits} fits if {who(f.keeper)} keep{f.keeper === myTeam ? "" : "s"} at least <b>{f.on!.map((o) => `${money(o.amount)} of ${o.name}`).join(" + ")}</b>
+                  {theirs ? ` · ${theirs.team} ${money(theirs.payroll)} after (${CAP_BAND_LABEL[theirs.band]})` : ""}
+                  {mine ? ` · you ${money(mine.payroll)} (${CAP_BAND_LABEL[mine.band]}), fee $${mine.fee.toFixed(2)}` : ""}
+                  {f.verdict === "unclear" ? <span className="warn"> · still unclear on another open point</span> : null}
+                  {f.on!.length === 1 ? <> · <a href={keepHref(f.keeper === myTeam ? "me" : "them", f.on![0]!.id, f.on![0]!.amount)}>Grade with it kept</a></> : null}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="muted" style={{ fontSize: 14 }}>The CBA lets a team keep up to half a player&apos;s salary this season (Pg. 5); the league&apos;s books leave it on the sender&apos;s payroll as dead money, the rest moves, later seasons go whole. Which figure the matching uses is not written (provision withheld-salary, ask Memphis), so both are shown: on the full salaries, keeping only moves the payrolls (and so the band each team is judged in); on the salaries that move, the kept part counts for neither side.</div>
+    </div>
+  );
+}
+
+function TradeResult({ result, keepHref, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; keepHref: (who: "me" | "them", id: string, amount: number) => string; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
   const { grade, check, dynasty } = result;
   // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
   const feeRows = feeTableRows(result);
@@ -395,16 +469,26 @@ function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, cap
       {check ? (
         <>
           <div style={{ fontSize: 18 }}>Salaries: <b className={verdictTone(check.verdict)}>{check.verdict.toUpperCase()}</b></div>
-          {check.sides.map((s) => (
+          {check.sides.map((s, i) => (
             <div key={s.team} className="num">
-              {s.team}: {s.payrollBefore !== undefined ? `${money(s.payrollBefore)} → ${money(s.payrollAfter!)} (${CAP_BAND_LABEL[s.band!]})` : "payroll not known"} · <span className={verdictTone(s.verdict)}>{s.rule}</span>{s.cite ? <span className="muted"> ({s.cite})</span> : null}
+              {s.team}: {s.payrollBefore !== undefined ? `${money(s.payrollBefore)} → ${money(s.payrollAfter!)} (${CAP_BAND_LABEL[s.band!]})` : "payroll not known"}
+              {i === 0 && s.feeBefore !== undefined && s.feeAfter !== undefined ? ` · fee $${s.feeBefore.toFixed(2)} → $${s.feeAfter.toFixed(2)}` : ""}
+              {s.keeps ? ` · keeps ${money(s.keeps)}` : ""} ·{" "}
+              {s.readings ? (
+                <>
+                  <span className={verdictTone(s.verdict)}>{s.verdict}</span>
+                  {(["full", "reduced"] as const).map((rd) => <div key={rd} style={{ paddingLeft: 12 }}>matching {WITHHOLD_READING_LABEL[rd]}: <span className={verdictTone(s.readings![rd].verdict)}>{s.readings![rd].verdict}</span> · {s.readings![rd].rule}</div>)}
+                </>
+              ) : <span className={verdictTone(s.verdict)}>{s.rule}</span>}
+              {s.cite ? <span className="muted"> ({s.cite})</span> : null}
             </div>
           ))}
-          {check.findings.filter((f) => !f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule))).map((f, k) => (
+          {check.findings.filter((f) => !f.about && (!f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule)))).map((f, k) => (
             <div key={k} className={f.level === "illegal" ? "bad" : f.level === "note" ? "muted" : "warn"}>{f.text}{f.cite ? <span className="muted"> ({f.cite})</span> : null}</div>
           ))}
         </>
       ) : null}
+      {check?.withholding ? <LeastToKeep fits={check.withholding} myTeam={check.sides[0].team} keepHref={keepHref} /> : null}
       {result.salaryNotes.map((n, k) => <div key={k} className="muted">{n}</div>)}
       <Contracts contracts={result.contracts} picks={picks} {...(capTableAt ? { capTableAt } : {})} />
       <Books books={books} {...(competeSeason ? { competeSeason } : {})} />

@@ -215,6 +215,127 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(r.findings.find((f) => f.text.includes("withheld"))?.text).toContain(money(1.4 * M));
   });
 
+  describe("withheld salary (provision withheld-salary; Kyle's build A, Dec 3 2026)", () => {
+    const D = (dollars: number, extra: Partial<CapContract> = {}) => (name: string): CapContract => ({ id: name, name, salary: dollars, ...extra });
+    const sideD = (team: string, payroll: number, gives: CapContract[]): CapTradeSide => ({ team, payroll, gives });
+    const fit = (r: ReturnType<typeof check>, reading: "full" | "reduced", fits?: string) => r.withholding?.find((f) => f.reading === reading && (!fits || f.fits === fits));
+
+    // Sam's counter (Dec 3): Thybulle ($9.0M) + Kuzma ($35.0M) for Patrick Williams ($10.0M) + Zach Collins ($15.4M).
+    // Denver $214.07M after with nothing kept: within apron #1, 110% of $25.4M. Worked by hand: at least $12.2M of Kuzma.
+    const hawks = (kuzma: Partial<CapContract> = {}) => sideD("Hawks", 201_578_270, [D(9_000_000)("Thybulle"), D(35_000_000, kuzma)("Kuzma")]);
+    const denver = sideD("Denver", 195_470_000, [D(10_000_000)("Williams"), D(15_400_000)("Collins")]);
+
+    it("says the least to keep on each reading: Sam's counter fits only on the salaries that move", () => {
+      const r = check(hawks(), denver);
+      expect(r.sides[1]).toMatchObject({ team: "Denver", verdict: "illegal", band: "apron1" });
+      // On the salaries that move: Denver drops under apron #1 (125% + $100k of $25.4M = $31.85M) once $12.15M is kept.
+      const reduced = fit(r, "reduced", "Denver")!;
+      expect(reduced).toMatchObject({ keeper: "Hawks", amount: 12_150_000, on: [{ name: "Kuzma", amount: 12_150_000 }], verdict: "legal" });
+      expect(reduced.after).toEqual([
+        { team: "Hawks", payroll: 201_578_270 - 44_000_000 + 12_150_000 + 25_400_000, band: "over-cap", fee: expect.any(Number) },
+        { team: "Denver", payroll: 195_470_000 - 25_400_000 + 44_000_000 - 12_150_000, band: "tax", fee: expect.any(Number) },
+      ]);
+      // On the full salaries $44.0M is matched whatever is kept: no band takes it.
+      expect(fit(r, "full", "Denver")?.amount).toBeUndefined();
+      expect(fit(r, "full", "Denver")?.why).toContain("nothing up to 50% of Kuzma's and Thybulle's year-1 salaries");
+      const note = r.findings.find((f) => f.team === "Denver" && f.text.includes("would fit if Hawks withheld"))!;
+      expect(note.text).toContain(money(12_150_000));
+      expect(note.text).toContain("provision withheld-salary");
+      expect(note.level).toBe("note");
+    });
+
+    it("judges a trade with salary kept on both readings: unclear when they differ, with the payrolls the league's books give", () => {
+      const r = check(hawks({ withheld: 12_200_000 }), denver);
+      const [me, den] = r.sides;
+      // The Hawks keep $12.2M of Kuzma as dead money this season; Denver carries the rest.
+      expect(me).toMatchObject({ payrollAfter: 201_578_270 - 44_000_000 + 12_200_000 + 25_400_000, keeps: 12_200_000 });
+      expect(den).toMatchObject({ payrollAfter: 195_470_000 - 25_400_000 + 44_000_000 - 12_200_000, keptByOther: 12_200_000, band: "tax" });
+      expect(den.readings).toMatchObject({ full: { verdict: "illegal", matchIn: 44_000_000 }, reduced: { verdict: "legal", matchIn: 31_800_000, matchOut: 25_400_000 } });
+      expect(den.verdict).toBe("unclear");
+      expect(den.rule).toContain("provision withheld-salary");
+      expect(r.verdict).toBe("unclear");
+      expect(me.feeAfter).toBe(taxBill(cap, me.payrollAfter!).fee);
+      expect(me.feeBefore).toBe(taxBill(cap, 201_578_270).fee);
+      expect(r.findings.some((f) => f.team === "Hawks" && f.text.includes("keeps $12.2M of Kuzma"))).toBe(true);
+      // The least is still said from nothing kept, so Kyle sees he keeps $50k more than needed.
+      expect(fit(r, "reduced", "Denver")?.amount).toBe(12_150_000);
+    });
+
+    it("the Lakers' Achiuwa offer: 110% fails with nothing kept; about $3.42M kept drops them under apron #1 (by hand: $3.423M)", () => {
+      const me = sideD("Hawks", 201_578_270, [D(15_044_000)("Achiuwa")]);
+      const lakers = sideD("Lakers", 205_445_073, [D(5_000_000)("Mykhailiuk"), D(2_449_421)("Jordan"), D(1_770_540)("Reese")]);
+      const r = check(me, lakers);
+      expect(r.sides[1]).toMatchObject({ verdict: "illegal", band: "apron1" });
+      const f = fit(r, "reduced", "Lakers")!;
+      expect(f.amount).toBe(3_420_000);
+      expect(f.after![1]).toMatchObject({ team: "Lakers", band: "tax" });
+      // The old hint asked $4.902M (the excess over 110%), missing the band change.
+      expect(fit(r, "full", "Lakers")?.amount).toBeUndefined();
+      // Kept, both readings agree only at a band that takes the whole $15.044M, which none does: unclear at $3.42M.
+      expect(check(sideD("Hawks", 201_578_270, [D(15_044_000, { withheld: 3_420_000 })("Achiuwa")]), lakers).sides[1].verdict).toBe("unclear");
+      expect(check(sideD("Hawks", 201_578_270, [D(15_044_000, { withheld: 3_410_000 })("Achiuwa")]), lakers).sides[1].verdict).toBe("illegal");
+    });
+
+    it("Jackson to New Orleans for Simmons: room under the cap, so both readings agree, at $4.055M (by hand)", () => {
+      const me = sideD("Hawks", 201_578_270, [D(15_250_000)("Jackson")]);
+      // NOP's room after sending Simmons was $11.195M: $15.25M in needs $4.055M kept to stay at the soft cap.
+      const nop = sideD("Pelicans", 159_156_700, [D(5_390_700)("Simmons")]);
+      const r = check(me, nop);
+      expect(r.sides[1].verdict).toBe("illegal");
+      expect(fit(r, "full", "Pelicans")).toMatchObject({ amount: 4_055_000, verdict: "legal" });
+      expect(fit(r, "reduced", "Pelicans")).toMatchObject({ amount: 4_055_000, verdict: "legal" });
+      const kept = check(sideD("Hawks", 201_578_270, [D(15_250_000, { withheld: 4_100_000 })("Jackson")]), nop);
+      // Both readings legal: the open point does not decide it, so the trade is legal.
+      expect(kept.sides[1]).toMatchObject({ verdict: "legal", band: "under-cap" });
+      expect(kept.verdict).toBe("legal");
+    });
+
+    it("refuses more than half of a player's year-1 salary, and keeping part of a two-way changes nothing", () => {
+      const over = check(side("Me", 190, [c("A", 10, { withheld: 5_000_001 })]), side("Them", 195, [c("B", 10)]));
+      expect(over.verdict).toBe("illegal");
+      expect(over.findings.some((f) => f.level === "illegal" && f.text.includes("more than 50%"))).toBe(true);
+      const tw = check(side("Me", 190, [c("A", 10), c("TW", 1, { twoWay: true, withheld: 500_000 })]), side("Them", 195, [c("B", 10)]));
+      expect(tw.verdict).toBe("legal");
+      expect(tw.sides[0].readings).toBeUndefined();
+      expect(tw.findings.some((f) => f.text.includes("changes nothing"))).toBe(true);
+      expect(() => check(side("Me", 190, [c("A", 10, { withheld: -1 })]), side("Them", 195, [c("B", 10)]))).toThrow(/positive/);
+    });
+
+    it("says nothing about withholding when the matching passes, and spreads over several players only when one is not enough", () => {
+      expect(check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)])).withholding).toBeUndefined();
+      // Me takes $24M for $8M + $8M sent: 125% + $100k of $16M is $20.1M, $3.9M over; no $6M player alone is enough on the
+      // salaries that move (each up to $3M), two together are: the first in full, the next for the rest.
+      const r = checkTradeSalary(rs, { date: "2026-12-01", a: side("Me", 190, [c("A", 8), c("A2", 8)]), b: side("Them", 195, [c("B", 6), c("B2", 6), c("B3", 6), c("B4", 6)]) });
+      expect(r.sides[0].verdict).toBe("illegal");
+      const f = r.withholding!.find((x) => x.reading === "reduced" && x.fits === "Me")!;
+      expect(f.keeper).toBe("Them");
+      expect(f.amount).toBe(3_900_000);
+      expect(f.on).toEqual([{ id: "B", name: "B", amount: 3_000_000 }, { id: "B2", name: "B2", amount: 900_000 }]);
+    });
+
+    it("property: the least kept fits that reading, and $1,000 less does not", () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 150, max: 225 }),
+          fc.integer({ min: 150, max: 225 }),
+          fc.integer({ min: 1, max: 40 }),
+          fc.integer({ min: 1, max: 40 }),
+          fc.constantFrom<"full" | "reduced">("full", "reduced"),
+          (pa, pb, outM, inM, reading) => {
+            const a = side("Me", pa, [c("A", outM)]);
+            const b = side("Them", pb, [c("B", inM)]);
+            const f = check(a, b).withholding?.find((x) => x.fits === "Me" && x.reading === reading);
+            if (!f?.amount) return;
+            const at = (w: number) => check(a, side("Them", pb, [c("B", inM, { withheld: w })])).sides[0].readings![reading].verdict;
+            expect(at(f.amount)).not.toBe("illegal");
+            if (f.amount > 1000) expect(at(f.amount - 1000)).toBe("illegal");
+          },
+        ),
+        { numRuns: 300 },
+      );
+    });
+  });
+
   it("an unknown salary or payroll makes that side unknown, not legal", () => {
     expect(check(side("Me", 190, [c("A", 10)]), side("Them", 195, [{ id: "x", name: "X" }])).verdict).toBe("unknown");
     expect(check(side("Me", 190, [c("A", 10)]), { team: "Them", gives: [c("B", 10)] }).sides[1].verdict).toBe("unknown");

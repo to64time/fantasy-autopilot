@@ -1,86 +1,63 @@
-# Handoff — Wed Dec 2, 2026, about 2:00 PM PST (Session 5a: the Dec 1 audit's fixes, all merged (#170-#174) and deployed)
+# Handoff — Thu Dec 3, 2026, about 2:40 PM PST (Session 5c: build A, withheld salary in the trade checker)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-5b; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **The worker runs `20261202.3` (`430a8ad`, deployed Wed Dec 2, 1:21 PM PST)**, from the cloud chat: Actions →
-  Set up database (14 migrations; 0013's four indexes checked in production), then Actions → Deploy jobs ("The
-  database has all 14 migrations", "[repo-files] copied 20 files into the bundle"). Everything merged through PR #174
-  runs. Both workflows start from a cloud chat with `gh api -X POST .../actions/workflows/<file>/dispatches -f
-  ref=main`: no computer needed. The first deploy of the day (`20261202.1`, 8:53 AM) was checked on the 9:00 AM Hawks
-  plan: `nba-daily-v1.5`, the save confirmed at 9:00:51.
-- HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`,
-  a confirmed save each morning. Slack read hourly. Rookie options made Nov 25 (Topic declined, Essengue exercised).
-- The league contract review page (Session 4t): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk
-- The usage cut (merged Nov 30): open PRs as drafts and mark them ready when done (CI runs then); `claude/**` branches
-  make no Vercel deployment; a merge of only docs, the worker, the PC executor or tests builds no site.
-- No open exceptions, no pauses, 1 push subscription.
+- **The worker runs `20261202.3` (`430a8ad`, deployed Wed Dec 2, 1:21 PM PST)**; everything through PR #174 runs. Set up
+  database and Deploy start from a cloud chat (`gh api -X POST .../actions/workflows/<file>/dispatches -f ref=main`).
+- HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops (lease `pc:DESKTOP-L652VNE:30596`).
+  Hawks (Fantrax): lineups on `auto`; Thu 9:00 AM save confirmed; the 3:00 PM and pre-tip runs booked.
+- **Two trades made by Kyle (Wed Dec 2):** Poole to Indiana for Ayton ($30.0M, expiring) + IND 2031 and 2032 2nds;
+  Isaiah Jackson to New Orleans for Simmons ($5.39M) + Keon Johnson ($12.0M), both expiring, + NO 2031 and 2033 2nds
+  (Jackson's $50.3M after this season gone). Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
+- **Build A, withheld salary in the trade checker (Kyle: "lets start with a"), built on `claude/vigilant-pasteur-x0e4s9`
+  (Session 5b's docs included), `pnpm check` green, not merged yet:** a kept amount is judged on both readings of
+  `withheld-salary` (full salaries / the salaries that move; unclear when they differ), the payrolls as the league's
+  books count them, the least to keep under each reading with both payrolls and the Hawks' fee after; the Trades
+  page's "I keep" / "They keep" fields and "Grade with it kept" link; the brainstorm tries the least first. Checked on
+  Session 5b's hand work: Sam's counter $12.15M of Kuzma (by hand about $12.2M; on the full salaries nothing fits), the
+  Lakers' Achiuwa $3.42M (the old hint $4.902M), Jackson-NOP $4.055M. Contract review page:
+  https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk.
 
 ## Broken or waiting
-- **The audit of Dec 1 (Session 5a; the report is in that chat): every batch is merged and deployed** (PRs #170,
-  #171, #172, #174; what each changed is in `docs/history/sessions-2026-12.md`). No critical or high finding was in it.
-  - **The last batch (PR #174, merged and deployed)**, after Kyle's "finish the bugs please"
-    and his three choices (`docs/DECISIONS.md`, Dec 2): the nightly prune of rebuilt copies (`lib/prune.ts`); the
-    kicker stopgap in `streamingDecision` (no forecast changes); no client-side navigation ("Keep full reloads"); the
-    Slack read's lighter loads, the to-do's caps, `ws` 8.23, the study tools' file check, reads started at any hour,
-    Fantrax's signed-out code.
-  - **Still open, on purpose** (why is in the session log): the kicker / QB play-rate study itself (docs/MODEL.md);
-    the nightly ideas search's CPU and the Trades page's season replay (measure on production first); bounds on the
-    claim and trade history queries; max ages for the NBA schedule and rosters; the unused ingest sources.
-  - **Not checked in a browser:** the site changes (the cloud chat cannot reach the site); `next build` and the tests
-    pass. Worth a look on the phone: the loading line on a tab switch, Devices after "Turn off", the Exceptions tags.
-- **The trade deadline is Jan 15** (Session 4z, [PR #168](https://github.com/to64time/fantasy-autopilot/pull/168)): the commissioner's post in
-  #league-announcements, Tue Dec 1 6:24 AM PST ("Happy trading season until the Trade Deadline of 1/15"; the 12/1
-  restriction on recently signed players lifted), Kyle: "Plan for Jan 15". The ruleset's provision `trade-deadline` is
-  encoded on it (no disputed Dec 31 in `trades`: a trade through Jan 15 checks legal), `cap.offseasonSignedTradeableFrom`
-  is 12-01, the calendar's single `trade-deadline` entry is Jan 15 (`cba-trade-deadline` folded in), the contracts
-  board sells "by Jan 15". **Risk:** Fantrax's settings said Thu Dec 31 8:59 PM PST at the Oct 21 read, and trades are
-  made on Fantrax: one after Dec 31 may need the commissioner there.
-- **Inquiry counters, merged (Session 4z, [PR #169](https://github.com/to64time/fantasy-autopilot/pull/169)):** an owner's DM asking about
-  a Hawks player without offering anything (now read: "Interested in precious", "Maybe Achiuwa or Poole") is notified
-  once, answered or not, with the Brainstorm's ask / expected / walk-away with that team (Stepien-legal picks only;
-  when none leaves them even, the best for Kyle within 1 a game), the version built on the players of theirs named in
-  the DM after it (its own notification when named later), the contracts board's call, the lead counter's lottery
-  effect and a drafted reply marked not sent; nothing posted (`docs/SLACK-INTEL.md` → Trade inquiries). Notifies only
-  since the deploy of Dec 2. Tightened in Session 5a (see above).
-- **First runs to watch on the new version:** tonight's first prune (the sweep's log line "snapshots pruned"; about
-  120 old `hawks-league-talk` rows of 134 should go), today's 3:00 PM Hawks plan and its pre-tip booking (a
-  `hawks-daily-booking` heartbeat), tonight's 10:40 PM salary read and the sweep after it (the first
-  `hawks-finish-odds` snapshot, the Odds tab, `hawks-league-contracts`, the offer reader), Thursday 6 AM `hawks-grade`
-  (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`), and the first inquiry notification (a DM
-  stored before the deploy is not notified again: the Knicks' and the Lakers' will not come).
-- Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
+- **ESPN's live injury read fails every run since Wed 3 PM** (ESPN API 403, then the page fallback's "Execution context
+  was destroyed"); lineups still save on the other injury read (`nba-injuries`). Fix in the worker (`nba-injuries-live`).
+- **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
+  **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
+- Open on purpose from the Dec 1 audit: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages,
+  unused ingest sources; #174's site changes not checked in a browser. Yahoo: BUG-110 and seven skipped real-page tests
+  need a capture from Kyle's PC.
 
-## Waiting on Kyle
-- **`git pull` in `$HOME\fantasy-autopilot` on his PC, then restart the loop:** the PC executor runs the repo's code as
-  checked out there, and the Yahoo save-path fixes (the second-lineup merge, the lone drop, the lighter reads) are in it.
-- **The Knicks' interest in Achiuwa** (DM Tue Dec 1, 6:33-7:21 AM PST; Kyle: he would see what interest there is),
-  graded on the Nov 30 11:39 PM read: what they hinted (Bagley + their 2030 and 2031 seconds) rejects at -3.3 a game.
-  FODS's cap table shows Bagley at $14.2M and $15.0M in 2027-28 (they called him expiring). Their only Stepien-legal
-  first is Brooklyn's 2030. Counter: Bagley + Proctor + that first (+2.5, legal); floor: Bagley + Proctor + a second
-  (+1.0; the Hawks' play-in chance 18% → 41%, the tax band by $0.2M). A drafted reply is in the chat; **nothing sent**.
-- **The Lakers** (DM Tue Dec 1, 1:59 PM PST, answering Kyle's "is there anybody on my team your interested in"):
-  "Maybe Achiuwa or Poole currently after bigger fish but maybe lemme know the am on either". Kyle answered himself at
-  3:08 PM: a pair of seconds is offered for either, "thats the price to beat"; Chris: he will get back to him. Not
-  graded; nothing owed until Chris writes again.
-- **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
-  only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
-- **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
-  by the deadline (now Jan 15) Thybulle, Poole, Kuzma, Jackson; Trent as filler; let Bogdanovic, Williams, Topic,
-  Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.
-- **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
-  season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward
-  deadline, the end of the regular season, is Feb 10? (2) For the 2027 lottery, is every pick 1-16 drawn by the
-  balls, or only the first few, with the rest by record?"
-- **League fees** unpaid on FODS (about $42); an unpaid roster scores no points (CBA Pg. 2).
-- Two commissioner questions stay open, no DM to Memphis (dead money in next season's totals, two-ways toward the 15);
-  the trade deadline one is answered (Jan 15).
+## Waiting on Kyle (all sent on his say-so; nothing posted on WordPress)
+- **Thybulle** (sell by Jan 15 for a 2nd; "im not getting a first for him"). Four offers out, Thu:
+  - Keith (CHA, 11:28 AM): Thybulle for one 2nd, his pick (+5.5 to +7.0 after salary). No reply.
+  - Mikey (BOS, 11:52 AM): Lonzo Ball + one 2nd (+5.4 to +7.0). No reply.
+  - Mike (NOP, 12:15 PM): Gary Harris + one 2nd (+5.4 to +6.9). Mike: "Ill think about it", "I dont wanna give away all
+    my picks"; Kyle (12:19 PM, himself): "do u want to win a title this year or waste a year of luka".
+  - Sam (DEN, 11:54 AM): Patrick Williams + a 2nd (+7.0). Sam countered (12:45 PM) Thybulle + Kuzma for Williams + Zach
+    Collins ($15.4M, $16.1M 2027-28) + a 1st; Kyle (12:57 PM): only with the DEN or TOR 2029 1st and about $12M of Kuzma
+    kept (+6.1 after salary; +9.1 if Kuzma would walk in the summer), else Thybulle for Williams + a 2nd. **Sam (2:03
+    PM): "more interested in the bigger but I gotta know extension numbers"**; he cannot ask the agent: "It would have to
+    be from you". If two say yes, Kyle takes one and backs out of the others before anything is posted.
+- **Kuzma:** **message sent to Billy (Billy the Kid Sports Agency, DM Thu 2:18 PM PST, on Kyle's say-so)**: Kuzma's
+  extension numbers (Kyle might move him) and how buyouts work. Gino (IND) offered only LaRavia; Kyle passed (12:57 PM),
+  Gino: "Sure thing". The screen's best stays PHX Josh Hart + Jaylen Wells (+ their 2030 1st), +3.7 / +5.5 after salary.
+- **Achiuwa:** the Knicks (Dayton) answer Bagley + Proctor, no picks, by end of day (+0.8 on points, +11.2 after salary);
+  the Lakers' Mykhailiuk + Jordan + Reese waits (+4.8 after salary, needs at least $4.9M kept).
+- **On hold (Kyle: "ok lets hold off on that"):** taking dead salary (players with no NBA team) for picks.
+- The plan by player: hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a young piece; sell Thybulle and
+  Kuzma by Jan 15; Trent as filler; let Bogdanovic, Williams, Topic, Anthony, Ayton, Simmons, Keon Johnson expire;
+  Thomas kept until summer 2027 (waive with the pull-forward, or move him with salary kept).
+- Drafted for Kyle to post when he chooses: the question to Joey (regular season end Feb 10? lottery format). League
+  fees unpaid on FODS (about $42). Commissioner questions, no DM yet: dead money in next season's totals, two-ways toward
+  the 15, which salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Kyle's word on the items left (above), snapshot pruning first.
-2. Thursday morning: the checks under "First runs to watch".
-3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
-   `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;
-   M2 stays only if it beats B1 on periods 24-31.
+1. Merge build A (draft PR → ready → CI → merge; the site rebuilds itself, the worker needs Deploy for the brainstorm
+   part), then check Sam's counter on the live Trades page.
+2. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); once Billy quotes Kuzma's extension, grade Sam's bigger deal
+   on it (the page now takes "I keep").
+3. Fix ESPN's live injury read in the worker; the next of "Proposed Dec 3" (B-F) when Kyle picks. FO-1c after Dec 15
+   (pre-registered; `docs/NBA-FINISH-ODDS.md`).
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

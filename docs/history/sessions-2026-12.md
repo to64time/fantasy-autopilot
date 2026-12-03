@@ -6,6 +6,245 @@ entries as they were written.
 
 ---
 
+## Session 5c — Thu Dec 3, 2026, about 2:19-2:40 PM PST (cloud chat started from Kyle's pasted summary): build A, withheld salary in the trade checker (branch `claude/vigilant-pasteur-x0e4s9`)
+- Kyle pasted 5b's last reply (the Billy draft and the six builds). The Billy DM had already been posted by 5b at 2:18
+  PM PST (read back from the DM, no reply yet), so nothing was sent again. The deadline check showed nothing within 14
+  days (Jan 1 extensions and two-ways, Jan 15 trades). This branch started from `claude/sweet-einstein-cikv5m` (5b's
+  docs, never merged), pushed.
+- "lets start with a": withheld salary in the trade checker. `@fa/rules` `cap.ts`: `CapContract.withheld` (more than
+  half illegal; on a two-way or G-League contract it changes nothing); payrolls after as the league's books count a
+  kept share; the matching on both readings of `withheld-salary` (`full` / `reduced`), unclear when they differ; for a
+  side failing with nothing kept, `TradeCheck.withholding`: the least to keep under each reading (single player first,
+  else the largest salaries first; halving; rounded up to $1,000), with both payrolls, bands and fees after, replacing
+  the old excess hint. The Trades page: "I keep" / "They keep", each reading on its own line, the Hawks' fee, "Least
+  salary to keep" with a link that grades it kept; this season's fee row and books count the kept share. The
+  brainstorm passes its kept amount through `withheld` and tries the check's least first.
+- Checked against 5b's hand work (tests in `packages/rules/test/cap.test.ts`): Sam's counter needs $12.15M of Kuzma on
+  the salaries that move (by hand about $12.2M), nothing on the full salaries; the Lakers' Achiuwa offer $3.42M (by hand
+  $3.423M; the old hint $4.902M); Jackson for Simmons $4.055M on both readings. A property test: the least fits and
+  $1,000 less does not. `pnpm check` green (1,938 tests).
+
+## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
+- Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
+  this trade". The hourly Slack read had already stored it as an offer (`hawks-league-talk` `offers`, versions and
+  contracts); the deadline check showed nothing within 14 days.
+- Graded with `gradeHawksTrade` (apps/web/lib/hawks-trade.ts, the Trades page's function) in a scratch script on the
+  Dec 1 11:41 PM `hawks-league` values and the Dec 1 FODS reads (nothing in the repo changed): -3.61 a game (reject),
+  today's x0.9 -3.67, the Lakers +2.58 by their middle window; this season's lineup -226; salary check illegal for the
+  Lakers unless the Hawks withhold at least $5.632M; the books -$7.6M, -$10.6M, -$11.0M, -$17.3M (2026-27 to 2029-30);
+  the brainstorm's salary weighing (shadow; $12,203 a point) +8.74 a game, net +5.13. Counters on the same data: + OKC
+  2029 1st +0.38 (them -0.97), + DEN 2028 1st +2.15 (-2.73), + MEM 2027 1st +3.45 (-4.40), + TOR 2027 2nd -2.15
+  (+1.00). Advice: counter with OKC's 2029 1st, walk away without a first. Nothing posted.
+- The finish-odds snapshot does not exist yet (the first one tonight), so the lottery effect was not computed.
+- Kyle: "is the knicks a better deal or the lakers". Same data, the Knicks' versions: the hint (Bagley + 2030 and 2031
+  2nds) -3.17 (them +1.26), Bagley + Proctor +0.54, + the 2030 2nd +0.80 (them -2.00), + Q. Jackson or Bamba instead
+  -1.1 to -1.3, + Brooklyn's 2030 1st +2.35; all legal (the Knicks over apron 1 at 110%). Bagley's 2027-28 $15.0M is a
+  cap hold (green cell with a figure), so he is expiring, as Dayton said; the handoff's Nov 30 note was corrected.
+  Advice: the Knicks, Bagley + Proctor + their 2030 2nd. Nothing posted.
+- "what if the lakers did 2nd rounders": they own only two (TOR 2027, LAC 2033): -2.15, still a reject. "is it better
+  to not do either or take the draft assests": keep him (0) over either seconds-only deal. "what if i want to tank for
+  hte next 2 years tho": the lottery rewards 4th-10th worst (3 balls) over the 3 worst (2 balls); the Hawks are 6th
+  worst; with weights 0 / 0 / 0.9 / 1 / 1 the seconds deals still lose (Lakers -1.72, Knicks' hint -3.04; Knicks +
+  Proctor +1.01, Lakers + OKC 1st +1.99); advice: tank by selling Kuzma and Poole, not Achiuwa for seconds. Kyle chose
+  "a": keep the current weights (docs/DECISIONS.md, Dec 2).
+- "ok the looop is done": the PC executor's lease, `pc:DESKTOP-L652VNE:30596`, taken 8:20 PM PST, last pass 8:30 PM.
+- "i did a trade to": not in either DM; found in #woj-bombs (FODS's trade feed, 7:48 PM PST): Poole to Indiana for
+  Deandre Ayton + Indiana's 2031 and 2032 2nds. Graded after the fact on the same data: -2.30 a game (Indiana +2.14);
+  by season -345 / -194 / -160 / -163 / -131, the later seasons Poole's value if re-signed (both expiring); salary
+  flat; legal. The Nov 30 advice had been a first (Indiana's 2028, or the OKC 2027 they own: +3.4 / +4.5). The same
+  feed showed the Lakers' LeBron trade (2:30 PM PST: OKC 2029 1st + TOR 2027 2nd out), so the Lakers counter on OKC's
+  first was withdrawn. The Knicks DM: Dayton would do Bagley + Proctor with no picks (+0.5). Handoff rewritten.
+- "ok send the reply": the drafted reply posted to Dayton's DM as Kyle through his Slack connector (one message, 8:44 PM
+  PST): "Thought it over. I'll do Precious for Bagley + Proctor, no picks. Works for me if it works for you."
+- The connector appended "Sent using @Claude" to it (no setting for it, no edit tool). Kyle: "when you send messages i
+  dont want it to say sent from claude", then "Draft in Slack, I hit send": CLAUDE.md and DECISIONS.md updated.
+- Kyle deleted the 8:44 PM message ("put it in a draft and ill push send"): the same text saved as a Slack draft in
+  Dayton's DM (`slack_send_message_draft`), not sent.
+- The draft showed the line too ("it still says it"); Kyle: "its fine that it says it": the Nov 22 rule restored (a
+  chat posts on his say-so, footer accepted; a draft when he asks). The draft stays in Dayton's DM for Kyle to send.
+- "when i tell you to send it you can send it from here": recorded in DECISIONS.md.
+- "find bad contracts that i could get in return for one of my expiring players. lets start with kyle kuzma", then
+  "with my salary cap could i keep have his salary in a trade or would that screw me". The screen (SQL on the Nov 22
+  `fods-cap-tables` HTML joined to the Dec 1 `hawks-league` values): every main-roster contract with money after this
+  season, its surplus at the going rate ($5.39M + $12,203 a point, $1.3M-$58.4M), its team's payroll band, timeline
+  and needs. About 40 Kuzma versions graded in a scratch script (`gradeHawksTrade`, the salary check, the fee by
+  `taxBill`, the shadow salary weighing; the Dec 2 trades applied by hand: Ayton on the Hawks at $199.21M, Poole on
+  Indiana, LeBron off Miami). Rule of thumb from it: a 2027 1st is worth about +6 a game, a 2029 about +3.5, a 2030
+  about +2, 2031 and later 0 (outside the window); $10M of committed salary costs about 1.8 a game in 2027-28, 2.3 in
+  2028-29, 2.5 in 2029-30. Results (grade / after salary): PHX Hart + Wells +9.04 / +3.73, + PHX 2030 1st +10.85 /
+  +5.54, Hart + Clowney +8.40 / +2.85, Hart alone (keep $1.8M) +0.93 / -4.37, Hart + 2030 1st +2.89 / -2.41; ORL
+  McCollum + 2028 1st (keep $13M) +5.52 / +1.46; IND DeRozan + OKC 2027 1st (keep $2.5M) +5.40 / +0.20; GS Ingram
+  +3.62 / -12.97, + HOU 2027 1st +10.25 / -6.34, + HOU 2027 + GS 2029 1sts +13.64 / -2.95 (with GS 2028 instead:
+  Stepien, illegal); DEN Barrett + Collins + TOR 2029 1st +11.28 / -2.92 (DEN's 2027: Stepien); MIA Porter +
+  Porzingis + a 2027 1st +11.12 / -6.70; SAS Giddey -23.0, Mobley -22.6, Murphy -22.3, PHX Allen -22.3, PHI Herro
+  -19.5, IND LaVine -18.7 after salary. Advice: ask Phoenix for Hart + Wells (+ their 2030 1st); floor Hart + Wells or
+  Hart + Clowney. Kept salary: up to $17.5M, this season only (Kuzma's 2027-28 is a cap hold); payroll $181.71M + what
+  comes back (fee $10.22 with nothing back, $0 if he goes with none kept); keep only what an apron team's side needs.
+  Nothing posted.
+- "is there any players who are on the IR or out for the season that is an expiring contract": ESPN's live list of
+  9 AM PST Dec 2 (the 3 PM and 4 PM reads failed: ESPN 403, then the page fallback) joined to the cap tables and the
+  Fantrax statuses. Expiring and out long: Simmons (NOP, $5.3M, Achilles, season), Cason Wallace (TOR, $5.9M, QO,
+  labrum, about Mar 2), Butler (LAC, IR, $15.0M, team option, Jan-Feb), GG Jackson (MIL, $2.4M, about Jan 18); out
+  weeks: Jerami Grant (MIN, $34.5M, about Dec 12), Prince (MIN, IR, $5.1M), Lively (CLE, $6.5M, QO), Pippen (DAL,
+  $3.0M); days: Leonard (BOS, $30.0M), Lillard (UTA, $54.7M), Drummond (HOU). Porzingis (MIA) has stepped away from
+  basketball (not expiring). Graded Kuzma for Grant: -1.70 (MIN +1.60), + OKC 2027 2nd -0.24, + MEM 2030 1st +0.31,
+  + Prince -1.52, + Taylor Hendricks +2.67 (after salary +2.16; Hawks $204.7M, fee $57.78); all legal (MIN in apron 1).
+- "whats a deal that we could do for grant? maybe get a 2nd rounder?": Minnesota's 2nds graded (me / them): OKC 2027
+  -0.24 / -1.02, PHI 2028 -0.76 / -0.07, MIN 2029 -1.09 / +0.61, MIN or MIA 2030 -1.45 / +1.20; OKC 2027 + PHI 2028
+  +0.70 / -2.69; PHI 2028 + MIN 2029 -0.15 / -1.06. Young players instead: Christie -0.53, Newell 0.00 (-2.42 after
+  salary), Sorber +2.70 (-0.37 after salary; G-League unit), Barlow +4.25 / -5.85, Hendricks +2.67 / -1.63. Without
+  the re-sign assumption for Kuzma, Grant alone is about -0.65, all of it this season's points. Advice: ask Grant +
+  OKC's 2027 2nd, settle for PHI's 2028 2nd. Nothing posted.
+- "do i have anybody who is expiring that is the same as ben simmions salary": Topic ($5,158,080; can take back up to
+  $6.55M) or Cole Anthony ($4,309,200; up to $5.49M) for Simmons ($5,390,700; NOP $159.2M, under the cap, 15 full,
+  Simmons on reserve). Neither side gains on its own: ask Topic + HOU's 2027 2nd. Not graded.
+- "what lavine contract" (after Gino's DM, 9:41 PM PST: "Any interest in LaVine ?"): FODS cap tables (Nov 22) show
+  $32.0M for 2026-27 through 2029-30 and a $32.0M cap hold in 2030-31 (the Dec 2 roster read agrees on this season).
+  Kuzma for LaVine +1.99 / -18.70 after salary (Indiana -1.79); + OKC 2027 1st +8.61 / -12.08 (Indiana -7.68); legal;
+  the Hawks' committed books after: 2027-28 $201M (tax line $200.4M; fee about $46 against about $1), 2028-29 $134M,
+  2029-30 $125M. Advice: pass unless a young player comes too.
+- "who could i trade for ben simmions": NOP's room is $5,804,300 (soft cap $164,961,000), so up to $11.195M can go
+  to them for Simmons alone. Graded (me / NOP, after salary): Thybulle -1.73 / +2.63, +5.00; Thybulle + HOU 2027 2nd
+  -0.27 / 0.00, +6.46 (the pick); Topic -0.71 / +1.60; Topic + HOU or NY 2027 2nd +0.75 / -1.02; Topic + NY 2028 2nd
+  +0.23 / -0.06; Anthony -1.15 / +0.83 (Hawks $200.29M, $0.14M under the tax line); Anthony + HOU 2nd +0.31 / -1.80;
+  Williams alone illegal (NOP over the cap after: 125% applies); Williams for Simmons + Gary Harris (expiring $2.2M)
+  -1.21 / +1.74, -0.80 after salary; + HOU 2nd +0.25 / -0.89, +0.66. Advice: Thybulle + HOU 2027 2nd. Keon Johnson
+  ($12.0M, expiring, no value) is NOP's other dead contract. Nothing sent.
+- "who on my team can i give him for simmions if i keep half the salary": graded with 50% of year-1 salary kept as
+  this season's dead money (the league's practice; NOP's matching taken on the half it receives, provision
+  `withheld-salary` still ask-commissioner). Me / NOP, after salary, least to keep: Thomas for Simmons + Gary Harris
+  -2.15 / +2.20, +8.73, $10.755M (Simmons alone needs $12.955M, over 50%); Jackson -4.50 / +3.28, +6.76, $4.055M; +
+  HOU 2027 2nd +8.32; Achiuwa -5.98 / +3.95, +5.11; Trent -0.67 / +0.80, +2.09, $2.91M; Bogdanovic +0.20, $8.805M;
+  Williams -1.24, $0.805M; Thybulle fits whole (keeping half only raises the fee to $43.02). Kuzma for Simmons + Keon
+  Johnson -3.27 ($11.805M); + HOU 2027 2nd -1.81; + MEM or HOU 2028 1st +2.51 / -2.04. Advice: Thomas. Nothing sent.
+- "so i could trade jackson for him": not with nothing kept ($15.25M against NOP's $11.195M). $4.055M kept (NOP
+  exactly at the soft cap after; keep a little more) +7.09, + HOU 2027 2nd +8.64 / +0.66, the Hawks $193.41M (fee
+  $30.10); Simmons + Gary Harris with $1.856M kept +7.17 (the checker's 125% hint asks $5.66M); Simmons + Keon Johnson
+  with nothing kept legal by the checker +6.57 / +3.09, + HOU 2nd +8.13 / +0.47, the Hawks $201.35M (fee $46.70).
+- Kyle made it himself (#woj-bombs, Wed 11:00 PM PST): Jackson to NOP for Simmons + Keon Johnson + NO 2031 and 2033
+  2nds. FODS at 11:39 PM: payroll $201,578,270 (lux tax space -$1,150,270; the page's "payroll" field reads
+  $204,908,100), 14 of 15; Fantrax's 9:00 AM Thu read has Simmons and Johnson. Contracts asked on the way: LaVine $32.0M
+  2026-27 to 2029-30 + a $32.0M hold; Simmons $5,390,700 + a $5.1M hold; Keon Johnson $12.0M + hold (no NBA team, no
+  games since 2024-25); Gary Harris $2.2M + hold (no NBA team); Jackson $15.25M rising $762,500 a year to 2029-30.
+- "ok get caught up please" (Thu 9:49 AM PST): Slack overnight: Kyle "No thanks" to Gino on LaVine (9:48 PM); Gino
+  (11:10 PM) "two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50% salary)", Kyle "I'll have to look at this
+  in the morning" (answered before the read, so no offer push, by design); Indiana then sent LaVine to the Lakers for
+  Dort, LaRavia, LAC 2033 2nd, LAL 2033 1st (6:23 AM) and DeRozan, Vanderbilt, IND 2029 2nd to Chicago for OG Anunoby
+  (6:26 AM): Gino's offer and the Lakers' Achiuwa offer are both gone. Dayton (6:01 AM): EOD answer, skeptical of
+  Achiuwa's 7 minutes; Kyle "ok let me know" (9:47 AM). Runs: 9 AM Hawks save confirmed; prune ran (talk rows 134 →
+  44); the 6 AM grade expired the Oct 23 row; ESPN's live injury read failed again at 9 AM (third run). NOP's room after
+  the trade ($7.945M): Thybulle for Gary Harris -1.65 / +2.50, +5.37 after salary; + HOU 2027 2nd -0.10 / -0.12, +6.93;
+  + NY 2028 2nd +6.31; Thomas for Harris + Tshiebwe ($2.5M, $2.5M, team option 2028-29) with half kept +8.72, with the
+  least ($11.505M) +8.77. Fees: now $47.45; Knicks deal (Bagley $14.25M + Proctor) $51.36 at $202.76M; Thybulle for
+  Harris $32.75 at $194.78M; both $35.04.
+- The Lakers' new Achiuwa offer (Chris, DM 10:09 AM: "Well I can do Svi, Jordan, Reese for him"; 10:14 AM "Reese 1+1po
+  / Jordan 1 / Svi 2 + 1po"; their Fantrax offer cancelled with the traded 2nd). FODS cap tables (Nov 22): Reese
+  $1,770,540 + player option $2.4M 2027-28; Jordan $2,449,421 + hold; Mykhailiuk $5.0M, $5.2M, player option $5.5M
+  2028-29. Lakers about $205,445,073 after LaVine (FODS 11:39 PM minus Dort and LaRavia, plus LaVine). Graded (me /
+  LAL, after salary): nothing kept -3.76 / +2.47, +5.09, illegal (110% after the trade, $10.142M max); $3.423M kept
+  (Lakers $207.85M after, under apron 1, 125%) +4.78, the Hawks $199.18M (fee $41.24); half kept +4.40 ($203.28M, fee
+  $53.05); + MEM 2027 1st +12.23 / -4.46; + DEN 2028 1st illegal (Stepien). The checker asks $4.902M kept. Knicks on the
+  same basis: Bagley + Proctor (Proctor $1.98M, team option $2.2M, QO $2.4M) +0.78 / -1.27, +11.18; + NY 2030 2nd
+  +11.43. Advice: wait for Dayton.
+- Kyle: "ok ill hold off" (on the Lakers), then "lets do a deep dive on thybulle" (Thu, about 10:30 AM PST). Thybulle:
+  13.2 FP/G in 22 games (24 min; 2.2 steals, 1.0 block), ribs, game-time decision, expected back Dec 6; age 30; values
+  1,090 now / 524 / 378 / 237 / 161 (the 2029-30 starter line is 762); $9.0M, $9.36M, $9.72M, $10.08M through 2029-30,
+  no options, then a $10.08M hold; contracts board "sell-high" (worth $18.9M now, $12.0M next season). Partners
+  (`hawks-league` 11:42 PM rosters, FODS 11:39 PM payrolls and cap tables; scratch `grade/partner.ts`, nothing in the
+  repo changed). Me points / them, after salary: CHA (rebuilder, 6-39, $148.86M, $16.1M room) 2030 1st + 2029 2nd
+  +0.98 / +0.04, +8.21; 2030 1st +0.37 / +0.52, +7.60; 2028 2nd +6.43; the ask Tate ($6.0M expiring) + SA 2028 1st +
+  CHA 2031 1st +4.17 / -1.99, +10.85. TOR Mann ($11.0M expiring; the Hawks up to $203.58M, fee $54.05) + TOR 2030 1st
+  + 2nd +1.04 / 0.00, +7.26; Highsmith + 2029 2nd + 2030 1st illegal for TOR ($8.85M max for $7.0M), with Hukporti
+  +6.13. NOP Harris + HOU 2027 2nd +6.93 (picks only illegal: NOP's room is $7.945M). GS (over apron 2, equal
+  salaries) Richards ($9.0M through a 2028-29 player option) + 2030 1st + 2nd +3.66. Keeping him: about -5.5 against
+  moving him for nothing (salary 7.23, points 1.74; about 88% of the salary in 2027-30). Lottery effect about neutral
+  (the Hawks 13-32, 5th worst, 5.5% bottom three; 4th-10th worst gets the most balls). The CBA's "no refunds for
+  cutting salary" (Pg. 2) noted against the fee drop ($47.45 to $28.50 with picks only). Advice: Charlotte first
+  (2030 1st + 2029 2nd, settle for the 1st), New Orleans Harris + 2nd as the fallback, which keeps NOP's room for the
+  Thomas idea. Nothing posted.
+- Kyle: "im not getting a first for him". Seconds only (me / them, after salary): CHA PHI 2027 2nd + CHA 2028 2nd
+  +0.76 / -0.39, +7.99; PHI 2027 2nd alone +7.04 (+0.42); CHA 2028 + 2029 2nds +7.04; CHA 2028 2nd +6.43; for nothing
+  +5.49. NOP Harris + HOU (or NY) 2027 2nd +6.93 (-0.12); + both 2027 2nds +8.39 (-2.75). TOR Mann + MEM 2028 2nd
+  +5.83. Advice: Charlotte, ask PHI 2027 + CHA 2028 2nds, settle for the PHI 2027 2nd; NOP Harris + a 2027 2nd as the
+  fallback; any deal that clears his salary beats keeping him. Nothing posted.
+- Kyle: "so offer it to charlotte and dont ask for a player back?" (yes: CHA's $16.1M room takes $9.0M; a player back
+  adds salary and a roster spot). Charlotte's owner: Keith ("Hornets (Keith)", U05PQGZC83C). Kyle: "lets do one 2nd
+  rounder of his choosing" (CHA's 2nds: +7.0 for PHI 2027 down to +5.5 for 2031-33), then "send it": the DM to Keith
+  posted through Kyle's Slack connector (Thu 11:28 AM PST), the only message sent.
+- Kyle: "cha looks bad so he will prob say no whats a good time that would want him". Screened the winning teams with a
+  G or F need (map timelines and needs, FODS payrolls, cap tables of Nov 22) for an expiring $7.2M-$11.35M player to
+  send back: Denver (contender, 27-18, needs F, $195.47M) Patrick Williams ($10.0M + hold; 25; values 702 / 643 / 578 /
+  508) +0.70 / +0.23, +7.00 after salary; Caruso ($8.0M, $8.0M, player option) +3.48. Boston (middle, 31-14, needs G,
+  $219.46M, 110%) Lonzo Ball ($10.0M + hold, no value this season) +5.43 (BOS +1.14); + BOS 2027 2nd +6.99 (-0.27).
+  Ruled out on the matching: IND Horford (Indiana over apron 1 after), WSH Sheppard, PHX Merrill, DEN Dunn, DAL LeVert
+  (each short of $9.0M under its band, by $0.15M-$1.4M); the Lakers have no player in the range. Thybulle is G/F on Fantrax. Advice: Denver first.
+- Kyle: "i want a 2nd rounder with ti dig deep". League screen (map, FODS payrolls, every team's 2nds, players at
+  $7.0M-$11.35M, cap tables): with a 2nd (me / them, after salary): DEN P. Williams + DEN 2032 2nd +0.70 / +0.23, +7.00
+  (their only 2nds are 2032-33); BOS Ball + BOS 2027 2nd +6.99 (-0.27); NOP Harris + HOU 2027 2nd +6.93 (-0.12); SA
+  (over apron 2, one player) Nurkic ($10.5M, $11.0M player option 2027-28) + SA 2030 2nd +8.32 (-1.29), + 2029 2nd
+  +8.67 (-1.88), + CHA 2027 2nd +9.52 (-3.52), McBride ($10.5M through 2029-30) +1.05; LAC (under the tax line)
+  Dillingham ($5.72M, team option $7.5M, QO) + Gueye ($2.4M, IR) +8.61 / -6.23 (LAC loses). Partner fees: SA 436.76 to
+  428.51, BOS 117.97 to 113.57, DEN 34.08 to 32.15. Ruled out: MEM, ORL, MIL (over apron 2, no single player $9.0M+
+  they would move); MIN, NY (only young players fit); PHI J. Miller, TOR Goodwin, PHX R. Williams, DAL Huerter / Sims,
+  GS Richards, WSH Sheppard (contracts as long as his: no cap gain); LAL (nothing in range, one 2033 2nd). Advice: NOP
+  for the HOU 2027 2nd (the best 2nd), Boston next, Denver the likeliest yes.
+- Kyle asked the lengths of the players back: Harris $2.2M, Ball $10.0M, P. Williams $10.0M (each expiring with a cap
+  hold); Nurkic $10.5M + an $11.0M player option 2027-28, then UFA. "draft the boston deal", "say a 2nd of his
+  choosing", "send it": the DM to Mikey (Boston's co-GM, U07BVHSR4TU; no earlier DMs with either Boston owner) posted
+  through Kyle's Slack connector (11:52 AM PST), the only message sent. Keith's offer is still open.
+- "draft the denver one too", "send it": the DM to Sam (Denver, U0775H13VJ4) posted (11:54 AM PST): "Hey Sam, would you do
+  Patrick Williams and one of your 2nd rounders (your pick) for Thybulle? ..." Three offers open (Keith, Mikey, Sam).
+- "draft the new orleans one too", "send it": the DM to Mike (NOP, U0AUF6MHQ82) posted (12:15 PM PST), his pick of 2nd (Kyle
+  did not name the Houston 2027 2nd). Four offers open.
+- "draft the reply to gino", "send it": Gino's DM (U0AUPA86FA5) last showed his 11:10 PM Kuzma offer, unanswered there;
+  the reply posted (12:17 PM PST) without the optional salary line: "Hey, saw Vanderbilt went to Chicago so I guess that one's
+  off. Still open on moving Kuzma though. What could you do now?"
+- Gino (12:19 PM, Kyle's screenshot): "Hello - let me see. Only player I can think of moving now is LaRavia". Indiana
+  after its morning trades about $191,627,819 (FODS 11:39 PM: -LaVine $32.0M +Dort $2,896,021 +LaRavia $15,044,000;
+  -DeRozan $29,688,406 -Vanderbilt $14,104,200 +Anunoby $41,106,000). LaRavia $15,044,000, $15,796,200, $16,548,400,
+  $17,300,600, hold (Achiuwa's figures); values 840 / 1004 / 935 / 846 / 760. Kuzma for LaRavia: +2.55 / -1.16 on
+  points; after salary -6.51 with nothing kept (illegal: Indiana 110%, $16.548M max), -7.99 at 46% kept ($16.1M, the
+  least that fits), -8.12 at 50%; + IND 2030 2nd -7.86; + OKC 2027 1st -1.03 (them -6.32). Horford ($8.0M expiring)
+  + Schroder ($7.0M + player option) at 50% kept -2.26 to -2.52. Kuzma for Poole (back) legal with nothing kept +1.78,
+  + IND 2030 2nd +2.03 (IND -0.50). Advice: pass on LaRavia.
+- Sam (Denver, 12:45 PM, Kyle's screenshot): "I would have to look at numbers later but something along the lines of
+  Matisse and Kuz for Patty and Zach Collins with a 1". Collins $15.4M, $16.1M, hold 2028-29. Thybulle + Kuzma ($44.0M)
+  for Williams + Collins ($25.4M): Denver $214.07M after, 110%, illegal with nothing kept; at least $12.2M of Kuzma
+  kept puts Denver at $201.87M (125%, $31.85M max). Graded at $12.2M kept (me / DEN, after salary): no 1st -2.04 /
+  +2.51, +2.11; + TOR or DEN 2029 1st +1.98 / -2.86, +6.13; + NY 2030 1st +4.12; + 2031-33 1st +2.11; $17.0M kept with
+  the 2029 1st +5.69. With Kuzma's later seasons not counted (he leaves in the summer; plan: sell, not re-sign):
+  Thybulle for Williams alone +7.28; the 2029 1st +9.12; NY 2030 +7.12; 2031+ +5.10. Denver's 2027 1st is not
+  tradable (no 2028 1st). Advice: yes only with a 2029 1st and about $12M of Kuzma kept; otherwise Thybulle for
+  Williams + a 2nd alone, Kuzma sold separately (PHX Hart + Wells).
+- "whats pattys deal": $10.0M 2026-27 (by trade), $10.0M cap hold 2027-28, nothing after; 25, F (real Bulls); 10.8/g
+  in 13 of 20 games, model 9.8/g with P(plays) 0.78; 635 / 816 / 726 points the last three seasons. "send the reply to
+  sam": posted (12:57 PM PST). The Gino reply on LaRavia is still unsent.
+- "send the gino one": the LaRavia pass posted to Gino (12:57 PM PST).
+- "lets make a list of players who arent signed to a real nba team that i could trade for to get draft assests": the
+  11:42 PM `hawks-league` read, players on main rosters with no Fantrax NBA team, FODS salaries and cap tables (Nov 22):
+  Olynyk CHI $16.2M expiring; Fultz SAC $15.4M + $16.1M + hold; Ball BOS $10.0M; Highsmith TOR $7.0M + team option;
+  Sochan HOU $6.0M, $6.3M, $6.6M player option; V. Williams CHI $6.0M, $6.0M, hold; B. Boston POR $3.8M + option;
+  Terry MIA $3.6M + option; Robinson-Earl CHI $2.6M; Cooper DET $2.4M; Russell MIA $2.4M; G. Harris NOP $2.2M;
+  Alexander CHI $2.0M + QO; Chris Paul UTA (no FODS salary); Keon Johnson (now the Hawks'). Cost estimates from the
+  shadow rate (Fultz about -2.8, Sochan -2.7, V. Williams -1.1) against today's pick increments (2027 2nd +1.5, 2028
+  2nd +0.9, 2029 1st +4.0, 2030 1st +2.1). Hawks 2027-28 committed: about $81.3M main roster, $94.3M with the G-League
+  contracts (fods-my-team). Not graded with full rosters; nothing sent.
+- Replies read at 2:15 PM PST: Keith and Mikey none; Mike (NOP, 12:15-12:16 PM) "Ill think about it", "I dont wanna
+  give away all my picks", Kyle (12:19 PM, himself) "do u want to win a title this year or waste a year of luka"; Gino
+  (12:59 PM) "Sure thing", "Thanks"; Sam (2:03 PM) "I would more interested in the bigger but I gotta know extension
+  numbers before I would go forward", Kyle (2:04 PM, himself) "ok do you want to talk to billy? not sure if you allowed
+  to ask for a player on my team", Sam (2:12 PM) "Yeah I don't think so. It would have to be from you".
+- "lets wrtie a summay of everyting you have done and whats next to build": handoff rewritten to one page; six builds
+  proposed in `docs/BUILD-QUEUE.md` ("Proposed Dec 3": withheld salary in the checker, a refresh after a same-day
+  trade, re-sign or walk per player, a buyer screen, open offers in one list, summer 2027 in the offseason planner).
+- "i need to talk to billy the agent about what kuz extending would look like. tell him i might be moving him to. also
+  ask him about buy outs": the CBA (Pg. 10-11): a standard contract is extendable only in its last year, offseason
+  start to Jan 1 (Kuzma: until Jan 1, 2027); one-year buyouts are negotiated with the player's agent, part-buyout /
+  part-stretch at the agent's discretion, the rest spread evenly over up to five years, at any payroll status. A DM to
+  Billy the Kid Sports Agency (U05GVDWDNL8) drafted in chat. "send it": posted through Kyle's Slack connector (Thu 2:18
+  PM PST), the only message sent: Kuzma's extension (years and money; Kyle might move him; the partner wants the numbers
+  first) and how buyouts work (how much taken off, can the rest be stretched).
+
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
   14 days; Kyle had answered the Lakers himself at 3:08 PM ("a pair of 2nd round picks ... the price to beat").

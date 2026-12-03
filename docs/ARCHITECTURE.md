@@ -12,7 +12,17 @@ When a change alters what a section below says, update the section in the same c
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
   under the cap, two-ways out of matching, the deadline, the offseason-signing reminder (Dec 1 in 2026-27, the commissioner's; the CBA's Nov 15), Stepien and the apron #2 pick freeze,
-  the main-roster limit; open points come back `unclear` or as a note, never guessed; the withholding is only a hint).
+  the main-roster limit; open points come back `unclear` or as a note, never guessed). **Withheld salary** (Kyle's
+  build A, Dec 3 2026; provision `withheld-salary`): `CapContract.withheld` is year-1 salary the sender keeps (up to
+  `withholdMaxShare`; more is illegal; on a two-way or G-League contract it changes nothing, said); the payrolls after
+  follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching is
+  judged on both readings (`WithholdReading`: `full`, whole salaries both sides, the kept part moving only the payrolls
+  and so the bands; `reduced`, the kept part counted for neither side), the side `unclear` when they differ
+  (`SideCheck.readings`, `keeps`, `keptByOther`, `feeBefore` / `feeAfter`). For a side that fails with nothing kept,
+  `TradeCheck.withholding` gives the least the other side would have to keep under each reading (`WithholdFit`: each
+  player it sends alone, else the largest salaries first; found by halving, since more kept only helps the receiver
+  and only hurts the keeper; rounded up to $1,000; both teams' payroll, band and fee after; or why nothing up to the
+  share fits), with one note finding (`about: "withholding"`).
   `waiver.ts` (Nov 30 2026; provision `waivers-dead-money`): `waiverRows` works out, for each contract owing salary
   after this season, the later seasons pulled into this one (payroll, band, fees added, salary to shed for no fee),
   the five-season stretch and the next-offseason waiver (not ruled on); `feesUnpaid` is the fee between FODS's "Paid
@@ -207,7 +217,9 @@ When a change alters what a section below says, update the section in the same c
   rule on each version, `salaryPerGame` / `mePerGameNet` / `salaryBySeason`, a withheld share counted back, "on"
   picking the versions and the ranking by the net, "shadow" saving the net-built `salaryIdeas` beside),
   `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
-  `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount counted on both sides).
+  `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount through the check's
+  `withheld`, so both readings judge it; `keep`: the check's least to keep on one player, matching on the salaries that
+  move, which `version` tries before the excess since Dec 3 2026).
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
@@ -577,7 +589,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   gives their timeline, counts as the brainstorm counts it (Kyle, Nov 5 2026: `gradeNbaDynastyTrade` `theirs`: their
   timeline's window, their picks and rising young players at the league's ×0.9; the CLI, with no map, counts it by
   Kyle's weights); contracts and the league fee by season
-  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
+  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; **salary kept** (Dec 3 2026, build A:
+  `keep` / `theyKeep`, the page's "I keep" / "They keep" fields, `?keep=<id>&keepm=<$M>` and `tkeep` / `tkeepm`) goes
+  into the check and, when the check counts it, into this season's fee row and books (`ContractFact.kept`); each
+  side's two readings on their own lines, the Hawks' fee before and after, and "Least salary to keep" (`LeastToKeep`)
+  with a link that grades the trade with it kept; a partner's values come from tonight's
   league map when it is newer than his own read; **a Slack offer** (Nov 25 2026, `?offer=<id>`: the talk's `offers`
   read as one jsonb field, `lib/data.ts` `latestSnapshotField`): Kyle's replies first (latest on top) when he answered, the post, its
   versions as links, notes and what is unmatched, every offer listed open first (`OfferBlock`, `OfferList`); their

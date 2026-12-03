@@ -307,6 +307,23 @@ describe("the salary check and the drafted post", () => {
     expect(brainstormSalaryCheck(ruleset, "2026-11-20", { ...me, ownedPicks: undefined }, undefined, [first(2027), first(2028)], get).verdict).toBe("unchecked");
   });
 
+  it("the brainstorm's check keeps salary through the check's own field and hands back the least to keep (build A, Dec 3 2026)", () => {
+    // The Lakers' Achiuwa offer: 110% fails with nothing kept; $3.42M of Achiuwa drops them under apron #1 (the old
+    // excess on 110% asked $4.902M).
+    const me = { team: "Atlanta Hawks", payroll: 201_578_270, contracts: [{ name: "Precious Achiuwa", salary: 15_044_000, unit: "active" }] };
+    const lakers = { team: "Los Angeles Lakers", payroll: 205_445_073, contracts: [{ name: "Svi Mykhailiuk", salary: 5_000_000, unit: "active" }, { name: "DeAndre Jordan", salary: 2_449_421, unit: "active" }, { name: "Alex Reese", salary: 1_770_540, unit: "active" }] };
+    const give: CheckPiece[] = [{ id: "a", name: "Precious Achiuwa", kind: "player" }];
+    const get: CheckPiece[] = lakers.contracts.map((c, i) => ({ id: `l${i}`, name: c.name, kind: "player" as const }));
+    const none = brainstormSalaryCheck(ruleset, "2026-12-03", me, lakers, give, get);
+    expect(none.verdict).toBe("illegal");
+    expect(none.keep).toEqual({ id: "a", amount: 3_420_000 });
+    expect(none.excess).toBeCloseTo(15_044_000 - 1.1 * 9_219_961, 0);
+    // Kept: matching on the salaries that move it fits, on the full salaries it does not: unclear, never legal.
+    const kept = brainstormSalaryCheck(ruleset, "2026-12-03", me, lakers, give, get, { id: "a", amount: 3_420_000 });
+    expect(kept.verdict).toBe("unclear");
+    expect(kept.note).toMatch(/provision withheld-salary/);
+  });
+
   it("drafts the WordPress post with both sides and the reasoning, for Kyle to edit and post", () => {
     const post = draftTradePost({ teamId: "t", teamName: "Boston Celtics", timeline: "contender", give: ["1"], get: ["2"], giveNames: ["Kyle Kuzma"], getNames: ["Darryn Peterson"], shape: "1-for-1", mePerGame: 2.4, themPerGame: 0.3, meBySeason: [], themBySeason: [], salary: { verdict: "unchecked" } }, "Atlanta Hawks");
     expect(post).toContain("Atlanta Hawks receive: Darryn Peterson");

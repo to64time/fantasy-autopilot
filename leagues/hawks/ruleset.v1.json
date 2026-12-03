@@ -479,7 +479,7 @@
         "source": "cba-2026-27",
         "locator": "Pg. 5 Trades",
         "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant.",
-        "note": "Shown as a way out of a failed match, never assumed: how a withheld salary counts on each side is provision withheld-salary."
+        "note": "Never assumed: a kept amount is one Kyle enters, judged on both readings of provision withheld-salary, and for a failed match the least to keep is shown under each reading (@fa/rules checkTradeSalary, Dec 3 2026)."
       }
     },
     "offseasonSignedTradeableFrom": {
@@ -716,7 +716,7 @@
     },
     {
       "id": "withheld-salary",
-      "summary": "A team may withhold up to 50% of a player's year-1 salary (Pg. 5). On the league's books (FODS cap tables of Nov 21 2026, six trades this season) the withheld share stays with the sending team as dead money for that season only, the receiving team carries the rest of that season's salary, and later seasons go to it in full: Ja Morant ($17.0M dead in Portland, $17.0M at Golden State, his $34.0M option whole), Paul George, Jaren Jackson, Amen Thompson, Derrick White, Lauri Markkanen. Shares other than half are used (Thompson 33.6%; Julian Champagnie 13.6%, announced Nov 22, after that read). Still not written: which figure each side's salary matching uses. The checker never assumes a withholding; it says how much would have to be withheld to make a failed match fit.",
+      "summary": "A team may withhold up to 50% of a player's year-1 salary (Pg. 5). On the league's books (FODS cap tables of Nov 21 2026, six trades this season) the withheld share stays with the sending team as dead money for that season only, the receiving team carries the rest of that season's salary, and later seasons go to it in full: Ja Morant ($17.0M dead in Portland, $17.0M at Golden State, his $34.0M option whole), Paul George, Jaren Jackson, Amen Thompson, Derrick White, Lauri Markkanen. Shares other than half are used (Thompson 33.6%; Julian Champagnie 13.6%, announced Nov 22, after that read). Still not written: which figure each side's salary matching uses. The checker (Dec 3 2026) never assumes a withholding: with an amount kept it counts the payrolls as the league's books do and judges the matching both ways, on the full salaries and on the salaries that move (the kept part counted for neither side), unclear when the two differ; for a failed match it gives the least to keep under each reading, with both teams' payroll, band and fee after.",
       "status": "ask-commissioner",
       "source": {
         "source": "cba-2026-27",

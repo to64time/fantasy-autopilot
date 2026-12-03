@@ -238,6 +238,27 @@ Store; a native or Capacitor app would need Apple's $99/year Developer Program, 
 (e.g. a golf league)**: the registry and per-league pages already exist; a new league is a connector + ruleset + a
 scoring model for its platform and format (ask which platform and format first).
 
+**Proposed Dec 3 2026 (Session 5b, from a day of Hawks trades graded by hand; Kyle chooses the order):** item 1 picked
+first ("lets start with a", Dec 3) and **built** (Session 5c): both readings, the least to keep under each, the payrolls
+and the Hawks' fee after, on the Trades page and in the brainstorm (`docs/ARCHITECTURE.md` → `packages/rules`).
+1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
+   on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
+   after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'
+   Achiuwa offer.
+2. **A refresh after a same-day trade.** Read the league map and the FODS payrolls on demand, in one Browserless
+   session (about 3 units). Start it from a button, or when the Slack read sees a #woj-bombs trade. On Dec 3 the
+   rosters and payrolls were adjusted by hand all day: Indiana's, the Lakers', the Hawks'.
+3. **Re-sign or walk, per player, in the dynasty grade.** Today an expiring player's later seasons count as if he
+   re-signed (Kuzma, Poole). Add a switch per player, defaulting to the contracts board's plan, and show both numbers.
+   Record an agent's extension or buyout quote and use it when there is one (Kuzma: Kyle asking Billy, Dec 3).
+4. **A buyer screen for a player Kyle sells.** List every team with the need and timeline, the salary-legal players
+   to take back (expiring first) and the picks it can trade (Stepien), with the grade after salary for both sides.
+   Done by hand for Thybulle in a scratch script.
+5. **Open offers in one list.** Every offer sent or received (the Slack read plus Kyle's sends), with its status.
+   Flag a conflict when two partners could both say yes for the same player: four Thybulle offers were out on Dec 3.
+6. **Summer 2027 in the offseason planner.** About $81M is committed for 2027-28 on the main roster. Plan which dead
+   contracts to take for picks, which cap holds to renounce, and the order, using item 3's re-sign choices.
+
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
 `teamId`), NBA model round 5 (done Oct 29: the second night back was round 3 D; round 5 tested the rest of the
 season after a return, no change; round 6 the same for the starters back from an injury alone: shipped as

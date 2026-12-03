@@ -598,9 +598,11 @@ function stepienBreak(cap: NonNullable<Ruleset["cap"]>, side: { team?: string; o
 
 /**
  * `checkTradeSalary` for a brainstorm version (Kyle, Oct 31 2026): players and picks both ways, every pick each side
- * owns for the Stepien rule, and an optional withheld amount on a player we send (his year-1 salary less it counts on
- * both sides, the rest staying on our payroll; how it really counts is provision withheld-salary, so the caller flags
- * it). `excess`: the incoming salary over the allowance on a side that fails on matching.
+ * owns for the Stepien rule, and an optional withheld amount on a player we send (the check's `withheld`: it stays on
+ * our payroll this season, and the matching is judged on both readings of provision withheld-salary, so the caller
+ * flags it). `excess`: the incoming salary over the allowance on a side that fails on matching. `keep`: the least we
+ * would have to keep on one player we send for their side to fit, matching on the salaries that move (the check's
+ * least-to-keep, build A of Dec 3 2026; the brainstorm's reading since Oct 31), when one player is enough.
  */
 export function brainstormSalaryCheck(
   ruleset: Ruleset,
@@ -610,7 +612,7 @@ export function brainstormSalaryCheck(
   give: readonly CheckPiece[],
   get: readonly CheckPiece[],
   withheld?: { id: string; amount: number },
-): SalaryVerdict & { excess?: number } {
+): SalaryVerdict & { excess?: number; keep?: { id: string; amount: number } } {
   if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
   const unread = !me?.contracts.length || me.payroll === undefined ? "my salaries are not read yet (FODS)" : !them?.contracts.length ? `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` : undefined;
   if (unread) {
@@ -622,7 +624,7 @@ export function brainstormSalaryCheck(
   const players = (book: SalaryBook, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }) =>
     pieces.filter((p) => p.kind === "player").map((p) => {
       const c = contractOf(book, p.id, p.name);
-      return keep && keep.id === p.id && c.salary !== undefined ? { ...c, salary: Math.max(0, c.salary - keep.amount) } : c;
+      return keep && keep.id === p.id && c.salary !== undefined ? { ...c, withheld: keep.amount } : c;
     });
   const picks = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
   const side = (book: SalaryBook & { ownedPicks?: DraftPick[] }, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }): CapTradeSide => ({
@@ -636,8 +638,9 @@ export function brainstormSalaryCheck(
   const check = checkTradeSalary(ruleset, { date, a: side(me, give, withheld), b: side(them, get) });
   const over = check.sides.map((s) => (s.verdict === "illegal" && s.allowedIn !== undefined ? s.matchIn - s.allowedIn : 0));
   const excess = Math.max(0, ...over);
+  const least = check.withholding?.find((f) => f.keeper === me.team && f.fits === them.team && f.reading === "reduced" && f.amount && f.on?.length === 1);
   const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
-  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}), ...(excess > 0 ? { excess } : {}) };
+  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}), ...(excess > 0 ? { excess } : {}), ...(least ? { keep: { id: least.on![0]!.id, amount: least.amount! } } : {}) };
 }
 
 // ---- The drafted WordPress post (Operations; Kyle posts it himself) ----

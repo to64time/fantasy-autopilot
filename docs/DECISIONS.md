@@ -221,6 +221,27 @@ session log (`docs/history/`) has the conversations.
   - The kicker's 64%: **"Stopgap now"**: a K / DEF stream between two untagged players is compared on points if they
     play (`@fa/decisions` `streamingDecision`, `Candidate.ifHealthy`); no forecast changes; the play-rate study stays
     on the list (docs/MODEL.md).
+- No two-year tank in the trade grades (a new cloud chat, Session 5b, about 6 PM PST): asked "what if i want to tank
+  for hte next 2 years tho", shown the league's lottery (the 3 worst get 2 balls, the next 7 get 3: CBA Pg. 10) and the
+  grades with 0 / 0 / 0.9 / 1 / 1, then three choices; **"a": keep the current weights** (0.5 / 0.7 / 0.9 / 1 / 1, the
+  Oct 31 rule), not tank weights in every grade, not a tank grade beside. Nothing changes:
+  `leagues/hawks/front-office.json` `trades.weights`, `docs/TRADE-BRAINSTORM.md` → Judging a deal.
+- Slack sends (about 8:50 PM PST): after the first say-so send ("ok send the reply", 8:44 PM, to the Knicks) showed the
+  connector's footer, **"when you send messages i dont want it to say sent from claude"**, then (multiple choice)
+  **"Draft in Slack, I hit send"**: a chat saves the exact message as a Slack draft in that conversation
+  (`slack_send_message_draft`) and Kyle sends it himself; never `slack_send_message`. Replaces the Nov 22 "Post when I
+  say so" mechanics (the say-so itself still required). Lives in CLAUDE.md → Teams in scope → Hawks → Slack posts.
+- The draft carried the same line ("it still says it"); shown the choice of pasting from the chat or deleting the line
+  in the draft, Kyle: **"its fine that it says it"**. Back to the Nov 22 rule: a chat posts the message itself on his
+  say-so, footer and all ("when i tell you to send it you can send it from here"); a draft only when he asks for one.
+  Replaces the "Draft in Slack" line above. Lives in
+  CLAUDE.md → Teams in scope → Hawks → Slack posts.
+
+**Dec 3** (Thu; a new cloud chat started from his pasted summary, Session 5c)
+- The next build, from the six proposed that day (A-F; `docs/BUILD-QUEUE.md` → "Proposed Dec 3"): **"lets start with
+  a"**: withheld salary in the trade checker. Built on the CBA's text and the league's books, the open point not
+  guessed: a kept amount is judged on both readings of provision `withheld-salary` (still ask-commissioner), and the
+  least to keep is shown under each (`@fa/rules` `checkTradeSalary`, the Hawks Trades page, the brainstorm).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
@@ -368,6 +389,7 @@ Kept verbatim so nothing of the old wording is lost.
 - Slack posting (about 12:15 PM PST), asked "can you make posts for me on slack or read only", then (multiple choice)
   **"Post when I say so"**: a chat posts a specific message as him through his claude.ai Slack connector when he tells
   it to, one message per say-so; the system's own Slack token stays read-only (CLAUDE.md → Teams in scope → Hawks).
+  Replaced Dec 2 2026 by a Slack draft Kyle sends himself, then restored the same evening ("its fine that it says it").
 - Salary in the ideas (about 2:10 PM PST): "start on salary in the trade ideas", then "yes open the pr and merge when ci
   passes" (PR #137, shadow: front-office.json `trades.salaryCost: "shadow"`), then **"add salary to the brainstorm
   too"**: the Brainstorm's versions carry the same cost, its net-ranked ideas saved beside in shadow

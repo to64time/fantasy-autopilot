@@ -111,6 +111,12 @@ export interface HawksTradeInput {
   /** The ruleset of the latest FODS read (its `cap` block); without one the salaries are not checked. */
   ruleset?: Ruleset;
   /**
+   * Year-1 salary kept (withheld, CBA Pg. 5: up to half) on a player I give (`keep`, mine) or one I get (`theyKeep`,
+   * theirs), in dollars (Kyle's build A, Dec 3 2026): it stays on the sender's payroll this season, the rest moves.
+   */
+  keep?: KeptSalary;
+  theyKeep?: KeptSalary;
+  /**
    * A pick's original team's rank on tonight's league map (this season's lineup value, 1 = best): a first this season or
    * next is priced by it (B2, nba-dynasty-v1.3, `pickOwnerRanks`); without it every pick keeps its round's value.
    */
@@ -125,6 +131,12 @@ export interface CapTableContracts {
   contracts: readonly FodsContract[];
   /** When the cap table was read. */
   at: string;
+}
+
+/** Salary kept by the team that sends a player: his id and the dollars of this season's salary it keeps. */
+export interface KeptSalary {
+  id: string;
+  amount: number;
 }
 
 /** One traded player's contract as FODS shows it (facts beside the grade, Kyle Oct 27 2026). */
@@ -143,6 +155,8 @@ export interface ContractFact {
   through?: string;
   /** Option, QO and cap-hold years, as FODS colours them. */
   flags: string[];
+  /** This season's salary its sender keeps (withheld): off the receiver's books that season, on the sender's. */
+  kept?: { season: string; amount: number };
 }
 
 /** My league fee by season before and after the trade, at today's tiers (later seasons' lines are not known yet). */
@@ -285,14 +299,17 @@ interface FeeEntry {
   name: string;
   contract?: FodsContract;
   minors: boolean;
+  /** This season's salary its sender keeps (it stays with the sender). */
+  kept?: number;
 }
 
 /** What a traded player adds to (or takes off) a season's payroll: an amount, or why it is unknown. */
-function payrollShare(e: FeeEntry, season: string): { amount: number } | { unknown: string } {
+function payrollShare(e: FeeEntry, season: string, thisSeason: string): { amount: number } | { unknown: string } {
   if (!e.contract) return e.minors ? { amount: 0 } : { unknown: "no FODS contract by that name" };
   if (!onPayroll(e.contract)) return { amount: 0 }; // two-way and G-League contracts are not in FODS's payroll
   const s = seasonSalary(e.contract, season);
-  if (s !== undefined) return { amount: s };
+  // A kept share of this season's salary stays with the sender: it never leaves my books, or never reaches them.
+  if (s !== undefined) return { amount: season === thisSeason ? s - (e.kept ?? 0) : s };
   return e.contract.years.some((y) => y.season === season) ? { unknown: "FODS shows no salary" } : { unknown: "FODS shows this season's salary only" };
 }
 
@@ -331,8 +348,8 @@ function feeChanges(cap: Cap, page: FodsCapPage, gives: readonly FeeEntry[], get
   page.seasons.forEach((season, i) => {
     const before = i === 0 && page.payroll !== undefined ? page.payroll : active?.totals?.[i];
     if (before === undefined) return;
-    const out = gives.map((e) => ({ e, s: payrollShare(e, season) }));
-    const inc = gets.map((e) => ({ e, s: payrollShare(e, season) }));
+    const out = gives.map((e) => ({ e, s: payrollShare(e, season, cap.season) }));
+    const inc = gets.map((e) => ({ e, s: payrollShare(e, season, cap.season) }));
     const missing = [...out.map((x) => ({ ...x, side: "give" as const })), ...inc.map((x) => ({ ...x, side: "get" as const }))].flatMap(({ e, s, side }) => ("unknown" in s ? [{ side, name: e.name, why: s.unknown }] : []));
     if (missing.length) {
       unknown.push({ season, payrollBefore: before, feeBefore: taxBill(cap, before).fee, unknown: missing });
@@ -368,11 +385,23 @@ function withMinors(team: TradeTeamInput, ids: readonly string[]): RosPlayerValu
   return [...team.ros, ...extra];
 }
 
-function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup): CapContract {
+function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup, kept?: KeptSalary): CapContract {
   const p = team.players.find((x) => x.id === id);
   const name = p?.name ?? id;
   const c = lookup(name)?.contract;
-  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}) };
+  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}), ...(kept?.id === id ? { withheld: kept.amount } : {}) };
+}
+
+/** A kept amount only for a player in the trade, a positive number of dollars; anything else is said and left out. */
+function keptIn(kept: KeptSalary | undefined, ids: readonly string[], team: TradeTeamInput, who: string, notes: string[]): KeptSalary | undefined {
+  if (!kept) return undefined;
+  const name = team.players.find((p) => p.id === kept.id)?.name ?? kept.id;
+  if (!ids.includes(kept.id)) {
+    notes.push(`${name} is not in the trade, so the salary ${who} keep${who === "I" ? "" : "s"} on him is left out.`);
+    return undefined;
+  }
+  if (!(kept.amount > 0) || !Number.isFinite(kept.amount)) return undefined;
+  return { id: kept.id, amount: Math.round(kept.amount) };
 }
 
 const mainRoster = (team: TradeTeamInput) => team.players.filter((p) => p.status === "active" || p.status === "reserve").length;
@@ -406,10 +435,12 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
       salaryNotes.push(`${them.name}'s payroll is the sum of this season's salaries in their 15-man unit on FODS's Rosters page (the page shows no total).`);
     }
   }
+  const keep = keptIn(input.keep, input.give, me, "I", salaryNotes);
+  const theyKeep = keptIn(input.theyKeep, input.get, them, them.name, salaryNotes);
   const a: CapTradeSide = {
     team: me.name,
     payroll: me.cap.payroll,
-    gives: input.give.map((id) => capContract(me, id, myLookup)),
+    gives: input.give.map((id) => capContract(me, id, myLookup, keep)),
     givesPicks: me.cap.picks.filter((p) => input.givePicks.includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from })),
     ownedPicks: me.cap.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })),
     mainRoster: mainRoster(me),
@@ -417,21 +448,30 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const b: CapTradeSide = {
     team: them.name,
     payroll: theirPayroll,
-    gives: input.get.map((id) => capContract(them, id, theirLookup)),
+    gives: input.get.map((id) => capContract(them, id, theirLookup, theyKeep)),
     givesPicks: theirGivesPicks(input),
     ...(them.picks ? { ownedPicks: them.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })) } : {}),
     mainRoster: mainRoster(them),
   };
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
-  const contracts = [...contractFacts("give", me, input.give, myLookup), ...contractFacts("get", them, input.get, theirLookup)];
-  const entry = (team: TradeTeamInput, id: string, lookup: ContractLookup): FeeEntry => {
+  const thisSeason = input.ruleset.cap.season;
+  // A kept amount the check counts (on the payroll, within the CBA's share) is the one the books and the fee count.
+  const counted = (k: KeptSalary | undefined, side: CapTradeSide) => {
+    const c = k ? side.gives.find((x) => x.id === k.id) : undefined;
+    return c && !c.twoWay && !c.gLeague && c.salary !== undefined && k!.amount <= input.ruleset!.cap!.withholdMaxShare.value * c.salary ? k : undefined;
+  };
+  const myKeep = counted(keep, a);
+  const theirKeep = counted(theyKeep, b);
+  const withKept = (facts: ContractFact[], k: KeptSalary | undefined) => facts.map((f) => (k && f.id === k.id && f.found ? { ...f, kept: { season: thisSeason, amount: k.amount } } : f));
+  const contracts = [...withKept(contractFacts("give", me, input.give, myLookup), myKeep), ...withKept(contractFacts("get", them, input.get, theirLookup), theirKeep)];
+  const entry = (team: TradeTeamInput, id: string, lookup: ContractLookup, k: KeptSalary | undefined): FeeEntry => {
     const p = team.players.find((x) => x.id === id);
     const name = p?.name ?? id;
     const c = lookup(name)?.contract;
-    return { name, ...(c ? { contract: c } : {}), minors: p?.status === "minors" };
+    return { name, ...(c ? { contract: c } : {}), minors: p?.status === "minors", ...(k?.id === id ? { kept: k.amount } : {}) };
   };
-  const gives = input.give.map((id) => entry(me, id, myLookup));
-  const gets = input.get.map((id) => entry(them, id, theirLookup));
+  const gives = input.give.map((id) => entry(me, id, myLookup, myKeep));
+  const gets = input.get.map((id) => entry(them, id, theirLookup, theirKeep));
   const feeNotes: string[] = ["League fee at today's tiers for every season (later seasons' lines are not set yet); payroll by FODS's season totals."];
   const unmatched = gets.filter((e) => !e.contract && !e.minors);
   if (unmatched.length) feeNotes.push(`${them.name}'s contracts for ${unmatched.map((e) => e.name).join(", ")} are not read: what they would add is unknown.`);
@@ -505,8 +545,10 @@ export function booksBySeason(contracts: readonly ContractFact[]): BooksRow[] {
       }
       if (c.unit === "g-league" || c.unit === "two-way") continue;
       if (y.kind === "team-option" || y.kind === "player-option") row.options.push({ side: c.side, name: c.name, kind: y.kind });
-      if (c.side === "give") row.out += y.salary;
-      else row.in += y.salary;
+      // A kept share stays with the sender that season: it never leaves my books, or never reaches them.
+      const amount = c.kept?.season === season ? y.salary - c.kept.amount : y.salary;
+      if (c.side === "give") row.out += amount;
+      else row.in += amount;
     }
     row.net = row.in - row.out;
     row.known = row.unknown.length === 0;
@@ -565,6 +607,7 @@ export function redTeamCase(i: RedTeamInput): string[] {
     const after = capBand(i.cap, mine.payrollAfter);
     if (before !== after && mine.payrollAfter > mine.payrollBefore) out.push(`It moves you from ${CAP_BAND_LABEL[before]} to ${CAP_BAND_LABEL[after]} this season (${money(mine.payrollBefore)} → ${money(mine.payrollAfter)}).`);
   }
+  if (mine?.keeps) out.push(`You keep ${money(mine.keeps)} of the salary you send: dead money on your payroll this season${mine.feeAfter !== undefined && mine.feeBefore !== undefined && mine.feeAfter > mine.feeBefore + 0.005 ? `, and the fee goes $${mine.feeBefore.toFixed(2)} → $${mine.feeAfter.toFixed(2)}` : ""}.`);
   const check = result.check;
   if (check?.verdict === "illegal") out.push(`The Capologist's check says illegal: ${check.findings.filter((f) => f.level === "illegal").map((f) => f.text).join("; ") || check.sides.filter((s) => s.verdict === "illegal").map((s) => s.rule).join("; ")}.`);
   for (const f of check?.findings.filter((x) => x.level === "unclear") ?? []) out.push(`Unclear under the CBA: ${f.text}.`);
