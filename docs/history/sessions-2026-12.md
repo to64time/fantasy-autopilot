@@ -170,6 +170,10 @@ entries as they were written.
   they would move); MIN, NY (only young players fit); PHI J. Miller, TOR Goodwin, PHX R. Williams, DAL Huerter / Sims,
   GS Richards, WSH Sheppard (contracts as long as his: no cap gain); LAL (nothing in range, one 2033 2nd). Advice: NOP
   for the HOU 2027 2nd (the best 2nd), Boston next, Denver the likeliest yes.
+- Kyle asked the lengths of the players back: Harris $2.2M, Ball $10.0M, P. Williams $10.0M (each expiring with a cap
+  hold); Nurkic $10.5M + an $11.0M player option 2027-28, then UFA. "draft the boston deal", "say a 2nd of his
+  choosing", "send it": the DM to Mikey (Boston's co-GM, U07BVHSR4TU; no earlier DMs with either Boston owner) posted
+  through Kyle's Slack connector (11:52 AM PST), the only message sent. Keith's offer is still open.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
