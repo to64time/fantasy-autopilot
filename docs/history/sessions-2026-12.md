@@ -40,6 +40,8 @@ entries as they were written.
   PST): "Thought it over. I'll do Precious for Bagley + Proctor, no picks. Works for me if it works for you."
 - The connector appended "Sent using @Claude" to it (no setting for it, no edit tool). Kyle: "when you send messages i
   dont want it to say sent from claude", then "Draft in Slack, I hit send": CLAUDE.md and DECISIONS.md updated.
+- Kyle deleted the 8:44 PM message ("put it in a draft and ill push send"): the same text saved as a Slack draft in
+  Dayton's DM (`slack_send_message_draft`), not sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
