@@ -153,6 +153,13 @@ entries as they were written.
   adds salary and a roster spot). Charlotte's owner: Keith ("Hornets (Keith)", U05PQGZC83C). Kyle: "lets do one 2nd
   rounder of his choosing" (CHA's 2nds: +7.0 for PHI 2027 down to +5.5 for 2031-33), then "send it": the DM to Keith
   posted through Kyle's Slack connector (Thu 11:28 AM PST), the only message sent.
+- Kyle: "cha looks bad so he will prob say no whats a good time that would want him". Screened the winning teams with a
+  G or F need (map timelines and needs, FODS payrolls, cap tables of Nov 22) for an expiring $7.2M-$11.35M player to
+  send back: Denver (contender, 27-18, needs F, $195.47M) Patrick Williams ($10.0M + hold; 25; values 702 / 643 / 578 /
+  508) +0.70 / +0.23, +7.00 after salary; Caruso ($8.0M, $8.0M, player option) +3.48. Boston (middle, 31-14, needs G,
+  $219.46M, 110%) Lonzo Ball ($10.0M + hold, no value this season) +5.43 (BOS +1.14); + BOS 2027 2nd +6.99 (-0.27).
+  Ruled out on the matching: IND Horford (Indiana over apron 1 after), WSH Sheppard, PHX Merrill, DEN Dunn, DAL LeVert
+  (each $1M+ short); the Lakers have no player in the range. Thybulle is G/F on Fantrax. Advice: Denver first.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
