@@ -202,6 +202,15 @@ entries as they were written.
   in 13 of 20 games, model 9.8/g with P(plays) 0.78; 635 / 816 / 726 points the last three seasons. "send the reply to
   sam": posted (12:57 PM PST). The Gino reply on LaRavia is still unsent.
 - "send the gino one": the LaRavia pass posted to Gino (12:57 PM PST).
+- "lets make a list of players who arent signed to a real nba team that i could trade for to get draft assests": the
+  11:42 PM `hawks-league` read, players on main rosters with no Fantrax NBA team, FODS salaries and cap tables (Nov 22):
+  Olynyk CHI $16.2M expiring; Fultz SAC $15.4M + $16.1M + hold; Ball BOS $10.0M; Highsmith TOR $7.0M + team option;
+  Sochan HOU $6.0M, $6.3M, $6.6M player option; V. Williams CHI $6.0M, $6.0M, hold; B. Boston POR $3.8M + option;
+  Terry MIA $3.6M + option; Robinson-Earl CHI $2.6M; Cooper DET $2.4M; Russell MIA $2.4M; G. Harris NOP $2.2M;
+  Alexander CHI $2.0M + QO; Chris Paul UTA (no FODS salary); Keon Johnson (now the Hawks'). Cost estimates from the
+  shadow rate (Fultz about -2.8, Sochan -2.7, V. Williams -1.1) against today's pick increments (2027 2nd +1.5, 2028
+  2nd +0.9, 2029 1st +4.0, 2030 1st +2.1). Hawks 2027-28 committed: about $81.3M main roster, $94.3M with the G-League
+  contracts (fods-my-team). Not graded with full rosters; nothing sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

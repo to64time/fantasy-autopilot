@@ -67,6 +67,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   best stays **Phoenix's Josh Hart + Jaylen Wells (+ their 2030 1st)**: +3.7 / +5.5 after salary, legal with nothing
   kept; then ORL McCollum + their 2028 1st ($13M kept) +1.5; MIN Grant + a 2nd near even. Avoid the long contracts
   (Giddey, Mobley, Murphy, Allen, Herro, LaVine). Details: `docs/history/sessions-2026-12.md`, Session 5b.
+- **Dead-salary targets for picks** (Kyle, Thu: players not on an NBA team, from last night's read): Fultz (SAC, $15.4M +
+  $16.1M 2027-28; send Keon Johnson + Anthony, ask a 1st), Sochan (HOU, $6.0M / $6.3M / $6.6M option; send Simmons, ask
+  a 1st or two 2nds), Vince Williams (CHI, $6.0M x2; send Topic, ask CHI's 2027 2nd), Robinson-Earl + Alexander (CHI,
+  2-for-1 for Simmons; ask the DEN 2027 2nd). Over the cap, every dump needs Hawks salary back (125% + $0.1M); next
+  summer's room (about $81M committed for 2027-28 on the main roster) is the bigger chance. Nothing graded or sent.
 - **The plan by player** (Nov 30 advice): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a young piece;
   sell by Jan 15 Thybulle, Kuzma (Poole and Jackson sold Dec 2); Trent as filler; let Bogdanovic, Williams, Topic,
   Anthony, Ayton, Simmons, Keon Johnson expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28
