@@ -61,7 +61,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   you do now?"** (no word on salary kept). **Gino (12:19 PM): "Only player I can think of moving now is LaRavia"**: Jake LaRavia, 25, $15.044M,
   then $15.8M / $16.5M / $17.3M through 2029-30 (Achiuwa's contract to the dollar). Graded +2.6 on points (IND -1.2) but
   **-8.1 after salary**, and legal only with at least $16.1M of Kuzma kept and the reduced figure counted
-  (`withheld-salary`). Advice: pass. Indiana about $191.63M after its morning trades (FODS 11:39 PM, adjusted). Kyle told Gino "No thanks" on LaVine (9:48 PM). The screen's
+  (`withheld-salary`). **Kyle passed (DM Thu 12:57 PM PST): "Appreciate it, but LaRavia's deal runs too long for me, I'm trying to
+  clear money for the next few years. If anything expiring or picks opens up, let me know."** Indiana about $191.63M
+  after its morning trades (FODS 11:39 PM, adjusted). Kyle told Gino "No thanks" on LaVine (9:48 PM). The screen's
   best stays **Phoenix's Josh Hart + Jaylen Wells (+ their 2030 1st)**: +3.7 / +5.5 after salary, legal with nothing
   kept; then ORL McCollum + their 2028 1st ($13M kept) +1.5; MIN Grant + a 2nd near even. Avoid the long contracts
   (Giddey, Mobley, Murphy, Allen, Herro, LaVine). Details: `docs/history/sessions-2026-12.md`, Session 5b.
