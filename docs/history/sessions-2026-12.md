@@ -23,6 +23,12 @@ entries as they were written.
   the salaries that move (by hand about $12.2M), nothing on the full salaries; the Lakers' Achiuwa offer $3.42M (by hand
   $3.423M; the old hint $4.902M); Jackson for Simmons $4.055M on both readings. A property test: the least fits and
   $1,000 less does not. `pnpm check` green (1,938 tests).
+- Kyle (multiple choice): **"Open PR and merge"**. PR #176 (draft, then ready; CI green), merged 2:53 PM PST
+  (`32cfbec`); Deploy jobs → worker `20261203.1` (2:56 PM); Vercel built the site. Not looked at in a browser (the
+  site's password stays with Kyle).
+- "what else is there to build": the rest of "Proposed Dec 3" (B-F), ESPN's injury read (a fix, suggested first), the
+  FO-1c backtest after Dec 15, the kicker / QB study, the audit's small leftovers, Yahoo BUG-110 (needs his PC), later
+  custom scans, the 2027 offseason planner, new leagues. Suggested: ESPN, then C. Waiting on his pick.
 
 ## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
 - Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
