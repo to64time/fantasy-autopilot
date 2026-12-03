@@ -149,6 +149,10 @@ entries as they were written.
   +5.49. NOP Harris + HOU (or NY) 2027 2nd +6.93 (-0.12); + both 2027 2nds +8.39 (-2.75). TOR Mann + MEM 2028 2nd
   +5.83. Advice: Charlotte, ask PHI 2027 + CHA 2028 2nds, settle for the PHI 2027 2nd; NOP Harris + a 2027 2nd as the
   fallback; any deal that clears his salary beats keeping him. Nothing posted.
+- Kyle: "so offer it to charlotte and dont ask for a player back?" (yes: CHA's $16.1M room takes $9.0M; a player back
+  adds salary and a roster spot). Charlotte's owner: Keith ("Hornets (Keith)", U05PQGZC83C). Kyle: "lets do one 2nd
+  rounder of his choosing" (CHA's 2nds: +7.0 for PHI 2027 down to +5.5 for 2031-33), then "send it": the DM to Keith
+  posted through Kyle's Slack connector (Thu 11:28 AM PST), the only message sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

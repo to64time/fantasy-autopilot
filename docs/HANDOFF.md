@@ -34,7 +34,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **Thybulle: sell by Jan 15 for seconds, Charlotte first** (Kyle: "im not getting a first for him"; Keith owns CHA; nothing sent).
+- **Thybulle: sell by Jan 15 for seconds, Charlotte first** (Kyle: "im not getting a first for him"). **Offer sent to Keith (CHA), DM Thu 11:28 AM PST, on Kyle's say-so: "Hey Keith, would you do Thybulle for one of your 2nd rounders, your pick of which one? You've got the cap room, so nothing has to come back my way. His ribs should have him back around Sunday."** Any of CHA's 2nds grades +5.5 (2031-33, outside the window) to +7.0 (PHI 2027).
   Ribs, back about Dec 6; $9.0M, then $9.36M / $9.72M / $10.08M through 2029-30 (237 points projected; starter line
   762). After salary (me / them): **CHA PHI 2027 2nd + CHA 2028 2nd +8.0** (CHA -0.4; under the cap, so no player
   back; the Hawks to $192.58M, 13 of 15); **the PHI 2027 2nd alone +7.0**; fallback **NOP Gary Harris + a 2027 2nd
@@ -74,7 +74,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Kyle's word: Thybulle to Charlotte (then New Orleans), the reply to Gino, the Knicks' answer tonight.
+1. Keith's answer on Thybulle (fallback New Orleans), the reply to Gino, the Knicks' answer tonight.
 2. Fix ESPN's live injury read in the worker (the API's 403 and the page fallback's navigation).
 3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
    `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;
