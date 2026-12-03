@@ -85,6 +85,13 @@ entries as they were written.
   Kuzma for LaVine +1.99 / -18.70 after salary (Indiana -1.79); + OKC 2027 1st +8.61 / -12.08 (Indiana -7.68); legal;
   the Hawks' committed books after: 2027-28 $201M (tax line $200.4M; fee about $46 against about $1), 2028-29 $134M,
   2029-30 $125M. Advice: pass unless a young player comes too.
+- "who could i trade for ben simmions": NOP's room is $5,804,300 (soft cap $164,961,000), so up to $11.195M can go
+  to them for Simmons alone. Graded (me / NOP, after salary): Thybulle -1.73 / +2.63, +5.00; Thybulle + HOU 2027 2nd
+  -0.27 / 0.00, +6.46 (the pick); Topic -0.71 / +1.60; Topic + HOU or NY 2027 2nd +0.75 / -1.02; Topic + NY 2028 2nd
+  +0.23 / -0.06; Anthony -1.15 / +0.83 (Hawks $200.29M, $0.14M under the tax line); Anthony + HOU 2nd +0.31 / -1.80;
+  Williams alone illegal (NOP over the cap after: 125% applies); Williams for Simmons + Gary Harris (expiring $2.2M)
+  -1.21 / +1.74, -0.80 after salary; + HOU 2nd +0.25 / -0.89, +0.66. Advice: Thybulle + HOU 2027 2nd. Keon Johnson
+  ($12.0M, expiring, no value) is NOP's other dead contract. Nothing sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

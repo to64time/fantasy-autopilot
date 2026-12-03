@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 9:50 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the Kuzma bad-contract screen; Indiana's LaVine ask)
+# Handoff — Wed Dec 2, 2026, about 10:05 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the Kuzma bad-contract screen; LaVine; Simmons)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -95,9 +95,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   -0.1, even by their view); both 2nds +0.7. The minuses are Kuzma's later seasons as if re-signed and this season's
   points (a tank plus); Minnesota stays $1.2M under apron 2. Out for the season and expiring:
   Simmons (NOP, $5.3M), Cason Wallace (TOR, $5.9M, QO), Butler (LAC, $15.0M, team option; back Jan-Feb): fillers.
-  Porzingis (MIA) has stepped away from basketball: drop the Miami version. Simmons ($5.39M) matches Topic ($5.16M)
-  or Cole Anthony ($4.31M), both expiring; New Orleans (under the cap, 15 full) would need to add a 2nd (ask HOU's
-  2027): not graded, nothing sent.
+  Porzingis (MIA) has stepped away from basketball: drop the Miami version.
+- **Simmons from New Orleans** (Kyle: "who could i trade for ben simmions"; Mike, NOP, $159.2M, $5.8M under the soft
+  cap; nothing sent). **Advice: Thybulle + HOU's 2027 2nd for Simmons**: -0.3 on points, **+6.5 after salary** (his
+  $9.4M / $9.7M / $10.1M through 2029-30 gone), New Orleans 0.0; legal (NOP $162.8M after, under the cap); the Hawks to
+  $195.6M (fee $41.30 to $34.34). Thybulle alone +5.0 (NOP +2.6). Topic + HOU 2027 2nd +0.7 (NOP -1.0); + NY 2028 2nd
+  +0.2 (NOP -0.1); Anthony + HOU 2nd +0.2; Williams only with Gary Harris added (Simmons alone is over NOP's room):
+  -0.8, + HOU 2nd +0.7.
 - **Indiana's LaVine** (Gino, DM 9:41 PM PST Dec 2: "Any interest in LaVine ?"): $32.0M a year through 2029-30, then a
   $32.0M cap hold in 2030-31 (FODS cap tables, Nov 22). For Kuzma: +2.0 / -18.7 after salary; + OKC's 2027 1st (their
   only tradable first) +8.6 / -12.1; legal. It puts the Hawks' 2027-28 books at $201M (over the tax line) and 2029-30
