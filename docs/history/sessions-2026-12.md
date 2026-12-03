@@ -198,6 +198,9 @@ entries as they were written.
   Thybulle for Williams alone +7.28; the 2029 1st +9.12; NY 2030 +7.12; 2031+ +5.10. Denver's 2027 1st is not
   tradable (no 2028 1st). Advice: yes only with a 2029 1st and about $12M of Kuzma kept; otherwise Thybulle for
   Williams + a 2nd alone, Kuzma sold separately (PHX Hart + Wells).
+- "whats pattys deal": $10.0M 2026-27 (by trade), $10.0M cap hold 2027-28, nothing after; 25, F (real Bulls); 10.8/g
+  in 13 of 20 games, model 9.8/g with P(plays) 0.78; 635 / 816 / 726 points the last three seasons. "send the reply to
+  sam": posted (12:57 PM PST). The Gino reply on LaRavia is still unsent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
