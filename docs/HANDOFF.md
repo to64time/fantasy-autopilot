@@ -72,7 +72,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   a $5.5M 2028-29 player option, the 2033 2nd worth 0 in the window. The shadow salary view (+8.7 a game of relief, net
   +5.1) is noted, not the verdict. Counters tested: + OKC's 2029 1st **+0.4 (them -1.0, the counter)**; + DEN 2028 1st
   +2.2 (them -2.7, the ask); + TOR 2027 2nd (Kyle's "pair of seconds") still -2.2. Advice: the Knicks first; with the
-  Lakers, counter with OKC's 2029 1st, walk away from any version without a first. A drafted reply is in the chat; **nothing sent**.
+  Lakers, counter with OKC's 2029 1st, walk away from any version without a first. Seconds-only from either team grades below keeping him (the Lakers' both
+  2nds -2.2), and he is not on a clock (signed through 2029-30): keep him unless a first or a young piece comes back.
+  Kyle asked about a two-year tank and chose **"a": keep the current weights** (`docs/DECISIONS.md`, Dec 2); the tank lever
+  is selling Kuzma and Poole by Jan 15. Drafted replies are in the chat; **nothing sent**.
 - **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
   only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell

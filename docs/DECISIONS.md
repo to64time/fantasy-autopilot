@@ -221,6 +221,11 @@ session log (`docs/history/`) has the conversations.
   - The kicker's 64%: **"Stopgap now"**: a K / DEF stream between two untagged players is compared on points if they
     play (`@fa/decisions` `streamingDecision`, `Candidate.ifHealthy`); no forecast changes; the play-rate study stays
     on the list (docs/MODEL.md).
+- No two-year tank in the trade grades (a new cloud chat, Session 5b, about 6 PM PST): asked "what if i want to tank
+  for hte next 2 years tho", shown the league's lottery (the 3 worst get 2 balls, the next 7 get 3: CBA Pg. 10) and the
+  grades with 0 / 0 / 0.9 / 1 / 1, then three choices; **"a": keep the current weights** (0.5 / 0.7 / 0.9 / 1 / 1, the
+  Oct 31 rule), not tank weights in every grade, not a tank grade beside. Nothing changes:
+  `leagues/hawks/front-office.json` `trades.weights`, `docs/TRADE-BRAINSTORM.md` → Judging a deal.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

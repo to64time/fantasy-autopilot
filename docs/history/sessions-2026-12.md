@@ -23,6 +23,12 @@ entries as they were written.
   -1.1 to -1.3, + Brooklyn's 2030 1st +2.35; all legal (the Knicks over apron 1 at 110%). Bagley's 2027-28 $15.0M is a
   cap hold (green cell with a figure), so he is expiring, as Dayton said; the handoff's Nov 30 note was corrected.
   Advice: the Knicks, Bagley + Proctor + their 2030 2nd. Nothing posted.
+- "what if the lakers did 2nd rounders": they own only two (TOR 2027, LAC 2033): -2.15, still a reject. "is it better
+  to not do either or take the draft assests": keep him (0) over either seconds-only deal. "what if i want to tank for
+  hte next 2 years tho": the lottery rewards 4th-10th worst (3 balls) over the 3 worst (2 balls); the Hawks are 6th
+  worst; with weights 0 / 0 / 0.9 / 1 / 1 the seconds deals still lose (Lakers -1.72, Knicks' hint -3.04; Knicks +
+  Proctor +1.01, Lakers + OKC 1st +1.99); advice: tank by selling Kuzma and Poole, not Achiuwa for seconds. Kyle chose
+  "a": keep the current weights (docs/DECISIONS.md, Dec 2).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
