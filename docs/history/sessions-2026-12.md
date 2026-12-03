@@ -42,6 +42,8 @@ entries as they were written.
   dont want it to say sent from claude", then "Draft in Slack, I hit send": CLAUDE.md and DECISIONS.md updated.
 - Kyle deleted the 8:44 PM message ("put it in a draft and ill push send"): the same text saved as a Slack draft in
   Dayton's DM (`slack_send_message_draft`), not sent.
+- The draft showed the line too ("it still says it"); Kyle: "its fine that it says it": the Nov 22 rule restored (a
+  chat posts on his say-so, footer accepted; a draft when he asks). The draft stays in Dayton's DM for Kyle to send.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

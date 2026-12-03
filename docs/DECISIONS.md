@@ -231,6 +231,10 @@ session log (`docs/history/`) has the conversations.
   **"Draft in Slack, I hit send"**: a chat saves the exact message as a Slack draft in that conversation
   (`slack_send_message_draft`) and Kyle sends it himself; never `slack_send_message`. Replaces the Nov 22 "Post when I
   say so" mechanics (the say-so itself still required). Lives in CLAUDE.md → Teams in scope → Hawks → Slack posts.
+- The draft carried the same line ("it still says it"); shown the choice of pasting from the chat or deleting the line
+  in the draft, Kyle: **"its fine that it says it"**. Back to the Nov 22 rule: a chat posts the message itself on his
+  say-so, footer and all; a draft only when he asks for one. Replaces the "Draft in Slack" line above. Lives in
+  CLAUDE.md → Teams in scope → Hawks → Slack posts.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
@@ -378,7 +382,7 @@ Kept verbatim so nothing of the old wording is lost.
 - Slack posting (about 12:15 PM PST), asked "can you make posts for me on slack or read only", then (multiple choice)
   **"Post when I say so"**: a chat posts a specific message as him through his claude.ai Slack connector when he tells
   it to, one message per say-so; the system's own Slack token stays read-only (CLAUDE.md → Teams in scope → Hawks).
-  Replaced Dec 2 2026: a Slack draft Kyle sends himself (no "Sent using @Claude").
+  Replaced Dec 2 2026 by a Slack draft Kyle sends himself, then restored the same evening ("its fine that it says it").
 - Salary in the ideas (about 2:10 PM PST): "start on salary in the trade ideas", then "yes open the pr and merge when ci
   passes" (PR #137, shadow: front-office.json `trades.salaryCost: "shadow"`), then **"add salary to the brainstorm
   too"**: the Brainstorm's versions carry the same cost, its net-ranked ideas saved beside in shadow
