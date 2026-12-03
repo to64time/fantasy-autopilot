@@ -223,7 +223,9 @@ entries as they were written.
   ask him about buy outs": the CBA (Pg. 10-11): a standard contract is extendable only in its last year, offseason
   start to Jan 1 (Kuzma: until Jan 1, 2027); one-year buyouts are negotiated with the player's agent, part-buyout /
   part-stretch at the agent's discretion, the rest spread evenly over up to five years, at any payroll status. A DM to
-  Billy the Kid Sports Agency (U05GVDWDNL8) drafted in chat; not sent.
+  Billy the Kid Sports Agency (U05GVDWDNL8) drafted in chat. "send it": posted through Kyle's Slack connector (Thu 2:18
+  PM PST), the only message sent: Kuzma's extension (years and money; Kyle might move him; the partner wants the numbers
+  first) and how buyouts work (how much taken off, can the rest be stretched).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

@@ -35,7 +35,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     kept (+6.1 after salary; +9.1 if Kuzma would walk in the summer), else Thybulle for Williams + a 2nd. **Sam (2:03
     PM): "more interested in the bigger but I gotta know extension numbers"**; he cannot ask the agent: "It would have to
     be from you". If two say yes, Kyle takes one and backs out of the others before anything is posted.
-- **Kuzma:** a message to Billy (Billy the Kid Sports Agency, U05GVDWDNL8) drafted in chat, **not sent**: Kuzma's
+- **Kuzma:** **message sent to Billy (Billy the Kid Sports Agency, DM Thu 2:18 PM PST, on Kyle's say-so)**: Kuzma's
   extension numbers (Kyle might move him) and how buyouts work. Gino (IND) offered only LaRavia; Kyle passed (12:57 PM),
   Gino: "Sure thing". The screen's best stays PHX Josh Hart + Jaylen Wells (+ their 2030 1st), +3.7 / +5.5 after salary.
 - **Achiuwa:** the Knicks (Dayton) answer Bagley + Proctor, no picks, by end of day (+0.8 on points, +11.2 after salary);
