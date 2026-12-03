@@ -160,6 +160,16 @@ entries as they were written.
   $219.46M, 110%) Lonzo Ball ($10.0M + hold, no value this season) +5.43 (BOS +1.14); + BOS 2027 2nd +6.99 (-0.27).
   Ruled out on the matching: IND Horford (Indiana over apron 1 after), WSH Sheppard, PHX Merrill, DEN Dunn, DAL LeVert
   (each short of $9.0M under its band, by $0.15M-$1.4M); the Lakers have no player in the range. Thybulle is G/F on Fantrax. Advice: Denver first.
+- Kyle: "i want a 2nd rounder with ti dig deep". League screen (map, FODS payrolls, every team's 2nds, players at
+  $7.0M-$11.35M, cap tables): with a 2nd (me / them, after salary): DEN P. Williams + DEN 2032 2nd +0.70 / +0.23, +7.00
+  (their only 2nds are 2032-33); BOS Ball + BOS 2027 2nd +6.99 (-0.27); NOP Harris + HOU 2027 2nd +6.93 (-0.12); SA
+  (over apron 2, one player) Nurkic ($10.5M, $11.0M player option 2027-28) + SA 2030 2nd +8.32 (-1.29), + 2029 2nd
+  +8.67 (-1.88), + CHA 2027 2nd +9.52 (-3.52), McBride ($10.5M through 2029-30) +1.05; LAC (under the tax line)
+  Dillingham ($5.72M, team option $7.5M, QO) + Gueye ($2.4M, IR) +8.61 / -6.23 (LAC loses). Partner fees: SA 436.76 to
+  428.51, BOS 117.97 to 113.57, DEN 34.08 to 32.15. Ruled out: MEM, ORL, MIL (over apron 2, no single player $9.0M+
+  they would move); MIN, NY (only young players fit); PHI J. Miller, TOR Goodwin, PHX R. Williams, DAL Huerter / Sims,
+  GS Richards, WSH Sheppard (contracts as long as his: no cap gain); LAL (nothing in range, one 2033 2nd). Advice: NOP
+  for the HOU 2027 2nd (the best 2nd), Boston next, Denver the likeliest yes.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
