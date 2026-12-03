@@ -226,6 +226,11 @@ session log (`docs/history/`) has the conversations.
   grades with 0 / 0 / 0.9 / 1 / 1, then three choices; **"a": keep the current weights** (0.5 / 0.7 / 0.9 / 1 / 1, the
   Oct 31 rule), not tank weights in every grade, not a tank grade beside. Nothing changes:
   `leagues/hawks/front-office.json` `trades.weights`, `docs/TRADE-BRAINSTORM.md` → Judging a deal.
+- Slack sends (about 8:50 PM PST): after the first say-so send ("ok send the reply", 8:44 PM, to the Knicks) showed the
+  connector's footer, **"when you send messages i dont want it to say sent from claude"**, then (multiple choice)
+  **"Draft in Slack, I hit send"**: a chat saves the exact message as a Slack draft in that conversation
+  (`slack_send_message_draft`) and Kyle sends it himself; never `slack_send_message`. Replaces the Nov 22 "Post when I
+  say so" mechanics (the say-so itself still required). Lives in CLAUDE.md → Teams in scope → Hawks → Slack posts.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
@@ -373,6 +378,7 @@ Kept verbatim so nothing of the old wording is lost.
 - Slack posting (about 12:15 PM PST), asked "can you make posts for me on slack or read only", then (multiple choice)
   **"Post when I say so"**: a chat posts a specific message as him through his claude.ai Slack connector when he tells
   it to, one message per say-so; the system's own Slack token stays read-only (CLAUDE.md → Teams in scope → Hawks).
+  Replaced Dec 2 2026: a Slack draft Kyle sends himself (no "Sent using @Claude").
 - Salary in the ideas (about 2:10 PM PST): "start on salary in the trade ideas", then "yes open the pr and merge when ci
   passes" (PR #137, shadow: front-office.json `trades.salaryCost: "shadow"`), then **"add salary to the brainstorm
   too"**: the Brainstorm's versions carry the same cost, its net-ranked ideas saved beside in shadow
