@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 8:45 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the PC loop restarted)
+# Handoff — Wed Dec 2, 2026, about 9:20 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the Kuzma bad-contract screen)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -75,6 +75,18 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     `withheld-salary`). **At 2:30 PM PST the Lakers traded OKC's 2029 1st and Toronto's 2027 2nd to Miami for LeBron**
     (payroll about $206.4M after): the OKC counter is gone; their only Stepien-legal firsts now are Memphis's 2027 and
     one of the two 2033s, and their only 2nd is the one offered. Kyle: "I'm gonna think it over".
+- **Kuzma for a bad contract** (Kyle: "find bad contracts that i could get in return for one of my expiring players.
+  lets start with kyle kuzma"; Session 5b, nothing sent). Every multi-year deal in the league (FODS cap tables of Nov
+  22; values Dec 1 night; the Dec 2 trades applied by hand) screened against the going rate; about 40 versions graded
+  (`gradeHawksTrade` plus the shadow salary weighing). **Advice: ask Phoenix for Josh Hart + Jaylen Wells (and their
+  2030 1st)**: grade +9.0 (+10.9 with the 1st), +3.7 / +5.5 after salary; Hart's $31.6M 2027-28 is the only bad money
+  (gone before the 2029-30 compete season); legal with nothing kept (Phoenix stays in apron 1 at 110%); the Hawks drop
+  to $196.4M, under the tax line (fee $41.30 to $35.90). Hart + Clowney +8.4 / +2.9; Hart + the 2030 1st alone +2.9 /
+  -2.4 (pass). Next: ORL McCollum + their 2028 1st with $13M kept +5.5 / +1.5; GS Ingram + HOU 2027 + GS 2029 1sts +13.6
+  / -3.0; DEN Barrett + Collins + TOR 2029 1st +11.3 / -2.9. Avoid the long ones (Giddey, Mobley, Murphy, Allen,
+  Herro, LaVine: -12 to -23 after salary even with a first). Keeping half of Kuzma ($17.5M, this season only; CBA Pg.
+  5-6, provision `withheld-salary`): fine with picks back (fee $10.22), bad with a contract back (it stacks: over the
+  tax line above $18.7M back, apron 1 above $27.3M).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a
   young piece; sell by Jan 15 Thybulle, Kuzma, Jackson (Poole sold Dec 2); Trent as filler; let Bogdanovic, Williams,
   Topic, Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.

@@ -44,6 +44,25 @@ entries as they were written.
   Dayton's DM (`slack_send_message_draft`), not sent.
 - The draft showed the line too ("it still says it"); Kyle: "its fine that it says it": the Nov 22 rule restored (a
   chat posts on his say-so, footer accepted; a draft when he asks). The draft stays in Dayton's DM for Kyle to send.
+- "when i tell you to send it you can send it from here": recorded in DECISIONS.md.
+- "find bad contracts that i could get in return for one of my expiring players. lets start with kyle kuzma", then
+  "with my salary cap could i keep have his salary in a trade or would that screw me". The screen (SQL on the Nov 22
+  `fods-cap-tables` HTML joined to the Dec 1 `hawks-league` values): every main-roster contract with money after this
+  season, its surplus at the going rate ($5.39M + $12,203 a point, $1.3M-$58.4M), its team's payroll band, timeline
+  and needs. About 40 Kuzma versions graded in a scratch script (`gradeHawksTrade`, the salary check, the fee by
+  `taxBill`, the shadow salary weighing; the Dec 2 trades applied by hand: Ayton on the Hawks at $199.21M, Poole on
+  Indiana, LeBron off Miami). Rule of thumb from it: a 2027 1st is worth about +6 a game, a 2029 about +3.5, a 2030
+  about +2, 2031 and later 0 (outside the window); $10M of committed salary costs about 1.8 a game in 2027-28, 2.3 in
+  2028-29, 2.5 in 2029-30. Results (grade / after salary): PHX Hart + Wells +9.04 / +3.73, + PHX 2030 1st +10.85 /
+  +5.54, Hart + Clowney +8.40 / +2.85, Hart alone (keep $1.8M) +0.93 / -4.37, Hart + 2030 1st +2.89 / -2.41; ORL
+  McCollum + 2028 1st (keep $13M) +5.52 / +1.46; IND DeRozan + OKC 2027 1st (keep $2.5M) +5.40 / +0.20; GS Ingram
+  +3.62 / -12.97, + HOU 2027 1st +10.25 / -6.34, + HOU 2027 + GS 2029 1sts +13.64 / -2.95 (with GS 2028 instead:
+  Stepien, illegal); DEN Barrett + Collins + TOR 2029 1st +11.28 / -2.92 (DEN's 2027: Stepien); MIA Porter +
+  Porzingis + a 2027 1st +11.12 / -6.70; SAS Giddey -23.0, Mobley -22.6, Murphy -22.3, PHX Allen -22.3, PHI Herro
+  -19.5, IND LaVine -18.7 after salary. Advice: ask Phoenix for Hart + Wells (+ their 2030 1st); floor Hart + Wells or
+  Hart + Clowney. Kept salary: up to $17.5M, this season only (Kuzma's 2027-28 is a cap hold); payroll $181.71M + what
+  comes back (fee $10.22 with nothing back, $0 if he goes with none kept); keep only what an apron team's side needs.
+  Nothing posted.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
