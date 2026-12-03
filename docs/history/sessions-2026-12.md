@@ -77,6 +77,14 @@ entries as they were written.
   salary), Sorber +2.70 (-0.37 after salary; G-League unit), Barlow +4.25 / -5.85, Hendricks +2.67 / -1.63. Without
   the re-sign assumption for Kuzma, Grant alone is about -0.65, all of it this season's points. Advice: ask Grant +
   OKC's 2027 2nd, settle for PHI's 2028 2nd. Nothing posted.
+- "do i have anybody who is expiring that is the same as ben simmions salary": Topic ($5,158,080; can take back up to
+  $6.55M) or Cole Anthony ($4,309,200; up to $5.49M) for Simmons ($5,390,700; NOP $159.2M, under the cap, 15 full,
+  Simmons on reserve). Neither side gains on its own: ask Topic + HOU's 2027 2nd. Not graded.
+- "what lavine contract" (after Gino's DM, 9:41 PM PST: "Any interest in LaVine ?"): FODS cap tables (Nov 22) show
+  $32.0M for 2026-27 through 2029-30 and a $32.0M cap hold in 2030-31 (the Dec 2 roster read agrees on this season).
+  Kuzma for LaVine +1.99 / -18.70 after salary (Indiana -1.79); + OKC 2027 1st +8.61 / -12.08 (Indiana -7.68); legal;
+  the Hawks' committed books after: 2027-28 $201M (tax line $200.4M; fee about $46 against about $1), 2028-29 $134M,
+  2029-30 $125M. Advice: pass unless a young player comes too.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

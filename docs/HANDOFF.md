@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 9:20 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the Kuzma bad-contract screen)
+# Handoff — Wed Dec 2, 2026, about 9:50 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the Kuzma bad-contract screen; Indiana's LaVine ask)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -95,7 +95,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   -0.1, even by their view); both 2nds +0.7. The minuses are Kuzma's later seasons as if re-signed and this season's
   points (a tank plus); Minnesota stays $1.2M under apron 2. Out for the season and expiring:
   Simmons (NOP, $5.3M), Cason Wallace (TOR, $5.9M, QO), Butler (LAC, $15.0M, team option; back Jan-Feb): fillers.
-  Porzingis (MIA) has stepped away from basketball: drop the Miami version.
+  Porzingis (MIA) has stepped away from basketball: drop the Miami version. Simmons ($5.39M) matches Topic ($5.16M)
+  or Cole Anthony ($4.31M), both expiring; New Orleans (under the cap, 15 full) would need to add a 2nd (ask HOU's
+  2027): not graded, nothing sent.
+- **Indiana's LaVine** (Gino, DM 9:41 PM PST Dec 2: "Any interest in LaVine ?"): $32.0M a year through 2029-30, then a
+  $32.0M cap hold in 2030-31 (FODS cap tables, Nov 22). For Kuzma: +2.0 / -18.7 after salary; + OKC's 2027 1st (their
+  only tradable first) +8.6 / -12.1; legal. It puts the Hawks' 2027-28 books at $201M (over the tax line) and 2029-30
+  at $125M. Advice: pass unless a young player comes with him (Spencer, Jaquez, da Silva: not graded).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a
   young piece; sell by Jan 15 Thybulle, Kuzma, Jackson (Poole sold Dec 2); Trent as filler; let Bogdanovic, Williams,
   Topic, Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.
