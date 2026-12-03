@@ -181,6 +181,14 @@ entries as they were written.
 - "draft the reply to gino", "send it": Gino's DM (U0AUPA86FA5) last showed his 11:10 PM Kuzma offer, unanswered there;
   the reply posted (12:17 PM PST) without the optional salary line: "Hey, saw Vanderbilt went to Chicago so I guess that one's
   off. Still open on moving Kuzma though. What could you do now?"
+- Gino (12:19 PM, Kyle's screenshot): "Hello - let me see. Only player I can think of moving now is LaRavia". Indiana
+  after its morning trades about $191,627,819 (FODS 11:39 PM: -LaVine $32.0M +Dort $2,896,021 +LaRavia $15,044,000;
+  -DeRozan $29,688,406 -Vanderbilt $14,104,200 +Anunoby $41,106,000). LaRavia $15,044,000, $15,796,200, $16,548,400,
+  $17,300,600, hold (Achiuwa's figures); values 840 / 1004 / 935 / 846 / 760. Kuzma for LaRavia: +2.55 / -1.16 on
+  points; after salary -6.51 with nothing kept (illegal: Indiana 110%, $16.548M max), -7.99 at 46% kept ($16.1M, the
+  least that fits), -8.12 at 50%; + IND 2030 2nd -7.86; + OKC 2027 1st -1.03 (them -6.32). Horford ($8.0M expiring)
+  + Schroder ($7.0M + player option) at 50% kept -2.26 to -2.52. Kuzma for Poole (back) legal with nothing kept +1.78,
+  + IND 2030 2nd +2.03 (IND -0.50). Advice: pass on LaRavia.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
