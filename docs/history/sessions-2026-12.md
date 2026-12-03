@@ -144,6 +144,11 @@ entries as they were written.
   cutting salary" (Pg. 2) noted against the fee drop ($47.45 to $28.50 with picks only). Advice: Charlotte first
   (2030 1st + 2029 2nd, settle for the 1st), New Orleans Harris + 2nd as the fallback, which keeps NOP's room for the
   Thomas idea. Nothing posted.
+- Kyle: "im not getting a first for him". Seconds only (me / them, after salary): CHA PHI 2027 2nd + CHA 2028 2nd
+  +0.76 / -0.39, +7.99; PHI 2027 2nd alone +7.04 (+0.42); CHA 2028 + 2029 2nds +7.04; CHA 2028 2nd +6.43; for nothing
+  +5.49. NOP Harris + HOU (or NY) 2027 2nd +6.93 (-0.12); + both 2027 2nds +8.39 (-2.75). TOR Mann + MEM 2028 2nd
+  +5.83. Advice: Charlotte, ask PHI 2027 + CHA 2028 2nds, settle for the PHI 2027 2nd; NOP Harris + a 2027 2nd as the
+  fallback; any deal that clears his salary beats keeping him. Nothing posted.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
