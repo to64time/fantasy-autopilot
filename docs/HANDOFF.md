@@ -1,18 +1,19 @@
-# Handoff — Thu Dec 3, 2026, about 2:40 PM PST (Session 5c: build A, withheld salary in the trade checker)
+# Handoff — Thu Dec 3, 2026, about 3:00 PM PST (Session 5c: build A, withheld salary in the trade checker, live)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u-5b; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-5c; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **The worker runs `20261202.3` (`430a8ad`, deployed Wed Dec 2, 1:21 PM PST)**; everything through PR #174 runs. Set up
-  database and Deploy start from a cloud chat (`gh api -X POST .../actions/workflows/<file>/dispatches -f ref=main`).
+- **The worker runs `20261203.1` (`32cfbec`, deployed Thu Dec 3, 2:56 PM PST)**; everything through PR #176 runs, and
+  the site built #176 (Vercel ready). Set up database and Deploy start from a cloud chat (`gh api -X POST
+  .../actions/workflows/<file>/dispatches -f ref=main`).
 - HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops (lease `pc:DESKTOP-L652VNE:30596`).
   Hawks (Fantrax): lineups on `auto`; Thu 9:00 AM save confirmed; the 3:00 PM and pre-tip runs booked.
 - **Two trades made by Kyle (Wed Dec 2):** Poole to Indiana for Ayton ($30.0M, expiring) + IND 2031 and 2032 2nds;
   Isaiah Jackson to New Orleans for Simmons ($5.39M) + Keon Johnson ($12.0M), both expiring, + NO 2031 and 2033 2nds
   (Jackson's $50.3M after this season gone). Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
-- **Build A, withheld salary in the trade checker (Kyle: "lets start with a"), built on `claude/vigilant-pasteur-x0e4s9`
-  (Session 5b's docs included), `pnpm check` green, not merged yet:** a kept amount is judged on both readings of
+- **Build A, withheld salary in the trade checker (Kyle: "lets start with a"), live (PR #176 with Session 5b's docs; CI
+  green; not yet looked at in a browser):** a kept amount is judged on both readings of
   `withheld-salary` (full salaries / the salaries that move; unclear when they differ), the payrolls as the league's
   books count them, the least to keep under each reading with both payrolls and the Hawks' fee after; the Trades
   page's "I keep" / "They keep" fields and "Grade with it kept" link; the brainstorm tries the least first. Checked on
@@ -54,8 +55,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the 15, which salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Merge build A (draft PR → ready → CI → merge; the site rebuilds itself, the worker needs Deploy for the brainstorm
-   part), then check Sam's counter on the live Trades page.
+1. Kyle picks the next build (asked Thu 2:50 PM: ESPN's injury read first, then C suggested; B-F in
+   `docs/BUILD-QUEUE.md` → "Proposed Dec 3"). Look at Sam's counter on the live Trades page with "I keep" once.
 2. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); once Billy quotes Kuzma's extension, grade Sam's bigger deal
    on it (the page now takes "I keep").
 3. Fix ESPN's live injury read in the worker; the next of "Proposed Dec 3" (B-F) when Kyle picks. FO-1c after Dec 15
