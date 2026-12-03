@@ -55,11 +55,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **`git pull` in `$HOME\fantasy-autopilot` on his PC, then restart the loop:** the PC executor runs the repo's code as
   checked out there, and the Yahoo save-path fixes (the second-lineup merge, the lone drop, the lighter reads) are in it.
-- **The Knicks' interest in Achiuwa** (DM Tue Dec 1, 6:33-7:21 AM PST; Kyle: he would see what interest there is),
-  graded on the Nov 30 11:39 PM read: what they hinted (Bagley + their 2030 and 2031 seconds) rejects at -3.3 a game.
-  FODS's cap table shows Bagley at $14.2M and $15.0M in 2027-28 (they called him expiring). Their only Stepien-legal
-  first is Brooklyn's 2030. Counter: Bagley + Proctor + that first (+2.5, legal); floor: Bagley + Proctor + a second
-  (+1.0; the Hawks' play-in chance 18% → 41%, the tax band by $0.2M). A drafted reply is in the chat; **nothing sent**.
+- **The Knicks' interest in Achiuwa** (DM Tue Dec 1, 6:33-7:21 AM PST; Dayton: "Definitely wouldn't want to throw in
+  any 1sts. Have 2nds. Could add another cheaper player"; Kyle: he would see what interest there is). **Bagley is
+  expiring**: his $15.0M in 2027-28 is a green cell, a cap hold (the parser's own reading), not owed salary; the Nov 30
+  note calling it a contradiction was wrong. Regraded in Session 5b beside the Lakers on the same data: the hint
+  (Bagley + 2030 and 2031 2nds) -3.2 a game, legal straight up, no salary kept; Bagley + Proctor +0.5, **+ their 2030
+  2nd +0.8 (them -2.0), the counter**; + Brooklyn's 2030 1st +2.4 (they said no 1sts). The 2031 2nd is worth 0 in the
+  window. Cost: payroll about $200.6M this season, over the tax line by $0.2M (fee $41.76 to $44.33), and a better
+  lineup (+92 this season) hurts the Hawks' own lottery odds. **The Knicks are the better partner** (Session 5b advice).
 - **The Lakers' offer for Achiuwa** (Chris, DM Wed Dec 2, 3:59 PM PST, "discussing with my co owner"): DeAndre
   Jordan + Svi Mykhailiuk + LAC's 2033 2nd for Achiuwa, "you cover half". Graded in Session 5b on the Dec 1 11:41 PM
   map with the Trades page's own `gradeHawksTrade`: **reject, -3.6 a game** (they +2.6); illegal as written (the Lakers
@@ -68,8 +71,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   2029-30, the contracts board's **keeper** (818 in 2029-30, line 764). Jordan 38 and expiring, Mykhailiuk 30 on $5.2M and
   a $5.5M 2028-29 player option, the 2033 2nd worth 0 in the window. The shadow salary view (+8.7 a game of relief, net
   +5.1) is noted, not the verdict. Counters tested: + OKC's 2029 1st **+0.4 (them -1.0, the counter)**; + DEN 2028 1st
-  +2.2 (them -2.7, the ask); + TOR 2027 2nd (Kyle's "pair of seconds") still -2.2. Advice: counter with OKC's 2029 1st;
-  walk away from any version without a first. A drafted reply is in the chat; **nothing sent**.
+  +2.2 (them -2.7, the ask); + TOR 2027 2nd (Kyle's "pair of seconds") still -2.2. Advice: the Knicks first; with the
+  Lakers, counter with OKC's 2029 1st, walk away from any version without a first. A drafted reply is in the chat; **nothing sent**.
 - **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
   only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell

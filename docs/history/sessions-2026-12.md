@@ -18,6 +18,11 @@ entries as they were written.
   2029 1st +0.38 (them -0.97), + DEN 2028 1st +2.15 (-2.73), + MEM 2027 1st +3.45 (-4.40), + TOR 2027 2nd -2.15
   (+1.00). Advice: counter with OKC's 2029 1st, walk away without a first. Nothing posted.
 - The finish-odds snapshot does not exist yet (the first one tonight), so the lottery effect was not computed.
+- Kyle: "is the knicks a better deal or the lakers". Same data, the Knicks' versions: the hint (Bagley + 2030 and 2031
+  2nds) -3.17 (them +1.26), Bagley + Proctor +0.54, + the 2030 2nd +0.80 (them -2.00), + Q. Jackson or Bamba instead
+  -1.1 to -1.3, + Brooklyn's 2030 1st +2.35; all legal (the Knicks over apron 1 at 110%). Bagley's 2027-28 $15.0M is a
+  cap hold (green cell with a figure), so he is expiring, as Dayton said; the handoff's Nov 30 note was corrected.
+  Advice: the Knicks, Bagley + Proctor + their 2030 2nd. Nothing posted.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
