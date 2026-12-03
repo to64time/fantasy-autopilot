@@ -189,6 +189,15 @@ entries as they were written.
   least that fits), -8.12 at 50%; + IND 2030 2nd -7.86; + OKC 2027 1st -1.03 (them -6.32). Horford ($8.0M expiring)
   + Schroder ($7.0M + player option) at 50% kept -2.26 to -2.52. Kuzma for Poole (back) legal with nothing kept +1.78,
   + IND 2030 2nd +2.03 (IND -0.50). Advice: pass on LaRavia.
+- Sam (Denver, 12:45 PM, Kyle's screenshot): "I would have to look at numbers later but something along the lines of
+  Matisse and Kuz for Patty and Zach Collins with a 1". Collins $15.4M, $16.1M, hold 2028-29. Thybulle + Kuzma ($44.0M)
+  for Williams + Collins ($25.4M): Denver $214.07M after, 110%, illegal with nothing kept; at least $12.2M of Kuzma
+  kept puts Denver at $201.87M (125%, $31.85M max). Graded at $12.2M kept (me / DEN, after salary): no 1st -2.04 /
+  +2.51, +2.11; + TOR or DEN 2029 1st +1.98 / -2.86, +6.13; + NY 2030 1st +4.12; + 2031-33 1st +2.11; $17.0M kept with
+  the 2029 1st +5.69. With Kuzma's later seasons not counted (he leaves in the summer; plan: sell, not re-sign):
+  Thybulle for Williams alone +7.28; the 2029 1st +9.12; NY 2030 +7.12; 2031+ +5.10. Denver's 2027 1st is not
+  tradable (no 2028 1st). Advice: yes only with a 2029 1st and about $12M of Kuzma kept; otherwise Thybulle for
+  Williams + a 2nd alone, Kuzma sold separately (PHX Hart + Wells).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
