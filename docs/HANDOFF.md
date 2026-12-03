@@ -72,6 +72,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     `withheld-salary`). **At 2:30 PM PST the Lakers traded OKC's 2029 1st and Toronto's 2027 2nd to Miami for LeBron**
     (payroll about $206.4M after): the OKC counter is gone; their only Stepien-legal firsts now are Memphis's 2027 and
     one of the two 2033s, and their only 2nd is the one offered. Kyle: "I'm gonna think it over".
+- **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a
+  young piece; sell by Jan 15 Thybulle, Kuzma, Jackson (Poole sold Dec 2); Trent as filler; let Bogdanovic, Williams,
+  Topic, Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
   season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward
   deadline, the end of the regular season, is Feb 10? (2) For the 2027 lottery, is every pick 1-16 drawn by the
