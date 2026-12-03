@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 2, 2026, about 5:20 PM PST (Session 5b: the Lakers' offer for Achiuwa graded; Session 5a's audit fixes all merged (#170-#174) and deployed)
+# Handoff — Wed Dec 2, 2026, about 8:45 PM PST (Session 5b: Poole traded to Indiana; the Achiuwa talks graded; the PC loop restarted)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-4z). Kyle's decisions: `docs/DECISIONS.md`.
@@ -15,6 +15,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - The league contract review page (Session 4t): https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk
 - The usage cut (merged Nov 30): open PRs as drafts and mark them ready when done (CI runs then); `claude/**` branches
   make no Vercel deployment; a merge of only docs, the worker, the PC executor or tests builds no site.
+- **Poole traded (Kyle, Wed Dec 2):** Poole to Indiana for Deandre Ayton ($30.0M, expiring, C) + Indiana's 2031 and 2032
+  2nds; FODS's trade feed (#woj-bombs, 7:48 PM PST). Graded after the fact (Session 5b): -2.3 a game by the window, most
+  of it Poole's seasons after his contract (967 / 837 / 718 / 601 if re-signed); salary flat ($199.2M, fee $41.30); this
+  season's lineup -345; both 2nds outside the five-season window. **Check the Thursday 9 AM plan**: if Poole is still on
+  the Fantrax roster, the trade is not on Fantrax yet.
+- The PC executor loop restarted after Kyle's `git pull` (lease `pc:DESKTOP-L652VNE:30596`, 8:20 PM PST Dec 2, passing).
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
@@ -53,34 +59,19 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **`git pull` in `$HOME\fantasy-autopilot` on his PC, then restart the loop:** the PC executor runs the repo's code as
-  checked out there, and the Yahoo save-path fixes (the second-lineup merge, the lone drop, the lighter reads) are in it.
-- **The Knicks' interest in Achiuwa** (DM Tue Dec 1, 6:33-7:21 AM PST; Dayton: "Definitely wouldn't want to throw in
-  any 1sts. Have 2nds. Could add another cheaper player"; Kyle: he would see what interest there is). **Bagley is
-  expiring**: his $15.0M in 2027-28 is a green cell, a cap hold (the parser's own reading), not owed salary; the Nov 30
-  note calling it a contradiction was wrong. Regraded in Session 5b beside the Lakers on the same data: the hint
-  (Bagley + 2030 and 2031 2nds) -3.2 a game, legal straight up, no salary kept; Bagley + Proctor +0.5, **+ their 2030
-  2nd +0.8 (them -2.0), the counter**; + Brooklyn's 2030 1st +2.4 (they said no 1sts). The 2031 2nd is worth 0 in the
-  window. Cost: payroll about $200.6M this season, over the tax line by $0.2M (fee $41.76 to $44.33), and a better
-  lineup (+92 this season) hurts the Hawks' own lottery odds. **The Knicks are the better partner** (Session 5b advice).
-- **The Lakers' offer for Achiuwa** (Chris, DM Wed Dec 2, 3:59 PM PST, "discussing with my co owner"): DeAndre
-  Jordan + Svi Mykhailiuk + LAC's 2033 2nd for Achiuwa, "you cover half". Graded in Session 5b on the Dec 1 11:41 PM
-  map with the Trades page's own `gradeHawksTrade`: **reject, -3.6 a game** (they +2.6); illegal as written (the Lakers
-  take $15.04M for $7.45M out, up to $9.41M), legal only if the Hawks withhold at least $5.63M of this season's $15.04M
-  (provision `withheld-salary`, ask the commissioner). Achiuwa is not expiring: $15.0M / $15.8M / $16.5M / $17.3M through
-  2029-30, the contracts board's **keeper** (818 in 2029-30, line 764). Jordan 38 and expiring, Mykhailiuk 30 on $5.2M and
-  a $5.5M 2028-29 player option, the 2033 2nd worth 0 in the window. The shadow salary view (+8.7 a game of relief, net
-  +5.1) is noted, not the verdict. Counters tested: + OKC's 2029 1st **+0.4 (them -1.0, the counter)**; + DEN 2028 1st
-  +2.2 (them -2.7, the ask); + TOR 2027 2nd (Kyle's "pair of seconds") still -2.2. Advice: the Knicks first; with the
-  Lakers, counter with OKC's 2029 1st, walk away from any version without a first. Seconds-only from either team grades below keeping him (the Lakers' both
-  2nds -2.2), and he is not on a clock (signed through 2029-30): keep him unless a first or a young piece comes back.
-  Kyle asked about a two-year tank and chose **"a": keep the current weights** (`docs/DECISIONS.md`, Dec 2); the tank lever
-  is selling Kuzma and Poole by Jan 15. Drafted replies are in the chat; **nothing sent**.
-- **Indiana's offer for Poole** (Gino, Nov 30): counter with OKC's 2027 first, settle at Indiana's 2028 first, seconds
-  only near the deadline. Kyle: "no dont send it to gino". No replies under the #tradeblock post (2 🔥).
-- **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first; sell
-  by the deadline (now Jan 15) Thybulle, Poole, Kuzma, Jackson; Trent as filler; let Bogdanovic, Williams, Topic,
-  Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.
+- **Achiuwa: keep him unless a first or a young piece comes back** (Session 5b advice; he is signed $15.0M / $15.8M /
+  $16.5M / $17.3M through 2029-30, the contracts board's keeper). Kyle chose **"a": keep the current trade weights**, no
+  two-year tank (`docs/DECISIONS.md`, Dec 2). Grades on the Dec 1 11:41 PM map (`gradeHawksTrade`, a scratch script):
+  - **Knicks** (Dayton, DM): no firsts. Kyle asked for Proctor (5:28 PM PST); Dayton: "If I added him I would just do
+    him and bagley with no picks". **Bagley + Proctor grades +0.5 (them -1.6), the best version on the table**; + their
+    2030 2nd +0.8. Kyle then asked for Bagley + 2 2nds (6:48 PM; grades -3.2); Dayton (7:21 PM): "My lack of picks is
+    a little concerning ... Not saying no". Bagley is expiring (his 2027-28 $15.0M is a cap hold); legal (the Knicks
+    over apron 1, 110%); the Hawks' payroll about $200.6M with Proctor, $0.2M over the tax line.
+  - **Lakers** (Chris, DM 3:59 PM PST, then a Fantrax offer at 6:49 PM): Jordan + Mykhailiuk + LAC's 2033 2nd, "you
+    cover half": **-3.6 a game**; legal only with at least $5.63M of Achiuwa's $15.04M kept (provision
+    `withheld-salary`). **At 2:30 PM PST the Lakers traded OKC's 2029 1st and Toronto's 2027 2nd to Miami for LeBron**
+    (payroll about $206.4M after): the OKC counter is gone; their only Stepien-legal firsts now are Memphis's 2027 and
+    one of the two 2033s, and their only 2nd is the one offered. Kyle: "I'm gonna think it over".
 - **A question for Joey, drafted, for Kyle to post when he chooses:** "Two quick ones: (1) Fantrax has the regular
   season ending Wed Feb 10 (period 62, game 82) and the playoffs Feb 11 to Apr 11. So the waiver pull-forward
   deadline, the end of the regular season, is Feb 10? (2) For the 2027 lottery, is every pick 1-16 drawn by the

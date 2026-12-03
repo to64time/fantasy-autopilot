@@ -29,6 +29,13 @@ entries as they were written.
   worst; with weights 0 / 0 / 0.9 / 1 / 1 the seconds deals still lose (Lakers -1.72, Knicks' hint -3.04; Knicks +
   Proctor +1.01, Lakers + OKC 1st +1.99); advice: tank by selling Kuzma and Poole, not Achiuwa for seconds. Kyle chose
   "a": keep the current weights (docs/DECISIONS.md, Dec 2).
+- "ok the looop is done": the PC executor's lease, `pc:DESKTOP-L652VNE:30596`, taken 8:20 PM PST, last pass 8:30 PM.
+- "i did a trade to": not in either DM; found in #woj-bombs (FODS's trade feed, 7:48 PM PST): Poole to Indiana for
+  Deandre Ayton + Indiana's 2031 and 2032 2nds. Graded after the fact on the same data: -2.30 a game (Indiana +2.14);
+  by season -345 / -194 / -160 / -163 / -131, the later seasons Poole's value if re-signed (both expiring); salary
+  flat; legal. The Nov 30 advice had been a first (Indiana's 2028, or the OKC 2027 they own: +3.4 / +4.5). The same
+  feed showed the Lakers' LeBron trade (2:30 PM PST: OKC 2029 1st + TOR 2027 2nd out), so the Lakers counter on OKC's
+  first was withdrawn. The Knicks DM: Dayton would do Bagley + Proctor with no picks (+0.5). Handoff rewritten.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
