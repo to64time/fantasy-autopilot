@@ -56,6 +56,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   `hawks-finish-odds` snapshot, the Odds tab, `hawks-league-contracts`, the offer reader), Thursday 6 AM `hawks-grade`
   (it expires the Hawks lineup row of Oct 23 still `awaiting_approval`), and the first inquiry notification (a DM
   stored before the deploy is not notified again: the Knicks' and the Lakers' will not come).
+- **ESPN's live injury read failed at 3 PM and 4 PM PST Dec 2** (`nba-injuries-live`: HTTP 403 from ESPN's API, then
+  the page fallback "Execution context was destroyed"); the 9 AM read worked. Check Thursday's 9 AM run.
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
@@ -86,7 +88,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   / -3.0; DEN Barrett + Collins + TOR 2029 1st +11.3 / -2.9. Avoid the long ones (Giddey, Mobley, Murphy, Allen,
   Herro, LaVine: -12 to -23 after salary even with a first). Keeping half of Kuzma ($17.5M, this season only; CBA Pg.
   5-6, provision `withheld-salary`): fine with picks back (fee $10.22), bad with a contract back (it stacks: over the
-  tax line above $18.7M back, apron 1 above $27.3M).
+  tax line above $18.7M back, apron 1 above $27.3M). Injured expiring players (ESPN's 9 AM read, Dec 2): only Jerami
+  Grant (MIN, $34.5M, calf, about Dec 12) matches Kuzma's salary: Grant alone -1.7, + MEM 2030 1st +0.3, + Taylor
+  Hendricks +2.7 / +2.2 (nothing on the books next season; the fallback to Phoenix). Out for the season and expiring:
+  Simmons (NOP, $5.3M), Cason Wallace (TOR, $5.9M, QO), Butler (LAC, $15.0M, team option; back Jan-Feb): fillers.
+  Porzingis (MIA) has stepped away from basketball: drop the Miami version.
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a
   young piece; sell by Jan 15 Thybulle, Kuzma, Jackson (Poole sold Dec 2); Trent as filler; let Bogdanovic, Williams,
   Topic, Anthony expire. Thomas: keep until summer 2027, then waive with the pull into 2027-28.

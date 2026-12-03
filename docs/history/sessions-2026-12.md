@@ -63,6 +63,14 @@ entries as they were written.
   Hart + Clowney. Kept salary: up to $17.5M, this season only (Kuzma's 2027-28 is a cap hold); payroll $181.71M + what
   comes back (fee $10.22 with nothing back, $0 if he goes with none kept); keep only what an apron team's side needs.
   Nothing posted.
+- "is there any players who are on the IR or out for the season that is an expiring contract": ESPN's live list of
+  9 AM PST Dec 2 (the 3 PM and 4 PM reads failed: ESPN 403, then the page fallback) joined to the cap tables and the
+  Fantrax statuses. Expiring and out long: Simmons (NOP, $5.3M, Achilles, season), Cason Wallace (TOR, $5.9M, QO,
+  labrum, about Mar 2), Butler (LAC, IR, $15.0M, team option, Jan-Feb), GG Jackson (MIL, $2.4M, about Jan 18); out
+  weeks: Jerami Grant (MIN, $34.5M, about Dec 12), Prince (MIN, IR, $5.1M), Lively (CLE, $6.5M, QO), Pippen (DAL,
+  $3.0M); days: Leonard (BOS, $30.0M), Lillard (UTA, $54.7M), Drummond (HOU). Porzingis (MIA) has stepped away from
+  basketball (not expiring). Graded Kuzma for Grant: -1.70 (MIN +1.60), + OKC 2027 2nd -0.24, + MEM 2030 1st +0.31,
+  + Prince -1.52, + Taylor Hendricks +2.67 (after salary +2.16; Hawks $204.7M, fee $57.78); all legal (MIN in apron 1).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
