@@ -90,7 +90,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   5-6, provision `withheld-salary`): fine with picks back (fee $10.22), bad with a contract back (it stacks: over the
   tax line above $18.7M back, apron 1 above $27.3M). Injured expiring players (ESPN's 9 AM read, Dec 2): only Jerami
   Grant (MIN, $34.5M, calf, about Dec 12) matches Kuzma's salary: Grant alone -1.7, + MEM 2030 1st +0.3, + Taylor
-  Hendricks +2.7 / +2.2 (nothing on the books next season; the fallback to Phoenix). Out for the season and expiring:
+  Hendricks +2.7 / +2.2 (nothing on the books next season; the fallback to Phoenix). Kyle: "maybe get a 2nd
+  rounder?": ask Grant + OKC's 2027 2nd (-0.2, Minnesota -1.0), settle for Grant + PHI's 2028 2nd (-0.8; Minnesota
+  -0.1, even by their view); both 2nds +0.7. The minuses are Kuzma's later seasons as if re-signed and this season's
+  points (a tank plus); Minnesota stays $1.2M under apron 2. Out for the season and expiring:
   Simmons (NOP, $5.3M), Cason Wallace (TOR, $5.9M, QO), Butler (LAC, $15.0M, team option; back Jan-Feb): fillers.
   Porzingis (MIA) has stepped away from basketball: drop the Miami version.
 - **The plan by player** (Nov 30 advice, not decided): hold Peterson, Essengue, Ejiofor; Achiuwa only for a first or a

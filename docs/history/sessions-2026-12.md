@@ -71,6 +71,12 @@ entries as they were written.
   $3.0M); days: Leonard (BOS, $30.0M), Lillard (UTA, $54.7M), Drummond (HOU). Porzingis (MIA) has stepped away from
   basketball (not expiring). Graded Kuzma for Grant: -1.70 (MIN +1.60), + OKC 2027 2nd -0.24, + MEM 2030 1st +0.31,
   + Prince -1.52, + Taylor Hendricks +2.67 (after salary +2.16; Hawks $204.7M, fee $57.78); all legal (MIN in apron 1).
+- "whats a deal that we could do for grant? maybe get a 2nd rounder?": Minnesota's 2nds graded (me / them): OKC 2027
+  -0.24 / -1.02, PHI 2028 -0.76 / -0.07, MIN 2029 -1.09 / +0.61, MIN or MIA 2030 -1.45 / +1.20; OKC 2027 + PHI 2028
+  +0.70 / -2.69; PHI 2028 + MIN 2029 -0.15 / -1.06. Young players instead: Christie -0.53, Newell 0.00 (-2.42 after
+  salary), Sorber +2.70 (-0.37 after salary; G-League unit), Barlow +4.25 / -5.85, Hendricks +2.67 / -1.63. Without
+  the re-sign assumption for Kuzma, Grant alone is about -0.65, all of it this season's points. Advice: ask Grant +
+  OKC's 2027 2nd, settle for PHI's 2028 2nd. Nothing posted.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
