@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 10:20 AM PST (Session 5b: Poole and Jackson traded; caught up on the night)
+# Handoff — Thu Dec 3, 2026, about 10:45 AM PST (Session 5b: Poole and Jackson traded; Thybulle's deep dive)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5b). Kyle's decisions: `docs/DECISIONS.md`.
@@ -34,17 +34,19 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Still open, needing a capture from Kyle's PC: BUG-110 (a Yahoo trade offer's page), seven skipped Yahoo real-page tests.
 
 ## Waiting on Kyle
-- **Back under the tax line: Thybulle to New Orleans for Gary Harris** (advice; nothing sent; Mike owns NOP). NOP is at
-  $157.0M after the Jackson trade, $7.9M under the cap, so Thybulle ($9.0M) for Harris ($2.2M, expiring) is legal as is
-  (NOP $163.8M after). Grade +5.4 after salary (NOP +2.5); **ask + HOU's 2027 2nd: +6.9** (NOP -0.1, even). The Hawks to
-  $194.78M, $5.65M under the tax line (fee $47.45 to $32.75); Thybulle's $9.4M / $9.7M / $10.1M through 2029-30 gone.
-  Instead, Thomas with at least $11.5M kept for Harris + Oscar Tshiebwe ($2.5M, $2.5M, then a team option): +8.7, but it
-  rests on provision `withheld-salary` (ask Memphis which figure the matching uses). NOP's room covers one of the two.
+- **Thybulle: sell by Jan 15, Charlotte first** (the deep dive, Thu; nothing sent). Ribs, back about Dec 6; $9.0M, then
+  $9.36M / $9.72M / $10.08M through 2029-30, when he projects 237 points (starter line 762). After salary (me / them):
+  **CHA 2030 1st + 2029 2nd +8.2** (CHA even; CHA is under the cap, so no player back; the Hawks to $192.58M, 13 of
+  15); the 1st alone +7.6; TOR Mann + 2030 1st + 2nd +7.3 (the Hawks up to $203.58M this season); **fallback NOP Gary
+  Harris + HOU 2027 2nd +6.9** (NOP's room is $1.05M short of picks only); GS Richards + 1st +3.7. Charlotte keeps
+  NOP's room for the Thomas idea: Thomas with at least $11.5M kept for Harris + Oscar Tshiebwe +8.7, resting on
+  `withheld-salary` (ask Memphis which figure the matching uses). Fee drop: the CBA says "no refunds for cutting
+  salary" (Pg. 2), so the saving may come only from 2027-28 on.
 - **Achiuwa** (keep him unless a first or a young piece comes back; Kyle chose to keep the current trade weights, Dec 2):
   - **Knicks**: Kyle's DM (8:50 PM PST Wed): "Thought it over. I'll do Precious for Bagley + Proctor, no picks." Dayton
     (6:01 AM Thu): "I'll think about it and get back to you EOD. Little skeptical with him only playing 7 min off the
     bench last night"; Kyle (9:47 AM): "ok let me know". Grades +0.5 (them -1.6). Bagley is $14.25M expiring, Proctor
-    $1.98M: the Hawks would go to $202.76M ($2.34M over the tax line, fee $51.36); with the Thybulle trade too, $195.96M.
+    $1.98M: the Hawks would go to $202.76M ($2.34M over the tax line, fee $51.36); with Thybulle to Charlotte too, $193.76M.
   - **Lakers** (Chris, DM 10:09 AM Thu, after the 2nd went to Indiana with LaVine): "Well I can do Svi, Jordan, Reese
     for him" (Mykhailiuk $5.0M, $5.2M, $5.5M player option 2028-29; Jordan $2.45M expiring; Reese $1.77M + a $2.4M
     player option 2027-28). Grades -3.8 on points, +4.8 after salary (Lakers +2.5). Illegal as sent: the Lakers are about
@@ -72,7 +74,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Kyle's word: Thybulle to New Orleans (a draft for Mike), the reply to Gino, the Knicks' answer tonight.
+1. Kyle's word: Thybulle to Charlotte (then New Orleans), the reply to Gino, the Knicks' answer tonight.
 2. Fix ESPN's live injury read in the worker (the API's 403 and the page fallback's navigation).
 3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
    `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;

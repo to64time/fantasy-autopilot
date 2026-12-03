@@ -128,6 +128,22 @@ entries as they were written.
   $53.05); + MEM 2027 1st +12.23 / -4.46; + DEN 2028 1st illegal (Stepien). The checker asks $4.902M kept. Knicks on the
   same basis: Bagley + Proctor (Proctor $1.98M, team option $2.2M, QO $2.4M) +0.78 / -1.27, +11.18; + NY 2030 2nd
   +11.43. Advice: wait for Dayton.
+- Kyle: "ok ill hold off" (on the Lakers), then "lets do a deep dive on thybulle" (Thu, about 10:30 AM PST). Thybulle:
+  13.2 FP/G in 22 games (24 min; 2.2 steals, 1.0 block), ribs, game-time decision, expected back Dec 6; age 30; values
+  1,090 now / 524 / 378 / 237 / 161 (the 2029-30 starter line is 762); $9.0M, $9.36M, $9.72M, $10.08M through 2029-30,
+  no options, then a $10.08M hold; contracts board "sell-high" (worth $18.9M now, $12.0M next season). Partners
+  (`hawks-league` 11:42 PM rosters, FODS 11:39 PM payrolls and cap tables; scratch `grade/partner.ts`, nothing in the
+  repo changed). Me points / them, after salary: CHA (rebuilder, 6-39, $148.86M, $16.1M room) 2030 1st + 2029 2nd
+  +0.98 / +0.04, +8.21; 2030 1st +0.37 / +0.52, +7.60; 2028 2nd +6.43; the ask Tate ($6.0M expiring) + SA 2028 1st +
+  CHA 2031 1st +4.17 / -1.99, +10.85. TOR Mann ($11.0M expiring; the Hawks up to $203.58M, fee $54.05) + TOR 2030 1st
+  + 2nd +1.04 / 0.00, +7.26; Highsmith + 2029 2nd + 2030 1st illegal for TOR ($8.85M max for $7.0M), with Hukporti
+  +6.13. NOP Harris + HOU 2027 2nd +6.93 (picks only illegal: NOP's room is $7.945M). GS (over apron 2, equal
+  salaries) Richards ($9.0M through a 2028-29 player option) + 2030 1st + 2nd +3.66. Keeping him: about -5.5 against
+  moving him for nothing (salary 7.23, points 1.74; about 88% of the salary in 2027-30). Lottery effect about neutral
+  (the Hawks 13-32, 5th worst, 5.5% bottom three; 4th-10th worst gets the most balls). The CBA's "no refunds for
+  cutting salary" (Pg. 2) noted against the fee drop ($47.45 to $28.50 with picks only). Advice: Charlotte first
+  (2030 1st + 2029 2nd, settle for the 1st), New Orleans Harris + 2nd as the fallback, which keeps NOP's room for the
+  Thomas idea. Nothing posted.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
