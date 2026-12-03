@@ -56,8 +56,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
     on points, **+11.2 after salary**; Proctor is the young piece).
 - **Kuzma**: Gino (IND, 11:10 PM Wed): "Offering two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50%
   salary)"; Kyle: "I'll have to look at this in the morning". **That offer is gone**: at 6:26 AM Indiana sent DeRozan,
-  Vanderbilt and their 2029 2nd to Chicago for OG Anunoby. Kyle owes Gino an answer (ask what he can do now; Indiana's
-  payroll after its two morning trades is read tonight). Kyle told Gino "No thanks" on LaVine (9:48 PM). The screen's
+  Vanderbilt and their 2029 2nd to Chicago for OG Anunoby. **Reply sent to Gino (DM Thu 12:17 PM PST, on Kyle's
+  say-so): "Hey, saw Vanderbilt went to Chicago so I guess that one's off. Still open on moving Kuzma though. What could
+  you do now?"** (no word on salary kept). Indiana's payroll after its two morning trades is read tonight. Kyle told Gino "No thanks" on LaVine (9:48 PM). The screen's
   best stays **Phoenix's Josh Hart + Jaylen Wells (+ their 2030 1st)**: +3.7 / +5.5 after salary, legal with nothing
   kept; then ORL McCollum + their 2028 1st ($13M kept) +1.5; MIN Grant + a 2nd near even. Avoid the long contracts
   (Giddey, Mobley, Murphy, Allen, Herro, LaVine). Details: `docs/history/sessions-2026-12.md`, Session 5b.
@@ -74,7 +75,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. The four Thybulle answers (Keith, Mikey, Sam, Mike), the reply to Gino, the Knicks' answer tonight.
+1. The four Thybulle answers (Keith, Mikey, Sam, Mike), Gino's Kuzma answer, the Knicks' answer tonight.
 2. Fix ESPN's live injury read in the worker (the API's 403 and the page fallback's navigation).
 3. **FO-1c after Dec 15 (pre-registered):** export the nightly `hawks-league` standings and values since Oct 28 to
    `data/raw/hawks/` (the SQL is in `docs/NBA-FINISH-ODDS.md` → FO-1c), `pnpm backtest:nba:fo1 --study fo1c --record`;

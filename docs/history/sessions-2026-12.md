@@ -178,6 +178,9 @@ entries as they were written.
   Patrick Williams and one of your 2nd rounders (your pick) for Thybulle? ..." Three offers open (Keith, Mikey, Sam).
 - "draft the new orleans one too", "send it": the DM to Mike (NOP, U0AUF6MHQ82) posted (12:15 PM PST), his pick of 2nd (Kyle
   did not name the Houston 2027 2nd). Four offers open.
+- "draft the reply to gino", "send it": Gino's DM (U0AUPA86FA5) last showed his 11:10 PM Kuzma offer, unanswered there;
+  the reply posted (12:17 PM PST) without the optional salary line: "Hey, saw Vanderbilt went to Chicago so I guess that one's
+  off. Still open on moving Kuzma though. What could you do now?"
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
