@@ -233,7 +233,8 @@ session log (`docs/history/`) has the conversations.
   say so" mechanics (the say-so itself still required). Lives in CLAUDE.md → Teams in scope → Hawks → Slack posts.
 - The draft carried the same line ("it still says it"); shown the choice of pasting from the chat or deleting the line
   in the draft, Kyle: **"its fine that it says it"**. Back to the Nov 22 rule: a chat posts the message itself on his
-  say-so, footer and all; a draft only when he asks for one. Replaces the "Draft in Slack" line above. Lives in
+  say-so, footer and all ("when i tell you to send it you can send it from here"); a draft only when he asks for one.
+  Replaces the "Draft in Slack" line above. Lives in
   CLAUDE.md → Teams in scope → Hawks → Slack posts.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
