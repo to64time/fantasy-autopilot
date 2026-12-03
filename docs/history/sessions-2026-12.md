@@ -103,6 +103,22 @@ entries as they were written.
   exactly at the soft cap after; keep a little more) +7.09, + HOU 2027 2nd +8.64 / +0.66, the Hawks $193.41M (fee
   $30.10); Simmons + Gary Harris with $1.856M kept +7.17 (the checker's 125% hint asks $5.66M); Simmons + Keon Johnson
   with nothing kept legal by the checker +6.57 / +3.09, + HOU 2nd +8.13 / +0.47, the Hawks $201.35M (fee $46.70).
+- Kyle made it himself (#woj-bombs, Wed 11:00 PM PST): Jackson to NOP for Simmons + Keon Johnson + NO 2031 and 2033
+  2nds. FODS at 11:39 PM: payroll $201,578,270 (lux tax space -$1,150,270; the page's "payroll" field reads
+  $204,908,100), 14 of 15; Fantrax's 9:00 AM Thu read has Simmons and Johnson. Contracts asked on the way: LaVine $32.0M
+  2026-27 to 2029-30 + a $32.0M hold; Simmons $5,390,700 + a $5.1M hold; Keon Johnson $12.0M + hold (no NBA team, no
+  games since 2024-25); Gary Harris $2.2M + hold (no NBA team); Jackson $15.25M rising $762,500 a year to 2029-30.
+- "ok get caught up please" (Thu 9:49 AM PST): Slack overnight: Kyle "No thanks" to Gino on LaVine (9:48 PM); Gino
+  (11:10 PM) "two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50% salary)", Kyle "I'll have to look at this
+  in the morning" (answered before the read, so no offer push, by design); Indiana then sent LaVine to the Lakers for
+  Dort, LaRavia, LAC 2033 2nd, LAL 2033 1st (6:23 AM) and DeRozan, Vanderbilt, IND 2029 2nd to Chicago for OG Anunoby
+  (6:26 AM): Gino's offer and the Lakers' Achiuwa offer are both gone. Dayton (6:01 AM): EOD answer, skeptical of
+  Achiuwa's 7 minutes; Kyle "ok let me know" (9:47 AM). Runs: 9 AM Hawks save confirmed; prune ran (talk rows 134 →
+  44); the 6 AM grade expired the Oct 23 row; ESPN's live injury read failed again at 9 AM (third run). NOP's room after
+  the trade ($7.945M): Thybulle for Gary Harris -1.65 / +2.50, +5.37 after salary; + HOU 2027 2nd -0.10 / -0.12, +6.93;
+  + NY 2028 2nd +6.31; Thomas for Harris + Tshiebwe ($2.5M, $2.5M, team option 2028-29) with half kept +8.72, with the
+  least ($11.505M) +8.77. Fees: now $47.45; Knicks deal (Bagley $14.25M + Proctor) $51.36 at $202.76M; Thybulle for
+  Harris $32.75 at $194.78M; both $35.04.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
