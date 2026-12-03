@@ -159,7 +159,7 @@ entries as they were written.
   508) +0.70 / +0.23, +7.00 after salary; Caruso ($8.0M, $8.0M, player option) +3.48. Boston (middle, 31-14, needs G,
   $219.46M, 110%) Lonzo Ball ($10.0M + hold, no value this season) +5.43 (BOS +1.14); + BOS 2027 2nd +6.99 (-0.27).
   Ruled out on the matching: IND Horford (Indiana over apron 1 after), WSH Sheppard, PHX Merrill, DEN Dunn, DAL LeVert
-  (each $1M+ short); the Lakers have no player in the range. Thybulle is G/F on Fantrax. Advice: Denver first.
+  (each short of $9.0M under its band, by $0.15M-$1.4M); the Lakers have no player in the range. Thybulle is G/F on Fantrax. Advice: Denver first.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
