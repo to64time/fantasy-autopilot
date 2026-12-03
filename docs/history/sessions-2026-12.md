@@ -174,6 +174,8 @@ entries as they were written.
   hold); Nurkic $10.5M + an $11.0M player option 2027-28, then UFA. "draft the boston deal", "say a 2nd of his
   choosing", "send it": the DM to Mikey (Boston's co-GM, U07BVHSR4TU; no earlier DMs with either Boston owner) posted
   through Kyle's Slack connector (11:52 AM PST), the only message sent. Keith's offer is still open.
+- "draft the denver one too", "send it": the DM to Sam (Denver, U0775H13VJ4) posted (11:54 AM PST): "Hey Sam, would you do
+  Patrick Williams and one of your 2nd rounders (your pick) for Thybulle? ..." Three offers open (Keith, Mikey, Sam).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within
