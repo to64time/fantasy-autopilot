@@ -99,6 +99,10 @@ entries as they were written.
   HOU 2027 2nd +8.32; Achiuwa -5.98 / +3.95, +5.11; Trent -0.67 / +0.80, +2.09, $2.91M; Bogdanovic +0.20, $8.805M;
   Williams -1.24, $0.805M; Thybulle fits whole (keeping half only raises the fee to $43.02). Kuzma for Simmons + Keon
   Johnson -3.27 ($11.805M); + HOU 2027 2nd -1.81; + MEM or HOU 2028 1st +2.51 / -2.04. Advice: Thomas. Nothing sent.
+- "so i could trade jackson for him": not with nothing kept ($15.25M against NOP's $11.195M). $4.055M kept (NOP
+  exactly at the soft cap after; keep a little more) +7.09, + HOU 2027 2nd +8.64 / +0.66, the Hawks $193.41M (fee
+  $30.10); Simmons + Gary Harris with $1.856M kept +7.17 (the checker's 125% hint asks $5.66M); Simmons + Keon Johnson
+  with nothing kept legal by the checker +6.57 / +3.09, + HOU 2nd +8.13 / +0.47, the Hawks $201.35M (fee $46.70).
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

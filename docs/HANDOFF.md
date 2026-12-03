@@ -106,7 +106,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   Thomas for Simmons + Gary Harris, +8.7 after salary** (-2.2 points; his $25.3M 2027-28 and $26.45M 2028-29 gone;
   at least $10.76M kept; NOP $163.6M after, +2.2 by their view; the Hawks $194.7M, fee $32.65). Jackson +6.8 (+ HOU 2nd
   +8.3), Achiuwa +5.1 (the keeper), Trent +2.1, Bogdanovic +0.2, Williams -1.2; Thybulle needs nothing kept. Kuzma
-  only with Keon Johnson ($12.0M, expiring) coming too: + a 2028 1st (MEM or HOU) +2.5, + HOU 2027 2nd -1.8.
+  only with Keon Johnson ($12.0M, expiring) coming too: + a 2028 1st (MEM or HOU) +2.5, + HOU 2027 2nd -1.8. Jackson
+  for Simmons: at least $4.06M kept +7.1 (+ HOU 2nd +8.6); or Simmons + Keon Johnson with nothing kept, legal outright
+  (no withholding question) +6.6 (+ HOU 2nd +8.1), the Hawks to $201.35M (fee $46.70). NOP's room covers Thomas or
+  Jackson, not both: Thomas first (Jackson can still be sold elsewhere).
 - **Indiana's LaVine** (Gino, DM 9:41 PM PST Dec 2: "Any interest in LaVine ?"): $32.0M a year through 2029-30, then a
   $32.0M cap hold in 2030-31 (FODS cap tables, Nov 22). For Kuzma: +2.0 / -18.7 after salary; + OKC's 2027 1st (their
   only tradable first) +8.6 / -12.1; legal. It puts the Hawks' 2027-28 books at $201M (over the tax line) and 2029-30
