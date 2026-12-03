@@ -207,7 +207,16 @@ When a change alters what a section below says, update the section in the same c
   seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 since Oct 31 2026** in every Hawks grade, `front-office.json` `trades`
   → `nba/trade-rules.ts` `parseTradeRules`, carried on the plan's `dynasty.window.weights` by the worker's
   `tradeWindow`, with today's ×0.9 grade beside: the Trades page's `dynastyToday`, the League tab's `mePerGameToday`,
-  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`). **The trade brainstorm** (Kyle, Oct 31
+  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`). **Re-sign or walk** (Kyle's build C,
+  Dec 3 2026; subpath `nba-resign`; docs/TRADE-BRAINSTORM.md → Re-sign or walk): `nba/resign.ts` `planResign` sets
+  `DynastyAsset.mine`, my side's values, for each player whose deal ends inside the window (`resignView`: a walk is 0
+  past `through`, a re-sign keeps his values and costs, each later season, an agent's quote (`ResignQuote`, front-office
+  .json `quotes`, `parseResignQuotes`, matched by `contracts.ts` `quoteFor` onto the board's card) else the going rate
+  on that season's value, `rateWorth`); mine by the board's call (`boardChoice`: keeper / extend / develop re-sign; sell
+  by the deadline / let expire / sell high walk; no call re-signs), a player I would get walks, Kyle's switch beats
+  both; a two-way, a G-League deal or a contract not known is left as it was. `gradeNbaDynastyTrade`, `leagueIdeas` and
+  `brainstormTrades` count my side with `mine ?? values` (`own` in `change` / `cacheSide` / `seasonDeltas`), their side
+  with `values` as before. **The trade brainstorm** (Kyle, Oct 31
   2026; subpath `nba-brainstorm`): `nba/brainstorm.ts` `brainstormTrades` (sell: the contracts ending this season and
   `trades.sell.names` for picks, young players or salary back; buy: a player a team shops on Slack who fits 2029-30,
   for our picks and expiring salary; absorb: a bad contract from a team over apron 2 with picks or a young player
@@ -393,7 +402,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   trade weights, `salaryPerGame` / `mePerGameNet` on each idea, the salaries from `salaryLookup` (My Team, the cap
   tables, `committedSalaries`), front-office.json `trades.salaryCost` "shadow" saving the net-ranked `salaryIdeas`
   beside tonight's, "on" ranking by it; docs/TRADE-BRAINSTORM.md → Salary weighed), one
-  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
+  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar (since Dec 3 2026, build
+  C, `resign`: `resignPlanFor` plans every team's players once a night, mine by the board's cards with the deal's end
+  from `salaryLookup` `through` for a player without one, everyone else's walking; `withResign` puts `mine` on the
+  ideas', the brainstorm's and the inquiries' counters' assets; a re-sign's salary joins his committed salary in the
+  ideas' `salaryCost`; `resign.through` is every player's deal end for the Trades page, `resign.note` in the run's
+  text); then **the trade
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
   contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
   `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
@@ -597,7 +611,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `keep` / `theyKeep`, the page's "I keep" / "They keep" fields, `?keep=<id>&keepm=<$M>` and `tkeep` / `tkeepm`) goes
   into the check and, when the check counts it, into this season's fee row and books (`ContractFact.kept`); each
   side's two readings on their own lines, the Hawks' fee before and after, and "Least salary to keep" (`LeastToKeep`)
-  with a link that grades the trade with it kept; a partner's values come from tonight's
+  with a link that grades the trade with it kept; **re-sign or walk** (Dec 3 2026, build C: `HawksTradeInput.resign`
+  from the contracts board's cards and rate and tonight's `resign.through`; `resignFacts`: my card, else my FODS
+  contract, else tonight's deal end; theirs from their cap table, else tonight's) counts my side with `mine`, and
+  `HawksTradeResult.resign` gives one line per traded player whose deal ends inside the window (`ResignLines`: how he
+  counts and why, the grade had he gone the other way, what a re-sign costs a season, a link switching him,
+  `?rs=<id>:r|w`; a * in the player table marks a season counted differently); the fee table stays FODS's facts; a partner's values come from tonight's
   league map when it is newer than his own read; **a Slack offer** (Nov 25 2026, `?offer=<id>`: the talk's `offers`
   read as one jsonb field, `lib/data.ts` `latestSnapshotField`): Kyle's replies first (latest on top) when he answered, the post, its
   versions as links, notes and what is unmatched, every offer listed open first (`OfferBlock`, `OfferList`); their

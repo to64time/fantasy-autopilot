@@ -15,7 +15,7 @@ import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRos
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -72,6 +72,11 @@ export interface HawksLeagueSnapshot {
   talkNote?: string;
   /** How the trade brainstorm went last night (Kyle, Oct 31 2026; the Brainstorm page). */
   brainstormNote?: string;
+  /**
+   * Re-sign or walk as tonight's ideas and brainstorm counted it (Kyle's build C, Dec 3 2026; `resignPlanFor`): the
+   * inquiries' counters read the same. Absent on snapshots before it.
+   */
+  resign?: ResignSnapshot;
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
@@ -88,7 +93,7 @@ export function salaryLookup(input: {
   mine?: FodsCapPage;
   tables: ReadonlyArray<{ name: string; page?: FodsCapPage; error?: string }>;
   seasons: readonly string[];
-}): { salary: (id: string) => number[] | undefined; known: number; of: number } {
+}): { salary: (id: string) => number[] | undefined; through: (id: string) => string | undefined; known: number; of: number } {
   const byName = (contracts: readonly FodsContract[]) => {
     const m = new Map<string, FodsContract[]>();
     for (const c of contracts) m.set(nbaNameKey(c.name), [...(m.get(nbaNameKey(c.name)) ?? []), c]);
@@ -104,6 +109,8 @@ export function salaryLookup(input: {
   const all = byName(good.flatMap((t) => t.page!.units.flatMap((u) => u.contracts)));
   const mine = input.mine ? byName(input.mine.units.flatMap((u) => u.contracts)) : undefined;
   const out = new Map<string, number[]>();
+  // The deal's last season (build C: past it a player counts on my side only if he re-signs); none off the cap.
+  const ends = new Map<string, string>();
   let of = 0;
   for (const v of input.values) {
     const own = v.teamId === input.myTeamId ? mine : tableBy.get(franchiseKey(v.teamName));
@@ -114,9 +121,11 @@ export function salaryLookup(input: {
       const moved = v.teamId !== input.myTeamId && !hits?.length ? all.get(k) : undefined;
       const c = hits?.length === 1 ? hits[0] : moved?.length === 1 ? moved[0] : undefined;
       if (c) out.set(p.id, committedSalaries(c.years, c.unit, input.seasons));
+      const end = c && c.unit !== "g-league" && c.unit !== "two-way" ? dealThrough(c.years) : undefined;
+      if (end) ends.set(p.id, end);
     }
   }
-  return { salary: (id) => out.get(id), known: out.size, of };
+  return { salary: (id) => out.get(id), through: (id) => ends.get(id), known: out.size, of };
 }
 
 async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
@@ -143,6 +152,70 @@ export function teamAssets(v: Pick<HawksTeamValues, "players" | "ros" | "dynasty
     const d = v.dynasty?.values.find((x) => x.id === p.id);
     return { id: p.id, name: p.name, kind: "player" as const, values: [ros, ...Array.from({ length: seasons - 1 }, (_, i) => d?.later[i] ?? 0)], ...(d ? { note: d.note, flags: d.flags } : {}) };
   });
+}
+
+/** Re-sign or walk as the nightly sweep applied it (Kyle's build C, Dec 3 2026), stored on `hawks-league`. */
+export interface ResignSnapshot {
+  /** My side's values for each player past his deal inside the window: mine by the board's call, everyone else's walk. */
+  mine: Record<string, number[]>;
+  /** What each of my re-signs costs by season (the agent's quote, else the league rate on his value), past his deal. */
+  salary: Record<string, number[]>;
+  /** My players' choices and why, for the pages. */
+  entries: ResignEntry[];
+  /** Every player's deal end as tonight's reads give it (the board's for mine, the cap tables' for theirs), by id: the Trades page's switch. */
+  through: Record<string, string>;
+  note: string;
+}
+
+/**
+ * Re-sign or walk for tonight's ideas, brainstorm and the inquiries' counters (Kyle, Dec 3 2026: "League rate",
+ * "Walk", "Tell a chat", "Trades page + ideas"; `@fa/planner` resign.ts): my players by the contracts board's call (no
+ * card: his deal from the salary lookup, re-signed), at an agent's quote on the card or the board's going rate; every
+ * other team's player walks past his deal on my side. Their side counts as before.
+ */
+export function resignPlanFor(i: {
+  values: ReadonlyArray<Pick<HawksTeamValues, "teamId" | "players" | "ros" | "dynasty">>;
+  myTeamId: string;
+  seasons: number;
+  currentSeason: number;
+  cards: ReadonlyArray<Pick<ContractCard, "fantraxId" | "kind" | "through" | "call" | "quote">>;
+  rate?: GoingRate;
+  through: (id: string) => string | undefined;
+}): ResignSnapshot {
+  const ends = Array.from({ length: i.seasons }, (_, s) => i.currentSeason + s);
+  const cardOf = new Map(i.cards.filter((c) => c.fantraxId).map((c) => [c.fantraxId!, c]));
+  const out: ResignSnapshot = { mine: {}, salary: {}, entries: [], through: {}, note: "" };
+  let walked = 0;
+  for (const v of i.values) {
+    const mineSide = v.teamId === i.myTeamId;
+    const r = planResign(teamAssets(v, i.seasons), {
+      side: mineSide ? "mine" : "theirs",
+      seasons: ends,
+      ...(i.rate ? { rate: i.rate } : {}),
+      facts: (a) => {
+        const c = mineSide ? cardOf.get(a.id) : undefined;
+        const t = c ? (c.kind === "two-way" ? undefined : c.through) : i.through(a.id);
+        if (t) out.through[a.id] = t;
+        return t ? { through: t, ...(c ? { call: c.call, ...(c.quote ? { quote: c.quote } : {}) } : {}) } : undefined;
+      },
+    });
+    for (const e of r.entries) {
+      out.mine[e.id] = e.view.values;
+      if (mineSide) {
+        out.entries.push(e);
+        if (e.choice === "re-sign" && e.view.salary.some((x) => x > 0)) out.salary[e.id] = e.view.salary;
+      } else walked++;
+    }
+  }
+  const re = out.entries.filter((e) => e.choice === "re-sign").length;
+  const quoted = out.entries.filter((e) => e.quote).length;
+  out.note = `re-sign or walk: ${out.entries.length} of mine end inside the window (${re} re-sign, ${out.entries.length - re} walk${quoted ? `, ${quoted} on an agent's quote` : ""}${i.rate ? "" : "; no going rate tonight: re-signs at no salary"}); ${walked} of other teams' players walk past their deals on my side`;
+  return out;
+}
+
+/** The assets with my side's values from the plan (`ResignSnapshot.mine`); unchanged without one. */
+export function withResign<T extends DynastyAsset>(assets: readonly T[], resign: Pick<ResignSnapshot, "mine"> | undefined): T[] {
+  return assets.map((a) => (resign?.mine[a.id] ? { ...a, mine: resign.mine[a.id]! } : a));
 }
 
 function leagueInput(v: HawksTeamValues, standing: StandingsRow | undefined, seasons: number): LeagueTeamInput {
@@ -342,10 +415,14 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let sell: string[] | undefined;
   let contractsNote: string | undefined;
   let rate: { perPoint: number; n: number } | undefined;
+  let boardCards: ContractCard[] = [];
+  let boardRate: GoingRate | undefined;
   try {
     const board = await refreshContractBoard(db, { now: deps.now, ruleset, season: deps.season, calendar, league: { values: Object.fromEntries(values.map((v) => [v.teamId, v])), myTeamId, at: deps.now, teams: rosters[0]!.teams.length } });
     if (board) {
       sell = board.sell;
+      boardCards = board.cards;
+      boardRate = board.rate;
       if (board.rate) rate = { perPoint: board.rate.perPoint, n: board.rate.n };
     } else contractsNote = "no contracts board: no FODS salary read yet";
   } catch (e) {
@@ -379,15 +456,24 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch {
     salaryMode = "shadow";
   }
-  const salaryCost = rate ? { salary: salaries.salary, perPoint: rate.perPoint, rank: salaryMode === "on" } : undefined;
+  // Re-sign or walk (Kyle's build C, Dec 3 2026): my side counts a player past his deal only if he re-signs, and a
+  // re-sign's salary (an agent's quote, else the league rate) joins his committed salary in the cost.
+  const resign = resignPlanFor({ values, myTeamId, seasons, currentSeason, cards: boardCards, ...(boardRate ? { rate: boardRate } : {}), through: salaries.through });
+  const assetsFor = (v: HawksTeamValues) => withResign(teamAssets(v, seasons), resign);
+  const salaryWithResign = (id: string) => {
+    const c = salaries.salary(id);
+    const r = resign.salary[id];
+    return c && r ? c.map((x, s) => x + (r[s] ?? 0)) : c;
+  };
+  const salaryCost = rate ? { salary: salaryWithResign, perPoint: rate.perPoint, rank: salaryMode === "on" } : undefined;
   const salaryNote = rate
     ? `salary weighed (${salaryMode}): $${Math.round(rate.perPoint).toLocaleString("en-US")} a point (${rate.n} standard contracts); ${salaries.known} of ${salaries.of} players' salaries known${capTablesRead ? ` (cap tables read ${capTablesRead.fetchedAt.toISOString().slice(0, 10)})` : " (no cap tables yet)"}`
     : "salary not weighed: no going rate on the contracts board tonight";
   // Kyle's trade weights (Oct 31 2026; docs/TRADE-BRAINSTORM.md): my side of every idea, today's × decay beside.
   const ideasWith = (cost: IdeaOptions["salaryCost"]) =>
     leagueIdeas(
-      { assets: teamAssets(mineV, seasons) },
-      others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
+      { assets: assetsFor(mineV) },
+      others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: assetsFor(values.find((v) => v.teamId === t.teamId)!) })),
       {
         seasons,
         decay: dynastyFit.window.decay,
@@ -429,7 +515,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           values,
           myTeamId,
           map,
-          assets: (v) => teamAssets(v, seasons),
+          assets: (v) => withResign(teamAssets(v, seasons), resign),
           ...(capRead ? { capRead } : {}),
           ...(rostersRead?.payload.page ? { rostersPage: rostersRead.payload.page } : {}),
           ...(talk ? { talk: talk.payload } : {}),
@@ -507,6 +593,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     freeAgentsNote,
     talkNote,
     brainstormNote,
+    resign,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
   // The 2027 offseason plan from tonight's board and map (docs/OFFSEASON-PLANNER.md): the picks and standings are the map's.
@@ -517,6 +604,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}${finishNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}${finishNote}`;
   return { text, snapshot };
 }

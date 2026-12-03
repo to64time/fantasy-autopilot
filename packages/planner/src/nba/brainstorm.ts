@@ -236,11 +236,13 @@ function subsets<T>(items: readonly T[], max: number): T[][] {
 }
 
 /** One team's lineup-weighted value change in each season of the window. */
-function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], seasons: number, lineup: NbaTradeWeights): number[] {
+function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], seasons: number, lineup: NbaTradeWeights, own = false): number[] {
   const out = new Set(gives.map((a) => a.id));
   const before = [...players, ...gives.filter((a) => a.kind === "pick")];
   const after = [...players.filter((a) => !out.has(a.id)), ...incoming];
-  return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => a.values[s] ?? 0) - teamValue(before, lineup, (a) => a.values[s] ?? 0));
+  // My side (`own`) counts each asset as I would (`mine`: past his deal only if he re-signs, build C); theirs by `values`.
+  const v = (a: BrainstormAsset, s: number) => ((own ? a.mine : undefined) ?? a.values)[s] ?? 0;
+  return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => v(a, s)) - teamValue(before, lineup, (a) => v(a, s)));
 }
 
 export interface Sides {
@@ -301,7 +303,7 @@ function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly B
     const den = w.reduce((t, x, s) => t + x * games[s]!, 0);
     return den ? weighted(deltas, w) / den : 0;
   };
-  const mine = seasonDeltas(input.me.players, give, get, S, lineup);
+  const mine = seasonDeltas(input.me.players, give, get, S, lineup, true);
   // Their side: the rest of the trade by their timeline's window; what the currency adds to it (its lineup effect on
   // their roster, given the rest) by the league's ×decay window, whatever their timeline; in their window's points a
   // game. A rebuilder's window is the league's but for this season at half (Kyle, Nov 5 2026).

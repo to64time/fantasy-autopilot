@@ -130,9 +130,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   value (decision layer v1.4), market value.
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
-  in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, the offseason plan
-  (`docs/OFFSEASON-PLANNER.md`), free agents, league talk, the conference race and the finish odds and lottery chances
-  (`docs/NBA-FINISH-ODDS.md`).
+  in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
+  (`resign.ts`), the offseason plan (`docs/OFFSEASON-PLANNER.md`), free agents, league talk, the conference race and
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
 - `packages/db` — Drizzle schema and migrations, the ledger, registry, leases, settings in force, notifications, read

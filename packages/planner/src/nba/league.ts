@@ -318,8 +318,9 @@ interface SideCache {
   before: number[]; // [season] team value
 }
 
-function cacheSide(assets: readonly DynastyAsset[], seasons: number, lineup: NbaTradeWeights): SideCache {
-  const values = assets.map((a) => Array.from({ length: seasons }, (_, s) => a.values[s] ?? 0));
+function cacheSide(assets: readonly DynastyAsset[], seasons: number, lineup: NbaTradeWeights, own = false): SideCache {
+  // My side counts each asset as I would (`mine`, build C); theirs by `values`.
+  const values = assets.map((a) => Array.from({ length: seasons }, (_, s) => ((own ? a.mine : undefined) ?? a.values)[s] ?? 0));
   const order = Array.from({ length: seasons }, (_, s) => values.map((_, i) => i).sort((a, b) => values[b]![s]! - values[a]![s]!));
   const sums = Array.from({ length: seasons }, (_, s) => values.reduce((t, v) => t + v[s]!, 0));
   const before = Array.from({ length: seasons }, (_, s) => teamValue(values, lineup, (v) => v[s]!));
@@ -415,7 +416,9 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const myW = opts.weights ? [...opts.weights] : todayW;
   const myDen = myW.reduce((t, w, s) => t + w * games[s]!, 0);
   const todayDen = todayW.reduce((t, w, s) => t + w * games[s]!, 0);
-  const mine = cacheSide(me.assets, S, lineup);
+  const mine = cacheSide(me.assets, S, lineup, true);
+  // What my players are worth to them (their side counts every season as before).
+  const myRaw = me.assets.map((a) => Array.from({ length: S }, (_, s) => a.values[s] ?? 0));
   const untouchable = new Set((opts.untouchable ?? []).map(nbaNameKey));
   const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
   const curW = opts.currency ? [...(opts.currency.weights ?? todayW)] : undefined;
@@ -428,6 +431,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
+    // What their players are worth to me: past a deal only if he re-signs (build C: a player I get walks by default).
+    const theirMine = team.assets.map((a) => Array.from({ length: S }, (_, s) => (a.mine ?? a.values)[s] ?? 0));
     const theirW = timelineWeights(team.timeline, S);
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
@@ -445,13 +450,13 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         const gRest = curW ? g.filter((i) => !myCur[i]) : g;
         const split = rRest.length !== r.length || gRest.length !== g.length;
         for (let s = 0; s < S; s++) {
-          const dMe = valueAfter(mine, s, g, r.map((i) => theirs.values[i]![s]!), lineup) - mine.before[s]!;
-          const dThem = valueAfter(theirs, s, r, g.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
+          const dMe = valueAfter(mine, s, g, r.map((i) => theirMine[i]![s]!), lineup) - mine.before[s]!;
+          const dThem = valueAfter(theirs, s, r, g.map((i) => myRaw[i]![s]!), lineup) - theirs.before[s]!;
           meBy.push(dMe);
           themBy.push(dThem);
           me += myW[s]! * dMe;
           if (split) {
-            const dRest = valueAfter(theirs, s, rRest, gRest.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
+            const dRest = valueAfter(theirs, s, rRest, gRest.map((i) => myRaw[i]![s]!), lineup) - theirs.before[s]!;
             them += theirW[s]! * dRest + curW![s]! * (dThem - dRest);
           } else them += theirW[s]! * dThem;
         }

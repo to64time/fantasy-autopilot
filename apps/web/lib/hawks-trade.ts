@@ -11,6 +11,8 @@ import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-f
 import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
 import { type Timeline, timelineWeights } from "@fa/planner/nba-league";
 import { type PickRankRatios, rankedPickValues } from "@fa/planner/nba-pick-ranks";
+import { type BoardCall, type GoingRate, dealThrough } from "@fa/planner/nba-contracts";
+import { type ResignChoice, type ResignEntry, type ResignFacts, type ResignQuote, planResign, resignView } from "@fa/planner/nba-resign";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
 import type { TradeOffer } from "@fa/planner/nba-trade-offers";
 import { CAP_BAND_LABEL, type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capBand, capSheet, checkTradeSalary, money, stepienGaps, taxBill } from "@fa/rules";
@@ -121,6 +123,37 @@ export interface HawksTradeInput {
    * next is priced by it (B2, nba-dynasty-v1.3, `pickOwnerRanks`); without it every pick keeps its round's value.
    */
   pickOwnerRank?: (pick: { from: string; fromTeamId?: string }) => number | undefined;
+  /**
+   * Re-sign or walk (Kyle's build C, Dec 3 2026): on my side a player counts past his deal only if he re-signs. Without
+   * it every player counts every season, as before.
+   */
+  resign?: ResignInput;
+}
+
+/** What the re-sign or walk choice reads (`HawksTradeInput.resign`). */
+export interface ResignInput {
+  /** The contracts board's cards (`hawks-contracts`): my players' calls, deals and agents' quotes. */
+  cards?: ReadonlyArray<{ fantraxId?: string; kind: string; through?: string; call: BoardCall; quote?: ResignQuote }>;
+  /** The board's going rate: a re-sign with no quote costs it on his value. */
+  rate?: GoingRate;
+  /** Every player's deal end from tonight's sweep (`hawks-league` `resign.through`), by Fantrax id. */
+  through?: Readonly<Record<string, string>>;
+  /** Kyle's switches on this page, by Fantrax id. */
+  switches?: Readonly<Record<string, ResignChoice>>;
+}
+
+/** A traded player whose deal ends inside the window: his choice and why, what a re-sign costs, the grade both ways. */
+export interface ResignLine extends ResignEntry {
+  side: "give" | "get";
+  /** The window's seasons ("2027-28", …), for `view.salary`. */
+  seasons: string[];
+  /** My per-game grade as shown (this choice), and with his other choice. */
+  perGame: number;
+  otherPerGame?: number;
+  /** What a re-sign costs each season (the agent's quote, else the league rate on his value), whichever is chosen. */
+  resignSalary: number[];
+  /** A re-sign's seasons by how each is priced. */
+  resignPriced?: { quote: number; rate: number; none: number };
 }
 
 /**
@@ -175,6 +208,8 @@ export interface HawksTradeResult {
   dynasty?: NbaDynastyGrade;
   /** The same trade by today's ×decay window, shown beside when the trade weights differ (Kyle, Oct 31 2026). */
   dynastyToday?: NbaDynastyGrade;
+  /** Re-sign or walk for each traded player whose deal ends inside the window (build C), when the page passed `resign`. */
+  resign?: ResignLine[];
   /** Why the dynasty grade is missing. */
   dynastyNote?: string;
   check?: TradeCheck;
@@ -200,7 +235,29 @@ export function dynastyAssets(team: TradeTeamInput, d: DynastyPayload): DynastyA
 
 const PICK_ID = "pick:";
 
-function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?: NbaDynastyGrade; note?: string } {
+const OFF_CAP = new Set(["two-way", "g-league"]);
+const flip = (c: ResignChoice): ResignChoice => (c === "walk" ? "re-sign" : "walk");
+
+/**
+ * What the choice knows of each player (build C): mine from the board's card (its call, deal and quote), else my FODS
+ * contract, else tonight's deal ends; theirs from their cap table, else tonight's deal ends. A two-way or G-League
+ * contract (off the cap) and a deal not known are left as they were.
+ */
+function resignFacts(input: HawksTradeInput, side: "mine" | "theirs"): (a: DynastyAsset) => ResignFacts | undefined {
+  const r = input.resign!;
+  const cardOf = new Map((r.cards ?? []).filter((c) => c.fantraxId).map((c) => [c.fantraxId!, c]));
+  const contracts = side === "mine" ? (input.me.cap?.units.flatMap((u) => u.contracts) ?? []) : (input.them.capTable?.contracts ?? []);
+  return (a) => {
+    const switched = r.switches?.[a.id];
+    const card = side === "mine" ? cardOf.get(a.id) : undefined;
+    const c = card ? undefined : contractFor(contracts, a.name);
+    const through = card ? (card.kind === "two-way" ? undefined : card.through) : c ? (OFF_CAP.has(c.unit) ? undefined : dealThrough(c.years)) : r.through?.[a.id];
+    if (!through) return undefined;
+    return { through, ...(card ? { call: card.call, ...(card.quote ? { quote: card.quote } : {}) } : {}), ...(switched ? { switched } : {}) };
+  };
+}
+
+function dynastyGrade(input: HawksTradeInput, alternatives = true): { grade?: NbaDynastyGrade; today?: NbaDynastyGrade; note?: string; resign?: ResignLine[] } {
   const { me, them } = input;
   if (!me.dynasty?.values.length) return { note: me.dynasty?.note ? `No dynasty values on the Hawks plan: ${me.dynasty.note}.` : "No dynasty values yet: they come with the next Hawks plan run." };
   if (!them.dynasty?.values.length) return { note: them.dynasty?.note ? `No dynasty values for ${them.name}: ${them.dynasty.note}.` : `${them.name} was read before dynasty values existed: read them again for the five-season grade.` };
@@ -222,8 +279,14 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
       return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row ? rankedPickValues(row.values, d.pickRanks, p, d.currentSeason, input.pickOwnerRank?.(p)) : seasons.map(() => 0) };
     });
   const gamesLeft = Math.max(0, ...me.ros.map((r) => r.gamesRemaining));
-  const mine = { roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] };
-  const theirs = { roster: [...dynastyAssets(them, them.dynasty), ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] };
+  // Re-sign or walk (build C): my side counts a player past his deal only if he re-signs; their side as before.
+  const plan = (side: "mine" | "theirs", assets: DynastyAsset[]) => (input.resign ? planResign(assets, { side, seasons, ...(input.resign.rate ? { rate: input.resign.rate } : {}), facts: resignFacts(input, side) }) : { assets, entries: [] as ResignEntry[] });
+  const myRaw = dynastyAssets(me, d);
+  const theirRaw = dynastyAssets(them, them.dynasty);
+  const myPlan = plan("mine", myRaw);
+  const theirPlan = plan("theirs", theirRaw);
+  const mine = { roster: [...myPlan.assets, ...picks], gives: [...input.give, ...picks.map((p) => p.id)] };
+  const theirs = { roster: [...theirPlan.assets, ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] };
   // Their side as the brainstorm counts it, when tonight's map gives their timeline: their window, and their currency
   // (picks, rising young players: ages from each side's dynasty values) at the league's ×decay.
   const ages = new Map([...d.values, ...them.dynasty.values].filter((v) => v.age !== undefined).map((v) => [v.id, v.age!]));
@@ -232,8 +295,18 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
     ? { weights: timelineWeights(them.timeline, seasons.length), timeline: them.timeline, currency: { isCurrency: (a) => isCurrency(rule, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }), weights: todayWeights } }
     : undefined;
   const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) });
-  if (weights === todayWeights) return { grade };
-  return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) }) };
+  // Each traded player's choice, with the grade had he gone the other way ("show both numbers").
+  const labels = seasons.map((s) => `${s - 1}-${String(s % 100).padStart(2, "0")}`);
+  const traded = [...myPlan.entries.filter((e) => input.give.includes(e.id)).map((e) => ({ e, side: "give" as const })), ...theirPlan.entries.filter((e) => (input.get ?? []).includes(e.id)).map((e) => ({ e, side: "get" as const }))];
+  const resign = traded.map(({ e, side }): ResignLine => {
+    const other = alternatives ? dynastyGrade({ ...input, resign: { ...input.resign!, switches: { ...input.resign!.switches, [e.id]: flip(e.choice) } } }, false).grade : undefined;
+    const raw = (side === "give" ? myRaw : theirRaw).find((a) => a.id === e.id)!;
+    const re = e.choice === "re-sign" ? e.view : resignView(raw.values, { seasons, through: e.through, choice: "re-sign", ...(input.resign!.rate ? { rate: input.resign!.rate } : {}), ...(e.quote ? { quote: e.quote } : {}) });
+    return { ...e, side, seasons: labels, perGame: grade.my.perGame, ...(other ? { otherPerGame: other.my.perGame } : {}), resignSalary: re.salary, ...(re.priced ? { resignPriced: re.priced } : {}) };
+  });
+  const extra = resign.length ? { resign } : {};
+  if (weights === todayWeights) return { grade, ...extra };
+  return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) }), ...extra };
 }
 
 /**
@@ -410,7 +483,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const { me, them } = input;
   const grade = gradeNbaTrade({ roster: withMinors(me, input.give), gives: input.give }, { roster: withMinors(them, input.get), gives: input.get });
   const dyn = dynastyGrade(input);
-  const base = { grade, ...(dyn.grade ? { dynasty: dyn.grade } : {}), ...(dyn.today ? { dynastyToday: dyn.today } : {}), ...(dyn.note ? { dynastyNote: dyn.note } : {}) };
+  const base = { grade, ...(dyn.grade ? { dynasty: dyn.grade } : {}), ...(dyn.today ? { dynastyToday: dyn.today } : {}), ...(dyn.note ? { dynastyNote: dyn.note } : {}), ...(dyn.resign?.length ? { resign: dyn.resign } : {}) };
   const salaryNotes: string[] = [];
   const block = them.rosters?.teams.find((t) => franchiseKey(t.name) === franchiseKey(them.name));
   // Their contracts: the cap table first (every season), then the Rosters page (this season only).

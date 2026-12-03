@@ -13,7 +13,7 @@ import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { type EspnAthleteNews, espnAthleteOverviewUrl, parseEspnAthleteNews, saveSnapshot } from "@fa/ingest";
-import { type LeagueContractsSnapshot, leagueContracts, nbaNameKey, type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type LeagueContractsSnapshot, leagueContracts, nbaNameKey, type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseResignQuotes, parseTradeRules, type ResignQuote, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -39,13 +39,15 @@ export interface FrontOffice {
   trades?: HawksTradeRules;
   /** The offseason plan (Kyle, Nov 23 2026; docs/OFFSEASON-PLANNER.md): the choices he already made, by player name. */
   offseason?: { decided?: Record<string, OffseasonAction> };
+  /** Agents' quotes (build C, Dec 3 2026: "Tell a chat"): a re-sign is priced on them (`@fa/planner` resign.ts). */
+  quotes?: ResignQuote[];
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
   const trades = raw.trades ? parseTradeRules(raw.trades, raw.trades.weights?.length ?? 0) : undefined;
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}) };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}), ...(raw.quotes ? { quotes: parseResignQuotes(raw.quotes) } : {}) };
 }
 
 /**
@@ -200,6 +202,7 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     ...(input.ruleset.cap ? { cap: input.ruleset.cap } : {}),
     ...(page.units.find((u) => u.unit === "active")?.totals ? { fodsTotals: page.units.find((u) => u.unit === "active")!.totals } : {}),
     ...(input.nbaNews ? { nbaNews: input.nbaNews } : {}),
+    ...(fo.quotes?.length ? { quotes: fo.quotes } : {}),
   });
   return {
     ...board,

@@ -90,6 +90,11 @@ export interface DynastyAsset {
   name: string;
   kind: "player" | "pick";
   values: number[];
+  /**
+   * His values as MY side counts them when they differ (build C, Dec 3 2026: past his deal only if he re-signs;
+   * `planResign`); every other count (their side, the currency test) reads `values`.
+   */
+  mine?: number[];
   note?: string;
   flags?: string[];
 }
@@ -151,17 +156,19 @@ export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, o
   const get = pick(them);
   const games = opts.seasons.map((_, i) => (i === 0 ? opts.gamesLeft : 82));
   const denom = opts.weights.reduce((s, w, i) => s + w * games[i]!, 0);
-  const change = (side: NbaDynastySide, incoming: DynastyAsset[]): NbaDynastyTeamChange => {
+  // My side counts each asset as I would (`mine`: past a player's deal only if he re-signs, build C); theirs by `values`.
+  const change = (side: NbaDynastySide, incoming: DynastyAsset[], own = false): NbaDynastyTeamChange => {
+    const v = (a: DynastyAsset, i: number) => ((own ? a.mine : undefined) ?? a.values)[i] ?? 0;
     const after = [...side.roster.filter((a) => !side.gives.includes(a.id)), ...incoming];
     const bySeason = opts.seasons.map((season, i) => {
-      const before = teamValue(side.roster, lineup, (a) => a.values[i] ?? 0);
-      const afterV = teamValue(after, lineup, (a) => a.values[i] ?? 0);
+      const before = teamValue(side.roster, lineup, (a) => v(a, i));
+      const afterV = teamValue(after, lineup, (a) => v(a, i));
       return { season, before, after: afterV, delta: afterV - before };
     });
     const delta = bySeason.reduce((s, x, i) => s + opts.weights[i]! * x.delta, 0);
     return { bySeason, delta, perGame: denom ? delta / denom : 0 };
   };
-  const my = change(me, get);
+  const my = change(me, get, true);
   // Their side by their own window (the brainstorm's rule) when asked: the trade without its currency by their timeline
   // (the picks they would give taken off their roster, as the brainstorm counts them), plus what the currency adds by
   // the league's weights, over their timeline's games. `bySeason` stays the whole trade's change.

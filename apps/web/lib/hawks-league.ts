@@ -49,6 +49,8 @@ export interface HawksLeagueSnapshot {
   talkNote?: string;
   /** How the trade brainstorm went last night (Kyle, Oct 31 2026; the Brainstorm page). */
   brainstormNote?: string;
+  /** Re-sign or walk as last night's ideas counted it (build C, Dec 3 2026): every player's deal end by Fantrax id, and the note. */
+  resign?: { through: Record<string, string>; note: string };
 }
 
 export const IDEA_TIMELINES = ["contender", "middle", "rebuilder"] as const;

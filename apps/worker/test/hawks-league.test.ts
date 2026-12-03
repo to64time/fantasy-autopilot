@@ -13,7 +13,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { HawksSources } from "../src/lib/hawks";
-import { type HawksLeagueSnapshot, partnerBook, picksCheckOf, salaryLookup, sweepHawksLeague } from "../src/lib/hawks-league";
+import { type HawksLeagueSnapshot, partnerBook, picksCheckOf, resignPlanFor, salaryLookup, sweepHawksLeague, withResign } from "../src/lib/hawks-league";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -127,6 +127,9 @@ describe("the nightly league map", () => {
     expect(s.map.every((t) => t.partial?.read === 29 && t.partial.of === 30)).toBe(true);
     expect(r.text).toMatch(/a partial map \(29 of 30 teams\)/);
     expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 957 picks; 0 trade ideas; salaries unchecked/);
+    // No FODS read and no contracts board: no deal known, so nobody is re-signed or walked (build C).
+    expect(s.resign).toMatchObject({ mine: {}, salary: {}, entries: [], through: {} });
+    expect(r.text).toContain("re-sign or walk: 0 of mine end inside the window (0 re-sign, 0 walk; no going rate tonight: re-signs at no salary); 0 of other teams' players walk past their deals on my side");
     const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-league"));
     expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });
     expect((row!.payload as HawksLeagueSnapshot).map).toHaveLength(29);
@@ -172,6 +175,8 @@ describe("a trade partner's salary book", () => {
     expect(look.salary("ghost")).toBeUndefined();
     expect(look.salary("nope")).toBeUndefined();
     expect([look.known, look.of]).toEqual([3, 5]);
+    // Each deal's last salaried season (build C, Dec 3 2026): Peterson's options count, Kuzma's cap hold does not.
+    expect(["pet", "kuz", "cam", "ghost"].map((id) => look.through(id))).toEqual(["2029-30", "2026-27", "2028-29", undefined]);
   });
 
   it("takes the real card's total as payroll and Fantrax's minors as the G-League unit FODS's cards leave out", () => {
@@ -185,5 +190,39 @@ describe("a trade partner's salary book", () => {
     expect(book.contracts.filter((c) => c.unit === "g-league").map((c) => c.name).sort()).toEqual([...gl].sort());
     // What FODS leaves out of its total is exactly the G-League unit's salaries.
     expect(book.contracts.filter((c) => c.unit === "active").reduce((s, c) => s + (c.salary ?? 0), 0)).toBe(book.payroll);
+  });
+});
+
+describe("re-sign or walk in the nightly ideas (Kyle's build C, Dec 3 2026)", () => {
+  const rate = { season: "2026-27", n: 120, intercept: 1_000_000, perPoint: 10_000, r2: 0.6, min: 1_200_000, max: 60_000_000 };
+  const team = (teamId: string, ids: string[]) => ({
+    teamId,
+    players: ids.map((id) => ({ id, name: id, positions: [], status: "active" as const })),
+    ros: ids.map((id) => ({ id, ros: 900 })),
+    dynasty: { values: ids.map((id) => ({ id, later: [800, 700, 600, 500], note: "", flags: [] })) },
+  });
+  const values = [team(MINE, ["kuz", "pet", "two", "poole"]), team(LIAR, ["ayton", "young"])] as unknown as Parameters<typeof resignPlanFor>[0]["values"];
+  const cards = [
+    { fantraxId: "kuz", kind: "standard" as const, through: "2026-27", call: "sell-by-deadline" as const },
+    { fantraxId: "pet", kind: "rookie-scale" as const, through: "2029-30", call: "keeper" as const },
+    { fantraxId: "two", kind: "two-way" as const, through: "2026-27", call: "two-way" as const },
+    { fantraxId: "poole", kind: "standard" as const, through: "2026-27", call: "extend" as const, quote: { name: "poole", kind: "extension" as const, years: [{ season: "2027-28", salary: 20_000_000 }], date: "2026-12-04", from: "Agent" } },
+  ];
+  const ends: Record<string, string> = { ayton: "2026-27", young: "2030-31", kuz: "2099-00" };
+  const plan = resignPlanFor({ values, myTeamId: MINE, seasons: 5, currentSeason: 2027, cards: cards as never, rate, through: (id) => ends[id] });
+
+  it("mine by the board's card (a two-way left out), theirs walk; the cards' deals win over the lookup's", () => {
+    expect(plan.entries.map((e) => [e.id, e.choice, e.source])).toEqual([["kuz", "walk", "board"], ["pet", "re-sign", "board"], ["poole", "re-sign", "board"]]);
+    expect(plan.mine).toEqual({ kuz: [900, 0, 0, 0, 0], pet: [900, 800, 700, 600, 500], poole: [900, 800, 700, 600, 500], ayton: [900, 0, 0, 0, 0] });
+    expect(plan.through).toEqual({ kuz: "2026-27", pet: "2029-30", poole: "2026-27", ayton: "2026-27", young: "2030-31" });
+  });
+  it("a re-sign's salary: the agent's quote for its season, the league rate after it", () => {
+    expect(plan.salary).toEqual({ pet: [0, 0, 0, 0, 6_000_000], poole: [0, 20_000_000, 8_000_000, 7_000_000, 6_000_000] });
+    expect(plan.note).toBe("re-sign or walk: 3 of mine end inside the window (2 re-sign, 1 walk, 1 on an agent's quote); 1 of other teams' players walk past their deals on my side");
+  });
+  it("the assets carry my side's values; without a plan they are as they were", () => {
+    const assets: Parameters<typeof withResign>[0] = [{ id: "kuz", name: "kuz", kind: "player" as const, values: [900, 800, 700, 600, 500] }, { id: "young", name: "young", kind: "player" as const, values: [1, 1, 1, 1, 1] }];
+    expect(withResign(assets, plan).map((a) => a.mine)).toEqual([[900, 0, 0, 0, 0], undefined]);
+    expect(withResign(assets, undefined)).toEqual(assets);
   });
 });

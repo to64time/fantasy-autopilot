@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5c — Thu Dec 3, 2026, about 2:19-2:40 PM PST (cloud chat started from Kyle's pasted summary): build A, withheld salary in the trade checker (branch `claude/vigilant-pasteur-x0e4s9`)
+## Session 5c — Thu Dec 3, 2026, about 2:19-4:00 PM PST (cloud chat started from Kyle's pasted summary): build A, withheld salary in the trade checker; ESPN's injury read; build C, re-sign or walk (branch `claude/vigilant-pasteur-x0e4s9`)
 - Kyle pasted 5b's last reply (the Billy draft and the six builds). The Billy DM had already been posted by 5b at 2:18
   PM PST (read back from the DM, no reply yet), so nothing was sent again. The deadline check showed nothing within 14
   days (Jan 1 extensions and two-ways, Jan 15 trades). This branch started from `claude/sweet-einstein-cikv5m` (5b's
@@ -40,6 +40,20 @@ entries as they were written.
   by header, id from the player link, no update time, a comment's day looking back and a return date ahead); routes
   stop at a 40 s budget. The record names the route (`route`, `how`) and every earlier refusal (`refused`); a page
   with nothing readable keeps its address, title and first text. `pnpm check` green (1,947 tests).
+  PR #178 merged 3:21 PM PST (`e547c4d`); Deploy jobs → worker `20261203.2` (3:23 PM). The 3:00 PM run (the old
+  worker) was refused as before; the first run on the fix is the 4:00 PM pre-tip run.
+- Build C, re-sign or walk. Kyle's four answers (multiple choice, all recommended): **"League rate"**, **"Walk"**,
+  **"Tell a chat"**, **"Trades page + ideas"**. `@fa/planner` `nba/resign.ts`: `DynastyAsset.mine` holds my side's
+  values; past his deal (`dealThrough`) a player counts for me only if he re-signs. Mine follow the board's call,
+  a player I'd get walks, Kyle's switch beats both. A re-sign costs an agent's quote (`front-office.json` `quotes`,
+  none yet) else the board's going rate on that season's value. `gradeNbaDynastyTrade`, `leagueIdeas` and
+  `brainstormTrades` read `mine` on my side only. The nightly sweep plans every team once (`resignPlanFor`, saved as
+  `hawks-league` `resign`) and adds a re-sign's salary to "after salary". The Trades page gets one line per traded
+  player (how he counts, why, the other number, the re-sign's cost, a switch link `?rs=`), and a * marks a season
+  counted differently. Tests: planner (`nba-resign.test.ts`), worker (`hawks-league`, `hawks-contracts`), site (`hawks-trade`:
+  Poole walking on a sell-by-deadline card and Kuzma walking as incoming equal the planner's grade with `mine` set by
+  hand; the switch's grade equals the line's other number). `pnpm check` green (1,963 tests). Left out: a buyout quote
+  (extension numbers only).
 
 ## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
 - Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate

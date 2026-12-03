@@ -19,6 +19,7 @@ import type { HawksCalendar } from "./calendar";
 import type { NbaContractNote } from "./contract-news";
 import { daysUntil } from "./calendar";
 import { nbaNameKey } from "./league";
+import type { ResignQuote } from "./resign";
 
 export type ContractKind = "standard" | "rookie-scale" | "second-round" | "two-way";
 export type BoardCall = "keeper" | "extend" | "sell-by-deadline" | "let-expire" | "sell-high" | "develop" | "two-way" | "unknown";
@@ -139,6 +140,8 @@ export interface ContractCard {
   flags: string[];
   /** His real-NBA contract news as Fantrax showed it (`contractNewsFromReads`), newest first, at most three. */
   nbaNews?: NbaContractNote[];
+  /** An agent's quote on record for him (front-office.json `quotes`; build C, Dec 3 2026): a re-sign is priced on it. */
+  quote?: ResignQuote;
 }
 
 export interface BoardDeadline {
@@ -240,6 +243,14 @@ export function contractKind(c: Pick<BoardContractInput, "unit" | "years">): { k
 
 /** The deal's own seasons (options included; holds and QO years are not the deal). */
 const dealYears = (years: readonly BoardYear[]) => years.filter((y) => y.salary !== null && !isHold(y.kind) && !isQo(y.kind));
+/** The newest agent's quote on record for a player, by name (a later quote replaces an earlier one). */
+export function quoteFor(quotes: readonly ResignQuote[] | undefined, name: string): ResignQuote | undefined {
+  const k = nbaNameKey(name);
+  return [...(quotes ?? [])].filter((q) => nbaNameKey(q.name) === k).sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+/** The deal's last season ("2026-27"), options included; undefined when no season of it has a salary. */
+export const dealThrough = (years: readonly BoardYear[]): string | undefined => dealYears(years).at(-1)?.season;
 
 function decisionsFor(c: BoardContractInput, kind: ContractKind, currentSeason: number, calendar: HawksCalendar | undefined, cap?: Cap, today?: string): ContractDecision[] {
   const out: ContractDecision[] = [];
@@ -389,6 +400,8 @@ export interface BoardInput {
   fodsTotals?: readonly number[];
   /** Real-NBA contract news by Fantrax player id (`contractNewsFromReads` over the archived roster reads). */
   nbaNews?: Readonly<Record<string, readonly NbaContractNote[]>>;
+  /** Agents' quotes on record (front-office.json `quotes`), matched to a card by name. */
+  quotes?: readonly ResignQuote[];
 }
 
 function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): { call: BoardCall; why: string } {
@@ -565,6 +578,7 @@ export function contractBoard(input: BoardInput): ContractBoard {
       decisions: decisionsFor(c, kind, input.currentSeason, input.calendar, input.cap, input.date),
       flags,
       ...(v?.id && input.nbaNews?.[v.id]?.length ? { nbaNews: input.nbaNews[v.id]!.slice(0, 3) } : {}),
+      ...((q) => (q ? { quote: q } : {}))(quoteFor(input.quotes, c.name)),
     };
     const line = input.starterLine;
     const brief = values && line && competeValue !== undefined ? `${pts(values[0] ?? 0)} now → ${pts(competeValue)} in ${line.season} (line ${pts(line.value)})` : undefined;
