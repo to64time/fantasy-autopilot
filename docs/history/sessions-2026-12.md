@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## Session 5c — Thu Dec 3, 2026, about 2:19-2:40 PM PST (cloud chat started from Kyle's pasted summary): build A, withheld salary in the trade checker (branch `claude/vigilant-pasteur-x0e4s9`)
+- Kyle pasted 5b's last reply (the Billy draft and the six builds). The Billy DM had already been posted by 5b at 2:18
+  PM PST (read back from the DM, no reply yet), so nothing was sent again. The deadline check showed nothing within 14
+  days (Jan 1 extensions and two-ways, Jan 15 trades). This branch started from `claude/sweet-einstein-cikv5m` (5b's
+  docs, never merged), pushed.
+- "lets start with a": withheld salary in the trade checker. `@fa/rules` `cap.ts`: `CapContract.withheld` (more than
+  half illegal; on a two-way or G-League contract it changes nothing); payrolls after as the league's books count a
+  kept share; the matching on both readings of `withheld-salary` (`full` / `reduced`), unclear when they differ; for a
+  side failing with nothing kept, `TradeCheck.withholding`: the least to keep under each reading (single player first,
+  else the largest salaries first; halving; rounded up to $1,000), with both payrolls, bands and fees after, replacing
+  the old excess hint. The Trades page: "I keep" / "They keep", each reading on its own line, the Hawks' fee, "Least
+  salary to keep" with a link that grades it kept; this season's fee row and books count the kept share. The
+  brainstorm passes its kept amount through `withheld` and tries the check's least first.
+- Checked against 5b's hand work (tests in `packages/rules/test/cap.test.ts`): Sam's counter needs $12.15M of Kuzma on
+  the salaries that move (by hand about $12.2M), nothing on the full salaries; the Lakers' Achiuwa offer $3.42M (by hand
+  $3.423M; the old hint $4.902M); Jackson for Simmons $4.055M on both readings. A property test: the least fits and
+  $1,000 less does not. `pnpm check` green (1,938 tests).
+
 ## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
 - Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
   this trade". The hourly Slack read had already stored it as an offer (`hawks-league-talk` `offers`, versions and

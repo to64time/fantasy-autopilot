@@ -13,7 +13,7 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { capFacts, capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey, pickOwnerRanks } from "../lib/hawks-trade";
+import { booksBySeason, capFacts, capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey, pickOwnerRanks } from "../lib/hawks-trade";
 import { askRead } from "../lib/reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -86,6 +86,37 @@ describe("the Hawks' trade grade on the site", () => {
     // the 2030 1st can go (2029 and 2031 still hold 1sts); before Dec 1 (the commissioner's 12/1) the offseason-signing reminder shows
     expect(r.check!.verdict).toBe("legal");
     expect(r.check!.findings.some((f) => f.text.includes("2026-12-01"))).toBe(true);
+  });
+
+  it("salary kept on either side (build A, Dec 3 2026): the check, this season's fee row and the books count it", async () => {
+    const ros = await cliRos(mine);
+    const poole = idOf("Jordan Poole");
+    const kuzma = idOf("Kyle Kuzma");
+    const grade = (extra: Partial<Parameters<typeof gradeHawksTrade>[0]>) =>
+      gradeHawksTrade({ date: "2026-12-03", me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam }, them: { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters }, give: [poole], get: [kuzma], givePicks: [], ruleset, ...extra });
+    const before = 199_446_757;
+    // I keep $5M of Poole: it stays on my payroll this season, so $25.236M leaves my books.
+    const r = grade({ keep: { id: poole, amount: 5_000_000 } });
+    const after = before - 30_235_957 + 5_000_000 + 35_000_000;
+    expect(r.check!.sides[0]).toMatchObject({ keeps: 5_000_000, payrollAfter: after });
+    expect(r.check!.sides[1]).toMatchObject({ keptByOther: 5_000_000 });
+    expect(r.check!.sides[0].readings).toBeDefined();
+    expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollAfter: after });
+    expect(r.contracts.find((c) => c.id === poole)!.kept).toEqual({ season: "2026-27", amount: 5_000_000 });
+    expect(booksBySeason(r.contracts).find((b) => b.season === "2026-27")).toMatchObject({ out: 30_235_957 - 5_000_000, in: 35_000_000 });
+    // They keep $2M of Kuzma: $33M reaches my books this season.
+    const t = grade({ theyKeep: { id: kuzma, amount: 2_000_000 } });
+    expect(t.check!.sides[0]).toMatchObject({ keptByOther: 2_000_000, payrollAfter: before - 30_235_957 + 33_000_000 });
+    expect(t.fees[0]!.payrollAfter).toBe(before - 30_235_957 + 33_000_000);
+    expect(booksBySeason(t.contracts).find((b) => b.season === "2026-27")!.in).toBe(33_000_000);
+    // A player not in the trade: said, and left out.
+    const off = grade({ keep: { id: kuzma, amount: 5_000_000 } });
+    expect(off.check!.sides[0].keeps).toBeUndefined();
+    expect(off.salaryNotes.some((n) => n.includes("not in the trade"))).toBe(true);
+    // More than half: illegal, and the books and the fee do not count it.
+    const over = grade({ keep: { id: poole, amount: 16_000_000 } });
+    expect(over.check!.verdict).toBe("illegal");
+    expect(over.fees[0]!.payrollAfter).toBe(before - 30_235_957 + 35_000_000);
   });
 
   it("the verdict is the five-season grade when both sides carry dynasty values; contracts and the fee are facts beside it", async () => {

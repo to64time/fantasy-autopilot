@@ -238,7 +238,9 @@ Store; a native or Capacitor app would need Apple's $99/year Developer Program, 
 (e.g. a golf league)**: the registry and per-league pages already exist; a new league is a connector + ruleset + a
 scoring model for its platform and format (ask which platform and format first).
 
-**Proposed Dec 3 2026 (Session 5b, from a day of Hawks trades graded by hand; not picked yet, Kyle chooses the order):**
+**Proposed Dec 3 2026 (Session 5b, from a day of Hawks trades graded by hand; Kyle chooses the order):** item 1 picked
+first ("lets start with a", Dec 3) and **built** (Session 5c): both readings, the least to keep under each, the payrolls
+and the Hawks' fee after, on the Trades page and in the brainstorm (`docs/ARCHITECTURE.md` → `packages/rules`).
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

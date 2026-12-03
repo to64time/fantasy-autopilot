@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 2:20 PM PST (Session 5b: Poole and Jackson traded; Thybulle and Kuzma on offer)
+# Handoff — Thu Dec 3, 2026, about 2:40 PM PST (Session 5c: build A, withheld salary in the trade checker)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5b; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,13 +11,18 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Two trades made by Kyle (Wed Dec 2):** Poole to Indiana for Ayton ($30.0M, expiring) + IND 2031 and 2032 2nds;
   Isaiah Jackson to New Orleans for Simmons ($5.39M) + Keon Johnson ($12.0M), both expiring, + NO 2031 and 2033 2nds
   (Jackson's $50.3M after this season gone). Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
-- Branch `claude/sweet-einstein-cikv5m` holds this session's docs only (no code changed; grades ran in scratch scripts
-  on `gradeHawksTrade`). Contract review page: https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk.
+- **Build A, withheld salary in the trade checker (Kyle: "lets start with a"), built on `claude/vigilant-pasteur-x0e4s9`
+  (Session 5b's docs included), `pnpm check` green, not merged yet:** a kept amount is judged on both readings of
+  `withheld-salary` (full salaries / the salaries that move; unclear when they differ), the payrolls as the league's
+  books count them, the least to keep under each reading with both payrolls and the Hawks' fee after; the Trades
+  page's "I keep" / "They keep" fields and "Grade with it kept" link; the brainstorm tries the least first. Checked on
+  Session 5b's hand work: Sam's counter $12.15M of Kuzma (by hand about $12.2M; on the full salaries nothing fits), the
+  Lakers' Achiuwa $3.42M (the old hint $4.902M), Jackson-NOP $4.055M. Contract review page:
+  https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk.
 
 ## Broken or waiting
 - **ESPN's live injury read fails every run since Wed 3 PM** (ESPN API 403, then the page fallback's "Execution context
   was destroyed"); lineups still save on the other injury read (`nba-injuries`). Fix in the worker (`nba-injuries-live`).
-- The trade checker never assumes withheld salary, so every kept-salary version reads "illegal" and was checked by hand.
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
   **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
 - Open on purpose from the Dec 1 audit: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages,
@@ -49,9 +54,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the 15, which salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); once Billy quotes Kuzma's extension, grade Sam's bigger deal
-   on it.
-2. Fix ESPN's live injury read in the worker (the API's 403 and the page fallback's navigation).
-3. Build from `docs/BUILD-QUEUE.md` → "Proposed Dec 3" (Kyle picks; withheld salary in the checker suggested first).
-   FO-1c after Dec 15 (pre-registered; `docs/NBA-FINISH-ODDS.md`).
+1. Merge build A (draft PR → ready → CI → merge; the site rebuilds itself, the worker needs Deploy for the brainstorm
+   part), then check Sam's counter on the live Trades page.
+2. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); once Billy quotes Kuzma's extension, grade Sam's bigger deal
+   on it (the page now takes "I keep").
+3. Fix ESPN's live injury read in the worker; the next of "Proposed Dec 3" (B-F) when Kyle picks. FO-1c after Dec 15
+   (pre-registered; `docs/NBA-FINISH-ODDS.md`).
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

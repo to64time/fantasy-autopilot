@@ -237,6 +237,12 @@ session log (`docs/history/`) has the conversations.
   Replaces the "Draft in Slack" line above. Lives in
   CLAUDE.md → Teams in scope → Hawks → Slack posts.
 
+**Dec 3** (Thu; a new cloud chat started from his pasted summary, Session 5c)
+- The next build, from the six proposed that day (A-F; `docs/BUILD-QUEUE.md` → "Proposed Dec 3"): **"lets start with
+  a"**: withheld salary in the trade checker. Built on the CBA's text and the league's books, the open point not
+  guessed: a kept amount is judged on both readings of provision `withheld-salary` (still ask-commissioner), and the
+  least to keep is shown under each (`@fa/rules` `checkTradeSalary`, the Hawks Trades page, the brainstorm).
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

@@ -110,7 +110,7 @@ export interface BrainstormInput {
   cap?: Cap;
   lineup?: NbaTradeWeights;
   /** The CBA's check for a version; `excess` is the incoming salary over the allowance when it fails on matching. */
-  salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number };
+  salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number; keep?: { id: string; amount: number } };
   reactions?: readonly TradeReaction[];
   /**
    * YYYY-MM-DD, the Pacific day of the run: a "not now" reaction hides its idea while `reaction.date + SNOOZE_DAYS` is
@@ -339,14 +339,18 @@ function countFirsts(picks: readonly BrainstormAsset[]): { firsts: number; rebui
 }
 
 function version<L extends CounterVersion["label"]>(input: BrainstormInput, team: BrainstormTeam, label: L, c: Candidate, keepIllegal = false): (Omit<BrainstormVersion, "label"> & { label: L }) | undefined {
-  let salary: SalaryVerdict & { excess?: number } = input.salary ? input.salary(team.teamId, c.give, c.get) : { verdict: "unchecked" };
+  let salary: SalaryVerdict & { excess?: number; keep?: { id: string; amount: number } } = input.salary ? input.salary(team.teamId, c.give, c.get) : { verdict: "unchecked" };
   let withheld: BrainstormVersion["withheld"];
   // Withholding (Kyle: "i dont mind keeping half the players salary"): only when the version fails on salary, on a
-  // player we send, at most the CBA's share of his year-1 salary; always flagged.
-  if (salary.verdict === "illegal" && input.salary && salary.excess !== undefined) {
+  // player we send, at most the CBA's share of his year-1 salary; always flagged. The check's least to keep first (it
+  // knows a band change can need far less than the excess: build A, Dec 3 2026), then the excess on each player.
+  if (salary.verdict === "illegal" && input.salary && (salary.excess !== undefined || salary.keep)) {
     const sent = c.give.filter((a) => a.kind === "player" && (a.salary ?? 0) > 0);
-    for (const p of sent) {
-      const amount = Math.ceil(salary.excess / 1000) * 1000;
+    const tries = [
+      ...(salary.keep ? sent.filter((p) => p.id === salary.keep!.id).map((p) => ({ p, amount: salary.keep!.amount })) : []),
+      ...(salary.excess !== undefined ? sent.map((p) => ({ p, amount: Math.ceil(salary.excess! / 1000) * 1000 })) : []),
+    ];
+    for (const { p, amount } of tries) {
       if (amount > input.rules.withhold.maxShare * p.salary!) continue;
       const again = input.salary(team.teamId, c.give, c.get, { id: p.id, amount });
       if (again.verdict !== "illegal") {
@@ -357,7 +361,7 @@ function version<L extends CounterVersion["label"]>(input: BrainstormInput, team
     }
   }
   if (salary.verdict === "illegal" && !keepIllegal) return undefined;
-  const { excess: _excess, ...verdict } = salary;
+  const { excess: _excess, keep: _keep, ...verdict } = salary;
   // Salary weighed: a withheld share stays on my books this season, so it is counted again with it.
   const sal = withheld && c.v.cost !== undefined ? salaryCostOf(input, c.give, c.get, withheld.amount) : c.v;
   return {

@@ -93,7 +93,23 @@ export interface CapContract {
   gLeague?: boolean;
   /** On injured reserve (outside the 15). */
   ir?: boolean;
+  /**
+   * Year-1 salary the sending team keeps when it trades him (CBA Pg. 5: up to 50%). On the league's books it stays on the
+   * sender's payroll as this season's dead money, the receiver carries the rest of this season and later seasons go whole
+   * (FODS's cap tables, Nov 21 2026). Which figure the salary matching uses is not written (provision withheld-salary), so
+   * the check judges both readings (`WithholdReading`).
+   */
+  withheld?: number;
 }
+
+/**
+ * The two readings of provision withheld-salary for the matching: `full`, each contract's whole year-1 salary counts on
+ * both sides (the kept salary moves only the payrolls, and so the band each team is judged in); `reduced`, the kept part
+ * counts for neither side (the sender matches on what leaves its books, the receiver on what it takes on).
+ */
+export type WithholdReading = "full" | "reduced";
+export const WITHHOLD_READINGS: readonly WithholdReading[] = ["full", "reduced"];
+export const WITHHOLD_READING_LABEL: Record<WithholdReading, string> = { full: "on the full salaries", reduced: "on the salaries that move" };
 
 export interface DraftPick {
   year: number;
@@ -121,6 +137,8 @@ export interface CapFinding {
   team?: string;
   text: string;
   cite?: string;
+  /** "withholding": the least-to-keep summary, which `TradeCheck.withholding` carries in full (a page shows one of them). */
+  about?: "withholding";
 }
 
 export interface SideCheck {
@@ -138,12 +156,49 @@ export interface SideCheck {
   /** The rule applied, in plain words. */
   rule: string;
   cite?: string;
+  /** The league fee on the payroll before and after the trade, at this season's tiers. */
+  feeBefore?: number;
+  feeAfter?: number;
+  /** Year-1 salary this team keeps on what it sends, and the other team keeps on what this team gets. */
+  keeps?: number;
+  keptByOther?: number;
+  /** Both readings of provision withheld-salary, when the trade withholds salary on either side. */
+  readings?: Record<WithholdReading, ReadingCheck>;
+}
+
+/** One side's salary matching under one reading of provision withheld-salary. */
+export interface ReadingCheck {
+  verdict: "legal" | "illegal" | "unclear";
+  rule: string;
+  matchOut: number;
+  matchIn: number;
+  allowedIn?: number;
+}
+
+/**
+ * The least year-1 salary `keeper` would have to keep on what it sends for `fits`'s matching to pass, under one reading
+ * of provision withheld-salary (CBA Pg. 5: up to 50% of a player's), with both teams' payroll, band and league fee after.
+ * `amount` 0: that reading fits with nothing kept. No `amount`: nothing up to the CBA's share fits (`why`).
+ */
+export interface WithholdFit {
+  keeper: string;
+  fits: string;
+  reading: WithholdReading;
+  amount?: number;
+  /** Who the amount is kept on (one player when one is enough, else the largest salaries first). */
+  on?: Array<{ id: string; name: string; amount: number }>;
+  after?: Array<{ team: string; payroll: number; band: CapBand; fee: number }>;
+  /** The trade's matching at that amount: legal, or unclear on another open point. */
+  verdict?: "legal" | "unclear";
+  why?: string;
 }
 
 export interface TradeCheck {
   verdict: CapVerdict;
   sides: [SideCheck, SideCheck];
   findings: CapFinding[];
+  /** For a team whose matching fails with nothing kept: the least the other team would have to keep, each reading. */
+  withholding?: WithholdFit[];
 }
 
 const SEVERITY: Record<CapVerdict, number> = { legal: 0, unknown: 1, unclear: 2, illegal: 3 };
@@ -212,7 +267,52 @@ function bandRule(cap: Cap, band: CapBand, out: readonly CapContract[], inc: rea
   return { verdict: matchIn <= allowed ? "legal" : "illegal", rule: `${Math.round(share * 100)}% + ${money(plus)} of outgoing: up to ${money(allowed)} for ${money(matchOut)} out; takes ${money(matchIn)}`, cite: cite(cap.match), allowedIn: allowed, excess: Math.max(0, matchIn - allowed) };
 }
 
-function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly CapContract[], from: string, findings: CapFinding[]): SideCheck {
+/** On FODS's payroll: two-way and G-League contracts are not (provision g-league-salaries). */
+const onPayroll = (c: CapContract) => !c.twoWay && !c.gLeague;
+/** What the sender keeps of a contract: only a payroll contract's withholding moves a payroll. */
+const keptOf = (c: CapContract) => (onPayroll(c) && c.withheld !== undefined && c.withheld > 0 ? c.withheld : 0);
+const sumKept = (cs: readonly CapContract[]) => cs.reduce((s, c) => s + keptOf(c), 0);
+
+/** A side's matching under one reading, its payroll after (the league's books) and the band it is judged in. */
+interface Judged {
+  r: RuleResult;
+  payrollAfter: number;
+  bandBefore: CapBand;
+  band: CapBand;
+  matchOut: number;
+  matchIn: number;
+  /** The verdict on the other band basis, when that band differs (provision trade-band-basis). */
+  alt?: { band: CapBand; r: RuleResult };
+}
+
+/** `side.payroll` and every salary must be known. */
+function judge(cap: Cap, side: CapTradeSide, incoming: readonly CapContract[], reading: WithholdReading): Judged {
+  const inMatching = (c: CapContract) => cap.twoWaysInMatching.value || !c.twoWay;
+  const fig = (c: CapContract): CapContract => ({ ...c, salary: (c.salary ?? 0) - (reading === "reduced" ? keptOf(c) : 0) });
+  const out = side.gives.filter(inMatching).map(fig);
+  const inc = incoming.filter(inMatching).map(fig);
+  // The league's books (provision withheld-salary): what the sender keeps stays on its payroll this season.
+  const payrollAfter = side.payroll! - sum(side.gives.filter(onPayroll)) + sumKept(side.gives) + sum(incoming.filter(onPayroll)) - sumKept(incoming);
+  const bandBefore = capBand(cap, side.payroll!);
+  const band = capBand(cap, cap.bandAfterTrade.value ? payrollAfter : side.payroll!);
+  let r = bandRule(cap, band, out, inc);
+  // The open provision must not decide a verdict (audit BUG-095): G-League salaries are left out of the payroll (FODS's
+  // reading) yet counted for matching here. When the matching verdict would differ with them left out too, the answer
+  // is the commissioner's, as for apron2-one-for-many.
+  const gLeagueMatched = [...out, ...inc].filter((c) => c.gLeague && !c.twoWay);
+  if (gLeagueMatched.length) {
+    const without = bandRule(cap, band, out.filter((c) => !c.gLeague), inc.filter((c) => !c.gLeague));
+    if (without.verdict !== r.verdict) {
+      r = { ...r, verdict: "unclear", rule: `${names(gLeagueMatched)} ${gLeagueMatched.length > 1 ? "are" : "is"} in a G-League unit: counting ${gLeagueMatched.length > 1 ? "those salaries" : "that salary"} for matching the trade is ${r.verdict} (${r.rule}); left out, as FODS leaves ${gLeagueMatched.length > 1 ? "them" : "it"} out of payroll, it is ${without.verdict} (${without.rule}). Whether G-League salaries count is not written (ask the commissioner: provision g-league-salaries)` };
+    }
+  }
+  const other = cap.bandAfterTrade.value ? bandBefore : capBand(cap, payrollAfter);
+  return { r, payrollAfter, bandBefore, band, matchOut: sum(out), matchIn: sum(inc), ...(other !== band ? { alt: { band: other, r: bandRule(cap, other, out, inc) } } : {}) };
+}
+
+const readingOf = (j: Judged): ReadingCheck => ({ verdict: j.r.verdict, rule: j.r.rule, matchOut: j.matchOut, matchIn: j.matchIn, ...(j.r.allowedIn !== undefined ? { allowedIn: j.r.allowedIn } : {}) });
+
+function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly CapContract[], withholds: boolean, findings: CapFinding[]): SideCheck {
   const inMatching = (c: CapContract) => cap.twoWaysInMatching.value || !c.twoWay;
   const out = side.gives.filter(inMatching);
   const inc = incoming.filter(inMatching);
@@ -237,30 +337,20 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
     findings.push({ level: "unknown", team: side.team, text });
     return { ...base, verdict: "unknown", rule: text };
   }
-  const onPayroll = (c: CapContract) => !c.twoWay && !c.gLeague;
-  const payrollAfter = side.payroll - sum(side.gives.filter(onPayroll)) + sum(incoming.filter(onPayroll));
-  const bandBefore = capBand(cap, side.payroll);
-  const band = capBand(cap, cap.bandAfterTrade.value ? payrollAfter : side.payroll);
-  let r = bandRule(cap, band, out, inc);
-  // The open provision must not decide a verdict (audit BUG-095): G-League salaries are left out of the payroll (FODS's
-  // reading) yet counted for matching here. When the matching verdict would differ with them left out too, the answer
-  // is the commissioner's, as for apron2-one-for-many.
-  const gLeagueMatched = [...out, ...inc].filter((c) => c.gLeague && !c.twoWay);
-  if (gLeagueMatched.length) {
-    const without = bandRule(cap, band, out.filter((c) => !c.gLeague), inc.filter((c) => !c.gLeague));
-    if (without.verdict !== r.verdict) {
-      r = { ...r, verdict: "unclear", rule: `${names(gLeagueMatched)} ${gLeagueMatched.length > 1 ? "are" : "is"} in a G-League unit: counting ${gLeagueMatched.length > 1 ? "those salaries" : "that salary"} for matching the trade is ${r.verdict} (${r.rule}); left out, as FODS leaves ${gLeagueMatched.length > 1 ? "them" : "it"} out of payroll, it is ${without.verdict} (${without.rule}). Whether G-League salaries count is not written (ask the commissioner: provision g-league-salaries)` };
-    }
+  const full = judge(cap, side, incoming, "full");
+  // With salary withheld on either side, both readings (provision withheld-salary): the same verdict stands; two
+  // different ones are the commissioner's to settle, never a guess.
+  const reduced = withholds ? judge(cap, side, incoming, "reduced") : undefined;
+  let verdict: SideCheck["verdict"] = full.r.verdict;
+  let rule = full.r.rule;
+  if (reduced) {
+    if (reduced.r.verdict !== full.r.verdict) verdict = "unclear";
+    if (reduced.r.rule !== full.r.rule) rule = `matching ${WITHHOLD_READING_LABEL.full}, ${full.r.verdict}: ${full.r.rule}; ${WITHHOLD_READING_LABEL.reduced}, ${reduced.r.verdict}: ${reduced.r.rule}${verdict === "unclear" && full.r.verdict !== "unclear" && reduced.r.verdict !== "unclear" ? ". Which figure the matching uses when salary is withheld is not written (ask the commissioner: provision withheld-salary)" : ""}`;
   }
-  if (r.verdict !== "legal") findings.push({ level: r.verdict, team: side.team, text: `${side.team}: ${r.rule}`, cite: r.cite });
-  const other = cap.bandAfterTrade.value ? bandBefore : capBand(cap, payrollAfter);
-  if (other !== band) {
-    const alt = bandRule(cap, other, out, inc);
-    if (alt.verdict !== r.verdict) findings.push({ level: "note", team: side.team, text: `${side.team}: judged on the payroll ${cap.bandAfterTrade.value ? "before" : "after"} the trade (${CAP_BAND_LABEL[other]}) it would be ${alt.verdict}: ${alt.rule} (provision trade-band-basis)`, cite: cite(cap.bandAfterTrade) });
-  }
-  if (r.verdict === "illegal" && r.excess && r.excess > 0) {
-    const most = cap.withholdMaxShare.value * sum(inc);
-    if (r.excess <= most) findings.push({ level: "note", team: side.team, text: `${side.team} would fit if ${from} withheld at least ${money(r.excess)} of the incoming year-1 salary (up to ${Math.round(cap.withholdMaxShare.value * 100)}% of a player's); how withheld salary counts on each side is not written (provision withheld-salary)`, cite: cite(cap.withholdMaxShare) });
+  const cited = full.r.cite;
+  if (verdict !== "legal") findings.push({ level: verdict, team: side.team, text: `${side.team}: ${rule}`, cite: cited });
+  for (const [label, j] of [["", full], ...(reduced ? [[`, matching ${WITHHOLD_READING_LABEL.reduced}`, reduced] as const] : [])] as const) {
+    if (j.alt && j.alt.r.verdict !== j.r.verdict) findings.push({ level: "note", team: side.team, text: `${side.team}: judged on the payroll ${cap.bandAfterTrade.value ? "before" : "after"} the trade (${CAP_BAND_LABEL[j.alt.band]})${label} it would be ${j.alt.r.verdict}: ${j.alt.r.rule} (provision trade-band-basis)`, cite: cite(cap.bandAfterTrade) });
   }
   if (side.mainRoster !== undefined) {
     const max = rs.roster.starters.reduce((s, x) => s + x.count, 0) + rs.roster.bench;
@@ -275,7 +365,111 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
       }
     }
   }
-  return { ...base, verdict: r.verdict, payrollBefore: side.payroll, payrollAfter, bandBefore, band, allowedIn: r.allowedIn, rule: r.rule, cite: r.cite };
+  const keeps = sumKept(side.gives);
+  const keptByOther = sumKept(incoming);
+  return {
+    ...base,
+    verdict,
+    payrollBefore: side.payroll,
+    payrollAfter: full.payrollAfter,
+    bandBefore: full.bandBefore,
+    band: full.band,
+    ...(full.r.allowedIn !== undefined ? { allowedIn: full.r.allowedIn } : {}),
+    rule,
+    cite: cited,
+    feeBefore: taxBill(cap, side.payroll).fee,
+    feeAfter: taxBill(cap, full.payrollAfter).fee,
+    ...(keeps ? { keeps } : {}),
+    ...(keptByOther ? { keptByOther } : {}),
+    ...(reduced ? { readings: { full: readingOf(full), reduced: readingOf(reduced) } } : {}),
+  };
+}
+
+/**
+ * The least `keeper` would have to keep on what it sends for `receiver`'s matching to stop failing, under one reading:
+ * each payroll player it sends alone (up to the CBA's share of his year-1 salary), the least of those; when none is
+ * enough alone, the largest salaries first. Whatever `keeper` already keeps is set aside: this is the least from nothing.
+ * More kept only lowers what `receiver` takes on and its payroll (a band no stricter), and only raises `keeper`'s payroll
+ * and, on the reduced figures, lowers what it sends: so the least that fits `receiver` is found by halving, and if
+ * `keeper` fails there it fails at any more.
+ */
+function leastToKeep(cap: Cap, keeper: CapTradeSide, receiver: CapTradeSide, reading: WithholdReading): WithholdFit {
+  const share = cap.withholdMaxShare.value;
+  const head = { keeper: keeper.team, fits: receiver.team, reading };
+  const bare = keeper.gives.map(({ withheld: _w, ...c }) => c as CapContract);
+  const players = bare.filter((c) => onPayroll(c) && (c.salary ?? 0) > 0).sort((x, y) => y.salary! - x.salary!);
+  const withKept = (amounts: ReadonlyMap<string, number>): CapTradeSide => ({ ...keeper, gives: bare.map((c) => (amounts.get(c.id) ? { ...c, withheld: amounts.get(c.id)! } : c)) });
+  const receiverAt = (k: CapTradeSide) => judge(cap, receiver, k.gives, reading);
+  const fitsAt = (k: CapTradeSide) => receiverAt(k).r.verdict !== "illegal";
+  const capOf = (c: CapContract) => Math.floor(share * c.salary!);
+  // A plan spreads a total over its players, each up to its cap, in order.
+  const spread = (plan: readonly CapContract[], total: number) => {
+    const m = new Map<string, number>();
+    let left = total;
+    for (const c of plan) {
+      const x = Math.min(left, capOf(c));
+      if (x > 0) m.set(c.id, x);
+      left -= x;
+    }
+    return m;
+  };
+  if (fitsAt(withKept(new Map()))) return { ...head, amount: 0, on: [], ...afterAt(cap, withKept(new Map()), receiver, reading) };
+  const least = (plan: readonly CapContract[]): number | undefined => {
+    const most = plan.reduce((t, c) => t + capOf(c), 0);
+    if (most <= 0 || !fitsAt(withKept(spread(plan, most)))) return undefined;
+    let lo = 0;
+    let hi = most;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fitsAt(withKept(spread(plan, mid)))) hi = mid;
+      else lo = mid;
+    }
+    // Rounded up to $1,000, as it would be posted; never past the most the plan may keep.
+    return Math.min(most, Math.ceil(hi / 1000) * 1000);
+  };
+  let best: { plan: CapContract[]; amount: number } | undefined;
+  for (const p of players) {
+    const a = least([p]);
+    if (a !== undefined && (!best || a < best.amount)) best = { plan: [p], amount: a };
+  }
+  if (!best && players.length > 1) {
+    const a = least(players);
+    if (a !== undefined) best = { plan: players, amount: a };
+  }
+  const pct = Math.round(share * 100);
+  if (!best) {
+    const atMost = withKept(spread(players, players.reduce((t, c) => t + capOf(c), 0)));
+    const r = players.length ? receiverAt(atMost).r : undefined;
+    const whose = `${players.map((c) => `${c.name}'s`).join(" and ")} year-1 salar${players.length > 1 ? "ies" : "y"}`;
+    return { ...head, why: players.length ? `nothing up to ${pct}% of ${whose} fits ${receiver.team}: keeping the most, ${r!.rule}` : `${keeper.team} sends no salary on its payroll to keep` };
+  }
+  const k = withKept(spread(best.plan, best.amount));
+  const own = judge(cap, k, receiver.gives, reading).r;
+  if (own.verdict === "illegal") return { ...head, why: `keeping ${money(best.amount)} would make ${keeper.team}'s own matching fail: ${own.rule}` };
+  const on = [...spread(best.plan, best.amount)].map(([id, amount]) => ({ id, name: bare.find((c) => c.id === id)!.name, amount }));
+  return { ...head, amount: best.amount, on, ...afterAt(cap, k, receiver, reading) };
+}
+
+function afterAt(cap: Cap, keeper: CapTradeSide, receiver: CapTradeSide, reading: WithholdReading): Pick<WithholdFit, "after" | "verdict"> {
+  const jk = judge(cap, keeper, receiver.gives, reading);
+  const jr = judge(cap, receiver, keeper.gives, reading);
+  const row = (team: string, j: Judged) => ({ team, payroll: j.payrollAfter, band: capBand(cap, j.payrollAfter), fee: taxBill(cap, j.payrollAfter).fee });
+  return { after: [row(keeper.team, jk), row(receiver.team, jr)], verdict: jk.r.verdict === "legal" && jr.r.verdict === "legal" ? "legal" : "unclear" };
+}
+
+/** The finding for one keeper's fits: the least to keep on each reading, plainly, and the open provision. */
+function fitText(fits: readonly WithholdFit[], cap: Cap): string {
+  const f0 = fits[0]!;
+  const parts = fits.map((f) => {
+    const how = WITHHOLD_READING_LABEL[f.reading];
+    if (f.amount === undefined) return `matching ${how}, no: ${f.why}`;
+    if (f.amount === 0) return `matching ${how}, it fits with nothing kept`;
+    const mine = f.after!.find((x) => x.team === f.keeper)!;
+    const theirs = f.after!.find((x) => x.team === f.fits)!;
+    const on = f.on!.length === 1 ? `${money(f.amount)} of ${f.on![0]!.name}` : `${money(f.amount)} (${f.on!.map((o) => `${money(o.amount)} of ${o.name}`).join(", ")})`;
+    return `matching ${how}, ${f.keeper} would have to keep at least ${on}: ${f.fits} ${money(theirs.payroll)} after (${CAP_BAND_LABEL[theirs.band]}), ${f.keeper} ${money(mine.payroll)} (fee $${mine.fee.toFixed(2)})${f.verdict === "unclear" ? ", still unclear on another open point" : ""}`;
+  });
+  return `${f0.fits} would fit if ${f0.keeper} withheld year-1 salary (up to ${Math.round(cap.withholdMaxShare.value * 100)}% of a player's): ${parts.join("; ")}. How withheld salary counts in the matching is not written (provision withheld-salary)`;
 }
 
 const pickKey = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
@@ -345,10 +539,35 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   }
   const from = `${cap.season.slice(0, 4)}-${cap.offseasonSignedTradeableFrom.value}`;
   if (date < from) findings.push({ level: "note", text: `players signed or extended this offseason cannot be traded before ${from}; signing dates are not read, so check anyone who signed or extended since the summer`, cite: cite(cap.offseasonSignedTradeableFrom) });
-  const sa = checkSide(rs, cap, a, b.gives, b.team, findings);
-  const sb = checkSide(rs, cap, b, a.gives, a.team, findings);
+  // Withheld salary (CBA Pg. 5): up to the share of a player's year-1 salary, on a contract on the payroll.
+  const pct = Math.round(cap.withholdMaxShare.value * 100);
+  for (const s of [a, b]) {
+    for (const c of s.gives.filter((x) => x.withheld !== undefined && x.withheld !== 0)) {
+      const w = c.withheld!;
+      if (!(w > 0) || !Number.isFinite(w)) throw new Error(`${c.name}: a withheld salary must be a positive amount (got ${w})`);
+      if (!onPayroll(c)) findings.push({ level: "note", team: s.team, text: `${c.name}: a ${c.twoWay ? "two-way" : "G-League"} contract is off FODS's payroll, so keeping part of it changes nothing here` });
+      else if (c.salary !== undefined && w > cap.withholdMaxShare.value * c.salary) findings.push({ level: "illegal", team: s.team, text: `${s.team} would keep ${money(w)} of ${c.name}'s ${money(c.salary)}: more than ${pct}% of his year-1 salary`, cite: cite(cap.withholdMaxShare) });
+      else if (c.salary !== undefined) findings.push({ level: "note", team: s.team, text: `${s.team} keeps ${money(w)} of ${c.name}'s ${money(c.salary)} year-1 salary: it stays on ${s.team}'s payroll as dead money this season, the rest goes with him, and his later seasons go whole (the league's books, FODS cap tables of Nov 21 2026)`, cite: cite(cap.withholdMaxShare) });
+    }
+  }
+  const withholds = [...a.gives, ...b.gives].some((c) => keptOf(c) > 0);
+  const sa = checkSide(rs, cap, a, b.gives, withholds, findings);
+  const sb = checkSide(rs, cap, b, a.gives, withholds, findings);
   checkPicks(cap, a, b.givesPicks ?? [], sa.band, findings, input.date);
   checkPicks(cap, b, a.givesPicks ?? [], sb.band, findings, input.date);
+  // The least to keep (Kyle's pick, Dec 3 2026: "lets start with a"): for a team whose matching fails, under either
+  // reading, with the other team keeping nothing, what the other team would have to keep under each reading.
+  const withholding: WithholdFit[] = [];
+  if (sa.verdict !== "unknown" && sb.verdict !== "unknown") {
+    for (const [keeper, receiver] of [[b, a], [a, b]] as const) {
+      const bare: CapTradeSide = { ...keeper, gives: keeper.gives.map(({ withheld: _w, ...c }) => c as CapContract) };
+      const fails = WITHHOLD_READINGS.some((rd) => judge(cap, receiver, bare.gives, rd).r.verdict === "illegal");
+      if (!fails) continue;
+      const fits = WITHHOLD_READINGS.map((rd) => leastToKeep(cap, keeper, receiver, rd));
+      withholding.push(...fits);
+      findings.push({ level: "note", team: receiver.team, text: fitText(fits, cap), cite: cite(cap.withholdMaxShare), about: "withholding" });
+    }
+  }
   const verdict = worst([sa.verdict, sb.verdict, ...findings.filter((f) => f.level !== "note").map((f) => f.level as CapVerdict)]);
-  return { verdict, sides: [sa, sb], findings };
+  return { verdict, sides: [sa, sb], findings, ...(withholding.length ? { withholding } : {}) };
 }

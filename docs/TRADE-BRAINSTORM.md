@@ -127,6 +127,10 @@ trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**.
 - **How a kept share counts** (provision `withheld-salary`, the league's books): the sender's dead money for that
   season only; the receiver carries the rest; later seasons go in full. Which figure the salary matching uses on each
   side is still the commissioner's to say, so a version that withholds stays `unclear`.
+- **The amount kept** (Dec 3 2026, build A): the check's least to keep on one player, matching on the salaries that
+  move, is tried first (`brainstormSalaryCheck` `keep`); it counts a band change (the Lakers' Achiuwa offer: $3.42M,
+  where the excess over 110% asked $4.902M). The old excess on each player stays the fallback. The kept amount goes
+  through the check's `withheld`, so the version is judged on both readings.
 
 ## Counters for inquiries (Kyle, Dec 1 2026)
 When an owner's DM asks about one of Kyle's players without offering anything ("Interested in precious": the Knicks,
