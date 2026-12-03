@@ -92,6 +92,13 @@ entries as they were written.
   Williams alone illegal (NOP over the cap after: 125% applies); Williams for Simmons + Gary Harris (expiring $2.2M)
   -1.21 / +1.74, -0.80 after salary; + HOU 2nd +0.25 / -0.89, +0.66. Advice: Thybulle + HOU 2027 2nd. Keon Johnson
   ($12.0M, expiring, no value) is NOP's other dead contract. Nothing sent.
+- "who on my team can i give him for simmions if i keep half the salary": graded with 50% of year-1 salary kept as
+  this season's dead money (the league's practice; NOP's matching taken on the half it receives, provision
+  `withheld-salary` still ask-commissioner). Me / NOP, after salary, least to keep: Thomas for Simmons + Gary Harris
+  -2.15 / +2.20, +8.73, $10.755M (Simmons alone needs $12.955M, over 50%); Jackson -4.50 / +3.28, +6.76, $4.055M; +
+  HOU 2027 2nd +8.32; Achiuwa -5.98 / +3.95, +5.11; Trent -0.67 / +0.80, +2.09, $2.91M; Bogdanovic +0.20, $8.805M;
+  Williams -1.24, $0.805M; Thybulle fits whole (keeping half only raises the fee to $43.02). Kuzma for Simmons + Keon
+  Johnson -3.27 ($11.805M); + HOU 2027 2nd -1.81; + MEM or HOU 2028 1st +2.51 / -2.04. Advice: Thomas. Nothing sent.
 
 ## Session 5a — Tue Dec 1, 4:45 PM - Wed Dec 2, 2026, about 8:30 AM PST (cloud chat; the usage limit paused it overnight): the read-only audit, then its fix batches 1 and 3 (branch `claude/focused-rubin-ilrsc2`)
 - Picked up from Kyle's pasted summary: #168 and #169 were already merged; the deadline check showed nothing within

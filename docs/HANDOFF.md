@@ -101,7 +101,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   $9.4M / $9.7M / $10.1M through 2029-30 gone), New Orleans 0.0; legal (NOP $162.8M after, under the cap); the Hawks to
   $195.6M (fee $41.30 to $34.34). Thybulle alone +5.0 (NOP +2.6). Topic + HOU 2027 2nd +0.7 (NOP -1.0); + NY 2028 2nd
   +0.2 (NOP -0.1); Anthony + HOU 2nd +0.2; Williams only with Gary Harris added (Simmons alone is over NOP's room):
-  -0.8, + HOU 2nd +0.7.
+  -0.8, + HOU 2nd +0.7. **With half kept** (Kyle asked; provision `withheld-salary`, ask-commissioner: league practice
+  keeps the withheld share as this season's dead money only; which figure the matching uses is not written): **Cameron
+  Thomas for Simmons + Gary Harris, +8.7 after salary** (-2.2 points; his $25.3M 2027-28 and $26.45M 2028-29 gone;
+  at least $10.76M kept; NOP $163.6M after, +2.2 by their view; the Hawks $194.7M, fee $32.65). Jackson +6.8 (+ HOU 2nd
+  +8.3), Achiuwa +5.1 (the keeper), Trent +2.1, Bogdanovic +0.2, Williams -1.2; Thybulle needs nothing kept. Kuzma
+  only with Keon Johnson ($12.0M, expiring) coming too: + a 2028 1st (MEM or HOU) +2.5, + HOU 2027 2nd -1.8.
 - **Indiana's LaVine** (Gino, DM 9:41 PM PST Dec 2: "Any interest in LaVine ?"): $32.0M a year through 2029-30, then a
   $32.0M cap hold in 2030-31 (FODS cap tables, Nov 22). For Kuzma: +2.0 / -18.7 after salary; + OKC's 2027 1st (their
   only tradable first) +8.6 / -12.1; legal. It puts the Hawks' 2027-28 books at $201M (over the tax line) and 2029-30
