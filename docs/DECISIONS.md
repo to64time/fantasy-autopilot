@@ -246,6 +246,16 @@ session log (`docs/history/`) has the conversations.
 - "what else is there to build", then **"ESPN then c"**: first fix ESPN's live injury read in the worker (a fix, not a
   build: the API's `site.web.api` mirror and ESPN's injuries page as further routes in the same Browserless
   connection), then build C, re-sign or walk per player in the dynasty grade (`docs/BUILD-QUEUE.md` → "Proposed Dec 3").
+- Build C, re-sign or walk (four multiple-choice answers, all the recommended ones; `docs/TRADE-BRAINSTORM.md` → Re-sign
+  or walk, `@fa/planner` `nba/resign.ts`):
+  - **"League rate"**: a re-sign with no agent's quote costs the contracts board's going rate on his value each later
+    season ("worth about $X a season at the league rate"); a re-sign at market then adds little after salary.
+  - **"Walk"**: a player I would get whose deal ends inside the window counts only through his contract unless
+    switched to re-sign.
+  - **"Tell a chat"**: an agent's quote is recorded by a chat in `leagues/hawks/front-office.json` `quotes` with the day
+    and wording, and counts after the next deploy; no new form.
+  - **"Trades page + ideas"**: the Trades page shows both numbers with a switch per player; the nightly League ideas
+    and the Brainstorm use the contracts board's plan.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

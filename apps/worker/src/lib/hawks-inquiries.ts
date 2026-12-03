@@ -18,7 +18,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { brainstormInput, franchiseKey, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { ideaLotteries } from "./hawks-finish";
-import { type HawksLeagueSnapshot, partnerBook, teamAssets } from "./hawks-league";
+import { type HawksLeagueSnapshot, partnerBook, teamAssets, withResign } from "./hawks-league";
 import { offerTeams } from "./hawks-offers";
 
 const HAWKS = "hawks";
@@ -63,7 +63,8 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
     values,
     myTeamId: league.myTeamId,
     map: league.map,
-    assets: (v) => teamAssets(v, seasons),
+    // Re-sign or walk as last night's ideas counted it (build C; none on snapshots before it).
+    assets: (v) => withResign(teamAssets(v, seasons), league.resign),
     ...(capRead ? { capRead: { payload: { page: capRead.payload.page } } } : {}),
     ...(rostersRead?.payload.page ? { rostersPage: rostersRead.payload.page } : {}),
     ...(deps.talk ? { talk: deps.talk } : {}),

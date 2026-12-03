@@ -140,3 +140,27 @@ reactions on that idea); when no version leaves them even, the best one for him 
 and the version built on the players of theirs they name in the DM, as named. Any of his players can be asked about,
 not only the sell list; Peterson gets a note, no counter. One notification each, the drafted reply marked not sent
 (Kyle: "Notify me, post nothing"). Details: `docs/SLACK-INTEL.md` → Trade inquiries.
+
+## Re-sign or walk (Kyle, Dec 3 2026)
+A player's dynasty values run the whole five-season window whatever his contract, so an expiring player used to count in
+every later season as if he re-signed for nothing (Kuzma and Poole end in 2026-27). Kyle's four answers (multiple
+choice, build C; `@fa/planner` `nba/resign.ts`):
+- **My side only.** Past the last salaried season of his deal (`dealThrough`: options in; cap holds and qualifying
+  offers out), a player counts for me only if he re-signs. Their side counts every player as before: what the other
+  team does with him is theirs to decide. Two-way and G-League deals (off the cap) and a contract not known are left as
+  they were, never guessed.
+- **Mine follow the contracts board's call:** keeper, extend and develop re-sign; sell by the deadline, let expire and
+  sell high walk; a player not on the board yet re-signs, as he counted before.
+- **A player I'd get walks** ("Walk"): he counts only through his contract unless switched to re-sign.
+- **A re-sign costs, each later season, the league's going rate on his value that season** ("League rate": the board's
+  "worth about $X a season", held inside the fit's lowest and highest salary), or **an agent's quote** for the seasons
+  it covers. A re-sign at market adds little after salary, which is how a real re-sign works. The nightly ideas and
+  the brainstorm add it to his committed salary in "after salary" (`salaryCost`).
+- **Quotes: "Tell a chat."** When Kyle reports an agent's extension numbers, the chat records them in
+  `leagues/hawks/front-office.json` `quotes` (name, `kind: "extension"`, each season's salary in dollars, the day, who
+  quoted it, his wording); they count after the next Deploy jobs run. A bad entry stops the load with its index and
+  name. Billy was asked about Kuzma on Dec 3; no reply yet.
+- **Where** ("Trades page + ideas"): the Trades page shows, for each traded player whose deal ends inside the window,
+  how he counts and why, the grade had he gone the other way, what a re-sign costs a season, and a link that switches
+  him (`?rs=<id>:r` or `:w`); a * in the player table marks a season counted differently. The nightly League ideas,
+  the Brainstorm and the inquiries' counters use the board's plan (`hawks-league` `resign`), with no switches.

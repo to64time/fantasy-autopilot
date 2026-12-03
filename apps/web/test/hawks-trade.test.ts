@@ -192,6 +192,50 @@ describe("the Hawks' trade grade on the site", () => {
     expect(old.dynastyNote).toMatch(/read them again/);
   });
 
+  it("re-sign or walk (build C, Dec 3 2026): my side counts a player past his deal only if he re-signs, both numbers shown", async () => {
+    const ros = await cliRos(mine);
+    const later = (name: string) => (name === "Jordan Poole" ? [800, 700, 600, 500] : name === "Kyle Kuzma" ? [300, 200, 100, 0] : [400, 300, 200, 100]);
+    const dynasty = JSON.parse(JSON.stringify({ model: "nba-dynasty-v1", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: mine.players.map((p) => ({ id: p.scorerId, name: p.name, later: later(p.name), basis: "curve", note: "", flags: [] })), picks: [] }));
+    const poole = idOf("Jordan Poole");
+    const kuzma = idOf("Kyle Kuzma");
+    const me = { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam, dynasty };
+    const them = { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters, dynasty };
+    const rate = { season: "2026-27", n: 120, intercept: 1_000_000, perPoint: 10_000, r2: 0.6, min: 1_200_000, max: 60_000_000 };
+    // Poole's card says sell by the deadline (he walks); Kuzma's deal ends this season on tonight's sweep (he walks: incoming).
+    const resign = { cards: [{ fantraxId: poole, kind: "standard", through: "2026-27", call: "sell-by-deadline" as const }], rate, through: { [kuzma]: "2026-27" } };
+    const trade = { date: "2026-10-27", me, them, give: [poole], get: [kuzma], givePicks: [], ruleset };
+    const r = gradeHawksTrade({ ...trade, resign });
+    const plain = gradeHawksTrade(trade);
+    expect(plain.resign).toBeUndefined();
+    // The planner's grade with `mine` set by hand: Poole and Kuzma count this season only on my side; theirs as before.
+    const walked = (a: ReturnType<typeof dynastyAssets>[number]) => ({ ...a, mine: [a.values[0]!, 0, 0, 0, 0] });
+    const opts = { seasons: [2027, 2028, 2029, 2030, 2031], weights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4], gamesLeft: Math.max(...ros.map((x) => x.gamesRemaining)) };
+    const direct = gradeNbaDynastyTrade(
+      { roster: dynastyAssets(me, dynasty).map((a) => (a.id === poole ? walked(a) : a)), gives: [poole] },
+      { roster: dynastyAssets(them, dynasty).map((a) => (a.id === kuzma ? walked(a) : a)), gives: [kuzma] },
+      opts,
+    );
+    expect(r.dynasty!.my).toEqual(direct.my);
+    expect(r.dynasty!.their).toEqual(plain.dynasty!.their);
+    expect(r.dynasty!.my.perGame).not.toBeCloseTo(plain.dynasty!.my.perGame, 3);
+    // One line per traded player: how he counts, why, and the grade had he gone the other way.
+    expect(r.resign!.map((x) => [x.side, x.name, x.through, x.choice, x.source])).toEqual([["give", "Jordan Poole", "2026-27", "walk", "board"], ["get", "Kyle Kuzma", "2026-27", "walk", "incoming"]]);
+    expect(r.resign!.every((x) => x.perGame === r.dynasty!.my.perGame)).toBe(true);
+    expect(r.resign![0]!.seasons).toEqual(["2026-27", "2027-28", "2028-29", "2029-30", "2030-31"]);
+    // A re-sign at the league rate on his value each later season (Kuzma's last season at 0 points: the fit's lowest).
+    expect(r.resign![1]!.resignSalary).toEqual([0, 4_000_000, 3_000_000, 2_000_000, 1_200_000]);
+    expect(r.resign![1]!.resignPriced).toEqual({ quote: 0, rate: 4, none: 0 });
+    // Kuzma switched to re-sign: his line says so, and the grade is the number his line showed as the other.
+    const switched = gradeHawksTrade({ ...trade, resign: { ...resign, switches: { [kuzma]: "re-sign" as const } } });
+    expect(switched.resign!.map((x) => [x.name, x.choice, x.source])).toEqual([["Jordan Poole", "walk", "board"], ["Kyle Kuzma", "re-sign", "switch"]]);
+    expect(switched.dynasty!.my.perGame).toBeCloseTo(r.resign![1]!.otherPerGame!, 9);
+    expect(switched.resign![1]!.otherPerGame).toBeCloseTo(r.dynasty!.my.perGame, 9);
+    // My FODS contract stands in for a card: Poole re-signs with no call, so my side counts him as before.
+    const noCard = gradeHawksTrade({ ...trade, get: [], resign: { rate } });
+    expect(noCard.resign!.map((x) => [x.name, x.through, x.choice, x.source])).toEqual([["Jordan Poole", "2026-27", "re-sign", "no-call"]]);
+    expect(noCard.dynasty!.my).toEqual(gradeHawksTrade({ ...trade, get: [] }).dynasty!.my);
+  });
+
   it("prices a first this season or next by its original team's rank on the map (B2, nba-dynasty-v1.3)", async () => {
     const ros = await cliRos(mine);
     const p0 = mine.picks.find((p) => p.round === 1 && p.year === 2027)!;

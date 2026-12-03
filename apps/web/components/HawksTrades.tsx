@@ -9,7 +9,9 @@ import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
-import { type BooksRow, type ContractFact, type DynastyPayload, type TradeTeamInput, booksBySeason, booksChange, feeTableRows, gradeHawksTrade, offerCapTable, offerVersionIndex, pickKey, pickOwnerRanks, redTeamCase, verdictTone } from "@/lib/hawks-trade";
+import type { BoardCall, GoingRate } from "@fa/planner/nba-contracts";
+import type { ResignChoice, ResignQuote } from "@fa/planner/nba-resign";
+import { type BooksRow, type ContractFact, type DynastyPayload, type ResignLine, type TradeTeamInput, booksBySeason, booksChange, feeTableRows, gradeHawksTrade, offerCapTable, offerVersionIndex, pickKey, pickOwnerRanks, redTeamCase, verdictTone } from "@/lib/hawks-trade";
 import { FINISH_KIND, type FinishSnapshot, tradeFinishEffect } from "@fa/planner/nba-finish-odds";
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
 import { type TradeLotteryView, moved, tradeLotteryView } from "@/lib/finish-odds";
@@ -55,8 +57,9 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<{ page?: FodsRostersPage; error?: string }>(l.id, "fods-rosters"),
     team ? latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league") : undefined,
-    // Kyle's compete season, for the brainstorm's "rising young player" rule on their side (Nov 5 2026).
-    team ? latestSnapshot<{ competeSeason?: number }>(l.id, "hawks-contracts") : undefined,
+    // Kyle's compete season, for the brainstorm's "rising young player" rule on their side (Nov 5 2026); the board's
+    // calls, deals, agents' quotes and going rate for re-sign or walk (build C, Dec 3 2026).
+    team ? latestSnapshot<{ competeSeason?: number; cards?: Array<{ fantraxId?: string; kind: string; through?: string; call: BoardCall; quote?: ResignQuote }>; rate?: GoingRate }>(l.id, "hawks-contracts") : undefined,
   ]);
   // Their timeline on tonight's map: their side then counts as the brainstorm counts it (Kyle, Nov 5 2026).
   const theirTimeline = team ? leagueSnap?.payload.map.find((x) => x.teamId === team.id)?.timeline : undefined;
@@ -72,18 +75,24 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const tkeepAmount = millions(q.tkeepm);
   const keep = keepId && keepAmount ? { id: keepId, amount: keepAmount } : undefined;
   const theyKeep = tkeepId && tkeepAmount ? { id: tkeepId, amount: tkeepAmount } : undefined;
-  // The same trade graded with an amount kept: the least-to-keep link.
-  const keepHref = (who: "me" | "them", id: string, amount: number) => {
+  // Re-sign or walk switched on this page (build C): "id:r" re-signs him, "id:w" lets him walk.
+  const switches: Record<string, ResignChoice> = Object.fromEntries(list(q.rs).flatMap((x) => { const [id, c] = x.split(":"); return id && (c === "r" || c === "w") ? [[id, c === "r" ? "re-sign" : "walk"] as const] : []; }));
+  // This trade's address with the kept amounts and the re-sign switches given (the links below build on it).
+  const tradeHref = (o: { keep?: { id: string; amount: number }; theyKeep?: { id: string; amount: number }; switches: Record<string, ResignChoice> }) => {
     const u = new URLSearchParams();
     if (team) u.set("team", team.id);
     if (offerId) u.set("offer", offerId);
     for (const [k, v] of [["give", give], ["get", get], ["picks", givePicks], ["tpicks", getPicks]] as const) if (v.length) u.set(k, v.join(","));
-    const mine = who === "me" ? { id, amount } : keep;
-    const theirs = who === "them" ? { id, amount } : theyKeep;
-    if (mine) { u.set("keep", mine.id); u.set("keepm", String(mine.amount / 1e6)); }
-    if (theirs) { u.set("tkeep", theirs.id); u.set("tkeepm", String(theirs.amount / 1e6)); }
+    if (o.keep) { u.set("keep", o.keep.id); u.set("keepm", String(o.keep.amount / 1e6)); }
+    if (o.theyKeep) { u.set("tkeep", o.theyKeep.id); u.set("tkeepm", String(o.theyKeep.amount / 1e6)); }
+    const rs = Object.entries(o.switches);
+    if (rs.length) u.set("rs", rs.map(([id, c]) => `${id}:${c === "re-sign" ? "r" : "w"}`).join(","));
     return `${base}?${u.toString()}`;
   };
+  // The same trade graded with an amount kept: the least-to-keep link.
+  const keepHref = (who: "me" | "them", id: string, amount: number) => tradeHref({ keep: who === "me" ? { id, amount } : keep, theyKeep: who === "them" ? { id, amount } : theyKeep, switches });
+  // The same trade with one player's re-sign or walk switched (build C: "show both numbers").
+  const resignHref = (id: string, choice: ResignChoice) => tradeHref({ keep, theyKeep, switches: { ...switches, [id]: choice } });
   // The original team's rank on tonight's map prices a first this season or next (B2, nba-dynasty-v1.3, Nov 5 2026);
   // its timeline is a note beside every pick.
   const ownerRank = leagueSnap ? pickOwnerRanks(leagueSnap.payload.map, Object.values(leagueSnap.payload.values).map((v) => v.picks ?? [])) : undefined;
@@ -124,6 +133,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           ruleset,
           ...(keep ? { keep } : {}),
           ...(theyKeep ? { theyKeep } : {}),
+          // Re-sign or walk (build C, Dec 3 2026): the board's calls and rate, tonight's deal ends, the switches here.
+          resign: { ...(contractsSnap?.payload.cards ? { cards: contractsSnap.payload.cards } : {}), ...(contractsSnap?.payload.rate ? { rate: contractsSnap.payload.rate } : {}), ...(leagueSnap?.payload.resign ? { through: leagueSnap.payload.resign.through } : {}), switches },
         })
       : undefined;
   const competeSeason = contractsSnap?.payload.competeSeason;
@@ -184,6 +195,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {team && values ? (
           <form method="get" action={base} className="formgrid">
             <input type="hidden" name="team" value={team.id} />
+            {Object.keys(switches).length ? <input type="hidden" name="rs" value={Object.entries(switches).map(([id, c]) => `${id}:${c === "re-sign" ? "r" : "w"}`).join(",")} /> : null}
             <label className="field">I give
               <select name="give" multiple size={10} defaultValue={give}>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{option(p, myRos, plan.dynasty)}</option>)}</select>
             </label>
@@ -211,7 +223,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
         ) : null}
-        {result ? <TradeResult result={result} keepHref={keepHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
+        {result ? <TradeResult result={result} keepHref={keepHref} resignHref={resignHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -402,7 +414,37 @@ export function LeastToKeep({ fits, myTeam, keepHref }: { fits: readonly Withhol
   );
 }
 
-function TradeResult({ result, keepHref, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; keepHref: (who: "me" | "them", id: string, amount: number) => string; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
+const CALL_TEXT: Partial<Record<BoardCall, string>> = { keeper: "keeper", extend: "extend", develop: "develop", "sell-by-deadline": "sell by the deadline", "let-expire": "let expire", "sell-high": "sell high" };
+const inMillions = (d: number) => `$${(d / 1e6).toFixed(1)}M`;
+
+/**
+ * Re-sign or walk (Kyle's build C, Dec 3 2026), one line per traded player whose deal ends inside the window: how he is
+ * counted and why, the grade had he gone the other way, what a re-sign costs a season, and a link that switches him.
+ */
+export function ResignLines({ lines, href }: { lines: readonly ResignLine[]; href: (id: string, choice: ResignChoice) => string }) {
+  return (
+    <div className="stack-sm">
+      <div className="eyebrow">Re-sign or walk</div>
+      {lines.map((x) => {
+        const why = x.source === "switch" ? "switched here" : x.source === "board" ? `the contracts board: ${CALL_TEXT[x.call!] ?? x.call}` : x.source === "incoming" ? "a player you get walks unless you switch him" : "not on the contracts board: counted re-signed";
+        const cost = x.view.after.map((i) => `${x.seasons[i]} ${x.resignSalary[i] ? inMillions(x.resignSalary[i]!) : "no rate"}`).join(", ");
+        const priced = x.resignPriced?.quote ? `${x.quote!.from}'s quote of ${x.quote!.date}${x.resignPriced.rate ? ", the league rate after it" : ""}` : "the league rate on his value";
+        const other: ResignChoice = x.choice === "walk" ? "re-sign" : "walk";
+        return (
+          <div key={x.side + x.id} className="wrap-text">
+            {x.side === "give" ? "I give" : "I get"}: <b>{x.name}</b>, deal through {x.through}. Counted as he <b>{x.choice === "walk" ? "walks" : "re-signs"}</b> after it ({why}): {signed(x.perGame, 2)} a game for me.
+            {x.otherPerGame !== undefined ? <> If he {other === "walk" ? "walks" : "re-signs"} instead: {signed(x.otherPerGame, 2)}.</> : null}
+            {" "}<span className="muted">A re-sign costs {cost} ({priced}).</span>{" "}
+            <a href={href(x.id, other)}>Count him as he {other === "walk" ? "walks" : "re-signs"}</a>
+          </div>
+        );
+      })}
+      <div className="muted" style={{ fontSize: 13 }}>Past his deal a player counts for you only if he re-signs (your Dec 3 choices): yours by the contracts board&apos;s call, a player you get walks; a re-sign costs an agent&apos;s quote when one is on record (tell a chat), else the league&apos;s going rate on his value. A * in the table marks a season as counted. Their side counts every player as before.</div>
+    </div>
+  );
+}
+
+function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; keepHref: (who: "me" | "them", id: string, amount: number) => string; resignHref: (id: string, choice: ResignChoice) => string; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
   const { grade, check, dynasty } = result;
   // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
   const feeRows = feeTableRows(result);
@@ -422,6 +464,7 @@ function TradeResult({ result, keepHref, theirName, timelineOf, books, redTeam, 
           </div>
           {result.dynastyToday ? <div className="num muted">By today&apos;s weights (each season × {result.dynastyToday.weights[1]!.toFixed(2)} of the one before): <span className={verdictTone(result.dynastyToday.verdict)}>{result.dynastyToday.verdict}</span> · {signed(result.dynastyToday.my.perGame, 2)} a game for me, {signed(result.dynastyToday.their.perGame, 2)} for {theirName}</div> : null}
           {dynasty.reasons.slice(2).map((r, k) => <div key={k} className={/likely understated|unknown|undrafted/.test(r) ? "warn" : "muted"}>{r}</div>)}
+          {result.resign?.length ? <ResignLines lines={result.resign} href={resignHref} /> : null}
           <div className="scroll">
             <table>
               <thead><tr><th scope="col">Player</th><th scope="col" className="r">{seasonLabel(dynasty.seasons[0]!)}</th>{dynasty.seasons.slice(1).map((s) => <th key={s} scope="col" className="r">{seasonLabel(s)}</th>)}<th scope="col">Basis</th><th scope="col">Contract</th></tr></thead>
@@ -430,7 +473,7 @@ function TradeResult({ result, keepHref, theirName, timelineOf, books, redTeam, 
                 return (
                   <tr key={side + a.id}>
                     <td>{side === "give" ? "I give" : "I get"}: {a.name}</td>
-                    {a.values.map((v, i) => <td key={i} className="r">{v.toFixed(0)}</td>)}
+                    {(a.mine ?? a.values).map((v, i) => <td key={i} className="r">{a.mine && a.mine[i] !== a.values[i] ? <span className="muted" title={`${a.values[i]!.toFixed(0)} if he re-signed`}>{v.toFixed(0)}*</span> : v.toFixed(0)}</td>)}
                     <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? `by its round; ${timelineOf(undefined, a.name.replace(/.*\(([^)]+)\).*/, "$1"))}` : "")}</td>
                     <td className="wrap-text">{a.kind === "pick" ? "rookie scale (CBA Pg. 11)" : c?.found ? `${c.salary != null ? money(c.salary) : "—"} this season${c.through ? `, through ${c.through}` : ""}${c.flags.length ? ` (${c.flags.join(", ")})` : ""}` : "not read"}</td>
                   </tr>

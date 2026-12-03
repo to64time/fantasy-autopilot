@@ -12,6 +12,7 @@ export * from "./dynasty";
 export * from "./calendar";
 export * from "./league";
 export * from "./contracts";
+export * from "./resign";
 export * from "./offseason";
 export * from "./contract-news";
 export * from "./free-agents";

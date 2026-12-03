@@ -114,5 +114,7 @@
       "Noa Essengue": "exercise"
     }
   },
-  "offseasonSource": "Kyle, Nov 22 2026 (\"ok can you deline topic and accept essengue for me\"): decline Nikola Topic's 2027-28 team option, accept Noa Essengue's, on FODS by Nov 30 (docs/DECISIONS.md Nov 22). The offseason plan (docs/OFFSEASON-PLANNER.md) treats them as made; FODS still lists them until they are."
+  "offseasonSource": "Kyle, Nov 22 2026 (\"ok can you deline topic and accept essengue for me\"): decline Nikola Topic's 2027-28 team option, accept Noa Essengue's, on FODS by Nov 30 (docs/DECISIONS.md Nov 22). The offseason plan (docs/OFFSEASON-PLANNER.md) treats them as made; FODS still lists them until they are.",
+  "quotes": [],
+  "quotesSource": "Kyle, Dec 3 2026 (build C, multiple choice: \"Tell a chat\"): an agent's extension numbers, recorded here by a chat when Kyle reports them: {name, kind: \"extension\", years: [{season, salary}], date, from, wording}. A re-sign is priced on the quote's seasons, the league's going rate on the rest (\"League rate\"); docs/TRADE-BRAINSTORM.md → Re-sign or walk. None yet: Billy (Kuzma) asked Dec 3, no reply."
 }
