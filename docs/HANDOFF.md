@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 3:00 PM PST (Session 5c: build A, withheld salary in the trade checker, live)
+# Handoff — Thu Dec 3, 2026, about 3:15 PM PST (Session 5c: build A live; ESPN's injury read fixed in a PR; build C next)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5c; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -22,8 +22,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   https://claude.ai/artifact/BiAnm8x2eXxxPBJY9fjSzk.
 
 ## Broken or waiting
-- **ESPN's live injury read fails every run since Wed 3 PM** (ESPN API 403, then the page fallback's "Execution context
-  was destroyed"); lineups still save on the other injury read (`nba-injuries`). Fix in the worker (`nba-injuries-live`).
+- **ESPN's live injury read refused every run since Wed 3 PM PT** (Akamai 403 on `site.api.espn.com`; the page
+  fallback cut off by the page's reload); lineups still save on the daily file (`nba-injuries`). **Fixed in the PR of
+  Thu 3:15 PM** (Kyle: "ESPN then c"): the `site.web.api.espn.com` mirror (it kept answering the nightly news read),
+  fetches from the settled page, then the page's own tables, all in one connection. Unverified until a run after the
+  merge and Deploy: `nba-injuries-live` `route` / `how` / `refused` say which route answered.
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
   **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
 - Open on purpose from the Dec 1 audit: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages,
@@ -55,10 +58,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the 15, which salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Kyle picks the next build (asked Thu 2:50 PM: ESPN's injury read first, then C suggested; B-F in
-   `docs/BUILD-QUEUE.md` → "Proposed Dec 3"). Look at Sam's counter on the live Trades page with "I keep" once.
-2. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); once Billy quotes Kuzma's extension, grade Sam's bigger deal
-   on it (the page now takes "I keep").
-3. Fix ESPN's live injury read in the worker; the next of "Proposed Dec 3" (B-F) when Kyle picks. FO-1c after Dec 15
-   (pre-registered; `docs/NBA-FINISH-ODDS.md`).
+1. Merge the ESPN PR (CI), Deploy jobs, and read the next Hawks run's `nba-injuries-live` (route and players).
+2. **Build C** (Kyle: "ESPN then c"): re-sign or walk per player in the dynasty grade (`docs/BUILD-QUEUE.md` →
+   "Proposed Dec 3"); ask him its choices as multiple choice; use Billy's Kuzma quote once it comes.
+3. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); look at Sam's counter on the live Trades page with "I keep"
+   once. FO-1c after Dec 15 (pre-registered; `docs/NBA-FINISH-ODDS.md`); B, D-F when Kyle picks.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

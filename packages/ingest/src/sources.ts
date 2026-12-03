@@ -142,7 +142,7 @@ const SOURCES_DEF = {
   },
   espnNbaInjuriesLive: {
     id: "espn", kind: "nba-injuries-live", url: () => "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries",
-    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 and Oct 24 2026) for his personal use. Read only through the Browserless browser from Trigger.dev (its terms bar direct requests)", maxAgeMs: 3 * H, cadence: "live; read at each Hawks plan run",
+    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 and Oct 24 2026) for his personal use. Read only through the Browserless browser from Trigger.dev (its terms bar direct requests); the same API on site.web.api.espn.com (ESPN_NBA_INJURIES_MIRROR) and www.espn.com/nba/injuries are its other routes, in the same connection (Dec 3 2026)", maxAgeMs: 3 * H, cadence: "live; read at each Hawks plan run",
   },
   // ESPN's per-player news (the athlete overview), for the Hawks' real-NBA contract news; `espnAthleteOverviewUrl(id)`.
   espnNbaAthleteOverview: {

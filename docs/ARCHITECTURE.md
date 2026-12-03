@@ -145,7 +145,11 @@ When a change alters what a section below says, update the section in the same c
   v1.4**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
   appearance rate over his team's last 3 games (the injury report per player is `newestInjury` in
-  `apps/worker/src/lib/hawks.ts`, Kyle Oct 24: ESPN's live list, read through Browserless at each run as a real Chrome, ESPN's injuries page the second route, `nba-injuries-live`
+  `apps/worker/src/lib/hawks.ts`, Kyle Oct 24: ESPN's live list, read through Browserless at each run as a real Chrome, in one connection by
+  `readJsonInBrowser`'s routes (Dec 3 2026, after Akamai refused `site.api.espn.com` from Dec 2 3 PM PT): the API's address,
+  its `site.web.api.espn.com` mirror, each fetched from inside ESPN's injuries page once it settled (a fetch its reload
+  cut off tried once more), then the page's own tables (`parseEspnInjuriesPage`, no update time); the record names the
+  route and what was refused before it; `nba-injuries-live`
   snapshots, the daily file when it fails, against Fantrax's tag; a report beats silence, the newer wins when they
   disagree, ESPN's update time against the first archived read showing the tag), lifted to 0.55 / 0.72 for a player one / two games into a return from
   a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×

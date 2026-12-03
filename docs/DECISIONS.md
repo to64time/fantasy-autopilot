@@ -243,6 +243,9 @@ session log (`docs/history/`) has the conversations.
   guessed: a kept amount is judged on both readings of provision `withheld-salary` (still ask-commissioner), and the
   least to keep is shown under each (`@fa/rules` `checkTradeSalary`, the Hawks Trades page, the brainstorm).
   The PR (multiple choice): **"Open PR and merge"** (PR #176, then Deploy jobs).
+- "what else is there to build", then **"ESPN then c"**: first fix ESPN's live injury read in the worker (a fix, not a
+  build: the API's `site.web.api` mirror and ESPN's injuries page as further routes in the same Browserless
+  connection), then build C, re-sign or walk per player in the dynasty grade (`docs/BUILD-QUEUE.md` → "Proposed Dec 3").
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

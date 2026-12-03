@@ -23,6 +23,9 @@ import {
   type NbaPlayerGame,
   type NbaRosterPlayer,
   parseCsv,
+  ESPN_INJURIES_PAGE_SCRIPT,
+  ESPN_NBA_INJURIES_MIRROR,
+  parseEspnInjuriesPage,
   parseEspnLiveInjuries,
   parseNbaDepthCharts,
   parseNbaDraft,
@@ -40,7 +43,7 @@ import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
-import { type JsonBrowser, connectBrowserless, fetchJsonInBrowser } from "./browserless";
+import { type BrowserRead, type JsonBrowser, type JsonPage, connectBrowserless, readJsonInBrowser } from "./browserless";
 import { env, repoFile } from "./env";
 import { frontOfficeConfig, knownSeason } from "./hawks-contracts";
 
@@ -198,34 +201,44 @@ export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promis
   return tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) })));
 }
 
-/** ESPN's own injuries page, the one that shows the live list: the second route when the API address is refused. */
+/** ESPN's own injuries page, the one that shows the live list: the route when no address of the API answers. */
 export const ESPN_INJURIES_PAGE = "https://www.espn.com/nba/injuries";
 
 /**
  * ESPN's live injury list for this run, read in a Browserless browser (Trigger.dev's terms bar a direct request), with
  * a trimmed record for the archive. Never throws: any failure (Browserless, ESPN, an unrecognized answer) returns
  * `error` and the plan keeps the daily file. The browser shows a real Chrome's user agent (the one Fantrax sees; the
- * first reads, Oct 24 3 and 4 PM, went out as headless Chrome and got HTTP 403) and falls back to ESPN's own page.
+ * first reads, Oct 24 3 and 4 PM, went out as headless Chrome and got HTTP 403). The routes, in one connection
+ * (`readJsonInBrowser`): the API's address, its `site.web.api` mirror (Akamai refused the first from Dec 2 3 PM PT
+ * while the second kept answering the nightly news read), each fetched from inside ESPN's injuries page, then the
+ * page's own tables (`parseEspnInjuriesPage`). The record names the route that answered and what was refused before.
  */
 export async function loadEspnLiveInjuries(deps: { connect?: () => Promise<JsonBrowser>; now?: Date; userAgent?: string } = {}): Promise<{ live?: NonNullable<HawksSources["liveInjuries"]>; record: Record<string, unknown>; error?: string }> {
   const fetchedAt = deps.now ?? new Date();
-  let json: unknown;
+  let read: BrowserRead | undefined;
   let rows: NbaLiveInjury[] | undefined;
   try {
-    json = await fetchJsonInBrowser(SOURCES.espnNbaInjuriesLive.url({ season: 0 }), { connect: deps.connect, userAgent: "userAgent" in deps ? deps.userAgent : env.fantraxUserAgent(), via: ESPN_INJURIES_PAGE });
+    read = await readJsonInBrowser([SOURCES.espnNbaInjuriesLive.url({ season: 0 }), ESPN_NBA_INJURIES_MIRROR], {
+      connect: deps.connect,
+      userAgent: "userAgent" in deps ? deps.userAgent : env.fantraxUserAgent(),
+      via: ESPN_INJURIES_PAGE,
+      scrape: (page: JsonPage) => page.evaluate<unknown, undefined>(ESPN_INJURIES_PAGE_SCRIPT),
+    });
     // The parse inside the try too (audit BUG-168): an answer it cannot read is this run's error, never a failed plan.
-    rows = parseEspnLiveInjuries(json, fetchedAt);
+    rows = read.how === "page" ? parseEspnInjuriesPage(read.json, fetchedAt) : parseEspnLiveInjuries(read.json, fetchedAt);
   } catch (e) {
-    const raw = json !== undefined ? { raw: String(JSON.stringify(json)).slice(0, 100_000) } : {};
+    const raw = read ? { raw: String(JSON.stringify(read.json)).slice(0, 100_000) } : {};
     return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message, ...raw }, error: (e as Error).message };
   }
+  const route = { route: read.route, how: read.how, ...(read.refused.length ? { refused: read.refused } : {}) };
   if (!rows) {
     // Unrecognized: keep enough of the answer to see its shape.
-    return { record: { fetchedAt: fetchedAt.toISOString(), error: "unrecognized answer", raw: JSON.stringify(json).slice(0, 100_000) }, error: "ESPN's live list was not in the expected shape" };
+    const error = read.how === "page" ? "ESPN's injuries page had no player we could read" : "ESPN's live list was not in the expected shape";
+    return { record: { fetchedAt: fetchedAt.toISOString(), error: "unrecognized answer", ...route, raw: String(JSON.stringify(read.json)).slice(0, 100_000) }, error };
   }
   const byAthlete = new Map(rows.map((r) => [r.athleteId, r]));
-  const sample = (json as { injuries?: unknown[] }).injuries?.[0];
-  return { live: { fetchedAt, byAthlete }, record: { fetchedAt: fetchedAt.toISOString(), players: rows.length, rows, sample: JSON.stringify(sample ?? null).slice(0, 8_000) } };
+  const sample = read.how === "page" ? (read.json as { tables?: unknown[] }).tables?.[0] : (read.json as { injuries?: unknown[] }).injuries?.[0];
+  return { live: { fetchedAt, byAthlete }, record: { fetchedAt: fetchedAt.toISOString(), players: rows.length, ...route, rows, sample: JSON.stringify(sample ?? null).slice(0, 8_000) } };
 }
 
 export interface HawksDayPlan {

@@ -29,6 +29,17 @@ entries as they were written.
 - "what else is there to build": the rest of "Proposed Dec 3" (B-F), ESPN's injury read (a fix, suggested first), the
   FO-1c backtest after Dec 15, the kicker / QB study, the audit's small leftovers, Yahoo BUG-110 (needs his PC), later
   custom scans, the 2027 offseason planner, new leagues. Suggested: ESPN, then C. Waiting on his pick.
+- **"ESPN then c"**. ESPN's live injury list (`nba-injuries-live`) read fine through Wed 9 AM PT and was refused at
+  every run from Wed 3 PM PT: Akamai 403 on `site.api.espn.com`, then the page fallback's "Execution context was
+  destroyed" (ESPN's page reloads itself after `domcontentloaded`). Nothing in the read changed; the nightly per-player
+  news read on `site.web.api.espn.com` kept answering the same browser (Wed 11:39 PM PT: 13 read). The fix, in one
+  connection (`readJsonInBrowser` in `apps/worker/src/lib/browserless.ts`, replacing `fetchJsonInBrowser`): the API's
+  address, the same path on `site.web.api.espn.com` (`ESPN_NBA_INJURIES_MIRROR`; unverified until the first read), each
+  fetched from inside ESPN's injuries page once its `load` fired (a fetch the reload cut off tried once more), then the
+  page's own tables (`ESPN_INJURIES_PAGE_SCRIPT`, a string so no bundler rewrites it; `parseEspnInjuriesPage`: columns
+  by header, id from the player link, no update time, a comment's day looking back and a return date ahead); routes
+  stop at a 40 s budget. The record names the route (`route`, `how`) and every earlier refusal (`refused`); a page
+  with nothing readable keeps its address, title and first text. `pnpm check` green (1,947 tests).
 
 ## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
 - Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
