@@ -6,6 +6,23 @@ entries as they were written.
 
 ---
 
+## Session 5d, continued — Fri Dec 4, 2026, about 9:17 AM PST on: the night's runs checked; the fee pushes never rang (fixed); DMs read through 4:12 AM; Boston confirmed
+- PR #192 (the payroll fix) merged after CI (main `752aeca`), Deploy jobs ran (Thu 9:15 PM PST).
+- Kyle (Fri 9:17 AM): **"whats left to build"**. The night's runs checked first (by SQL):
+  - The 9:42 PM hourly read put the Jackson fee on the to-do ($5.71, by Fri 11:00 PM PST); Boston's trade posted in
+    #woj-bombs at 6:35 AM, and the 6:42 AM read put its fee on the to-do ($3.30, by Sun Dec 6, 6:35 AM PST) and started
+    build B's refresh (FODS and the sweep, 6:43 AM).
+  - **Boston confirmed** by both reads: Lonzo Ball on FODS ($10.0M) and on the Fantrax roster (reserve), Thybulle
+    gone. FODS's count $202,578,270 (unit total $205,548,100), as expected.
+  - **Both fee pushes reached the inbox only** (`channels: []`, `delivery: inbox`): #190 filed them in the reminder
+    group, inbox only by default (`DEFAULT_RING`; Kyle's Hawks settings have no switches). Kyle had asked for a push
+    ("Push + 12h-left nudge"). Fixed in PR #193: `FEE_NOTICE` in `lib/hawks-fees.ts`, the decisions group (rings; his
+    switch still decides), used by `hawks-slack` and `hawks-read`; a regression test. The other inbox-only pushes
+    (contract deadlines, the scorecard) are so by Kyle's Nov 5 table and stay.
+- The DMs since Thu 7:42 PM read (the 8:42 AM talk, then the Slack connector after it): Sam (DEN) "No way!" at 4:12
+  AM, to Kyle's "Ya might give him the max this offseason" on Lonzo. The read: banter about Lonzo, no trade in it;
+  nothing to answer. Nothing else.
+
 ## Session 5d, continued — Thu Dec 3, 2026, about 6:55-9:15 PM PST: the luxury tax read; DMs read through 7:42 PM; `tpmle-length` recorded as disputed; offers that close themselves; the fee after a trade; the payroll fix
 - #183's merge notice came in (already handled). The work branch was reset from main and pushed.
 - Kyle: "so what happens if im in hte luxury tax". The DMs since 6:15 PM read first (the talk of 6:42 PM had none; the
