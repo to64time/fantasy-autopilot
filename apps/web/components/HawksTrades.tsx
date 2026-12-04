@@ -443,6 +443,7 @@ export function OpenOffers({ rows, current, league }: { rows: OfferRow[]; curren
           </div>
         ) : <div className="muted">The newest offer here is no longer in League talk.</div>}
         {last.id !== o?.id ? <div className="muted" style={{ fontSize: 14 }}>Last: {last.by === "me" ? "you" : r.thread.teamName}, {offerTime(last.at)}: &ldquo;{clip(last.text)}&rdquo;{last.permalink ? <> · <a href={last.permalink}>Slack</a></> : null}</div> : null}
+        {closedRow && r.closed?.note ? <div className="muted" style={{ fontSize: 14 }}>Closed by {r.closed.note}</div> : null}
         {conflictLines(r).map((line, k) => <div key={k} className="warn">{line}</div>)}
         <form action={actUrl("closeOfferAction")} method="post" className="row" style={{ gap: 8 }}>
           <input type="hidden" name="league" value={league} />
@@ -467,7 +468,7 @@ export function OpenOffers({ rows, current, league }: { rows: OfferRow[]; curren
           <ul className="plain stack-sm" style={{ marginTop: 8 }}>{closed.map((r) => row(r, true))}</ul>
         </details>
       ) : null}
-      <p className="notes">Your offers are read from your DMs, theirs from DMs and trade-block posts, both from the hourly Slack read. Done or Dead closes a row until a newer offer comes in that conversation; a row with no post from either side for 7 days closes on its own. A push comes when a team answers an offer whose player is also offered elsewhere. Nothing is sent from here.</p>
+      <p className="notes">Your offers are read from your DMs, theirs from DMs and trade-block posts, both from the hourly Slack read. Done or Dead closes a row until a newer offer comes in that conversation; a row with no post from either side for 7 days closes on its own. A trade in the feed closes the offers it settles, once: your trade's partner Done, any other offer naming a player who moved Dead (a push when it is another team's trade); Reopen undoes it. A push comes when a team answers an offer whose player is also offered elsewhere. Nothing is sent from here.</p>
     </section>
   );
 }

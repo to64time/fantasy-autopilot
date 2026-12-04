@@ -297,6 +297,24 @@ payrolls were adjusted by hand all day after the day's trades. `apps/worker/src/
   payrolls** (`requestHawksRead` with kind `league-refresh`), today's automatic count and the last five trades with what
   became of each.
 
+## Offers that close themselves (Kyle, Dec 3 2026: "Offers close themselves", "Mine + others' trades", "Push if not my trade")
+On Dec 3 four Thybulle rows were closed by hand after the Boston trade. `@fa/planner` `feedCloses` / `feedClosePush`,
+`apps/worker/src/lib/hawks-refresh.ts` `planFeedCloses`, run by the hourly read with build B's step (`autoRefresh`).
+- **What closes**: each feed trade once (the `hawks-refresh` state marks it `offers`), against the open rows whose
+  newest offer came before the trade and names a player it moved (either side, any version; names compared without
+  accents, suffixes or case; picks are not checked). Kyle's own trade: the partner's row **Done**, every other such row
+  **Dead**; another team's trade: such a row **Dead** (the player Kyle asked for went elsewhere). A trade with the
+  partner that moved nobody in the offer leaves the row open. Each row closes once, by the first trade.
+- **The record**: `settings.offerCloses` as Kyle's Done / Dead (`recordOfferClose`), actor `auto:feed-trade`, the trade
+  in `note` ("the trade of <time>: <line>"); it holds while the row's newest offer is the one closed. A newer offer
+  opens the row again; **Reopen** on the site removes it and the next read leaves it open (the trade is marked done).
+  A close that could not be recorded unmarks its trade, so the next read tries again.
+- **The push** (kind `hawks-trade-refresh`, once): only when another team's trade closed a row: the feed line, each
+  closed offer with the player who moved, any other open offer with a team in that trade, "Reopen on the Trades page
+  undoes it". None for Kyle's own trades and none for trades in the feed before build B's first read; the trade's
+  refresh push then does not follow.
+- **On the site**: a closed row says "Closed by the trade of …" under its Reopen.
+
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a
   team filter links to its posts); the posts themselves, newest first, each with its kind, team, text, link into Slack,

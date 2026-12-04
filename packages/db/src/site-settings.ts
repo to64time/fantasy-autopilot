@@ -237,7 +237,8 @@ export async function recordTradeReaction(db: Db, leagueId: string, r: TradeReac
 const OFFER_CLOSES_KEPT = 200;
 
 /**
- * Kyle's Done, Dead or Reopen on a row of the open offers list (build E, Dec 3 2026): Done and Dead are appended to
+ * Kyle's Done, Dead or Reopen on a row of the open offers list (build E, Dec 3 2026), or the hourly Slack read's when a
+ * feed trade settles the row (actor `auto:feed-trade`, with a `note`): Done and Dead are appended to
  * `settings.offerCloses` (the newest 200 kept); Reopen removes the row's closes. Returns whether anything changed.
  */
 export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCloseRecord, "how" | "at" | "by"> & { how: OfferCloseRecord["how"] | "open" }, actor: string, now: Date = new Date()): Promise<{ changed: boolean }> {
@@ -246,6 +247,7 @@ export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCl
   const offerId = text(c.offerId, "the offer", 120);
   const teamId = text(c.teamId, "the team id", 40);
   const teamName = text(c.teamName, "the team", 60);
+  const note = c.note === undefined ? undefined : text(c.note, "the note", 400);
   return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
     const list = current.offerCloses ?? [];
     if (c.how === "open") {
@@ -254,7 +256,7 @@ export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCl
     }
     const newest = list.filter((x) => x.key === key).at(-1);
     if (newest && newest.offerId === offerId && newest.how === c.how) return { result: { changed: false } };
-    const record: OfferCloseRecord = { key, offerId, teamId, teamName, how: c.how, at: now.toISOString(), by: actor };
+    const record: OfferCloseRecord = { key, offerId, teamId, teamName, how: c.how, at: now.toISOString(), by: actor, ...(note ? { note } : {}) };
     return { next: { ...current, offerCloses: [...list, record].slice(-OFFER_CLOSES_KEPT) }, result: { changed: true } };
   });
 }

@@ -569,7 +569,13 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   the nightly one checks each covered trade on the new rosters (`reflectedOn`: a sent player still on the sending team
   means Fantrax lags; one more refresh, `MAX_REFRESH_ATTEMPTS` = 2) and `refreshPushes` pushes once (kind
   `hawks-trade-refresh`) a trade with a team in an open row of the open offers list, never Kyle's own. The site's
-  Trades page has the card (`LeagueRefresh`: the button, today's count, the last five trades). **NFL custom scans** (Kyle,
+  Trades page has the card (`LeagueRefresh`: the button, today's count, the last five trades). **Offers that close
+  themselves** (Kyle, Dec 3 2026: "Mine + others' trades", "Push if not my trade"; docs/SLACK-INTEL.md → Offers that
+  close themselves): in the same step, before the pushes, `planFeedCloses` runs `@fa/planner` `feedCloses` once per
+  feed trade (marked `offers` in the state): Kyle's trade closes its partner's row Done and every other open row naming
+  a player who moved Dead, another team's trade such a row Dead; `recordOfferClose` (actor `auto:feed-trade`, the trade
+  in `note`) records them after the lock; `feedClosePush` pushes once for another team's trade (none for his own or a
+  trade seen before build B's first read), and the trade's refresh push does not follow. **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
   threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
   `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem

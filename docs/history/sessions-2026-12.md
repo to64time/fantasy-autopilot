@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d, continued — Thu Dec 3, 2026, about 6:55-7:15 PM PST: the luxury tax read; DMs read through 7:01 PM; `tpmle-length` recorded as disputed
+## Session 5d, continued — Thu Dec 3, 2026, about 6:55-8:25 PM PST: the luxury tax read; DMs read through 7:01 PM; `tpmle-length` recorded as disputed; offers that close themselves
 - #183's merge notice came in (already handled). The work branch was reset from main and pushed.
 - Kyle: "so what happens if im in hte luxury tax". The DMs since 6:15 PM read first (the talk of 6:42 PM had none; the
   Slack connector found the rest):
@@ -34,6 +34,25 @@ entries as they were written.
 - Kyle, 7:21 PM PST: "it went thru" (the Boston trade). Not yet on #woj-bombs (read at 7:21 PM); no read of the
   system's has seen it, so it stands as reported done. Boston's row marked Done (7:22 PM, `by: kyle:chat`). No chat
   can start a read (no Trigger.dev key here): the Trades page's Refresh, build B's next feed trade, or tonight's runs.
+- Kyle "i hit refresh": no `league-refresh` row in `read_requests` and no Vercel runtime error in the hour (the site
+  with the button deployed at 7:21 PM, `a8e8dec`); not run. Kyle asked twice more what the tax means (answered short)
+  and the room to apron #1 ($6,436,730 after Boston).
+- **"whats left to build"**: F (summer 2027), two ideas from the night (offers that close themselves, the fee due after
+  a trade), FO-1c, the PC-only Yahoo items. Kyle: **"Offers close themselves"**, then **"Mine + others' trades"** and
+  **"Push if not my trade"**.
+  - `@fa/planner` `open-offers.ts`: `FeedTrade`, `feedCloses` (each trade oldest first against the open rows whose
+    newest offer predates it and names a player it moved, `offerPlayers` over every version, `playerNameKey`; Kyle's
+    trade: partner Done, the rest Dead; another team's: Dead; each row once), `feedClosePush`; `OfferClose.note`.
+  - `@fa/db`: `OfferCloseRecord.note`, `recordOfferClose` takes it (no migration: settings is jsonb).
+  - The worker (`hawks-refresh.ts`): `RefreshTrade.offers` marks a trade done once (Reopen sticks); `planFeedCloses` in
+    `autoRefresh`'s lock before the refresh pushes (a closed row no longer draws one); `recordFeedCloses` after it
+    (actor `auto:feed-trade`; a failure unmarks the trade); the push only for another team's trade, never one seen
+    before build B's first read.
+  - The site: a closed row says "Closed by the trade of …"; the list's note says what closes on its own.
+  - Dry run on the 7:42 PM talk and `hawks-refresh` state (by SQL): the five seen trades against the open rows (Lakers,
+    Knicks, Indiana; Memphis quiet) close Indiana's (Vanderbilt to Chicago, 6:26 AM, after Gino's 11:10 PM offer), no
+    push; the LeBron and Poole trades predate the Lakers' and Indiana's newest offers.
+  - Tests: 5 planner, 3 worker (one on PGlite with a Reopen), 1 site render.
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open

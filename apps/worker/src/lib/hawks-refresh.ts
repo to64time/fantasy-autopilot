@@ -10,10 +10,13 @@
  * trade whose sent players are still on the sending team's roster after its refresh (`reflectedOn`) gets one more
  * refresh at a later hourly read. A trade with a team Kyle has an open offer with (the Trades page's open offers list)
  * pushes once, after its first refresh, or at once when the day's refreshes are used up (`refreshPushes`); trades of
- * his own push nothing. The state is one `hawks-refresh` snapshot, rewritten under an advisory lock. Reads only.
+ * his own push nothing. The same read closes the open offers each new feed trade settles, once per trade (Kyle, Dec 3
+ * 2026: "Offers close themselves", "Mine + others' trades", "Push if not my trade"; `planFeedCloses`): his trade's
+ * partner Done, any other row naming a player who moved Dead, a push only when another team's trade did it; Reopen on
+ * the site sticks. The state is one `hawks-refresh` snapshot, rewritten under an advisory lock. Reads the platforms only.
  */
-import { type LeagueTalk, type OfferRow, offerSummary, offerTime, pacificDay, plainFeed } from "@fa/planner";
-import { type Db, readRequests, snapshots } from "@fa/db";
+import { type FeedClose, type LeagueTalk, type OfferRow, feedClosePush, feedCloses, offerSummary, offerTime, pacificDay, plainFeed } from "@fa/planner";
+import { type Db, readRequests, recordOfferClose, snapshots } from "@fa/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { LEAGUE_TALK_KIND, offerCloses, talkRows } from "./hawks-slack";
@@ -52,8 +55,10 @@ export interface RefreshTrade {
   covered?: { at: string; by: "refresh" | "nightly"; reflected?: boolean; notYet?: string[]; unchecked?: true };
   /** The last refresh's check, when it differs from the first. */
   last?: { at: string; reflected?: boolean; notYet?: string[] };
-  /** When it was pushed (once). */
+  /** When it was pushed (once): its refresh push, or the push for the offers it closed. */
   pushed?: string;
+  /** When the open offers it settles were closed (once per trade, so a Reopen sticks), and which. */
+  offers?: { at: string; closed: Array<{ key: string; teamName: string; how: "done" | "dead"; moved: string[] }> };
 }
 
 export interface RefreshState {
@@ -238,6 +243,41 @@ export function refreshPushes(state: RefreshState, input: { rows: readonly Offer
   return { state: { ...state, trades }, pushes };
 }
 
+/** The actor of a close the hourly read makes. */
+export const FEED_CLOSE_ACTOR = "auto:feed-trade";
+
+/**
+ * The open offers the state's trades settle, each trade once (`offers` marks it, so Kyle's Reopen is not undone at the
+ * next read): Done or Dead per `feedCloses`, the push for another team's trade that closed one (none for Kyle's own, none
+ * for a trade in the feed before build B's first read), and the rows as they stand after. The caller records the closes
+ * (`recordOfferClose`) and unmarks a trade whose closes could not be recorded.
+ */
+export function planFeedCloses(state: RefreshState, input: { rows: readonly OfferRow[]; myTeamId: string; now: Date; league?: string }): { state: RefreshState; closes: FeedClose[]; pushes: RefreshPush[]; rows: OfferRow[] } {
+  const fresh = state.trades.filter((t) => !t.offers);
+  if (!fresh.length) return { state, closes: [], pushes: [], rows: [...input.rows] };
+  const closes = feedCloses({ rows: input.rows, trades: fresh, myTeamId: input.myTeamId });
+  const at = input.now.toISOString();
+  const byKey = new Map(closes.map((c) => [c.key, c]));
+  const rows = input.rows.map((r) => {
+    const c = byKey.get(r.thread.key);
+    return c ? { ...r, status: c.how, closed: { key: c.key, offerId: c.offerId, teamId: c.teamId, teamName: c.teamName, how: c.how, at, by: FEED_CLOSE_ACTOR, note: c.note } } : r;
+  });
+  const pushes: RefreshPush[] = [];
+  const trades = state.trades.map((t) => {
+    if (t.offers) return t;
+    const mine = closes.filter((c) => c.postId === t.postId);
+    const next: RefreshTrade = { ...t, offers: { at, closed: mine.map((c) => ({ key: c.key, teamName: c.teamName, how: c.how, moved: c.moved })) } };
+    // The rows after every close: the push's "still open" lines leave out a row an earlier trade closed.
+    const p = t.status === "seen" || t.pushed ? undefined : feedClosePush(t, mine, rows, input.league ? { league: input.league } : {});
+    if (p) {
+      pushes.push({ postId: p.postId, title: p.title, body: p.body, path: p.path });
+      next.pushed = at;
+    }
+    return next;
+  });
+  return { state: { ...state, trades }, closes, pushes, rows };
+}
+
 function coverLine(t: RefreshTrade): string {
   if (!t.covered) return "Not refreshed: the day's two automatic refreshes are used; tonight's sweep reads it (or Refresh on the Trades page).";
   const when = offerTime(t.covered.at);
@@ -359,12 +399,18 @@ export async function autoRefresh(db: Db, deps: AutoRefreshDeps): Promise<{ requ
   const firstTip = firstTipToday([...(p?.starters ?? []), ...(p?.bench ?? [])].map((x) => x.tipoff), now);
   const busy = (await db.select({ id: readRequests.id }).from(readRequests).where(and(eq(readRequests.leagueId, "hawks"), eq(readRequests.kind, "league-refresh"), inArray(readRequests.status, ["pending", "running"]))).limit(1)).length > 0;
   const rows = talkRows(deps.talk, await offerCloses(db), now);
+  const myTeamId = swept?.myTeamId ?? undefined;
   const planned = await withRefreshState(db, now, (s) => {
     const a = planAutoRefresh({ ...(s ? { state: s } : {}), talk: deps.talk, now, ...(swept ? { sweptAt: swept.at } : {}), ...(firstTip ? { firstTip } : {}), busy });
-    const pushed = refreshPushes(a.state, { rows, ...(swept?.myTeamId ? { myTeamId: swept.myTeamId } : {}), now });
-    return { state: pushed.state, result: { request: a.request, reason: a.reason, pushes: pushed.pushes } };
+    // The offers the new trades settle first: a row they close is no longer open for the refresh push.
+    const f = myTeamId ? planFeedCloses(a.state, { rows, myTeamId, now }) : { state: a.state, closes: [] as FeedClose[], pushes: [] as RefreshPush[], rows };
+    const pushed = refreshPushes(f.state, { rows: f.rows, ...(myTeamId ? { myTeamId } : {}), now });
+    return { state: pushed.state, result: { request: a.request, reason: a.reason, closes: f.closes, pushes: [...f.pushes, ...pushed.pushes] } };
   });
   let note = planned.reason;
+  const closed = await recordFeedCloses(db, now, planned.closes);
+  if (closed.text) note += `; ${closed.text}`;
+  const pushes = planned.pushes.filter((p) => !closed.failed.has(p.postId));
   let requestId: string | undefined;
   if (planned.request) {
     try {
@@ -376,7 +422,36 @@ export async function autoRefresh(db: Db, deps: AutoRefreshDeps): Promise<{ requ
       note += `; not asked: ${(e as Error).message}`;
     }
   }
-  const sent = await sendPushes(db, now, planned.pushes, deps.notify);
+  const sent = await sendPushes(db, now, pushes, deps.notify);
   if (sent.length) note += `; ${sent.length} pushed`;
   return { ...(requestId ? { requestId } : {}), note };
+}
+
+/** A trade's closes undone in the state: `offers` gone, and its push if the closes made it (a refresh push stays). */
+function unmarkCloses(t: RefreshTrade): RefreshTrade {
+  const { offers, pushed, ...rest } = t;
+  return pushed && pushed !== offers?.at ? { ...rest, pushed } : rest;
+}
+
+/**
+ * Record the closes the feed's trades made (actor `auto:feed-trade`, the trade in the note). A trade whose closes could
+ * not all be recorded is unmarked (`offers` and its push), so the next hourly read tries again; its push is not sent.
+ */
+async function recordFeedCloses(db: Db, now: Date, closes: readonly FeedClose[]): Promise<{ text: string; failed: Set<string> }> {
+  const failed = new Set<string>();
+  const made: string[] = [];
+  for (const c of closes) {
+    try {
+      const note = c.note.length > 400 ? `${c.note.slice(0, 399)}…` : c.note;
+      const r = await recordOfferClose(db, "hawks", { key: c.key, offerId: c.offerId, teamId: c.teamId, teamName: c.teamName, how: c.how, note }, FEED_CLOSE_ACTOR, now);
+      if (r.changed) made.push(`${c.teamName} ${c.how === "done" ? "Done" : "Dead"}`);
+    } catch {
+      failed.add(c.postId);
+    }
+  }
+  if (failed.size) {
+    await withRefreshState(db, now, (s) => ({ ...(s ? { state: { ...s, trades: s.trades.map((t) => (failed.has(t.postId) ? unmarkCloses(t) : t)) } } : {}), result: undefined }));
+  }
+  const text = [made.length ? `offers closed by the feed: ${made.join(", ")}` : "", failed.size ? `${failed.size} trade(s) to close again next read` : ""].filter(Boolean).join("; ");
+  return { text, failed };
 }

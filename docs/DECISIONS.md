@@ -296,6 +296,15 @@ session log (`docs/history/`) has the conversations.
     first tip-off; a third trade waits for the nightly sweep.
   - **"Only if it touches my offers"**: a push only for a trade with a team he has an open offer with (the open offers
     list); every other trade refreshes the page silently.
+- The luxury tax read and the Thybulle notices (about 7:00-7:22 PM PST, Session 5d): **"send keith and sam heads up
+  thybulle got moved"** (sent as him, one DM each, 7:16 PM); **"mark them dead"**, **"mark new orleans dead too"**;
+  after **"it went thru"**, Boston's row Done.
+- Offers that close themselves (about 7:40 PM PST, Session 5d; after "whats left to build", multiple choice **"Offers
+  close themselves"**; `docs/SLACK-INTEL.md` → Offers that close themselves, `@fa/planner` `feedCloses`,
+  `apps/worker/src/lib/hawks-refresh.ts` `planFeedCloses`):
+  - **"Mine + others' trades"**: his trade marks the partner's row Done and every other row with a player who moved
+    Dead; another team's trade marks a row naming a player who moved Dead; Reopen undoes it and sticks.
+  - **"Push if not my trade"**: one push when another team's trade closed one of his offers; his own close quietly.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
