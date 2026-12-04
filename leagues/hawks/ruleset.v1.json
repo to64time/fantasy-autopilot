@@ -625,6 +625,21 @@
       }
     },
     {
+      "id": "fee-increase-payment",
+      "summary": "An in-season payroll increase (a trade, a signing) must be paid or the move is undone (Pg. 2, Billing); a trade whose salary increase is not paid within 48 hours is reversed (Pg. 6, (B)). The clock is read from the trade's post in the site's feed (#woj-bombs), which comes once both teams accepted; the CBA counts from when it was \"posted and accepted by both teams\", so the system's deadline can be a little late, and the push says \"about\". A rise FODS shows with no trade of Kyle's behind it has no time written. Paid: FODS's \"Need Billing\" NO or \"Paid Up To\" covering the payroll after, or Kyle's Done. Kyle, Dec 3 2026: \"Fee after a trade\", \"Trade + FODS\", \"Push + 12h-left nudge\".",
+      "status": "encoded",
+      "encodedBy": [
+        "@fa/planner tradeFees / fodsRise / feePaid",
+        "apps/worker/src/lib/hawks-fees.ts"
+      ],
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 2 Billing; Pg. 6 trade reversals (B)",
+        "quote": "If your team’s salary increases at any point after the offseason end date is set via free agency or trades, you must pay the difference; or the transaction will be undone.",
+        "note": "Pg. 6: \"(B) The trade is illegal by salary limitations and payment is not made within 48 hours for any increases in salary.\""
+      }
+    },
+    {
       "id": "commissioner-controls",
       "summary": "Kyle is not the commissioner (Memphis is; Brooklyn, Minnesota, Washington assist). On Fantrax the connector may call only the read methods and confirmOrExecuteTeamRosterChanges (the lineup save); adminMode is always false. On FODS the write gate allows only the lineup submit path.",
       "status": "encoded",

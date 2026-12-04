@@ -254,7 +254,11 @@ Item 2 next ("B: same-day refresh", Dec 3) and **built** (Session 5d; Kyle's thr
 "whats left to build" (Dec 3), a new item ahead of item 6: **offers that close themselves** ("Offers close
 themselves", "Mine + others' trades", "Push if not my trade"), **built** (Session 5d; `docs/SLACK-INTEL.md` → Offers
 that close themselves): a feed trade marks the open offers it settles Done or Dead, once, with a push when it is
-another team's trade. Left: item 6.
+another team's trade. Then, at the next "what is left to build" (Dec 3), **the fee after a trade** ("Fee after a
+trade", "Trade + FODS", "Push + 12h-left nudge"), **built** (Session 5d; ruleset provision `fee-increase-payment`,
+`docs/ARCHITECTURE.md` → `apps/worker`): Kyle's trade in the feed puts the fee it adds on his to-do with one push and the
+48-hour deadline, a nudge 12 hours before, FODS's read confirms it paid or catches a rise with no trade behind it. Left:
+item 6.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

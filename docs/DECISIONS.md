@@ -305,6 +305,13 @@ session log (`docs/history/`) has the conversations.
   - **"Mine + others' trades"**: his trade marks the partner's row Done and every other row with a player who moved
     Dead; another team's trade marks a row naming a player who moved Dead; Reopen undoes it and sticks.
   - **"Push if not my trade"**: one push when another team's trade closed one of his offers; his own close quietly.
+- The fee after a trade (about 8:15 PM PST, Session 5d; after "what is left to build", multiple choice **"Fee after a
+  trade"**; ruleset provision `fee-increase-payment`, `@fa/planner` `nba/fee-due.ts`, `apps/worker/src/lib/hawks-fees.ts`):
+  - **"Trade + FODS"**: his trade in #woj-bombs puts the fee it adds on his to-do within the hour, with the 48-hour
+    deadline (CBA Pg. 6 (B)); FODS's salary read confirms it paid and catches a rise with no trade behind it (a
+    signing, a claim; no time written, Pg. 2).
+  - **"Push + 12h-left nudge"**: one push when it comes due, the to-do until FODS shows it paid or he taps Done, and a
+    second push 12 hours before a trade's deadline only if it is still open.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

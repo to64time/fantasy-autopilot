@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d, continued — Thu Dec 3, 2026, about 6:55-8:25 PM PST: the luxury tax read; DMs read through 7:01 PM; `tpmle-length` recorded as disputed; offers that close themselves
+## Session 5d, continued — Thu Dec 3, 2026, about 6:55-8:40 PM PST: the luxury tax read; DMs read through 7:42 PM; `tpmle-length` recorded as disputed; offers that close themselves; the fee after a trade
 - #183's merge notice came in (already handled). The work branch was reset from main and pushed.
 - Kyle: "so what happens if im in hte luxury tax". The DMs since 6:15 PM read first (the talk of 6:42 PM had none; the
   Slack connector found the rest):
@@ -59,6 +59,24 @@ entries as they were written.
   see", "Wanted a expiring". The read: Boston's accept on both sites agrees with Kyle's "it went thru", still not a
   system read; Lonzo's re-sign or walk read comes once he is on the roster (his $10M is a cap hold next summer until
   renounced); Kyle's "max" reads as banter. Nothing to answer.
+- PR #189 merged after CI (main `499e09e`), Deploy jobs ran (8:24 PM PST). Kyle: **"what is left to build"**: the fee
+  after a trade, F (summer 2027), custom scans, the PC-only Yahoo items, FO-1c (a check, not a build). Kyle: **"Fee
+  after a trade"**, then **"Trade + FODS"** and **"Push + 12h-left nudge"**.
+  - Found on the way: CBA Pg. 6 (B) reverses a trade whose salary increase is not paid within 48 hours (Pg. 2: any
+    in-season increase must be paid or it is undone). Ruleset provision `fee-increase-payment` (encoded; the clock read
+    from the feed post, the CBA's "posted and accepted by both teams" a little earlier).
+  - FODS's count of the payroll is its space to the lines, not the active unit's total (Wed Dec 2: $201,578,270 against
+    $204,908,100). `@fa/planner` `nba/fee-due.ts`: `fodsPayroll`, `tradeFees` (FODS's read before the trade, Kyle's
+    trades since chained on, each side priced from FODS), `fodsRise`, `feePaid`, `feeTodo`, `feeDuePush`.
+  - Checked on the real trades: from Tue's read ($199,446,757), Poole for Ayton -$9,187, Jackson for Simmons + Keon
+    Johnson +$2,140,700: $201,578,270, FODS's own count. The Jackson trade adds about $5.71 (tier 3 then the tax
+    band), due by about Fri Dec 4, 11:00 PM PST; Boston's adds $3.30 when it posts (not in the feed at 7:42 PM).
+  - The worker (`lib/hawks-fees.ts`): `tradeFeeDues` at each hourly read, `fodsFeeCheck` after each FODS read; a
+    by-hand `contract` row per fee (`{ fee: key }`), one push, a nudge at 12 hours left, confirmed when FODS shows it
+    paid. `contractReminders`' deadline pushes take their deadline's rows only. The Cap tab's unpaid line uses FODS's
+    count.
+  - Tests: 10 planner (the real reads and trades), 5 worker on PGlite (the row, one push, the nudge, a failed push
+    retried, FODS paid, a rise with no trade).
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
