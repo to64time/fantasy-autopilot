@@ -764,6 +764,17 @@
         "locator": "The league's Slack, Washington Wizards (Joey), Mon Nov 30 2026 5:13 PM and 6:18 PM PST (Kyle's screenshots)",
         "quote": "1 - A standard waive keeps the players full remaining contract on your books as dead money. None of it comes off, and the player becomes a Free Agent immediately. 2 - If a player has multiple years left, you can pull all remaining salary, including any options, forward into this year to waive it all at once. ... Or I can waive and stretch, and spread the money over multiple years. 3 - There is no limit to number of waived, or waived and stretched players. 4 - Dead money is not tradable, and remains with the team that waives the player. [6:18 PM] 1 - Yes, this year means the new season. If you waive in summer ‘27 then the salary pulled forward is pulled into the 27-28 season 2 - Deadline is end of the regular season 3 - Our current process for waive and stretch is to spread the dead money evenly"
       }
+    },
+    {
+      "id": "buyouts",
+      "summary": "A one-year buyout is negotiated with the player's agent when the team asks; a part-buyout / part-waive-and-stretch is up to the agent; a team at any payroll status may buy out or stretch (CBA Pg. 10). How much an agent takes off is case by case (Billy the Kid Sports Agency, Dec 3 2026: \"depends on if we feel there will be a market for the player\"). Disputed: whether the salary left after a buyout can be spread over later seasons. The CBA says the rest \"can be spread evenly for up to five years\"; Billy answered Kyle on Dec 3 2026 \"I don't believe the remainder of a buyout can be stretched\". On Kyle's list of commissioner questions (Dec 3). Every buyout is a cap move Kyle makes himself; the system never buys out. Not encoded: neither `cap` nor the re-sign grade models a buyout.",
+      "status": "disputed",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 10 Waivers/Buyouts/Retirements/etc.",
+        "quote": "One-year buyouts may be negotiated with the respective player’s Agent if requested. Agents can negotiate part-buyout/part-waive & stretch, but that is up to the agent’s discretion. Whatever remaining salary exists post buyout can be spread evenly for up to five years. A team at any payroll status can conduct a buyout or waive and stretch provision.",
+        "note": "The other side: Billy the Kid Sports Agency's DM to Kyle, Thu Dec 3 2026 3:50 PM PST (https://thedynastyassociation.slack.com/archives/D093R58U202/p1796341836419319), answering Kyle's 2:18 PM questions: \"Buyouts are case by case, depends on if we feel there will be a market for the player. I don't believe the remainder of a buyout can be stretched\". Kyle (Dec 3, multiple choice: \"Record + ask commish\"): recorded as disputed and added to the commissioner questions; nothing sent."
+      }
     }
   ]
 }
