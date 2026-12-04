@@ -76,6 +76,7 @@ export const QUESTION_WORDS: Record<string, RegExp> = {
   "lottery-draw": /\blottery\b|\bping ?pong\b/i,
   "apron2-one-for-many": /\bapron\b|\baggregat/i,
   "trade-band-basis": /\bapron\b|\b110 ?%|\b125 ?%/i,
+  "tpmle-length": /\bTPMLE\b|\bmid[- ]?level\b|\bMLE\b/i,
 };
 
 /** The open questions a text touches, in the ruleset's order. */

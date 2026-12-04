@@ -123,6 +123,8 @@ describe("the DM push", () => {
     const q = dmPush({ key: "n", posts: [need] }, ctx({ news: { targets: [], sells: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }] } }))!;
     expect(q.body).toContain("Denver Nuggets wants a forward; you have Kyle Kuzma to sell.");
     expect(questionsTouched("nothing about rules here", questions)).toEqual([]);
+    const tpmle = { id: "tpmle-length", summary: "How long a taxpayer's mid-level (TPMLE) contract may run." };
+    expect(questionsTouched("Can I give him 4 years with the TPMLE?", [...questions, tpmle]).map((x) => x.id)).toEqual(["tpmle-length"]);
   });
 
   it("groups per conversation and poster, leaves out Kyle's own posts and channels, and quotes at most four", () => {

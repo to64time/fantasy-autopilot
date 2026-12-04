@@ -101,7 +101,9 @@ minimum salaries), the number is not in this document.
 - Ways to exceed the soft cap: bird rights/extensions, matching own RFAs, MLE, bi-annual (every other season), minimum,
   draftees, two-ways, 125% + $100k trades, waivers/retirements. **The signing method must be declared** with the agent
   and on WordPress; the MLE may be used before cap space if articulated (Pg. 7).
-- Luxury tax: the MLE becomes the taxpayer MLE (less, 2 years). Apron #1: lose the bi-annual, S&T limits, cannot sign
+- Luxury tax: the MLE becomes the taxpayer MLE (less, 2 years; but Pg. 9 lets "non-tax and taxpayers" mid-level players
+  sign "up to four seasons": provision `tpmle-length`, disputed, on the commissioner questions; the TPMLE's amount is
+  not written). Apron #1: lose the bi-annual, S&T limits, cannot sign
   in-season waived players above the minimum, trades at 110%. Apron #2: no MLE at all, no aggregation, picks 7 years out
   frozen, even-or-less salary back (Pg. 7-8).
 - RFAs: qualifying offer by a Slack-announced date, 48-hour match right, outside offers up to 4 years at ≤ the bird-rights

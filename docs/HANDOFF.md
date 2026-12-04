@@ -1,10 +1,11 @@
-# Handoff — Thu Dec 3, 2026, about 6:55 PM PST (Session 5d: builds E, D, B and every DM read live)
+# Handoff — Thu Dec 3, 2026, about 7:15 PM PST (Session 5d: builds E, D, B live; the Boston Thybulle deal sent; the luxury tax read)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Thu Dec 3, 6:15 PM PST** (Mike's 5:37-5:42 PM Zuby offers and Kyle's "2 firsts" counter at 5:43 PM
-read; nothing after). Every chat on this repo starts by reading the DMs after this time and giving each conversation the
+**DMs read through: Thu Dec 3, 7:01 PM PST** (Boston's yes to Thybulle at 6:52-6:57 PM and Kyle's "Sent it on Fantrax
+and the website" at 7:00 PM; Mike's (NOP) "Hes not even really worth a 1st and 2nd" at 6:58 PM, Kyle's "Ok" and
+"Thyebulle is of the table fyi" at 7:01 PM). Every chat on this repo starts by reading the DMs after this time and giving each conversation the
 GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
@@ -19,7 +20,9 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
   Mike's Zuby offer came as an answer push (Thybulle offered elsewhere), as built.
 - **Build E, the open offers list** (PR #181), builds A and C. HypeSeason (Yahoo): every lineup waits for Kyle's
   Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`.
-- Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
+- Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45 on the system's reading); 14 of 15. **In the tax**
+  this season it costs money, not moves: $3.30 per $1M over the line instead of $1.93; the mid-level is the TPMLE
+  (already used on Achiuwa, $0 left); trades still at 125% + $100k. The limits start at apron #1 ($209,015,000).
 
 ## Broken or waiting
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
@@ -29,23 +32,29 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
   tests need a capture from Kyle's PC. Kyle's own offers are read from one-to-one DMs only.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **Zuby (New Orleans, Mike):** "Harris and a 1st", then "1st and 2nd"; Kyle asked "2 firsts" (5:43 PM). On the model
-  any 2028 first and a second beats Zuby (about 2,390 over the window); the HOU 2028 first is the one to name if Mike
-  comes back with one first; take no deal built on NO's own late firsts alone. Harris is worth nothing.
-- **Thybulle** (sell by Jan 15 for a 2nd), four offers out: Keith (CHA), Mikey (BOS), Mike (NOP: "Ill think about it"),
-  Sam (DEN: wants the bigger Thybulle + Kuzma deal, needs extension numbers).
+- **Thybulle to Boston (Mikey)** for Lonzo Ball ($10.0M, expiring) + Boston's 2030 2nd: agreed 6:56 PM, Kyle sent it
+  on Fantrax and WordPress at 7:00 PM. **Not confirmed** until Fantrax shows it. Legal (125% + $100k of $9.0M is
+  $11.35M). Payroll +$1.0M to $202,578,270 ($2.15M over the tax line, $6.44M under apron #1), fee $50.75 (+$3.30):
+  an in-season increase must be paid or the trade is undone (Pg. 2). Sheds Thybulle's $29.16M for 2027-30. Lonzo's
+  $10M is a cap hold next summer until renounced on WordPress. Then: tell Keith (CHA) and Sam (DEN) Thybulle is off
+  and mark their rows Dead (NOP was told at 7:01 PM).
+- **League fees:** FODS says need billing, paid up to the soft cap only; the over-cap fee (about $50.75 after Boston,
+  the league's Salary Calculator decides) is unpaid, and an unpaid roster scores no points (Pg. 4).
+- **Zuby (New Orleans, Mike):** Mike walked back his "1st and 2nd" ("Hes not even really worth a 1st and 2nd"); Kyle
+  "Ok". Hold Zuby; if Mike comes back, one first + a second works only with the HOU 2028 first.
 - **Kuzma:** Billy: "I'll look at Kuzma"; Sam may talk extension with him. **Dallas (Noah):** Kyle asked for draft
   capital (5:13 PM). Ausar + Huerter + the DEN 2030 1st is +3.36 after salary; Phoenix (Hart + Wells + 2030 1st, +5.5)
   stays the screen's best.
 - **Achiuwa:** the Knicks passed (mark their row Dead); the Lakers' Mykhailiuk + Jordan + Reese waits (+4.8 after salary).
 - **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15; `withheld-salary`;
-  `buyouts` (disputed). League fees unpaid on FODS (about $42).
+  `buyouts` (disputed); `tpmle-length` (disputed: 2 years on Pg. 8, four on Pg. 9); `tax-method` (per tier, as the
+  system reads it, or the top rate on the whole over-cap payroll: $50.75 or about $124 after Boston).
 
 ## Next
 1. The first #woj-bombs trade after the deploy: the refresh's run note (`hawks-read`), the `hawks-refresh` snapshot,
    the Trades page's "Rosters and payrolls" card (or tap Refresh once to see it work).
 2. After tonight's sweep: the Trades page's Buyers section for Kuzma and Thybulle; tonight's `hawks-league`
    `resign.note`. Billy's Kuzma numbers, once he answers, into `leagues/hawks/front-office.json` `quotes`.
-3. The trade answers (Mike, Keith, Mikey, Sam, Noah, the Lakers), each read at the start of the next chat. FO-1c after
-   Dec 15; build F when Kyle picks.
+3. Fantrax confirms the Boston trade (the roster, the cap sheet, the open offers); the other trade answers (Keith,
+   Sam, Noah, the Lakers), each read at the start of the next chat. FO-1c after Dec 15; build F when Kyle picks.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
