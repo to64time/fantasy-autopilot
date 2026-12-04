@@ -1,13 +1,13 @@
-# Handoff — Fri Dec 4, 2026, about 9:25 AM PST (Session 5d: builds E, D, B, "offers close themselves", the fee after a trade, the payroll fix; the fee pushes now ring; Thybulle to Boston confirmed)
+# Handoff — Fri Dec 4, 2026, about 4:00 PM PST (Session 5d: builds E, D, B, "offers close themselves", the fee after a trade, the payroll fix; the fee pushes now ring; Thybulle to Boston confirmed)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Fri Dec 4, 4:12 AM PST** (read at 9:20 AM: Sam (DEN) "No way!" at 4:12 AM, to Kyle's "Ya might give
-him the max this offseason" on Lonzo; banter, nothing to answer; nothing else after Thu 7:42 PM, none after the 8:42 AM
-read by the Slack connector). Every chat on this repo starts by reading the DMs after this time and giving each
-conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in
-`docs/SLACK-INTEL.md` → Every DM).
+**DMs read through: Fri Dec 4, 3:48 PM PST** (read at 3:55 PM: Billy (Kuzma's agent) at 12:46 PM, "Kuzma is probably
+right around MLE ... could reasonably get 4 years $69 million total ($17.25M avg) ... we'd need to look at something
+more attractive than that"; the Lakers' Chris "checking in" at 3:48 PM on his Achiuwa offer; Sam's "No way!" at 4:12 AM,
+banter). Every chat on this repo starts by reading the DMs after this time and giving each conversation the GM's full
+read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
 - **The fee pushes ring** (PR #193, Fri morning): filed in the decisions group (`FEE_NOTICE`). The first two, Jackson
@@ -35,9 +35,15 @@ conversation the GM's full read, then moves this line (CLAUDE.md → The front o
   **$3.30, by Sun Dec 6, 6:35 AM PST** (48 hours from the feed post, CBA Pg. 6 (B): unpaid, the trade is reversed).
   Tap Done on the to-do once paid (FODS showing it paid clears it too). An unpaid roster scores no points (Pg. 3-4).
 - Lonzo's $10M is a cap hold next summer until renounced on WordPress.
+- **The Lakers' Achiuwa offer** (Chris, Dec 3: Svi Mykhailiuk + DeAndre Jordan + Julian Reese; "checking in" Fri 3:48
+  PM), re-checked on Fri's FODS counts (Lakers $189,445,073): illegal as offered (125% + $0.1M: $11.63M max in for
+  $9.22M out); fits only if Kyle keeps at least $3.42M and only on the "salaries that move" reading (`withheld-salary`,
+  open); three for one puts him at 16 (a cut posted with it, Pg. 6 (A)). Thu morning's grade: -3.76 a game before
+  salary, +4.78 after it with $3.42M kept; + their MEM 2027 1st +12.23 (them -4.46). GM: counter with that 1st, else
+  keep him. **Kuzma:** Billy's number (a floor of 4 years / $69M) not recorded as a quote until Kyle says.
 - **Zuby (NOP, Mike):** hold; a first + a second only with the HOU 2028 first. **Kuzma:** Billy "I'll look at Kuzma";
   Dallas asked for draft capital. Phoenix (Hart + Wells + 2030 1st, +5.5) stays the screen's best. **Achiuwa:** the
-  Knicks passed (row Dead); the Lakers' offer waits (+4.8 after salary).
+  Knicks passed (row Dead).
 - **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15; `withheld-salary`;
   `buyouts` and `tpmle-length` (disputed); `tax-method`; when the 48 hours start (the feed post is used).
 - **"whats left to build"** (Fri 9:17 AM): build F (summer 2027) or a smaller item, his pick.

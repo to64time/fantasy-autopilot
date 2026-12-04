@@ -22,6 +22,21 @@ entries as they were written.
 - The DMs since Thu 7:42 PM read (the 8:42 AM talk, then the Slack connector after it): Sam (DEN) "No way!" at 4:12
   AM, to Kyle's "Ya might give him the max this offseason" on Lonzo. The read: banter about Lonzo, no trade in it;
   nothing to answer. Nothing else.
+- PR #193 merged after CI (main `7a07340`, 9:32 AM PST), Deploy jobs ran. Kyle was asked to pick the next build (F,
+  group-DM offers, the matchup fallback, nothing); his answer, at about 3:49 PM PST: **"What's your thoughts on this
+  deal?"**. The DMs since 4:12 AM read (Slack connector): Billy at 12:46 PM (Kuzma "right around MLE ... 4 years $69
+  million total ($17.25M avg) ... we'd need to look at something more attractive than that") and the Lakers' Chris at
+  3:48 PM ("checking in", on Dec 3's "Svi, Jordan, Reese for him", which the offer reader had not parsed: only Dec 2's
+  version is stored).
+  - The Lakers' offer re-checked with `checkTradeSalary` on Fri's FODS counts (scratch script, nothing in the repo
+    changed): the Lakers $189,445,073 (FODS's League Index; Thu's by-hand $205.4M is gone), over the cap: 125% + $0.1M,
+    $11.625M max for $9.22M out; illegal as offered; the least kept $3.42M on the "salaries that move" reading only
+    (none on full salaries; `withheld-salary` open); the Hawks $202,578,270 → $200,174,231, under the tax line, fee
+    $50.75 → $43.16; 16 on the main roster (a corresponding cut, Pg. 6 (A)). Values from Thu morning's grade of the same
+    version (-3.76 / +2.47 before salary; +4.78 after with $3.423M kept; + MEM 2027 1st +12.23 / -4.46). The Lakers'
+    picks: MEM 2027, DEN 2028, LAC 2030, LAL 2032, PHI 2033 1sts; no 2nds.
+  - GM: counter with the MEM 2027 1st, else keep Achiuwa. Billy's Kuzma number is a market floor, not recorded in
+    `front-office.json` `quotes` without Kyle's word (DECISIONS, Dec 3: "Tell a chat").
 
 ## Session 5d, continued — Thu Dec 3, 2026, about 6:55-9:15 PM PST: the luxury tax read; DMs read through 7:42 PM; `tpmle-length` recorded as disputed; offers that close themselves; the fee after a trade; the payroll fix
 - #183's merge notice came in (already handled). The work branch was reset from main and pushed.
