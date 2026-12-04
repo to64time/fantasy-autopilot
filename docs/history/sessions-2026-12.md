@@ -54,6 +54,10 @@ entries as they were written.
   Poole walking on a sell-by-deadline card and Kuzma walking as incoming equal the planner's grade with `mine` set by
   hand; the switch's grade equals the line's other number). `pnpm check` green (1,963 tests). Left out: a buyout quote
   (extension numbers only).
+- Kyle: "merge it when ci passes". PR #179 (draft, then ready; CI green), merged 3:51 PM PST (`f4ad060`); Deploy jobs
+  → worker `20261203.3` (3:53 PM); Vercel built the site. **ESPN verified** on the 4:00 PM pre-tip run: 101 players
+  from the `site.web.api.espn.com` mirror at its address (`site.api.espn.com` refused, 403, kept in `refused`); the
+  plan saved as before.
 
 ## Session 5b — Wed Dec 2, 2026, about 5:00-5:20 PM PST (cloud chat): the Lakers' offer for Achiuwa graded (branch `claude/sweet-einstein-cikv5m`)
 - Kyle's screenshot of Chris's DM (3:59 PM PST): Jordan + Mykhailiuk + 2033 2nd for Achiuwa, "you cover half"; "rate
