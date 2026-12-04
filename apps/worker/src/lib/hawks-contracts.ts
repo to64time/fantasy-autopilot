@@ -565,10 +565,13 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
       if (t.ok) out.cancelled++;
     }
     if (!fo.reminders.push) continue;
-    const rows = await db
-      .select({ id: actions.id, explanation: actions.explanation })
-      .from(actions)
-      .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted"), eq(actions.periodKey, periodKey)));
+    // This deadline's rows only: a drafted signing or a fee owed (`hawks-fees.ts`) is a contract row too, and can share the day.
+    const rows = (
+      await db
+        .select({ id: actions.id, explanation: actions.explanation, payload: actions.payload })
+        .from(actions)
+        .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted"), eq(actions.periodKey, periodKey)))
+    ).filter((r) => payloadOf(r.payload).deadline === d.id);
     if (!rows.length) continue;
     const notes = await db
       .select({ actionId: actionEvents.actionId, note: actionEvents.note })

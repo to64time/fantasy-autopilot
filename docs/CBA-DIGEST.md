@@ -33,6 +33,8 @@ minimum salaries), the number is not in this document.
   Billed before the Rookie Draft, then again for summer tax; any in-season increase must be paid or the transaction is
   undone; no refunds for cutting salary (Pg. 2). **Unpaid roster = no points** (Pg. 4). My Team on FODS showed "NEED
   BILLING: YES" on Oct 20; whether Fantrax enforces it is the commissioner's business, but the planner should flag it.
+  A trade whose salary increase is not paid **within 48 hours** is reversed (Pg. 6, (B)): Kyle's trades in the feed go
+  on his to-do with that deadline and a push, a nudge 12 hours before (provision `fee-increase-payment`, Dec 3 2026).
 - Prize pool: 30 × $75 + fees. Champion 40%, division winners 25%, runner-up 18%, in-season tournament 5%, agents 5%,
   team & player awards 4.5%, agent champion 2.5% (Pg. 2).
 - Awards (new, 4.5% of the pool, regular-season fantasy points only): MVP (most FP, 25% of the awards pool), DPOY

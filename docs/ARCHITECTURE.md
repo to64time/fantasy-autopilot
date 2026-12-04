@@ -575,7 +575,22 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   feed trade (marked `offers` in the state): Kyle's trade closes its partner's row Done and every other open row naming
   a player who moved Dead, another team's trade such a row Dead; `recordOfferClose` (actor `auto:feed-trade`, the trade
   in `note`) records them after the lock; `feedClosePush` pushes once for another team's trade (none for his own or a
-  trade seen before build B's first read), and the trade's refresh push does not follow. **NFL custom scans** (Kyle,
+  trade seen before build B's first read), and the trade's refresh push does not follow. **The fee after a trade**
+  (Kyle, Dec 3 2026: "Fee after a trade", "Trade + FODS", "Push + 12h-left nudge"; ruleset provision
+  `fee-increase-payment`; `@fa/planner` `nba/fee-due.ts`, subpath `nba-fee-due`; `lib/hawks-fees.ts`): after the
+  refresh step each hourly read runs `tradeFeeDues`: each of Kyle's feed trades whose 48 hours (CBA Pg. 6 (B)) have not
+  run out goes through `tradeFees` (his payroll from FODS's count at the read before it, `fodsPayroll`: the luxury-tax
+  line less FODS's space to it, not the unit's total; his earlier trades since that read chained on; each side's
+  players priced from the newest `fods-rosters` and `fods-my-team`, a G-League contract $0, an unknown name $0 and
+  named; the fee per tier by `taxBill`), and one that adds fee FODS shows unpaid becomes a by-hand `contract` row
+  (payload `{ fee: "trade:<post>" }`, explanation `{ summary, todo, fee }`, alerted: the to-do's Done / Skip). After
+  each FODS salary read (`capRead`), `fodsFeeCheck` confirms every open fee row FODS now shows paid (`feePaid`: Need
+  Billing NO, or Paid Up To covering the payroll after; `platformRef` the read) and records a rise since the read
+  before with no trade of Kyle's in the feed between (`fodsRise`, key `fods:<read>`, no deadline). `sendFeePushes` (kind
+  `hawks-fee`, group reminder) pushes each new row once (notes `fee push due` / `fee pushed`, noted only once
+  delivered) and nudges once 12 hours or less before a trade's deadline (`fee nudge pushed`); several in one push.
+  `contractReminders`' deadline pushes take their deadline's rows only (a fee row can share the day). The Cap tab's
+  "Paid up to" line counts unpaid on FODS's count too. **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
   threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
   `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem

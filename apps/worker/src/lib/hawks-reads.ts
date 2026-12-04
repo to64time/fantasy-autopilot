@@ -9,12 +9,14 @@ import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
+import type { FeePush } from "@fa/planner";
 import { auth } from "@trigger.dev/sdk";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { connectBrowserless } from "./browserless";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
 import { refreshContractBoard } from "./hawks-contracts";
+import { fodsFeeCheck } from "./hawks-fees";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 
 export const HAWKS_LEAGUE = "hawks";
@@ -302,6 +304,8 @@ export interface ReadDeps {
    * then the trades it covers (lib/hawks-refresh.ts); `failed` puts the trades it was asked for back to waiting.
    */
   refresh?: { sweep: (now: Date) => Promise<string>; failed?: (now: Date) => Promise<void> };
+  /** The fee after a trade's push (lib/hawks-fees.ts): a fee FODS shows owed, a nudge due. */
+  feeNotify?: (p: FeePush) => Promise<void>;
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
@@ -344,6 +348,8 @@ async function capRead(db: Db, deps: ReadDeps, now: () => Date): Promise<string>
   } finally {
     await fods.close();
   }
+  // The fees (Kyle, Dec 3 2026: "Trade + FODS"): what this read shows paid, a payroll rise with no trade behind it.
+  note += `; ${await fodsFeeCheck(db, { now: now(), ...(deps.feeNotify ? { notify: deps.feeNotify } : {}) })}`;
   // FODS let the read in: the sign-in its exception was waiting for has happened (the stored login or a fresh
   // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
   const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");

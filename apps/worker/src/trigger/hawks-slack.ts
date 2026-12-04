@@ -11,6 +11,7 @@ import { SlackUserClient } from "@fa/connector-slack";
 import { openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
 import { HAWKS_LEAGUE, HAWKS_READ } from "../lib/hawks-reads";
+import { tradeFeeDues } from "../lib/hawks-fees";
 import { autoRefresh } from "../lib/hawks-refresh";
 import { MissingSlackTokenError, readSlack, slackReadFailed, slackSettings } from "../lib/hawks-slack";
 import { notifyHawks } from "./hawks-daily";
@@ -65,7 +66,15 @@ export const hawksSlack = schedules.task({
         }
         logger.info("hawks refresh", { refresh });
       }
-      return { note: r.note, ...(refresh ? { refresh } : {}) };
+      // The fee after a trade (Kyle, Dec 3 2026: "Fee after a trade", "Trade + FODS", "Push + 12h-left nudge"): his trade
+      // in the feed on his to-do with one push, and the nudge 12 hours before its 48 hours run out. Never throws.
+      const fees = await tradeFeeDues(db, {
+        now: new Date(),
+        ...(r.talk && !r.backfill ? { talk: r.talk } : {}),
+        notify: (p) => notifyHawks(db, { group: "reminder", kind: "hawks-fee", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+      });
+      logger.info("hawks fees", { fees });
+      return { note: r.note, ...(refresh ? { refresh } : {}), fees };
     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);
