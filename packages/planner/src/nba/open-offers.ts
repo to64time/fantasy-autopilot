@@ -8,7 +8,10 @@
  * the conversation opens it again) or nobody has posted in it for seven days ("Button + 7 days quiet"): a closed row stays
  * in the history below the open ones. A Hawks player or pick in the newest offer of two open rows with different teams is
  * a conflict ("Page + push on reply"): the page warns on both rows, and when the other team answers in one of them the
- * worker pushes once, naming the other open offers (`conflictLines`, `offerReplyPush`). Reads only: nothing is sent.
+ * worker pushes once, naming the other open offers (`conflictLines`, `offerReplyPush`). A trade in the site's feed closes
+ * the rows it settles (`feedCloses`; Kyle, Dec 3 2026: "Offers close themselves", "Mine + others' trades", "Push if not my
+ * trade"): Done for the partner of Kyle's own trade, Dead for any other row naming a player who moved, one push when
+ * another team's trade did it (`feedClosePush`). Reads only: nothing is sent.
  */
 import type { TalkPost } from "./league-talk";
 import { type DetectOffersOptions, type OfferPush, type OfferReply, type TradeOffer, offerPath, offerTime, ownFirstNames, readOffer, sameConversation, teamShortName } from "./trade-offers";
@@ -124,6 +127,8 @@ export interface OfferClose {
   how: "done" | "dead";
   at: string;
   by: string;
+  /** Why, when the system closed it (a feed trade: "the trade of Thu, Dec 3, 7:05 PM PST: Atlanta Hawks send …"). */
+  note?: string;
 }
 
 /** A row with no post from either side for this long closes on its own (Kyle, Dec 3 2026: "Button + 7 days quiet"). */
@@ -227,4 +232,110 @@ export function offerReplyPush(row: OfferRow, answers: ReadonlyArray<{ id: strin
   ];
   const names = row.conflicts.map((c) => c.name.split(/\s+/).slice(1).join(" ") || c.name);
   return { postId: newest.id, teamId: row.thread.teamId, title: `${who} answered: ${names.join(" + ")} also offered elsewhere`, body: lines.join("\n"), path: row.offer ? offerPath(row.offer, 0, ctx.league) : `/l/${ctx.league ?? "hawks"}/trades#offers` };
+}
+
+// ---- Offers that close themselves (Kyle, Dec 3 2026: "Offers close themselves", "Mine + others' trades", "Push if not
+// my trade") ----
+
+/** A trade of the site's feed (#woj-bombs), one per post: what each team sent, players only (picks are not checked). */
+export interface FeedTrade {
+  postId: string;
+  at: string;
+  /** The post in plain words ("Atlanta Hawks send Matisse Thybulle to Boston Celtics for Lonzo Ball, 2030 2nd (BOS)"). */
+  line: string;
+  teams: ReadonlyArray<{ teamId: string; name: string; sent: readonly string[] }>;
+}
+
+/** One row a feed trade closes. */
+export interface FeedClose {
+  key: string;
+  offerId: string;
+  teamId: string;
+  teamName: string;
+  how: "done" | "dead";
+  /** The players of the row's newest offer the trade moved. */
+  moved: string[];
+  postId: string;
+  /** Kyle's own trade. */
+  mine: boolean;
+  /** For the row's history: "the trade of <time>: <line>". */
+  note: string;
+}
+
+/** Lower case, letters only, suffixes gone ("Kelly Oubre Jr." and "Kelly Oubre" are one; "Nikola Jokić" and "Jokic" too). */
+export const playerNameKey = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, "")
+    .replace(/\b(?:jr|sr|ii|iii|iv)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Every player named in an offer, either side, every version (picks left out). */
+export function offerPlayers(o: Pick<TradeOffer, "versions">): string[] {
+  const out = new Set<string>();
+  for (const v of o.versions) {
+    v.giveNames.slice(0, v.give?.length ?? 0).forEach((n) => out.add(n));
+    v.getNames.slice(0, v.get?.length ?? 0).forEach((n) => out.add(n));
+  }
+  return [...out];
+}
+
+/**
+ * The rows the feed's trades close, oldest trade first, each row at most once: an open row whose newest offer came
+ * before the trade and names a player the trade moved. Kyle's own trade marks its partner's row Done when the offer
+ * there names a player who moved (the deal that went through) and every other such row Dead (Thybulle sold to Boston
+ * kills the Charlotte, Denver and New Orleans offers); another team's trade marks such a row Dead (the player Kyle asked
+ * for went elsewhere). A trade with the partner that moved nobody in the offer leaves the row open. Picks are not checked.
+ */
+export function feedCloses(input: { rows: readonly OfferRow[]; trades: readonly FeedTrade[]; myTeamId: string }): FeedClose[] {
+  const out: FeedClose[] = [];
+  const done = new Set<string>();
+  const trades = [...input.trades].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  for (const t of trades) {
+    const moved = new Map<string, string>();
+    for (const side of t.teams) for (const n of side.sent) moved.set(playerNameKey(n), n);
+    if (!moved.size) continue;
+    const mine = t.teams.some((x) => x.teamId === input.myTeamId);
+    for (const r of input.rows) {
+      if (r.status !== "open" || !r.offer || done.has(r.thread.key)) continue;
+      const newest = r.thread.offers[r.thread.offers.length - 1]!;
+      if (Date.parse(newest.at) >= Date.parse(t.at)) continue;
+      const hit = offerPlayers(r.offer).filter((n) => moved.has(playerNameKey(n)));
+      if (!hit.length) continue;
+      const partner = mine && t.teams.some((x) => x.teamId === r.thread.teamId);
+      done.add(r.thread.key);
+      out.push({ key: r.thread.key, offerId: newest.id, teamId: r.thread.teamId, teamName: r.thread.teamName, how: partner ? "done" : "dead", moved: hit, postId: t.postId, mine, note: `the trade of ${offerTime(t.at)}: ${t.line}` });
+    }
+  }
+  return out;
+}
+
+const listNames = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * The push for another team's trade that closed Kyle's offers ("Push if not my trade"): the trade, each row it closed
+ * with the player who moved, and any other open offer with a team in the trade. None for his own trades.
+ */
+export function feedClosePush(t: FeedTrade, closes: readonly FeedClose[], rows: readonly OfferRow[], ctx: { teams?: ReadonlyArray<{ name: string }>; league?: string } = {}): OfferPush | undefined {
+  const mineClosed = closes.filter((c) => c.postId === t.postId);
+  if (!mineClosed.length || mineClosed.some((c) => c.mine)) return undefined;
+  const byKey = new Map(rows.map((r) => [r.thread.key, r]));
+  const closedKeys = new Set(mineClosed.map((c) => c.key));
+  const lines = [`${t.line} (${offerTime(t.at)}).`];
+  for (const c of mineClosed) {
+    const r = byKey.get(c.key);
+    const what = r?.offer ? `${r.by === "me" ? "you offered" : "they offered"} ${offerSummary(r.offer)}` : "an offer";
+    lines.push(`Your offer with ${c.teamName} (${what}) is marked Dead: ${listNames(c.moved)} moved.`);
+  }
+  for (const r of rows) {
+    if (r.status !== "open" || closedKeys.has(r.thread.key) || !t.teams.some((x) => x.teamId === r.thread.teamId)) continue;
+    lines.push(`Still open with ${r.thread.teamName}: ${r.offer ? offerSummary(r.offer) : "an offer no longer in League talk"}.`);
+  }
+  lines.push("Reopen on the Trades page undoes it.");
+  const teams = [...new Set(mineClosed.map((c) => teamShortName(c.teamName, ctx.teams)))];
+  const movers = listNames([...new Set(mineClosed.flatMap((c) => c.moved))]);
+  return { postId: t.postId, teamId: mineClosed[0]!.teamId, title: `${movers} traded: your offer${mineClosed.length > 1 ? "s" : ""} with ${listNames(teams)} marked Dead`, body: lines.join("\n"), path: `/l/${ctx.league ?? "hawks"}/trades#offers` };
 }

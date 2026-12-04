@@ -4,12 +4,12 @@
  */
 import { describe, expect, it } from "vitest";
 import type { LeagueTalk, OfferRow } from "@fa/planner";
-import { leagues, readRequests, recentReadRequests, requestRead, snapshots } from "@fa/db";
+import { type LeagueSettings, leagues, readRequests, recentReadRequests, recordOfferClose, requestRead, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { MY_TEAM_URL, RecordedBrowser } from "@fa/connector-fods";
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
-import { MAX_AUTO_REFRESHES, type RefreshState, afterSweep, autoRefresh, feedTrades, finishSweep, firstTipToday, loadRefreshState, planAutoRefresh, reflectedOn, refreshFailedState, refreshPushes } from "../src/lib/hawks-refresh";
+import { FEED_CLOSE_ACTOR, MAX_AUTO_REFRESHES, type RefreshPush, type RefreshState, afterSweep, autoRefresh, feedTrades, finishSweep, firstTipToday, loadRefreshState, planAutoRefresh, planFeedCloses, reflectedOn, refreshFailedState, refreshPushes } from "../src/lib/hawks-refresh";
 import { type ReadDeps, runReadRequest } from "../src/lib/hawks-reads";
 
 const GSW = "gsw0000000000000";
@@ -241,6 +241,98 @@ describe("in the worker", () => {
     expect(failed).toEqual([two]);
     expect((await recentReadRequests(db, "hawks", { kind: "league-refresh" })).map((x) => x.status)).toEqual(["failed", "done"]);
     expect((await db.select().from(readRequests)).length).toBe(2);
+    await close();
+  });
+});
+
+// ---- Offers that close themselves (Kyle, Dec 3 2026: "Offers close themselves", "Mine + others' trades", "Push if not
+// my trade") ----
+
+const BOS = "n506h542mo1jpstj";
+const CHA = "xrzweflomo1jpstj";
+const IND = "81imbx1nmo1jpsti";
+const CHI = "chi0000000000000";
+type Version = { give: string[]; get: string[]; givePicks: string[]; getPicks: string[]; giveNames: string[]; getNames: string[]; unresolvedPicks: [] };
+const version = (give: string[], get: string[]): Version => ({ give: give.map((n) => n.toLowerCase()), get: get.map((n) => n.toLowerCase()), givePicks: [], getPicks: [], giveNames: give, getNames: get, unresolvedPicks: [] });
+/** One conversation with one offer: Kyle's (`me`) or theirs. */
+function conversation(key: string, teamId: string, teamName: string, at: string, by: "me" | "them", v: Version) {
+  const id = `${key}:1`;
+  const offer = { id, at, channel: { id: key, kind: "dm" }, kind: "dm", teamId, teamName, author: by === "me" ? "Atlanta Hawks" : teamName, text: "an offer", versions: [v], notes: [], unresolved: [], typos: [], ...(by === "me" ? { sent: true } : {}) };
+  return { offer, thread: { key, teamId, teamName, channel: { id: key, kind: "dm" }, offers: [{ id, at, by }], last: { id, at, by, text: "an offer" } } };
+}
+const bosTalk = conversation("D_BOS", BOS, "Boston Celtics", "2026-12-03T19:52:29.000Z", "me", version(["Matisse Thybulle"], ["Lonzo Ball"]));
+const chaTalk = conversation("D_CHA", CHA, "Charlotte Hornets", "2026-12-03T19:28:08.000Z", "me", version(["Matisse Thybulle"], []));
+const indTalk = conversation("D_IND", IND, "Indiana Pacers", "2026-12-03T07:10:13.000Z", "them", version(["Kyle Kuzma"], ["Jarred Vanderbilt"]));
+const thybulleTrade = tradeDeals("w-thy", "2026-12-04T03:01:40.000Z", [ATL, "Atlanta Hawks", ["Matisse Thybulle"]], [BOS, "Boston Celtics", ["Lonzo Ball"]]);
+const vanderbiltTrade = tradeDeals("w-van", "2026-12-03T22:26:11.000Z", [IND, "Indiana Pacers", ["Jarred Vanderbilt"]], [CHI, "Chicago Bulls", ["OG Anunoby"]]);
+/** League talk with the three conversations and the feed's trades. */
+function offersTalk(...trades: Array<Array<[string, string, Deal]>>): LeagueTalk {
+  const c = [bosTalk, chaTalk, indTalk];
+  return { ...talkOf(...trades), offerThreads: c.map((x) => x.thread), sent: c.filter((x) => x.thread.offers[0]!.by === "me").map((x) => x.offer), offers: c.filter((x) => x.thread.offers[0]!.by === "them").map((x) => x.offer) } as unknown as LeagueTalk;
+}
+
+describe("offers that close themselves", () => {
+  const rowOf = (x: typeof bosTalk): OfferRow => ({ thread: x.thread, offer: x.offer, by: x.thread.offers[0]!.by, status: "open", move: "them", conflicts: [] }) as unknown as OfferRow;
+  const rows = [rowOf(bosTalk), rowOf(chaTalk), rowOf(indTalk)];
+  const now = new Date("2026-12-04T03:42:00Z");
+
+  it("Kyle's trade closes quietly (partner Done, the rest Dead); another team's pushes once, and its refresh push does not follow", () => {
+    const s = planAutoRefresh({ state: seeded(), talk: talkOf(vanderbiltTrade, thybulleTrade), now, busy: false }).state;
+    const f = planFeedCloses(s, { rows, myTeamId: ATL, now });
+    expect(f.closes.map((c) => [c.teamName, c.how, c.postId])).toEqual([
+      ["Indiana Pacers", "dead", "w-van"],
+      ["Boston Celtics", "done", "w-thy"],
+      ["Charlotte Hornets", "dead", "w-thy"],
+    ]);
+    expect(f.pushes.map((p) => [p.postId, p.title])).toEqual([["w-van", "Jarred Vanderbilt traded: your offer with Indiana marked Dead"]]);
+    expect(f.state.trades.map((t) => [t.postId, t.offers?.closed.map((c) => c.how), !!t.pushed])).toEqual([
+      ["w-van", ["dead"], true],
+      ["w-thy", ["done", "dead"], false],
+    ]);
+    expect(f.rows.map((r) => r.status)).toEqual(["done", "dead", "dead"]);
+    expect(f.rows[0]!.closed).toMatchObject({ by: FEED_CLOSE_ACTOR, note: expect.stringMatching(/^the trade of Thu, Dec 3, 7:01 PM PST: Atlanta Hawks send Matisse Thybulle to Boston Celtics for Lonzo Ball$/) });
+    // Covered later, neither trade pushes again: Vanderbilt's was pushed, Thybulle's is Kyle's own.
+    const swept = afterSweep(f.state, { sweptAt: new Date("2026-12-04T03:50:00Z"), by: "refresh", rosters: {} });
+    expect(refreshPushes(swept, { rows: f.rows, myTeamId: ATL, now }).pushes).toEqual([]);
+    // Each trade once: the next read closes nothing more.
+    expect(planFeedCloses(f.state, { rows, myTeamId: ATL, now }).closes).toEqual([]);
+  });
+
+  it("a trade in the feed before build B's first read closes its offers without a push", () => {
+    const first = planAutoRefresh({ talk: talkOf(vanderbiltTrade), now, busy: false }).state;
+    const f = planFeedCloses(first, { rows, myTeamId: ATL, now });
+    expect(f.closes.map((c) => c.teamName)).toEqual(["Indiana Pacers"]);
+    expect(f.pushes).toEqual([]);
+  });
+
+  it("in the worker: the hourly read records the closes with the trade, pushes once, and a Reopen sticks", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const swept = { myTeamId: ATL, generatedAt: "2026-12-03T07:39:00.000Z" };
+    await db.insert(snapshots).values({ id: "league-1", leagueId: "hawks", source: "planner:hawks", kind: "hawks-league", periodKey: "2026-12-02", fetchedAt: new Date("2026-12-03T07:39:00Z"), sha256: "x", payload: swept });
+    const request = async () => ({ id: "req-1", created: true });
+    const pushed: RefreshPush[] = [];
+    const notify = async (p: RefreshPush) => void pushed.push(p);
+    const closes = async () => ((await db.select({ s: leagues.settings }).from(leagues).where(eq(leagues.id, "hawks")))[0]!.s as LeagueSettings).offerCloses ?? [];
+
+    expect((await autoRefresh(db, { now: new Date("2026-12-04T02:42:00Z"), talk: offersTalk(), request, notify })).note).toBe("first read: 0 trade(s) in the feed marked seen");
+    const a = await autoRefresh(db, { now, talk: offersTalk(vanderbiltTrade, thybulleTrade), request, notify });
+    expect(a.note).toContain("offers closed by the feed: Indiana Pacers Dead, Boston Celtics Done, Charlotte Hornets Dead");
+    expect(a.note).toMatch(/; 1 pushed$/);
+    expect((await closes()).map((c) => [c.teamName, c.how, c.by])).toEqual([
+      ["Indiana Pacers", "dead", FEED_CLOSE_ACTOR],
+      ["Boston Celtics", "done", FEED_CLOSE_ACTOR],
+      ["Charlotte Hornets", "dead", FEED_CLOSE_ACTOR],
+    ]);
+    expect((await closes())[0]!.note).toBe("the trade of Thu, Dec 3, 2:26 PM PST: Indiana Pacers send Jarred Vanderbilt to Chicago Bulls for OG Anunoby");
+    expect(pushed.map((p) => p.title)).toEqual(["Jarred Vanderbilt traded: your offer with Indiana marked Dead"]);
+
+    // Kyle reopens Charlotte on the site; the next read leaves it open and pushes nothing more.
+    await recordOfferClose(db, "hawks", { key: "D_CHA", offerId: "D_CHA:1", teamId: CHA, teamName: "Charlotte Hornets", how: "open" }, "kyle:site", new Date("2026-12-04T03:45:00Z"));
+    const b = await autoRefresh(db, { now: new Date("2026-12-04T04:42:00Z"), talk: offersTalk(vanderbiltTrade, thybulleTrade), request, notify });
+    expect(b.note).not.toContain("offers closed");
+    expect((await closes()).some((c) => c.key === "D_CHA")).toBe(false);
+    expect(pushed).toHaveLength(1);
     await close();
   });
 });

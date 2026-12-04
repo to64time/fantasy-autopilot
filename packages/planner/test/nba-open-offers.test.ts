@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TalkPost } from "../src/nba/league-talk";
-import { type OfferClose, conflictLines, detectSentOffers, hawksSide, offerReplyPush, offerRows, offerSummary, offerThreads } from "../src/nba/open-offers";
+import { type FeedTrade, type OfferClose, conflictLines, detectSentOffers, feedClosePush, feedCloses, hawksSide, offerPlayers, offerReplyPush, offerRows, offerSummary, offerThreads, playerNameKey } from "../src/nba/open-offers";
 import { type OfferTeam, detectTradeOffers, readOffer } from "../src/nba/trade-offers";
 
 const ATL = "ey8ec4urmo1jpsti";
@@ -204,5 +204,67 @@ describe("the push when a team answers in a row with a conflict", () => {
     expect(p.body).toMatch(/Matisse Thybulle is also in your open offers with (Charlotte|Denver)/);
     expect(p.path).toBe(`/l/hawks/trades?team=${BOS}&give=thybulle&get=ball&tpicks=2027%7C2%7CBOS&offer=${encodeURIComponent(sent.find((s) => s.teamId === BOS)!.id)}#offer`);
     expect(p.postId).toBe(posts[0]!.id);
+  });
+});
+
+describe("offers that close themselves (Kyle, Dec 3 2026: \"Offers close themselves\", \"Mine + others' trades\", \"Push if not my trade\")", () => {
+  const posts = dec3();
+  const received = detectTradeOffers(posts, opts);
+  const sent = detectSentOffers(posts, opts);
+  const threads = offerThreads(posts, received, sent);
+  const rows = offerRows({ threads, offers: received, sent, now: new Date("2026-12-04T03:30:00Z") });
+  const thybulle: FeedTrade = { postId: "C_WOJ:1796353300.000100", at: "2026-12-04T03:01:40Z", line: "Atlanta Hawks send Matisse Thybulle to Boston Celtics for Lonzo Ball, 2030 2nd (BOS)", teams: [{ teamId: ATL, name: "Atlanta Hawks", sent: ["Matisse Thybulle"] }, { teamId: BOS, name: "Boston Celtics", sent: ["Lonzo Ball"] }] };
+  const vanderbilt: FeedTrade = { postId: "C_WOJ:1796307971.671039", at: "2026-12-03T14:26:11Z", line: "Indiana Pacers send Demar Derozan, Jarred Vanderbilt, 2029 2nd (IND) to Chicago Bulls for OG Anunoby", teams: [{ teamId: IND, name: "Indiana Pacers", sent: ["Demar Derozan", "Jarred Vanderbilt"] }, { teamId: "chi", name: "Chicago Bulls", sent: ["OG Anunoby"] }] };
+
+  it("Kyle's trade: the partner's row Done, every other row with the player Dead, a row without him left open; no push", () => {
+    const c = feedCloses({ rows, trades: [thybulle], myTeamId: ATL });
+    expect(c.map((x) => [x.teamName, x.how, x.moved]).sort()).toEqual([
+      ["Boston Celtics", "done", ["Matisse Thybulle", "Lonzo Ball"]],
+      ["Charlotte Hornets", "dead", ["Matisse Thybulle"]],
+      ["Denver Nuggets", "dead", ["Matisse Thybulle"]],
+    ]);
+    expect(c.every((x) => x.mine && x.postId === thybulle.postId)).toBe(true);
+    expect(c[0]!.note).toBe("the trade of Thu, Dec 3, 7:01 PM PST: Atlanta Hawks send Matisse Thybulle to Boston Celtics for Lonzo Ball, 2030 2nd (BOS)");
+    // The close holds on the row's newest offer, as Kyle's own Done or Dead does.
+    const bos = rows.find((r) => r.thread.teamId === BOS)!;
+    expect(c.find((x) => x.teamId === BOS)!.offerId).toBe(bos.thread.offers[bos.thread.offers.length - 1]!.id);
+    expect(feedClosePush(thybulle, c, rows, { teams })).toBeUndefined();
+  });
+
+  it("another team's trade: a row naming a player who moved is Dead, with one push naming him", () => {
+    const c = feedCloses({ rows, trades: [vanderbilt], myTeamId: ATL });
+    // Indiana's offer of 11:10 PM (Vanderbilt for Kuzma) came before the 6:26 AM trade; nothing else names him.
+    expect(c.map((x) => [x.teamName, x.how, x.moved, x.mine])).toEqual([["Indiana Pacers", "dead", ["Jarred Vanderbilt"], false]]);
+    const p = feedClosePush(vanderbilt, c, rows, { teams })!;
+    expect(p.title).toBe("Jarred Vanderbilt traded: your offer with Indiana marked Dead");
+    expect(p.body).toContain("Indiana Pacers send Demar Derozan, Jarred Vanderbilt, 2029 2nd (IND) to Chicago Bulls for OG Anunoby (Thu, Dec 3, 6:26 AM PST).");
+    expect(p.body).toContain('Your offer with Indiana Pacers (they offered Kyle Kuzma for Jarred Vanderbilt + "two 2nd round picks") is marked Dead: Jarred Vanderbilt moved.');
+    expect(p.body).toContain("Reopen on the Trades page undoes it.");
+    expect(p.path).toBe("/l/hawks/trades#offers");
+  });
+
+  it("leaves alone: an offer made after the trade, a trade with the partner that moved nobody in it, picks only, a closed row", () => {
+    const early = { ...thybulle, at: "2026-12-03T19:00:00Z" };
+    expect(feedCloses({ rows, trades: [early], myTeamId: ATL })).toEqual([]);
+    const other: FeedTrade = { postId: "C_WOJ:2", at: "2026-12-04T03:10:00Z", line: "Atlanta Hawks send Precious Achiuwa to Boston Celtics for 2027 2nd (BOS)", teams: [{ teamId: ATL, name: "Atlanta Hawks", sent: ["Precious Achiuwa"] }, { teamId: BOS, name: "Boston Celtics", sent: [] }] };
+    expect(feedCloses({ rows, trades: [other], myTeamId: ATL })).toEqual([]);
+    const picks: FeedTrade = { ...other, postId: "C_WOJ:3", teams: [{ teamId: ATL, name: "Atlanta Hawks", sent: [] }, { teamId: BOS, name: "Boston Celtics", sent: [] }] };
+    expect(feedCloses({ rows, trades: [picks], myTeamId: ATL })).toEqual([]);
+    const closed = rows.map((r) => (r.thread.teamId === CHA ? { ...r, status: "dead" as const } : r));
+    expect(feedCloses({ rows: closed, trades: [thybulle], myTeamId: ATL }).map((x) => x.teamName).sort()).toEqual(["Boston Celtics", "Denver Nuggets"]);
+  });
+
+  it("closes a row once, by the first trade that moved one of its players", () => {
+    const later = { ...thybulle, postId: "C_WOJ:9", at: "2026-12-04T05:00:00Z" };
+    const c = feedCloses({ rows, trades: [later, vanderbilt, thybulle], myTeamId: ATL });
+    expect(c.filter((x) => x.teamId === BOS).map((x) => x.postId)).toEqual([thybulle.postId]);
+    expect(c.map((x) => x.teamId).sort()).toEqual([BOS, CHA, DEN, IND].sort());
+  });
+
+  it("matches names without accents, suffixes or case, and reads only the players of every version", () => {
+    expect(playerNameKey("Nikola Jokić")).toBe(playerNameKey("nikola jokic"));
+    expect(playerNameKey("Kelly Oubre Jr.")).toBe("kelly oubre");
+    const bos = sent.find((s) => s.teamId === BOS)!;
+    expect(offerPlayers(bos)).toEqual(["Matisse Thybulle", "Lonzo Ball"]);
   });
 });

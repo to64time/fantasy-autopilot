@@ -250,7 +250,11 @@ buyer screen", Dec 3) and **built** (Session 5d; Kyle's four answers in `docs/DE
 → The buyer screen): every team for each player on the sell list, nightly, a section of the Trades page, picks first.
 Item 2 next ("B: same-day refresh", Dec 3) and **built** (Session 5d; Kyle's three answers in `docs/DECISIONS.md`;
 `docs/SLACK-INTEL.md` → Trades in the feed): a button on the Trades page, and the hourly Slack read starting one for a
-#woj-bombs trade, at most two a day; a push only for a trade with a team Kyle has an open offer with.
+#woj-bombs trade, at most two a day; a push only for a trade with a team Kyle has an open offer with. Then, after
+"whats left to build" (Dec 3), a new item ahead of item 6: **offers that close themselves** ("Offers close
+themselves", "Mine + others' trades", "Push if not my trade"), **built** (Session 5d; `docs/SLACK-INTEL.md` → Offers
+that close themselves): a feed trade marks the open offers it settles Done or Dead, once, with a push when it is
+another team's trade. Left: item 6.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

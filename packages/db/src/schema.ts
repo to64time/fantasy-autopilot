@@ -171,6 +171,8 @@ export interface OfferCloseRecord {
   how: "done" | "dead";
   at: string;
   by: string;
+  /** Why, when the system closed it ("the trade of <time>: <the feed's line>"; actor `auto:feed-trade`). */
+  note?: string;
 }
 
 export interface TradeReactionRecord {
