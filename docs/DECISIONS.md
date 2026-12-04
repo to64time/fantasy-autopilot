@@ -256,6 +256,18 @@ session log (`docs/history/`) has the conversations.
     and wording, and counts after the next deploy; no new form.
   - **"Trades page + ideas"**: the Trades page shows both numbers with a switch per player; the nightly League ideas
     and the Brainstorm use the contracts board's plan.
+- Buyouts (Session 5d, multiple choice, after Billy the Kid Sports Agency's DM answer of 3:50 PM PST, "I don't believe
+  the remainder of a buyout can be stretched", against the CBA's "can be spread evenly for up to five years"): **"Record
+  + ask commish"**: recorded as provision `buyouts`, status `disputed`, with both sources, and added to the commissioner
+  questions; nothing sent (`leagues/hawks/ruleset.v1.json`, `docs/CBA-DIGEST.md`).
+- The next build: **"E: open offers list"** (Session 5d). Its three answers (multiple choice, all the recommended ones;
+  `docs/SLACK-INTEL.md` → Open offers, `@fa/planner` `nba/open-offers.ts`):
+  - **"Button + 7 days quiet"**: Done and Dead buttons per row; a row with no new message from either side for 7 days
+    closes on its own; closed rows stay in the history below.
+  - **"Page + push on reply"**: a warning on the list when a Hawks player is in two open offers, plus a push when a team
+    answers an offer for a player also offered elsewhere, naming the other open offers.
+  - **"Top of Trades page"**: the list replaces the "Offers on Slack" box at the top of the Hawks Trades page; each row
+    links to its grade.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

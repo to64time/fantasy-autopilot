@@ -153,6 +153,24 @@ export interface LeagueSettings {
    * touches it.
    */
   notify?: { groups?: Partial<Record<NoticeGroup, NoticeRing>> };
+  /**
+   * Kyle's Done and Dead on the Hawks' open offers list (build E, Dec 3 2026: "Button + 7 days quiet"), oldest first: a
+   * row stays closed while its newest offer is `offerId`. Set on the site only; Set up database never touches them.
+   */
+  offerCloses?: OfferCloseRecord[];
+}
+
+/** One Done or Dead on the open offers list (`@fa/planner` `OfferClose`). */
+export interface OfferCloseRecord {
+  /** The conversation's key: the DM's channel id, or `<channel>:<thread ts>`. */
+  key: string;
+  /** The newest offer in it when Kyle closed it. */
+  offerId: string;
+  teamId: string;
+  teamName: string;
+  how: "done" | "dead";
+  at: string;
+  by: string;
 }
 
 export interface TradeReactionRecord {

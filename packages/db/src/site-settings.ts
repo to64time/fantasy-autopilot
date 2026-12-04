@@ -10,7 +10,7 @@
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
-import { type LeagueSettings, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
+import { type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
@@ -231,6 +231,31 @@ export async function recordTradeReaction(db: Db, leagueId: string, r: TradeReac
     const list = current.tradeReactions ?? [];
     if (list.some((x) => x.key === clean.key && x.reason === clean.reason && x.player === clean.player && x.date === clean.date)) return { result: { created: false } };
     return { next: { ...current, tradeReactions: [...list, clean].slice(-TRADE_REACTIONS_KEPT) }, result: { created: true } };
+  });
+}
+
+const OFFER_CLOSES_KEPT = 200;
+
+/**
+ * Kyle's Done, Dead or Reopen on a row of the open offers list (build E, Dec 3 2026): Done and Dead are appended to
+ * `settings.offerCloses` (the newest 200 kept); Reopen removes the row's closes. Returns whether anything changed.
+ */
+export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCloseRecord, "how" | "at" | "by"> & { how: OfferCloseRecord["how"] | "open" }, actor: string, now: Date = new Date()): Promise<{ changed: boolean }> {
+  if (!["done", "dead", "open"].includes(c.how)) throw new SettingsError(`not a close: ${c.how}`);
+  const key = text(c.key, "the conversation", 120);
+  const offerId = text(c.offerId, "the offer", 120);
+  const teamId = text(c.teamId, "the team id", 40);
+  const teamName = text(c.teamName, "the team", 60);
+  return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
+    const list = current.offerCloses ?? [];
+    if (c.how === "open") {
+      const kept = list.filter((x) => x.key !== key);
+      return kept.length === list.length ? { result: { changed: false } } : { next: { ...current, offerCloses: kept }, result: { changed: true } };
+    }
+    const newest = list.filter((x) => x.key === key).at(-1);
+    if (newest && newest.offerId === offerId && newest.how === c.how) return { result: { changed: false } };
+    const record: OfferCloseRecord = { key, offerId, teamId, teamName, how: c.how, at: now.toISOString(), by: actor };
+    return { next: { ...current, offerCloses: [...list, record].slice(-OFFER_CLOSES_KEPT) }, result: { changed: true } };
   });
 }
 

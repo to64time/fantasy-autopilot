@@ -93,6 +93,9 @@ describe("which DMs are inquiries", () => {
       ["Poole looked great. What would it take to get him? jk, what would it take for Poole", ["Jordan Poole"]],
       ["Is Kuzma available?", ["Kyle Kuzma"]],
       ["would you move Achiuwa", ["Precious Achiuwa"]],
+      // Dallas, Thu Dec 3 2026 4:06 PM PST: the hourly read missed it ("interest you" was not an asking phrase).
+      ["Anyone interest you on my team for Kuzma?", ["Kyle Kuzma"]],
+      ["Anybody you like on my roster for Kuzma", ["Kyle Kuzma"]],
     ];
     for (const [text, names] of asks) expect(detectInquiries([dm(knicks, "2026-12-01T20:00:00.000Z", text)], { myTeamId: ATL, teams }).map((q) => q.players.map((p) => p.name)), text).toEqual([names]);
   });

@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { RecordedSlack, type SlackMessage } from "@fa/connector-slack";
 import type { FodsCapPage } from "@fa/connector-fods";
-import { leagues, snapshots } from "@fa/db";
+import { leagues, recordOfferClose, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import type { LeagueTalk, OfferPush, TalkPush } from "@fa/planner";
@@ -131,7 +131,7 @@ describe("trade offers on Slack", () => {
       ].join("\n"),
     );
     expect(offerPushes[0]!.path).toBe(`/l/hawks/trades?team=${MEM}&give=kuzma,poole&get=fox&offer=D0MEMPHISDM001%3A1795540560.000100#offer`);
-    expect(r.note).toMatch(/; 1 trade offer \(cap tables read 2026-11-22, Rosters page read 2026-11-24\); 1 push \(1 trade offer\)$/);
+    expect(r.note).toMatch(/; 1 trade offer, 0 of Kyle's, 1 conversation \(cap tables read 2026-11-22, Rosters page read 2026-11-24\); 1 push \(1 trade offer\)$/);
 
     const talk = await latestOf<LeagueTalk>(db, LEAGUE_TALK_KIND);
     expect(talk.offers).toHaveLength(1);
@@ -228,6 +228,46 @@ describe("trade offers on Slack", () => {
     expect(r.note).toMatch(/; trade offers not read \(/);
     expect(r.talk!.posts.map((p) => p.id)).toContain(offer.id);
     expect(r.talk!.offers).toBeUndefined();
+    await close();
+  });
+
+  it("reads Kyle's own offers into the talk and, when a team answers one with his player offered elsewhere, pushes once naming the other (build E)", async () => {
+    const { db, close, talkPushes, offerPushes, notify, notifyOffer } = await setup();
+    // Boston joins the map, with its own DM.
+    const BOS = "bos0000000000001";
+    const map = leagueMap();
+    map.map.push({ teamId: BOS, name: "Boston Celtics", shortName: "BOS" });
+    (map.values as Record<string, unknown>)[BOS] = { teamId: BOS, teamName: "Boston Celtics", date: "2026-11-24", model: "t", ros: [], players: [{ id: "ball", name: "Lonzo Ball", positions: ["G"], status: "active" }], unmatched: [], picks: [] };
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T07:30:00Z"), payload: map });
+    const convs = [...conversations, { id: "D0BOSTONDM0001", kind: "dm" as const, userId: "U0BOS00000001" }];
+    const people = [...users, { id: "U0BOS00000001", handle: "pat", displayName: "Boston Celtics (Pat)", isBot: false, deleted: false }];
+    const bos = (ts: string, text: string, userId = "U0ATL00000001"): SlackMessage => ({ ...dm(ts, text, userId), id: `D0BOSTONDM0001:${ts}`, channelId: "D0BOSTONDM0001", channelName: "D0BOSTONDM0001", permalink: `https://example.slack.com/archives/D0BOSTONDM0001/p${ts.replace(".", "")}` });
+    const toMemphis = dm("1795541000.000100", "Would you do Kuzma for Zion?", "U0ATL00000001");
+    const toBoston = bos("1795541100.000200", "Would you do Kuzma for Lonzo Ball?");
+    const answer = dm("1795548000.000100", "Let me think about it");
+    const read = (now: string, messages: SlackMessage[]) => readSlack(db, { now: new Date(now), client: new RecordedSlack({ messages, conversations: convs, users: people }), notify, notifyOffer, config, days: 30 });
+    await read("2026-11-24T08:00:00Z", [hello]);
+    const r = await read("2026-11-24T18:00:00Z", [hello, toMemphis, toBoston]);
+    expect(r.pushed).toEqual([]);
+    const talk = await latestOf<LeagueTalk>(db, LEAGUE_TALK_KIND);
+    expect(talk.sent?.map((s) => [s.teamName, s.versions[0]!.give, s.versions[0]!.get])).toEqual([["Boston Celtics", ["kuzma"], ["ball"]], ["Memphis Grizzlies", ["kuzma"], ["zion"]]]);
+    expect(talk.offerThreads?.map((t) => t.teamName).sort()).toEqual(["Boston Celtics", "Memphis Grizzlies"]);
+    expect(r.note).toMatch(/0 trade offers, 2 of Kyle's, 2 conversations/);
+    // Memphis answers: one push, naming the Boston offer.
+    const r2 = await read("2026-11-24T20:00:00Z", [hello, toMemphis, toBoston, answer]);
+    expect(r2.pushed).toEqual([answer.id]);
+    expect(talkPushes).toEqual([]);
+    expect(offerPushes).toHaveLength(1);
+    expect(offerPushes[0]!.title).toBe("Memphis answered: Kuzma also offered elsewhere");
+    expect(offerPushes[0]!.body).toContain('"Let me think about it"');
+    expect(offerPushes[0]!.body).toContain("Your newest offer there: Kyle Kuzma for Zion Williamson.");
+    expect(offerPushes[0]!.body).toContain("Kyle Kuzma is also in your open offers with Boston (yours, Tue, Nov 24, 9:25 AM PST).");
+    expect(r2.note).toMatch(/1 push \(1 answer with an offer elsewhere\)$/);
+    // Kyle taps Dead on Boston: Memphis's next word pushes nothing (no conflict left).
+    await recordOfferClose(db, "hawks", { key: "D0BOSTONDM0001", offerId: toBoston.id, teamId: BOS, teamName: "Boston Celtics", how: "dead" }, "kyle:site", new Date("2026-11-24T20:30:00Z"));
+    const r3 = await read("2026-11-24T21:00:00Z", [hello, toMemphis, toBoston, answer, dm("1795550000.000100", "Still thinking")]);
+    expect(r3.pushed).toEqual([]);
+    expect(offerPushes).toHaveLength(1);
     await close();
   });
 

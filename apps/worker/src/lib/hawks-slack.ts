@@ -9,14 +9,18 @@
  * never pushes. A post that offers Kyle a trade (another owner's DM, or a public post asking for a Hawks player: Kyle,
  * Nov 25 2026) is read into the talk's `offers` with every player's contract (`hawks-offers.ts`) and pushes once on its
  * own, the trade and its versions in it (at most `MAX_OFFER_PUSHES` a run, beside the 3 of League talk's); never one
- * Kyle has already answered in the same DM or thread, nor one posted more than a day before the read. A token Slack refuses raises a non-blocking `slack-login-required` exception (the lineups never stop for
+ * Kyle has already answered in the same DM or thread, nor one posted more than a day before the read. Kyle's own offers
+ * in his DMs and the trade conversations both ways ride on the talk too (build E, Dec 3 2026: `sent`, `offerThreads`);
+ * another team's new post in an open conversation whose newest offer has a Hawks player or pick also in another open
+ * one is one push naming the other offers ("Page + push on reply"; Kyle's Done and Dead from the Trades page count), or
+ * rides on that post's offer or inquiry push. A token Slack refuses raises a non-blocking `slack-login-required` exception (the lineups never stop for
  * it), resolved on the next good read. Reads only: nothing is ever posted to Slack.
  */
 import { readFileSync } from "node:fs";
 import { type SlackConversation, type SlackMessage, type SlackReader, type SlackUser, SlackAuthError } from "@fa/connector-slack";
-import { type Db, exceptions, raiseException, resolveException, snapshots } from "@fa/db";
+import { type Db, exceptions, leagues, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type InquiryPush, type LeagueTalk, type OfferPush, type TalkPush, type TalkTeam, inquiryPush, pacificDay, parseLeagueTalk, talkPushes, talkSummary } from "@fa/planner";
+import { type InquiryPush, type LeagueTalk, type OfferClose, type OfferPush, type OfferRow, type TalkPost, type TalkPush, type TalkTeam, conflictLines, conversationKey, inquiryPush, offerReplyPush, offerRows, pacificDay, parseLeagueTalk, talkPushes, talkSummary } from "@fa/planner";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
@@ -145,6 +149,33 @@ export interface ReadSlackResult {
   backfill: boolean;
 }
 
+/** Answer pushes per run at most (build E), beside the offers', the inquiries' and League talk's. */
+export const MAX_REPLY_PUSHES = 3;
+
+/** Kyle's Done and Dead on the open offers list, from the Hawks' settings. */
+export async function offerCloses(db: Db): Promise<OfferClose[]> {
+  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS));
+  return (row?.settings.offerCloses ?? []) as OfferClose[];
+}
+
+/**
+ * The trade conversations another team has answered in since the last read (`isNew`), each open with a conflict: the
+ * row (`offerRows`) and the team's new posts there from its first offer on, oldest first.
+ */
+export function replyGroups(talk: LeagueTalk, closes: readonly OfferClose[], now: Date, isNew: (id: string, at: string) => boolean): Array<{ row: OfferRow; posts: TalkPost[] }> {
+  if (!talk.offerThreads?.length) return [];
+  const rows = offerRows({ threads: talk.offerThreads, offers: talk.offers ?? [], sent: talk.sent ?? [], closes, now });
+  const out: Array<{ row: OfferRow; posts: TalkPost[] }> = [];
+  for (const row of rows) {
+    if (row.status !== "open" || !row.conflicts.length) continue;
+    const first = Date.parse(row.thread.offers[0]!.at);
+    const key = row.thread.key.split("|")[0];
+    const posts = talk.posts.filter((p) => !p.mine && p.teamId === row.thread.teamId && conversationKey(p) === key && Date.parse(p.at) >= first && isNew(p.id, p.at)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    if (posts.length) out.push({ row, posts });
+  }
+  return out;
+}
+
 export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackResult> {
   const days = deps.days ?? 30;
   const config = deps.config ?? slackConfig();
@@ -205,7 +236,9 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     try {
       const offers = league ? await withOffers(db, talk, league.payload, config.nicknames) : undefined;
       if (offers) {
-        talk.offers = offers.offers;
+        if (offers.offers.length) talk.offers = offers.offers;
+        if (offers.sent.length) talk.sent = offers.sent;
+        if (offers.threads.length) talk.offerThreads = offers.threads;
         offerNote = `; ${offers.note}`;
       }
     } catch (e) {
@@ -295,8 +328,18 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
         inquiriesSent = batch.map((d) => inquiryPush({ ...d.q, countersNote: `No counters: ${(e as Error).message}.` }, { teams: teamNames, ...(d.followUp ? { followUp: d.followUp } : {}) }));
       }
     }
+    // Another team answering in an open trade conversation whose newest offer has a Hawks player or pick that is also in
+    // another open one (build E; Kyle, Dec 3 2026: "Page + push on reply"): one push per conversation naming the other
+    // offers. An offer or inquiry push of the same post carries the lines instead. Kyle's Done and Dead count.
+    const replies = replyGroups(talk, await offerCloses(db), deps.now, recent);
+    const linesFor = new Map<string, string[]>();
+    for (const g of replies) for (const p of g.posts) linesFor.set(p.id, conflictLines(g.row, teamNames));
+    const withLines = <T extends OfferPush | InquiryPush>(p: T): T => (linesFor.has(p.postId) ? { ...p, body: `${p.body}\n${linesFor.get(p.postId)!.join("\n")}` } : p);
+    const carried = new Set([...offersDue.map((p) => p.postId), ...inquiriesDue.map((d) => d.followUp?.postId ?? d.q.id)]);
+    const repliesDue = replies.filter((g) => !g.posts.some((p) => carried.has(p.id)));
+    const replyIds = new Set(replies.flatMap((g) => g.posts.map((p) => p.id)));
     const due = talkPushes(
-      talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id)),
+      talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)),
       { targets: [...targets].map(([id, name]) => ({ id, name })), sells, ideasWith },
     );
     const pending: TalkPushedSnapshot["pending"] = [];
@@ -310,8 +353,19 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
         pending.push({ id: postId, since: waitingSince.get(postId) ?? deps.now.toISOString() });
       }
     };
-    for (const p of offersDue.slice(0, MAX_OFFER_PUSHES)) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(p));
-    for (const p of inquiriesSent) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(p));
+    for (const p of offersDue.slice(0, MAX_OFFER_PUSHES)) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(withLines(p)));
+    for (const p of inquiriesSent) await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(withLines(p)));
+    for (const g of repliesDue.slice(0, MAX_REPLY_PUSHES)) {
+      const push = offerReplyPush(g.row, g.posts, { teams: teamNames });
+      await send(push.postId, () => (deps.notifyOffer ?? deps.notify)(push));
+      // The conversation's other new posts went in the same push.
+      if (pushed.includes(push.postId)) pushed.push(...g.posts.map((p) => p.id).filter((id) => id !== push.postId));
+    }
+    // Answers past this read's cap wait for the next read.
+    for (const g of repliesDue.slice(MAX_REPLY_PUSHES)) {
+      const id = g.posts[g.posts.length - 1]!.id;
+      if (!pending.some((x) => x.id === id)) pending.push({ id, since: waitingSince.get(id) ?? deps.now.toISOString() });
+    }
     // Inquiries past this read's cap wait for the next read, as a push no channel took does.
     for (const d of inquiriesDue.slice(inquiriesSent.length)) {
       const id = d.followUp?.postId ?? d.q.id;
@@ -326,9 +380,10 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const offersSent = offersDue.slice(0, MAX_OFFER_PUSHES).filter((p) => pushed.includes(p.postId)).length;
     const inquiriesPushed = inquiriesSent.filter((p) => pushed.includes(p.postId)).length;
     const moreInquiries = inquiriesDue.length - inquiriesSent.length;
+    const repliesPushed = repliesDue.slice(0, MAX_REPLY_PUSHES).filter((g) => pushed.includes(g.posts[g.posts.length - 1]!.id)).length;
     pushNote =
-      due.length || offersDue.length || inquiriesDue.length
-        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
+      due.length || offersDue.length || inquiriesDue.length || repliesDue.length
+        ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${repliesDue.length ? ` (${repliesPushed} answer${repliesPushed === 1 ? "" : "s"} with an offer elsewhere)` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
         : "";
   }
   const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league || !needMap ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${inquiryNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;

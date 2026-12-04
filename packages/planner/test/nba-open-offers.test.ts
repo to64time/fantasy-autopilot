@@ -1,0 +1,208 @@
+/**
+ * The open offers list (build E; Kyle, Dec 3 2026: "E: open offers list", "Button + 7 days quiet", "Page + push on
+ * reply"). Kyle's own offers in his DMs are read from his side ("one of your 2nd rounders" is the other team's pick); each
+ * conversation with an offer either way is one row; Done or Dead closes a row until a newer offer, seven quiet days close
+ * it on their own; a Hawks player in the newest offer of two open rows with different teams is a conflict. Kyle's DMs of
+ * Thu Dec 3 2026 verbatim. Pure.
+ */
+import { describe, expect, it } from "vitest";
+import type { TalkPost } from "../src/nba/league-talk";
+import { type OfferClose, conflictLines, detectSentOffers, hawksSide, offerReplyPush, offerRows, offerSummary, offerThreads } from "../src/nba/open-offers";
+import { type OfferTeam, detectTradeOffers, readOffer } from "../src/nba/trade-offers";
+
+const ATL = "ey8ec4urmo1jpsti";
+const DEN = "n8oc3tr2mo1jpstj";
+const CHA = "xrzweflomo1jpstj";
+const BOS = "n506h542mo1jpstj";
+const IND = "81imbx1nmo1jpstj";
+
+const hawks: OfferTeam = {
+  teamId: ATL,
+  name: "Atlanta Hawks",
+  shortName: "ATL",
+  players: [{ id: "thybulle", name: "Matisse Thybulle" }, { id: "kuzma", name: "Kyle Kuzma" }, { id: "achiuwa", name: "Precious Achiuwa" }],
+  picks: [{ year: 2027, round: 1, from: "ATL", fromTeamId: ATL }],
+};
+const denver: OfferTeam = {
+  teamId: DEN,
+  name: "Denver Nuggets",
+  shortName: "DEN",
+  // A Sam on the roster: "Hey Sam, would you do…" must never read as him.
+  players: [{ id: "pwilliams", name: "Patrick Williams" }, { id: "collins", name: "Zach Collins" }, { id: "hauser", name: "Sam Hauser" }],
+  picks: [{ year: 2032, round: 2, from: "DEN", fromTeamId: DEN }],
+};
+const charlotte: OfferTeam = { teamId: CHA, name: "Charlotte Hornets", shortName: "CHA", players: [{ id: "edey", name: "Zach Edey" }], picks: [{ year: 2027, round: 2, from: "PHI" }, { year: 2028, round: 2, from: "CHA", fromTeamId: CHA }, { year: 2029, round: 2, from: "CHA", fromTeamId: CHA }] };
+const boston: OfferTeam = { teamId: BOS, name: "Boston Celtics", shortName: "BOS", players: [{ id: "ball", name: "Lonzo Ball" }], picks: [{ year: 2027, round: 2, from: "BOS", fromTeamId: BOS }] };
+const indiana: OfferTeam = { teamId: IND, name: "Indiana Pacers", shortName: "IND", players: [{ id: "vanderbilt", name: "Jarred Vanderbilt" }, { id: "laravia", name: "Jake LaRavia" }], picks: [] };
+const teams = [hawks, denver, charlotte, boston, indiana];
+const partner: Record<string, OfferTeam> = { D_DEN: denver, D_CHA: charlotte, D_BOS: boston, D_IND: indiana };
+
+let n = 0;
+/** A DM post: Kyle's (`mine`, with the team he talks to) or the other owner's. */
+function dm(channel: string, at: string, text: string, mine: boolean, author?: string): TalkPost {
+  const t = partner[channel]!;
+  return {
+    id: `${channel}:${1796300000 + n++}.000100`,
+    at,
+    channel: { id: channel, kind: "dm" },
+    kind: "dm",
+    author: mine ? "Atlanta Hawks" : (author ?? `${t.name} (Owner)`),
+    ...(mine ? { teamId: ATL, teamName: "Atlanta Hawks", withTeamId: t.teamId, withTeamName: t.name } : { teamId: t.teamId, teamName: t.name }),
+    mine,
+    text,
+    shopping: [],
+    wants: [],
+    mentions: [],
+    needs: [],
+    offers: [],
+    openToAll: false,
+    unmatched: [],
+  };
+}
+
+const KEITH = "Hey Keith, would you do Thybulle for one of your 2nd rounders, your pick of which one? You've got the cap room, so nothing has to come back my way. His ribs should have him back around Sunday.";
+const BOSTON = "Hey, would you do Lonzo Ball and one of your 2nd rounders (your pick) for Thybulle? Salaries work ($10.0M for $9.0M), so it trims your tax a little, and you'd get a healthy G/F defender for the run. His ribs should have him back around Sunday.";
+const SAM = "Hey Sam, would you do Patrick Williams and one of your 2nd rounders (your pick) for Thybulle? Salaries work ($10.0M for $9.0M), so it trims your tax a little, and you'd get a G/F defender for the run. His ribs should have him back around Sunday.";
+
+/** Thu Dec 3 2026 (PST is UTC-8): the Indiana offer of 11:10 PM the night before, then Kyle's Thybulle offers and the answers. */
+function dec3(): TalkPost[] {
+  return [
+    dm("D_IND", "2026-12-03T07:10:13Z", "Offering two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50% salary). ", false, "Indiana Pacers (Gino)"),
+    dm("D_IND", "2026-12-03T07:15:34Z", "I'll have to look at this in the morning. I'll let u know tomorrow ", true),
+    dm("D_CHA", "2026-12-03T19:28:08Z", KEITH, true),
+    dm("D_BOS", "2026-12-03T19:52:29Z", BOSTON, true),
+    dm("D_DEN", "2026-12-03T19:54:01Z", SAM, true),
+    dm("D_DEN", "2026-12-03T20:15:54Z", "That's certainly interesting! His long money scares me a little bit… I do ideas of how to get a little freakier tho!", false, "Denver Nuggets (Sam)"),
+    dm("D_DEN", "2026-12-03T20:16:02Z", "Have you had extension talks on Kuz at all?", false, "Denver Nuggets (Sam)"),
+    dm("D_DEN", "2026-12-03T20:18:35Z", "no", true),
+    dm("D_IND", "2026-12-03T20:17:56Z", "Hey, saw Vanderbilt went to Chicago so I guess that one's off. Still open on moving Kuzma though. What could you do now?", true),
+    dm("D_IND", "2026-12-03T20:19:44Z", "Hello - let me see. Only player I can think of moving now is LaRavia ", false, "Indiana Pacers (Gino)"),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+const opts = { myTeamId: ATL, teams, nicknames: { Kuz: "Kyle Kuzma" } };
+
+describe("Kyle's own offers in his DMs", () => {
+  it("reads each from his side: Thybulle is what he gives, their player and 'one of your 2nd rounders' what he gets", () => {
+    const sent = detectSentOffers(dec3(), opts);
+    expect(sent.map((s) => s.teamName).sort()).toEqual(["Boston Celtics", "Charlotte Hornets", "Denver Nuggets"]);
+    const bos = sent.find((s) => s.teamId === BOS)!;
+    expect(bos.sent).toBe(true);
+    expect(bos.versions[0]!.give).toEqual(["thybulle"]);
+    expect(bos.versions[0]!.get).toEqual(["ball"]);
+    // Boston has one 2nd: "your" is theirs in Kyle's post, so it is pinned down on his get side.
+    expect(bos.versions[0]!.getPicks).toEqual(["2027|2|BOS"]);
+    expect(offerSummary(bos)).toBe("Matisse Thybulle for Lonzo Ball + 2027 2nd (BOS)");
+    // Charlotte has two of its own: kept as written, on the side the words put it, never guessed.
+    const cha = sent.find((s) => s.teamId === CHA)!;
+    expect(cha.versions[0]!.give).toEqual(["thybulle"]);
+    expect(cha.versions[0]!.unresolvedPicks).toEqual([expect.objectContaining({ side: "get" })]);
+  });
+
+  it("never reads the owner he greets as a player ('Hey Sam' with a Sam Hauser on Denver's roster)", () => {
+    const den = detectSentOffers(dec3(), opts).find((s) => s.teamId === DEN)!;
+    expect(den.versions[0]!.get).toEqual(["pwilliams"]);
+    expect(den.unresolved).toEqual([]);
+  });
+
+  it("turns only the owner words round: the same words from the other team keep their own reading", () => {
+    const theirs = readOffer("Would you do Thybulle for one of my 2nd rounders?", boston, hawks, { teams });
+    const mine = readOffer("Would you do Thybulle for one of your 2nd rounders?", boston, hawks, { teams, writer: "hawks" });
+    expect(theirs.versions[0]!.getPicks).toEqual(["2027|2|BOS"]);
+    expect(mine.versions[0]!.getPicks).toEqual(["2027|2|BOS"]);
+  });
+
+  it("keeps only offers: 'no' and a question about Kuzma with nothing of theirs are not", () => {
+    const sent = detectSentOffers(dec3(), opts);
+    expect(sent.some((s) => s.teamId === IND)).toBe(false);
+    expect(sent.every((s) => s.author === "Atlanta Hawks")).toBe(true);
+  });
+
+  it("carries the other team's posts after it in the DM as its answers, oldest first", () => {
+    const den = detectSentOffers(dec3(), opts).find((s) => s.teamId === DEN)!;
+    expect(den.answers?.map((a) => a.text.slice(0, 20))).toEqual(["That's certainly int", "Have you had extensi"]);
+  });
+});
+
+describe("the rows", () => {
+  const posts = dec3();
+  const received = detectTradeOffers(posts, opts);
+  const sent = detectSentOffers(posts, opts);
+  const threads = offerThreads(posts, received, sent);
+  const now = new Date("2026-12-04T02:00:00Z");
+
+  it("are one per conversation with an offer either way, with its newest post and whose move it is", () => {
+    expect(threads.map((t) => t.teamName).sort()).toEqual(["Boston Celtics", "Charlotte Hornets", "Denver Nuggets", "Indiana Pacers"]);
+    const ind = threads.find((t) => t.teamId === IND)!;
+    expect(ind.offers.map((o) => o.by)).toEqual(["them"]);
+    expect(ind.last.by).toBe("them");
+    const rows = offerRows({ threads, offers: received, sent, now });
+    expect(rows.find((r) => r.thread.teamId === IND)!.move).toBe("me");
+    expect(rows.find((r) => r.thread.teamId === DEN)!.move).toBe("them");
+    expect(rows.find((r) => r.thread.teamId === CHA)!.by).toBe("me");
+  });
+
+  it("flags a Hawks player in the newest offer of two open rows with different teams, on each of them", () => {
+    const rows = offerRows({ threads, offers: received, sent, now });
+    expect(rows.every((r) => r.status === "open")).toBe(true);
+    const cha = rows.find((r) => r.thread.teamId === CHA)!;
+    expect(cha.conflicts.map((c) => c.id)).toEqual(["thybulle"]);
+    expect(cha.conflicts[0]!.with.map((w) => w.teamName).sort()).toEqual(["Boston Celtics", "Denver Nuggets"]);
+    // Kuzma is only in Indiana's offer: no conflict.
+    expect(rows.find((r) => r.thread.teamId === IND)!.conflicts).toEqual([]);
+    expect(conflictLines(cha, teams)[0]).toMatch(/^Matisse Thybulle is also in your open offers with (Denver|Boston) \(yours, Thu, Dec 3, 11:5\d AM PST\) and (Denver|Boston) \(yours, /);
+  });
+
+  it("closes a row on Done or Dead while its newest offer is the one closed, and leaves it out of the conflicts", () => {
+    const den = threads.find((t) => t.teamId === DEN)!;
+    const closes: OfferClose[] = [{ key: den.key, offerId: den.offers[den.offers.length - 1]!.id, teamId: DEN, teamName: "Denver Nuggets", how: "dead", at: "2026-12-03T23:00:00Z", by: "kyle" }];
+    const rows = offerRows({ threads, offers: received, sent, closes, now });
+    const row = rows.find((r) => r.thread.teamId === DEN)!;
+    expect(row.status).toBe("dead");
+    expect(rows[rows.length - 1]).toBe(row);
+    expect(rows.find((r) => r.thread.teamId === CHA)!.conflicts[0]!.with.map((w) => w.teamName)).toEqual(["Boston Celtics"]);
+  });
+
+  it("opens a closed row again when a newer offer comes in the same conversation", () => {
+    const den = threads.find((t) => t.teamId === DEN)!;
+    const closes: OfferClose[] = [{ key: den.key, offerId: den.offers[0]!.id, teamId: DEN, teamName: "Denver Nuggets", how: "done", at: "2026-12-03T23:00:00Z", by: "kyle" }];
+    const counter = dm("D_DEN", "2026-12-04T01:00:00Z", "Would you do Thybulle and Kuzma for Patrick Williams and Zach Collins?", false, "Denver Nuggets (Sam)");
+    const more = [counter, ...posts];
+    const rec = detectTradeOffers(more, opts);
+    const t2 = offerThreads(more, rec, detectSentOffers(more, opts));
+    const row = offerRows({ threads: t2, offers: rec, sent: detectSentOffers(more, opts), closes, now }).find((r) => r.thread.teamId === DEN)!;
+    expect(row.status).toBe("open");
+    expect(row.by).toBe("them");
+    expect(hawksSide(row.offer!).map((x) => x.id).sort()).toEqual(["kuzma", "thybulle"]);
+    expect(row.conflicts.map((c) => c.id).sort()).toEqual(["kuzma", "thybulle"]);
+  });
+
+  it("closes a row no one has posted in for seven days on its own, and leaves it out of the conflicts", () => {
+    // Seven days after 12:00 PM PST on Dec 3: Charlotte (11:28 AM) and Boston (11:52 AM) have gone quiet; Denver (Kyle's
+    // "no" at 12:18 PM) and Indiana (12:19 PM) have not.
+    const rows = offerRows({ threads, offers: received, sent, now: new Date("2026-12-10T20:00:00Z") });
+    expect(rows.find((r) => r.thread.teamId === CHA)!.status).toBe("quiet");
+    expect(rows.find((r) => r.thread.teamId === BOS)!.status).toBe("quiet");
+    expect(rows.find((r) => r.thread.teamId === DEN)!.status).toBe("open");
+    expect(rows.find((r) => r.thread.teamId === IND)!.status).toBe("open");
+    expect(rows.find((r) => r.thread.teamId === DEN)!.conflicts).toEqual([]);
+    expect(rows.slice(0, 2).map((r) => r.status)).toEqual(["open", "open"]);
+  });
+});
+
+describe("the push when a team answers in a row with a conflict", () => {
+  it("quotes them, names their newest offer and every other open offer with the same player, and links the grade", () => {
+    const posts = [dm("D_BOS", "2026-12-03T21:30:00Z", "I'd do that!", false, "Boston Celtics (Pat)"), ...dec3()];
+    const received = detectTradeOffers(posts, opts);
+    const sent = detectSentOffers(posts, opts);
+    const rows = offerRows({ threads: offerThreads(posts, received, sent), offers: received, sent, now: new Date("2026-12-04T02:00:00Z") });
+    const bos = rows.find((r) => r.thread.teamId === BOS)!;
+    expect(bos.thread.last.by).toBe("them");
+    const p = offerReplyPush(bos, [{ id: posts[0]!.id, at: posts[0]!.at, text: posts[0]!.text }], { teams });
+    expect(p.title).toBe("Boston answered: Thybulle also offered elsewhere");
+    expect(p.body).toContain('Boston Celtics, Thu, Dec 3, 1:30 PM PST: "I\'d do that!"');
+    expect(p.body).toContain("Your newest offer there: Matisse Thybulle for Lonzo Ball + 2027 2nd (BOS).");
+    expect(p.body).toMatch(/Matisse Thybulle is also in your open offers with (Charlotte|Denver)/);
+    expect(p.path).toBe(`/l/hawks/trades?team=${BOS}&give=thybulle&get=ball&tpicks=2027%7C2%7CBOS&offer=${encodeURIComponent(sent.find((s) => s.teamId === BOS)!.id)}#offer`);
+    expect(p.postId).toBe(posts[0]!.id);
+  });
+});

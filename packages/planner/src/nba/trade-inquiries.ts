@@ -30,10 +30,11 @@ export const INQUIRY_FOLLOW_UP_MS = 24 * 3_600_000;
  * Asking words, counted only in the sentence that names the Hawks player ("Interested in Poole", "Maybe Achiuwa or Poole
  * … lemme know", "what would it take to get Poole"). Everyday verbs on their own ("need", "want", "maybe", "thoughts",
  * "deal", "do you") are not asking: "Did you see Poole last night? I need to watch more" is small talk (audit, Dec 1
- * 2026).
+ * 2026). Asking what of theirs Kyle likes for his player is asking too ("Anyone interest you on my team for Kuzma?":
+ * Dallas, Dec 3 2026, missed until "interest you" was added).
  */
 const ASKING =
-  /\b(interested|interest in|available|asking (?:price|for)|price|lemme know|let me know|lmk|what would it take|what(?:'s|’s| is|s)? it take|what do you want|what would you want|what are you looking for|how much|on the block|shopping|looking at|would you (?:move|trade|deal|sell|part with|consider|take)|wanna (?:move|trade|deal)|trade (?:for|me|you)|make (?:you )?an offer|offer (?:for|on)|how about|what about|(?:i|we|i'd|i’d|id|i would|we'd|we’d) (?:want|need|take)|thoughts on (?:moving|trading)|open to (?:moving|trading)|willing to (?:move|trade))\b/i;
+  /\b(interested|interest in|available|asking (?:price|for)|price|lemme know|let me know|lmk|what would it take|what(?:'s|’s| is|s)? it take|what do you want|what would you want|what are you looking for|how much|on the block|shopping|looking at|would you (?:move|trade|deal|sell|part with|consider|take)|wanna (?:move|trade|deal)|trade (?:for|me|you)|make (?:you )?an offer|offer (?:for|on)|how about|what about|(?:i|we|i'd|i’d|id|i would|we'd|we’d) (?:want|need|take)|thoughts on (?:moving|trading)|open to (?:moving|trading)|willing to (?:move|trade)|interests? you|catch(?:es)? your eye|(?:anyone|anybody|anything|who) (?:on my (?:team|roster) )?(?:do )?you like)\b/i;
 /** A sentence that says no: "not interested in Poole anymore", "I'll pass on Kuzma". */
 const DECLINING = /\b(?:not|no longer|never|isn['’]?t|aren['’]?t|wasn['’]?t|don['’]?t|doesn['’]?t|won['’]?t)\b[^.!?\n]{0,25}\b(?:interested|interest|looking|shopping|want|need)\b|\b(?:pass|passing|out) on\b|\bno (?:interest|thanks)\b/i;
 /** A post's sentences: a line break, "!" / "?", or a full stop that is not an initial's or "Jr." ("P.J. Washington"). */

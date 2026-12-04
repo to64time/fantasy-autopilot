@@ -119,6 +119,10 @@ minimum salaries), the number is not in this document.
   current season at the waiver; no limit on players waived or stretched; dead money cannot be traded. Follow-up the same
   evening: in the offseason the pull-forward lands in the new season; the pull-forward can be made until the end of the
   regular season; a stretch spreads the dead money evenly.
+  **Disputed Dec 3 2026** (ruleset provision `buyouts`): the CBA lets the salary left after a buyout be spread evenly
+  over up to five years; Billy the Kid Sports Agency answered Kyle "I don't believe the remainder of a buyout can be
+  stretched" (and buyouts are "case by case, depends on if we feel there will be a market for the player"). On the
+  commissioner questions.
 
 ## Draft and contracts (Pg. 10-11)
 - Lottery: NBA 3-2-1 relegation style for the 16 non-playoff teams; worst 3 get 2 balls, next 7 get 3, 9th/10th

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, isPaused, leagues, pause, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
+import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, isPaused, leagues, pause, recordOfferClose, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 const now = new Date("2026-10-27T18:00:00Z");
@@ -119,6 +119,34 @@ describe("pauses from the site", () => {
     expect(await isPaused(db, "hypeseason", "add")).toBe(false);
     await clearPause(db, lineups);
     expect(await activePauses(db, "hypeseason")).toEqual([]);
+    await close();
+  });
+});
+
+describe("Done and Dead on the open offers list (build E, Dec 3 2026)", () => {
+  const row = { key: "D095YV7KX6U", offerId: "D095YV7KX6U:1796331443.333429", teamId: "n8oc3tr2mo1jpstj", teamName: "Denver Nuggets" };
+  it("appends a close once per offer, keeps the other settings, and Reopen removes the row's closes", async () => {
+    const { db, close } = await setup();
+    expect(await recordOfferClose(db, "hawks", { ...row, how: "dead" }, "kyle:site", now)).toEqual({ changed: true });
+    // The same close again changes nothing; Done after Dead on the same offer is a new choice.
+    expect(await recordOfferClose(db, "hawks", { ...row, how: "dead" }, "kyle:site", now)).toEqual({ changed: false });
+    expect(await recordOfferClose(db, "hawks", { ...row, how: "done" }, "kyle:site", now)).toEqual({ changed: true });
+    const s = await stored(db, "hawks");
+    expect(s.automation).toEqual({ set_lineup: "auto" });
+    expect(s.offerCloses?.map((c) => c.how)).toEqual(["dead", "done"]);
+    expect(s.offerCloses?.[0]).toEqual({ ...row, how: "dead", at: now.toISOString(), by: "kyle:site" });
+    expect(await recordOfferClose(db, "hawks", { ...row, how: "open" }, "kyle:site", now)).toEqual({ changed: true });
+    expect((await stored(db, "hawks")).offerCloses).toEqual([]);
+    expect(await recordOfferClose(db, "hawks", { ...row, how: "open" }, "kyle:site", now)).toEqual({ changed: false });
+    await close();
+  });
+
+  it("refuses anything but done, dead or open, and empty or control-character text", async () => {
+    const { db, close } = await setup();
+    await expect(recordOfferClose(db, "hawks", { ...row, how: "maybe" as "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordOfferClose(db, "hawks", { ...row, key: " ", how: "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordOfferClose(db, "hawks", { ...row, teamName: "Den\u0007ver", how: "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    expect((await stored(db, "hawks")).offerCloses).toBeUndefined();
     await close();
   });
 });
