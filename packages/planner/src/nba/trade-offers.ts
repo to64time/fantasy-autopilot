@@ -130,8 +130,9 @@ export interface TradeOffer extends Omit<OfferReading, "cue" | "oneSided"> {
   text: string;
   /**
    * Kyle's first post after the offer in the same DM (or, in a channel, in the offer's thread): he has answered it, so
-   * it is never pushed and the Trades page lists it after the open ones (Kyle, Nov 25 2026, on the Memphis DM he had
-   * declined: "no thanks im not looking for that long term contract").
+   * the Trades page lists it after the open ones (Kyle, Nov 25 2026, on the Memphis DM he had declined: "no thanks im not
+   * looking for that long term contract"). A public post he answered is never pushed; a DM is, his answer quoted (Kyle,
+   * Dec 3 2026: every DM read).
    */
   reply?: OfferReply;
   /**
@@ -925,6 +926,12 @@ export function offerPush(o: TradeOffer, ctx: { salaryOf?: (id: string) => numbe
     ...(o.capped ? [`The post has ${o.capped.of} versions; the first ${o.versions.length} are here.`] : []),
     ...(o.unresolved.length ? [`Not matched, left out: ${o.unresolved.map((u) => u.text).join(", ")}.`] : []),
   ];
+  // A DM offer Kyle answered before the read still pushes (every DM read, Dec 3 2026), with his latest answer.
+  const answer = o.replies?.[o.replies.length - 1] ?? o.reply;
+  if (answer) {
+    const t = answer.text.replace(/\s+/g, " ").trim();
+    lines.push(`You answered ${offerTime(answer.at)}: "${t.length > 160 ? `${t.slice(0, 159).trimEnd()}…` : t}"`);
+  }
   // The lottery effect of version 1 (Kyle, Nov 30 2026), when the worker could play it out.
   lines.push(...(ctx.lottery ?? []));
   lines.push(`${shown ? "This season's salaries from FODS. " : ""}On the Trades page: every contract and pick, your books by season, the grade${ctx.lottery?.length ? ", the lottery effect of each version" : ""} and the case against.`);

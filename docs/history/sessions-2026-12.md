@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d — Thu Dec 3, 2026, about 4:05-4:45 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list (branch `claude/modest-hopper-a5mdui`)
+## Session 5d — Thu Dec 3, 2026, about 4:05-5:30 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
   offers list"**.
 - Billy the Kid Sports Agency answered Kyle's 2:18 PM DM at 3:50 PM PST (Kyle's screenshot): "Buyouts are case by case,
@@ -40,6 +40,25 @@ entries as they were written.
     PR), Done / Dead / Reopen → `closeOfferAction`; a sent offer opens in `OfferBlock` with the team's answers; the old
     list stays until the worker stores conversations.
   - `pnpm check`: 202 files, 1,980 tests passed.
+- PR #181: draft, then ready. GitHub delivered its two CI events late and out of order (00:43 UTC), so the draft's
+  skipped run cancelled the ready one; the cancelled job was re-run (no empty commit, no reopen).
+- Kyle asked what the Mavs ideas came to: the Dallas grade above, again. Then (about 4:50 PM PST) **"any dm that is sent
+  to me should be read and analyzed"**. The last 7 days: 47 DMs to him, 4 pushes (1 offer, 3 League talk). Multiple
+  choice: **"Push + chat"**, **"All but acks"**, **"Hourly, as now"**. Built on the same branch, after build E:
+  - `@fa/planner` `nba/dm-reads.ts`: `isAck` (phrases covering the whole message; an ack right after Kyle's own question
+    or offer answers it and pushes), `dmGroups` (per conversation and poster), `dmPush` (the messages, asking or not,
+    the open trade talk with its conflicts, Kyle's players with the contracts board's call, the others, names not
+    matched, League talk's lines, an agent's money or years, the open commissioner questions by `QUESTION_WORDS`),
+    tested on the real Dec 3 DMs (Sam's extension question, Billy's two answers, the acks). League talk's
+    `talkPushes` no longer pushes a DM; its lines are `talkNewsLines`. `offerPush` quotes Kyle's answer.
+  - The worker: `readSlack` pushes every other new DM (kind `hawks-dm`, at most 5 a read, every post of a group pending
+    when not sent), folds a poster's other new messages into his offer's or inquiry's push, pushes a DM offer Kyle has
+    answered (it did not since Nov 25), and counts pushes, not posts, in its note. `boardCall` exported from
+    `hawks-inquiries.ts`.
+  - The chat side: CLAUDE.md → The front office, and `docs/SLACK-INTEL.md` → Every DM (the query): every chat starts
+    with the GM's read of the DMs since the handoff's "DMs read through" time. Read now: nothing after Noah's 4:06 PM
+    post but Sam's "Oh wow I thought I would get shot for that" (4:06 PM, after Kyle told him Billy would talk Kuzma's
+    extension with him).
 
 ---
 

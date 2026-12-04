@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type LeagueIdea } from "../src/nba/league";
-import { COMMON_WORD_SURNAMES, type TalkTeam, draftSlackReply, feedDeals, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkPushes, talkSummary } from "../src/nba/league-talk";
+import { COMMON_WORD_SURNAMES, type TalkTeam, draftSlackReply, feedDeals, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkNewsLines, talkPushes, talkSummary } from "../src/nba/league-talk";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
@@ -106,15 +106,16 @@ describe("the ideas and the talk", () => {
     expect(rankIdeasByTalk(ideas, undefined, positions).map((i) => i.teamId)).toEqual([DEN, POR, DET]);
   });
 
-  it("pushes for a target shopped or a need a sell fills, never for my own post", () => {
+  it("pushes for a target shopped or a need a sell fills, never for my own post, and leaves a DM to the DM push", () => {
     const t = talk();
-    const pushes = talkPushes(t.posts, { targets: [{ id: "murray", name: "Keegan Murray" }], sells: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }], ideasWith: (teamId) => (teamId === POR ? 1 : 0) });
-    expect(pushes.map((p) => p.title)).toEqual(["League talk: Portland Trail Blazers is shopping Keegan Murray", "League talk: Denver Nuggets needs a forward"]);
+    const ctx = { targets: [{ id: "murray", name: "Keegan Murray" }], sells: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }], ideasWith: (teamId: string) => (teamId === POR ? 1 : 0) };
+    const pushes = talkPushes(t.posts, ctx);
+    expect(pushes.map((p) => p.title)).toEqual(["League talk: Portland Trail Blazers is shopping Keegan Murray"]);
     expect(pushes[0]!.body).toBe('Portland Trail Blazers is shopping Keegan Murray, on your target list.\n"Really looking to cut deals on Ja, Keegan Murray, Myles Turner, and potentially Wemby" (in #tradeblock)\n1 idea with them on the League tab; 👍 drafts your reply.');
-    expect(pushes[1]!.body).toContain("Denver Nuggets wants a forward; you have Kyle Kuzma to sell.");
-    expect(pushes[1]!.body).toContain("(in a DM to you)");
-    expect(pushes[1]!.body).toContain("No idea with them clears the bar tonight");
     expect(pushes.every((p) => p.path === "/l/hawks/league#talk")).toBe(true);
+    // Denver's need came in a DM: every DM is pushed by dmPushes (Kyle, Dec 3 2026), which carries League talk's lines.
+    const dm = t.posts.find((p) => p.kind === "dm" && !p.mine && p.teamId === DEN)!;
+    expect(talkNewsLines(dm, ctx)).toEqual(["Denver Nuggets wants a forward; you have Kyle Kuzma to sell."]);
   });
 
   it("drafts the Slack reply in the owner's terms, for Kyle to send", () => {

@@ -1,8 +1,8 @@
 /**
  * The league's Slack, every hour 6 AM-11 PM Pacific (Kyle, Oct 28 2026; docs/SLACK-INTEL.md): one `search.messages`
  * read with his user token (`SLACK_USER_TOKEN`) for everything new, the league talk rebuilt for the League tab, a push
- * for a post that names one of his targets or a need his sells fill, and one for a trade offered to him
- * (lib/hawks-slack.ts). A few seconds a run, no Browserless (Slack's own API with a token is not a site we act on as
+ * for a post that names one of his targets or a need his sells fill, one for a trade offered to him, and one for every
+ * other DM to him with the system's read of it (lib/hawks-slack.ts). A few seconds a run, no Browserless (Slack's own API with a token is not a site we act on as
  * Kyle). Reads only: nothing is posted.
  */
 import { logger, schedules } from "@trigger.dev/sdk";
@@ -32,6 +32,9 @@ export const hawksSlack = schedules.task({
         notify: (p) => notifyHawks(db, { group: "intel", kind: "league-talk", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }),
         // A trade offer to Kyle on Slack (Kyle, Nov 25 2026: "Push + trade page"): the trade, its versions, the salaries.
         notifyOffer: (p) => notifyHawks(db, { group: "intel", kind: "trade-offer", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+        // Every other DM to Kyle with the system's read of it (Kyle, Dec 3 2026: "any dm that is sent to me should be read
+        // and analyzed"; "All but acks").
+        notifyDm: (p) => notifyHawks(db, { group: "intel", kind: "hawks-dm", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
         ...slack,
       });
       logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
