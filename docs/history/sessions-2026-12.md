@@ -77,6 +77,11 @@ entries as they were written.
     count.
   - Tests: 10 planner (the real reads and trades), 5 worker on PGlite (the row, one push, the nudge, a failed push
     retried, FODS paid, a rise with no trade).
+  - PR #190 merged after CI (main `8217114`, 8:41 PM PST), deployed 8:43 PM. The 8:42 PM hourly read (on #189's
+    deploy) closed Indiana's row Dead by itself (actor `auto:feed-trade`, the Vanderbilt trade in the note, no push),
+    as the dry run said; Boston's trade was not in the feed yet; no fee row yet (the 9:42 PM read is the first on #190).
+- Kyle: **"mark the knicks dead"**: the Knicks' row (Achiuwa; `D0CNHTPNJVA`, newest offer Wed 8:50 PM) marked Dead by
+  SQL in the shape `recordOfferClose` writes (`by: kyle:chat`, 8:37 PM PST).
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open

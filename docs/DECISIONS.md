@@ -312,6 +312,7 @@ session log (`docs/history/`) has the conversations.
     signing, a claim; no time written, Pg. 2).
   - **"Push + 12h-left nudge"**: one push when it comes due, the to-do until FODS shows it paid or he taps Done, and a
     second push 12 hours before a trade's deadline only if it is still open.
+- **"mark the knicks dead"** (8:37 PM PST): the Knicks' Achiuwa row Dead (`leagues.settings.offerCloses`).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 8:35 PM PST (Session 5d: builds E, D, B, "offers close themselves" live; the fee after a trade built; Thybulle to Boston, Kyle says done)
+# Handoff — Thu Dec 3, 2026, about 8:45 PM PST (Session 5d: builds E, D, B, "offers close themselves" and the fee after a trade live; Thybulle to Boston, Kyle says done)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -10,14 +10,14 @@ the DMs after this time and giving each conversation the GM's full read, then mo
 office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
-- **The fee after a trade** (Kyle: "Trade + FODS", "Push + 12h-left nudge"; provision `fee-increase-payment`; live once
-  its PR merges and Deploy jobs runs): his trade in #woj-bombs puts the fee it adds on his to-do with one push and the
+- **The fee after a trade** (Kyle: "Trade + FODS", "Push + 12h-left nudge"; provision `fee-increase-payment`; PR #190,
+  deployed 8:43 PM): his trade in #woj-bombs puts the fee it adds on his to-do with one push and the
   48-hour deadline (CBA Pg. 6 (B)), a nudge 12 hours before; FODS's read confirms it paid or catches a rise with no
   trade behind it. Checked on the real Dec 2 trades: FODS's count chained through Poole (-$9,187) and Jackson
   (+$2,140,700) lands on FODS's own $201,578,270.
 - **Offers that close themselves** (PR #189, deployed 8:24 PM): each new #woj-bombs trade closes the open offers it
-  settles at the hourly read; a push only for another team's trade; Reopen sticks. Expected at the first read: Indiana's
-  row (Vanderbilt for Kuzma) Dead, no push.
+  settles at the hourly read; a push only for another team's trade; Reopen sticks. Its first read (8:42 PM) closed
+  Indiana's row (Vanderbilt for Kuzma) Dead with the trade in its note, no push, as the dry run said.
 - **Build B, the same-day refresh**; **build D, the buyer screen** (after tonight's sweep, about 11:40 PM PST); **every
   DM read**; **build E, the open offers list**; builds A and C. HypeSeason (Yahoo): every lineup waits for Kyle's
   Approve; the PC executor loops. Hawks (Fantrax): lineups on `auto`.
@@ -41,15 +41,15 @@ office; the query in `docs/SLACK-INTEL.md` → Every DM).
   summer until renounced on WordPress. CHA, DEN, NOP rows Dead, Boston's Done.
 - **Zuby (NOP, Mike):** hold; a first + a second only with the HOU 2028 first. **Kuzma:** Billy "I'll look at Kuzma";
   Dallas asked for draft capital. Phoenix (Hart + Wells + 2030 1st, +5.5) stays the screen's best. **Achiuwa:** the
-  Knicks passed (their row is still open: mark it Dead); the Lakers' offer waits (+4.8 after salary).
+  Knicks passed (row Dead, 8:37 PM, Kyle "mark the knicks dead"); the Lakers' offer waits (+4.8 after salary).
 - **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15; `withheld-salary`;
   `buyouts` and `tpmle-length` (disputed); `tax-method`; when the 48 hours start (the feed post is used).
 
 ## Next
-1. Merge the fee build after CI, Deploy jobs; the next hourly read should put the Jackson fee on the to-do and push
-   once; the Fri ~11 AM PST read nudges if still open. Then tonight's runs (salaries 10:40 PM, sweep about 11:40 PM):
-   Boston confirmed (Thybulle gone, Lonzo on the roster), the Buyers section, the fee check on the new read.
-2. The first hourly read after #189: Indiana's row Dead with the trade in its note, `offers` on each trade.
+1. The 9:42 PM hourly read (the first on #190) should put the Jackson fee on the to-do and push once; the Fri ~11 AM
+   PST read nudges if still open. Tonight's runs (salaries 10:40 PM, sweep about 11:40 PM): Boston confirmed (Thybulle
+   gone, Lonzo on the roster), the Buyers section, the fee check on the new read.
+2. Boston's trade in the feed (not there at the 8:42 PM read): its fee (about $3.30) on the to-do within the hour.
 3. The trade answers (Keith, Sam, Noah, the Lakers) at the next chat's DM read; FO-1c after Dec 15; build F (summer
    2027) when Kyle picks.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
