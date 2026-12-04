@@ -1,5 +1,4 @@
 import type { FodsCapPage } from "@fa/connector-fods";
-import { fodsPayroll } from "@fa/planner/nba-fee-due";
 import { CAP_BAND_LABEL, feesUnpaid, money, waiverRows, waiverRuling } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
@@ -55,10 +54,9 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   // The waiver table: only under a ruleset that carries the ruling, and only for the 15-man unit (the cap's payroll).
   const ruling = rs ? waiverRuling(rs) : undefined;
   const waivers = ruling && view && rs?.cap ? waiverRows(rs.cap, view.sheet.payroll, page.units.filter((u) => u.unit === "active").flatMap((u) => u.contracts)) : [];
-  // Unpaid on FODS's own count of the payroll (its space to the lines), as the fee pushes count it: the unit's total can
-  // differ (Wed Dec 2 2026: $204,908,100 against FODS's $201,578,270).
-  const counted = rs?.cap ? fodsPayroll(page, rs.cap) : undefined;
-  const unpaid = view && rs?.cap && counted !== undefined && page.paidUpTo !== undefined ? feesUnpaid(rs.cap, counted, page.paidUpTo) : undefined;
+  // The sheet is on FODS's own count of the payroll (its space to the lines), as the fee pushes count it; My Team's unit
+  // total can differ (Wed Dec 2 2026: $204,908,100 against FODS's $201,578,270; Kyle's "Payroll fix", Dec 3 2026).
+  const unpaid = view && rs?.cap && page.paidUpTo !== undefined ? feesUnpaid(rs.cap, view.sheet.payroll, page.paidUpTo) : undefined;
   return (
     <>
       <Flash sp={await searchParams} />
@@ -70,9 +68,10 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
               <span className="num-xl">{millions(view.sheet.payroll)}</span>
               <span className="chip warn">{CAP_BAND_LABEL[view.sheet.band].toUpperCase()}</span>
             </div>
+            {view.unitTotal !== undefined ? <p className="notes">FODS&apos;s own count, from its space to each line (the League Index shows the same). My Team&apos;s 15-man total reads {millions(view.unitTotal)}.</p> : null}
             <div className="row">
               {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 3)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
-              {unpaid !== undefined && page.paidUpTo !== undefined ? <span className={`tag ${unpaid > 0 ? "bad" : "good"}`}>{unpaid > 0 ? `Paid up to ${millions(page.paidUpTo)} on FODS: about $${unpaid.toFixed(2)} of fees not paid yet${counted !== undefined && Math.abs(counted - view.sheet.payroll) > 1 ? ` (on FODS's count, ${millions(counted)})` : ""}` : `Paid up to ${millions(page.paidUpTo)} on FODS: nothing owed`}</span> : null}
+              {unpaid !== undefined && page.paidUpTo !== undefined ? <span className={`tag ${unpaid > 0 ? "bad" : "good"}`}>{unpaid > 0 ? `Paid up to ${millions(page.paidUpTo)} on FODS: about $${unpaid.toFixed(2)} of fees not paid yet` :`Paid up to ${millions(page.paidUpTo)} on FODS: nothing owed`}</span> : null}
               <span className="tag">League fee over the cap ≈ ${view.sheet.fee.toFixed(2)} (estimate: the league&apos;s Salary Calculator decides)</span>
             </div>
             <div className="tiles">

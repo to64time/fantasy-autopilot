@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d, continued — Thu Dec 3, 2026, about 6:55-8:40 PM PST: the luxury tax read; DMs read through 7:42 PM; `tpmle-length` recorded as disputed; offers that close themselves; the fee after a trade
+## Session 5d, continued — Thu Dec 3, 2026, about 6:55-9:15 PM PST: the luxury tax read; DMs read through 7:42 PM; `tpmle-length` recorded as disputed; offers that close themselves; the fee after a trade; the payroll fix
 - #183's merge notice came in (already handled). The work branch was reset from main and pushed.
 - Kyle: "so what happens if im in hte luxury tax". The DMs since 6:15 PM read first (the talk of 6:42 PM had none; the
   Slack connector found the rest):
@@ -82,6 +82,16 @@ entries as they were written.
     as the dry run said; Boston's trade was not in the feed yet; no fee row yet (the 9:42 PM read is the first on #190).
 - Kyle: **"mark the knicks dead"**: the Knicks' row (Achiuwa; `D0CNHTPNJVA`, newest offer Wed 8:50 PM) marked Dead by
   SQL in the shape `recordOfferClose` writes (`by: kyle:chat`, 8:37 PM PST).
+- Kyle: **"whats left to build"**: the payroll fix, F (summer 2027), FO-1c; custom scans were offered at 8:24 PM by
+  mistake (built Oct 29, Session 3s; BUILD-QUEUE's "not picked yet" line corrected). Kyle: **"Payroll fix"**.
+  - Every reader of the Hawks' payroll this season now takes `fodsPayroll` (FODS's space to the lines, the League
+    Index's figure) instead of My Team's 15-man total: the Cap tab's sheet (`capView`, with `unitTotal` shown under the
+    payroll when the two differ), its waiver rows and unpaid line, the app (`capSummary`), the trade checker (my side's
+    payroll and the first season of the fee table), the nightly ideas' and inquiries' salary check (`myBook`), the
+    free agents' fee per $1M and tax room (`rosterState`). The contracts board's next-season outlook adds up contracts
+    and stays. On Wed's read: $201,578,270, apron #1 room $7,436,730 (was $4,106,900 on the unit total), no
+    disagreement left between FODS's space and the CBA's lines.
+  - Tests: the Cap tab view and the trade checker on the Dec 2 figures, the app summary, `rosterState`.
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open

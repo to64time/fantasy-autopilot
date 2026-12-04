@@ -15,7 +15,7 @@ import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRos
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -405,7 +405,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const capRead = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
   const picksCheck = picksCheckOf(mineV.picks ?? [], capRead);
   const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
-  const myBook: SalaryBook | undefined = capRead?.payload.page.payroll !== undefined ? { team: myName, payroll: capRead.payload.page.payroll, contracts: capRead.payload.page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
+  // My payroll on FODS's own count (its space to the lines), as the Cap tab and the trade checker use it (Kyle's "Payroll fix", Dec 3 2026).
+  const myPayroll = capRead && ruleset.cap ? fodsPayroll(capRead.payload.page, ruleset.cap) : capRead?.payload.page.payroll;
+  const myBook: SalaryBook | undefined = capRead && myPayroll !== undefined ? { team: myName, payroll: myPayroll, contracts: capRead.payload.page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = values.find((x) => x.teamId === teamId);
     const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));

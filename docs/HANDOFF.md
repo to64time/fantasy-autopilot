@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 8:45 PM PST (Session 5d: builds E, D, B, "offers close themselves" and the fee after a trade live; Thybulle to Boston, Kyle says done)
+# Handoff — Thu Dec 3, 2026, about 9:15 PM PST (Session 5d: builds E, D, B, "offers close themselves", the fee after a trade and the payroll fix; Thybulle to Boston, Kyle says done)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -10,6 +10,9 @@ the DMs after this time and giving each conversation the GM's full read, then mo
 office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The payroll on FODS's count** (Kyle: "Payroll fix"; PR of 9:15 PM): the Cap tab, the trade checker, the app and
+  the nightly books count $201,578,270 (FODS's space to the lines, the League Index's figure), not My Team's 15-man
+  total ($204,908,100, now a note under the payroll): apron #1 room reads $7.4M on Wed's read, not $4.1M.
 - **The fee after a trade** (Kyle: "Trade + FODS", "Push + 12h-left nudge"; provision `fee-increase-payment`; PR #190,
   deployed 8:43 PM): his trade in #woj-bombs puts the fee it adds on his to-do with one push and the
   48-hour deadline (CBA Pg. 6 (B)), a nudge 12 hours before; FODS's read confirms it paid or catches a rise with no
@@ -29,9 +32,8 @@ office; the query in `docs/SLACK-INTEL.md` → Every DM).
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
   **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources;
-  the site changes of #174, A-E, #189 and the fee build not checked in a browser. Yahoo: BUG-110 and seven skipped
-  real-page tests need a capture from Kyle's PC. Kyle's own offers are read from one-to-one DMs only. The Cap tab's
-  sheet uses FODS's unit total ($204.9M), FODS's space says $201.58M (the difference shown as disagreements).
+  the site changes of #174, A-E, #189, the fee build and the payroll fix not checked in a browser. Yahoo: BUG-110 and
+  seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers are read from one-to-one DMs only.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **League fees:** the Jackson trade (Wed 11:00 PM) adds about **$5.71, due by about Fri Dec 4, 11:00 PM PST**

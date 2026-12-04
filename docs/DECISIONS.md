@@ -313,6 +313,10 @@ session log (`docs/history/`) has the conversations.
   - **"Push + 12h-left nudge"**: one push when it comes due, the to-do until FODS shows it paid or he taps Done, and a
     second push 12 hours before a trade's deadline only if it is still open.
 - **"mark the knicks dead"** (8:37 PM PST): the Knicks' Achiuwa row Dead (`leagues.settings.offerCloses`).
+- **"Payroll fix"** (about 8:50 PM PST, Session 5d; after "whats left to build", multiple choice; `@fa/planner`
+  `fodsPayroll`, `docs/ARCHITECTURE.md` → The payroll on FODS's count): the Cap tab, the trade checker, the app and
+  the nightly books count the payroll as FODS does (its space to the lines, the League Index's figure: $201,578,270
+  on Wed's read), not My Team's 15-man total ($204,908,100), so apron #1 room reads $7.4M, not $4.1M.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

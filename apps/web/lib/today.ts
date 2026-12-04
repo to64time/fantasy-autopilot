@@ -4,6 +4,7 @@
  * site already reads, so it is tested without a database; the page loads them.
  */
 import type { FodsCapPage } from "@fa/connector-fods";
+import { fodsPayroll } from "@fa/planner/nba-fee-due";
 import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
 import type { ConferenceRace } from "@fa/planner/nba-race";
 import { type Cap, CAP_BAND_LABEL, type Ruleset, capSheet, loadRuleset } from "@fa/rules";
@@ -51,8 +52,11 @@ export interface CapSummary {
 }
 
 export function capSummary(input: { page: FodsCapPage; cap: Cap | undefined; fetchedAt: Date; now: Date }): CapSummary | undefined {
-  if (input.page.payroll === undefined || !input.cap) return undefined;
-  const sheet = capSheet(input.cap, input.page.payroll);
+  if (!input.cap) return undefined;
+  // FODS's own count (its space to the lines), as the Cap tab and the trade checker use it (Kyle's "Payroll fix", Dec 3 2026).
+  const payroll = fodsPayroll(input.page, input.cap);
+  if (payroll === undefined) return undefined;
+  const sheet = capSheet(input.cap, payroll);
   return {
     payroll: sheet.payroll,
     band: CAP_BAND_LABEL[sheet.band],

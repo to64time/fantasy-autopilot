@@ -11,7 +11,7 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay } from "@fa/ingest";
-import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type SalaryBook, type TradeInquiry, detectInquiries, inquiryCounters, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
+import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type SalaryBook, type TradeInquiry, detectInquiries, fodsPayroll, inquiryCounters, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
 import { type FinishSnapshot, FINISH_KIND, lotteryAlertLines } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -49,7 +49,9 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
   const seasons = league.window?.seasons ?? 5;
   const [capRead, rostersRead] = await Promise.all([latest<{ page: FodsCapPage }>(db, "fods-my-team"), latest<{ page?: FodsRostersPage }>(db, "fods-rosters")]);
   const page = capRead?.payload.page;
-  const myBook: SalaryBook | undefined = page?.payroll !== undefined ? { team: mine.teamName, payroll: page.payroll, contracts: page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mine.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
+  // FODS's own count (its space to the lines), as the nightly brainstorm reads it (Kyle's "Payroll fix", Dec 3 2026).
+  const myPayroll = page && deps.ruleset.cap ? fodsPayroll(page, deps.ruleset.cap) : page?.payroll;
+  const myBook: SalaryBook | undefined = page && myPayroll !== undefined ? { team: mine.teamName, payroll: myPayroll, contracts: page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mine.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = league.values[teamId];
     const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));

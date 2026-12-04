@@ -14,7 +14,7 @@ import { resolveNbaIds } from "@fa/planner";
 import { eq } from "drizzle-orm";
 import { type HawksSources, hawksConfig, hawksTeamValues } from "../src/lib/hawks";
 import { contractReminders } from "../src/lib/hawks-contracts";
-import { type FreeAgentPush, type FreeAgentsSnapshot, buildFreeAgents, espnPool, freeAgentPush, heldAthletes, nbaGames, poolRoster } from "../src/lib/hawks-free-agents";
+import { type FreeAgentPush, type FreeAgentsSnapshot, buildFreeAgents, espnPool, freeAgentPush, heldAthletes, nbaGames, poolRoster, rosterState } from "../src/lib/hawks-free-agents";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -121,6 +121,20 @@ describe("the free-agent lists", () => {
     expect(g.complete).toBe(exp === 0);
     expect(nbaGames(undefined, src)).toBeUndefined();
     expect(poolRoster([], 2).teamId).toBe("free-agents");
+    await close();
+  });
+});
+
+describe("the Hawks' cap state for the free agents (Kyle's \"Payroll fix\", Dec 3 2026)", () => {
+  it("is FODS's own count (its space to the lines), not My Team's unit total; the unit total without the rules", async () => {
+    const { close, mine } = await setup();
+    const cap = hawksConfig().ruleset.cap!;
+    const counted = 201_578_270;
+    // Wed Dec 2 2026: the unit total $204,908,100, FODS's own count $201,578,270.
+    const page = { seasons: [], space: { luxuryTax: cap.bands.luxuryTax - counted }, payroll: 204_908_100, tradeRestrictions: [], capacity: {}, units: [], picks: [] };
+    expect(rosterState(mine, 5, page, cap).cap).toEqual({ payroll: counted });
+    expect(rosterState(mine, 5, page).cap).toEqual({ payroll: 204_908_100 });
+    expect(rosterState(mine, 5, undefined, cap).cap).toBeUndefined();
     await close();
   });
 });

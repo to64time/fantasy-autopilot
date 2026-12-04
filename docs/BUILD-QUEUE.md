@@ -257,8 +257,11 @@ that close themselves): a feed trade marks the open offers it settles Done or De
 another team's trade. Then, at the next "what is left to build" (Dec 3), **the fee after a trade** ("Fee after a
 trade", "Trade + FODS", "Push + 12h-left nudge"), **built** (Session 5d; ruleset provision `fee-increase-payment`,
 `docs/ARCHITECTURE.md` → `apps/worker`): Kyle's trade in the feed puts the fee it adds on his to-do with one push and the
-48-hour deadline, a nudge 12 hours before, FODS's read confirms it paid or catches a rise with no trade behind it. Left:
-item 6.
+48-hour deadline, a nudge 12 hours before, FODS's read confirms it paid or catches a rise with no trade behind it. Then,
+at "whats left to build" (Dec 3), **the payroll fix** ("Payroll fix"), **built** (Session 5d): the Cap tab, the trade
+checker, the app and the nightly books count the payroll as FODS does (its space to the lines, the League Index's
+figure: $201,578,270 on Wed's read), not My Team's 15-man total ($204,908,100), so apron #1 room reads $7.4M, not
+$4.1M. Left: item 6.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'
@@ -277,8 +280,9 @@ item 6.
 6. **Summer 2027 in the offseason planner.** About $81M is committed for 2027-28 on the main roster. Plan which dead
    contracts to take for picks, which cap holds to renounce, and the order, using item 3's re-sign choices.
 
-**Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
+**Also on the list, not picked yet:** the Hawks opponent fallback (if Fantrax ignores
 `teamId`), NBA model round 5 (done Oct 29: the second night back was round 3 D; round 5 tested the rest of the
 season after a return, no change; round 6 the same for the starters back from an injury alone: shipped as
 `nba-daily-v1.4`), the offseason
-planner (2027), new leagues.
+planner (2027), new leagues. (NFL custom scans, DASHBOARD step 6, were built Oct 29, Session 3s; on this line by
+mistake until Dec 3.)
