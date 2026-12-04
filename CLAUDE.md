@@ -180,8 +180,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
   the nightly FODS salary read about 30 more (the monthly cap tables about 3-4 more) and each trade-partner read about 1 (≈300 with a few reads a week), the
   nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380);
-  ESPN's per-player news in the same sweep (Kyle's ~20 players in one connection) about 1-2 a night, ≈45 (≈425); the
-  rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
+  ESPN's per-player news in the same sweep (Kyle's ~20 players in one connection) about 1-2 a night, ≈45 (≈425); a
+  same-day refresh after a trade (build B: the salaries and the sweep again, at most two automatic a day plus the
+  button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the rest is the room for Yahoo
+  in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
   with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); `scans-dispatch` (every 15 min, micro) makes 8 of
   the free plan's 10 schedules.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).

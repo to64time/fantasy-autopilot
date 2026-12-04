@@ -22,13 +22,16 @@ export async function decideMove(formData: FormData): Promise<void> {
   redirect(withFlash(back, r.ok ? "good" : "bad", r.text));
 }
 
-/** "Read <team> from Fantrax" / "Read from FODS" (Hawks): record the request and start the worker's read. */
+/**
+ * "Read <team> from Fantrax" / "Read from FODS" / "Refresh rosters and payrolls" (Hawks; the last is build B, Dec 3
+ * 2026): record the request and start the worker's read.
+ */
 export async function requestHawksRead(formData: FormData): Promise<void> {
   const back = safeBack(formData.get("back"));
   const kind = String(formData.get("kind") ?? "");
   const target = String(formData.get("target") ?? "") || undefined;
-  const label = String(formData.get("label") ?? "").slice(0, 80) || (kind === "fods-cap" ? "the salaries from FODS" : "that team");
-  if (kind !== "fantrax-team" && kind !== "fods-cap") redirect(withFlash(back, "bad", "That button did not say what to read."));
+  const label = String(formData.get("label") ?? "").slice(0, 80) || (kind === "fods-cap" ? "the salaries from FODS" : kind === "league-refresh" ? "every roster and payroll" : "that team");
+  if (kind !== "fantrax-team" && kind !== "fods-cap" && kind !== "league-refresh") redirect(withFlash(back, "bad", "That button did not say what to read."));
   if (kind === "fantrax-team" && !/^[a-z0-9]{16}$/.test(target ?? "")) redirect(withFlash(back, "bad", "That is not a Fantrax team."));
   const r = await askRead(db(), { leagueId: "hawks", kind, target: kind === "fantrax-team" ? target : undefined, label });
   revalidatePath("/", "layout");

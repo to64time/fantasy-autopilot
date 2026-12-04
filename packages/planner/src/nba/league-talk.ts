@@ -137,6 +137,8 @@ export interface TeamDeal {
   postId: string;
   type?: DealType;
   summary?: string;
+  /** A trade line's players this team sent (picks left out): what a same-day refresh checks on Fantrax. */
+  sent?: string[];
 }
 
 export interface LeagueTalk {
@@ -488,6 +490,8 @@ export interface FeedDeal {
   players: string[];
   /** A request's move ("call-up" or "send-down"): the line that approves it later supersedes it. */
   move?: "call-up" | "send-down";
+  /** A trade's players this side sent (picks left out). */
+  sent?: string[];
 }
 
 /** The one franchise a name spells: the whole name first ("LA Clippers" is the Los Angeles Clippers), else one nickname. */
@@ -537,8 +541,8 @@ export function feedDeals(text: string, teams: readonly TalkTeam[]): FeedDeal[] 
     const get = items(m[4]!);
     const players = [...give, ...get].filter((x) => !isPick(x));
     return [
-      { teamId: a.teamId, type: "trade", summary: `Traded ${give.join(", ")} to ${b.name} for ${get.join(", ")}`, players },
-      { teamId: b.teamId, type: "trade", summary: `Traded ${get.join(", ")} to ${a.name} for ${give.join(", ")}`, players },
+      { teamId: a.teamId, type: "trade", summary: `Traded ${give.join(", ")} to ${b.name} for ${get.join(", ")}`, players, sent: give.filter((x) => !isPick(x)) },
+      { teamId: b.teamId, type: "trade", summary: `Traded ${get.join(", ")} to ${a.name} for ${give.join(", ")}`, players, sent: get.filter((x) => !isPick(x)) },
     ];
   }
   m = line.match(/^\*([^*]+)\*\s*[—–-]+\s*.+?\baccepted (offer|extension) from (.+?)\s*\(([^)]*)\)\s*\.?$/i);
@@ -569,7 +573,7 @@ export function feedDeals(text: string, teams: readonly TalkTeam[]): FeedDeal[] 
 }
 
 /** A feed line in plain words, for a roster move the shapes above do not know: no emoji codes, no bold, no link. */
-const plainFeed = (text: string) => feedLine(text).replace(/\*([^*]+)\*/g, "$1");
+export const plainFeed = (text: string) => feedLine(text).replace(/\*([^*]+)\*/g, "$1");
 
 /** Slack's user tags (`<@U…>`) in a post. */
 const tagsIn = (text: string) => [...text.matchAll(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g)].map((m) => m[1]!);
@@ -724,7 +728,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const players = p.mentions.map((x) => x.name);
     const fd = feed.get(p.id);
     if (fd) {
-      for (const d of fd) if (!superseded(d, p)) credit(d.teamId, p, { text: p.text, players: d.players, type: d.type, summary: d.summary });
+      for (const d of fd) if (!superseded(d, p)) credit(d.teamId, p, { text: p.text, players: d.players, type: d.type, summary: d.summary, ...(d.sent ? { sent: d.sent } : {}) });
     } else if (p.kind === "deal") {
       // An agent tags the team by its owner as often as he names it: both count, the feed's own line first.
       const text = textOf(p);

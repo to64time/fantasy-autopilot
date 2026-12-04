@@ -297,6 +297,11 @@ export interface ReadDeps {
   notify?: (title: string, body: string, about?: { kind: string; path: string }) => Promise<void>;
   /** The stored FODS login, cut out of every note (default: FODS_USERNAME / FODS_PASSWORD, what `openFods` signs in with). */
   login?: FodsLogin;
+  /**
+   * The same-day refresh's league sweep (`league-refresh`, Kyle, Dec 3 2026): the nightly sweep without ESPN's news,
+   * then the trades it covers (lib/hawks-refresh.ts); `failed` puts the trades it was asked for back to waiting.
+   */
+  refresh?: { sweep: (now: Date) => Promise<string>; failed?: (now: Date) => Promise<void> };
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
@@ -330,6 +335,24 @@ export function readRequestIdOf(payload: unknown): string {
   return id;
 }
 
+/** The salary read from FODS, and the sign-in and failed-read exceptions it closes when FODS let it in. */
+async function capRead(db: Db, deps: ReadDeps, now: () => Date): Promise<string> {
+  const fods = deps.openFods();
+  let note: string;
+  try {
+    note = await readHawksCap(db, { fods, now: now() });
+  } finally {
+    await fods.close();
+  }
+  // FODS let the read in: the sign-in its exception was waiting for has happened (the stored login or a fresh
+  // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
+  const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");
+  if (n) note += `; closed ${n} FODS sign-in exception(s)`;
+  const failed = await resolveOpenExceptions(db, HAWKS_LEAGUE, FODS_READ_FAILED, "FODS read worked again");
+  if (failed) note += `; closed ${failed} failed FODS read exception(s)`;
+  return note;
+}
+
 /** Run one request: claim it (once), read, close it with what was found or why not. Never throws for a failed read. */
 export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promise<{ status: "done" | "failed" | "skipped"; note: string; request?: ReadRequest }> {
   const now = deps.now ?? (() => new Date());
@@ -338,27 +361,28 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
   try {
     let note: string;
     if (req.kind === "fods-cap") {
-      const fods = deps.openFods();
-      try {
-        note = await readHawksCap(db, { fods, now: now() });
-      } finally {
-        await fods.close();
-      }
-      // FODS let the read in: the sign-in its exception was waiting for has happened (the stored login or a fresh
-      // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
-      const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");
-      if (n) note += `; closed ${n} FODS sign-in exception(s)`;
-      const failed = await resolveOpenExceptions(db, HAWKS_LEAGUE, FODS_READ_FAILED, "FODS read worked again");
-      if (failed) note += `; closed ${failed} failed FODS read exception(s)`;
+      note = await capRead(db, deps, now);
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
+    } else if (req.kind === "league-refresh") {
+      if (!deps.refresh) throw new Error("this runner has no league sweep for a refresh");
+      // The salaries first, which the sweep checks every trade idea with; their failure is noted (the nightly read raises
+      // it), and the sweep stands on Fantrax as at night.
+      let cap: string;
+      try {
+        cap = await capRead(db, deps, now);
+      } catch (e) {
+        cap = `salaries not read (${readFailure(e, deps.login ?? fodsLogin()).note})`;
+      }
+      note = `${cap}; ${await deps.refresh.sweep(now())}`;
     } else throw new Error(`unknown read kind ${req.kind}`);
     await finishReadRequest(db, id, { ok: true, note, now: now() });
     return { status: "done", note, request: req };
   } catch (e) {
     const f = readFailure(e, deps.login ?? fodsLogin());
     await finishReadRequest(db, id, { ok: false, note: f.note, now: now() });
+    if (req.kind === "league-refresh") await deps.refresh?.failed?.(now()).catch(() => undefined);
     if (f.fodsSignIn) {
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });

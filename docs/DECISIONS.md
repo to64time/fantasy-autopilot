@@ -288,6 +288,14 @@ session log (`docs/history/`) has the conversations.
   - **"Sell list, nightly"**: every player on the sell list, built with the nightly brainstorm (not on demand for any
     player).
   - **"Page only"**: no push and no digest.
+- Build B, the same-day refresh (about 6:00 PM PST, Session 5d; after "what else can we build" again, multiple choice
+  **"B: same-day refresh"**; `docs/SLACK-INTEL.md` → Trades in the feed, `apps/worker/src/lib/hawks-refresh.ts`):
+  - **"Button + auto on trades"**: a Refresh button on the Trades page, and the hourly Slack read starting a refresh
+    when #woj-bombs posts a trade.
+  - **"2 a day"**: at most two automatic refreshes a Pacific day (the button not counted); never in the hour before his
+    first tip-off; a third trade waits for the nightly sweep.
+  - **"Only if it touches my offers"**: a push only for a trade with a team he has an open offer with (the open offers
+    list); every other trade refreshes the page silently.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

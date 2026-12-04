@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d — Thu Dec 3, 2026, about 4:05-5:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen (branch `claude/modest-hopper-a5mdui`)
+## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
   offers list"**.
 - Billy the Kid Sports Agency answered Kyle's 2:18 PM DM at 3:50 PM PST (Kyle's screenshot): "Buyouts are case by case,
@@ -78,6 +78,29 @@ entries as they were written.
   - Timed on a made-up 29-team league with the real CBA check: about a second more on a 4.6-second brainstorm, about
     160 KB more on the snapshot.
 - DMs read through 5:35 PM PST: nothing new from anyone after 4:06 PM (Kyle's 5:13 PM reply to Noah is his own).
+- PR #183 (build D): CI passed, merged (main `e4e89a2`), Deploy jobs finished 6:08 PM PST.
+- New Orleans (Mike), 5:37-5:42 PM PST: "Harris and a 1st for zuby"; Kyle: "no thanks ive liked what ive seen out of
+  zuby"; Mike: "You have not watched him play a single minuet", "FYI it tells me which messages you AI generated"
+  (the connector's "Sent using @Claude"); Kyle: "i know"; Mike: "1st and 2nd"; Kyle countered "2 firsts" at 5:43 PM.
+  The hourly read pushed it as an answer with a conflict (Thybulle offered elsewhere). The read: Zuby Ejiofor (pick 23 in
+  2026, 23, 10.8 a game; $2.0M, $2.25M, a $2.75M team option, a $3.5M QO in 2029-30) is worth about 2,390 over the
+  five-season window; New Orleans (36-9) holds the HOU and MEM 2028 firsts, its own 2029 / 2031 / 2033 and POR 2029 /
+  LAC 2031; any 2028 first and a second beats Zuby on the model, the HOU 2028 first (Houston 13-32, 29th later)
+  most; Harris (32, no NBA team, $2.2M expiring) is worth nothing. Nothing was posted from the chat.
+- "what else can we build" again: multiple choice **"B: same-day refresh"**, then **"Button + auto on trades"**, **"2 a
+  day"**, **"Only if it touches my offers"** (`docs/SLACK-INTEL.md` → Trades in the feed):
+  - `@fa/planner` `nba/league-talk.ts`: a feed trade's sides carry `sent` (players, picks left out); `plainFeed`
+    exported.
+  - `@fa/db`: read kind `league-refresh` (no migration: the column is text).
+  - The worker: `lib/hawks-refresh.ts` (`feedTrades`, `planAutoRefresh`, `reflectedOn`, `afterSweep`,
+    `refreshPushes`; `autoRefresh` after the hourly Slack read, `finishSweep` after a refresh's and the nightly
+    sweep; one `hawks-refresh` snapshot per change under an advisory lock, pruned after 7 days); `runReadRequest` runs
+    a `league-refresh` (the salary read, then `sweepHawksLeague` without ESPN); `hawks-read` maxDuration 12 minutes.
+    The nightly sweeps of Nov 28-Dec 2 took 90-211 s (Actions → Trigger.dev runs): a refresh is about 2-4 minutes, 3-4
+    Browserless units, about a cent of Trigger.dev credit.
+  - The site: the "Rosters and payrolls" card on the Hawks Trades page (`LeagueRefresh`: the button, today's count, the
+    last five trades with what became of each).
+- DMs read through 6:15 PM PST (the Slack connector): nothing after Kyle's 5:43 PM "2 firsts".
 
 ---
 

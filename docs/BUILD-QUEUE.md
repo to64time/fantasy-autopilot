@@ -248,6 +248,9 @@ modelled yet. Item 5 next ("E: open offers list", Dec 3) and **built** (Session 
 whose move, Done / Dead / 7 days quiet, the conflicts on the page and a push when a team answers one. Item 4 next ("D:
 buyer screen", Dec 3) and **built** (Session 5d; Kyle's four answers in `docs/DECISIONS.md`; `docs/TRADE-BRAINSTORM.md`
 → The buyer screen): every team for each player on the sell list, nightly, a section of the Trades page, picks first.
+Item 2 next ("B: same-day refresh", Dec 3) and **built** (Session 5d; Kyle's three answers in `docs/DECISIONS.md`;
+`docs/SLACK-INTEL.md` → Trades in the feed): a button on the Trades page, and the hourly Slack read starting one for a
+#woj-bombs trade, at most two a day; a push only for a trade with a team Kyle has an open offer with.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

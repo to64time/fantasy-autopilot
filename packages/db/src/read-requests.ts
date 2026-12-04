@@ -9,9 +9,13 @@ import type { Db } from "./client";
 import { lockKey } from "./locks";
 import { type ReadRequest, readRequests, taskTokens } from "./schema";
 
-export type ReadKind = "fantrax-team" | "fods-cap";
+/**
+ * `fantrax-team`: another team's roster (a trade grade); `fods-cap`: the salaries; `league-refresh` (Kyle, Dec 3 2026):
+ * the salaries and the whole league map again in the day, after a trade (apps/worker/src/lib/hawks-refresh.ts).
+ */
+export type ReadKind = "fantrax-team" | "fods-cap" | "league-refresh";
 
-/** A read running this long died with its task (a run's maxDuration is 5 minutes): it is closed as failed. */
+/** A read running this long died with its task (`hawks-read`'s maxDuration is 12 minutes): it is closed as failed. */
 export const STUCK_READ_MS = 15 * 60_000;
 /** A read nobody started in a day never will be (the quarter-hour pass runs 9 AM-7:45 PM PT): a new request replaces it. */
 export const UNSTARTED_READ_MS = 24 * 3_600_000;
