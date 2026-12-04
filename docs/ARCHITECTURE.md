@@ -383,9 +383,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
   a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
   inputs as the plan's own `ros` and `dynasty`: `loadHawksSources(season, { dynasty: ruleset })` adds three past
-  seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
+  seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`,
+  or **a same-day refresh** (`league-refresh`, build B, Dec 3 2026: the salary read, its failure noted, then
+  `sweepHawksLeague` without ESPN's news, then `lib/hawks-refresh.ts` `finishSweep`; maxDuration 12 minutes, under a
+  stuck read's 15; a failed one puts its trades back to waiting);
   started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
-  `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
+  `hawks-execute` pass, or (a refresh) by the hourly `hawks-slack` read; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
   failure is a non-blocking `fods-login-required` exception; **once a month** (Kyle, Oct 31 2026: "maybe monthly just
   for your info") the same read loads every team's cap table, `/nba/team/<uuid>/cap-table` with the uuids from the
   League Index cards, the Hawks' own too, into one `fods-cap-tables` snapshot (`readCapTables`: each team's page through
@@ -555,7 +558,18 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   per new inquiry, answered or not, and per later post naming their players (kind `trade-offer`, at most 3 a read, the
   rest pending for the next; never also as League talk, never over a day old);
   `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
-  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **NFL custom scans** (Kyle,
+  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **The same-day refresh**
+  (Kyle, Dec 3 2026, build B: "Button + auto on trades", "2 a day", "Only if it touches my offers"; `lib/hawks-refresh.ts`,
+  docs/SLACK-INTEL.md → Trades in the feed): after each hourly read, `autoRefresh` takes the site's feed trades
+  (`feedTrades` over the talk's `deals` of type `trade`, whose `sent` names each side's players) into one `hawks-refresh`
+  snapshot (a row per change, under an advisory lock; pruned after 7 days) and `planAutoRefresh` asks for a
+  `league-refresh` read: all trades `seen` on its first read; none in the hour before Kyle's first tip-off (the newest
+  `hawks-plan`'s tip-offs), from 10:30 PM (the nightly read), or while one is asked for; at most `MAX_AUTO_REFRESHES` = 2
+  a Pacific day, the rest `capped` (pushed at once when they touch an offer); `finishSweep` after a refresh's sweep and
+  the nightly one checks each covered trade on the new rosters (`reflectedOn`: a sent player still on the sending team
+  means Fantrax lags; one more refresh, `MAX_REFRESH_ATTEMPTS` = 2) and `refreshPushes` pushes once (kind
+  `hawks-trade-refresh`) a trade with a team in an open row of the open offers list, never Kyle's own. The site's
+  Trades page has the card (`LeagueRefresh`: the button, today's count, the last five trades). **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
   threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
   `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem

@@ -36,5 +36,5 @@ export async function askRead(
     console.error(`read: starting ${HAWKS_READ} failed: ${(e as Error).message}`);
     return { ok: true, text: later };
   }
-  return { ok: true, text: `Reading ${input.label} now; this page shows it in a minute or two.` };
+  return { ok: true, text: `Reading ${input.label} now; this page shows it ${input.kind === "league-refresh" ? "in five minutes or so" : "in a minute or two"}.` };
 }

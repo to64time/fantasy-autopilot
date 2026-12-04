@@ -3,14 +3,18 @@
  * read with his user token (`SLACK_USER_TOKEN`) for everything new, the league talk rebuilt for the League tab, a push
  * for a post that names one of his targets or a need his sells fill, one for a trade offered to him, and one for every
  * other DM to him with the system's read of it (lib/hawks-slack.ts). A few seconds a run, no Browserless (Slack's own API with a token is not a site we act on as
- * Kyle). Reads only: nothing is posted.
+ * Kyle). Reads only: nothing is posted. A trade in the site's feed starts a same-day refresh of the league map (build B,
+ * Dec 3 2026; lib/hawks-refresh.ts `autoRefresh`: at most 2 a day, in `hawks-read`'s Browserless slot).
  */
-import { logger, schedules } from "@trigger.dev/sdk";
+import { logger, schedules, tasks } from "@trigger.dev/sdk";
 import { SlackUserClient } from "@fa/connector-slack";
-import { openPostgres } from "@fa/db";
+import { openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
+import { HAWKS_LEAGUE, HAWKS_READ } from "../lib/hawks-reads";
+import { autoRefresh } from "../lib/hawks-refresh";
 import { MissingSlackTokenError, readSlack, slackReadFailed, slackSettings } from "../lib/hawks-slack";
 import { notifyHawks } from "./hawks-daily";
+import type { hawksRead } from "./hawks-read";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
 
@@ -38,7 +42,30 @@ export const hawksSlack = schedules.task({
         ...slack,
       });
       logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
-      return { note: r.note };
+      // A trade in the site's feed (Kyle, Dec 3 2026: "Button + auto on trades", "2 a day", "Only if it touches my
+      // offers"): the league read again in the day. Its own failure never fails the Slack read.
+      let refresh = "";
+      if (r.talk && !r.backfill) {
+        try {
+          const now = new Date();
+          const a = await autoRefresh(db, {
+            now,
+            talk: r.talk,
+            notify: (p) => notifyHawks(db, { group: "intel", kind: "hawks-trade-refresh", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }),
+            request: async () => {
+              const q = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "league-refresh", by: "auto:slack-trade", now });
+              return { id: q.request.id, created: q.created };
+            },
+          });
+          refresh = a.note;
+          // The same idempotency key as the site's start, so the quarter-hour pass never starts it twice.
+          if (a.requestId) await tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: a.requestId }, { idempotencyKey: `read-${a.requestId}` });
+        } catch (e) {
+          refresh = `refresh not started: ${(e as Error).message}`;
+        }
+        logger.info("hawks refresh", { refresh });
+      }
+      return { note: r.note, ...(refresh ? { refresh } : {}) };
     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);

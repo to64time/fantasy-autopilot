@@ -27,7 +27,7 @@ describe("pruneSnapshots", () => {
     // A second pass has nothing to do.
     expect(await pruneSnapshots(db, "hawks", now)).toEqual({});
     // The list is the decision: nothing raw is on it.
-    expect(Object.keys(PRUNE_KEEP_DAYS).sort()).toEqual(["hawks-brainstorm", "hawks-contracts", "hawks-free-agents", "hawks-league-contracts", "hawks-league-talk", "hawks-offseason"]);
+    expect(Object.keys(PRUNE_KEEP_DAYS).sort()).toEqual(["hawks-brainstorm", "hawks-contracts", "hawks-free-agents", "hawks-league-contracts", "hawks-league-talk", "hawks-offseason", "hawks-refresh"]);
     await close();
   });
 });

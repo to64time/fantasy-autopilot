@@ -274,6 +274,29 @@ brought none. `@fa/planner` `nba/dm-reads.ts` (subpath `nba-dm-reads`; pure) and
   The talk is rebuilt at the hourly read; a DM after `talk_read` is read with the Slack connector (Kyle's DMs in the
   search, `after:` the day). Nothing is posted: a reply goes out only when Kyle says to send it (CLAUDE.md → Slack posts).
 
+## Trades in the feed (build B; Kyle, Dec 3 2026: "B: same-day refresh", "Button + auto on trades", "2 a day", "Only if it touches my offers")
+The league map, every roster and payroll, the buyers and the ideas are read once a night; on Dec 3 the rosters and
+payrolls were adjusted by hand all day after the day's trades. `apps/worker/src/lib/hawks-refresh.ts`.
+- **What starts one**: a trade line of the site's feed (#woj-bombs, `*Trade* — A send X to B for Y`) that the hourly read
+  has not seen, posted after the newest league map was read. The hourly read asks for a `league-refresh` read
+  (`hawks-read`, the Hawks' Browserless slot): FODS's salaries, then the nightly sweep again without ESPN's news; about
+  2-4 minutes (the nightly sweep took 90-211 s Nov 28-Dec 2) and 3-4 Browserless units.
+- **When not**: on the first read after the build (the feed's trades are marked seen); in the hour before Kyle's first
+  tip-off (the lineup run 30 minutes before it needs the slot; the newest Hawks plan's tip-offs); from 10:30 PM (the
+  nightly salary read and sweep cover it); while a refresh is asked for or running; past **two automatic refreshes a
+  Pacific day** (the site's button does not count): the trade then waits for the nightly sweep.
+- **Fantrax's lag**: after the refresh, a trade whose sent player is still on the sending team's Fantrax roster
+  (names compared without suffixes and accents; picks are not checked) gets one more refresh at a later hourly read
+  (two per trade at most). Names on neither roster are not guessed: the trade counts as read.
+- **The push** (kind `hawks-trade-refresh`): once per trade, after the first read that covers it (a refresh, the
+  button's, or the nightly sweep), only when one of its teams is in an open row of the open offers list (Kyle's Done /
+  Dead close a row), never for Kyle's own trade: the feed line, each open offer with that team (who offered what, when,
+  whose move), and what the read found (on Fantrax, or not yet and when it is read again). A trade the day's two
+  refreshes cannot cover pushes at once, saying tonight's sweep reads it. It opens the Trades page's open offers.
+- **On the site**: the Trades page's "Rosters and payrolls" card: the map's read time, **Refresh rosters and
+  payrolls** (`requestHawksRead` with kind `league-refresh`), today's automatic count and the last five trades with what
+  became of each.
+
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a
   team filter links to its posts); the posts themselves, newest first, each with its kind, team, text, link into Slack,

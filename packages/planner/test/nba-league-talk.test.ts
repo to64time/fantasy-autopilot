@@ -351,8 +351,8 @@ describe("the site's feed and the agents' tags (Nov 2026)", () => {
 
   it("reads each line of the feed into deals, one per side, and nothing else", () => {
     expect(feedDeals(messages[0]!.text, nba)).toEqual([
-      { teamId: GSW, type: "trade", summary: "Traded Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"] },
-      { teamId: POR2, type: "trade", summary: "Traded Ja Morant to Golden State Warriors for Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS)", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"] },
+      { teamId: GSW, type: "trade", summary: "Traded Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"], sent: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic"] },
+      { teamId: POR2, type: "trade", summary: "Traded Ja Morant to Golden State Warriors for Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS)", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"], sent: ["Ja Morant"] },
     ]);
     expect(feedDeals(messages[2]!.text, nba)).toEqual([{ teamId: LAC, type: "extension", summary: "Extended Saddiq Bey (3yr / $63.0M total · starts 2027-28)", players: ["Saddiq Bey"] }]); // "LA" is Los Angeles
     expect(feedDeals(messages[3]!.text, nba)).toEqual([{ teamId: GSW, type: "signing", summary: "Signed James Wiseman (1yr / $2.4M total)", players: ["James Wiseman"] }]);

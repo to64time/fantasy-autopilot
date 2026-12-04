@@ -54,10 +54,14 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   // Trade offers on Slack (Kyle, Nov 25 2026: "Push + trade page"): the talk's `offers`, open ones first; Kyle's own in
   // his DMs and the conversations both ways make the open offers list (build E, Dec 3 2026: "Top of Trades page").
   // The buyer screen (build D, Dec 3 2026): the nightly brainstorm's every team for each player on the sell list.
-  const [talkOffers, closes, buyersSnap] = await Promise.all([
+  // The same-day refresh (build B, Dec 3 2026: "Button + auto on trades"): the button, its last read, the day's trades.
+  const [talkOffers, closes, buyersSnap, refreshState, refreshLast, mapAt] = await Promise.all([
     latestSnapshotFields<TalkOffers, keyof TalkOffers>(l.id, "hawks-league-talk", ["offers", "sent", "offerThreads"]),
     offerClosesOf(db(), l.id),
     latestSnapshotFields<{ buyers: BuyerScreens }, "buyers">(l.id, "hawks-brainstorm", ["buyers"]),
+    latestSnapshot<RefreshStateView>(l.id, "hawks-refresh"),
+    latestReadRequest(l.id, "league-refresh"),
+    latestSnapshotFields<{ generatedAt: string }, "generatedAt">(l.id, "hawks-league", ["generatedAt"]),
   ]);
   const offers = offersInOrder(talkOffers?.payload.offers ?? []);
   const sent = talkOffers?.payload.sent ?? [];
@@ -240,6 +244,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         ) : null}
         {result ? <TradeResult result={result} keepHref={keepHref} resignHref={resignHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
+      <LeagueRefresh state={refreshState?.payload} last={refreshLast} mapAt={mapAt?.fetchedAt} base={base} now={new Date()} />
       {buyersSnap?.payload.buyers?.screens.length ? <Buyers buyers={buyersSnap.payload.buyers} sell={typeof q.sell === "string" ? q.sell : undefined} at={buyersSnap.fetchedAt} base={base} league={l.id} /> : null}
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -307,6 +312,55 @@ export function Buyers({ buyers, sell, at, base, league }: { buyers: BuyerScreen
       <p className="notes">{f.name}{f.salary ? `: ${money(f.salary)}${f.through ? ` through ${f.through}` : ""}` : ""}{f.positions?.length ? `, plays ${f.positions.join(", ")}` : ""}. From the nightly brainstorm of {when(at)}.</p>
       <ul className="plain stack-sm">{screen.rows.map(row)}</ul>
       <p className="notes">Every team for each player on your sell list (the contracts ending this season and the names in front-office.json), not only the best three the Brainstorm keeps. Picks first: a deal that leaves the team even comes first, ranked by firsts back, then the picks&apos; value, then your gain a game (after salary when salary is weighed); then the best one for you where none leaves them even (as an inquiry&apos;s counter finds it); then the teams with no deal and why. Their per-game figure is the Brainstorm&apos;s (their timeline&apos;s window, picks and rising young players at the league&apos;s). &ldquo;Picks it can trade&rdquo; counts each pick sent alone; two firsts together can still break the Stepien rule. &ldquo;Salary back&rdquo; lists their players whose salary alone passes the CBA&apos;s check for him, expiring first. Nothing is sent from here.</p>
+    </section>
+  );
+}
+
+/** The worker's `hawks-refresh` state (apps/worker/src/lib/hawks-refresh.ts), the part the page shows. */
+export interface RefreshStateView {
+  day: string;
+  auto: number;
+  trades: Array<{ postId: string; at: string; line: string; status: "seen" | "pending" | "requested" | "capped" | "covered"; attempts: number; covered?: { at: string; by: "refresh" | "nightly"; reflected?: boolean; notYet?: string[] }; last?: { at: string; reflected?: boolean; notYet?: string[] }; pushed?: string }>;
+}
+
+/** What became of a feed trade, in a few words. */
+export function refreshStatus(t: RefreshStateView["trades"][number]): string {
+  const seen = t.last ?? t.covered;
+  const by = t.covered?.by === "nightly" ? "the nightly sweep" : "a refresh";
+  switch (t.status) {
+    case "seen":
+      return "before the refresh started";
+    case "requested":
+      return "refresh asked for";
+    case "capped":
+      return "not refreshed (two today already): tonight's sweep";
+    case "pending":
+      return t.attempts ? `Fantrax did not show it at ${offerTime(seen!.at)} (${seen?.notYet?.join(", ")} still with the old team): read again at a later hourly read` : "waiting for a refresh";
+    default:
+      return seen?.reflected === false ? `read by ${by}, ${offerTime(seen.at)}; Fantrax did not show it yet (tonight's sweep reads it again)` : `read by ${by}, ${offerTime(seen!.at)}${seen?.reflected ? ", on Fantrax" : ""}`;
+  }
+}
+
+/** "Rosters and payrolls": the nightly map's time, the refresh button and the trades of the last days (build B). */
+export function LeagueRefresh({ state, last, mapAt, base, now }: { state?: RefreshStateView; last?: Parameters<typeof ReadButton>[0]["last"]; mapAt?: Date; base: string; now: Date }) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now);
+  const trades = (state?.trades ?? []).filter((t) => t.status !== "seen").slice(-5).reverse();
+  const used = state?.day === day ? state.auto : 0;
+  return (
+    <section id="refresh" className="card stack-sm" aria-labelledby="refresh-h">
+      <h2 id="refresh-h" className="eyebrow">Rosters and payrolls{mapAt ? ` · read ${when(mapAt)}` : ""}</h2>
+      <ReadButton kind="league-refresh" label="every roster and payroll" back={`${base}#refresh`} last={last} cta="Refresh rosters and payrolls" />
+      {trades.length ? (
+        <ul className="plain stack-sm">
+          {trades.map((t) => (
+            <li key={t.postId}>
+              <div>{t.line}</div>
+              <div className="muted" style={{ fontSize: 14 }}>{offerTime(t.at)} · {refreshStatus(t)}{t.pushed ? " · pushed" : ""}</div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="notes">Every roster, payroll, the league map, the buyers and the ideas are read every night. A trade in #woj-bombs reads them again in the day, about five minutes after the hourly Slack read sees it ({used} of 2 automatic refreshes today; never in the hour before your first tip-off), and pushes only when it is with a team you have an open offer with. The button reads them now (FODS&apos;s salaries, then every Fantrax roster; about 3-4 Browserless units).</p>
     </section>
   );
 }

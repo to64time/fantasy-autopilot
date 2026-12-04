@@ -5,7 +5,9 @@
  * only read, through Browserless, in the Hawks executor's concurrency slot (one Browserless browser for the Hawks at a
  * time besides the planner). A failed read closes its request with the reason; nothing is retried by the platform.
  * After the salary read, `hawks-cap` starts `hawks-league` (Kyle, Oct 27 2026: nightly): the league map, every team's
- * values and the trade ideas (`lib/hawks-league.ts`), in the same slot once the salary read has let go of it.
+ * values and the trade ideas (`lib/hawks-league.ts`), in the same slot once the salary read has let go of it. A
+ * `league-refresh` request (Kyle, Dec 3 2026, build B) runs both in the day: from the site's button, or from the hourly
+ * Slack read when the site's feed posts a trade (`lib/hawks-refresh.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
@@ -13,10 +15,14 @@ import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
+import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
+
+/** A trade that touches one of Kyle's open offers, after the read that covered it (build B, Dec 3 2026). */
+const tradePush = (db: Db) => (p: RefreshPush) => notifyHawks(db, { group: "intel", kind: "hawks-trade-refresh", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) });
 
 function readDeps(db: Db): ReadDeps {
   return {
@@ -24,6 +30,17 @@ function readDeps(db: Db): ReadDeps {
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
     notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
+    // The same-day refresh (Kyle, Dec 3 2026: "Button + auto on trades"): the nightly sweep again, without ESPN's news
+    // (its per-player read stays nightly), then the trades it covers and their pushes.
+    refresh: {
+      sweep: async (now) => {
+        const season = env.nbaSeason();
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
+        const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
+        return `league refreshed: ${r.text}; ${trades}`;
+      },
+      failed: (now) => refreshFailed(db, now),
+    },
   };
 }
 
@@ -31,6 +48,9 @@ export const hawksRead = task({
   id: HAWKS_READ,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
+  // A refresh (build B) is the salary read and the whole nightly sweep: 12 minutes, under a stuck read's 15
+  // (`STUCK_READ_MS`). The other reads take seconds.
+  maxDuration: 720,
   // An object from the SDK; a JSON string from the site's REST start (`readRequestIdOf`).
   run: async (payload: { requestId: string } | string) => {
     const requestId = readRequestIdOf(payload);
@@ -102,6 +122,9 @@ export const hawksLeague = task({
         },
       });
       logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
+      // The day's trades the sweep covers (build B): their Fantrax check, and a push for one that touches an open offer.
+      const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "nightly", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
+      logger.info("hawks league trades", { trades });
       // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts). Its own failure
       // costs nothing but a night's growth.
       const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {

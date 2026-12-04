@@ -17,6 +17,8 @@ export const PRUNE_KEEP_DAYS: Readonly<Record<string, number>> = {
   "hawks-free-agents": 30,
   "hawks-offseason": 30,
   "hawks-league-contracts": 30,
+  // The same-day refresh's trade list (build B), a row per change: three days of trades in each.
+  "hawks-refresh": 7,
 };
 
 /** Delete the rebuilt copies older than their keep days, never the newest of a kind. Returns the rows deleted per kind. */
