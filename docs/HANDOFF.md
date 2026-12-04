@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 6:50 PM PST (Session 5d: builds E, D and every DM read live; build B, the same-day refresh, in review)
+# Handoff — Thu Dec 3, 2026, about 6:55 PM PST (Session 5d: builds E, D, B and every DM read live)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -8,6 +8,11 @@ read; nothing after). Every chat on this repo starts by reading the DMs after th
 GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **Build B, the same-day refresh** (PR #184, main `dd8173e`, Deploy jobs done 6:48 PM PST; Kyle: "Button + auto on
+  trades", "2 a day", "Only if it touches my offers"): a "Rosters and payrolls" card on the Trades page with a Refresh
+  button; the hourly Slack read starts one for a #woj-bombs trade (two a day, never in the hour before the first
+  tip-off, none from 10:30 PM), one more if Fantrax lags; a push only for a trade with a team he has an open offer with.
+  Its first hourly read (about 7:42 PM PST) marks the feed's trades seen.
 - **Build D, the buyer screen** (PR #183, main `e4e89a2`, Deploy jobs done 6:08 PM PST): a Buyers section on the Trades
   page, every team for each player on the sell list, picks first. It shows after tonight's sweep (about 11:40 PM PST).
 - **Every DM read and analyzed** (PR #182): a push per conversation with the system's read (kind `hawks-dm`).
@@ -17,11 +22,6 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
 - Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
 
 ## Broken or waiting
-- **Build B, the same-day refresh** (Kyle: "B: same-day refresh", "Button + auto on trades", "2 a day", "Only if it
-  touches my offers") is on branch `claude/modest-hopper-a5mdui`, its PR in review: a Refresh button on the Trades page,
-  the hourly Slack read starting one for a #woj-bombs trade (two a day, never in the hour before the first tip-off),
-  one more if Fantrax lags, a push only for a trade with a team he has an open offer with. After CI: merge and Deploy
-  jobs (the worker builds it); the site deploys itself. Its first hourly read marks the feed's trades seen.
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
   **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources;
@@ -42,8 +42,8 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
   `buyouts` (disputed). League fees unpaid on FODS (about $42).
 
 ## Next
-1. Build B's PR: CI, merge, Deploy jobs. Then a trade in #woj-bombs: the refresh's run note (`hawks-read`), the
-   `hawks-refresh` snapshot, the Trades page's "Rosters and payrolls" card.
+1. The first #woj-bombs trade after the deploy: the refresh's run note (`hawks-read`), the `hawks-refresh` snapshot,
+   the Trades page's "Rosters and payrolls" card (or tap Refresh once to see it work).
 2. After tonight's sweep: the Trades page's Buyers section for Kuzma and Thybulle; tonight's `hawks-league`
    `resign.note`. Billy's Kuzma numbers, once he answers, into `leagues/hawks/front-office.json` `quotes`.
 3. The trade answers (Mike, Keith, Mikey, Sam, Noah, the Lakers), each read at the start of the next chat. FO-1c after
