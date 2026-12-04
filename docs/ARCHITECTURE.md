@@ -229,7 +229,12 @@ When a change alters what a section below says, update the section in the same c
   `perGroup` per tag for the digest; salary weighed since Nov 22 2026, `BrainstormInput.salaryCost`: the League tab's
   rule on each version, `salaryPerGame` / `mePerGameNet` / `salaryBySeason`, a withheld share counted back, "on"
   picking the versions and the ranking by the net, "shadow" saving the net-built `salaryIdeas` beside),
-  `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
+  `draftBrainstormPost` / `draftBrainstormSlack`; **the buyer screen** (build D, Kyle, Dec 3 2026; `docs/TRADE-BRAINSTORM.md`
+  → The buyer screen): `Brainstorm.buyers`, every team for each sell from the same candidates (`buyerTeam`: needs from
+  `BrainstormTeam.needs`, payroll band, each pick sent alone `locked` "stepien" / "too-far" by `stepienGaps`; `buyerRow`:
+  the expected version, else `bestForYouOf` (shared with `inquiryCounters`), else the reason, the picks back and their
+  value by the trade weights, `me` after salary, the needs the player plays (`BrainstormAsset.positions`), their payroll
+  after, up to `MAX_TAKE_BACK` players whose salary alone passes `salary`, expiring first), ranked `byPicksFirst`; `nba/league.ts`
   `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount through the check's
   `withheld`, so both readings judge it; `keep`: the check's least to keep on one player, matching on the salaries that
   move, which `version` tries before the excess since Dec 3 2026).
@@ -409,7 +414,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   ideas' `salaryCost`; `resign.through` is every player's deal end for the Trades page, `resign.note` in the run's
   text); then **the trade
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
-  contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
+  contracts' ends from FODS's years, `dealThrough`, other teams' from the cap tables, `BuildContext.through` =
+  `salaryLookup`'s, since build D; Fantrax's positions and the map's needs on each team; my picks from FODS with the dynasty pick table; Kyle's reactions from
   `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
   9 AM PT, once, the top 3 per tag (trade block, apron 2, contenders, and since Nov 5 2026 "our vets for picks": every
   sell), a push to `/l/hawks/brainstorm`). **Other teams' picks**
@@ -623,7 +629,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `OpenOffers` over `lib/open-offers.ts` `rowsOf` (the talk's `offers`, `sent`, `offerThreads` and Kyle's closes): a row
   per conversation, whose move, the conflicts, a link to each grade, Done / Dead / Reopen posting to
   `trades/actions.ts` `closeOfferAction` → `closeOfferRow`, which finds the conversation again in the latest talk; the
-  old offers list only until the worker has stored conversations; then pick a team, read it from Fantrax with
+  old offers list only until the worker has stored conversations; after the grade, **the buyer screen** (build D, Dec 3
+  2026, `Buyers`: the `hawks-brainstorm` snapshot's `buyers` field alone, a player picker `?sell=<id>#buyers`, a row per
+  team in the snapshot's order, each deal linked by `counterPath`); then pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
   picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
   when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through

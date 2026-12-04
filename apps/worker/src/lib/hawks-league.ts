@@ -526,6 +526,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           reactions: await tradeReactions(db),
           ...(salaryCost ? { salaryCost } : {}),
           salaryNote,
+          through: salaries.through,
         })
       : undefined;
     if (snap) {

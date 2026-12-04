@@ -14,7 +14,7 @@
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
 import type { TradeLotteryView } from "./finish-odds";
-import { type Cap, type CapBand, capBand, taxBill } from "@fa/rules";
+import { type Cap, type CapBand, capBand, stepienGaps, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
@@ -55,7 +55,12 @@ export interface BrainstormAsset extends DynastyAsset {
   /** The last season with salary, when FODS's contract years are known ("2026-27"). */
   through?: string;
   pick?: { year: number; round: 1 | 2; from: string; fromTimeline?: Timeline };
+  /** Fantrax's positions (G, F, C), for my players: the buyer screen's "fits their need". */
+  positions?: readonly string[];
 }
+
+/** A lineup slot (the league map's needs: where a team's best players for it rank in the league's bottom 8). */
+export type BuyerSlot = "G" | "F" | "C";
 
 export interface BrainstormTeam {
   teamId: string;
@@ -69,6 +74,8 @@ export interface BrainstormTeam {
   shopping: string[];
   /** The team posted that it listens on everyone. */
   openToAll?: boolean;
+  /** The slots tonight's league map says it needs. */
+  needs?: BuyerSlot[];
 }
 
 /** Kyle's reaction to an idea (the Brainstorm page): a thumbs-up, or a thumbs-down with one reason. */
@@ -193,6 +200,76 @@ export interface BrainstormIdea {
   lottery?: TradeLotteryView;
 }
 
+/**
+ * The buyer screen (Kyle's build D, Dec 3 2026: "Trades page section", "Picks first", "Sell list, nightly", "Page
+ * only"): for each player on the sell list, every team, not only the best three the ideas keep. Each row is the
+ * Brainstorm's expected version with that team (else the best one for Kyle, as an inquiry's counter finds it, else why
+ * there is none), the picks and the grade after salary for both sides, the team's needs and timeline, the picks it can
+ * trade, and its players whose salary alone makes a legal take-back (expiring first). Facts for Kyle; nothing is sent.
+ */
+export interface BuyerTeam {
+  teamId: string;
+  name: string;
+  timeline: Timeline;
+  needs: BuyerSlot[];
+  payroll?: number;
+  band?: CapBand;
+  /**
+   * Its picks, each sent alone: `locked` "stepien" when it would leave the team with no first in two drafts in a row
+   * (CBA Pg. 5), "too-far" past the drafts that can be traded. Two firsts together can break the rule where one does not.
+   */
+  picks: Array<{ id: string; name: string; year: number; round: 1 | 2; locked?: "stepien" | "too-far" }>;
+  /** Players it is shopping on Slack. */
+  shopping: string[];
+}
+
+/** One of their players whose salary, sent alone for the player I sell, passes the CBA's check. */
+export interface BuyerTakeBack {
+  id: string;
+  name: string;
+  salary: number;
+  /** His deal's last season, when the cap tables are read. */
+  through?: string;
+  expiring: boolean;
+  verdict: SalaryVerdict["verdict"];
+}
+
+export interface BuyerRow {
+  teamId: string;
+  /** "expected": the Brainstorm's version that costs them nothing; "best-for-you": none does; "none": no deal. */
+  deal: "expected" | "best-for-you" | "none";
+  version?: CounterVersion;
+  /** The picks back in it, and their value across my window by Kyle's trade weights (the ranking's second key). */
+  firsts: number;
+  seconds: number;
+  pickValue: number;
+  /** My gain a game: after salary when it is weighed (`mePerGameNet`), else by the points. */
+  me?: number;
+  /** Their needs the player I sell plays. */
+  fits: BuyerSlot[];
+  /** Their payroll after the version (his salary in, less any kept, theirs out), and its band. */
+  payrollAfter?: number;
+  bandAfter?: CapBand;
+  takeBack: BuyerTakeBack[];
+  /** Why there is no deal, or why the row is only the best one for Kyle. */
+  reason?: string;
+  notes: string[];
+}
+
+export interface BuyerScreen {
+  focus: { id: string; name: string; salary?: number; through?: string; positions?: string[] };
+  /** Every team: deals that cost them nothing first, then the best for Kyle, then none; within each, picks first. */
+  rows: BuyerRow[];
+}
+
+export interface Buyers {
+  teams: BuyerTeam[];
+  screens: BuyerScreen[];
+}
+
+/** Take-backs listed per row. */
+export const MAX_TAKE_BACK = 5;
+
 export interface Brainstorm {
   ideas: BrainstormIdea[];
   /** Per tag, the best ideas' keys (the Monday digest: `rules.delivery.digest.perGroup` each). */
@@ -200,6 +277,8 @@ export interface Brainstorm {
   /** Ideas hidden by a "not now" until a date, by key. */
   snoozed: Array<{ key: string; until: string }>;
   notes: string[];
+  /** The buyer screen (build D); absent from snapshots before Dec 2026. */
+  buyers?: Buyers;
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
@@ -532,6 +611,15 @@ export interface InquiryCounter {
   notes: string[];
 }
 
+/**
+ * When no version leaves them even: the best for Kyle that costs them at most `BEST_FOR_YOU_SLACK` a game, else the one
+ * that costs them least of those that gain him anything (an inquiry's counter and the buyer screen alike).
+ */
+function bestForYouOf(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], floor: number): { c: Candidate; v: BrainstormVersion } | undefined {
+  const near = cands.filter((c) => c.v.me > floor && c.firsts <= MAX_FIRSTS_ASK && c.v.them >= -BEST_FOR_YOU_SLACK);
+  return firstLegal(input, team, "expected", [...near].sort((a, b) => better(a, b, (c) => c.v.me)), new Set()) ?? firstLegal(input, team, "expected", cands.filter((c) => c.v.me > floor).sort((a, b) => b.v.them - a.v.them), new Set());
+}
+
 export function inquiryCounters(input: BrainstormInput, q: { teamId: string; focusId: string; theirIds?: readonly string[] }): InquiryCounter | undefined {
   const team = input.teams.find((t) => t.teamId === q.teamId);
   const focus = input.me.players.find((a) => a.id === q.focusId);
@@ -549,8 +637,7 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
   const notes: string[] = floor ? [`your "gives too much" on this idea raised the least we take by ${floor.toFixed(2)} a game`] : [];
   let bestForYou: CounterVersion | undefined;
   if (!versions.length) {
-    const near = cands.filter((c) => c.v.me > floor && c.firsts <= MAX_FIRSTS_ASK && c.v.them >= -BEST_FOR_YOU_SLACK);
-    const pick = firstLegal(input, team, "expected", [...near].sort((a, b) => better(a, b, (c) => c.v.me)), new Set()) ?? firstLegal(input, team, "expected", cands.filter((c) => c.v.me > floor).sort((a, b) => b.v.them - a.v.them), new Set());
+    const pick = bestForYouOf(input, team, cands, floor);
     if (pick) {
       bestForYou = { ...pick.v, label: "best-for-you" };
       notes.push(`no version leaves ${team.name} even: the best one for you ${pick.c.v.them >= -BEST_FOR_YOU_SLACK ? `that costs them at most ${BEST_FOR_YOU_SLACK} a game` : "costs them the least of those that gain you anything"} (${r2(pick.c.v.them)} a game for them).`);
@@ -566,6 +653,108 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
   const idea = { key, kind: "sell" as const, ...base, tags: [], versions: lead ? [{ ...lead, label: "expected" as const }] : [], notes };
   const rt = lead ? redTeam(input, idea, focus) : { redTeam: [], rebuttal: "" };
   return { ...base, versions, ...(bestForYou ? { bestForYou } : {}), ...(theirs ? { theirs } : {}), ...rt, notes };
+}
+
+/** A team's facts for the buyer screen: needs, payroll and band, and which of its picks can go alone. */
+function buyerTeam(input: BrainstormInput, team: BrainstormTeam): BuyerTeam {
+  const cap = input.cap;
+  const owned = team.picks.filter((p) => p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const start = cap ? Number(cap.season.slice(0, 4)) : 0;
+  const before = cap?.picks.stepien ? new Set(stepienGaps(cap, owned).map((g) => g[0])) : undefined;
+  const picks = team.picks
+    .filter((p) => p.pick)
+    .map((p) => {
+      const k = p.pick!;
+      let locked: "stepien" | "too-far" | undefined;
+      if (cap && k.year > start + cap.picks.yearsOut) locked = "too-far";
+      else if (cap && before && k.round === 1) {
+        const after = owned.filter((o) => !(o.year === k.year && o.round === k.round && o.from === k.from));
+        if (stepienGaps(cap, after).some((g) => !before.has(g[0]))) locked = "stepien";
+      }
+      return { id: p.id, name: p.name, year: k.year, round: k.round, ...(locked ? { locked } : {}) };
+    })
+    .sort((a, b) => a.year - b.year || a.round - b.round || a.name.localeCompare(b.name));
+  return {
+    teamId: team.teamId,
+    name: team.name,
+    timeline: team.timeline,
+    needs: [...(team.needs ?? [])],
+    ...(team.payroll !== undefined ? { payroll: team.payroll } : {}),
+    ...(cap && team.payroll !== undefined ? { band: capBand(cap, team.payroll) } : {}),
+    picks,
+    shopping: [...team.shopping],
+  };
+}
+
+/**
+ * One team's row on the buyer screen for one of my sells: the expected version (else the best for Kyle, else why none),
+ * its picks and grade after salary, their payroll after, and their players whose salary alone is a legal take-back.
+ */
+function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, cands: readonly Candidate[], versions: BrainstormVersion[] | undefined, floor: number, notes: string[]): BuyerRow {
+  const currentEnd = seasonEnd(input.currentSeason);
+  const expected = versions?.find((v) => v.label === "expected");
+  let lead: CounterVersion | undefined = expected;
+  let reason: string | undefined;
+  if (!lead) {
+    const best = bestForYouOf(input, team, cands, floor);
+    if (best) {
+      lead = { ...best.v, label: "best-for-you" };
+      const them = r2(best.c.v.them);
+      reason =
+        them >= 0
+          ? `the versions that leave ${team.name} even take two of its firsts (the expected takes at most one): the best for you leaves them +${them.toFixed(2)} a game`
+          : them >= -BEST_FOR_YOU_SLACK
+            ? `no version leaves ${team.name} even: the best for you costs them ${Math.abs(them).toFixed(2)} a game`
+            : `no version leaves ${team.name} even: of those that gain you anything, the one that costs them least costs them ${Math.abs(them).toFixed(2)} a game`;
+    } else if (!cands.length) reason = `${team.name} has nothing to send back: no picks, rising young players or salary to match`;
+    else if (!cands.some((c) => c.v.me > floor)) reason = `nothing ${team.name} can send gains you anything${floor ? ` past your raised floor (${floor.toFixed(2)} a game)` : ""}`;
+    else {
+      const top = [...cands].filter((c) => c.v.me > floor).sort((a, b) => better(a, b, (c) => c.v.me))[0]!;
+      const note = version(input, team, "expected", top, true)?.salary.note;
+      reason = `every return that gains you anything fails the CBA's salary check${note ? ` (the best: ${note})` : ""}`;
+    }
+  }
+  const picksBack = lead ? team.picks.filter((p) => lead!.get.includes(p.id)) : [];
+  const w = input.rules.weights;
+  const pickValue = Math.round(picksBack.reduce((t, p) => t + p.values.reduce((u, x, s) => u + (w[s] ?? 0) * x, 0), 0));
+  const theirSalary = new Map(team.players.map((a) => [a.id, a.salary ?? 0]));
+  const payrollAfter = lead && team.payroll !== undefined && focus.salary != null ? team.payroll - lead.get.reduce((t, id) => t + (theirSalary.get(id) ?? 0), 0) + focus.salary - (lead.withheld?.id === focus.id ? lead.withheld.amount : 0) : undefined;
+  const takeBack: BuyerTakeBack[] = [];
+  const check = input.salary;
+  if (check) {
+    for (const p of team.players) {
+      if (!((p.salary ?? 0) > 0)) continue;
+      const verdict = check(team.teamId, [focus], [p]).verdict;
+      if (verdict !== "legal" && verdict !== "unclear") continue;
+      const expiring = !!p.through && seasonEnd(p.through) <= currentEnd;
+      takeBack.push({ id: p.id, name: p.name, salary: p.salary!, ...(p.through ? { through: p.through } : {}), expiring, verdict });
+    }
+  }
+  // Expiring first, then the deal that ends soonest (unknown last), then the smaller salary.
+  const end = (t: BuyerTakeBack) => (t.through ? seasonEnd(t.through) : 9999);
+  takeBack.sort((a, b) => Number(b.expiring) - Number(a.expiring) || end(a) - end(b) || a.salary - b.salary);
+  const positions = new Set(focus.positions ?? []);
+  return {
+    teamId: team.teamId,
+    deal: expected ? "expected" : lead ? "best-for-you" : "none",
+    ...(lead ? { version: lead } : {}),
+    firsts: picksBack.filter((p) => p.pick?.round === 1).length,
+    seconds: picksBack.filter((p) => p.pick?.round === 2).length,
+    pickValue,
+    ...(lead ? { me: lead.mePerGameNet ?? lead.mePerGame } : {}),
+    fits: (team.needs ?? []).filter((n) => positions.has(n)),
+    ...(payrollAfter !== undefined ? { payrollAfter } : {}),
+    ...(payrollAfter !== undefined && input.cap ? { bandAfter: capBand(input.cap, payrollAfter) } : {}),
+    takeBack: takeBack.slice(0, MAX_TAKE_BACK),
+    ...(reason ? { reason } : {}),
+    notes,
+  };
+}
+
+const DEAL_TIER: Record<BuyerRow["deal"], number> = { expected: 0, "best-for-you": 1, none: 2 };
+/** Picks first (Kyle, Dec 3 2026): deals that cost them nothing, then firsts back, the picks' value, my gain. */
+export function byPicksFirst(a: BuyerRow, b: BuyerRow): number {
+  return DEAL_TIER[a.deal] - DEAL_TIER[b.deal] || b.firsts - a.firsts || b.pickValue - a.pickValue || (b.me ?? -Infinity) - (a.me ?? -Infinity) || a.teamId.localeCompare(b.teamId);
 }
 
 export function brainstormTrades(input: BrainstormInput): Brainstorm {
@@ -585,6 +774,9 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const isSnoozed = (key: string) => snoozed.some((s) => s.key === key);
   const maxPlayers = rules.maxPerSide;
   const ideas: BrainstormIdea[] = [];
+  // The buyer screen (build D): every team for each sell, beside the ideas' best three.
+  const buyerTeams: BuyerTeam[] = [];
+  const screens = new Map(sells.map((f) => [f.id, [] as BuyerRow[]]));
 
   const finish = (kind: BrainstormKind, team: BrainstormTeam, focus: BrainstormAsset, versions: BrainstormVersion[] | undefined, notes: string[]) => {
     const key = `${kind}:${nameKey(focus.name)}:${team.teamId}`;
@@ -608,11 +800,17 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     const { young, returns } = sellReturns(input, team);
 
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
+    if (sells.length) buyerTeams.push(buyerTeam(input, team));
     for (const focus of sells) {
       const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name));
       const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
       const floor = priceFloor(key);
-      finish("sell", team, focus, threeVersions(input, team, cands, "sell", floor), floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : []);
+      const versions = threeVersions(input, team, cands, "sell", floor);
+      const floorNote = floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : [];
+      finish("sell", team, focus, versions, floorNote);
+      const until = snoozed.find((s) => s.key === key)?.until;
+      const rowNotes = [...floorNote, ...(until ? [`your "not now" hides this idea until ${until}`] : []), ...(wrongTeam(team.teamId) ? [`you marked ${team.name} "wrong team"`] : [])];
+      screens.get(focus.id)!.push(buyerRow(input, team, focus, cands, versions, floor, rowNotes));
     }
 
     // ---- Buy: a shopped player who fits the compete season, for our picks and expiring salary ----
@@ -670,7 +868,14 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     `${sells.length} to sell (${sells.map((a) => a.name).join(", ") || "none"}): the contracts ending in ${input.currentSeason}${rules.sell.names.length ? ` and ${rules.sell.names.join(", ")}` : ""}; untouchable: ${rules.untouchable.join(", ") || "none"}.`,
     "Picks are valued by their round (the spread of its real outcomes in a lineup, nba-dynasty-v1.2); a rebuilder's first breaks ties, never changes a number.",
   ];
-  return { ideas: kept, groups, snoozed, notes };
+  const buyers: Buyers = {
+    teams: buyerTeams,
+    screens: sells.map((f) => ({
+      focus: { id: f.id, name: f.name, ...(f.salary != null ? { salary: f.salary } : {}), ...(f.through ? { through: f.through } : {}), ...(f.positions?.length ? { positions: [...f.positions] } : {}) },
+      rows: screens.get(f.id)!.sort(byPicksFirst),
+    })),
+  };
+  return { ideas: kept, groups, snoozed, notes, buyers };
 }
 
 /** One line per idea for the Monday digest: its expected version. */

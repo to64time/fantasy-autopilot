@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
-import { type Candidate, firstLegal } from "../src/nba/brainstorm";
+import { type BuyerRow, type Candidate, byPicksFirst, firstLegal, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -379,5 +379,118 @@ describe("keeping half a sold player's salary (Kyle, Nov 30 2026: facts only)", 
       const back = exp.get.reduce((s, id) => s + (team.players.find((p) => p.id === id)?.salary ?? 0), 0);
       expect(idea.keepHalf!.payrollFull).toBe(team.payroll! - back + mine.get(idea.focus.name)!);
     }
+  });
+});
+
+describe("the buyer screen (Kyle's build D, Dec 3 2026: \"Picks first\", \"Sell list, nightly\")", () => {
+  const cap = JSON.parse(readFileSync(root + "leagues/hawks/ruleset.v1.json", "utf8")).cap;
+  // A team with nothing to send back, and a contender needing a forward whose 2027 deal ends this season.
+  const empty = (): BrainstormTeam => ({ teamId: "emp", name: "Empty", timeline: "rebuilder", players: [], picks: [], shopping: [] });
+  const needy = (): BrainstormTeam => {
+    const c = contender();
+    c.needs = ["F", "C"];
+    c.players[0] = { ...c.players[0]!, name: "Expiring Vet", through: "2026-27" };
+    return c;
+  };
+  const withKuzmaF = (): BrainstormInput["me"] => {
+    const m = me();
+    m.players[0] = { ...m.players[0]!, positions: ["F"] };
+    return m;
+  };
+  // Matching within $30M either way: Kuzma ($35M) for a $6M player passes, for the $3M kid it does not.
+  const salary: BrainstormInput["salary"] = (_team, give, get) => {
+    const d = give.reduce((t, a) => t + (a.salary ?? 0), 0) - get.reduce((t, a) => t + (a.salary ?? 0), 0);
+    return Math.abs(d) <= 30_000_000 ? { verdict: "legal" } : { verdict: "illegal", note: "over the matching allowance" };
+  };
+  const input = () => base({ me: withKuzmaF(), teams: [needy(), seller(), apron(), empty()], cap, salary });
+
+  it("lists every team for each player sold, not only the ideas' best three, picks first", () => {
+    const b = brainstormTrades(input());
+    expect(b.buyers!.screens.map((s) => s.focus.name)).toEqual(["Kyle Kuzma", "Cameron Thomas"]);
+    for (const s of b.buyers!.screens) {
+      expect(s.rows.map((r) => r.teamId).sort()).toEqual(["apr", "con", "emp", "sel"]);
+      expect([...s.rows].sort(byPicksFirst)).toEqual(s.rows);
+    }
+    const kuz = b.buyers!.screens[0]!;
+    expect(kuz.focus).toEqual({ id: "kuz", name: "Kyle Kuzma", salary: 35_000_000, through: "2026-27", positions: ["F"] });
+    // A row with a deal that costs them nothing carries the same expected version as the idea with that team.
+    for (const r of kuz.rows.filter((x) => x.deal === "expected")) {
+      const idea = b.ideas.find((i) => i.kind === "sell" && i.focus.id === "kuz" && i.teamId === r.teamId);
+      if (idea) expect(r.version).toEqual(idea.versions.find((v) => v.label === "expected"));
+      expect(r.version!.themPerGame).toBeGreaterThanOrEqual(0);
+    }
+    expect(kuz.rows.at(-1)).toMatchObject({ teamId: "emp", deal: "none", reason: "Empty has nothing to send back: no picks, rising young players or salary to match" });
+  });
+
+  it("ranks deals that cost them nothing first, then firsts back, then the picks' value, then my gain", () => {
+    const row = (o: Partial<BuyerRow>): BuyerRow => ({ teamId: "t", deal: "expected", firsts: 0, seconds: 0, pickValue: 0, fits: [], takeBack: [], notes: [], ...o });
+    const rows = [
+      row({ teamId: "none", deal: "none" }),
+      row({ teamId: "best", deal: "best-for-you", firsts: 2, pickValue: 3000, me: 5 }),
+      row({ teamId: "young", me: 4 }),
+      row({ teamId: "second", seconds: 1, pickValue: 400, me: 0.3 }),
+      row({ teamId: "first", firsts: 1, pickValue: 1500, me: 1 }),
+      row({ teamId: "late-first", firsts: 1, pickValue: 1200, me: 2 }),
+    ];
+    expect(rows.sort(byPicksFirst).map((r) => r.teamId)).toEqual(["first", "late-first", "second", "young", "best", "none"]);
+  });
+
+  it("says each team's needs and fit, timeline, band, the picks it can trade alone, and its payroll after", () => {
+    const b = brainstormTrades(input());
+    const con = b.buyers!.teams.find((t) => t.teamId === "con")!;
+    expect(con).toMatchObject({ name: "Contender", timeline: "contender", needs: ["F", "C"], payroll: 205_000_000, band: "tax" });
+    // Its 2028 1st sent alone leaves no first in 2028 or 2029 (Stepien, CBA Pg. 5); the 2027 1st can go.
+    expect(con.picks).toEqual([
+      { id: "pick:2027|1|CON", name: "2027 1st (CON)", year: 2027, round: 1 },
+      { id: "pick:2027|2|CON", name: "2027 2nd (CON)", year: 2027, round: 2 },
+      { id: "pick:2028|1|CON", name: "2028 1st (CON)", year: 2028, round: 1, locked: "stepien" },
+    ]);
+    const r = b.buyers!.screens[0]!.rows.find((x) => x.teamId === "con")!;
+    expect(r.fits).toEqual(["F"]);
+    const back = r.version!.get.reduce((t, id) => t + (needy().players.find((p) => p.id === id)?.salary ?? 0), 0);
+    expect(r.payrollAfter).toBe(205_000_000 - back + 35_000_000 - (r.version!.withheld?.amount ?? 0));
+    expect(r.firsts).toBe(r.version!.get.filter((id) => id.includes("|1|")).length);
+  });
+
+  it("lists their players whose salary alone is a legal take-back, expiring first, at most five", () => {
+    const r = brainstormTrades(input()).buyers!.screens[0]!.rows.find((x) => x.teamId === "con")!;
+    expect(r.takeBack[0]).toEqual({ id: "c0", name: "Expiring Vet", salary: 6_000_000, through: "2026-27", expiring: true, verdict: "legal" });
+    expect(r.takeBack.length).toBe(MAX_TAKE_BACK);
+    expect(r.takeBack.map((t) => t.id)).not.toContain("kid"); // $3M back for $35M fails the matching
+    expect(r.takeBack.slice(1).every((t) => !t.expiring && t.through === "2028-29")).toBe(true);
+    // Without a salary check there is nothing to list.
+    expect(brainstormTrades(base({ cap })).buyers!.screens[0]!.rows.every((x) => x.takeBack.length === 0)).toBe(true);
+  });
+
+  it("with no even version, gives the inquiry counter's best for you, or why there is none", () => {
+    // Every version for the seller costs it: its thin roster cannot spare a player for Cam Thomas.
+    const b = brainstormTrades(input());
+    expect(b.buyers!.screens.map((s) => s.rows.find((r) => r.teamId === "sel")!.deal)).toEqual(["best-for-you", "best-for-you"]);
+    expect(b.buyers!.screens[0]!.rows.find((r) => r.teamId === "sel")!.reason).toBe("no version leaves Seller even: of those that gain you anything, the one that costs them least costs them 11.07 a game");
+    for (const s of b.buyers!.screens) {
+      for (const r of s.rows.filter((x) => x.deal === "best-for-you")) {
+        const counter = inquiryCounters(input(), { teamId: r.teamId, focusId: s.focus.id })!;
+        expect(counter.versions).toEqual([]);
+        expect(r.version).toEqual(counter.bestForYou);
+        expect(r.reason).toMatch(/even/);
+      }
+    }
+    // Every return fails the salary check: the reason says so, with the best one's note.
+    const strict: BrainstormInput["salary"] = () => ({ verdict: "illegal", note: "over the matching allowance" });
+    const none = brainstormTrades(base({ cap, salary: strict })).buyers!.screens[0]!.rows.find((x) => x.teamId === "con")!;
+    expect(none).toMatchObject({ deal: "none", reason: "every return that gains you anything fails the CBA's salary check (the best: over the matching allowance)" });
+    expect(none.version).toBeUndefined();
+  });
+
+  it("keeps Kyle's reactions on the row: not now and wrong team are noted, never hidden", () => {
+    const reactions: TradeReaction[] = [
+      { key: "sell:kylekuzma:con", kind: "sell", teamId: "con", teamName: "Contender", focus: "Kyle Kuzma", reason: "not-now", date: "2026-10-30" },
+      { key: "sell:kylekuzma:apr", kind: "sell", teamId: "apr", teamName: "Apron", focus: "Kyle Kuzma", reason: "wrong-team", date: "2026-10-30" },
+    ];
+    const b = brainstormTrades({ ...input(), reactions });
+    expect(b.ideas.some((i) => i.key === "sell:kylekuzma:con")).toBe(false);
+    const rows = b.buyers!.screens[0]!.rows;
+    expect(rows.find((r) => r.teamId === "con")!.notes).toContain('your "not now" hides this idea until 2026-11-13');
+    expect(rows.find((r) => r.teamId === "apr")!.notes).toContain('you marked Apron "wrong team"');
   });
 });

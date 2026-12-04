@@ -80,6 +80,11 @@ export interface BuildContext {
   /** Salary weighed, as the League tab's ideas weigh it (`salaryLookup`, the board's going rate, the mode). */
   salaryCost?: BrainstormInput["salaryCost"];
   salaryNote?: string;
+  /**
+   * Each player's deal end from the cap tables (`salaryLookup`'s `through`): the buyer screen's take-backs, expiring
+   * first (build D, Dec 3 2026). Other teams' players have no deal end without it (the Rosters page has this season only).
+   */
+  through?: (id: string) => string | undefined;
 }
 
 /** What the brainstorm reads of a team's values: the sweep's, or the `hawks-league` snapshot's. */
@@ -117,9 +122,14 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
   };
   const players = (v: BrainstormValues, salaryOf: (name: string) => { salary?: number | null; through?: string }): BrainstormAsset[] => {
     const ages = ageOf(v);
+    // Fantrax's positions: the buyer screen's "fits their need" (build D).
+    const positions = new Map(v.players.map((p) => [p.id, p.positions]));
     return ctx.assets(v).filter((a) => a.kind === "player").map((a) => {
       const age = ages.get(a.id);
-      return { ...a, ...(age !== undefined ? { age } : {}), ...salaryOf(a.name) };
+      const pos = positions.get(a.id);
+      const own = salaryOf(a.name);
+      const through = own.through ?? ctx.through?.(a.id);
+      return { ...a, ...(age !== undefined ? { age } : {}), ...(pos?.length ? { positions: pos } : {}), ...own, ...(through ? { through } : {}) };
     });
   };
   const myPlayers = players(mine, (name) => {
@@ -137,6 +147,7 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
       return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
     });
   const talkOf = new Map((ctx.talk?.teams ?? []).map((t) => [t.teamId, t]));
+  const needsOf = new Map(ctx.map.map((t) => [t.teamId, t.needs]));
   const teams: BrainstormTeam[] = ctx.values
     .filter((v) => v.teamId !== ctx.myTeamId)
     .map((v) => {
@@ -159,6 +170,7 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
         }),
         shopping: (talk?.shopping ?? []).map((s) => s.name),
         ...(talk?.openToAll ? { openToAll: true } : {}),
+        ...(needsOf.get(v.teamId)?.length ? { needs: [...needsOf.get(v.teamId)!] } : {}),
       };
       return team;
     });
