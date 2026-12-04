@@ -27,6 +27,10 @@ entries as they were written.
   taxpayers": ruleset provision `tpmle-length`, status `disputed`, both pages quoted; `QUESTION_WORDS` matches TPMLE /
   mid-level / MLE in a DM; the cap test's open provisions and a DM test take it. On the commissioner questions; nothing
   sent.
+- PR #186 merged (main `a8e8dec`), Deploy jobs dispatched. Kyle: "send keith and sam heads up thybulle got moved":
+  sent as him through his Slack connector, one DM each, 7:16 PM PST (Keith D09UFK490LR, Sam D095YV7KX6U). Kyle: "mark
+  them dead", then "mark new orleans dead too": three `offerCloses` records (`how: dead`, `by: kyle:chat`, the newest
+  offer of each row in the 6:42 PM talk), written by SQL in the shape `recordOfferClose` writes (7:17 and 7:20 PM PST).
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
