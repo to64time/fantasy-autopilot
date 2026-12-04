@@ -807,24 +807,46 @@ export interface TalkPushContext {
 const NEED_WORD: Record<Need, string> = { G: "a guard", F: "a forward", C: "a center" };
 const excerpt = (s: string, n = 220) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** A push per new post that names one of our targets or states a need one of our sells fills (never for our own posts). */
+/** What makes a post League talk's news: the targets of Kyle's it shops, the needs his sells fill. */
+function talkNews(p: TalkPost, ctx: Pick<TalkPushContext, "targets" | "sells">): { shopped: string[]; fills: Array<{ need: Need; name: string }> } {
+  const targets = new Set(ctx.targets.map((t) => t.id));
+  return {
+    shopped: p.shopping.filter((s) => targets.has(s.id)).map((s) => s.name),
+    fills: p.needs.flatMap((n) => ctx.sells.filter((s) => s.positions.includes(n)).map((s) => ({ need: n, name: s.name }))),
+  };
+}
+
+/**
+ * League talk's lines for a post: a target of Kyle's it shops, a need one of his sells fills (none when neither). The
+ * DM push (`dmPushes`) carries them for a DM, which League talk no longer pushes on its own.
+ */
+export function talkNewsLines(p: TalkPost, ctx: Pick<TalkPushContext, "targets" | "sells">): string[] {
+  const { shopped, fills } = talkNews(p, ctx);
+  const who = p.teamName ?? p.author;
+  return [
+    shopped.length ? `${who} is shopping ${shopped.join(" and ")}, on your target list.` : "",
+    fills.length ? `${who} wants ${[...new Set(fills.map((f) => NEED_WORD[f.need]))].join(" and ")}; you have ${[...new Set(fills.map((f) => f.name))].join(", ")} to sell.` : "",
+  ].filter(Boolean);
+}
+
+/**
+ * A push per new post that names one of our targets or states a need one of our sells fills (never for our own posts).
+ * A DM is pushed by `dmPushes` instead (Kyle, Dec 3 2026: every DM read), with these lines in it.
+ */
 export function talkPushes(posts: readonly TalkPost[], ctx: TalkPushContext): TalkPush[] {
   const out: TalkPush[] = [];
-  const targets = new Map(ctx.targets.map((t) => [t.id, t.name]));
   for (const p of posts) {
-    if (p.mine || !(p.kind === "trade-block" || p.kind === "dm" || p.kind === "general")) continue;
-    const shopped = p.shopping.filter((s) => targets.has(s.id)).map((s) => s.name);
-    const fills = p.needs.flatMap((n) => ctx.sells.filter((s) => s.positions.includes(n)).map((s) => ({ need: n, name: s.name })));
+    if (p.mine || !(p.kind === "trade-block" || p.kind === "general")) continue;
+    const { shopped, fills } = talkNews(p, ctx);
     if (!shopped.length && !fills.length) continue;
     const who = p.teamName ?? p.author;
-    const where = p.channel.kind === "dm" ? "in a DM to you" : `in #${p.channel.name ?? "a channel"}`;
+    const where = `in #${p.channel.name ?? "a channel"}`;
     const n = p.teamId ? ctx.ideasWith?.(p.teamId) : undefined;
     const lines = [
-      shopped.length ? `${who} is shopping ${shopped.join(" and ")}, on your target list.` : "",
-      fills.length ? `${who} wants ${[...new Set(fills.map((f) => NEED_WORD[f.need]))].join(" and ")}; you have ${[...new Set(fills.map((f) => f.name))].join(", ")} to sell.` : "",
+      ...talkNewsLines(p, ctx),
       `"${excerpt(p.text)}" (${where})`,
       n ? `${n} idea${n === 1 ? "" : "s"} with them on the League tab; 👍 drafts your reply.` : "No idea with them clears the bar tonight; the League tab has their post.",
-    ].filter(Boolean);
+    ];
     out.push({ postId: p.id, ...(p.teamId ? { teamId: p.teamId } : {}), title: shopped.length ? `League talk: ${who} is shopping ${shopped[0]}${shopped.length > 1 ? ` + ${shopped.length - 1}` : ""}` : `League talk: ${who} needs ${NEED_WORD[fills[0]!.need]}`, body: lines.join("\n"), path: ctx.path ?? "/l/hawks/league#talk" });
   }
   return out;

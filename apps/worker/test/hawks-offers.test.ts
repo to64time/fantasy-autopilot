@@ -197,14 +197,17 @@ describe("trade offers on Slack", () => {
     await close();
   });
 
-  it("never pushes an offer Kyle has answered, even when both are new to the read (the age limit lifted)", async () => {
+  it("pushes a DM offer Kyle has answered before the read, his answer quoted (every DM read, Dec 3 2026)", async () => {
+    // Until Dec 3 2026 an answered offer never pushed (Nov 25): Kyle, Dec 3, "any dm that is sent to me should be read
+    // and analyzed". A public offer he answered in its thread still does not.
     const { db, close, talkPushes, offerPushes, notify, notifyOffer } = await setup();
     await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
     const r = await readSlack(db, { now: new Date("2026-11-25T19:30:00Z"), client: new RecordedSlack({ messages: [hello, offer, reply], conversations, users }), notify, notifyOffer, config, days: 30, offerMaxAgeMs: LIFTED });
     expect(r.fresh).toBe(2);
-    expect(r.pushed).toEqual([]);
-    expect(offerPushes).toEqual([]);
-    expect(talkPushes).toEqual([]); // nor as League talk: it is an offer
+    expect(r.pushed).toEqual([offer.id]);
+    expect(offerPushes).toHaveLength(1);
+    expect(offerPushes[0]!.body).toContain('You answered Wed, Nov 25, 11:13 AM PST: "no thanks im not looking for that long term contract"');
+    expect(talkPushes).toEqual([]); // nor as League talk or a DM push: it is an offer
     await close();
   });
 
@@ -263,11 +266,71 @@ describe("trade offers on Slack", () => {
     expect(offerPushes[0]!.body).toContain("Your newest offer there: Kyle Kuzma for Zion Williamson.");
     expect(offerPushes[0]!.body).toContain("Kyle Kuzma is also in your open offers with Boston (yours, Tue, Nov 24, 9:25 AM PST).");
     expect(r2.note).toMatch(/1 push \(1 answer with an offer elsewhere\)$/);
-    // Kyle taps Dead on Boston: Memphis's next word pushes nothing (no conflict left).
+    // Kyle taps Dead on Boston: Memphis's next word is no answer with a conflict any more, only a DM (its own push, every
+    // DM read: Dec 3 2026), in the open trade talk with no conflict left.
     await recordOfferClose(db, "hawks", { key: "D0BOSTONDM0001", offerId: toBoston.id, teamId: BOS, teamName: "Boston Celtics", how: "dead" }, "kyle:site", new Date("2026-11-24T20:30:00Z"));
-    const r3 = await read("2026-11-24T21:00:00Z", [hello, toMemphis, toBoston, answer, dm("1795550000.000100", "Still thinking")]);
-    expect(r3.pushed).toEqual([]);
+    const still = dm("1795550000.000100", "Still thinking");
+    const r3 = await read("2026-11-24T21:00:00Z", [hello, toMemphis, toBoston, answer, still]);
+    expect(r3.pushed).toEqual([still.id]);
     expect(offerPushes).toHaveLength(1);
+    expect(talkPushes).toHaveLength(1);
+    expect(talkPushes[0]!.title).toMatch(/^DM from Memphis .*: "Still thinking"$/);
+    expect(talkPushes[0]!.body).toContain("In your open trade talk with Memphis: your newest offer, Kyle Kuzma for Zion Williamson");
+    expect(talkPushes[0]!.body).not.toContain("also in your open offers");
+    expect(r3.note).toMatch(/1 push \(1 DM\)$/);
+    await close();
+  });
+
+  it("pushes every other DM with its read (Kyle, Dec 3 2026): an agent's, once per conversation; acks alone never; one riding on an offer push", async () => {
+    const { db, close, offerPushes, notify, notifyOffer } = await setup();
+    const dmPushes: Array<{ postId: string; title: string; body: string; path: string; postIds: string[] }> = [];
+    let down = false;
+    const notifyDm = async (p: (typeof dmPushes)[number]) => {
+      if (down) throw new Error("ntfy down");
+      dmPushes.push(p);
+    };
+    await saveSnapshot(db, { leagueId: "hawks", source: "worker", kind: "hawks-contracts", periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T07:45:00Z"), payload: { cards: [{ name: "Kyle Kuzma", fantraxId: "kuzma", call: "sell-by-deadline", brief: "$35.0M expiring" }] } });
+    const convs = [...conversations, { id: "D0BILLYDM00001", kind: "dm" as const, userId: "U0BILLY000001" }];
+    const people = [...users, { id: "U0BILLY000001", handle: "billy", displayName: "Billy the Kid Sports Agency", isBot: false, deleted: false }];
+    const billy = (ts: string, text: string, userId = "U0BILLY000001"): SlackMessage => ({ ...dm(ts, text, userId), id: `D0BILLYDM00001:${ts}`, channelId: "D0BILLYDM00001", channelName: "D0BILLYDM00001" });
+    const cfg = { ...config, notTeams: { U0BILLY000001: "Billy the Kid Sports Agency: an agent account" } };
+    const read = (now: string, messages: SlackMessage[]) => readSlack(db, { now: new Date(now), client: new RecordedSlack({ messages, conversations: convs, users: people }), notify, notifyOffer, notifyDm, config: cfg, days: 30 });
+    await read("2026-11-24T08:00:00Z", [hello]);
+    // Memphis's offer and a second line from him in the same read; Billy's two answers; Kyle's note and Billy's "Ok".
+    const also = dm("1795540600.000100", "Also open to talking Poole");
+    const b1 = billy("1795540700.000100", "Buyouts are case by case, depends on if we feel there will be a market for the player. I don't believe the remainder of a buyout can be stretched");
+    const b2 = billy("1795540730.000100", "I’ll look at Kuzma. The other interested party could also reach out to me and have preliminary extension negotiations.");
+    const r = await read("2026-11-24T18:00:00Z", [hello, offer, also, b1, b2]);
+    expect(offerPushes).toHaveLength(1);
+    expect(offerPushes[0]!.body).toContain('Also from them, Tue, Nov 24, 9:16 AM PST: "Also open to talking Poole"');
+    expect(dmPushes).toHaveLength(1);
+    expect(dmPushes[0]!.title).toMatch(/^DM from Billy the Kid Sports Agency: "Buyouts are case by case/);
+    expect(dmPushes[0]!.body).toContain("(2 messages):");
+    expect(dmPushes[0]!.body).toContain("From an agent (Billy the Kid Sports Agency).");
+    expect(dmPushes[0]!.body).toContain("Kyle Kuzma (yours): your contracts board says sell by deadline, $35.0M expiring.");
+    expect(dmPushes[0]!.body).toContain("It may answer your open question: buyouts (");
+    expect([...r.pushed].sort()).toEqual([offer.id, also.id, b1.id, b2.id].sort());
+    expect(r.note).toMatch(/2 pushes \(1 trade offer\) \(1 DM\)$/);
+    // Kyle tells Billy he'll come back; Billy's "Ok" is an ack: read, never pushed.
+    const kyleNote = billy("1795541000.000100", "I'll get back to you tonight", "U0ATL00000001");
+    const ok = billy("1795541100.000100", "Ok");
+    const r2 = await read("2026-11-24T19:00:00Z", [hello, offer, also, b1, b2, kyleNote, ok]);
+    expect(dmPushes).toHaveLength(1);
+    expect(r2.pushed).toEqual([]);
+    // A push no channel took waits for the next read, every post of it, then goes once.
+    down = true;
+    const b3 = billy("1795541200.000100", "Kuzma would take 2 years at $28M");
+    const r3 = await read("2026-11-24T20:00:00Z", [hello, offer, also, b1, b2, kyleNote, ok, b3]);
+    expect(r3.pushed).toEqual([]);
+    expect(r3.note).toMatch(/1 not delivered \(ntfy down\), tried again at the next read/);
+    down = false;
+    const r4 = await read("2026-11-24T21:00:00Z", [hello, offer, also, b1, b2, kyleNote, ok, b3]);
+    expect(r4.pushed).toEqual([b3.id]);
+    expect(dmPushes).toHaveLength(2);
+    expect(dmPushes[1]!.body).toContain("If these are Kuzma's extension numbers, they go in front-office.json quotes");
+    const r5 = await read("2026-11-24T22:00:00Z", [hello, offer, also, b1, b2, kyleNote, ok, b3]);
+    expect(r5.pushed).toEqual([]);
+    expect(dmPushes).toHaveLength(2);
     await close();
   });
 

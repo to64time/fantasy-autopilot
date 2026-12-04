@@ -95,10 +95,12 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
 - **The ideas** (`rankIdeasByTalk`): an idea whose "get" the team is shopping comes first (stable otherwise, so the
   contracts board's sells-first order holds within each group); each idea carries the shopping names and the stated
   needs a "give" fills. The nightly sweep applies it from the latest talk (`talkNote` on the snapshot).
-- **The pushes** (`talkPushes`): a new post that is not Kyle's, in the trade block, a DM or general, that names a player
+- **The pushes** (`talkPushes`): a new post that is not Kyle's, in the trade block or general, that names a player
   on his **target list** (the players in tonight's ideas' "get" and on the free-agent lists) or asks for a position one
   of his **sells** (the contracts board's list) plays. Once per post; at most 3 a run (the rest wait on the League tab);
-  never from the backfill. A post that offers Kyle a trade gets the offer's own push instead (Trade offers, below).
+  never from the backfill. A post that offers Kyle a trade gets the offer's own push instead (Trade offers, below). A
+  DM is no longer League talk's push (Dec 3 2026): every DM has its own (Every DM, below), with these lines in it
+  (`talkNewsLines`).
 - **The reply** (`draftSlackReply`): plain text, addressed by the owner's first name when his Slack name carries one in
   parentheses, naming his post and the players, the trade in his terms (his window's gain by our numbers), the salaries
   when checked, and a note that Kyle edits and sends it.
@@ -143,8 +145,9 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
   player option, UFA 2031-32), then the nightly Rosters page (this season only), with the read dates.
 - **The push** (`offerPush`, inbox kind `trade-offer`): one per offer post, never also a League talk push, never from the
   backfill or a capped read, once per post through `hawks-talk-pushed` (a failed one retried for a day), at most 3 a run
-  beside League talk's own 3 (`MAX_OFFER_PUSHES`); **never for an offer Kyle has answered** by the time the read sees it,
-  **nor for one posted more than a day before the read** (`OFFER_PUSH_MAX_AGE_MS`: a backlog after a gap is no news), so
+  beside League talk's own 3 (`MAX_OFFER_PUSHES`); **never for a public offer Kyle has answered** in its thread by the
+  time the read sees it (a DM offer pushes answered or not since Dec 3 2026, "You answered <time>: "…"" in it: Every
+  DM, below), **nor for one posted more than a day before the read** (`OFFER_PUSH_MAX_AGE_MS`: a backlog after a gap is no news), so
   the Memphis DM itself never pushes after the deploy. Title "Memphis offers Fox for Kuzma + Poole (3 versions)"; body:
   where and when (Pacific), each version with this season's salary of every player named and its picks, the timing
   notes, what was not matched; it opens the Trades page with version 1 and the offer.
@@ -228,6 +231,48 @@ Denver's counter and Indiana's offer, Achiuwa with the Knicks and the Lakers. `@
   every other open offer with the same player, opening the grade; at most 3 a read (`MAX_REPLY_PUSHES`), the rest
   pending; never from the backfill or a capped read, never for a post over a day old; when the post is itself an offer
   or an inquiry that pushes, the conflict lines ride on that push instead; never also as League talk. Nothing is posted.
+
+## Every DM (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed")
+His multiple-choice answers: **"Push + chat"** (the system's read in a push, and the full analysis in each Claude chat),
+**"All but acks"**, **"Hourly, as now"**. The case that asked for it: 47 DMs to him from Nov 27 to Dec 3 brought 4 pushes
+(1 offer, 3 League talk); Billy the Kid Sports Agency's buyout and Kuzma answers, Sam's "Have you had extension talks
+on Kuz at all?", Indiana's Kuzma offer (answered before the read) and Noah's "Anyone interest you on my team for Kuzma?"
+brought none. `@fa/planner` `nba/dm-reads.ts` (subpath `nba-dm-reads`; pure) and the worker's `lib/hawks-slack.ts`.
+- **Which posts**: every new post in a DM or group DM with Kyle that is not his, at the hourly read, posted within the
+  day (a backlog after a gap is no news), never from the backfill or a capped read. An offer, an inquiry and an answer
+  with a conflict keep their own pushes; a conversation whose offer or inquiry pushes this read carries its poster's
+  other new messages in that push ("Also from them, <time>: "…""). Everything else is `dmPush`.
+- **One push per conversation and poster per read** (`dmGroups`; inbox kind `hawks-dm`), its messages quoted with the
+  Pacific time (at most 4, the rest on the League tab), at most 5 a read (`MAX_DM_PUSHES`; the rest, and any push no
+  channel took, wait for the next read, every post of it, for a day).
+- **Acks** (`isAck`): a message whose words, without emoji and punctuation, are only "ok", "thanks", "sure thing",
+  "gotcha", "sounds like a plan", "yup", a greeting and their kin is read and listed, never pushed: "Ok", "Thanks ",
+  ":handshake:" are acks; "No", "Sent", "Shit" are not. An ack right after Kyle's own question or offer in the
+  conversation is an answer ("Yup" to "Would you do…?") and pushes. A group of acks only pushes nothing.
+- **The read** (templates over the parsed talk, no model): who (the team and owner; "(the commissioner)" for a Slack name
+  with Commish or Commissioner; an agent from slack.json `notTeams` that say agent or agency); "<team> is asking you
+  something" (a question mark or an asking start); the open trade talk with that team from the open offers list (the
+  newest offer, its time, its conflicts); every one of Kyle's players named with the contracts board's call, the others
+  with their team; names not matched (never guessed); League talk's lines (a target shopped, a need a sell fills); an
+  agent naming one of Kyle's players with money or years in it ("If these are Kuzma's extension numbers, they go in
+  front-office.json quotes"); the open commissioner questions its words touch (the ruleset's `disputed` and
+  `ask-commissioner` provisions, by the words in `QUESTION_WORDS`: "buyout" or "stretch" → `buyouts`, "withhold" or
+  "dead money" → `withheld-salary`, …; a provision without words there is never matched). It opens the Trades page's
+  open offers when there is an open trade talk with that team, else the League tab filtered to the team.
+- **In a chat ("Push + chat")**: every Claude chat on this repo starts by reading the DMs since the handoff's "DMs read
+  through" time and gives each conversation the GM's full read (decision, why, downside, what would change it, a reply
+  for Kyle to send or have sent on his say-so), then moves that time. The query (Supabase SQL, run without asking):
+  ```sql
+  with t as (select payload, fetched_at from snapshots where kind = 'hawks-league-talk' order by fetched_at desc limit 1)
+  select (p->>'at')::timestamptz at time zone 'America/Los_Angeles' as pt, p->>'author' as author,
+         (p->>'mine')::boolean as mine, p->'channel'->>'id' as conv, p->>'text' as text,
+         t.fetched_at at time zone 'America/Los_Angeles' as talk_read
+  from t, jsonb_array_elements(t.payload->'posts') p
+  where p->>'kind' = 'dm' and (p->>'at')::timestamptz > '<DMs read through, as an ISO time>'::timestamptz
+  order by conv, (p->>'at')::timestamptz;
+  ```
+  The talk is rebuilt at the hourly read; a DM after `talk_read` is read with the Slack connector (Kyle's DMs in the
+  search, `after:` the day). Nothing is posted: a reply goes out only when Kyle says to send it (CLAUDE.md → Slack posts).
 
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a

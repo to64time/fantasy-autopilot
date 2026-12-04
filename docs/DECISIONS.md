@@ -268,6 +268,17 @@ session log (`docs/history/`) has the conversations.
     answers an offer for a player also offered elsewhere, naming the other open offers.
   - **"Top of Trades page"**: the list replaces the "Offers on Slack" box at the top of the Hawks Trades page; each row
     links to its grade.
+- Every DM (about 4:50 PM PST, Session 5d): **"any dm that is sent to me should be read and analyzed"**; multiple choice
+  (`docs/SLACK-INTEL.md` → Every DM, `@fa/planner` `nba/dm-reads.ts`, the worker's `hawks-slack`, CLAUDE.md → The
+  front office):
+  - **"Push + chat"**: each new DM pushes with the system's read (an offer its grade, an ask its counters, a reply whose
+    move it is, an agent's or the commissioner's answer the open question it may settle, any other DM the players
+    named with the board's call and the open offer with that team), and every Claude chat starts with the GM's full
+    read of the DMs since the last chat. A DM offer he has already answered now pushes too, his answer quoted (it did
+    not since Nov 25).
+  - **"All but acks"**: "Ok", "Yup", "Thanks" or an emoji alone are listed, not pushed (an ack answering his own
+    question or offer is a yes and pushes); several messages from one person in a read are one push.
+  - **"Hourly, as now"**: the Slack read stays hourly, 6 AM-11 PM PT (not every 15 minutes).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

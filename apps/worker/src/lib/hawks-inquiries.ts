@@ -77,11 +77,17 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
   return input ? { input } : { note: "no dynasty values for the Hawks on the league map" };
 }
 
-/** The contracts board's call on a player of Kyle's (`hawks-contracts`), as one line; none when the board has no card. */
-type BoardCard = { name: string; fantraxId?: string; call: string; brief?: string };
-const boardLine = (cards: readonly BoardCard[], id: string): string[] => {
+/** A card of the contracts board (`hawks-contracts`): the call on one of Kyle's players. */
+export type BoardCard = { name: string; fantraxId?: string; call: string; brief?: string };
+/** The board's call on a player of Kyle's as a phrase ("keeper, 1,021 now → 813 in 2029-30"); none without a card. */
+export const boardCall = (cards: readonly BoardCard[], id: string): string | undefined => {
   const c = cards.find((x) => x.fantraxId === id);
-  return c ? [`Your contracts board: ${c.call.replace(/-/g, " ")}${c.brief ? `, ${c.brief}` : ""}.`] : [];
+  return c ? `${c.call.replace(/-/g, " ")}${c.brief ? `, ${c.brief}` : ""}` : undefined;
+};
+/** The contracts board's call on a player of Kyle's, as one line; none when the board has no card. */
+const boardLine = (cards: readonly BoardCard[], id: string): string[] => {
+  const call = boardCall(cards, id);
+  return call ? [`Your contracts board: ${call}.`] : [];
 };
 
 export interface InquiryDue {

@@ -532,11 +532,20 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `offerThreads`) and, from `replyGroups` with Kyle's closes (`offerCloses`, `leagues.settings.offerCloses`), pushes once
   per conversation another team has answered in with a conflict (`offerReplyPush`, kind `trade-offer`, at most
   `MAX_REPLY_PUSHES` = 3 a read, the rest pending), or adds the conflict lines to that post's offer or inquiry push;
+  **every DM read** (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat", "All but
+  acks"; docs/SLACK-INTEL.md → Every DM): `nba/dm-reads.ts` (subpath `nba-dm-reads`: `isAck`, `dmGroups` per
+  conversation and poster, `substantive` (an ack right after Kyle's question or offer counts), `dmPush` (the messages,
+  asking or not, the open trade talk and its conflicts, Kyle's players with the board's call (`boardCall`, exported from
+  `lib/hawks-inquiries.ts`), the others, League talk's `talkNewsLines`, an agent's money or years, the open
+  commissioner questions by `QUESTION_WORDS`)); `readSlack` pushes the rest of a read's new DMs after the offers,
+  inquiries and answers (kind `hawks-dm`, at most `MAX_DM_PUSHES` = 5 a read, every post of a group pending when not
+  sent), folds a poster's other new messages into his offer's or inquiry's push, no longer pushes a DM as League talk,
+  pushes a DM offer Kyle has answered with his answer quoted (`offerPush`), and counts pushes, not posts, in its note;
   `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),
   `hawks-talk-pushed`; one push per new offer post (kind `trade-offer`, at most 3 a run beside League talk's 3, never
-  also as League talk, never when Kyle has answered it or it is over a day old); `inquiries` on the talk and one push
+  also as League talk, never when Kyle has answered a public one or it is over a day old); `inquiries` on the talk and one push
   per new inquiry, answered or not, and per later post naming their players (kind `trade-offer`, at most 3 a read, the
   rest pending for the next; never also as League talk, never over a day old);
   `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
