@@ -279,6 +279,15 @@ session log (`docs/history/`) has the conversations.
   - **"All but acks"**: "Ok", "Yup", "Thanks" or an emoji alone are listed, not pushed (an ack answering his own
     question or offer is a yes and pushes); several messages from one person in a read are one push.
   - **"Hourly, as now"**: the Slack read stays hourly, 6 AM-11 PM PT (not every 15 minutes).
+- Build D, the buyer screen (about 5:20 PM PST, Session 5d; after "what else can we build", multiple choice **"D: buyer
+  screen"**; `docs/TRADE-BRAINSTORM.md` → The buyer screen, `@fa/planner` `nba/brainstorm.ts` `buyers`):
+  - **"Trades page section"**: a Buyers section on the Hawks Trades page with a picker for the player sold, each deal
+    linked to its grade (not a page of its own).
+  - **"Picks first"**: deals that leave the team even first, ranked by firsts back, then the picks' value, then his gain
+    after salary; then the best one for him where none is even; then the teams with no deal and why.
+  - **"Sell list, nightly"**: every player on the sell list, built with the nightly brainstorm (not on demand for any
+    player).
+  - **"Page only"**: no push and no digest.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

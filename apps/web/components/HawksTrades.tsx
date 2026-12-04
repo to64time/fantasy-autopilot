@@ -3,6 +3,8 @@ import type { RegisteredLeague } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
 import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
 import { type OfferRow, type SentOffer, conflictLines, isSent } from "@fa/planner/nba-open-offers";
+import type { BuyerRow, Buyers as BuyerScreens } from "@fa/planner/nba-brainstorm";
+import { counterPath } from "@fa/planner/nba-trade-inquiries";
 import { actUrl } from "@/lib/act";
 import { db } from "@/lib/db";
 import { type TalkOffers, offerClosesOf, rowsOf } from "@/lib/open-offers";
@@ -51,7 +53,12 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const teams = (plan.teams ?? []).filter((t) => t.id !== myId).sort((a, b) => a.name.localeCompare(b.name));
   // Trade offers on Slack (Kyle, Nov 25 2026: "Push + trade page"): the talk's `offers`, open ones first; Kyle's own in
   // his DMs and the conversations both ways make the open offers list (build E, Dec 3 2026: "Top of Trades page").
-  const [talkOffers, closes] = await Promise.all([latestSnapshotFields<TalkOffers, keyof TalkOffers>(l.id, "hawks-league-talk", ["offers", "sent", "offerThreads"]), offerClosesOf(db(), l.id)]);
+  // The buyer screen (build D, Dec 3 2026): the nightly brainstorm's every team for each player on the sell list.
+  const [talkOffers, closes, buyersSnap] = await Promise.all([
+    latestSnapshotFields<TalkOffers, keyof TalkOffers>(l.id, "hawks-league-talk", ["offers", "sent", "offerThreads"]),
+    offerClosesOf(db(), l.id),
+    latestSnapshotFields<{ buyers: BuyerScreens }, "buyers">(l.id, "hawks-brainstorm", ["buyers"]),
+  ]);
   const offers = offersInOrder(talkOffers?.payload.offers ?? []);
   const sent = talkOffers?.payload.sent ?? [];
   const rows = rowsOf(talkOffers?.payload, closes, new Date());
@@ -233,6 +240,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         ) : null}
         {result ? <TradeResult result={result} keepHref={keepHref} resignHref={resignHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
+      {buyersSnap?.payload.buyers?.screens.length ? <Buyers buyers={buyersSnap.payload.buyers} sell={typeof q.sell === "string" ? q.sell : undefined} at={buyersSnap.fetchedAt} base={base} league={l.id} /> : null}
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
         <li>Their column&apos;s per-game figure counts their side the way the Brainstorm does (since Nov 5 2026): by their own timeline on tonight&apos;s league map (contender × 0.5 a season, the middle × 0.8, rebuilder × 0.9), with their picks and rising young players (25 or under, worth their pace in 2029-30) at the league&apos;s × 0.9, since a contender can flip them. Before tonight&apos;s map exists for them, by your weights. The by-season rows are the plain change.</li>
@@ -241,6 +249,65 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}
       </ul>
     </>
+  );
+}
+
+const DEAL_TAG: Record<BuyerRow["deal"], { text: string; tone: string }> = { expected: { text: "Even for them", tone: " good" }, "best-for-you": { text: "Costs them", tone: " warn" }, none: { text: "No deal", tone: "" } };
+
+/**
+ * The buyer screen (Kyle's build D, Dec 3 2026: "Trades page section", "Picks first", "Sell list, nightly", "Page
+ * only"): for the player picked from the sell list, every team, from the nightly brainstorm. Deals that cost the team
+ * nothing come first, then the best for Kyle where none does, then the teams with no deal and why; within each, more
+ * firsts back, then the picks' value, then Kyle's gain after salary. Each deal links to its grade on this page.
+ */
+export function Buyers({ buyers, sell, at, base, league }: { buyers: BuyerScreens; sell?: string; at: Date; base: string; league: string }) {
+  const screen = buyers.screens.find((x) => x.focus.id === sell) ?? buyers.screens[0]!;
+  const teamOf = new Map(buyers.teams.map((t) => [t.teamId, t]));
+  const f = screen.focus;
+  const even = screen.rows.filter((r) => r.deal === "expected").length;
+  const withFirst = screen.rows.filter((r) => r.deal === "expected" && r.firsts > 0).length;
+  const row = (r: BuyerRow) => {
+    const t = teamOf.get(r.teamId);
+    const v = r.version;
+    const free = (t?.picks ?? []).filter((p) => !p.locked);
+    const locked = (t?.picks ?? []).filter((p) => p.locked === "stepien");
+    return (
+      <li key={r.teamId} className="stack-sm" style={{ gap: 4, overflowWrap: "anywhere", paddingBottom: 8, borderBottom: "1px solid var(--line)" }}>
+        <div>
+          <b>{t?.name ?? r.teamId}</b> <span className={`tag${DEAL_TAG[r.deal].tone}`}>{DEAL_TAG[r.deal].text}</span>
+          <span className="muted"> · {t?.timeline}{t?.needs.length ? ` · needs ${t.needs.join(", ")}` : " · no need on the map"}{r.fits.length ? ` (${f.name} plays ${r.fits.join(", ")})` : ""}{t?.band ? ` · ${CAP_BAND_LABEL[t.band]}` : ""}</span>
+        </div>
+        {v ? (
+          <div>
+            <a href={counterPath(r.teamId, v, league)}>{v.giveNames.join(" + ")} for {v.getNames.join(" + ")}</a>
+            {v.withheld ? <span className="warn"> · you keep {money(v.withheld.amount)} of {v.withheld.name}&apos;s salary (ask the commissioner how it counts)</span> : null}
+            <span className="muted"> · you {signed(r.me, 2)} a game{v.mePerGameNet !== undefined ? " after salary" : ""} · them {signed(v.themPerGame, 2)} · salary {v.salary.verdict}{r.payrollAfter !== undefined ? ` · their payroll after ${money(r.payrollAfter)}${r.bandAfter ? ` (${CAP_BAND_LABEL[r.bandAfter]})` : ""}` : ""}</span>
+          </div>
+        ) : null}
+        {r.reason ? <div className="muted" style={{ fontSize: 14 }}>{r.reason}</div> : null}
+        {v && v.salary.verdict !== "legal" && v.salary.note ? <div className="muted" style={{ fontSize: 14 }}>Salary: {v.salary.note}</div> : null}
+        <div className="muted" style={{ fontSize: 14 }}>
+          Picks it can trade: {free.length ? free.map((p) => p.name).join(", ") : "none"}{locked.length ? `; locked alone (Stepien): ${locked.map((p) => p.name).join(", ")}` : ""}
+        </div>
+        {r.takeBack.length ? <div className="muted" style={{ fontSize: 14 }}>Salary back that works alone: {r.takeBack.map((b) => `${b.name} (${money(b.salary)}${b.expiring ? ", expiring" : b.through ? `, through ${b.through}` : ""}${b.verdict === "unclear" ? ", unclear" : ""})`).join(", ")}</div> : null}
+        {t?.shopping.length ? <div className="muted" style={{ fontSize: 14 }}>Shopping on Slack: {t.shopping.join(", ")}</div> : null}
+        {r.notes.map((n, k) => <div key={k} className="muted" style={{ fontSize: 14 }}>{n}</div>)}
+      </li>
+    );
+  };
+  return (
+    <section id="buyers" className="card stack-sm" aria-labelledby="buyers-h">
+      <h2 id="buyers-h" className="eyebrow">Buyers · {f.name} · {even} of {screen.rows.length} teams even{withFirst ? `, ${withFirst} with a first back` : ""}</h2>
+      <form method="get" action={`${base}#buyers`} className="row" style={{ alignItems: "flex-end" }}>
+        <label className="field">Player you sell
+          <select name="sell" defaultValue={f.id}>{buyers.screens.map((x) => <option key={x.focus.id} value={x.focus.id}>{x.focus.name}{x.focus.salary ? ` · ${money(x.focus.salary)}` : ""}{x.focus.through ? ` through ${x.focus.through}` : ""}</option>)}</select>
+        </label>
+        <button className="btn" type="submit">Show buyers</button>
+      </form>
+      <p className="notes">{f.name}{f.salary ? `: ${money(f.salary)}${f.through ? ` through ${f.through}` : ""}` : ""}{f.positions?.length ? `, plays ${f.positions.join(", ")}` : ""}. From the nightly brainstorm of {when(at)}.</p>
+      <ul className="plain stack-sm">{screen.rows.map(row)}</ul>
+      <p className="notes">Every team for each player on your sell list (the contracts ending this season and the names in front-office.json), not only the best three the Brainstorm keeps. Picks first: a deal that leaves the team even comes first, ranked by firsts back, then the picks&apos; value, then your gain a game (after salary when salary is weighed); then the best one for you where none leaves them even (as an inquiry&apos;s counter finds it); then the teams with no deal and why. Their per-game figure is the Brainstorm&apos;s (their timeline&apos;s window, picks and rising young players at the league&apos;s). &ldquo;Picks it can trade&rdquo; counts each pick sent alone; two firsts together can still break the Stepien rule. &ldquo;Salary back&rdquo; lists their players whose salary alone passes the CBA&apos;s check for him, expiring first. Nothing is sent from here.</p>
+    </section>
   );
 }
 

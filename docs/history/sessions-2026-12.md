@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5d — Thu Dec 3, 2026, about 4:05-5:30 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed (branch `claude/modest-hopper-a5mdui`)
+## Session 5d — Thu Dec 3, 2026, about 4:05-5:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
   offers list"**.
 - Billy the Kid Sports Agency answered Kyle's 2:18 PM DM at 3:50 PM PST (Kyle's screenshot): "Buyouts are case by case,
@@ -59,6 +59,25 @@ entries as they were written.
     with the GM's read of the DMs since the handoff's "DMs read through" time. Read now: nothing after Noah's 4:06 PM
     post but Sam's "Oh wow I thought I would get shot for that" (4:06 PM, after Kyle told him Billy would talk Kuzma's
     extension with him).
+- PR #182 (the DM build): CI passed, merged (main `7cad8e2`), Deploy jobs finished 5:30 PM PST.
+- Kyle asked to see the drafted Dallas reply, Dallas's contracts (Ausar Thompson $9.26M, a $12.2M qualifying offer in
+  2027-28; Walter $3.24M / $5.4M, an $8.5M QO in 2028-29; Huerter $10.0M a year through 2029-30; Kuzma $35.0M and
+  Simmons $5.39M expiring), then an Ausar-only read: Kuzma for Ausar + Huerter + the DEN 2030 1st +3.36 after salary
+  (about $10.8M kept), +0.30 without the 1st; Phoenix's Hart + Wells + 2030 1st (about +5.5) stays better. Kyle answered
+  Noah himself at 5:13 PM PST: "nothing really jumps out im looking for draft capital so if you want to send me
+  something ill look at it". Nothing was posted from the chat.
+- "what else can we build": multiple choice **"D: buyer screen"**, then **"Trades page section"**, **"Picks first"**,
+  **"Sell list, nightly"**, **"Page only"** (`docs/TRADE-BRAINSTORM.md` → The buyer screen):
+  - `@fa/planner` `nba/brainstorm.ts`: `brainstormTrades` keeps every team for each sell as `buyers` (`buyerTeam`,
+    `buyerRow`, `byPicksFirst`; `bestForYouOf` split out of `inquiryCounters` so a row and an inquiry's counter agree);
+    `BrainstormAsset.positions`, `BrainstormTeam.needs`.
+  - The worker: `buildBrainstorm` takes the map's needs, Fantrax's positions and the cap tables' deal ends
+    (`BuildContext.through` = `salaryLookup`'s; the absorb's Red Team line now has the length too).
+  - The site: `Buyers` after the grade on the Hawks Trades page (`?sell=<id>#buyers`), reading only the snapshot's
+    `buyers` field.
+  - Timed on a made-up 29-team league with the real CBA check: about a second more on a 4.6-second brainstorm, about
+    160 KB more on the snapshot.
+- DMs read through 5:35 PM PST: nothing new from anyone after 4:06 PM (Kyle's 5:13 PM reply to Noah is his own).
 
 ---
 

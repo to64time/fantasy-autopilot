@@ -141,6 +141,28 @@ and the version built on the players of theirs they name in the DM, as named. An
 not only the sell list; Peterson gets a note, no counter. One notification each, the drafted reply marked not sent
 (Kyle: "Notify me, post nothing"). Details: `docs/SLACK-INTEL.md` → Trade inquiries.
 
+## The buyer screen (Kyle, Dec 3 2026)
+Build D, Kyle's four answers (multiple choice): **"Trades page section"**, **"Picks first"**, **"Sell list, nightly"**,
+**"Page only"**. The nightly brainstorm already priced a sell to every team for each player on the sell list and kept
+the best three; it now keeps every team as well (`brainstormTrades` → `buyers`, no extra candidate search):
+- **Who:** each player the brainstorm sells (the contracts ending this season, `trades.sell.names`; never Peterson), a
+  row per team. Kyle picks the player on the Trades page (`?sell=<id>#buyers`), the first on the list by default.
+- **The deal:** the idea's expected version with that team (the version that costs them nothing); where none does, the
+  best one for Kyle as an inquiry's counter finds it (`bestForYouOf`, shared with `inquiryCounters`: at most 1 a game
+  against them, else the one that costs them least of those that gain him anything); else why there is none (nothing
+  to send back, nothing that gains him anything, or every return fails the CBA's check, with the best one's note).
+  Each deal links to its grade on the page (`counterPath`).
+- **Picks first:** even deals, then the best-for-you rows, then no deal; within each, more firsts back, then the picks'
+  value across his window by his trade weights, then his gain a game (after salary when salary is weighed).
+- **Beside it:** both sides' grade a game (his after salary, theirs by their timeline as the brainstorm counts it), the
+  salary check, their payroll after and its band; their needs on tonight's map and whether the player sold plays one;
+  their timeline and band; the picks they can trade, each sent alone (a first that would leave them none in two drafts
+  in a row is "locked alone", Stepien, CBA Pg. 5; two firsts together can still break it); their players whose salary
+  alone passes the CBA's check for him (at most 5, expiring first, deal ends from the monthly cap tables); who they
+  shop on Slack; his reactions on that idea (not now, wrong team, gives too much) as notes, the row never hidden.
+- **Page only:** no push, no digest. Nothing is sent. About a second more a night and about 160 KB more on the
+  `hawks-brainstorm` snapshot (pruned after 30 days).
+
 ## Re-sign or walk (Kyle, Dec 3 2026)
 A player's dynasty values run the whole five-season window whatever his contract, so an expiring player used to count in
 every later season as if he re-signed for nothing (Kuzma and Poole end in 2026-27). Kyle's four answers (multiple

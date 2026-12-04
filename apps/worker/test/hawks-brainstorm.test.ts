@@ -121,6 +121,29 @@ describe("the brainstorm in the worker", () => {
     for (const i of sells) expect(i.versions.find((v) => v.label === "expected")!.getNames.filter((n) => / 1st /.test(n)).length).toBeLessThanOrEqual(1);
   });
 
+  it("the buyer screen (build D): every sell with Miami's row, its needs from the map, positions from Fantrax, deal ends from the cap tables", () => {
+    const needy = [{ teamId: "atl", timeline: "rebuilder", needs: [] }, { teamId: "mia", timeline: "rebuilder", needs: ["F", "C"] }] as unknown as LeagueTeamView[];
+    // Vucevic's deal ends this season by the cap tables (`salaryLookup`'s `through`); the Rosters page has no years.
+    const snap = buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values: [hawks, heat], myTeamId: "atl", map: needy, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions: [], through: (id) => (id === "mia1" ? "2026-27" : id === "mia3" ? "2027-28" : undefined) })!;
+    const b = snap.buyers!;
+    expect(b.screens.map((x) => x.focus.name).sort()).toEqual(["Cameron Thomas", "Gary Trent", "Grant Williams", "Isaiah Jackson", "Jordan Poole", "Kyle Kuzma", "Matisse Thybulle", "Precious Achiuwa"]);
+    expect(b.teams).toHaveLength(1);
+    expect(b.teams[0]).toMatchObject({ teamId: "mia", name: "Miami Heat", timeline: "rebuilder", needs: ["F", "C"] });
+    expect(b.teams[0]!.picks.map((p) => p.name)).toContain("2027 1st (MIA)");
+    const kuz = b.screens.find((x) => x.focus.name === "Kyle Kuzma")!;
+    expect(kuz.focus).toMatchObject({ through: "2026-27", positions: ["F"] });
+    expect(kuz.rows).toHaveLength(1);
+    const r = kuz.rows[0]!;
+    expect(r.fits).toEqual(["F"]);
+    // The real CBA check on the real payrolls: a take-back passes alone, expiring first.
+    for (const t of r.takeBack) expect(["legal", "unclear"]).toContain(t.verdict);
+    expect(r.takeBack[0]).toEqual({ id: "mia1", name: "Nikola Vucevic", salary: 34_500_000, through: "2026-27", expiring: true, verdict: "legal" });
+    expect(r.takeBack.slice(1).every((t) => !t.expiring)).toBe(true);
+    expect(r.deal).toBe("expected");
+    expect(r.version!.salary.verdict).not.toBe("unchecked");
+    expect(r.firsts).toBe(r.version!.getNames.filter((n) => / 1st /.test(n)).length);
+  });
+
   it("an empty FODS pick list falls back to Fantrax's picks: never 'the Hawks own no picks' (audit BUG-174)", () => {
     const fantrax = [{ year: 2027, round: 1 as const, from: "ATL" }];
     // FODS lists them: FODS's (the Stepien lock is FODS's).
