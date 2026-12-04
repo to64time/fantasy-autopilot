@@ -100,6 +100,7 @@ entries as they were written.
     Browserless units, about a cent of Trigger.dev credit.
   - The site: the "Rosters and payrolls" card on the Hawks Trades page (`LeagueRefresh`: the button, today's count, the
     last five trades with what became of each).
+- PR #184 (build B): CI passed, merged (main `dd8173e`), Deploy jobs finished 6:48 PM PST.
 - DMs read through 6:15 PM PST (the Slack connector): nothing after Kyle's 5:43 PM "2 firsts".
 
 ---
