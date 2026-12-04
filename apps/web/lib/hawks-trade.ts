@@ -15,6 +15,7 @@ import { type BoardCall, type GoingRate, dealThrough } from "@fa/planner/nba-con
 import { type ResignChoice, type ResignEntry, type ResignFacts, type ResignQuote, planResign, resignView } from "@fa/planner/nba-resign";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
 import type { TradeOffer } from "@fa/planner/nba-trade-offers";
+import { fodsPayroll } from "@fa/planner/nba-fee-due";
 import { CAP_BAND_LABEL, type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capBand, capSheet, checkTradeSalary, money, stepienGaps, taxBill } from "@fa/rules";
 
 /** A name as the two sites can both be compared on: accents, punctuation and suffixes dropped, lower case. */
@@ -40,7 +41,10 @@ export function contractFor(contracts: readonly FodsContract[], name: string): F
 }
 
 export interface CapView {
+  /** On FODS's own count of the payroll (its space to the lines, the League Index card's figure: Kyle's "Payroll fix", Dec 3 2026). */
   sheet: CapSheet;
+  /** My Team's 15-man unit total, when it differs from FODS's own count by more than a dollar (dead money and the like). */
+  unitTotal?: number;
   /** FODS's own space figure beside the CBA's line, where they differ by more than a dollar. */
   disagreements: Array<{ line: string; fods: number; cba: number }>;
   stepienGaps: Array<[number, number]>;
@@ -48,12 +52,14 @@ export interface CapView {
 }
 
 export function capView(page: FodsCapPage, cap: Cap): CapView | undefined {
-  if (page.payroll === undefined) return undefined;
-  const sheet = capSheet(cap, page.payroll);
+  const payroll = fodsPayroll(page, cap);
+  if (payroll === undefined) return undefined;
+  const sheet = capSheet(cap, payroll);
   const fods: Record<string, number | undefined> = { softCap: page.space.softCap, luxuryTax: page.space.luxuryTax, apron1: page.space.apron1, apron2: page.space.apron2 };
   const disagreements = sheet.lines.filter((l) => fods[l.id] !== undefined && Math.abs(fods[l.id]! - l.room) > 1).map((l) => ({ line: l.label, fods: fods[l.id]!, cba: l.room }));
   const picks: DraftPick[] = page.picks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
-  return { sheet, disagreements, stepienGaps: stepienGaps(cap, picks), contracts: page.units.flatMap((u) => u.contracts) };
+  const unitTotal = page.payroll !== undefined && Math.abs(page.payroll - payroll) > 1 ? page.payroll : undefined;
+  return { sheet, ...(unitTotal !== undefined ? { unitTotal } : {}), disagreements, stepienGaps: stepienGaps(cap, picks), contracts: page.units.flatMap((u) => u.contracts) };
 }
 
 /**
@@ -410,7 +416,8 @@ export interface FeeUnknown {
 }
 
 /**
- * My payroll by FODS's season columns (the active unit's totals), less what I send, plus what I get, and the fee. A
+ * My payroll by FODS's season columns (the active unit's totals; this season on FODS's own count, `fodsPayroll`), less
+ * what I send, plus what I get, and the fee. A
  * season where a traded player's salary is unknown is left out of the table (`unknown`), never counted at $0: the
  * partner's contracts come from the League Index cards, which show this season only (audit BUG-007).
  */
@@ -418,8 +425,9 @@ function feeChanges(cap: Cap, page: FodsCapPage, gives: readonly FeeEntry[], get
   const active = page.units.find((u) => u.unit === "active");
   const fees: FeeChange[] = [];
   const unknown: FeeUnknown[] = [];
+  const now = fodsPayroll(page, cap);
   page.seasons.forEach((season, i) => {
-    const before = i === 0 && page.payroll !== undefined ? page.payroll : active?.totals?.[i];
+    const before = i === 0 && now !== undefined ? now : active?.totals?.[i];
     if (before === undefined) return;
     const out = gives.map((e) => ({ e, s: payrollShare(e, season, cap.season) }));
     const inc = gets.map((e) => ({ e, s: payrollShare(e, season, cap.season) }));
@@ -512,7 +520,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const theyKeep = keptIn(input.theyKeep, input.get, them, them.name, salaryNotes);
   const a: CapTradeSide = {
     team: me.name,
-    payroll: me.cap.payroll,
+    payroll: fodsPayroll(me.cap, input.ruleset.cap),
     gives: input.give.map((id) => capContract(me, id, myLookup, keep)),
     givesPicks: me.cap.picks.filter((p) => input.givePicks.includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from })),
     ownedPicks: me.cap.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })),

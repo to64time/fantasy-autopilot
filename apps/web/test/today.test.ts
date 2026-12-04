@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { conferenceRace } from "@fa/planner/nba-race";
 import { requireRuleset } from "@fa/rules";
-import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, hawksPlanView, liveInjuryList, myInjuries, storedRuleset, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { CAP_STALE_MS, capSummary, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, hawksPlanView, liveInjuryList, myInjuries, storedRuleset, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -199,5 +199,20 @@ describe("a ruleset stored with a snapshot (audit section 5, item 9)", () => {
     for (const x of [older, {}, null, undefined, "x"]) expect(storedRuleset(x, "fods-my-team")).toBeUndefined();
     expect(String(log.mock.calls[0]?.[0])).toMatch(/fods-my-team/);
     log.mockRestore();
+  });
+});
+
+describe("the app's cap summary (Kyle's \"Payroll fix\", Dec 3 2026)", () => {
+  it("counts the payroll as FODS does (its space to the lines), not My Team's unit total", () => {
+    const rs = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+    const b = rs.cap!.bands;
+    const counted = 201_578_270;
+    // Wed Dec 2 2026: the unit total $204,908,100, FODS's own count $201,578,270.
+    const page = { seasons: [], space: { softCap: b.softCap - counted, luxuryTax: b.luxuryTax - counted, apron1: b.apron1 - counted, apron2: b.apron2 - counted }, payroll: 204_908_100, tradeRestrictions: [], capacity: {}, units: [], picks: [] };
+    const now = new Date("2026-12-03T20:00:00Z");
+    const c = capSummary({ page, cap: rs.cap, fetchedAt: now, now })!;
+    expect(c.payroll).toBe(counted);
+    expect(c.lines.find((l) => l.label.includes("#1"))!.room).toBe(7_436_730);
+    expect(capSummary({ page: { ...page, space: {}, payroll: undefined }, cap: rs.cap, fetchedAt: now, now })).toBeUndefined();
   });
 });

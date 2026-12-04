@@ -15,8 +15,8 @@ import type { FodsCapPage } from "@fa/connector-fods";
 import type { FantraxPlayer, FantraxRoster, PoolPlayer } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type FreeAgentInput, type FreeAgentLists, type HawksRosterState, freeAgentLists, pacificDay, starterLine } from "@fa/planner";
-import type { Ruleset } from "@fa/rules";
+import { type FreeAgentInput, type FreeAgentLists, type HawksRosterState, fodsPayroll, freeAgentLists, pacificDay, starterLine } from "@fa/planner";
+import type { Cap, Ruleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { type NameGuard, type NbaIdCrosswalk, dynastyPlayerInputs, resolveNbaIds } from "@fa/planner";
@@ -126,8 +126,11 @@ export function freeAgentInputs(values: HawksTeamValues, sources: HawksSources, 
   return out;
 }
 
-/** The Hawks' roster and cap state: FODS's capacities and cap figures when read, else Fantrax's counts. */
-export function rosterState(mine: HawksTeamValues, seasons: number, cap: FodsCapPage | undefined): HawksRosterState {
+/**
+ * The Hawks' roster and cap state: FODS's capacities and cap figures when read, else Fantrax's counts. The payroll is
+ * FODS's own count (its space to the lines) when the rules' cap is given (Kyle's "Payroll fix", Dec 3 2026).
+ */
+export function rosterState(mine: HawksTeamValues, seasons: number, cap: FodsCapPage | undefined, rules?: Cap): HawksRosterState {
   const assets = mine.players.map((p) => {
     const ros = mine.ros.find((r) => r.id === p.id)?.ros ?? 0;
     const d = mine.dynasty?.values.find((x) => x.id === p.id);
@@ -139,12 +142,13 @@ export function rosterState(mine: HawksTeamValues, seasons: number, cap: FodsCap
   const gl = capacity(/G-LEAGUE/i);
   const mainUsed = mine.players.filter((p) => p.status === "active" || p.status === "reserve").length;
   const minors = mine.players.filter((p) => p.status === "minors").length;
+  const payroll = cap && rules ? fodsPayroll(cap, rules) : cap?.payroll;
   return {
     assets,
     main: main15 ?? { used: mainUsed, max: 15 },
     ...(twoWay ? { twoWay } : {}),
     gLeague: { ...(gl ?? { used: minors, max: 10 }), ...(cap?.gLeagueBudget !== undefined ? { budget: cap.gLeagueBudget } : {}) },
-    ...(cap?.payroll !== undefined ? { cap: { payroll: cap.payroll, ...(cap.bae ? { bae: cap.bae } : {}), ...(cap.mle ? { mle: cap.mle } : {}) } } : {}),
+    ...(payroll !== undefined ? { cap: { payroll, ...(cap?.bae ? { bae: cap.bae } : {}), ...(cap?.mle ? { mle: cap.mle } : {}) } } : {}),
   };
 }
 
@@ -211,7 +215,7 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
   const line = starterLine(b.values.flatMap((v) => boardValues(v)), k, "compete", 6 * b.values.length);
   // Rosters not read tonight: the line is the 6-per-team one among the teams read, marked (audit BUG-131).
   const linePartial = line && b.failures > 0 ? { read: b.values.length, of: b.values.length + b.failures } : undefined;
-  const lists = freeAgentLists(inputs, rosterState(mine, seasons, cap), {
+  const lists = freeAgentLists(inputs, rosterState(mine, seasons, cap, b.ruleset.cap), {
     currentSeason,
     competeSeason: b.competeSeason,
     ...(line ? { starterLine: line.value } : {}),

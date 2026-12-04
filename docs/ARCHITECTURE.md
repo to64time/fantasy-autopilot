@@ -590,7 +590,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `hawks-fee`, group reminder) pushes each new row once (notes `fee push due` / `fee pushed`, noted only once
   delivered) and nudges once 12 hours or less before a trade's deadline (`fee nudge pushed`); several in one push.
   `contractReminders`' deadline pushes take their deadline's rows only (a fee row can share the day). The Cap tab's
-  "Paid up to" line counts unpaid on FODS's count too. **NFL custom scans** (Kyle,
+  "Paid up to" line counts unpaid on FODS's count too. **The payroll on FODS's count** (Kyle, Dec 3 2026: "Payroll
+  fix"): every reader of the Hawks' payroll this season takes `fodsPayroll` (FODS's space to the lines, the League Index
+  card's figure), never My Team's 15-man unit total (`page.payroll`, which can read higher: $204,908,100 against
+  $201,578,270 on Wed Dec 2): the web's `capView` (the Cap tab's sheet, its waiver rows and "Paid up to"; `unitTotal`
+  when the unit's total differs, shown under the payroll), `capSummary` (the app), the trade checker's side and the
+  first season of its fee table (later seasons stay the unit's season totals), and the worker's `myBook` in
+  `hawks-league.ts` (the ideas' salary check) and `hawks-inquiries.ts`, and `rosterState` (the free agents' fee per $1M
+  and tax room). The unit total stands in only when FODS showed no space. **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
   threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
   `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem
@@ -629,7 +636,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `lib/today.ts` `teamColor`, with MENU back to the site, whose top bar hides there; a skewed tab per league, the Hawks
   first by `tabOrder`, then Inbox with the needs-you count; the manifest's start page and the top bar's Today link).
   Read-only, from the snapshots the league pages read, laid out as the redesign's mockups (the live-desk ticker, the
-  needs-you strip, A's front office, the scorebug): the Hawks' cap (`capSummary`, `millions`: FODS's payroll against
+  needs-you strip, A's front office, the scorebug): the Hawks' cap (`capSummary`, `millions`: FODS's own count of the payroll against
   the CBA's lines, flagged stale after two days), the contracts board's bar (`callSegments`), the next two deadlines as
   countdowns and the night's top open trade idea, which opens the Trades page with it loaded (Kyle: "when i click on
   trade ideas i want that to open up the trade page"); today's matchup, lineup row (`lineupState`) and starters with tip-off

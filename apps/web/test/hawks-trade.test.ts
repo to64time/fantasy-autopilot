@@ -366,9 +366,32 @@ describe("matching names and the cap view", () => {
     expect(v.sheet.fee).toBe(41.76);
   });
 
+  it("draws the sheet on FODS's own count, its space to the lines, not My Team's unit total (Kyle's \"Payroll fix\", Dec 3 2026)", () => {
+    // Wed Dec 2 2026: My Team's 15-man total $204,908,100; FODS's space (and the League Index card) count $201,578,270.
+    const b = ruleset.cap!.bands;
+    const counted = 201_578_270;
+    const dec2 = { ...myTeam, payroll: 204_908_100, space: { softCap: b.softCap - counted, luxuryTax: -1_150_270, apron1: b.apron1 - counted, apron2: b.apron2 - counted } };
+    expect(b.luxuryTax - dec2.space.luxuryTax).toBe(counted);
+    const v = capView(dec2, ruleset.cap!)!;
+    expect(v.sheet.payroll).toBe(counted);
+    expect(v.unitTotal).toBe(204_908_100);
+    expect(v.disagreements).toEqual([]);
+    expect(v.sheet.lines.find((l) => l.id === "apron1")!.room).toBe(7_436_730);
+    // The unit total alone (no space read) still draws the sheet; the same total on both gives no second figure.
+    const unitOnly = capView({ ...dec2, space: {} }, ruleset.cap!)!;
+    expect(unitOnly.sheet.payroll).toBe(204_908_100);
+    expect(unitOnly.unitTotal).toBeUndefined();
+    // The trade checker and its fee table start from FODS's count too.
+    const r = gradeHawksTrade({ date: "2026-12-03", me: { name: "Atlanta Hawks", players: [], ros: [], cap: dec2 }, them: { name: "Boston Celtics", players: [], ros: [], rosters: theirRosters }, give: [], get: [], givePicks: [], ruleset });
+    expect(r.check!.sides[0]!.payrollBefore).toBe(counted);
+    expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollBefore: counted, payrollAfter: counted });
+  });
+
   it("checks Stepien and lists the contracts without FODS's payroll total, and says 'not checked' without a cap (audit BUG-179)", () => {
-    const noTotal = { ...myTeam, payroll: undefined };
+    const noTotal = { ...myTeam, payroll: undefined, space: {} };
     expect(capView(noTotal, ruleset.cap!)).toBeUndefined();
+    // FODS's space alone draws the sheet (its own count).
+    expect(capView({ ...myTeam, payroll: undefined }, ruleset.cap!)!.sheet.payroll).toBe(199_446_757);
     const facts = capFacts(noTotal, ruleset.cap);
     expect(facts.contracts).toHaveLength(17);
     expect(facts.stepien).toEqual({ gaps: [], through: Number(ruleset.cap!.season.slice(0, 4)) + ruleset.cap!.picks.yearsOut });
