@@ -14,7 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsRostersPage } from "@fa/connector-fods";
-import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
+import { type Db, type NoticeGroup, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { nbaSeasonOfDay } from "@fa/models";
 import { type FeeDue, type FeePush, type FeeRead, type FeeTrade, type LeagueTalk, type SalaryOf, FEE_NUDGE_MS, FEE_WINDOW_MS, feeDuePush, feePaid, feeTodo, fodsPayroll, fodsRise, offerTime, pacificDay, playerNameKey, tradeFees } from "@fa/planner";
 import { type Cap, money, requireRuleset } from "@fa/rules";
@@ -25,6 +25,12 @@ import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
 const HAWKS = "hawks";
 export const FEE_ACTOR = "fees";
+/**
+ * How a fee push is filed: the decisions group, which rings (app and Slack) unless Kyle switches it off. Kyle asked for
+ * a push and a nudge (Dec 3 2026: "Push + 12h-left nudge"); filed as a reminder, the default inbox-only group, neither
+ * rang on Dec 3-4 (the Jackson and Boston fees reached the inbox only).
+ */
+export const FEE_NOTICE: { group: NoticeGroup; kind: string } = { group: "decision", kind: "hawks-fee" };
 /** On a row whose first push has not reached Kyle yet; `FEE_PUSHED` once it has. */
 export const FEE_PUSH_DUE = "fee push due";
 export const FEE_PUSHED = "fee pushed";

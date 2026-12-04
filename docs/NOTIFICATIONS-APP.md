@@ -67,7 +67,7 @@ answers are below, followed by the plan built on them. **Nothing is built until 
 
 | Group | Default | What is in it |
 |---|---|---|
-| **Decisions** | rings | NFL plan alerts (Sunday, each T-90, waiver evening), "Still waiting for your Approve" before a lock, Hawks lineup alerts when not on auto |
+| **Decisions** | rings | NFL plan alerts (Sunday, each T-90, waiver evening), "Still waiting for your Approve" before a lock, Hawks lineup alerts when not on auto, the Hawks' league fee after a trade and its 12-hours-left nudge (Dec 4 2026) |
 | **System warnings** | rings | Held plans, stale data, the lock check's "not saved / no plan / approved but not saved", the cloud browser's sign-in and Browserless problems, Fantrax / FODS / Slack sign-ins, a Hawks plan breaking the rules |
 | **Move outcomes** | rings | "Saved on Yahoo", "could not be confirmed", "not made", "Hawks lineup changed (+x)", "Hawks lineup not saved" |
 | **League intel** | rings | Slack league talk naming a target (up to 3 a read), free agents who would start, the Monday trade-ideas digest, the NFL scans, HypeSeason's Tuesday trade ideas |

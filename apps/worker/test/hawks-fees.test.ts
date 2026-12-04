@@ -7,10 +7,10 @@
  */
 import { describe, expect, it } from "vitest";
 import type { FeeDue, FeePush, LeagueTalk } from "@fa/planner";
-import { actionEvents, actions, leagues, snapshots } from "@fa/db";
+import { DEFAULT_RING, actionEvents, actions, leagues, ringFor, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { FEE_NUDGED, FEE_PUSHED, feePushOf, feeReads, feeSalaries, fodsFeeCheck, hawksCap, tradeFeeDues } from "../src/lib/hawks-fees";
+import { FEE_NOTICE, FEE_NUDGED, FEE_PUSHED, feePushOf, feeReads, feeSalaries, fodsFeeCheck, hawksCap, tradeFeeDues } from "../src/lib/hawks-fees";
 import { LEAGUE_TALK_KIND } from "../src/lib/hawks-slack";
 
 const ATL = "ey8ec4urmo1jpsti";
@@ -144,5 +144,15 @@ describe("the fee after a trade in the worker", () => {
     expect(p.body).toMatch(/^1\. Atlanta Hawks send X to Boston Celtics/);
     expect(p.body).toContain("\n\n2. Atlanta Hawks send X to New Orleans Pelicans");
     expect(p.body.trim().endsWith("(tax-method, a commissioner question).")).toBe(true);
+  });
+});
+
+describe("how a fee push is filed (Kyle, Dec 3 2026: \"Push + 12h-left nudge\")", () => {
+  it("rings by default: a group that only reaches the inbox never told him (the Jackson and Boston fees, Dec 3-4)", () => {
+    expect(FEE_NOTICE.kind).toBe("hawks-fee");
+    expect(DEFAULT_RING[FEE_NOTICE.group]).toBe("ring");
+    expect(ringFor(undefined, FEE_NOTICE.group)).toBe("ring");
+    // His switch still decides: off is off.
+    expect(ringFor({ notify: { groups: { [FEE_NOTICE.group]: "inbox" } } }, FEE_NOTICE.group)).toBe("inbox");
   });
 });

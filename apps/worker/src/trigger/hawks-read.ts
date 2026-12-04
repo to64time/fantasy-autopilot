@@ -16,6 +16,7 @@ import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
 import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
+import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
@@ -42,7 +43,7 @@ function readDeps(db: Db): ReadDeps {
       failed: (now) => refreshFailed(db, now),
     },
     // The fee after a trade (Kyle, Dec 3 2026: "Trade + FODS"): a rise FODS shows, a nudge due.
-    feeNotify: (p) => notifyHawks(db, { group: "reminder", kind: "hawks-fee", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+    feeNotify: (p) => notifyHawks(db, { ...FEE_NOTICE, title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
   };
 }
 

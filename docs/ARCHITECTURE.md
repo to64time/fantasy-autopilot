@@ -587,7 +587,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   each FODS salary read (`capRead`), `fodsFeeCheck` confirms every open fee row FODS now shows paid (`feePaid`: Need
   Billing NO, or Paid Up To covering the payroll after; `platformRef` the read) and records a rise since the read
   before with no trade of Kyle's in the feed between (`fodsRise`, key `fods:<read>`, no deadline). `sendFeePushes` (kind
-  `hawks-fee`, group reminder) pushes each new row once (notes `fee push due` / `fee pushed`, noted only once
+  `hawks-fee`, `FEE_NOTICE`: the decisions group, which rings; filed as a reminder, inbox only by default, the first two
+  fees of Dec 3-4 never rang, fixed Dec 4) pushes each new row once (notes `fee push due` / `fee pushed`, noted only once
   delivered) and nudges once 12 hours or less before a trade's deadline (`fee nudge pushed`); several in one push.
   `contractReminders`' deadline pushes take their deadline's rows only (a fee row can share the day). The Cap tab's
   "Paid up to" line counts unpaid on FODS's count too. **The payroll on FODS's count** (Kyle, Dec 3 2026: "Payroll
