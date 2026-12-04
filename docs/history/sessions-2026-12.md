@@ -53,6 +53,12 @@ entries as they were written.
     Knicks, Indiana; Memphis quiet) close Indiana's (Vanderbilt to Chicago, 6:26 AM, after Gino's 11:10 PM offer), no
     push; the LeBron and Poole trades predate the Lakers' and Indiana's newest offers.
   - Tests: 5 planner, 3 worker (one on PGlite with a Reopen), 1 site render.
+- PR #189 opened (draft, then ready). The DMs after 7:01 PM read at 8:10 PM PST: Boston's Mikey "Just accepted on
+  both" (the site and Fantrax, 7:14 PM, after Kyle's "Fixed the Fantrax one good to go now" at 7:08 PM), "Pleasure
+  doing business"; Sam (DEN) "Lonzo?!?!" at 7:41 PM, Kyle: "Ya might give him the max this offseason. Gonna wait and
+  see", "Wanted a expiring". The read: Boston's accept on both sites agrees with Kyle's "it went thru", still not a
+  system read; Lonzo's re-sign or walk read comes once he is on the roster (his $10M is a cap hold next summer until
+  renounced); Kyle's "max" reads as banter. Nothing to answer.
 
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open

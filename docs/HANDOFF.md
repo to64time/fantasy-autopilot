@@ -3,9 +3,9 @@
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Thu Dec 3, 7:01 PM PST** (Boston's yes to Thybulle at 6:52-6:57 PM and Kyle's "Sent it on Fantrax
-and the website" at 7:00 PM; Mike's (NOP) "Hes not even really worth a 1st and 2nd" at 6:58 PM, Kyle's "Ok" and
-"Thyebulle is of the table fyi" at 7:01 PM; Kyle's own two notices at 7:16 PM). Every chat on this repo starts by reading
+**DMs read through: Thu Dec 3, 7:42 PM PST** (read at 8:10 PM: Boston's Mikey "Just accepted on both", the site and
+Fantrax, at 7:14 PM after Kyle fixed the Fantrax offer at 7:08 PM; Sam's "Lonzo?!?!" at 7:41 PM, Kyle's "Ya might give
+him the max this offseason" and "Wanted a expiring" at 7:42 PM; nothing after). Every chat on this repo starts by reading
 the DMs after this time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front
 office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
@@ -32,9 +32,10 @@ office; the query in `docs/SLACK-INTEL.md` → Every DM).
   tests need a capture from Kyle's PC. Kyle's own offers are read from one-to-one DMs only.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **Thybulle to Boston** for Lonzo Ball ($10.0M, expiring) + Boston's 2030 2nd: Kyle "it went thru" (7:21 PM), **not
-  yet read by the system**. Pay the fee increase or the trade can be undone (Pg. 2). Lonzo's $10M is a cap hold next
-  summer until renounced on WordPress. Keith and Sam told (7:16 PM); CHA, DEN, NOP rows Dead, Boston's Done.
+- **Thybulle to Boston** for Lonzo Ball ($10.0M, expiring) + Boston's 2030 2nd: Mikey accepted on the site and
+  Fantrax (7:14 PM), Kyle "it went thru" (7:21 PM), **not yet read by the system**. Pay the fee increase or the trade
+  can be undone (Pg. 2). Lonzo's $10M is a cap hold next summer until renounced on WordPress. Keith and Sam told
+  (7:16 PM); CHA, DEN, NOP rows Dead, Boston's Done.
 - **League fees:** FODS says need billing, paid up to the soft cap only; an unpaid roster scores no points (Pg. 4).
 - **Zuby (NOP, Mike):** Mike walked back his "1st and 2nd"; hold Zuby; a first + a second only with the HOU 2028 first.
 - **Kuzma:** Billy: "I'll look at Kuzma". **Dallas (Noah):** Kyle asked for draft capital (5:13 PM). Phoenix (Hart +
