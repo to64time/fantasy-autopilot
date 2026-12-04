@@ -1,31 +1,31 @@
-# Handoff — Thu Dec 3, 2026, about 3:45 PM PST (Session 5c: build A live; ESPN's injury read fixed and deployed; build C in a PR)
+# Handoff — Thu Dec 3, 2026, about 4:05 PM PST (Session 5c: builds A and C live; ESPN's injury read fixed and verified)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5c; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **The worker runs `20261203.2` (`e547c4d`, deployed Thu Dec 3, 3:23 PM PST)**; everything through PR #178 runs, and
-  the site built #176 (Vercel ready; #178 changed no site file). Set up database and Deploy start from a cloud chat
-  (`gh api -X POST .../actions/workflows/<file>/dispatches -f ref=main`).
+- **The worker runs `20261203.3` (`f4ad060`, deployed Thu Dec 3, 3:53 PM PST)**; everything through PR #179 runs, and
+  the site built #179 (Vercel ready). Set up database and Deploy start from a cloud chat (`gh api -X POST
+  .../actions/workflows/<file>/dispatches -f ref=main`).
 - HypeSeason (Yahoo): every lineup waits for Kyle's Approve; the PC executor loops (lease `pc:DESKTOP-L652VNE:30596`).
-  Hawks (Fantrax): lineups on `auto`; Thu 9:00 AM and 3:00 PM runs done; the 4:00 PM pre-tip run booked.
+  Hawks (Fantrax): lineups on `auto`; Thu 9:00 AM, 3:00 PM and 4:00 PM pre-tip runs done.
 - **Two trades made by Kyle (Wed Dec 2):** Poole to Indiana for Ayton ($30.0M, expiring) + IND 2031 and 2032 2nds;
   Isaiah Jackson to New Orleans for Simmons ($5.39M) + Keon Johnson ($12.0M), both expiring, + NO 2031 and 2033 2nds
   (Jackson's $50.3M after this season gone). Payroll **$201,578,270, $1.15M over the tax line** (fee $47.45); 14 of 15.
-- **Build A, withheld salary in the trade checker, live (PR #176; not yet looked at in a browser):** a kept amount is
-  judged on both readings of `withheld-salary`, with the least to keep under each and the Hawks' fee after; the Trades
-  page's "I keep" / "They keep" and "Grade with it kept"; the brainstorm tries the least first.
-- **ESPN's live injury read fixed (PR #178, Kyle: "ESPN then c"):** the `site.web.api.espn.com` mirror, fetches from
-  the settled injuries page, then the page's own tables, in one Browserless connection; `nba-injuries-live` records
-  `route` / `how` / `refused`. Unverified: the 4:00 PM pre-tip run is the first on it (the 3:00 PM run was the old worker).
+- **Build A, withheld salary in the trade checker (PR #176; not yet looked at in a browser):** a kept amount is judged
+  on both readings of `withheld-salary`, with the least to keep under each and the Hawks' fee after; the Trades page's
+  "I keep" / "They keep" and "Grade with it kept"; the brainstorm tries the least first.
+- **ESPN's live injury read fixed and verified (PR #178, Kyle: "ESPN then c"):** the Thu 4:00 PM pre-tip run read 101
+  players from the `site.web.api.espn.com` mirror (`how: address`), `site.api.espn.com` still refusing (Akamai 403,
+  kept in `refused`); the settled page and its tables stay behind it as further routes.
+- **Build C, re-sign or walk (PR #179; Kyle's four answers: "League rate", "Walk", "Tell a chat", "Trades page +
+  ideas"; not yet looked at in a browser):** past his deal a player counts on my side only if he re-signs: mine by the
+  contracts board's call, a player I'd get walks, a switch per traded player on the Trades page with both numbers; a
+  re-sign costs an agent's quote (`front-office.json` `quotes`, none yet) else the board's going rate on his value; the
+  nightly ideas, brainstorm and inquiry counters use the board's plan from tonight's sweep (`hawks-league` `resign`).
+  Not modelled: a buyout quote.
 
 ## Broken or waiting
-- **Build C, re-sign or walk (Kyle's four answers: "League rate", "Walk", "Tell a chat", "Trades page + ideas"), in a
-  PR on `claude/vigilant-pasteur-x0e4s9`:** past his deal a player counts on my side only if he re-signs: mine by the
-  contracts board's call, a player I'd get walks, a switch per player on the Trades page with both numbers; a re-sign
-  costs an agent's quote (`front-office.json` `quotes`, none yet) else the board's going rate on his value; the nightly
-  ideas, brainstorm and inquiry counters use the board's plan. `pnpm check` green (1,963 tests). Needs CI, merge,
-  Deploy jobs; the site rebuilds on the merge. Not modelled: a buyout quote.
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31: a trade after it may need Memphis.
   **Jan 1: last day to extend a final-year contract (Kuzma)** and two-way announcements. Nothing else within 14 days.
 - Open on purpose from the Dec 1 audit: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages,
@@ -57,8 +57,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   the 15, which salary the matching uses when salary is withheld (`withheld-salary`).
 
 ## Next
-1. Merge build C's PR (CI), Deploy jobs; read the next `hawks-league` `resign.note` and the Trades page's re-sign lines.
-   Read the 4:00 PM pre-tip run's `nba-injuries-live` (route, how, players).
+1. Read tonight's `hawks-league` `resign.note` (the first sweep with build C) and the Trades page's re-sign lines on a
+   trade with Ayton or Kuzma.
 2. Billy's Kuzma numbers, once he answers: record them in `leagues/hawks/front-office.json` `quotes` (date, wording,
    each season's salary), deploy, and re-grade Sam's bigger version with them (Sam: "I gotta know extension numbers").
 3. The trade answers (Keith, Mikey, Mike, Sam, the Knicks); look at Sam's counter on the live Trades page with "I keep"
