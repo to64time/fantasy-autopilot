@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 3, 2026, about 7:25 PM PST (Session 5d: builds E, D, B live; the Boston Thybulle deal sent; the luxury tax read)
+# Handoff — Thu Dec 3, 2026, about 7:25 PM PST (Session 5d: builds E, D, B live; Thybulle to Boston, Kyle says done; the luxury tax read)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -33,12 +33,13 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **Thybulle to Boston (Mikey)** for Lonzo Ball ($10.0M, expiring) + Boston's 2030 2nd: agreed 6:56 PM, Kyle sent it
-  on Fantrax and WordPress at 7:00 PM. **Not confirmed** until Fantrax shows it. Legal (125% + $100k of $9.0M is
+  on Fantrax and WordPress at 7:00 PM; Kyle at 7:21 PM: "it went thru" (**reported done**: no read of the system's
+  has seen it yet; #woj-bombs had not posted it at 7:21 PM). Legal (125% + $100k of $9.0M is
   $11.35M). Payroll +$1.0M to $202,578,270 ($2.15M over the tax line, $6.44M under apron #1), fee $50.75 (+$3.30):
   an in-season increase must be paid or the trade is undone (Pg. 2). Sheds Thybulle's $29.16M for 2027-30. Lonzo's
   $10M is a cap hold next summer until renounced on WordPress. On Kyle's say-so "heads up thybulle got moved" went to
   Keith (CHA) and Sam (DEN) at 7:16 PM, and the CHA, DEN and NOP rows were marked Dead (7:17 and 7:20 PM; Denver's
-  Kuzma talk went with it until a new offer). Boston's row: Done once Fantrax shows the trade.
+  Kuzma talk went with it until a new offer); Boston's row marked Done (7:22 PM).
 - **League fees:** FODS says need billing, paid up to the soft cap only; the over-cap fee (about $50.75 after Boston,
   the league's Salary Calculator decides) is unpaid, and an unpaid roster scores no points (Pg. 4).
 - **Zuby (New Orleans, Mike):** Mike walked back his "1st and 2nd" ("Hes not even really worth a 1st and 2nd"); Kyle
@@ -52,8 +53,9 @@ GM's full read, then moves this line (CLAUDE.md → The front office; the query 
   system reads it, or the top rate on the whole over-cap payroll: $50.75 or about $124 after Boston).
 
 ## Next
-1. The first #woj-bombs trade after the deploy: the refresh's run note (`hawks-read`), the `hawks-refresh` snapshot,
-   the Trades page's "Rosters and payrolls" card (or tap Refresh once to see it work).
+1. Confirm the Boston trade on a read: the Trades page's Refresh, an automatic refresh if #woj-bombs posts it after the
+   7:42 PM read (that first read marks the feed's trades seen), or tonight's salaries and sweep (from 10:40 PM). Check
+   the payroll ($202,578,270 expected), Thybulle gone and Lonzo on the roster; the refresh's run note.
 2. After tonight's sweep: the Trades page's Buyers section for Kuzma and Thybulle; tonight's `hawks-league`
    `resign.note`. Billy's Kuzma numbers, once he answers, into `leagues/hawks/front-office.json` `quotes`.
 3. Fantrax confirms the Boston trade (the roster, the cap sheet, the open offers); the other trade answers (Keith,
