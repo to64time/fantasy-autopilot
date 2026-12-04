@@ -6,11 +6,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
 import { type LeagueSettings, leagues } from "@fa/db";
-import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
+import { latestSnapshot, latestSnapshotField, leagueOr404, teamName } from "@/lib/data";
 import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
 import { ownTradeProposal } from "@/lib/own-moves";
 import { type PendingOfferView, answerOffer, dislikeIdea, filterQuery, likeIdea, parseIdeaFilters, sameTrade } from "@/lib/trade-center";
+import { type TalkOffers, closeOfferRow } from "@/lib/open-offers";
 
 type IdeasSnap = { periodKey: string; myTeam: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[] };
 type PlanSnap = { periodKey: string; tradeOffers?: Array<{ offer: PendingOfferView }> };
@@ -92,4 +93,13 @@ export async function proposeBuiltTrade(formData: FormData): Promise<void> {
   const names = new Map([...mine, ...theirs].map((p) => [p.id, p.name]));
   const r = await ownTradeProposal(db(), { leagueId: l.id, periodKey: snap.periodKey, team, teamName: teamName(l, team), give, get, nameOf: (id) => names.get(id) ?? id, protectedIds: settings.protectedPlayerIds ?? snap.protectedPlayerIds });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
+}
+
+/** Done, Dead or Reopen on a row of the Hawks' open offers list (build E, Dec 3 2026): the row found again in the latest talk. */
+export async function closeOfferAction(formData: FormData): Promise<void> {
+  const l = await leagueOr404(field(formData, "league"));
+  const threads = (await latestSnapshotField<TalkOffers["offerThreads"]>(l.id, "hawks-league-talk", "offerThreads"))?.value ?? [];
+  const r = await closeOfferRow(db(), { leagueId: l.id, key: field(formData, "key"), how: field(formData, "how"), threads });
+  revalidatePath("/", "layout");
+  redirect(`${withFlash(`/l/${l.id}/trades`, r.ok ? "good" : "bad", r.text)}#offers`);
 }

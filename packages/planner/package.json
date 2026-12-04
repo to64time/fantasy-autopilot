@@ -20,6 +20,7 @@
     "./nba-league-talk": "./src/nba/league-talk.ts",
     "./nba-trade-offers": "./src/nba/trade-offers.ts",
     "./nba-trade-inquiries": "./src/nba/trade-inquiries.ts",
+    "./nba-open-offers": "./src/nba/open-offers.ts",
     "./nba-race": "./src/nba/race.ts",
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
     "./scans": "./src/scans.ts"

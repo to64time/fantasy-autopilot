@@ -23,6 +23,7 @@
 import type { LeagueIdea } from "./league";
 import type { TradeOffer } from "./trade-offers";
 import type { TradeInquiry } from "./trade-inquiries";
+import type { OfferThread, SentOffer } from "./open-offers";
 import { pacificDay } from "./calendar";
 import { nbaNameKey } from "./league";
 
@@ -163,6 +164,10 @@ export interface LeagueTalk {
    * "Counters for inquiries"), newest first; those notified carry their counters.
    */
   inquiries?: TradeInquiry[];
+  /** Kyle's own offers in his DMs (`detectSentOffers`, build E, Dec 3 2026), newest first, with the answers to each. */
+  sent?: SentOffer[];
+  /** The trade conversations, both ways (`offerThreads`): the open offers list's rows before their status. */
+  offerThreads?: OfferThread[];
 }
 
 export interface TalkOptions {

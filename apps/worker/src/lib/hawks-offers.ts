@@ -7,12 +7,14 @@
  * pages read again by today's parser), then the nightly Rosters page (this season only). The offers ride on the
  * `hawks-league-talk` snapshot, so the Trades page shows them without a table of their own. `offerPushFor` makes the one
  * push per offer post, with this season's salaries; `readSlack` sends it only for an offer that is new, under a day old
- * and not yet answered by Kyle. Reads only: nothing goes to Slack or FODS from here.
+ * and not yet answered by Kyle. Kyle's own offers in his DMs are read the same way, with the same contracts (build E,
+ * Dec 3 2026: `sent` and the conversations, `offerThreads`, for the open offers list). Reads only: nothing goes to Slack
+ * or FODS from here.
  */
 import { franchiseKey } from "./hawks-contracts";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
-import { type LeagueTalk, type OfferContractSource, type OfferPush, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPush, teamShortName } from "@fa/planner";
+import { type LeagueTalk, type OfferContractSource, type OfferPush, type OfferTeam, type OfferThread, type SentOffer, type TradeOffer, detectSentOffers, detectTradeOffers, offerContracts, offerPush, offerThreads, teamShortName } from "@fa/planner";
 import { type FinishSnapshot, lotteryAlertLines, tradeFinishEffect, tradeLotteryView } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -44,16 +46,19 @@ type CapTables = { teams: Array<{ name: string; teamId: string; at?: string; pag
 const fromPage = (page: FodsCapPage) => page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, unit: c.unit, salary: c.salary, years: c.years })));
 
 /**
- * The offers in the talk with every player's contract. Undefined when no post offers a trade. The cap tables are read
- * only when there is an offer, and only the pages of the teams in one are parsed again.
+ * The offers in the talk with every player's contract: the other owners' to Kyle, and Kyle's own in his DMs (build E,
+ * Dec 3 2026: `detectSentOffers`), with the trade conversations they make (`offerThreads`, the open offers list's rows).
+ * Undefined when no post offers a trade either way. The cap tables are read only when there is an offer, and only the
+ * pages of the teams in one are parsed again.
  */
-export async function withOffers(db: Db, talk: LeagueTalk, league: HawksLeagueSnapshot, nicknames: Record<string, string> = {}): Promise<{ offers: TradeOffer[]; note: string } | undefined> {
+export async function withOffers(db: Db, talk: LeagueTalk, league: HawksLeagueSnapshot, nicknames: Record<string, string> = {}): Promise<{ offers: TradeOffer[]; sent: SentOffer[]; threads: OfferThread[]; note: string } | undefined> {
   const teams = offerTeams(league);
   const offers = detectTradeOffers(talk.posts, { myTeamId: league.myTeamId, teams, nicknames });
-  if (!offers.length) return undefined;
+  const sent = detectSentOffers(talk.posts, { myTeamId: league.myTeamId, teams, nicknames });
+  if (!offers.length && !sent.length) return undefined;
   const [myTeam, rosters, capTables] = await Promise.all([latest<{ page: FodsCapPage }>(db, "fods-my-team"), latest<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters"), latest<CapTables>(db, "fods-cap-tables")]);
   const mine = teams.find((t) => t.teamId === league.myTeamId)!;
-  const wanted = new Set([mine.name, ...offers.map((o) => o.teamName)].map(franchiseKey));
+  const wanted = new Set([mine.name, ...offers.map((o) => o.teamName), ...sent.map((o) => o.teamName)].map(franchiseKey));
   const tables = capTables ? rereadCapTables(capTables.payload.teams.filter((t) => wanted.has(franchiseKey(t.name))), capTables.payload.html) : [];
   const tableOf = (name: string): OfferContractSource[] => {
     const t = tables.find((x) => (franchiseKey(x.name) === franchiseKey(name) || (x.page?.team && franchiseKey(x.page.team) === franchiseKey(name))) && x.page?.units.length && !x.error);
@@ -64,13 +69,16 @@ export async function withOffers(db: Db, talk: LeagueTalk, league: HawksLeagueSn
     return block ? [{ source: "rosters", at: rosters!.fetchedAt.toISOString(), contracts: block.contracts.map((c) => ({ name: c.name, unit: c.unit, salary: c.salary, years: c.years })) }] : [];
   };
   const mySources: OfferContractSource[] = [...(myTeam?.payload.page ? [{ source: "my-team" as const, at: myTeam.fetchedAt.toISOString(), contracts: fromPage(myTeam.payload.page) }] : []), ...tableOf(mine.name), ...rosterOf(mine.name)];
-  const out = offers.map((o) => {
+  const withContracts = <T extends TradeOffer | SentOffer>(o: T): T => {
     const theirs = teams.find((t) => t.teamId === o.teamId)!;
     const c = offerContracts(o, { mine: mine.players, theirs: theirs.players }, { mine: mySources, theirs: [...tableOf(o.teamName), ...rosterOf(o.teamName)] });
     return { ...o, contracts: c.contracts, contractsNote: c.note };
-  });
+  };
+  const out = offers.map(withContracts);
+  const sentOut = sent.map(withContracts);
+  const threads = offerThreads(talk.posts, out, sentOut);
   const sources = [capTables ? `cap tables read ${capTables.fetchedAt.toISOString().slice(0, 10)}` : "no cap tables yet", rosters ? `Rosters page read ${rosters.fetchedAt.toISOString().slice(0, 10)}` : "no Rosters page yet"];
-  return { offers: out, note: `${out.length} trade offer${out.length === 1 ? "" : "s"} (${sources.join(", ")})` };
+  return { offers: out, sent: sentOut, threads, note: `${out.length} trade offer${out.length === 1 ? "" : "s"}, ${sentOut.length} of Kyle's, ${threads.length} conversation${threads.length === 1 ? "" : "s"} (${sources.join(", ")})` };
 }
 
 /**

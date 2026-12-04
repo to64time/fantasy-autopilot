@@ -163,7 +163,9 @@ const FILLER = new Set(
     "after before until till since next last week weeks day days today tomorrow tonight am pm pt pst pdt et est edt " +
     "monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun " +
     "january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec " +
-    "lol haha lmao idk imo tbh fwiw btw rn otb fyi asap"
+    "lol haha lmao idk imo tbh fwiw btw rn otb fyi asap " +
+    // Contractions, their apostrophe dropped as the key drops it ("I'd want the 1st…" in Kyle's own offer, Dec 3 2026).
+    "id ill ive youd youll youre youve hed theyd theyll theyre weve dont doesnt didnt cant couldnt wont wouldnt shouldnt isnt arent wasnt werent thats"
   ).split(/\s+/),
 );
 const GREETINGS = new Set(["hey", "hi", "hello", "yo", "sup", "thanks", "thank", "thx", "ty", "dear", "morning", "evening"]);
@@ -328,6 +330,8 @@ const ROUND_WORDS: Record<string, { round: 1 | 2; plural: boolean; word: boolean
   seconds: { round: 2, plural: true, word: true },
 };
 const OWNER_WORDS: Record<string, "poster" | "hawks" | "none"> = { my: "poster", our: "poster", your: "hawks", ur: "hawks", their: "none", his: "none", her: "none" };
+/** The same words in Kyle's own post (build E, Dec 3 2026): "my" is the Hawks', "your" the other team's. */
+const OWNER_WORDS_HAWKS: Record<string, "poster" | "hawks" | "none"> = { ...OWNER_WORDS, my: "hawks", our: "hawks", your: "poster", ur: "poster" };
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, the: 1, two: 2, three: 3, both: 2, "2": 2, "3": 3 };
 const RELATIVE_WORDS = new Set(["next", "this", "year", "years", "future", "unprotected", "protected"]);
 
@@ -343,6 +347,11 @@ export interface ReadOfferOptions {
   /** Words never read as a first name (Kyle's own: "Kyle, would you…" is not Kyle Kuzma). */
   notFirstNames?: readonly string[];
   maxVersions?: number;
+  /**
+   * Who wrote it: the other team (the default) or Kyle (`"hawks"`, his own offer in a DM: build E, Dec 3 2026). Only the
+   * owner words turn round ("one of your 2nd rounders" is then the other team's pick); `poster` stays the other team.
+   */
+  writer?: "poster" | "hawks";
 }
 
 /** Splits a post into its alternatives: a line of dashes, or a line that says only "Or" (or starts with "Or"). */
@@ -371,6 +380,7 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
   const origins = originIndex(o.teams?.length ? o.teams : [poster, mine]);
   const franchiseWords = new Set<string>([...origins.words.keys(), ...origins.codes.keys(), ...(o.teams ?? [poster, mine]).flatMap((t) => nbaNameKey(t.name).split(" "))]);
   const notFirst = new Set((o.notFirstNames ?? []).map((n) => nbaNameKey(n)));
+  const ownerWords = o.writer === "hawks" ? OWNER_WORDS_HAWKS : OWNER_WORDS;
   const caseSignal = /\p{Lu}/u.test(clean);
   const sideOf = (teamId: string): OfferSide => (teamId === mine.teamId ? "give" : "get");
   const notes: OfferReading["notes"] = [];
@@ -422,7 +432,7 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
         const t = toks[j]!;
         if (year === undefined && yearOf(t) !== undefined) year = yearOf(t);
         else if (!origin && originAt(t)) origin = originAt(t);
-        else if (owner === undefined && OWNER_WORDS[t.key]) owner = OWNER_WORDS[t.key];
+        else if (owner === undefined && ownerWords[t.key]) owner = ownerWords[t.key];
         else if (count === undefined && COUNT_WORDS[t.key] !== undefined) count = COUNT_WORDS[t.key];
         else if (!RELATIVE_WORDS.has(t.key)) break;
         context = true;

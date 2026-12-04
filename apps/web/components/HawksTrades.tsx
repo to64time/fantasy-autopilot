@@ -2,9 +2,13 @@ import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import type { RegisteredLeague } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
 import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
+import { type OfferRow, type SentOffer, conflictLines, isSent } from "@fa/planner/nba-open-offers";
+import { actUrl } from "@/lib/act";
+import { db } from "@/lib/db";
+import { type TalkOffers, offerClosesOf, rowsOf } from "@/lib/open-offers";
 import { CAP_BAND_LABEL, WITHHOLD_READING_LABEL, type WithholdFit, money, pickLabel } from "@fa/rules";
 import { ReadButton } from "@/components/ReadButton";
-import { latestReadRequest, latestSnapshot, latestSnapshotField, latestTeamSnapshot } from "@/lib/data";
+import { latestReadRequest, latestSnapshot, latestSnapshotFields, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
@@ -45,10 +49,14 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const myId = plan.teamId ?? l.platformTeamId ?? HAWKS_FANTRAX_ID;
   const myName = plan.teams?.find((t) => t.id === myId)?.name ?? l.name;
   const teams = (plan.teams ?? []).filter((t) => t.id !== myId).sort((a, b) => a.name.localeCompare(b.name));
-  // Trade offers to Kyle on Slack (Kyle, Nov 25 2026: "Push + trade page"): the talk's `offers`, open ones first.
-  const offers = offersInOrder((await latestSnapshotField<TradeOffer[]>(l.id, "hawks-league-talk", "offers"))?.value ?? []);
+  // Trade offers on Slack (Kyle, Nov 25 2026: "Push + trade page"): the talk's `offers`, open ones first; Kyle's own in
+  // his DMs and the conversations both ways make the open offers list (build E, Dec 3 2026: "Top of Trades page").
+  const [talkOffers, closes] = await Promise.all([latestSnapshotFields<TalkOffers, keyof TalkOffers>(l.id, "hawks-league-talk", ["offers", "sent", "offerThreads"]), offerClosesOf(db(), l.id)]);
+  const offers = offersInOrder(talkOffers?.payload.offers ?? []);
+  const sent = talkOffers?.payload.sent ?? [];
+  const rows = rowsOf(talkOffers?.payload, closes, new Date());
   const offerId = typeof q.offer === "string" ? q.offer : undefined;
-  const offer = offerId ? offers.find((o) => o.id === offerId) : undefined;
+  const offer: TradeOffer | SentOffer | undefined = offerId ? (offers.find((o) => o.id === offerId) ?? sent.find((o) => o.id === offerId)) : undefined;
   const asked = typeof q.team === "string" ? q.team : offer?.teamId;
   const team = teams.find((t) => t.id === asked) ?? (asked ? undefined : teams.find((t) => t.id === plan.matchup?.opponentTeamId));
   const [ownRead, last, capSnap, rostersSnap, leagueSnap, contractsSnap] = await Promise.all([
@@ -171,10 +179,10 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   ];
   return (
     <>
+      {rows.length ? <OpenOffers rows={rows} current={offer?.id} league={l.id} /> : offers.length ? <OfferList offers={offers} current={offer?.id} league={l.id} /> : null}
       <p className="notes">Rest-of-season values from the Hawks plan of {when(hawks!.fetchedAt)} ({plan.model}); salaries from FODS {capSnap ? `read ${when(capSnap.fetchedAt)}` : "not read yet"}. Nothing here sends anything: you post a trade on WordPress and make it on Fantrax yourself.</p>
       {offerId && !offer ? <p className="empty">That offer is no longer in League talk (it keeps the last 30 days).</p> : null}
       {offer ? <OfferBlock offer={offer} current={offerVersionIndex(offer, { give, get, givePicks, getPicks })} base={l.id} /> : null}
-      {offers.length ? <OfferList offers={offers} current={offer?.id} league={l.id} /> : null}
       <section className="card stack-sm" aria-labelledby="grade">
         <h2 id="grade" className="eyebrow">Grade a trade</h2>
         <form method="get" action={base} className="row" style={{ alignItems: "flex-end" }}>
@@ -241,21 +249,22 @@ const KIND_LABEL: Record<string, string> = { "team-option": "team option", "play
 const SOURCE_LABEL: Record<NonNullable<ContractFact["source"]>, string> = { "my-team": "FODS My Team", "cap-table": "FODS cap table", rosters: "FODS Rosters page, this season only" };
 
 /** The offer from Slack: Kyle's replies first (the latest on top) when he has answered, the post, its versions as links, the notes. */
-export function OfferBlock({ offer, current, base }: { offer: TradeOffer; current: number; base: string }) {
+export function OfferBlock({ offer, current, base }: { offer: TradeOffer | SentOffer; current: number; base: string }) {
   const versionText = (v: TradeOffer["versions"][number]) => `You get ${[...v.getNames, ...v.unresolvedPicks.filter((u) => u.side === "get").map((u) => `"${u.text}"`)].join(" + ")} for ${[...v.giveNames, ...v.unresolvedPicks.filter((u) => u.side === "give").map((u) => `"${u.text}"`)].join(" + ")}`;
   const loosePicks = [...new Map(offer.versions.flatMap((v) => v.unresolvedPicks).map((u) => [u.text, u])).values()];
-  // Kyle's answers, the latest first: it is his word on the offer ("no thanks…" after "I'll look into it").
-  const replies = [...(offer.replies ?? (offer.reply ? [offer.reply] : []))].reverse();
+  const mine = isSent(offer);
+  // The latest word on it first: Kyle's answers to theirs ("no thanks…" after "I'll look into it"), theirs to his.
+  const replies = [...(mine ? (offer.answers ?? []) : (offer.replies ?? (offer.reply ? [offer.reply] : [])))].reverse();
   return (
     <section id="offer" className="card stack-sm" aria-labelledby="offer-h">
       {replies.length ? (
         <div className="flash stack-sm" style={{ gap: 4, background: "var(--chip)", overflowWrap: "anywhere" }}>
-          {replies.map((r, k) => <div key={r.id}>{k === 0 ? "You replied" : "Earlier,"} {offerTime(r.at)}: &ldquo;{r.text.trim()}&rdquo;{r.permalink ? <> · <a href={r.permalink}>Slack</a></> : null}</div>)}
+          {replies.map((r, k) => <div key={r.id}>{k === 0 ? (mine ? `${offer.teamName} answered` : "You replied") : "Earlier,"} {offerTime(r.at)}: &ldquo;{r.text.trim()}&rdquo;{r.permalink ? <> · <a href={r.permalink}>Slack</a></> : null}</div>)}
         </div>
       ) : null}
-      <h2 id="offer-h" className="eyebrow">Offer from {offer.teamName} on Slack, {offerTime(offer.at)}</h2>
+      <h2 id="offer-h" className="eyebrow">{mine ? `Your offer to ${offer.teamName}` : `Offer from ${offer.teamName}`} on Slack, {offerTime(offer.at)}</h2>
       <blockquote style={{ margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--line)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{offer.text.replace(/\n{2,}/g, "\n")}</blockquote>
-      <div className="muted" style={{ fontSize: 14 }}>{offer.author} {offerWhere(offer)}{offer.permalink ? <> · <a href={offer.permalink}>Open it in Slack</a></> : null}</div>
+      <div className="muted" style={{ fontSize: 14 }}>{mine ? `You, in your DM with ${offer.teamName}` : `${offer.author} ${offerWhere(offer)}`}{offer.permalink ? <> · <a href={offer.permalink}>Open it in Slack</a></> : null}</div>
       <ol className="stack-sm" style={{ margin: 0, paddingLeft: 22 }}>
         {offer.versions.map((v, k) => (
           <li key={k} style={{ overflowWrap: "anywhere" }}>{k === current ? <b>{versionText(v)} (graded below)</b> : <a href={offerPath(offer, k, base)}>{versionText(v)}</a>}</li>
@@ -267,6 +276,77 @@ export function OfferBlock({ offer, current, base }: { offer: TradeOffer; curren
       {offer.unresolved.map((u, k) => <div key={k} className="warn">Not matched, left out: &ldquo;{u.text}&rdquo; ({u.why}).</div>)}
       {loosePicks.map((u, k) => <div key={k} className="warn">Pick not pinned down, left out of the grade: &ldquo;{u.text}&rdquo; ({u.why}).</div>)}
       {offer.contractsNote ? <div className="notes">{offer.contractsNote}</div> : null}
+    </section>
+  );
+}
+
+/** One side of an offer's first version for a row: the names, then any pick not pinned down as written. */
+function sideText(o: Pick<TradeOffer, "versions">, side: "give" | "get"): string {
+  const v = o.versions[0];
+  if (!v) return "?";
+  const names = side === "give" ? v.giveNames : v.getNames;
+  return [...names, ...v.unresolvedPicks.filter((u) => u.side === side).map((u) => `"${u.text}"`)].join(" + ") || "nothing";
+}
+
+const clip = (text: string, n = 140) => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+const STATUS_LABEL: Record<OfferRow["status"], string> = { open: "Open", done: "Done", dead: "Dead", quiet: "Quiet 7 days" };
+
+/**
+ * The open offers list (build E; Kyle, Dec 3 2026: "Top of Trades page", "Button + 7 days quiet", "Page + push on
+ * reply"): one row per trade conversation on Slack, both ways, open ones first with whose move it is and any Hawks player
+ * or pick also in another open offer; Done or Dead closes a row until a newer offer, seven quiet days close it on their
+ * own, and closed rows stay below. Each row links to its grade.
+ */
+export function OpenOffers({ rows, current, league }: { rows: OfferRow[]; current?: string; league: string }) {
+  const open = rows.filter((r) => r.status === "open");
+  const closed = rows.filter((r) => r.status !== "open");
+  const conflicted = open.filter((r) => r.conflicts.length).length;
+  const row = (r: OfferRow, closedRow: boolean) => {
+    const o = r.offer;
+    const last = r.thread.last;
+    return (
+      <li key={r.thread.key} className="stack-sm" style={{ gap: 4, overflowWrap: "anywhere", paddingBottom: 8, borderBottom: "1px solid var(--line)" }}>
+        <div>
+          <b>{r.thread.teamName}</b>{" "}
+          {closedRow ? <span className="tag">{STATUS_LABEL[r.status]}{r.closed ? ` ${offerTime(r.closed.at)}` : ""}</span> : <span className={`tag${r.move === "me" ? " warn" : ""}`}>{r.move === "me" ? "Your move" : "Waiting on them"}</span>}
+          {o?.id === current ? <span className="muted"> · shown below</span> : null}
+        </div>
+        {o ? (
+          <div>
+            <a href={offerPath(o, 0, league)}>{r.by === "me" ? "You offered" : "They offered"}: you give {sideText(o, "give")} · you get {sideText(o, "get")}</a>
+            <span className="muted"> · {offerTime(o.at)}{o.versions.length > 1 ? ` · ${o.capped?.of ?? o.versions.length} versions` : ""}</span>
+          </div>
+        ) : <div className="muted">The newest offer here is no longer in League talk.</div>}
+        {last.id !== o?.id ? <div className="muted" style={{ fontSize: 14 }}>Last: {last.by === "me" ? "you" : r.thread.teamName}, {offerTime(last.at)}: &ldquo;{clip(last.text)}&rdquo;{last.permalink ? <> · <a href={last.permalink}>Slack</a></> : null}</div> : null}
+        {conflictLines(r).map((line, k) => <div key={k} className="warn">{line}</div>)}
+        <form action={actUrl("closeOfferAction")} method="post" className="row" style={{ gap: 8 }}>
+          <input type="hidden" name="league" value={league} />
+          <input type="hidden" name="key" value={r.thread.key} />
+          {closedRow ? (r.status === "quiet" ? null : <button type="submit" name="how" value="open" className="btn">Reopen</button>) : (
+            <>
+              <button type="submit" name="how" value="done" className="btn">Done</button>
+              <button type="submit" name="how" value="dead" className="btn">Dead</button>
+            </>
+          )}
+        </form>
+      </li>
+    );
+  };
+  return (
+    <section id="offers" className="card stack-sm" aria-labelledby="offers-h">
+      <h2 id="offers-h" className="eyebrow">Open offers · {open.length}{conflicted ? ` · ${conflicted} with a player offered elsewhere` : ""}</h2>
+      {open.length ? <ul className="plain stack-sm">{open.map((r) => row(r, false))}</ul> : <p className="empty">No open offer on Slack.</p>}
+      {closed.length ? (
+        <details>
+          <summary>Closed · {closed.length}</summary>
+          <ul className="plain stack-sm" style={{ marginTop: 8 }}>{closed.map((r) => row(r, true))}</ul>
+        </details>
+      ) : null}
+      <p className="notes">Your offers are read from your DMs, theirs from DMs and trade-block posts, both from the hourly Slack read. Done or Dead closes a row until a newer offer comes in that conversation; a row with no post from either side for 7 days closes on its own. A push comes when a team answers an offer whose player is also offered elsewhere. Nothing is sent from here.</p>
     </section>
   );
 }

@@ -520,7 +520,18 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   nightly sell; else `bestForYou` within `BEST_FOR_YOU_SLACK`; `theirs` as named, kept when illegal);
   `lib/hawks-brainstorm.ts` `brainstormInput` (split from `buildBrainstorm`, values as the sweep's or the snapshot's);
   `lib/hawks-inquiries.ts` (`inquiriesIn`, `inquiryInput` from the stored reads, `inquiryPushes` with the lead counter's
-  lottery effect via `ideaLotteries` and the contracts board's call);
+  lottery effect via `ideaLotteries` and the contracts board's call); **the open offers list** (build E, Kyle, Dec 3
+  2026; docs/SLACK-INTEL.md → Open offers): `nba/open-offers.ts` (subpath `nba-open-offers`: `detectSentOffers`, Kyle's
+  own offers in his one-to-one DMs read by `readOffer` with `writer: "hawks"` (only the owner words turn round: "one of
+  your 2nd rounders" is theirs; the owners' first names from their Slack names are never first names), each with the
+  other team's `answers`; `offerThreads`, one row per DM / group DM / channel thread with an offer either way, its
+  offers oldest first and its newest post; `offerRows`, the status (`open`, `done` / `dead` while Kyle's close names the
+  newest offer, `quiet` after `OFFER_QUIET_DAYS` = 7 with no post), whose move, and the conflicts (a Hawks player or pick
+  in the newest offer of two open rows with different teams); `conflictLines`, `offerSummary`, `offerReplyPush`);
+  `withOffers` also returns `sent` and `threads` (contracts on both); `readSlack` stores them on the talk (`sent`,
+  `offerThreads`) and, from `replyGroups` with Kyle's closes (`offerCloses`, `leagues.settings.offerCloses`), pushes once
+  per conversation another team has answered in with a conflict (`offerReplyPush`, kind `trade-offer`, at most
+  `MAX_REPLY_PUSHES` = 3 a read, the rest pending), or adds the conflict lines to that post's offer or inquiry push;
   `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),
@@ -599,7 +610,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   lineup (audit BUG-029): a locked player stays where Yahoo has him (his held slot refilled from the bench, else Yahoo's
   own lineup), and a roster read newer than the site lineup keeps Kyle's later Yahoo edits. Hawks (Oct 27, BUILD-QUEUE
   items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, the contracts board
-  (`components/ContractsBoard.tsx`, Oct 28), contracts by season, picks, a Read from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
+  (`components/ContractsBoard.tsx`, Oct 28), contracts by season, picks, a Read from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`; at its top since Dec 3 2026 the **open offers list**,
+  `OpenOffers` over `lib/open-offers.ts` `rowsOf` (the talk's `offers`, `sent`, `offerThreads` and Kyle's closes): a row
+  per conversation, whose move, the conflicts, a link to each grade, Done / Dead / Reopen posting to
+  `trades/actions.ts` `closeOfferAction` → `closeOfferRow`, which finds the conversation again in the latest talk; the
+  old offers list only until the worker has stored conversations; then pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
   picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
   when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
@@ -668,7 +683,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   force (`src/automation.ts`: a league's `automationAfterFirstSave` levels on top of `automation` once `firstLineupSave`,
   an executor's `submitted` → `confirmed` lineup, exists; `settingsInForce`, read by the alerts, the Yahoo executor and
   the site's Settings page; nothing is written when it opens), the site's settings edits (`src/site-settings.ts`:
-  `updateLadder`, `updatePreferences`, `activePauses`; each edit recorded in `settings.siteEdits`, which `applyAutomation`
+  `updateLadder`, `updatePreferences`, `activePauses`, `recordOfferClose` (Done / Dead / Reopen on the Hawks' open
+  offers list, `settings.offerCloses`, the newest 200 kept); each edit recorded in `settings.siteEdits`, which `applyAutomation`
   and `applyPreferences` keep on `pnpm db:seed` unless `--registry-from-file`, Kyle Oct 27), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /

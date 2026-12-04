@@ -243,7 +243,9 @@ first ("lets start with a", Dec 3) and **built** (Session 5c): both readings, th
 and the Hawks' fee after, on the Trades page and in the brainstorm (`docs/ARCHITECTURE.md` → `packages/rules`). Item 3
 next ("ESPN then c", Dec 3, after fixing ESPN's injury read) and **built** (Session 5c; Kyle's four answers in
 `docs/DECISIONS.md`; `docs/TRADE-BRAINSTORM.md` → Re-sign or walk): extension quotes only; a buyout quote is not
-modelled yet.
+modelled yet. Item 5 next ("E: open offers list", Dec 3) and **built** (Session 5d; Kyle's three answers in
+`docs/DECISIONS.md`; `docs/SLACK-INTEL.md` → Open offers): Kyle's sends read from his DMs, a row per conversation with
+whose move, Done / Dead / 7 days quiet, the conflicts on the page and a push when a team answers one.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

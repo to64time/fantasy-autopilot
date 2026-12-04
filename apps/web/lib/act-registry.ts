@@ -8,7 +8,7 @@ import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
 import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, saveNotifications, savePreferences, unpauseMoves } from "@/app/l/[league]/settings/actions";
-import { answerTradeOffer, dislikeTradeIdea, likeTradeIdea, proposeBuiltTrade } from "@/app/l/[league]/trades/actions";
+import { answerTradeOffer, closeOfferAction, dislikeTradeIdea, likeTradeIdea, proposeBuiltTrade } from "@/app/l/[league]/trades/actions";
 import type { FormAction } from "./act";
 
 export const FORM_ACTIONS = {
@@ -23,6 +23,7 @@ export const FORM_ACTIONS = {
   dislikeTradeIdea,
   answerTradeOffer,
   proposeBuiltTrade,
+  closeOfferAction,
   saveOwnLineup,
   pickUpPlayer,
   likeBrainstormAction,

@@ -167,7 +167,8 @@ but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now
 (subpath `nba-trade-inquiries`; pure) and `inquiryCounters` in `nba/brainstorm.ts`; the worker's `lib/hawks-inquiries.ts`.
 - **Which posts** (`detectInquiries`): another owner's DM or group DM with Kyle (never a channel), not an offer, that names
   at least one Hawks player **in a sentence that asks** ("interested", "lemme know", "available", "price", "what would
-  it take", "would you move"…; `ASKING`) and does not say no ("not interested in Poole anymore", "pass on"; `DECLINING`).
+  it take", "would you move", and since Dec 3 2026 "anyone interest you … for Kuzma", "anybody you like", "catch your
+  eye"…; `ASKING`) and does not say no ("not interested in Poole anymore", "pass on"; `DECLINING`).
   Since the audit of Dec 1 2026 the asking words count only in the player's own sentence and the everyday verbs alone
   ("need", "want", "maybe", "thoughts", "deal", "do you") are not asking: "Did you see Poole last night? I need to
   watch more" is small talk. Kyle's own first name is never a player's (`ownFirstNames`, from his posts' author, with
@@ -202,6 +203,31 @@ but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now
   their players, their picks as `tpicks`), where the grade, the contracts and the case against are.
 - Without dynasty values or trade rules the inquiry is still notified, saying why it has no counters; a counter that
   fails outright the same.
+
+## Open offers (build E; Kyle, Dec 3 2026: "E: open offers list", "Button + 7 days quiet", "Page + push on reply", "Top of Trades page")
+The case that asked for it: four Thybulle offers out at once on Dec 3 (Charlotte, Boston, Denver, New Orleans), Kuzma in
+Denver's counter and Indiana's offer, Achiuwa with the Knicks and the Lakers. `@fa/planner` `nba/open-offers.ts`
+(subpath `nba-open-offers`; pure), the worker's `lib/hawks-offers.ts` and `lib/hawks-slack.ts`, the site's
+`lib/open-offers.ts` and `components/HawksTrades.tsx` `OpenOffers`.
+- **Kyle's own offers** (`detectSentOffers`): his post in a one-to-one DM with a matched owner, read by `readOffer` from
+  his side (`writer: "hawks"`: only the owner words turn round, so "one of your 2nd rounders" is the other team's pick;
+  sides are by roster as always), kept when it reads as an offer with a version. The owners' first names from their Slack
+  names ("Denver Nuggets (Sam)") are never a player's first name, so "Hey Sam, would you do…" is never Sam Hauser.
+  Contractions are filler ("I'd want the 1st…"). Each carries the other team's posts after it as `answers`. A
+  one-sided post ("Still open on moving Kuzma though. What could you do now?") is not an offer.
+- **The rows** (`offerThreads`, stored on the talk as `offerThreads`; `offerRows` on the page and in the worker): one
+  per DM, group DM or channel thread with an offer either way, its newest offer (yours or theirs) and its newest post by
+  Kyle or that team; **whose move** (theirs when Kyle posted last). Status: **open**; **Done** or **Dead** from the page
+  (`leagues.settings.offerCloses`), holding while the newest offer is the one closed, so a newer offer opens the row
+  again; **quiet** when neither side has posted for 7 days (`OFFER_QUIET_DAYS`). Closed rows stay below the open ones,
+  with Reopen for Done and Dead.
+- **Conflicts**: a Hawks player or pick in the newest offer (any version) of two open rows with different teams; the
+  page warns on each ("Matisse Thybulle is also in your open offers with Boston (yours, Thu, Dec 3, 11:52 AM PST) and
+  …"). **The push** (`offerReplyPush`, inbox kind `trade-offer`): when another team posts in an open row with a
+  conflict, once per conversation per read (all its new posts in one), quoting them, naming the newest offer there and
+  every other open offer with the same player, opening the grade; at most 3 a read (`MAX_REPLY_PUSHES`), the rest
+  pending; never from the backfill or a capped read, never for a post over a day old; when the post is itself an offer
+  or an inquiry that pushes, the conflict lines ride on that push instead; never also as League talk. Nothing is posted.
 
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a

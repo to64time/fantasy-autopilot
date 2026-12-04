@@ -6,6 +6,43 @@ entries as they were written.
 
 ---
 
+## Session 5d — Thu Dec 3, 2026, about 4:05-4:45 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list (branch `claude/modest-hopper-a5mdui`)
+- Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
+  offers list"**.
+- Billy the Kid Sports Agency answered Kyle's 2:18 PM DM at 3:50 PM PST (Kyle's screenshot): "Buyouts are case by case,
+  depends on if we feel there will be a market for the player. I don't believe the remainder of a buyout can be
+  stretched"; "I'll look at Kuzma. The other interested party could also reach out to me and have preliminary
+  extension negotiations." Kyle: "Ok thank you". The CBA (Pg. 10) says the rest "can be spread evenly for up to five
+  years": recorded as ruleset provision `buyouts`, status `disputed`, both sources quoted (commit `332ed0a`;
+  `docs/CBA-DIGEST.md`; the cap test's open provisions list). On the commissioner questions; nothing sent.
+- Dallas (Noah, 4:06 PM): "Anyone interest you on my team for Kuzma?" Graded with the site's own grader on last night's
+  data (scratch harness, both rosters, Dallas's cap table, the contracts board's re-sign calls): ask for Ja'Kobe Walter
+  and Ausar Thompson plus the DEN 2030 1st (Dallas's only first tradable in the window under Stepien), Huerter as the
+  salary; Kuzma + Simmons for Thompson + Walter + Huerter + that 1st +9.55 five-season, **+5.11 after salary**, $12.16M
+  of Kuzma kept; every full-salary version needs Jaren Jackson (−29 to −36 a game after salary); Dallas goes over apron
+  1 taking Kuzma, so the kept versions are legal only on the `reduced` reading of `withheld-salary`. A reply drafted in
+  chat, not sent. The hourly read would have missed the post: "interest you" was not an asking phrase.
+- **Build E** (Kyle's three answers, all the recommended ones: "Button + 7 days quiet", "Page + push on reply", "Top of
+  Trades page"; `docs/SLACK-INTEL.md` → Open offers):
+  - `@fa/planner` `nba/open-offers.ts`: `detectSentOffers` (Kyle's own DM offers through `readOffer` with a new `writer:
+    "hawks"` option that turns only the owner words round; owners' first names never a player's; contractions added to
+    the filler after "I'd" read as a name), `offerThreads`, `offerRows` (open / Done / Dead / quiet 7 days; whose move;
+    conflicts), `conflictLines`, `offerSummary`, `offerReplyPush`. Run on the real Dec 3 DMs: 9 offers (6 of Kyle's),
+    7 rows, Thybulle in 4 open offers, Kuzma in Denver's and Indiana's, Achiuwa in the Knicks' and the Lakers'.
+    Kyle's Denver counter reads Kuzma + Thybulle + "the 1st" for "a 2nd" ("Patty" unmatched, the 1st's side not
+    pinned): flagged on the page, never guessed.
+  - Inquiries: `ASKING` takes "interest you", "anybody you like", "catch your eye" (Noah's post as a test).
+  - The worker: `withOffers` returns `sent` and `threads` (contracts on both), stored on the talk; `readSlack` pushes once
+    per conversation another team answers in with a conflict (`replyGroups`, Kyle's closes from settings), or adds the
+    lines to that post's offer or inquiry push; at most 3 a read.
+  - `@fa/db`: `LeagueSettings.offerCloses`, `recordOfferClose` (no migration: the settings column is jsonb).
+  - The site: `OpenOffers` at the top of the Hawks Trades page (rendered at phone width from the real rows before the
+    PR), Done / Dead / Reopen → `closeOfferAction`; a sent offer opens in `OfferBlock` with the team's answers; the old
+    list stays until the worker stores conversations.
+  - `pnpm check`: 202 files, 1,980 tests passed.
+
+---
+
 ## Session 5c — Thu Dec 3, 2026, about 2:19-4:00 PM PST (cloud chat started from Kyle's pasted summary): build A, withheld salary in the trade checker; ESPN's injury read; build C, re-sign or walk (branch `claude/vigilant-pasteur-x0e4s9`)
 - Kyle pasted 5b's last reply (the Billy draft and the six builds). The Billy DM had already been posted by 5b at 2:18
   PM PST (read back from the DM, no reply yet), so nothing was sent again. The deadline check showed nothing within 14
