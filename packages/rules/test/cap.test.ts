@@ -25,7 +25,7 @@ describe("the Hawks' cap block", () => {
     expect(res.ok).toBe(true);
     expect(res.issues.filter((i) => i.severity === "error")).toEqual([]);
     const open = res.issues.filter((i) => i.code === "unresolved-provision").flatMap((i) => i.ids ?? []);
-    expect(open).toEqual(expect.arrayContaining(["tax-method", "g-league-salaries", "apron2-one-for-many", "trade-band-basis", "withheld-salary", "buyouts"]));
+    expect(open).toEqual(expect.arrayContaining(["tax-method", "g-league-salaries", "apron2-one-for-many", "trade-band-basis", "withheld-salary", "buyouts", "tpmle-length"]));
   });
 
   it("rejects bands that do not rise", () => {

@@ -6,6 +6,28 @@ entries as they were written.
 
 ---
 
+## Session 5d, continued — Thu Dec 3, 2026, about 6:55-7:15 PM PST: the luxury tax read; DMs read through 7:01 PM; `tpmle-length` recorded as disputed
+- #183's merge notice came in (already handled). The work branch was reset from main and pushed.
+- Kyle: "so what happens if im in hte luxury tax". The DMs since 6:15 PM read first (the talk of 6:42 PM had none; the
+  Slack connector found the rest):
+  - **Boston (Mikey)** said yes to Kyle's 11:52 AM offer (Lonzo Ball + a Boston 2nd for Thybulle) at 6:52 PM; Kyle asked
+    for the 2030 2nd over the 2027 ("Ya I got to many picks in 27"), Mikey: "That's cool with me"; Kyle at 7:00 PM:
+    "Sent it on Fantrax and the website". Not confirmed until Fantrax shows it.
+  - **New Orleans (Mike)** answered "2 firsts" at 6:58 PM: "There's no chance hes worth that", "Hes not even really
+    worth a 1st and 2nd". Kyle: "Ok", "Thyebulle is of the table fyi".
+- The tax read (FODS's My Team of Wed Dec 2, 11:39 PM: lux tax space −$1,150,270, MLE "TPMLE" with $15,044,000 used and
+  $0 left, BAE "NOT ELIGIBLE", need billing, paid up to $164,961,000; Lonzo's FODS contract: $10,000,000, 2026-27
+  only): in the tax band the fee is $3.30 per $1M over $200,428,000 instead of $1.93 (whole over-cap fee $47.45 now,
+  $50.75 after Boston, on the system's per-tier reading; $124.14 if the whole over-cap payroll were billed at the top
+  rate); the MLE becomes the TPMLE; the full MLE is no trade exception; trades stay at 125% + $100k; the bi-annual,
+  waived players and sign-and-trades are limited only from apron #1 ($209,015,000, $6,436,730 away after Boston);
+  2027-28's guaranteed main-roster salary after Thybulle leaves is $71,946,820 (Zuby, Achiuwa, Peterson, Thomas,
+  Trent), the rest cap holds.
+- Found answering it: Pg. 8 gives the TPMLE "only up to 2 years", Pg. 9 "up to four seasons" for "non-tax and
+  taxpayers": ruleset provision `tpmle-length`, status `disputed`, both pages quoted; `QUESTION_WORDS` matches TPMLE /
+  mid-level / MLE in a DM; the cap test's open provisions and a DM test take it. On the commissioner questions; nothing
+  sent.
+
 ## Session 5d — Thu Dec 3, 2026, about 4:05-6:50 PM PST (cloud chat started from Kyle's pasted 5c summary): buyouts recorded as disputed; Dallas's Kuzma inquiry answered; build E, the open offers list; every DM read and analyzed; build D, the buyer screen; build B, the same-day refresh (branch `claude/modest-hopper-a5mdui`)
 - Kyle pasted 5c's summary. Two multiple-choice answers: buyouts **"Record + ask commish"**, next build **"E: open
   offers list"**.

@@ -775,6 +775,17 @@
         "quote": "One-year buyouts may be negotiated with the respective player’s Agent if requested. Agents can negotiate part-buyout/part-waive & stretch, but that is up to the agent’s discretion. Whatever remaining salary exists post buyout can be spread evenly for up to five years. A team at any payroll status can conduct a buyout or waive and stretch provision.",
         "note": "The other side: Billy the Kid Sports Agency's DM to Kyle, Thu Dec 3 2026 3:50 PM PST (https://thedynastyassociation.slack.com/archives/D093R58U202/p1796341836419319), answering Kyle's 2:18 PM questions: \"Buyouts are case by case, depends on if we feel there will be a market for the player. I don't believe the remainder of a buyout can be stretched\". Kyle (Dec 3, multiple choice: \"Record + ask commish\"): recorded as disputed and added to the commissioner questions; nothing sent."
       }
+    },
+    {
+      "id": "tpmle-length",
+      "summary": "How long a taxpayer's mid-level (TPMLE) contract may run: Pg. 8 says the TPMLE has \"only up to 2 years to offer free agents\"; Pg. 9 says mid-level players, \"non-tax and taxpayers\", \"can sign up to four seasons at a 5% bump per season\". The TPMLE's amount is not written either (\"less salary\"). Matters only for a signing with the TPMLE: the Hawks used 2026-27's mid-level on Achiuwa ($15,044,000; FODS's My Team, Dec 2 2026: \"TPMLE\", $0 left). Not encoded: every signing is a cap move Kyle makes himself.",
+      "status": "disputed",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 8 Luxury Tax Threshold; Pg. 9 Mid-Level Exception (Tax and Non-Tax) & Bi-Annual Exception",
+        "quote": "The only difference is the downgrading of the MLE to a taxpayer’s mid-level exception (TPMLE), which is less salary and only up to 2 years to offer free agents.",
+        "note": "The other side, Pg. 9: \"Mid-level (non-tax and taxpayers) exception players can sign up to four seasons at a 5% bump per season.\" Found Dec 3 2026 answering Kyle's \"what happens if im in the luxury tax\"; on the commissioner questions list."
+      }
     }
   ]
 }
