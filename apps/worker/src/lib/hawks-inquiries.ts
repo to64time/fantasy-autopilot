@@ -11,13 +11,14 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay } from "@fa/ingest";
-import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type SalaryBook, type TradeInquiry, detectInquiries, fodsPayroll, inquiryCounters, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
+import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type SalaryBook, type TradeInquiry, detectInquiries, fodsPayroll, inquiryCounters, myFodsBook, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
 import { type FinishSnapshot, FINISH_KIND, lotteryAlertLines } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { brainstormInput, franchiseKey, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { ideaLotteries } from "./hawks-finish";
+import { hawksDpeInForce } from "./hawks-dpe";
 import { type HawksLeagueSnapshot, partnerBook, teamAssets, withResign } from "./hawks-league";
 import { offerTeams } from "./hawks-offers";
 
@@ -51,7 +52,9 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
   const page = capRead?.payload.page;
   // FODS's own count (its space to the lines), as the nightly brainstorm reads it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = page && deps.ruleset.cap ? fodsPayroll(page, deps.ruleset.cap) : page?.payroll;
-  const myBook: SalaryBook | undefined = page && myPayroll !== undefined ? { team: mine.teamName, payroll: myPayroll, contracts: page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mine.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
+  // The mid-level as FODS shows it and an approved DPE until the deadline (Kyle, Dec 5 2026), as the nightly sweep reads them.
+  const dpe = await hawksDpeInForce(db, { today: easternDay(deps.now), season: deps.ruleset.cap?.season });
+  const myBook: SalaryBook | undefined = page && myPayroll !== undefined ? myFodsBook(page, { team: mine.teamName, payroll: myPayroll, mainRoster: mine.players.filter((p) => p.status === "active" || p.status === "reserve").length, ...(dpe ? { dpe } : {}) }) : undefined;
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = league.values[teamId];
     const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));

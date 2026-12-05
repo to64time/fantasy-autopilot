@@ -119,6 +119,29 @@ describe("the Hawks' trade grade on the site", () => {
     expect(over.fees[0]!.payrollAfter).toBe(before - 30_235_957 + 35_000_000);
   });
 
+  it("the missing trade rules on the site (Kyle, Dec 5 2026): G-League cash, a sign-and-trade's new salary, the DPE, their mid-level", async () => {
+    const ros = await cliRos(mine);
+    const poole = idOf("Jordan Poole");
+    const kuzma = idOf("Kyle Kuzma");
+    const grade = (extra: Partial<Parameters<typeof gradeHawksTrade>[0]>) =>
+      gradeHawksTrade({ date: "2026-12-03", me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam }, them: { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters }, give: [poole], get: [kuzma], givePicks: [], ruleset, ...extra });
+    // Cash below the CBA's $1,000 is illegal; at it, a note, and the payrolls do not move.
+    expect(grade({ cash: 500 }).check!.findings.some((f) => f.level === "illegal" && f.text.includes("$500 of G-League cash"))).toBe(true);
+    const cash = grade({ theirCash: 1000 });
+    expect(cash.check!.findings.some((f) => f.text === "Boston Celtics sends $1,000 of G-League cash: a consideration that moves no payroll")).toBe(true);
+    expect(cash.check!.sides[0].payrollAfter).toBe(grade({}).check!.sides[0].payrollAfter);
+    // A sign-and-trade: matched on the new salary, said beside the books.
+    const st = grade({ signAndTrade: { id: poole, amount: 20_000_000 } });
+    expect(st.check!.sides[0].matchOut).toBe(20_000_000);
+    expect(st.salaryNotes).toContain("A sign-and-trade is checked on the new contract's first year; the contracts, books and fee below still show the current contract.");
+    // The approved DPE reaches the check: one incoming player below it, alone (his deal's end is not on the Rosters page: unclear).
+    const dpe = grade({ give: [], get: [kuzma], givePicks: [], dpe: { player: "Ben Simmons", amount: 40_000_000 } });
+    expect(dpe.check!.sides[0].exception).toMatchObject({ kind: "dpe", players: ["Kyle Kuzma"] });
+    expect(dpe.check!.sides[0].verdict).toBe("unclear");
+    // Every check carries the 48-hour note, and the site lists it.
+    expect(grade({}).check!.findings.some((f) => f.about === "reversal")).toBe(true);
+  });
+
   it("the verdict is the five-season grade when both sides carry dynasty values; contracts and the fee are facts beside it", async () => {
     const ros = await cliRos(mine);
     const later = (name: string) => (name === "Jordan Poole" ? [800, 700, 600, 500] : name === "Kyle Kuzma" ? [300, 200, 100, 0] : [400, 300, 200, 100]);

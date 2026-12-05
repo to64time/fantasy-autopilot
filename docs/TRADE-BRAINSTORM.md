@@ -163,6 +163,14 @@ the best three; it now keeps every team as well (`brainstormTrades` → `buyers`
 - **Page only:** no push, no digest. Nothing is sent. About a second more a night and about 160 KB more on the
   `hawks-brainstorm` snapshot (pruned after 30 days).
 
+## Exceptions in the ideas (Kyle, Dec 5 2026)
+"Legal if MLE unused": the ideas, the brainstorm and the buyer screen may use another team's full mid-level as a trade
+exception (CBA Pg. 9; below the tax line, never aggregated). FODS never shows us another team's MLE, so such a deal is
+legal with its condition named first ("legal if <team>'s mid-level has at least $X unused"); Kyle confirms it with the
+team before sending. The Hawks' own MLE counts only as FODS's My Team reads it (the taxpayer MLE gives none), and an
+approved Disabled Player Exception counts until Jan 15 ("Flag + use once approved"; the Cap tab's DPE card). The
+48-hour reversal is on every check as a note, never in an idea's headline ("Note only").
+
 ## Re-sign or walk (Kyle, Dec 3 2026)
 A player's dynasty values run the whole five-season window whatever his contract, so an expiring player used to count in
 every later season as if he re-signed for nothing (Kuzma and Poole end in 2026-27). Kyle's four answers (multiple

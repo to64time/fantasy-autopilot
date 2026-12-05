@@ -18,11 +18,11 @@ export interface HawksSummerSnapshot extends SummerUses {
   date: string;
   generatedAt: string;
   /** The switches the grades were made with (the Cap tab says when they differ from today's). */
-  holdChoices: Record<string, "keep" | "renounce">;
+  holdChoices: Record<string, "keep" | "renounce" | "sign-and-trade">;
 }
 
 /** Kyle's Keep / Renounce on his cap holds (the Cap tab; `leagues.settings.holdChoices`). */
-export async function hawksHoldChoices(db: Db): Promise<Record<string, "keep" | "renounce">> {
+export async function hawksHoldChoices(db: Db): Promise<Record<string, "keep" | "renounce" | "sign-and-trade">> {
   const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS));
   return holdChoicesOf(row?.settings);
 }
@@ -35,7 +35,7 @@ export function summerHolds(cards: readonly Pick<ContractCard, "name" | "unit" |
 }
 
 /** Grades and saves tonight's uses; returns the run's line. */
-export async function refreshSummerUses(db: Db, deps: { now: Date; date: string; ctx: BuildContext; ruleset: Ruleset; cards: readonly ContractCard[]; rate?: GoingRate; holdChoices: Record<string, "keep" | "renounce"> }): Promise<string> {
+export async function refreshSummerUses(db: Db, deps: { now: Date; date: string; ctx: BuildContext; ruleset: Ruleset; cards: readonly ContractCard[]; rate?: GoingRate; holdChoices: Record<string, "keep" | "renounce" | "sign-and-trade"> }): Promise<string> {
   const cap = deps.ruleset.cap;
   if (!deps.rate) return "no summer uses: no going rate on the contracts board tonight";
   if (!cap) return "no summer uses: the ruleset has no cap block";

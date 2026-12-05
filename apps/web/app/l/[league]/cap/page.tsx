@@ -2,6 +2,7 @@ import type { FodsCapPage } from "@fa/connector-fods";
 import { CAP_BAND_LABEL, feesUnpaid, money, waiverRows, waiverRuling } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
+import { DpeCard } from "@/components/DpeCard";
 import { OffseasonPlan } from "@/components/OffseasonPlan";
 import { SummerPlan } from "@/components/SummerPlan";
 import { ReadButton } from "@/components/ReadButton";
@@ -12,7 +13,7 @@ import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 import { type HawksLeagueSnapshot, picksCheckLine } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
-import { type HawksSummerSnapshot, holdChoicesFor, summerView } from "@/lib/summer";
+import { type HawksSummerSnapshot, dpesFor, holdChoicesFor, summerView } from "@/lib/summer";
 import { millions, storedRuleset } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
@@ -41,12 +42,13 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
     );
   }
   // Together, and only the league map's one field this page shows (the map is about 500 KB).
-  const [board, offseason, mapPicks, summer, choices] = await Promise.all([
+  const [board, offseason, mapPicks, summer, choices, dpes] = await Promise.all([
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
     latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
     latestSnapshotFields<HawksLeagueSnapshot, "picksCheck">(l.id, "hawks-league", ["picksCheck"]),
     latestSnapshot<HawksSummerSnapshot>(l.id, "hawks-summer"),
     holdChoicesFor(db(), l.id),
+    dpesFor(db(), l.id, undefined),
   ]);
   const picksCheck = mapPicks?.payload.picksCheck;
   const page = snap.payload.page;
@@ -113,6 +115,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
         <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
         {read}
       </section>
+      <DpeCard records={dpes.filter((d) => !rs?.cap || d.season === rs.cap.season)} league={l.id} today={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date())} />
       {ruling && view && waivers.length ? (
         <section className="card tight" aria-labelledby="waive">
           <h2 id="waive" className="eyebrow" style={{ margin: "0 8px 8px" }}>If you waive him · {waivers.length}</h2>
@@ -138,7 +141,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       ) : null}
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
       {offseason ? <OffseasonPlan plan={offseason.payload} /> : board ? <p className="empty">No offseason plan yet: it is built with the next contracts board.</p> : null}
-      {summerPlan ? <SummerPlan view={summerPlan} uses={summer?.payload.uses ?? []} league={l.id} {...(summer ? { gradedAt: summer.fetchedAt } : {})} /> : null}
+      {summerPlan ? <SummerPlan view={summerPlan} uses={summer?.payload.uses ?? []} league={l.id} {...(summer ? { gradedAt: summer.fetchedAt } : {})} signAndTradesGraded={summer?.payload.looked?.signAndTrades !== undefined} /> : null}
       <section className="card tight" aria-labelledby="contracts">
         <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts by season · {facts.contracts.length}</h2>
         <div className="scroll">

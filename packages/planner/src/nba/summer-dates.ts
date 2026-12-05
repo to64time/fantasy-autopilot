@@ -14,6 +14,7 @@ export type SummerDateStep = SummerStep["id"] | "offseason";
 const STEP_WORDS: ReadonlyArray<{ step: SummerDateStep; label: string; res: readonly RegExp[] }> = [
   { step: "options", label: "options and qualifying offers", res: [/\b(?:team|player|rookie)[- ]options?\b|\bqualifying offers?\b/i, /\bQOs?\b/] },
   { step: "renounce", label: "cap holds and renouncements", res: [/\brenounc\w*|\bcap[- ]holds?\b/i] },
+  { step: "sign-and-trade", label: "sign-and-trades", res: [/\bsign[- ]and[- ]trades?\b/i, /\bS&Ts?\b/] },
   { step: "room", label: "free agency", res: [/\bfree[- ]agen(?:cy|ts?)\b|\bmoratorium\b/i, /\b[RU]FAs?\b/] },
   { step: "resign-last", label: "re-signings", res: [/\bre-?sign(?:s|ing|ings)?\b|\bbird rights\b/i] },
   { step: "picks", label: "the rookie draft", res: [/\b(?:rookie|nba|entry) draft\b|\bdraft lottery\b|\blottery\b|\bthe draft\b(?!\s*picks?)/i] },

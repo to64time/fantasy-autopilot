@@ -9,7 +9,7 @@
  */
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
-import { type Timeline, timelineWeights } from "@fa/planner/nba-league";
+import { type Timeline, mleUnread, myFodsBook, timelineWeights } from "@fa/planner/nba-league";
 import { type PickRankRatios, rankedPickValues } from "@fa/planner/nba-pick-ranks";
 import { type BoardCall, type GoingRate, dealThrough } from "@fa/planner/nba-contracts";
 import { type ResignChoice, type ResignEntry, type ResignFacts, type ResignQuote, planResign, resignView } from "@fa/planner/nba-resign";
@@ -124,6 +124,17 @@ export interface HawksTradeInput {
    */
   keep?: KeptSalary;
   theyKeep?: KeptSalary;
+  /** G-League cash I send (`cash`) or they send (`theirCash`), in dollars (CBA Pg. 6: at least $1,000; it moves no payroll). */
+  cash?: number;
+  theirCash?: number;
+  /**
+   * A sign-and-trade (CBA Pg. 5-6; Kyle, Dec 5 2026: "Checker + summer plan"): the new contract's first-year salary for
+   * one player I give (`signAndTrade`) or one I get (`theySignAndTrade`); the matching and the receiver's books use it.
+   */
+  signAndTrade?: KeptSalary;
+  theySignAndTrade?: KeptSalary;
+  /** An approved DPE in force (the Cap tab; Kyle, Dec 5 2026: "Flag + use once approved"), until the trade deadline. */
+  dpe?: { player: string; amount: number };
   /**
    * A pick's original team's rank on tonight's league map (this season's lineup value, 1 = best): a first this season or
    * next is priced by it (B2, nba-dynasty-v1.3, `pickOwnerRanks`); without it every pick keeps its round's value.
@@ -466,12 +477,18 @@ function withMinors(team: TradeTeamInput, ids: readonly string[]): RosPlayerValu
   return [...team.ros, ...extra];
 }
 
-function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup, kept?: KeptSalary): CapContract {
+function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup, kept?: KeptSalary, st?: KeptSalary): CapContract {
   const p = team.players.find((x) => x.id === id);
   const name = p?.name ?? id;
-  const c = lookup(name)?.contract;
-  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}), ...(kept?.id === id ? { withheld: kept.amount } : {}) };
+  const hit = lookup(name);
+  const c = hit?.contract;
+  // The deal's end from a page with every season (My Team, a cap table), for the DPE's expiring-contract rule.
+  const through = c && hit.source !== "rosters" ? dealThrough(c.years) : undefined;
+  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}), ...(kept?.id === id ? { withheld: kept.amount } : {}), ...(through ? { through } : {}), ...(st?.id === id ? { signAndTrade: { salary: st.amount } } : {}) };
 }
+
+/** A dollar amount typed on the form: a positive whole number of dollars, else nothing. */
+const cashOf = (x: number | undefined) => (x !== undefined && Number.isFinite(x) && x > 0 ? Math.round(x) : undefined);
 
 /** A kept amount only for a player in the trade, a positive number of dollars; anything else is said and left out. */
 function keptIn(kept: KeptSalary | undefined, ids: readonly string[], team: TradeTeamInput, who: string, notes: string[]): KeptSalary | undefined {
@@ -518,22 +535,38 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   }
   const keep = keptIn(input.keep, input.give, me, "I", salaryNotes);
   const theyKeep = keptIn(input.theyKeep, input.get, them, them.name, salaryNotes);
+  const st = keptIn(input.signAndTrade, input.give, me, "I", []);
+  const theySt = keptIn(input.theySignAndTrade, input.get, them, them.name, []);
+  const payroll = fodsPayroll(me.cap, input.ruleset.cap);
+  // My mid-level as FODS shows it (none under the taxpayer MLE) and my G-League budget; theirs never read: their MLE is
+  // taken as unused, and a trade that needs it is legal on that named condition (Kyle, Dec 5 2026: "Legal if MLE unused").
+  const mine = myFodsBook(me.cap, { team: me.name, payroll: payroll ?? 0 });
+  const theirMle = mleUnread(input.ruleset);
+  const cash = cashOf(input.cash);
+  const theirCash = cashOf(input.theirCash);
   const a: CapTradeSide = {
     team: me.name,
-    payroll: fodsPayroll(me.cap, input.ruleset.cap),
-    gives: input.give.map((id) => capContract(me, id, myLookup, keep)),
+    payroll,
+    gives: input.give.map((id) => capContract(me, id, myLookup, keep, st)),
     givesPicks: me.cap.picks.filter((p) => input.givePicks.includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from })),
     ownedPicks: me.cap.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })),
     mainRoster: mainRoster(me),
+    ...(mine.mle ? { mle: mine.mle } : {}),
+    ...(input.dpe ? { dpe: input.dpe } : {}),
+    ...(mine.cashBudget !== undefined ? { cashBudget: mine.cashBudget } : {}),
+    ...(cash ? { cash } : {}),
   };
   const b: CapTradeSide = {
     team: them.name,
     payroll: theirPayroll,
-    gives: input.get.map((id) => capContract(them, id, theirLookup, theyKeep)),
+    gives: input.get.map((id) => capContract(them, id, theirLookup, theyKeep, theySt)),
     givesPicks: theirGivesPicks(input),
     ...(them.picks ? { ownedPicks: them.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })) } : {}),
     mainRoster: mainRoster(them),
+    ...(theirMle ? { mle: theirMle } : {}),
+    ...(theirCash ? { cash: theirCash } : {}),
   };
+  if (st || theySt) salaryNotes.push("A sign-and-trade is checked on the new contract's first year; the contracts, books and fee below still show the current contract.");
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
   const thisSeason = input.ruleset.cap.season;
   // A kept amount the check counts (on the payroll, within the CBA's share) is the one the books and the fee count.

@@ -155,6 +155,55 @@ const planInput: OffseasonInput = { date: "2026-12-20", currentSeason: 2027, com
 const plan = offseasonPlan(planInput);
 const use = (key: string, kind: SummerUse["kind"], name: string, next: number, me: number, teamId?: string): SummerUse => ({ key, kind, playerId: key, name, ...(teamId ? { teamId, teamName: teamId } : {}), picks: [], salaryBySeason: [0, next, next, 0, 0], next, through: "2028-29", me, gross: me + 1, cost: 1, values: [], notes: [] });
 
+describe("a hold signed and traded (Kyle, Dec 5 2026: \"Checker + summer plan\"; CBA Pg. 5-6)", () => {
+  for (let i = 0; i < 3; i++) SAL[`b${i}`] = [2_000_000, 2_000_000, 2_000_000, 0, 0];
+  const builder = (extra: BrainstormAsset[] = []): BrainstormTeam => ({
+    teamId: "bld",
+    name: "Builder",
+    timeline: "rebuilder",
+    players: [...Array.from({ length: 3 }, (_, i) => player(`b${i}`, [200, 200, 200, 200, 200], { salary: 2_000_000, through: "2028-29" })), ...extra],
+    picks: [pick(2027, 1, "BLD", [0, 900, 900, 900, 900]), pick(2028, 1, "BLD", [0, 0, 300, 400, 400]), pick(2029, 2, "BLD", [0, 0, 0, 100, 150])],
+    shopping: [],
+  });
+
+  it("goes to the team that gives the most picks while coming out even; nothing comes back to my books", () => {
+    const u = uses({ teams: [dumper(), builder()] });
+    const st = u.uses.find((x) => x.kind === "sign-and-trade")!;
+    expect(st).toMatchObject({ key: "st:kuz:bld", playerId: "kuz", teamName: "Builder", hold: 35_000_000, priced: "rate", newSalary: Math.round(rateWorth(RATE, 900)), next: 0, cost: 0 });
+    expect(st.salaryBySeason.every((d) => d === 0)).toBe(true);
+    expect(st.picks.length).toBeGreaterThan(0);
+    expect(st.picks.some((p) => p.year === 2027)).toBe(false);
+    expect(st.them).toBeGreaterThanOrEqual(0);
+    expect(st.me).toBeGreaterThan(0);
+    expect(st.partners).toBeGreaterThanOrEqual(1);
+    expect(u.looked.signAndTrades).toBe(1);
+  });
+
+  it("never to a team that would end at or over apron #1, or that has no room for him", () => {
+    SAL.huge = [0, 200_000_000, 0, 0, 0];
+    const full = uses({ teams: [builder([player("huge", [10, 10, 10, 0, 0], { salary: 1, through: "2027-28" })])] });
+    expect(full.uses.some((x) => x.kind === "sign-and-trade")).toBe(false);
+  });
+
+  it("on the plan: the switch takes his hold off in its own step, before the room; with no partner it stays", () => {
+    const h0 = plan.rows.filter((r) => r.status === "cap-hold" && r.listed > 0)[0]!;
+    const st: SummerUse = { ...use(`st:${h0.id}:bld`, "sign-and-trade", h0.name, 0, 1.25, "bld"), picks: [{ id: "pick:2028|1|BLD", name: "2028 1st (BLD)", year: 2028, round: 1, from: "BLD" }], hold: h0.listed, newSalary: 9_000_000, partners: 4 };
+    const s = summerPlan({ plan, cap, choices: { [h0.name]: "sign-and-trade" }, uses: { endBy: "2028-29", uses: [st] } });
+    const row = s.holds.find((h) => h.name === h0.name)!;
+    expect(row).toMatchObject({ choice: "sign-and-trade", source: "switch", signAndTrade: { teamName: "bld", picks: ["2028 1st (BLD)"], me: 1.25, newSalary: 9_000_000, partners: 4 } });
+    expect(row.why).toMatch(/^sign-and-trade: signed at about \$9.00M and sent to bld for 2028 1st \(BLD\)/);
+    const ids = s.steps.map((x) => x.id);
+    const step = s.steps.find((x) => x.id === "sign-and-trade")!;
+    expect(step.items[0]).toMatchObject({ change: -h0.listed, use: st.key });
+    expect(ids.indexOf("sign-and-trade")).toBeLessThan(ids.indexOf("room") === -1 ? Infinity : ids.indexOf("room"));
+    expect(s.summary).toMatch(/1 sign-and-trade/);
+    // No partner tonight: the hold stays.
+    const none = summerPlan({ plan, cap, choices: { [h0.name]: "sign-and-trade" } });
+    expect(none.steps.find((x) => x.id === "sign-and-trade")!.items[0]!.change).toBe(0);
+    expect(none.holds.find((h) => h.name === h0.name)!.why).toMatch(/hold stays until he is traded or renounced/);
+  });
+});
+
 describe("summer 2027 in order (Kyle: \"Switch per player\", \"Cap tab + pushes\")", () => {
   const holdsOf = plan.rows.filter((r) => r.status === "cap-hold" && r.listed > 0);
 

@@ -29,7 +29,8 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
@@ -193,6 +194,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
     const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince, dynastyFit });
+    // The DPE flag (Kyle, Dec 5 2026: "Flag + use once approved"): one push when a player of his is out for the season.
+    try {
+      const r = await hawksDpeFlags(db, { now, today: date, ruleset, players: rosterInjuries(roster, sources, { crosswalk, aliases }), notify: (p) => notifyHawks(db, { group: "intel", kind: "dpe-flag", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(now.getTime() + 7 * 86_400_000) }) });
+      if (r.flagged.length) logger.info("DPE flagged", r);
+    } catch (e) {
+      logger.warn("DPE flag skipped", { error: (e as Error).message });
+    }
     const opponentId = roster.opponentTeamIds[0];
     if (opponent) {
       try {

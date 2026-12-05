@@ -778,6 +778,18 @@ export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit
     });
 }
 
+/**
+ * Kyle's roster with each player's ESPN report (the live list, else the daily file), the G-League unit marked: what the
+ * DPE flag reads (`hawks-dpe` `outForSeason`).
+ */
+export function rosterInjuries(roster: FantraxRoster, sources: HawksSources, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): Array<{ name: string; minors: boolean; injury?: NbaInjuryRow }> {
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, opts);
+  return roster.players.map((p) => {
+    const injury = espnInjury(sources, resolved.get(p.scorerId)?.athleteId);
+    return { name: p.name, minors: p.status === "minors", ...(injury ? { injury } : {}) };
+  });
+}
+
 /** The ruleset the sources were loaded for (kept on the sources so the pure helpers need no extra argument). */
 function hawksRuleset(sources: HawksSources): Ruleset {
   if (!sources.ruleset) throw new Error("HawksSources.ruleset is missing: set it when loading the sources");

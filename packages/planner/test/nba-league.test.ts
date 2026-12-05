@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type CheckPiece, type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, brainstormSalaryCheck, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, leagueScaleRank, pickTimelineNote } from "../src/nba";
+import { type CheckPiece, type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, brainstormSalaryCheck, draftTradePost, fodsThrough, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, mleUnread, myFodsBook, leagueMap, leagueScaleRank, pickTimelineNote } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
 const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
@@ -322,6 +322,49 @@ describe("the salary check and the drafted post", () => {
     const kept = brainstormSalaryCheck(ruleset, "2026-12-03", me, lakers, give, get, { id: "a", amount: 3_420_000 });
     expect(kept.verdict).toBe("unclear");
     expect(kept.note).toMatch(/provision withheld-salary/);
+  });
+
+  it("another team's mid-level is taken as unused: a trade that needs it is legal on that named condition (Kyle, Dec 5 2026)", () => {
+    // A $12M player for a 2nd: Boston, over the cap and under the tax after, takes him under its full mid-level ($15.044M).
+    const me = { team: "Atlanta Hawks", payroll: 201_578_270, contracts: [{ name: "Role Player", salary: 12_000_000, unit: "active" }] };
+    const them = { team: "Boston Celtics", payroll: 180_000_000, contracts: [{ name: "Jaylen Brown", salary: 53_000_000, unit: "active" }] };
+    const give: CheckPiece[] = [{ id: "r", name: "Role Player", kind: "player" }];
+    const pick: CheckPiece[] = [{ id: "pick:2029|2|BOS", name: "2029 2nd (BOS)", kind: "pick", pick: { year: 2029, round: 2, from: "BOS" } }];
+    const r = brainstormSalaryCheck(ruleset, "2026-12-10", me, them, give, pick);
+    expect(r.verdict).toBe("legal");
+    expect(r.note).toMatch(/^Boston Celtics: legal if its mid-level has at least \$12M unused/);
+    // Their book saying it is used up: illegal.
+    expect(brainstormSalaryCheck(ruleset, "2026-12-10", me, { ...them, mle: { unused: 0, known: true } }, give, pick).verdict).toBe("illegal");
+    // The ideas' check reads the same.
+    expect(ideaSalaryCheck(ruleset, "2026-12-10", me, them, [{ id: "r", name: "Role Player" }], []).note).toMatch(/legal if its mid-level/);
+    // A legal trade's note is never the reversal line every check carries.
+    const plain = ideaSalaryCheck(ruleset, "2026-11-20", { team: "Atlanta Hawks", payroll: 199_446_757, contracts: [{ name: "Jordan Poole", salary: 30_235_957, unit: "active" }] }, { team: "Boston Celtics", payroll: 150_000_000, contracts: [{ name: "Kyle Kuzma", salary: 35_000_000, unit: "active" }] }, [{ id: "1", name: "Jordan Poole" }], [{ id: "2", name: "Kyle Kuzma" }]);
+    expect(plain.verdict).toBe("legal");
+    expect(plain.note ?? "").not.toMatch(/^Once both teams accept/);
+  });
+
+  it("my book from FODS's My Team: each deal's end, the mid-level as FODS shows it, the G-League budget, an approved DPE", () => {
+    const years = (...xs: Array<[string, number | null, string?]>) => xs.map(([season, salary, kind]) => ({ season, salary, ...(kind ? { kind } : {}) }));
+    const page = {
+      units: [{ contracts: [
+        { name: "Ben Simmons", salary: 5_390_700, unit: "ir", years: years(["2026-27", 5_390_700], ["2027-28", 7_000_000, "cap-hold"]) },
+        { name: "Jordan Poole", salary: 30_235_957, unit: "active", years: years(["2026-27", 30_235_957], ["2027-28", 32_000_000, "player-option"], ["2028-29", null]) },
+      ] }],
+      mle: { used: 15_044_000, remaining: 0, status: "TPMLE" },
+      gLeagueBudget: 100_000,
+    };
+    const book = myFodsBook(page, { team: "Atlanta Hawks", payroll: 201_578_270, mainRoster: 14, dpe: { player: "Ben Simmons", amount: 2_695_350 } });
+    expect(book.contracts).toEqual([
+      { name: "Ben Simmons", salary: 5_390_700, unit: "ir", through: "2026-27" },
+      { name: "Jordan Poole", salary: 30_235_957, unit: "active", through: "2027-28" },
+    ]);
+    // The taxpayer MLE is never a trade exception (Pg. 9).
+    expect(book.mle).toBeUndefined();
+    expect(book.cashBudget).toBe(100_000);
+    expect(book.dpe).toEqual({ player: "Ben Simmons", amount: 2_695_350 });
+    expect(myFodsBook({ ...page, mle: { remaining: 9_000_000 } }, { team: "Atlanta Hawks", payroll: 180_000_000 }).mle).toEqual({ unused: 9_000_000, known: true });
+    expect(fodsThrough(years(["2026-27", 1], ["2027-28", 2, "qualifying-offer"]))).toBe("2026-27");
+    expect(mleUnread(ruleset)).toEqual({ unused: 15_044_000, known: false });
   });
 
   it("drafts the WordPress post with both sides and the reasoning, for Kyle to edit and post", () => {

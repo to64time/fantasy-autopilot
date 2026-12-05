@@ -23,6 +23,17 @@ When a change alters what a section below says, update the section in the same c
   player it sends alone, else the largest salaries first; found by halving, since more kept only helps the receiver
   and only hurts the keeper; rounded up to $1,000; both teams' payroll, band and fee after; or why nothing up to the
   share fits), with one note finding (`about: "withholding"`).
+  **The rest of Pg. 5-10's trade rules** (Kyle, Dec 5 2026: "Missing trade rules"; `cap.mleTradeException`,
+  `mleAmount`, `dpe`, `gLeagueCashMin`, `signAndTrade`, `reversal`, each optional): `CapTeam.mle` (`unused`, `known`)
+  lets the full MLE take an incoming total the matching rejects, below the tax line only, never aggregated, several
+  players under its value (`TradeException`, `SideCheck.exception`); `known: false` (another team's, never read) keeps
+  the verdict legal with the condition in a note (`about: "exception"`). `CapTeam.dpe` (`amount`, `player`): one
+  incoming player on a contract ending this season (`CapContract.through`; not known → `unclear`) at or under it, the
+  rest of the side matched on its own → `unclear` (the CBA writes the parsing for the MLE only). `CapTeam.cash` /
+  `cashBudget`: at least `gLeagueCashMin`, within the budget, no payroll moved. `CapContract.signAndTrade` (`salary`,
+  `offerSheetFrom`): matched on the new first year (`matchSalary`), the receiver below apron #1, an apron-#2 sender
+  takes no salary back, the Deni Avdija rule. Every check carries the 48-hour reversal as a note (`about:
+  "reversal"`), never a verdict, naming a fee the trade raises.
   `waiver.ts` (Nov 30 2026; provision `waivers-dead-money`): `waiverRows` works out, for each contract owing salary
   after this season, the later seasons pulled into this one (payroll, band, fees added, salary to shed for no fee),
   the five-season stretch and the next-offseason waiver (not ruled on); `feesUnpaid` is the fee between FODS's "Paid
@@ -460,13 +471,29 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   picks, free agents and Kyle's holds re-signed, graded by the window after salary at the going rate on the brainstorm's
   input, `seasonDeltas` now exported from `nba/brainstorm.ts`; absorbs end by `SUMMER_END_BY` 2028-29, at least
   `SUMMER_MIN_SALARY`, up to `SUMMER_MAX_FIRSTS` picks from the year after this season's draft, Stepien-checked, their
-  side even or better), `nba/summer-plan.ts` (`summerPlan`: the holds with Kyle's switches, the seven steps with payroll
-  and room after each, `renounceDraft`), `nba/summer-dates.ts` (`summerDateOf`, `summerDatePushes`, `summerYear`); the
+  side even or better; since Dec 5 2026 a fourth kind, **sign-and-trade**, `signAndTradesOf`: each hold signed at the
+  re-sign price and sent to the team giving the most picks while coming out even, among teams that take him into their
+  room next summer and end below apron #1 on this season's lines; `SummerUse.newSalary` / `partners`), `nba/summer-plan.ts`
+  (`summerPlan`: the holds with Kyle's switches (Keep / Renounce / Sign-and-trade; `SummerHoldRow.signAndTrade`, tonight's
+  best partner whatever the switch), the steps with payroll and room after each (a `sign-and-trade` step after renounce),
+  `renounceDraft`), `nba/summer-dates.ts` (`summerDateOf`, `summerDatePushes`, `summerYear`); the
   worker's `lib/hawks-summer.ts` (`refreshSummerUses` → the `hawks-summer` snapshot in the nightly sweep after the
   brainstorm, `hawksHoldChoices`, `currentSummerPlan` for the Slack read's summer-date push, kind `summer-date`); the
   sweep's `resignPlanFor` takes the hold switches as build C's re-sign choices; the site's Cap tab section
   (`components/SummerPlan.tsx`, `lib/summer.ts` `summerView` / `holdChoicesFor`, the `saveHoldChoice` form →
-  `@fa/db` `recordHoldChoice` into `leagues.settings.holdChoices`). `lib/hawks-contracts.ts`
+  `@fa/db` `recordHoldChoice` into `leagues.settings.holdChoices`). **The DPE** (Kyle, Dec 5 2026: "Flag + use once
+  approved"): the worker's `lib/hawks-dpe.ts` (`hawksDpeFlags` after each `hawks-daily` plan: `rosterInjuries` from
+  `lib/hawks.ts`, `outForSeason` (ESPN's OFS, or a return after the regular season; never a G-League player), half his
+  FODS salary, `flagDpes` before the deadline only, a push per player a season (group intel, kind `dpe-flag`, to
+  `/l/hawks/cap#dpe`); `hawksDpeInForce` for the sweep's and inquiries' `myBook`); `@fa/db` `recordDpe` / `dpeInForce`
+  (`settings.dpes`: flagged, approved, used; `until` the trade deadline, stored by the flag since the site cannot read
+  the calendar; the newest 20 kept); the site's `components/DpeCard.tsx` on the Cap tab (the draft application, Approved
+  by Memphis / Used / Clear → `cap/actions.ts` `saveDpe`). **The MLE in the books** (`nba/league.ts`): `myFodsBook`
+  (the Hawks' `SalaryBook` from FODS's My Team: the MLE `known` only when FODS gives its remaining amount and it is not
+  the taxpayer MLE, the G-League budget, the approved DPE), `mleUnread` (any other team: the full MLE, not known),
+  `fodsThrough` (a FODS contract's last salaried season); `ideaSalaryCheck` and `brainstormSalaryCheck` give the other
+  team `mleUnread` and lead with the exception's condition (`headlineOf`), never the reversal note.
+  `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
   before a deadline, a second push 3 days before, expired after). **Free agents** (Kyle, Oct 28 2026;
@@ -702,7 +729,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   contract, else tonight's deal end; theirs from their cap table, else tonight's) counts my side with `mine`, and
   `HawksTradeResult.resign` gives one line per traded player whose deal ends inside the window (`ResignLines`: how he
   counts and why, the grade had he gone the other way, what a re-sign costs a season, a link switching him,
-  `?rs=<id>:r|w`; a * in the player table marks a season counted differently); the fee table stays FODS's facts; a partner's values come from tonight's
+  `?rs=<id>:r|w`; a * in the player table marks a season counted differently); **the trade rules of Dec 5 2026**
+  (`HawksTradeInput.cash` / `theirCash`, `?cash=` / `tcash=` in dollars; `signAndTrade` / `theySignAndTrade`, `?st=<id>&stm=<$M>`
+  / `tst` / `tstm`, the new contract's first year; `dpe`, the approved one from `dpeInForce`; the Hawks' MLE and G-League
+  budget from `myFodsBook`, the other team's MLE `mleUnread`; a partner's deal ends from the cap tables, `dealThrough`);
+  the fee table stays FODS's facts; a partner's values come from tonight's
   league map when it is newer than his own read; **a Slack offer** (Nov 25 2026, `?offer=<id>`: the talk's `offers`
   read as one jsonb field, `lib/data.ts` `latestSnapshotField`): Kyle's replies first (latest on top) when he answered, the post, its
   versions as links, notes and what is unmatched, every offer listed open first (`OfferBlock`, `OfferList`); their
@@ -756,7 +787,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   the site's Settings page; nothing is written when it opens), the site's settings edits (`src/site-settings.ts`:
   `updateLadder`, `updatePreferences`, `activePauses`, `recordOfferClose` (Done / Dead / Reopen on the Hawks' open
   offers list, `settings.offerCloses`, the newest 200 kept), `recordHoldChoice` / `holdChoicesOf` (Keep / Renounce /
-  Board's call on a Hawks cap hold, build F: `settings.holdChoices`, one record per player, the newest 60 kept); each edit recorded in `settings.siteEdits`, which `applyAutomation`
+  Sign-and-trade / Board's call on a Hawks cap hold, build F: `settings.holdChoices`, one record per player, the newest
+  60 kept), `recordDpe` / `dpeInForce` (the Hawks' Disabled Player Exceptions, `settings.dpes`, Dec 5 2026); each edit recorded in `settings.siteEdits`, which `applyAutomation`
   and `applyPreferences` keep on `pnpm db:seed` unless `--registry-from-file`, Kyle Oct 27), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /

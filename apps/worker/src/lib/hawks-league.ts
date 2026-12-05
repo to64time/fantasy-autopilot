@@ -15,7 +15,7 @@ import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRos
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -28,6 +28,7 @@ import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-od
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
+import { hawksDpeInForce } from "./hawks-dpe";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const HAWKS_LEAGUE_TASK = "hawks-league";
@@ -137,11 +138,20 @@ async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fet
 /**
  * A trade partner's salaries from FODS's Rosters page: the block's total as payroll (else this season's active and IR
  * salaries). FODS's cards do not say who is in the G-League unit, so Fantrax's minors set it, as on the site's Trades
- * page.
+ * page. The cards show this season only: each deal's last season comes from the team's cap table when one was read
+ * (`table`), for the DPE's expiring-contract rule (CBA Pg. 10).
  */
-export function partnerBook(v: Pick<HawksTeamValues, "teamName" | "players">, block: FodsRostersTeam): SalaryBook {
+export function partnerBook(v: Pick<HawksTeamValues, "teamName" | "players">, block: FodsRostersTeam, table?: Pick<FodsCapPage, "units">): SalaryBook {
   const minors = new Set(v.players.filter((p) => p.status === "minors").map((p) => nbaNameKey(p.name)));
-  const contracts = block.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit === "active" && minors.has(nbaNameKey(c.name)) ? "g-league" : c.unit }));
+  const ends = new Map<string, string | undefined>();
+  for (const c of (table?.units ?? []).flatMap((u) => u.contracts)) {
+    const k = nbaNameKey(c.name);
+    ends.set(k, ends.has(k) ? undefined : fodsThrough(c.years));
+  }
+  const contracts = block.contracts.map((c) => {
+    const through = ends.get(nbaNameKey(c.name));
+    return { name: c.name, salary: c.salary, unit: c.unit === "active" && minors.has(nbaNameKey(c.name)) ? "g-league" : c.unit, ...(through ? { through } : {}) };
+  });
   const payroll = block.payroll ?? block.contracts.filter((c) => c.unit === "active" || c.unit === "ir").reduce((s, c) => s + (c.salary ?? 0), 0);
   return { team: v.teamName, payroll, contracts, mainRoster: v.players.filter((p) => p.status === "active" || p.status === "reserve").length };
 }
@@ -183,7 +193,7 @@ export function resignPlanFor(i: {
   rate?: GoingRate;
   through: (id: string) => string | undefined;
   /** Kyle's Keep / Renounce on his cap holds (build F, the Cap tab), by name: Keep re-signs, Renounce walks. */
-  holdChoices?: Readonly<Record<string, "keep" | "renounce">>;
+  holdChoices?: Readonly<Record<string, "keep" | "renounce" | "sign-and-trade">>;
 }): ResignSnapshot {
   const ends = Array.from({ length: i.seasons }, (_, s) => i.currentSeason + s);
   const cardOf = new Map(i.cards.filter((c) => c.fantraxId).map((c) => [c.fantraxId!, c]));
@@ -412,11 +422,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
   // My payroll on FODS's own count (its space to the lines), as the Cap tab and the trade checker use it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = capRead && ruleset.cap ? fodsPayroll(capRead.payload.page, ruleset.cap) : capRead?.payload.page.payroll;
-  const myBook: SalaryBook | undefined = capRead && myPayroll !== undefined ? { team: myName, payroll: myPayroll, contracts: capRead.payload.page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
+  // An approved DPE (Kyle, Dec 5 2026: "Flag + use once approved") until the trade deadline; the mid-level as FODS shows it.
+  const dpe = await hawksDpeInForce(db, { today: date, season: ruleset.cap?.season, calendar });
+  const myBook: SalaryBook | undefined = capRead && myPayroll !== undefined ? myFodsBook(capRead.payload.page, { team: myName, payroll: myPayroll, mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length, ...(dpe ? { dpe } : {}) }) : undefined;
+  // Each partner's deal ends from its cap table, when the monthly read has it (the DPE takes only an expiring contract).
+  const capTablesRead = await latestPayload<{ teams: Array<{ name: string; teamId: string; page?: FodsCapPage; error?: string }>; html?: Record<string, string> }>(db, "fods-cap-tables");
+  const tables = capTablesRead ? rereadCapTables(capTablesRead.payload.teams, capTablesRead.payload.html) : [];
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = values.find((x) => x.teamId === teamId);
     const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
-    return v && block ? partnerBook(v, block) : undefined;
+    const table = v && tables.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName))?.page;
+    return v && block ? partnerBook(v, block, table) : undefined;
   };
   // The contracts board from tonight's values (Kyle, Oct 28 2026): its sell list leads the ideas. Needs a FODS read.
   let sell: string[] | undefined;
@@ -455,8 +471,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   };
   // Salary weighed (Kyle, Nov 22 2026: "Weigh cost in trade ideas", every season by weight, at the league's going rate):
   // each player's committed salary from My Team and the cap tables, priced at the contracts board's rate tonight.
-  const capTablesRead = await latestPayload<{ teams: Array<{ name: string; teamId: string; page?: FodsCapPage; error?: string }>; html?: Record<string, string> }>(db, "fods-cap-tables");
-  const salaries = salaryLookup({ values, myTeamId, ...(capRead ? { mine: capRead.payload.page } : {}), tables: capTablesRead ? rereadCapTables(capTablesRead.payload.teams, capTablesRead.payload.html) : [], seasons: windowSeasons(currentSeason, seasons) });
+  const salaries = salaryLookup({ values, myTeamId, ...(capRead ? { mine: capRead.payload.page } : {}), tables, seasons: windowSeasons(currentSeason, seasons) });
   let salaryMode: "shadow" | "on" = "shadow";
   try {
     salaryMode = frontOfficeConfig().trades?.salaryCost ?? "shadow";

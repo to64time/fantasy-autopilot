@@ -46,7 +46,7 @@ describe("the Cap tab's summer section", () => {
     expect(view.plan.holds.length).toBeGreaterThan(0);
     const html = render(view);
     expect(html).toContain("Summer 2027 · in order");
-    expect(html).toContain(`Cap holds · keep or renounce · ${view.plan.holds.length}`);
+    expect(html).toContain(`Cap holds · keep, renounce or sign-and-trade · ${view.plan.holds.length}`);
     expect(html).toContain('action="/api/act/saveHoldChoice"');
     expect(html).toContain(`name="name" value="${hold.name}"`);
     // Only the choice he does not have is offered, and Board's call only after a switch.
