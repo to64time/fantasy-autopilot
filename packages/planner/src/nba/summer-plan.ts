@@ -7,6 +7,8 @@
  * 1. Options and qualifying offers, as the plan calls them (by the date announced on Slack, CBA Pg. 8).
  * 2. Re-sign first each kept hold whose new deal is below his hold: signing replaces the hold, so it frees room.
  * 3. Renounce on WordPress each hold switched to Renounce: the hold comes off the books, his Bird rights end (Pg. 8).
+ *    Each hold switched to Sign-and-trade (Kyle, Dec 5 2026: "Checker + summer plan"; Pg. 5-6) goes to tonight's best
+ *    partner for its picks: his hold comes off once he signs and goes; with no partner tonight it stays.
  * 4. Use the room, best first: contracts taken for picks and free agents by their grade, each while it fits the room
  *    left under the soft cap (one contract per team; a use that does not gain is not taken).
  * 5. Re-sign last each kept hold whose new deal is above his hold: Bird rights go over the cap (Pg. 9), and his hold held
@@ -42,6 +44,8 @@ export interface SummerHoldRow {
   why: string;
   /** Renounce: the WordPress post for Kyle to post. */
   draft?: string;
+  /** Tonight's best sign-and-trade for him (whatever the switch): the partner, its picks, my gain a game, his new salary. */
+  signAndTrade?: { key: string; teamName: string; picks: string[]; me: number; newSalary: number; partners: number };
 }
 
 export interface SummerStepItem {
@@ -55,7 +59,7 @@ export interface SummerStepItem {
 }
 
 export interface SummerStep {
-  id: "options" | "resign-first" | "renounce" | "room" | "resign-last" | "picks" | "rest";
+  id: "options" | "resign-first" | "renounce" | "sign-and-trade" | "room" | "resign-last" | "picks" | "rest";
   title: string;
   when: string;
   items: SummerStepItem[];
@@ -115,16 +119,26 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
   const caps = growth.map((g) => grownCap(input.cap, g));
   const soft = caps.map((c) => c.bands.softCap);
   const resignUse = new Map((input.uses?.uses ?? []).filter((u) => u.kind === "re-sign").map((u) => [nbaNameKey(u.name), u]));
+  const stUse = new Map<string, SummerUse>();
+  for (const u of (input.uses?.uses ?? []).filter((x) => x.kind === "sign-and-trade")) {
+    const k = nbaNameKey(u.name);
+    if (!stUse.has(k) || u.me > stUse.get(k)!.me) stUse.set(k, u);
+  }
   // The holds with Kyle's switch, else his earlier call, else the board's.
   const holds: SummerHoldRow[] = plan.rows.filter(isHoldRow).map((r) => {
     const d = defaultOf(r);
     const switched = input.choices?.[r.name];
     const choice = switched ?? d.choice;
     const u = resignUse.get(nbaNameKey(r.name));
+    const st = stUse.get(nbaNameKey(r.name));
     const price = u ? u.next : r.worth !== undefined ? Math.round(r.worth) : undefined;
     const why = choice === "keep"
       ? `kept: re-signed with Bird rights${price !== undefined ? ` at about ${M(price)}${u?.priced === "quote" ? " (his agent's quote)" : " (the going rate; his agent sets the price)"}` : ""}`
-      : `renounced: his ${M(r.listed)} hold comes off the books and his Bird rights end (CBA Pg. 8)`;
+      : choice === "sign-and-trade"
+        ? st
+          ? `sign-and-trade: signed at about ${M(st.newSalary ?? 0)} and sent to ${st.teamName}${st.picks.length ? ` for ${st.picks.map((p) => p.name).join(" and ")}` : ""}; his ${M(r.listed)} hold comes off the books (CBA Pg. 5-6)`
+          : `sign-and-trade: no team takes him into its room and ends below apron #1 tonight, so his ${M(r.listed)} hold stays until he is traded or renounced (CBA Pg. 5-6)`
+        : `renounced: his ${M(r.listed)} hold comes off the books and his Bird rights end (CBA Pg. 8)`;
     return {
       id: r.id,
       name: r.name,
@@ -137,6 +151,7 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
       ...(u ? { me: u.me } : {}),
       why,
       ...(choice === "renounce" ? { draft: renounceDraft(team, r.name, plan.season, r.listed) } : {}),
+      ...(st && st.teamName ? { signAndTrade: { key: st.key, teamName: st.teamName, picks: st.picks.map((p) => p.name), me: st.me, newSalary: st.newSalary ?? 0, partners: st.partners ?? 0 } } : {}),
     };
   });
   const books = plan.scenarios.find((s) => s.id === "books");
@@ -174,6 +189,16 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
     title: "Renounce on WordPress",
     when: "before the room is used: a hold stays on the books until it is renounced (CBA Pg. 8)",
     items: holds.filter((h) => h.choice === "renounce").map((h) => ({ text: `${h.name}: renounce his ${M(h.hold)} hold`, change: -h.hold, ...(h.draft ? { draft: h.draft } : {}) })),
+  });
+  // 3b. Sign-and-trades: the hold comes off once he signs and goes; nothing comes back but picks.
+  close({
+    id: "sign-and-trade",
+    title: "Sign-and-trade",
+    when: "in the offseason, through his agent, the partner and a commissioner (CBA Pg. 5-6); before the room is used",
+    items: holds.filter((h) => h.choice === "sign-and-trade").map((h) => (h.signAndTrade
+      ? { text: `${h.name}: sign at about ${M(h.signAndTrade.newSalary)} and trade to ${h.signAndTrade.teamName}${h.signAndTrade.picks.length ? ` for ${h.signAndTrade.picks.join(" and ")}` : ""}: ${h.signAndTrade.me >= 0 ? "+" : ""}${h.signAndTrade.me.toFixed(2)} a game against him walking; his ${M(h.hold)} hold comes off`, change: -h.hold, use: h.signAndTrade.key }
+      : { text: `${h.name}: no partner tonight (a team taking him into its room and ending below apron #1); his ${M(h.hold)} hold stays until he is traded or renounced`, change: 0 })),
+    note: "The partner must end below apron #1 (CBA Pg. 5-6), judged on its committed books next season against this season's lines; one sending salary back is checked on the Trades page.",
   });
   // 4. The room, best first.
   const candidates = (input.uses?.uses ?? []).filter((u) => (u.kind === "absorb" || u.kind === "free-agent") && u.me > 0).sort((a, b) => b.me - a.me);
@@ -250,8 +275,9 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
   if (f0.floorGap > 0) rest.push({ text: `${M(f0.floorGap)} below the floor (${M(f0.payroll)} against ${M(caps[0]!.bands.floor)}): the CBA writes no penalty for it (a question for the commissioner)`, change: 0 });
   steps.push({ id: "rest", title: "What is left", when: "the rest of the offseason", items: rest, payroll: finalPayroll, room: soft.map((c, i) => c - finalPayroll[i]!) });
   const keptN = kept.length;
-  const renounced = holds.length - keptN;
-  const summary = `${plan.season}: ${holds.length} holds (${keptN} kept, ${renounced} renounced); ${taken.length ? `${taken.length} use${taken.length > 1 ? "s" : ""} of the room (${taken.map((u) => u.name).join(", ")})` : "no use of the room taken"}; ${M(f0.payroll)} after the picks, ${f0.bandLabel}`;
+  const traded = holds.filter((h) => h.choice === "sign-and-trade").length;
+  const renounced = holds.length - keptN - traded;
+  const summary = `${plan.season}: ${holds.length} holds (${keptN} kept, ${renounced} renounced${traded ? `, ${traded} sign-and-trade` : ""}); ${taken.length ? `${taken.length} use${taken.length > 1 ? "s" : ""} of the room (${taken.map((u) => u.name).join(", ")})` : "no use of the room taken"}; ${M(f0.payroll)} after the picks, ${f0.bandLabel}`;
   const notes = [
     `Room is under the soft cap: ${caps.map((c, i) => `${M(c.bands.softCap)}${growth[i] ? ` (+${Math.round(growth[i]! * 100)}%)` : " (this season's)"}`).join(", ")}; next season's lines are not announced.`,
     "Uses are tonight's grades, on the roster your switches made at the last nightly run; a switch changes the room here at once and the grades at the next run.",

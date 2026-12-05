@@ -90,12 +90,24 @@ minimum salaries), the number is not in this document.
   **Deni Avdija rule**: an RFA who signs elsewhere can only be traded with that team. **New apron limits on S&Ts**
   (Pg. 5): receiving team must end below apron #1 (an apron-#2 team must drop below apron #1, not just #2); a team above
   apron #2 may send a free agent out but take no salary back.
+  *Encoded Dec 5 2026* (Kyle: "Missing trade rules"; `cap.signAndTrade`): matched on the new contract's first year
+  (`CapContract.signAndTrade.salary`; the hold leaves the sender's books), the receiver must end below apron #1, a sender
+  above apron #2 takes no salary back, an RFA who signed with another team goes only to it. In the checker ("Sign-and-
+  trade: I sign and send" / "they sign and send") and in the summer plan beside Keep / Renounce ("Checker + summer plan").
 - **G-League cash** ($1k minimum) may be the only consideration when absorbing a contract into cap space (Pg. 5).
+  *Encoded Dec 5 2026* (`cap.gLeagueCashMin`): less than $1,000 is illegal, more than the team's G-League budget (FODS's
+  My Team, the Hawks only) is illegal; it moves no payroll; a side that sends nothing is told the CBA's way is cash.
 - Trades are posted on WordPress with reasoning and executed on Fantrax; once accepted on either they are final, but a
   lopsided or illegal one is reversed within 48 h (roster limits, unpaid salary increase, league integrity) (Pg. 6).
+  *Encoded Dec 5 2026 as a note on every check, never a verdict* (Kyle: "Note only"; `cap.reversal`), with each
+  team's league fee the trade raises and "pay it within 48 hours".
 - **Players signed or extended in the offseason cannot be traded until Nov 15** (Pg. 6). In 2026-27 the commissioner ran the restriction to Dec 1 (#league-announcements, Tue Dec 1 2026 6:24 AM PST: "The 12/1 trade restriction ... is now lifted"): `cap.offseasonSignedTradeableFrom` is 12-01.
 - **Trade deadline Jan 15** (Pg. 10); the commissioner confirmed it on Tue Dec 1 2026 (#league-announcements, 6:24 AM PST: "Happy trading season until the Trade Deadline of 1/15"), and Kyle plans for it ("Plan for Jan 15"). Fantrax's league settings said Thu Dec 31, 8:59 PM PST at the Oct 21 read, and trades are executed there: a trade after Dec 31 may need the commissioner on Fantrax (provision `trade-deadline`, encoded). Disabled Player Exception (50% of an injured-for-season player's salary, one
   transaction, expiring contract or 1-year deal, expires at the deadline, commissioner-approved) (Pg. 10).
+  *Encoded Dec 5 2026* (Kyle: "Flag + use once approved"; `cap.dpe`): the Hawks' daily run flags a player out for the
+  season (ESPN's OFS, or a return after the regular season) with a push and a Cap tab card (`#dpe`) carrying the amount
+  and a draft application; Kyle applies to Memphis himself and presses Approved; from then until Jan 15 the checker
+  and the ideas take one incoming player on an expiring contract at or under it (a deal end not known → `unclear`).
 
 ## Cap mechanics (Pg. 6-10) — the "cap" layer; every move here is Kyle's approval
 - Under the soft cap: sign anyone while the post-transaction payroll stays under; via trade net up to the cap *or*
@@ -113,6 +125,11 @@ minimum salaries), the number is not in this document.
   on WordPress (renouncing kills bird rights) (Pg. 8).
 - MLE/TPMLE up to 4 years at 5%, splittable; BAE 2 years at 5%; the full MLE doubles as a trade exception (not
   aggregable, multiple incoming players allowed under its value, simultaneous-trade parsing) (Pg. 9).
+  *Encoded Dec 5 2026* (Kyle: "Legal if MLE unused"; `cap.mleTradeException`, `cap.mleAmount`): a side the matching
+  fails that the full MLE covers is legal, a team below the tax line only (the taxpayer MLE is not a trade exception;
+  the Hawks' is TPMLE, so theirs gives none). The Hawks' MLE is read from FODS's My Team; another team's is never shown
+  to us, so its verdict reads "legal if <team>'s mid-level has at least $X unused", and Kyle confirms with that team
+  before sending. The ideas and the buyer screen may use it with the condition named.
 - Bird rights: own UFAs/RFAs (with a QO) up to 5 years, 25/30/35% of the cap max by tenure (sheet), 8% raises on a max,
   else 4 years at 5%; kept through declined options (Pg. 9). Minimum salary by tenure (sheet); age-38 rule: two seasons
   max (Pg. 10).

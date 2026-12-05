@@ -1,5 +1,5 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
-import type { RegisteredLeague } from "@fa/db";
+import { type RegisteredLeague, dpeInForce } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
 import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
 import { type OfferRow, type SentOffer, conflictLines, isSent } from "@fa/planner/nba-open-offers";
@@ -22,6 +22,7 @@ import { FINISH_KIND, type FinishSnapshot, tradeFinishEffect } from "@fa/planner
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
 import { type TradeLotteryView, moved, tradeLotteryView } from "@/lib/finish-odds";
 import { storedRuleset } from "@/lib/today";
+import { dpesFor } from "@/lib/summer";
 
 type Status = TradeTeamInput["players"][number]["status"];
 type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> };
@@ -32,6 +33,11 @@ const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array
 const millions = (v: string | string[] | undefined) => {
   const x = typeof v === "string" ? Number(v.replace(/[$,\sM]/gi, "")) : NaN;
   return Number.isFinite(x) && x > 0 ? Math.round(x * 1e6) : undefined;
+};
+/** "1000" or "$1,000" (dollars, as typed) → 1000; anything else nothing. */
+const dollarsOf = (v: string | string[] | undefined) => {
+  const x = typeof v === "string" ? Number(v.replace(/[$,\s]/g, "")) : NaN;
+  return Number.isFinite(x) && x > 0 ? Math.round(x) : undefined;
 };
 const easternToday = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
 const HAWKS_FANTRAX_ID = "ey8ec4urmo1jpsti";
@@ -94,6 +100,15 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const tkeepAmount = millions(q.tkeepm);
   const keep = keepId && keepAmount ? { id: keepId, amount: keepAmount } : undefined;
   const theyKeep = tkeepId && tkeepAmount ? { id: tkeepId, amount: tkeepAmount } : undefined;
+  // G-League cash both ways (CBA Pg. 6) and a sign-and-trade's new salary either way (Pg. 5-6; Kyle, Dec 5 2026).
+  const cash = dollarsOf(q.cash);
+  const theirCash = dollarsOf(q.tcash);
+  const stId = typeof q.st === "string" && q.st ? q.st : undefined;
+  const stAmount = millions(q.stm);
+  const tstId = typeof q.tst === "string" && q.tst ? q.tst : undefined;
+  const tstAmount = millions(q.tstm);
+  const signAndTrade = stId && stAmount ? { id: stId, amount: stAmount } : undefined;
+  const theySignAndTrade = tstId && tstAmount ? { id: tstId, amount: tstAmount } : undefined;
   // Re-sign or walk switched on this page (build C): "id:r" re-signs him, "id:w" lets him walk.
   const switches: Record<string, ResignChoice> = Object.fromEntries(list(q.rs).flatMap((x) => { const [id, c] = x.split(":"); return id && (c === "r" || c === "w") ? [[id, c === "r" ? "re-sign" : "walk"] as const] : []; }));
   // This trade's address with the kept amounts and the re-sign switches given (the links below build on it).
@@ -104,6 +119,10 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     for (const [k, v] of [["give", give], ["get", get], ["picks", givePicks], ["tpicks", getPicks]] as const) if (v.length) u.set(k, v.join(","));
     if (o.keep) { u.set("keep", o.keep.id); u.set("keepm", String(o.keep.amount / 1e6)); }
     if (o.theyKeep) { u.set("tkeep", o.theyKeep.id); u.set("tkeepm", String(o.theyKeep.amount / 1e6)); }
+    if (cash) u.set("cash", String(cash));
+    if (theirCash) u.set("tcash", String(theirCash));
+    if (signAndTrade) { u.set("st", signAndTrade.id); u.set("stm", String(signAndTrade.amount / 1e6)); }
+    if (theySignAndTrade) { u.set("tst", theySignAndTrade.id); u.set("tstm", String(theySignAndTrade.amount / 1e6)); }
     const rs = Object.entries(o.switches);
     if (rs.length) u.set("rs", rs.map(([id, c]) => `${id}:${c === "re-sign" ? "r" : "w"}`).join(","));
     return `${base}?${u.toString()}`;
@@ -135,6 +154,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
   // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not checked.
   const ruleset = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  // An approved DPE until the trade deadline (the Cap tab; Kyle, Dec 5 2026: "Flag + use once approved").
+  const dpe = ruleset?.cap ? dpeInForce({ dpes: await dpesFor(db(), l.id, ruleset.cap.season) }, { season: ruleset.cap.season, today: easternToday(new Date()) }) : undefined;
   // The offer's contracts for their side, from their newest cap table (every season), read before the Rosters page.
   const capTable = offer && team && offer.teamId === team.id ? offerCapTable(offer) : undefined;
   const result =
@@ -152,6 +173,11 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           ruleset,
           ...(keep ? { keep } : {}),
           ...(theyKeep ? { theyKeep } : {}),
+          ...(cash ? { cash } : {}),
+          ...(theirCash ? { theirCash } : {}),
+          ...(signAndTrade ? { signAndTrade } : {}),
+          ...(theySignAndTrade ? { theySignAndTrade } : {}),
+          ...(dpe ? { dpe } : {}),
           // Re-sign or walk (build C, Dec 3 2026): the board's calls and rate, tonight's deal ends, the switches here.
           resign: { ...(contractsSnap?.payload.cards ? { cards: contractsSnap.payload.cards } : {}), ...(contractsSnap?.payload.rate ? { rate: contractsSnap.payload.rate } : {}), ...(leagueSnap?.payload.resign ? { through: leagueSnap.payload.resign.through } : {}), switches },
         })
@@ -238,6 +264,20 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
             <label className="field">They keep (salary withheld)
               <select name="tkeep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <input name="tkeepm" inputMode="decimal" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
+            </label>
+            <label className="field">G-League cash I send
+              <input name="cash" inputMode="numeric" placeholder="$, at least 1,000" defaultValue={cash ? String(cash) : ""} />
+            </label>
+            <label className="field">G-League cash they send
+              <input name="tcash" inputMode="numeric" placeholder="$, at least 1,000" defaultValue={theirCash ? String(theirCash) : ""} />
+            </label>
+            <label className="field">Sign-and-trade: I sign and send (offseason)
+              <select name="st" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="stm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
+            </label>
+            <label className="field">Sign-and-trade: they sign and send
+              <select name="tst" defaultValue={tstId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tstm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={tstAmount ? String(tstAmount / 1e6) : ""} />
             </label>
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
@@ -728,7 +768,7 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
               {s.cite ? <span className="muted"> ({s.cite})</span> : null}
             </div>
           ))}
-          {check.findings.filter((f) => !f.about && (!f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule)))).map((f, k) => (
+          {check.findings.filter((f) => f.about !== "withholding" && (!f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule)))).map((f, k) => (
             <div key={k} className={f.level === "illegal" ? "bad" : f.level === "note" ? "muted" : "warn"}>{f.text}{f.cite ? <span className="muted"> ({f.cite})</span> : null}</div>
           ))}
         </>

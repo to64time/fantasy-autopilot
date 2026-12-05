@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, holdChoicesOf, isPaused, leagues, pause, recordHoldChoice, recordOfferClose, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
+import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, dpeInForce, holdChoicesOf, isPaused, leagues, pause, recordDpe, recordHoldChoice, recordOfferClose, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 const now = new Date("2026-10-27T18:00:00Z");
@@ -169,6 +169,9 @@ describe("Keep / Renounce on a cap hold (build F, Dec 5 2026)", () => {
     expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "default" }, "kyle:site", now)).toEqual({ changed: false });
     expect(holdChoicesOf(await stored(db, "hawks"))).toEqual({ "Precious Achiuwa": "keep" });
     expect(holdChoicesOf(undefined)).toEqual({});
+    // A sign-and-trade is a switch too (Kyle, Dec 5 2026: "Checker + summer plan").
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "sign-and-trade" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(holdChoicesOf(await stored(db, "hawks"))["Kyle Kuzma"]).toBe("sign-and-trade");
     await close();
   });
 
@@ -178,6 +181,46 @@ describe("Keep / Renounce on a cap hold (build F, Dec 5 2026)", () => {
     await expect(recordHoldChoice(db, "hawks", { name: " ", choice: "keep" }, "kyle:site", now)).rejects.toThrow(SettingsError);
     await expect(recordHoldChoice(db, "hawks", { name: "Ky\u0007le", choice: "keep" }, "kyle:site", now)).rejects.toThrow(SettingsError);
     expect((await stored(db, "hawks")).holdChoices).toBeUndefined();
+    await close();
+  });
+});
+
+describe("the Disabled Player Exception (Kyle, Dec 5 2026: \"Flag + use once approved\")", () => {
+  const simmons = { player: "Ben Simmons", season: "2026-27" };
+  it("a flag is kept once and never undoes Kyle's Approved; Used and Clear follow", async () => {
+    const { db, close } = await setup();
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "flagged", amount: 2_695_350, why: "ESPN expects him back Oct 1, 2027", until: "2027-01-15" }, "system:hawks-daily", now)).toEqual({ changed: true });
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "flagged", amount: 1 }, "system:hawks-daily", now)).toEqual({ changed: false });
+    expect(dpeInForce(await stored(db, "hawks"), { season: "2026-27", today: "2026-12-10" })).toBeUndefined();
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "approved" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "flagged" }, "system:hawks-daily", now)).toEqual({ changed: false });
+    const s = await stored(db, "hawks");
+    expect(s.dpes).toEqual([{ ...simmons, status: "approved", amount: 2_695_350, why: "ESPN expects him back Oct 1, 2027", until: "2027-01-15", at: now.toISOString(), by: "kyle:site" }]);
+    expect(dpeInForce(s, { season: "2026-27", today: "2027-01-15" })).toEqual({ player: "Ben Simmons", amount: 2_695_350 });
+    // It expires at the trade deadline, and is for its own season only.
+    expect(dpeInForce(s, { season: "2026-27", today: "2027-01-16" })).toBeUndefined();
+    expect(dpeInForce(s, { season: "2027-28", today: "2026-12-10" })).toBeUndefined();
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "used" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(dpeInForce(await stored(db, "hawks"), { season: "2026-27", today: "2026-12-10" })).toBeUndefined();
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "clear" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(await recordDpe(db, "hawks", { ...simmons, status: "clear" }, "kyle:site", now)).toEqual({ changed: false });
+    expect((await stored(db, "hawks")).dpes).toEqual([]);
+    await close();
+  });
+
+  it("without a stored deadline, the caller's applies; bad input is refused", async () => {
+    const { db, close } = await setup();
+    await recordDpe(db, "hawks", { ...simmons, status: "approved", amount: 2_000_000 }, "kyle:site", now);
+    const s = await stored(db, "hawks");
+    expect(dpeInForce(s, { season: "2026-27", today: "2027-01-20" })).toEqual({ player: "Ben Simmons", amount: 2_000_000 });
+    expect(dpeInForce(s, { season: "2026-27", today: "2027-01-20", deadline: "2027-01-15" })).toBeUndefined();
+    await expect(recordDpe(db, "hawks", { ...simmons, status: "granted" as "approved" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordDpe(db, "hawks", { ...simmons, season: "2026", status: "approved" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordDpe(db, "hawks", { ...simmons, status: "approved", amount: -5 }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordDpe(db, "hawks", { ...simmons, status: "approved", until: "Jan 15" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    // An approved DPE without an amount is not one the checks can use.
+    await recordDpe(db, "hawks", { player: "Other", season: "2026-27", status: "approved" }, "kyle:site", now);
+    expect(dpeInForce(await stored(db, "hawks"), { season: "2026-27", today: "2026-12-10" })).toEqual({ player: "Ben Simmons", amount: 2_000_000 });
     await close();
   });
 });

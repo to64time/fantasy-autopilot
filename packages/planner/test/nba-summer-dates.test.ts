@@ -22,6 +22,7 @@ describe("which posts date a summer step", () => {
     expect(summerDateOf(post("QOs are due 6/28; renounce any cap holds by 6/30.", { kind: "general" }))!.steps.map((s) => s.step)).toEqual(["options", "renounce"]);
     expect(summerDateOf(post("The rookie draft is Jun. 25 and the lottery Jun 1", { kind: "other", channel: { id: "C2", name: "questions-or-commish-help", kind: "channel" } }))!).toEqual({ steps: [{ step: "picks", label: "the rookie draft" }], date: "Jun. 25" });
     expect(summerDateOf(post("Team options and re-signings: decide by 07/05/2027."))!.steps.map((s) => s.step)).toEqual(["options", "resign-last"]);
+    expect(summerDateOf(post("Sign-and-trades open July 6 (S&Ts need a commish)."))).toEqual({ steps: [{ step: "sign-and-trade", label: "sign-and-trades" }], date: "July 6" });
     // No date, or no step word, or a 50/50 that is no date: nothing.
     expect(summerDateOf(post("Free agency opens soon."))).toBeUndefined();
     expect(summerDateOf(post("The trade deadline is Jan 15."))).toBeUndefined();

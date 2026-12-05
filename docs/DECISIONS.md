@@ -334,6 +334,21 @@ session log (`docs/history/`) has the conversations.
     kept player is re-signed at his agent's quote, else the league's going rate; the room follows.
   - **"Cap tab + pushes"**: the summer's steps in order on the Cap tab with the room after each, a push when a step's
     date is announced on Slack, and a WordPress draft for each renouncement (Kyle posts it).
+- **"whats left to build"** (about 11:40 AM PST, after build F shipped): multiple choice, **"Missing trade rules"**:
+  the CBA's trade rules the checker did not encode (sign-and-trades and their apron limits, the Deni Avdija rule,
+  G-League cash, the 48-hour reversal, the MLE and the DPE as trade exceptions; `docs/CBA-DIGEST.md` → Trades). His
+  four answers (multiple choice, about 11:50 AM PST):
+  - **"Legal if MLE unused"**: a trade legal only with the other team's full MLE used as a trade exception shows as
+    legal with the condition named ("if their MLE has $X unused"; FODS shows only Kyle's own MLE), and trade ideas and
+    the buyer screen may use it; Kyle confirms with the other team before sending.
+  - **"Flag + use once approved"**: a push and a Cap tab line when one of his players is out for the season, with the
+    Disabled Player Exception he would bring (Kyle applies to Memphis himself); once Kyle says it is approved it is
+    recorded, and the checker and trade ideas use it until the Jan 15 deadline. (Ben Simmons, a torn Achilles, ESPN's
+    return date Oct 2027: about $2.70M.)
+  - **"Checker + summer plan"**: sign-and-trades in the checker (a new salary for a free agent signed and traded) and in
+    the summer plan, beside Keep / Renounce for each hold, with the grade.
+  - **"Note only"**: the 48-hour reversal (roster limits, an unpaid fee increase, a lopsided trade) is a note on every
+    trade check, no computed verdict; lopsided is the commissioners' judgment.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

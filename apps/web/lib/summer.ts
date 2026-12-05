@@ -3,7 +3,7 @@
  * `hawks-summer` grades, Kyle's Keep / Renounce switches from the league's settings, and the offseason plan, put in order
  * by `@fa/planner` `summerPlan` on each view (a switch moves the room at once). Pure but for `holdChoicesFor`.
  */
-import { type Db, holdChoicesOf, leagues } from "@fa/db";
+import { type Db, type DpeRecord, holdChoicesOf, leagues } from "@fa/db";
 import { type SummerPlan, summerPlan } from "@fa/planner/nba-summer-plan";
 import type { HoldChoice, SummerUses } from "@fa/planner/nba-summer";
 import type { Cap } from "@fa/rules";
@@ -30,4 +30,10 @@ export function summerView(i: { plan: HawksOffseasonSnapshot | undefined; uses: 
   const keys = new Set([...Object.keys(graded), ...Object.keys(i.choices)]);
   const stale = !!i.uses && [...keys].some((k) => graded[k] !== i.choices[k]);
   return { plan, stale };
+}
+
+/** Kyle's DPE lines for a league and season (`leagues.settings.dpes`; Kyle, Dec 5 2026: "Flag + use once approved"). */
+export async function dpesFor(database: Db, leagueId: string, season: string | undefined): Promise<DpeRecord[]> {
+  const [row] = await database.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
+  return (row?.settings?.dpes ?? []).filter((x) => !season || x.season === season);
 }

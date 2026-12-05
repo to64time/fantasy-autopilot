@@ -10,7 +10,7 @@
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
-import { type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
+import { type DpeRecord, type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
@@ -268,7 +268,7 @@ const HOLD_CHOICES_KEPT = 60;
  * board's call: one record per player (the newest kept), in `settings.holdChoices`. Returns whether anything changed.
  */
 export async function recordHoldChoice(db: Db, leagueId: string, c: { name: string; choice: HoldChoiceRecord["choice"] | "default" }, actor: string, now: Date = new Date()): Promise<{ changed: boolean }> {
-  if (!["keep", "renounce", "default"].includes(c.choice)) throw new SettingsError(`not a hold choice: ${c.choice}`);
+  if (!["keep", "renounce", "sign-and-trade", "default"].includes(c.choice)) throw new SettingsError(`not a hold choice: ${c.choice}`);
   const name = text(c.name, "the player", 60);
   return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
     const list = current.holdChoices ?? [];
@@ -284,6 +284,51 @@ export async function recordHoldChoice(db: Db, leagueId: string, c: { name: stri
 /** Kyle's hold switches by player name (the Cap tab, the nightly summer grades). */
 export function holdChoicesOf(settings: Pick<LeagueSettings, "holdChoices"> | null | undefined): Record<string, HoldChoiceRecord["choice"]> {
   return Object.fromEntries((settings?.holdChoices ?? []).map((x) => [x.name, x.choice]));
+}
+
+const DPES_KEPT = 20;
+
+/**
+ * A Disabled Player Exception (CBA Pg. 10; Kyle, Dec 5 2026: "Flag + use once approved"): "flagged" by the daily run
+ * (kept once: a flag never undoes Kyle's Approved or Used), "approved" or "used" by Kyle on the Cap tab, "clear" to
+ * drop it. One record per player and season. Returns whether anything changed.
+ */
+export async function recordDpe(
+  db: Db,
+  leagueId: string,
+  c: { player: string; season: string; status: DpeRecord["status"] | "clear"; amount?: number; why?: string; until?: string },
+  actor: string,
+  now: Date = new Date(),
+): Promise<{ changed: boolean }> {
+  if (!["flagged", "approved", "used", "clear"].includes(c.status)) throw new SettingsError(`not a DPE status: ${c.status}`);
+  const player = text(c.player, "the player", 60);
+  const season = text(c.season, "the season", 10);
+  if (!/^\d{4}-\d{2}$/.test(season)) throw new SettingsError(`not a season: ${season}`);
+  if (c.amount !== undefined && !(Number.isFinite(c.amount) && c.amount > 0)) throw new SettingsError("a DPE's amount is a positive number of dollars");
+  if (c.until !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(c.until)) throw new SettingsError(`not a day: ${c.until}`);
+  return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
+    const list = current.dpes ?? [];
+    const same = (x: DpeRecord) => x.player === player && x.season === season;
+    const was = list.find(same);
+    const others = list.filter((x) => !same(x));
+    if (c.status === "clear") return was ? { next: { ...current, dpes: others }, result: { changed: true } } : { result: { changed: false } };
+    if (c.status === "flagged" && was) return { result: { changed: false } };
+    if (was?.status === c.status) return { result: { changed: false } };
+    const amount = c.amount ?? was?.amount;
+    const why = c.why ?? was?.why;
+    const until = c.until ?? was?.until;
+    const record: DpeRecord = { player, season, status: c.status, ...(amount !== undefined ? { amount: Math.round(amount) } : {}), ...(why ? { why: text(why, "the reason", 80) } : {}), ...(until ? { until } : {}), at: now.toISOString(), by: actor };
+    return { next: { ...current, dpes: [...others, record].slice(-DPES_KEPT) }, result: { changed: true } };
+  });
+}
+
+/**
+ * The DPE the trade checks may use (Pg. 10): approved by the commissioner, not used, with its amount, for `season`, up
+ * to its trade deadline (the record's `until`, else `deadline`; the DPE expires at it). The newest when there are several.
+ */
+export function dpeInForce(settings: Pick<LeagueSettings, "dpes"> | null | undefined, o: { season: string; today: string; deadline?: string }): { player: string; amount: number } | undefined {
+  const r = (settings?.dpes ?? []).filter((x) => x.season === o.season && x.status === "approved" && x.amount !== undefined && !((x.until ?? o.deadline) && o.today > (x.until ?? o.deadline)!)).at(-1);
+  return r ? { player: r.player, amount: r.amount! } : undefined;
 }
 
 /** The pauses in force for a league: its own (whole league or one move type) and global ones. */

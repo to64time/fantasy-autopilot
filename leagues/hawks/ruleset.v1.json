@@ -520,6 +520,75 @@
         "locator": "#league-announcements, Memphis Grizzlies (Commish), Mon Nov 16 2026 7:06 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1794841600622959)",
         "quote": "To follow the real NBA, teams must now accept or decline team options on 1st-round rookie-scale contracts by NOVEMBER 30th. This applies to any player drafted in the 1st round of our league who has a 3rd- or 4th-year team option on next season's contract. ... we have decided to put that date at 11/30 for this season. Next season and moving forward it will be October 25th. To do this, please navigate to My Team → scroll to bottom right → exercise or decline. Any players that have not been decided on by November 30th will be auto-accepted."
       }
+    },
+    "mleTradeException": {
+      "value": {
+        "underTaxOnly": true,
+        "parse": true
+      },
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 9 Mid-Level and Bi-Annual Exceptions; Simultaneous Trades",
+        "quote": "The full mid-level exception (available to those under the luxury tax line) can be used as a trade exception. This cannot be aggregated with other tools or players in a salary matching maneuver, but you can acquire multiple players in one transaction using this exception as long as their salaries collectively fall under the value of the full mid-level exception. This tool is only available to the full mid-level and not the tax-payers mid-level exception (TPMLE). If it is used as a trade exception, it cannot be used to sign a free agent. ... the incoming player (not the net of incoming minus outgoing) will be used as the value that uses this exception. ... Player A matches with Player C, and Player B matches with the mid-level exception.",
+        "note": "Encoded in @fa/rules checkTradeSalary (Kyle, Dec 5 2026: \"Legal if MLE unused\"): a team's band is judged as for every trade rule (cap.bandAfterTrade); FODS shows each team's MLE use only on its own My Team page, so for any team but the Hawks the unused part is assumed whole and the condition is named in the check."
+      }
+    },
+    "mleAmount": {
+      "value": 15044000,
+      "source": {
+        "source": "fods-my-team",
+        "locator": "My Team, Mid-Level Exception box (Used $15,044,000, Remaining $0, tag TPMLE), the reads of Dec 4-5 2026",
+        "note": "The Hawks used this season's mid-level on Precious Achiuwa: $15,044,000 is 9.12% of the $164,961,000 soft cap to the dollar, the real NBA's share for the non-taxpayer mid-level, so it is taken as the full MLE every team under the tax has this season (the league office sheet, which has the amount, is not read). The TPMLE's amount is not written (provision tpmle-length)."
+      }
+    },
+    "dpe": {
+      "value": {
+        "share": 0.5
+      },
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 10 Disabled Player Exception",
+        "quote": "Teams can apply for a Disabled Player Exception (DPE) when a player on their roster is out for the season. This DPE can be used as a trade or signing exception for ONE transaction and is worth 50% of the injured player's salary. For trades, it can only be used to acquire an expiring contract. For signing, it can only be used on a 1-year deal. Whatever route you decide, the salary must be less than the DPE, and it can only be used on one player. The DPE expires at the trade deadline each year. This exception cannot be aggregated with any other tools (or other DPE's) and is available to all teams if approved by the Commissioner.",
+        "note": "Kyle, Dec 5 2026: \"Flag + use once approved\": the system flags his player out for the season (ESPN's return date after the regular season) with the DPE he would bring; Kyle applies to the commissioner; once Kyle records it approved (the Cap tab), the checker uses it until the deadline or until he marks it used. Whether it may cover one incoming player while outgoing salary matches the others is not written (the parsing is written for the mid-level): judged unclear."
+      }
+    },
+    "gLeagueCashMin": {
+      "value": 1000,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6 Trades",
+        "quote": "You are now allowed to trade from your G-League budget as a form of “cash considerations,” similar to how it functions in the real NBA. If you have cap space available to absorb a player’s contract but prefer not to send an asset in return, you can now include a minimum of $1k in G-League cash to complete the deal.",
+        "note": "Cash moves no payroll. The Hawks' G-League budget is read from FODS's My Team (G-League Budget); cash above it is illegal in the check."
+      }
+    },
+    "signAndTrade": {
+      "value": {
+        "receiverEndsBelowApron1": true,
+        "senderOverApron2TakesNoSalary": true,
+        "offerSheetTeamOnly": true
+      },
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5-6 Trades (sign-and-trade, the Deni Avdija Rule, First Apron and Second Apron limits); Pg. 8 Tax Apron #1 Limitations (B)",
+        "quote": "S&Ts are based on the newly signed contract and follow the incoming vs outgoing salary distribution that traditional trades use. These can be conducted on UFA’s and RFA’s. ... This must be subsequently completed and organized using the player’s agent, a trade partner, and one of the three commissioners. If a third party signs and agrees to a contract with your RFA, you can only work out a trade with that team, not reroute them elsewhere (known as the Deni Avdija Rule). ... A team cannot acquire a player via sign-and-trade if doing so would leave them over the first apron. ... it must drop below the first apron, not just below the second ... A team above the second apron may send its own free agent out via sign-and-trade, but cannot take back any salary in return.",
+        "note": "Kyle, Dec 5 2026: \"Checker + summer plan\". The sender's books carry his cap hold (what leaves them); the matching and the receiver's books use the new contract's first year. A sender above apron #2 is judged on its payroll before the trade."
+      }
+    },
+    "reversal": {
+      "value": {
+        "hours": 48,
+        "reasons": [
+          "it puts a team over the roster limits (post the corresponding moves in the trade thread)",
+          "it is illegal by salary limits and a salary increase is not paid within 48 hours",
+          "it is deemed lopsided or detrimental to the integrity of the league"
+        ]
+      },
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6 Trades (A)-(C)",
+        "quote": "If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams. ... The reversal of trades happens if: (A) The trade puts a team over the roster limits ... (B) The trade is illegal by salary limitations and payment is not made within 48 hours for any increases in salary. (C) The trade is deemed lopsided or detrimental to the integrity of the league.",
+        "note": "Kyle, Dec 5 2026: \"Note only\": a note on every trade check, never a computed verdict; lopsided is the commissioners' judgment."
+      }
     }
   },
   "provisions": [
@@ -655,11 +724,11 @@
     },
     {
       "id": "trade-restrictions",
-      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), two-ways out of matching, Stepien rule and the apron #2 pick freeze, offseason signings untradeable before Nov 15 (Dec 1 in 2026-27, the commissioner's), deadline Jan 15 (the CBA and the commissioner; provision trade-deadline): encoded in `cap` and checked by @fa/rules checkTradeSalary (grade only). Not encoded: sign-and-trades and their apron limits, the Deni Avdija rule, G-League cash considerations, the 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
+      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), two-ways out of matching, Stepien rule and the apron #2 pick freeze, offseason signings untradeable before Nov 15 (Dec 1 in 2026-27, the commissioner's), deadline Jan 15 (the CBA and the commissioner; provision trade-deadline): encoded in `cap` and checked by @fa/rules checkTradeSalary (grade only). Added Dec 5 2026 (Kyle: \"Missing trade rules\"): sign-and-trades matched on the new contract, the receiver ending below apron #1, a sender above apron #2 taking no salary back and the Deni Avdija rule (`cap.signAndTrade`); G-League cash of at least $1,000 within the team's budget, moving no payroll (`cap.gLeagueCashMin`); the full mid-level as a trade exception under the tax, parsed as the CBA's Simultaneous Trades example (`cap.mleTradeException`, `cap.mleAmount`; another team's unused part is never read, so such a trade is legal on that named condition); an approved DPE taking one expiring contract below it (`cap.dpe`); the 48-hour reversal as a note on every check, never a verdict (`cap.reversal`). The system may grade an offer against these; it never sends or accepts one.",
       "status": "encoded",
       "source": {
         "source": "cba-2026-27",
-        "locator": "Pg. 5-7, Pg. 10"
+        "locator": "Pg. 5-7, Pg. 9-10"
       },
       "encodedBy": [
         "cap",

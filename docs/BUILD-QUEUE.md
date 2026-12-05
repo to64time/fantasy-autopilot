@@ -148,8 +148,9 @@ claim states. Not built: trade notes stay names as typed (the planner matches th
 ruleset's `cap` block and `@fa/rules` `cap.ts` (tested on every worked example in the CBA), FODS's My Team parser
 (verified) and Rosters parser (unverified), the read-only Browserless FODS browser, `hawks-cap` nightly and the Cap
 page. Open points are `ask-commissioner` provisions (tax method, G-League salaries, one-for-many within apron #2, the
-band basis, withheld salary). Not built: sign-and-trade rules, the Deni Avdija rule, G-League cash, exceptions (MLE as a
-trade exception, DPE).
+band basis, withheld salary). Built Dec 5 2026 (Kyle: "Missing trade rules"; `docs/CBA-DIGEST.md` → Trades): the
+sign-and-trade rules and the Deni Avdija rule, G-League cash, the MLE and the DPE as trade exceptions, the 48-hour
+reversal as a note.
 
 **Exists:** `docs/CBA-DIGEST.md` (the bands, trade matching, cap mechanics, page-cited), `leagues/hawks/ruleset.v1.json`.
 **Build:**

@@ -552,17 +552,78 @@ export interface SalaryBook {
   team: string;
   /** Payroll before the trade; undefined = not read. */
   payroll?: number;
-  /** FODS's contracts: name, this season's salary, unit ("active", "ir", "g-league", "two-way"...). */
-  contracts: ReadonlyArray<{ name: string; salary: number | null; unit: string }>;
+  /**
+   * FODS's contracts: name, this season's salary, unit ("active", "ir", "g-league", "two-way"...), and the deal's last
+   * season when a page with every season showed it (My Team, a cap table; the Rosters cards show this season only).
+   */
+  contracts: ReadonlyArray<{ name: string; salary: number | null; unit: string; through?: string }>;
   /** Players on the main roster now. */
   mainRoster?: number;
+  /**
+   * The full mid-level's unused part, as a trade exception (CBA Pg. 9): the Hawks' read from FODS's My Team (`known`).
+   * Another team's is never read: the checks take it as unused (`mleUnread`), legal on that named condition (Kyle, Dec 5
+   * 2026: "Legal if MLE unused").
+   */
+  mle?: { unused: number; known: boolean };
+  /** An approved, unused DPE (Pg. 10; Kyle, Dec 5 2026: "Flag + use once approved"), until the trade deadline. */
+  dpe?: { amount: number; player: string };
+  /** The G-League budget (FODS's My Team), for G-League cash (Pg. 6). */
+  cashBudget?: number;
 }
 
 function contractOf(book: SalaryBook, id: string, name: string): CapContract {
   const key = nbaNameKey(name);
   const hits = book.contracts.filter((c) => nbaNameKey(c.name) === key);
   const c = hits.length === 1 ? hits[0] : undefined;
-  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" ? { gLeague: true } : {}), ...(c?.unit === "ir" ? { ir: true } : {}) };
+  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" ? { gLeague: true } : {}), ...(c?.unit === "ir" ? { ir: true } : {}), ...(c?.through ? { through: c.through } : {}) };
+}
+
+/** The deal's last season on a page with every season: the last with a salary that is no cap hold or qualifying offer. */
+export function fodsThrough(years: ReadonlyArray<{ season: string; salary: number | null; kind?: string }>): string | undefined {
+  return years.filter((y) => y.salary !== null && !(y.kind && UNCOMMITTED.has(y.kind))).at(-1)?.season;
+}
+
+/** The mid-level another team's check assumes (never read): the full MLE, unused. */
+export const mleUnread = (ruleset: Ruleset): SalaryBook["mle"] => (ruleset.cap?.mleAmount ? { unused: ruleset.cap.mleAmount.value, known: false } : undefined);
+
+/**
+ * The Hawks' salary book from FODS's My Team (`payroll` on FODS's own count, `fodsPayroll`): every contract with its
+ * deal's end, the mid-level's unused part as FODS shows it (none under the taxpayer MLE, which is never a trade
+ * exception, Pg. 9), the G-League budget, and an approved DPE when there is one.
+ */
+export function myFodsBook(
+  page: { units: ReadonlyArray<{ contracts: ReadonlyArray<{ name: string; salary: number | null; unit: string; years: ReadonlyArray<{ season: string; salary: number | null; kind?: string }> }> }>; mle?: { remaining?: number; status?: string }; gLeagueBudget?: number },
+  o: { team: string; payroll: number; mainRoster?: number; dpe?: SalaryBook["dpe"] },
+): SalaryBook {
+  const mle = page.mle;
+  const fullMle = mle?.remaining !== undefined && !/\btp|tax/i.test(mle.status ?? "");
+  return {
+    team: o.team,
+    payroll: o.payroll,
+    contracts: page.units.flatMap((u) => u.contracts.map((c) => {
+      const through = fodsThrough(c.years);
+      return { name: c.name, salary: c.salary, unit: c.unit, ...(through ? { through } : {}) };
+    })),
+    ...(o.mainRoster !== undefined ? { mainRoster: o.mainRoster } : {}),
+    ...(fullMle ? { mle: { unused: mle!.remaining!, known: true } } : {}),
+    ...(o.dpe ? { dpe: o.dpe } : {}),
+    ...(page.gLeagueBudget !== undefined ? { cashBudget: page.gLeagueBudget } : {}),
+  };
+}
+
+/** The exceptions and cash budget a book brings to a side; another team's mid-level as `mleUnread` when not read. */
+function exceptionsOf(ruleset: Ruleset, book: SalaryBook, other: boolean): Pick<CapTradeSide, "mle" | "dpe" | "cashBudget"> {
+  const mle = book.mle ?? (other ? mleUnread(ruleset) : undefined);
+  return { ...(mle ? { mle } : {}), ...(book.dpe ? { dpe: book.dpe } : {}), ...(book.cashBudget !== undefined ? { cashBudget: book.cashBudget } : {}) };
+}
+
+/**
+ * The finding an idea shows: the verdict's own first, else the exception a legal trade leans on (its named condition),
+ * else the first that is not the reversal note every check carries.
+ */
+function headlineOf(check: TradeCheck): string | undefined {
+  const f = check.findings.find((x) => x.level === check.verdict) ?? check.findings.find((x) => x.about === "exception") ?? check.findings.find((x) => x.about !== "reversal");
+  return f ? (f.cite ? `${f.text} (${f.cite})` : f.text) : undefined;
 }
 
 /** `checkTradeSalary` for an idea; "unchecked" while either side's salaries are not read. */
@@ -570,11 +631,11 @@ export function ideaSalaryCheck(ruleset: Ruleset, date: string, me: SalaryBook |
   if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
   if (!me?.contracts.length || me.payroll === undefined) return { verdict: "unchecked", note: "my salaries are not read yet (FODS)" };
   if (!them?.contracts.length) return { verdict: "unchecked", note: `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` };
-  const a: CapTradeSide = { team: me.team, payroll: me.payroll, gives: give.map((p) => contractOf(me, p.id, p.name)), ...(me.mainRoster !== undefined ? { mainRoster: me.mainRoster } : {}) };
-  const b: CapTradeSide = { team: them.team, ...(them.payroll !== undefined ? { payroll: them.payroll } : {}), gives: get.map((p) => contractOf(them, p.id, p.name)), ...(them.mainRoster !== undefined ? { mainRoster: them.mainRoster } : {}) };
+  const a: CapTradeSide = { team: me.team, payroll: me.payroll, gives: give.map((p) => contractOf(me, p.id, p.name)), ...(me.mainRoster !== undefined ? { mainRoster: me.mainRoster } : {}), ...exceptionsOf(ruleset, me, false) };
+  const b: CapTradeSide = { team: them.team, ...(them.payroll !== undefined ? { payroll: them.payroll } : {}), gives: get.map((p) => contractOf(them, p.id, p.name)), ...(them.mainRoster !== undefined ? { mainRoster: them.mainRoster } : {}), ...exceptionsOf(ruleset, them, true) };
   const check = checkTradeSalary(ruleset, { date, a, b });
-  const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
-  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}) };
+  const note = headlineOf(check);
+  return { verdict: check.verdict, ...(note ? { note } : {}) };
 }
 
 /** One piece of a brainstorm version for the cap check: a player by name, or a pick. */
@@ -632,20 +693,21 @@ export function brainstormSalaryCheck(
       return keep && keep.id === p.id && c.salary !== undefined ? { ...c, withheld: keep.amount } : c;
     });
   const picks = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
-  const side = (book: SalaryBook & { ownedPicks?: DraftPick[] }, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }): CapTradeSide => ({
+  const side = (book: SalaryBook & { ownedPicks?: DraftPick[] }, pieces: readonly CheckPiece[], other: boolean, keep?: { id: string; amount: number }): CapTradeSide => ({
     team: book.team,
     ...(book.payroll !== undefined ? { payroll: book.payroll } : {}),
     gives: players(book, pieces, keep),
     givesPicks: picks(pieces),
     ...(book.ownedPicks ? { ownedPicks: book.ownedPicks } : {}),
     ...(book.mainRoster !== undefined ? { mainRoster: book.mainRoster } : {}),
+    ...exceptionsOf(ruleset, book, other),
   });
-  const check = checkTradeSalary(ruleset, { date, a: side(me, give, withheld), b: side(them, get) });
+  const check = checkTradeSalary(ruleset, { date, a: side(me, give, false, withheld), b: side(them, get, true) });
   const over = check.sides.map((s) => (s.verdict === "illegal" && s.allowedIn !== undefined ? s.matchIn - s.allowedIn : 0));
   const excess = Math.max(0, ...over);
   const least = check.withholding?.find((f) => f.keeper === me.team && f.fits === them.team && f.reading === "reduced" && f.amount && f.on?.length === 1);
-  const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
-  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}), ...(excess > 0 ? { excess } : {}), ...(least ? { keep: { id: least.on![0]!.id, amount: least.amount! } } : {}) };
+  const note = headlineOf(check);
+  return { verdict: check.verdict, ...(note ? { note } : {}), ...(excess > 0 ? { excess } : {}), ...(least ? { keep: { id: least.on![0]!.id, amount: least.amount! } } : {}) };
 }
 
 // ---- The drafted WordPress post (Operations; Kyle posts it himself) ----

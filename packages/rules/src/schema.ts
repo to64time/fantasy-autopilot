@@ -196,6 +196,30 @@ export const Cap = z.object({
    * contracts are not dated by it.
    */
   rookieOptionsDue: cited(z.object({ first: IsoDate, thereafter: z.string().regex(/^\d{2}-\d{2}$/), undecided: z.literal("accepted") })).optional(),
+  /**
+   * The full mid-level as a trade exception (Pg. 9): only a team under the luxury tax line (never the TPMLE); incoming
+   * players whose salaries together fit under its unused part, never added to outgoing salary to reach a bigger one;
+   * with `parse`, a trade may be split in two, outgoing salary matching some incoming players and the exception the rest
+   * ("Simultaneous Trades"). Used this way it cannot sign free agents.
+   */
+  mleTradeException: cited(z.object({ underTaxOnly: z.literal(true), parse: z.boolean() })).optional(),
+  /** The full mid-level's amount this season, as the league's site shows it. */
+  mleAmount: cited(z.number().positive()).optional(),
+  /**
+   * The Disabled Player Exception (Pg. 10): applied for when a player is out for the season, approved by the
+   * commissioner; `share` of his salary; one transaction; in a trade, one expiring contract whose salary is below it;
+   * never with another tool; it expires at the trade deadline.
+   */
+  dpe: cited(z.object({ share: z.number().min(0).max(1) })).optional(),
+  /** G-League cash as a trade consideration (Pg. 6): at least this many dollars. */
+  gLeagueCashMin: cited(z.number().min(0)).optional(),
+  /**
+   * Sign-and-trades (Pg. 5-6): matched on the new contract; the receiving team must end below apron #1; a sender above
+   * apron #2 takes no salary back; an RFA who signed with another team goes only to that team (the Deni Avdija rule).
+   */
+  signAndTrade: cited(z.object({ receiverEndsBelowApron1: z.literal(true), senderOverApron2TakesNoSalary: z.literal(true), offerSheetTeamOnly: z.literal(true) })).optional(),
+  /** The reversal (Pg. 6): within `hours` of both teams accepting, for these reasons. */
+  reversal: cited(z.object({ hours: z.number().positive(), reasons: z.array(z.string().min(1)).min(1) })).optional(),
 });
 export type Cap = z.infer<typeof Cap>;
 

@@ -24,6 +24,8 @@ export function money(dollars: number): string {
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
+/** Whole dollars, for G-League cash: "$1,000". */
+const dollars = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
 const cite = (c: { source: { locator?: string } }) => c.source.locator ?? "";
 
 export function capBand(cap: Cap, payroll: number): CapBand {
@@ -100,6 +102,14 @@ export interface CapContract {
    * the check judges both readings (`WithholdReading`).
    */
   withheld?: number;
+  /** The last season of his contract ("2026-27"), when known: the DPE takes only an expiring one (Pg. 10). */
+  through?: string;
+  /**
+   * A sign-and-trade (Pg. 5-6): his new contract's first-year salary, which the matching and the receiver's books use;
+   * `salary` stays what leaves the sender's books (his cap hold). `offerSheetFrom`: an RFA who signed with that team
+   * goes only to it (the Deni Avdija rule).
+   */
+  signAndTrade?: { salary: number; offerSheetFrom?: string };
 }
 
 /**
@@ -128,6 +138,25 @@ export interface CapTradeSide {
   ownedPicks?: DraftPick[];
   /** Players on the main roster before the trade (IR and G-League outside), when known. */
   mainRoster?: number;
+  /**
+   * The full mid-level as a trade exception (Pg. 9): its unused part, and whether that is read (the Hawks', FODS's My
+   * Team) or assumed whole (any other team: FODS shows a team's MLE only on its own page; the check names the condition).
+   */
+  mle?: { unused: number; known: boolean };
+  /** An approved Disabled Player Exception not yet used (Pg. 10): its amount and the player it is for. */
+  dpe?: { amount: number; player: string };
+  /** G-League cash sent as a consideration (Pg. 6); moves no payroll. */
+  cash?: number;
+  /** The team's G-League budget left, when known (FODS's My Team). */
+  cashBudget?: number;
+}
+
+/** An exception a side's matching rests on: the mid-level or the DPE, the salary it takes and whether its room is read. */
+export interface TradeException {
+  kind: "mle" | "dpe";
+  amount: number;
+  players: string[];
+  known: boolean;
 }
 
 export type CapVerdict = "legal" | "illegal" | "unclear" | "unknown";
@@ -137,8 +166,12 @@ export interface CapFinding {
   team?: string;
   text: string;
   cite?: string;
-  /** "withholding": the least-to-keep summary, which `TradeCheck.withholding` carries in full (a page shows one of them). */
-  about?: "withholding";
+  /**
+   * "withholding": the least-to-keep summary, which `TradeCheck.withholding` carries in full (a page shows one of them).
+   * "exception": the mid-level or DPE a side's verdict leans on (its condition, when another team's MLE is not read).
+   * "reversal": the 48-hour note every check carries (Pg. 6).
+   */
+  about?: "withholding" | "exception" | "reversal";
 }
 
 export interface SideCheck {
@@ -164,6 +197,8 @@ export interface SideCheck {
   keptByOther?: number;
   /** Both readings of provision withheld-salary, when the trade withholds salary on either side. */
   readings?: Record<WithholdReading, ReadingCheck>;
+  /** The exception the matching rests on (Pg. 9-10), when it needs one. */
+  exception?: TradeException;
 }
 
 /** One side's salary matching under one reading of provision withheld-salary. */
@@ -241,6 +276,75 @@ interface RuleResult {
   allowedIn?: number;
   /** Incoming salary over the allowance (for the withholding hint). */
   excess?: number;
+  exception?: TradeException;
+}
+
+/** What a contract counts for in matching and on the receiver's books: a sign-and-trade's new salary, else his salary. */
+const matchSalary = (c: CapContract) => c.signAndTrade?.salary ?? c.salary;
+const sumMatch = (cs: readonly CapContract[]) => cs.reduce((s, c) => s + (matchSalary(c) ?? 0), 0);
+const UNDER_TAX: ReadonlySet<CapBand> = new Set(["below-floor", "under-cap", "over-cap"]);
+
+/** Every way to put each incoming contract either under the exception or with the outgoing salary (at most 2^12). */
+function splits<T>(items: readonly T[]): Array<{ m: T[]; rest: T[] }> {
+  const n = Math.min(items.length, 12);
+  const out: Array<{ m: T[]; rest: T[] }> = [];
+  for (let mask = 1; mask < 1 << n; mask++) {
+    const m: T[] = [];
+    const rest: T[] = [];
+    items.forEach((x, i) => ((i < n && mask & (1 << i)) ? m : rest).push(x));
+    out.push({ m, rest });
+  }
+  return out;
+}
+
+/**
+ * When the band's rule fails: the full mid-level as a trade exception (Pg. 9; a team under the tax line, the incoming
+ * players it takes fitting under its unused part, the rest matched by outgoing salary when the trade may be parsed), else
+ * an approved DPE (Pg. 10; one expiring contract below it, alone). Never both: neither is aggregated with another tool.
+ */
+function withExceptions(cap: Cap, side: CapTradeSide, band: CapBand, out: readonly CapContract[], inc: readonly CapContract[], r: RuleResult): RuleResult {
+  if (r.verdict !== "illegal") return r;
+  const rule = cap.mleTradeException;
+  if (rule && side.mle && side.mle.unused > 0 && UNDER_TAX.has(band)) {
+    const room = side.mle.unused;
+    const ways = splits(inc.filter((c) => (c.salary ?? 0) > 0))
+      .filter((w) => sum(w.m) <= room && (rule.value.parse || w.rest.length === 0))
+      .map((w) => ({ ...w, r: bandRule(cap, band, out, w.rest) }))
+      .filter((w) => w.r.verdict === "legal")
+      .sort((x, y) => sum(x.m) - sum(y.m));
+    const w = ways[0];
+    if (w) {
+      const used = sum(w.m);
+      const left = side.mle.known ? `${money(room)} unused` : `if ${money(used)} of it is unused`;
+      const text = w.rest.length
+        ? `parsed in two (Pg. 9 Simultaneous Trades): ${names(w.rest)} matched by outgoing salary (${w.r.rule}); ${names(w.m)} (${money(used)}) under its mid-level as a trade exception (${left})`
+        : `${names(w.m)} (${money(used)}) under its mid-level as a trade exception (${left}), no salary matched`;
+      return { verdict: "legal", rule: text, cite: cite(rule), exception: { kind: "mle", amount: used, players: w.m.map((c) => c.name), known: side.mle.known } };
+    }
+  }
+  if (cap.dpe && side.dpe) {
+    const dpe = side.dpe;
+    let unclear: RuleResult | undefined;
+    for (const c of [...inc].filter((x) => (x.salary ?? 0) < dpe.amount).sort((x, y) => (y.salary ?? 0) - (x.salary ?? 0))) {
+      const rest = inc.filter((x) => x !== c);
+      const restRule = rest.length ? bandRule(cap, band, out, rest) : undefined;
+      if (restRule && restRule.verdict !== "legal") continue;
+      const exception: TradeException = { kind: "dpe", amount: c.salary ?? 0, players: [c.name], known: true };
+      const head = `${c.name} (${money(c.salary ?? 0)}) under the DPE for ${dpe.player} (${money(dpe.amount)})`;
+      if (c.through === undefined) {
+        unclear ??= { verdict: "unclear", rule: `${head}, if his contract expires this season (the DPE takes only an expiring one; his contract's end is not known here)`, cite: cite(cap.dpe), exception };
+        continue;
+      }
+      if (c.through !== cap.season) continue;
+      if (restRule) {
+        unclear ??= { verdict: "unclear", rule: `${head}, with ${names(rest)} matched by outgoing salary (${restRule.rule}): the CBA writes the parsing for the mid-level, not the DPE (ask the commissioner)`, cite: cite(cap.dpe), exception };
+        continue;
+      }
+      return { verdict: "legal", rule: `${head}: an expiring contract below it, one player, no salary matched`, cite: cite(cap.dpe), exception };
+    }
+    if (unclear) return unclear;
+  }
+  return r;
 }
 
 function bandRule(cap: Cap, band: CapBand, out: readonly CapContract[], inc: readonly CapContract[]): RuleResult {
@@ -288,26 +392,28 @@ interface Judged {
 /** `side.payroll` and every salary must be known. */
 function judge(cap: Cap, side: CapTradeSide, incoming: readonly CapContract[], reading: WithholdReading): Judged {
   const inMatching = (c: CapContract) => cap.twoWaysInMatching.value || !c.twoWay;
-  const fig = (c: CapContract): CapContract => ({ ...c, salary: (c.salary ?? 0) - (reading === "reduced" ? keptOf(c) : 0) });
+  const fig = (c: CapContract): CapContract => ({ ...c, salary: (matchSalary(c) ?? 0) - (reading === "reduced" ? keptOf(c) : 0) });
   const out = side.gives.filter(inMatching).map(fig);
   const inc = incoming.filter(inMatching).map(fig);
-  // The league's books (provision withheld-salary): what the sender keeps stays on its payroll this season.
-  const payrollAfter = side.payroll! - sum(side.gives.filter(onPayroll)) + sumKept(side.gives) + sum(incoming.filter(onPayroll)) - sumKept(incoming);
+  // The league's books (provision withheld-salary): what the sender keeps stays on its payroll this season. A
+  // sign-and-trade leaves the sender's books at his hold and joins the receiver's at his new salary.
+  const payrollAfter = side.payroll! - sum(side.gives.filter(onPayroll)) + sumKept(side.gives) + sumMatch(incoming.filter(onPayroll)) - sumKept(incoming);
   const bandBefore = capBand(cap, side.payroll!);
   const band = capBand(cap, cap.bandAfterTrade.value ? payrollAfter : side.payroll!);
-  let r = bandRule(cap, band, out, inc);
+  const ruleIn = (b: CapBand, o: readonly CapContract[], i: readonly CapContract[]) => withExceptions(cap, side, b, o, i, bandRule(cap, b, o, i));
+  let r = ruleIn(band, out, inc);
   // The open provision must not decide a verdict (audit BUG-095): G-League salaries are left out of the payroll (FODS's
   // reading) yet counted for matching here. When the matching verdict would differ with them left out too, the answer
   // is the commissioner's, as for apron2-one-for-many.
   const gLeagueMatched = [...out, ...inc].filter((c) => c.gLeague && !c.twoWay);
   if (gLeagueMatched.length) {
-    const without = bandRule(cap, band, out.filter((c) => !c.gLeague), inc.filter((c) => !c.gLeague));
+    const without = ruleIn(band, out.filter((c) => !c.gLeague), inc.filter((c) => !c.gLeague));
     if (without.verdict !== r.verdict) {
       r = { ...r, verdict: "unclear", rule: `${names(gLeagueMatched)} ${gLeagueMatched.length > 1 ? "are" : "is"} in a G-League unit: counting ${gLeagueMatched.length > 1 ? "those salaries" : "that salary"} for matching the trade is ${r.verdict} (${r.rule}); left out, as FODS leaves ${gLeagueMatched.length > 1 ? "them" : "it"} out of payroll, it is ${without.verdict} (${without.rule}). Whether G-League salaries count is not written (ask the commissioner: provision g-league-salaries)` };
     }
   }
   const other = cap.bandAfterTrade.value ? bandBefore : capBand(cap, payrollAfter);
-  return { r, payrollAfter, bandBefore, band, matchOut: sum(out), matchIn: sum(inc), ...(other !== band ? { alt: { band: other, r: bandRule(cap, other, out, inc) } } : {}) };
+  return { r, payrollAfter, bandBefore, band, matchOut: sum(out), matchIn: sum(inc), ...(other !== band ? { alt: { band: other, r: ruleIn(other, out, inc) } } : {}) };
 }
 
 const readingOf = (j: Judged): ReadingCheck => ({ verdict: j.r.verdict, rule: j.r.rule, matchOut: j.matchOut, matchIn: j.matchIn, ...(j.r.allowedIn !== undefined ? { allowedIn: j.r.allowedIn } : {}) });
@@ -316,7 +422,7 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   const inMatching = (c: CapContract) => cap.twoWaysInMatching.value || !c.twoWay;
   const out = side.gives.filter(inMatching);
   const inc = incoming.filter(inMatching);
-  const base = { team: side.team, matchOut: sum(out), matchIn: sum(inc) };
+  const base = { team: side.team, matchOut: sumMatch(out), matchIn: sumMatch(inc) };
   const twoWays = [...side.gives, ...incoming].filter((c) => c.twoWay);
   if (twoWays.length && !cap.twoWaysInMatching.value) findings.push({ level: "note", team: side.team, text: `${names(twoWays)}: two-way contract${twoWays.length > 1 ? "s" : ""}, left out of salary matching`, cite: cite(cap.twoWaysInMatching) });
   // G-League contracts, both ways alike (audit BUG-063: an incoming one was added to the payroll after the trade while an
@@ -326,7 +432,7 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   if (gLeagueOut.length) findings.push({ level: "note", team: side.team, text: `${names(gLeagueOut)} ${gLeagueOut.length > 1 ? "are" : "is"} in the G-League unit, which FODS leaves out of payroll; whether those salaries count is not written (provision g-league-salaries)` });
   const gLeagueIn = incoming.filter((c) => c.gLeague && !c.twoWay);
   if (gLeagueIn.length) findings.push({ level: "note", team: side.team, text: `${names(gLeagueIn)} ${gLeagueIn.length > 1 ? "come" : "comes"} from a G-League unit, which FODS leaves out of payroll, so ${side.team}'s payroll after the trade leaves ${gLeagueIn.length > 1 ? "them" : "him"} out; whether those salaries count is not written (provision g-league-salaries)` });
-  const unknown = [...out, ...inc].filter((c) => c.salary === undefined);
+  const unknown = [...out, ...inc].filter((c) => matchSalary(c) === undefined);
   if (unknown.length) {
     const text = `salary not known for ${names(unknown)}`;
     findings.push({ level: "unknown", team: side.team, text });
@@ -349,6 +455,44 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   }
   const cited = full.r.cite;
   if (verdict !== "legal") findings.push({ level: verdict, team: side.team, text: `${side.team}: ${rule}`, cite: cited });
+  // The mid-level's room is read only for the Hawks: for another team the check is legal on a named condition (Kyle,
+  // Dec 5 2026: "Legal if MLE unused").
+  const exception = full.r.exception ?? reduced?.r.exception;
+  if (exception?.kind === "mle" && cap.mleTradeException) {
+    findings.push({
+      level: "note",
+      team: side.team,
+      text: exception.known
+        ? `${side.team} takes ${exception.players.join(", ")} under its mid-level as a trade exception (${money(exception.amount)}): that much of it can no longer sign free agents (Pg. 9)`
+        : `${side.team}: legal if its mid-level has at least ${money(exception.amount)} unused, used as a trade exception for ${exception.players.join(", ")} (FODS shows a team's MLE only on its own My Team page${cap.mleAmount ? `; the full MLE is ${money(cap.mleAmount.value)}` : ""}). Confirm with ${side.team} before sending; used this way it cannot sign free agents (Pg. 9)`,
+      cite: cite(cap.mleTradeException),
+      about: "exception",
+    });
+  } else if (exception?.kind === "dpe" && cap.dpe && verdict === "legal") {
+    findings.push({ level: "note", team: side.team, text: `${side.team} takes ${exception.players.join(", ")} under its DPE (${money(exception.amount)}): the DPE is then used (Pg. 10)`, cite: cite(cap.dpe), about: "exception" });
+  }
+  // Sign-and-trades (Pg. 5-6): the receiver ends below apron #1; a sender above apron #2 takes no salary back; an RFA
+  // who signed with another team goes only to it.
+  const st = cap.signAndTrade;
+  const sAndTIn = incoming.filter((c) => c.signAndTrade);
+  const sAndTOut = side.gives.filter((c) => c.signAndTrade);
+  if (st && (sAndTIn.length || sAndTOut.length)) {
+    const where = cite(st);
+    if (sAndTIn.length && full.payrollAfter >= cap.bands.apron1) {
+      verdict = "illegal";
+      findings.push({ level: "illegal", team: side.team, text: `${side.team} would end at ${money(full.payrollAfter)}, not below apron #1 (${money(cap.bands.apron1)}): a team cannot take ${names(sAndTIn)} by sign-and-trade if it would leave them over the first apron`, cite: where });
+    }
+    for (const c of sAndTIn.filter((x) => x.signAndTrade!.offerSheetFrom && x.signAndTrade!.offerSheetFrom !== side.team)) {
+      verdict = "illegal";
+      findings.push({ level: "illegal", team: side.team, text: `${c.name} signed with ${c.signAndTrade!.offerSheetFrom} as an RFA: he can only be traded to them (the Deni Avdija rule)`, cite: where });
+    }
+    const salaryBack = sumMatch(incoming.filter(onPayroll));
+    if (sAndTOut.length && full.bandBefore === "apron2" && salaryBack > 0) {
+      verdict = "illegal";
+      findings.push({ level: "illegal", team: side.team, text: `${side.team} is above apron #2: it may send ${names(sAndTOut)} out by sign-and-trade but take no salary back (${money(salaryBack)} would come back)`, cite: where });
+    }
+    for (const c of sAndTOut) findings.push({ level: "note", team: side.team, text: `${c.name}: a sign-and-trade, matched on his new contract (${money(c.signAndTrade!.salary)} in its first year)${c.salary !== undefined ? `; his ${money(c.salary)} hold leaves ${side.team}'s books` : ""}. It is signed through his agent, the trade partner and a commissioner, in the offseason: judged here on the payrolls given`, cite: where });
+  }
   for (const [label, j] of [["", full], ...(reduced ? [[`, matching ${WITHHOLD_READING_LABEL.reduced}`, reduced] as const] : [])] as const) {
     if (j.alt && j.alt.r.verdict !== j.r.verdict) findings.push({ level: "note", team: side.team, text: `${side.team}: judged on the payroll ${cap.bandAfterTrade.value ? "before" : "after"} the trade (${CAP_BAND_LABEL[j.alt.band]})${label} it would be ${j.alt.r.verdict}: ${j.alt.r.rule} (provision trade-band-basis)`, cite: cite(cap.bandAfterTrade) });
   }
@@ -382,6 +526,7 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
     ...(keeps ? { keeps } : {}),
     ...(keptByOther ? { keptByOther } : {}),
     ...(reduced ? { readings: { full: readingOf(full), reduced: readingOf(reduced) } } : {}),
+    ...(exception ? { exception } : {}),
   };
 }
 
@@ -550,6 +695,17 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
       else if (c.salary !== undefined) findings.push({ level: "note", team: s.team, text: `${s.team} keeps ${money(w)} of ${c.name}'s ${money(c.salary)} year-1 salary: it stays on ${s.team}'s payroll as dead money this season, the rest goes with him, and his later seasons go whole (the league's books, FODS cap tables of Nov 21 2026)`, cite: cite(cap.withholdMaxShare) });
     }
   }
+  // G-League cash (Pg. 6): at least the minimum, within the team's budget when known; it moves no payroll.
+  const cashRule = cap.gLeagueCashMin;
+  for (const [s, other] of [[a, b], [b, a]] as const) {
+    const cash = s.cash ?? 0;
+    if (cash < 0 || !Number.isFinite(cash)) throw new Error(`${s.team}: G-League cash must be a positive amount (got ${cash})`);
+    if (cash > 0 && cashRule && cash < cashRule.value) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: at least ${dollars(cashRule.value)}`, cite: cite(cashRule) });
+    else if (cash > 0 && s.cashBudget !== undefined && cash > s.cashBudget) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash, more than its ${dollars(s.cashBudget)} G-League budget`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
+    else if (cash > 0) findings.push({ level: "note", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: a consideration that moves no payroll`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
+    const sendsNothing = !s.gives.length && !(s.givesPicks ?? []).length && cash <= 0;
+    if (sendsNothing && (other.gives.length || (other.givesPicks ?? []).length) && cashRule) findings.push({ level: "note", team: s.team, text: `${s.team} sends nothing: to take a contract without sending an asset, the CBA's way is at least ${dollars(cashRule.value)} of G-League cash`, cite: cite(cashRule) });
+  }
   const withholds = [...a.gives, ...b.gives].some((c) => keptOf(c) > 0);
   const sa = checkSide(rs, cap, a, b.gives, withholds, findings);
   const sb = checkSide(rs, cap, b, a.gives, withholds, findings);
@@ -567,6 +723,13 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
       withholding.push(...fits);
       findings.push({ level: "note", team: receiver.team, text: fitText(fits, cap), cite: cite(cap.withholdMaxShare), about: "withholding" });
     }
+  }
+  // The reversal (Pg. 6; Kyle, Dec 5 2026: "Note only"): a note on every check, never a verdict; a fee the trade raises
+  // is named, since an unpaid increase is one of the reasons.
+  if (cap.reversal) {
+    const hours = cap.reversal.value.hours;
+    const rises = [sa, sb].filter((x) => x.feeBefore !== undefined && x.feeAfter !== undefined && x.feeAfter > x.feeBefore + 0.005).map((x) => `${x.team}'s league fee rises about $${(x.feeAfter! - x.feeBefore!).toFixed(2)}: pay it within ${hours} hours`);
+    findings.push({ level: "note", text: `Once both teams accept on Fantrax or WordPress the trade is final, but the commissioners reverse it within ${hours} hours if ${cap.reversal.value.reasons.join("; or if ")}${rises.length ? `. ${rises.join("; ")}` : ""}`, cite: cite(cap.reversal), about: "reversal" });
   }
   const verdict = worst([sa.verdict, sb.verdict, ...findings.filter((f) => f.level !== "note").map((f) => f.level as CapVerdict)]);
   return { verdict, sides: [sa, sb], findings, ...(withholding.length ? { withholding } : {}) };

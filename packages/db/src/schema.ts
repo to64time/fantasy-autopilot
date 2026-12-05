@@ -163,12 +163,35 @@ export interface LeagueSettings {
    * player's name as FODS shows it, the newest per player. Set on the Cap tab only; Set up database never touches them.
    */
   holdChoices?: HoldChoiceRecord[];
+  /**
+   * Disabled Player Exceptions (CBA Pg. 10; Kyle, Dec 5 2026: "Flag + use once approved"), one per player and season:
+   * flagged by the Hawks' daily run when one of his players is out for the season, then Approved (Memphis granted it)
+   * or Used by Kyle on the Cap tab. Set by the worker (the flag) and the site; Set up database never touches them.
+   */
+  dpes?: DpeRecord[];
 }
 
-/** One Keep or Renounce on the Cap tab's summer plan (`@fa/planner` `HoldChoice`); "default" clears it. */
+/** One Disabled Player Exception (`settings.dpes`): flagged, approved by the commissioner, or used. */
+export interface DpeRecord {
+  /** The injured player's name as FODS shows it. */
+  player: string;
+  /** "2026-27": the DPE expires at that season's trade deadline. */
+  season: string;
+  /** Half his salary this season, in dollars (Pg. 10), when the flag knew his salary. */
+  amount?: number;
+  status: "flagged" | "approved" | "used";
+  /** Why it was flagged: ESPN's out-for-season status or its expected return. */
+  why?: string;
+  /** The trade deadline it expires at ("2027-01-15", the calendar's when flagged). */
+  until?: string;
+  at: string;
+  by: string;
+}
+
+/** One Keep, Renounce or Sign-and-trade on the Cap tab's summer plan (`@fa/planner` `HoldChoice`); "default" clears it. */
 export interface HoldChoiceRecord {
   name: string;
-  choice: "keep" | "renounce";
+  choice: "keep" | "renounce" | "sign-and-trade";
   at: string;
   by: string;
 }

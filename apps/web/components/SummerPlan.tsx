@@ -6,17 +6,18 @@ import { when } from "@/lib/format";
 import { growthLabel } from "@/lib/offseason";
 
 const SOURCE: Record<SummerHoldRow["source"], string> = { switch: "your switch", "your-call": "your earlier call", board: "the board's call" };
-const KIND: Record<SummerUse["kind"], string> = { absorb: "for picks", "free-agent": "free agent", "re-sign": "re-sign" };
+const KIND: Record<SummerUse["kind"], string> = { absorb: "for picks", "free-agent": "free agent", "re-sign": "re-sign", "sign-and-trade": "sign-and-trade" };
+const CHOICE: Record<SummerHoldRow["choice"], { text: string; tone: string }> = { keep: { text: "Keep", tone: "good" }, renounce: { text: "Renounce", tone: "bad" }, "sign-and-trade": { text: "Sign-and-trade", tone: "warn" } };
 const PRICED: Record<NonNullable<SummerHoldRow["priced"]>, string> = { quote: "his agent's quote", rate: "the going rate", plan: "the plan's rate" };
 const g2 = (v: number | undefined) => (v === undefined ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`);
 const sal = (u: SummerUse) => u.salaryBySeason.map((s, i) => ({ s, i })).filter((x) => x.i > 0 && x.s > 0).map((x) => money(x.s)).join(" / ");
 
 /**
- * Summer 2027 (Kyle's build F, Dec 5 2026; docs/OFFSEASON-PLANNER.md → Summer 2027): Keep / Renounce on each cap hold
- * (his switch, saved at once), the summer's steps in order with the payroll and the room after each, the WordPress post
+ * Summer 2027 (Kyle's build F, Dec 5 2026; docs/OFFSEASON-PLANNER.md → Summer 2027): Keep / Renounce / Sign-and-trade on
+ * each cap hold (his switch, saved at once; the sign-and-trade since Dec 5: "Checker + summer plan"), the summer's steps in order with the payroll and the room after each, the WordPress post
  * for each renouncement, and tonight's grades of every use of the room. Nothing here is a move.
  */
-export function SummerPlan({ view, uses, league, gradedAt }: { view: { plan: Plan; stale: boolean }; uses: SummerUse[]; league: string; gradedAt?: Date }) {
+export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded = true }: { view: { plan: Plan; stale: boolean }; uses: SummerUse[]; league: string; gradedAt?: Date; signAndTradesGraded?: boolean }) {
   const { plan, stale } = view;
   const graded = [...uses].sort((a, b) => b.me - a.me).slice(0, 12);
   const takenKeys = new Set(plan.taken.map((u) => u.key));
@@ -58,27 +59,29 @@ export function SummerPlan({ view, uses, league, gradedAt }: { view: { plan: Pla
       </section>
 
       <section className="card tight" aria-labelledby="summer-holds">
-        <h2 id="summer-holds" className="eyebrow" style={{ margin: "0 8px 8px" }}>Cap holds · keep or renounce · {plan.holds.length}</h2>
+        <h2 id="summer-holds" className="eyebrow" style={{ margin: "0 8px 8px" }}>Cap holds · keep, renounce or sign-and-trade · {plan.holds.length}</h2>
         {plan.holds.length ? (
           <div className="scroll">
             <table>
-              <thead><tr><th scope="col">Player</th><th scope="col" className="r">Hold</th><th scope="col">Now</th><th scope="col" className="r">Re-signed at</th><th scope="col" className="r">Gain a game</th><th scope="col">Switch</th></tr></thead>
+              <thead><tr><th scope="col">Player</th><th scope="col" className="r">Hold</th><th scope="col">Now</th><th scope="col" className="r">Re-signed at</th><th scope="col" className="r">Gain a game</th><th scope="col">Sign-and-trade tonight</th><th scope="col">Switch</th></tr></thead>
               <tbody>{plan.holds.map((h) => (
                 <tr key={h.id}>
                   <td>{h.name}{h.keeper ? <div className="muted" style={{ fontSize: 13 }}>keeper</div> : null}</td>
                   <td className="r num">{money(h.hold)}</td>
                   <td>
-                    <span className={`tag ${h.choice === "keep" ? "good" : "bad"}`}>{h.choice === "keep" ? "Keep" : "Renounce"}</span>
+                    <span className={`tag ${CHOICE[h.choice].tone}`}>{CHOICE[h.choice].text}</span>
                     <div className="muted" style={{ fontSize: 13 }}>{SOURCE[h.source]}{h.source === "switch" && h.defaultChoice !== h.choice ? ` (the board: ${h.defaultChoice})` : ""}</div>
                   </td>
                   <td className="r num">{h.price !== undefined ? money(h.price) : "—"}{h.priced ? <div className="muted" style={{ fontSize: 13 }}>{PRICED[h.priced]}</div> : null}</td>
                   <td className={`r num ${h.me === undefined ? "" : h.me > 0 ? "good" : "bad"}`}>{g2(h.me)}</td>
+                  <td style={{ fontSize: 13 }}>{h.signAndTrade ? <>{h.signAndTrade.teamName}{h.signAndTrade.picks.length ? ` for ${h.signAndTrade.picks.join(", ")}` : ""} <span className={`num ${h.signAndTrade.me > 0 ? "good" : "bad"}`}>{g2(h.signAndTrade.me)}</span><div className="muted">at {money(h.signAndTrade.newSalary)} · {h.signAndTrade.partners} team{h.signAndTrade.partners === 1 ? "" : "s"} fit</div></> : <span className="muted">{signAndTradesGraded ? "no partner gains you anything" : "graded from the next nightly run"}</span>}</td>
                   <td>
                     <form action={actUrl("saveHoldChoice")} method="post" className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="league" value={league} />
                       <input type="hidden" name="name" value={h.name} />
                       {h.choice !== "keep" ? <button type="submit" name="choice" value="keep" className="btn" aria-label={`Keep ${h.name}'s hold`}>Keep</button> : null}
                       {h.choice !== "renounce" ? <button type="submit" name="choice" value="renounce" className="btn" aria-label={`Renounce ${h.name}`}>Renounce</button> : null}
+                      {h.choice !== "sign-and-trade" ? <button type="submit" name="choice" value="sign-and-trade" className="btn" aria-label={`Sign-and-trade ${h.name}`}>Sign-and-trade</button> : null}
                       {h.source === "switch" ? <button type="submit" name="choice" value="default" className="btn" aria-label={`Back to the board's call for ${h.name}`}>Board&apos;s call</button> : null}
                     </form>
                   </td>
@@ -87,7 +90,7 @@ export function SummerPlan({ view, uses, league, gradedAt }: { view: { plan: Pla
             </table>
           </div>
         ) : <p className="empty">No cap holds next season.</p>}
-        <p className="notes" style={{ margin: "8px 8px 0" }}>A switch is yours and saved at once: the room above follows it on this page, and the trade ideas and tonight&apos;s grades use it from the next nightly run. Gain a game: his value re-signed over 2026-31 (weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0) after his salary at the going rate. Renouncing is posted on WordPress by you (CBA Pg. 8); nothing here posts it.</p>
+        <p className="notes" style={{ margin: "8px 8px 0" }}>A switch is yours and saved at once: the room above follows it on this page, and the trade ideas and tonight&apos;s grades use it from the next nightly run. Gain a game: his value re-signed over 2026-31 (weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0) after his salary at the going rate. Sign-and-trade tonight: the team that gives the most picks for him signed at the same price while still coming out even, among those that take him into their room and end below apron #1 (CBA Pg. 5-6); the gain is the picks&apos; against him walking. Renouncing is posted on WordPress by you (CBA Pg. 8), and a sign-and-trade is made through his agent, the partner and a commissioner; nothing here posts or sends either.</p>
       </section>
 
       <section className="card tight" aria-labelledby="summer-uses">
@@ -109,7 +112,7 @@ export function SummerPlan({ view, uses, league, gradedAt }: { view: { plan: Pla
                     <td className="r num">{g2(u.gross)}</td>
                     <td className="r num">{g2(-u.cost)}</td>
                     <td className="r num">{u.them === undefined ? "—" : g2(u.them)}{u.feeSaved ? <div className="muted" style={{ fontSize: 13 }}>saves ${u.feeSaved.toFixed(2)} fee</div> : null}</td>
-                    <td className="muted" style={{ fontSize: 13, maxWidth: 220 }}>{u.kind === "re-sign" ? "the holds above" : takenKeys.has(u.key) ? <span className="tag good">taken</span> : why ?? (u.me > 0 ? "not reached" : "no gain")}</td>
+                    <td className="muted" style={{ fontSize: 13, maxWidth: 220 }}>{u.kind === "re-sign" || u.kind === "sign-and-trade" ? "the holds above" : takenKeys.has(u.key) ? <span className="tag good">taken</span> : why ?? (u.me > 0 ? "not reached" : "no gain")}</td>
                   </tr>
                 );
               })}</tbody>

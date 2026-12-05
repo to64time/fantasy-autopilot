@@ -5,7 +5,7 @@
  */
 import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExceptionFromSite, sendTestPush, turnOffDevice } from "@/app/actions";
 import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/brainstorm/actions";
-import { saveHoldChoice } from "@/app/l/[league]/cap/actions";
+import { saveDpe, saveHoldChoice } from "@/app/l/[league]/cap/actions";
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
 import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, saveNotifications, savePreferences, unpauseMoves } from "@/app/l/[league]/settings/actions";
@@ -41,6 +41,7 @@ export const FORM_ACTIONS = {
   dislikeLeagueTradeIdea,
   likeFreeAgentAction,
   likeTalkPostAction,
+  saveDpe,
   saveHoldChoice,
 } satisfies Record<string, FormAction>;
 

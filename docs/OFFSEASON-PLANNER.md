@@ -83,14 +83,22 @@ Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End
   - **A free agent** (a contract ending this season, on another team): priced at the going rate each season he signs
     for (four), his re-sign-or-walk choice gone (he would be signed).
   - **One of Kyle's holds re-signed**: at his agent's quote when recorded, else the going rate (build C's re-sign view).
-- **Keep / Renounce on each cap hold** (the Cap tab; `leagues.settings.holdChoices` through `@fa/db`
-  `recordHoldChoice`, one record per player, "Board's call" removes it): the default is Kyle's earlier call
+  - **One of Kyle's holds signed and traded** (Kyle, Dec 5 2026: "Checker + summer plan"; CBA Pg. 5-6): at the same
+    re-sign price, to the team that gives the most of its picks (up to two from 2028 on, at most two firsts,
+    Stepien-checked) while coming out even by its timeline after his salary, among the teams that take him into their
+    room next summer and end below apron #1 (their committed books next season against this season's lines). Graded
+    against him walking; nothing comes back to Kyle's books. A partner that sends salary back is checked on the Trades
+    page (the checker's sign-and-trade fields).
+- **Keep / Renounce / Sign-and-trade on each cap hold** (the Cap tab; `leagues.settings.holdChoices` through `@fa/db`
+  `recordHoldChoice`, one record per player, "Board's call" removes it; each row shows tonight's best sign-and-trade,
+  whatever the switch): the default is Kyle's earlier call
   (`front-office.json` `offseason.decided`), else the contracts board's (a keeper re-signs). A switch also sets build
   C's re-sign-or-walk for that player in the trade ideas from the next nightly run.
 - **The steps in order** (`nba/summer-plan.ts` `summerPlan`, run on each view of the Cap tab with the switches in
   force, so a switch moves the room at once): 1. options and QOs as the plan calls them; 2. re-sign first each kept
   hold whose new deal is below his hold (signing replaces the hold, so it frees room); 3. renounce on WordPress each
-  hold switched to Renounce (CBA Pg. 8; a draft of the post for each, Kyle posts it); 4. use the room, best first:
+  hold switched to Renounce (CBA Pg. 8; a draft of the post for each, Kyle posts it); 3b. sign-and-trade each hold
+  switched to it, to tonight's best partner (his hold comes off; with no partner it stays); 4. use the room, best first:
   contracts for picks and free agents that gain, each while it fits under the soft cap (one contract per team); 5.
   re-sign last each kept hold above his hold (Bird rights go over the cap, Pg. 9); 6. the draft picks (draftees may be
   signed over the cap, Pg. 7; whether an unsigned pick holds room is not written, so they come after the room); 7. what
@@ -99,7 +107,8 @@ Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End
   at once, the grades at the next run).
 - **A push when a step's date is announced on Slack** (`nba/summer-dates.ts`; the hourly Slack read): a new post in the
   league's channels (announcements, #general, the commissioner's help and payroll channels; never a DM, the trade
-  block, the agents, the feeds or Kyle's own) that names a step (options / QO, renounce / cap hold, free agency / RFA /
+  block, the agents, the feeds or Kyle's own) that names a step (options / QO, renounce / cap hold, sign-and-trade /
+  S&T, free agency / RFA /
   UFA, re-sign / Bird rights, the rookie draft / lottery, offseason / summer) and a date ("June 28", "6/28"), once per
   post, at most two a read, group "intel" (kind `summer-date`, to the Cap tab's #summer): the step of his plan it dates
   and the room after it. A step word without a date, or a date without one, pushes nothing.
