@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5f — Sat Dec 5, 2026, from about 1:15 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
+## Session 5f — Sat Dec 5, 2026, about 1:15 to 3:25 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
 - A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's
   12:42 PM read and the Slack connector agree; the newest is still Memphis' "No rush!", Fri 5:49 PM).
 - The sign-in: Kyle typed the site secret himself (the first try was refused, "That password did not match"; the
@@ -40,6 +40,19 @@ entries as they were written.
   sportsdataverse box scores stop at Dec 1) is still open. The summer uses are not graded yet (the first nightly run
   with build F is tonight).
 - `pnpm check`: typecheck clean (root and web); 215 test files, 2,094 tests passed, 5 skipped; `next build` clean.
+- **PR #200** (draft → ready → CI passed → merged 1:53 PM; Vercel ready about 1:56 PM). Checked live at phone and
+  desktop width: Chicago taking Grant Williams for a 2nd reads "Salaries: LEGAL if Chicago Bulls's mid-level has at
+  least $12M unused: confirm with Chicago Bulls before sending", the exception first and the 48-hour note last; $500 of
+  G-League cash is illegal ("at least $1,000"); Kuzma signed at $20M gets the sign-and-trade notes and no keep offer;
+  Chicago's buyer link carries `keep=05qtm&keepm=1.819`; `?sell=…#buyers` and Keep on a hold land on their section;
+  the hold switches sit under each name (Cole Anthony's Keep → Board's call once more, `holdChoices` empty again).
+- Kyle asked about the inbox's "Stale sources" notice: sportsdataverse missed the Dec 2 and Dec 3 game days (Thursday's
+  and Friday's plans), caught up by Saturday's 9 AM plan (box scores through Dec 4, none missing); the notice never
+  closes itself. Kyle pressed Resolve at 2:06 PM.
+- **The 3 PM run flagged Ben Simmons' DPE** (`settings.dpes`: flagged 3:00 PM, $2,695,350, out for the season per ESPN,
+  until Jan 15): the Cap tab's card (phone and desktop: "Flagged: not applied for", the application draft, Approved by
+  Memphis / Clear) and the push "Ben Simmons could bring a Disabled Player Exception" (Slack and app, 3:00 PM). Not
+  pressed.
 
 ## Session 5e, continued — Sat Dec 5, 2026, about 11:40 AM to 1:00 PM PST: the CBA's missing trade rules (PR #197)
 - Kyle: **"whats left to build"**; from the list (the trade rules the checker did not encode, `docs/BUILD-QUEUE.md`
