@@ -542,7 +542,9 @@ function leastToKeep(cap: Cap, keeper: CapTradeSide, receiver: CapTradeSide, rea
   const share = cap.withholdMaxShare.value;
   const head = { keeper: keeper.team, fits: receiver.team, reading };
   const bare = keeper.gives.map(({ withheld: _w, ...c }) => c as CapContract);
-  const players = bare.filter((c) => onPayroll(c) && (c.salary ?? 0) > 0).sort((x, y) => y.salary! - x.salary!);
+  // A sign-and-trade goes on a new contract; its `salary` is the hold leaving the books, so keeping half of it is no
+  // offer (Dec 5 2026: Kuzma signed at $20M was shown "keep at least $14.186M", half his $35M hold). Not searched.
+  const players = bare.filter((c) => onPayroll(c) && !c.signAndTrade && (c.salary ?? 0) > 0).sort((x, y) => y.salary! - x.salary!);
   const withKept = (amounts: ReadonlyMap<string, number>): CapTradeSide => ({ ...keeper, gives: bare.map((c) => (amounts.get(c.id) ? { ...c, withheld: amounts.get(c.id)! } : c)) });
   const receiverAt = (k: CapTradeSide) => judge(cap, receiver, k.gives, reading);
   const fitsAt = (k: CapTradeSide) => receiverAt(k).r.verdict !== "illegal";
@@ -586,7 +588,9 @@ function leastToKeep(cap: Cap, keeper: CapTradeSide, receiver: CapTradeSide, rea
     const atMost = withKept(spread(players, players.reduce((t, c) => t + capOf(c), 0)));
     const r = players.length ? receiverAt(atMost).r : undefined;
     const whose = `${players.map((c) => `${c.name}'s`).join(" and ")} year-1 salar${players.length > 1 ? "ies" : "y"}`;
-    return { ...head, why: players.length ? `nothing up to ${pct}% of ${whose} fits ${receiver.team}: keeping the most, ${r!.rule}` : `${keeper.team} sends no salary on its payroll to keep` };
+    const signed = bare.filter((c) => c.signAndTrade);
+    const none = signed.length ? `${keeper.team} sends no salary on its payroll to keep but by sign-and-trade (${names(signed)}: a new contract, not withheld here)` : `${keeper.team} sends no salary on its payroll to keep`;
+    return { ...head, why: players.length ? `nothing up to ${pct}% of ${whose} fits ${receiver.team}: keeping the most, ${r!.rule}` : none };
   }
   const k = withKept(spread(best.plan, best.amount));
   const own = judge(cap, k, receiver.gives, reading).r;

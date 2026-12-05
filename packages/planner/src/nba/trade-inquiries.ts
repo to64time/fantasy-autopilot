@@ -138,11 +138,15 @@ const excerpt = (s: string, n = 200) => {
 const LABEL: Record<CounterVersion["label"], string> = { ask: "Ask", expected: "Expected", "walk-away": "Walk-away", "best-for-you": "Best for you", theirs: "Theirs, as named" };
 
 /** The Trades page with a counter loaded: his player out, their players and picks in (pick ids "pick:<year>|<round>|<from>"). */
-export function counterPath(teamId: string, v: Pick<CounterVersion, "give" | "get">, league = "hawks"): string {
+export function counterPath(teamId: string, v: Pick<CounterVersion, "give" | "get" | "withheld">, league = "hawks"): string {
   const enc = (xs: readonly string[]) => xs.map(encodeURIComponent).join(",");
   const players = (xs: readonly string[]) => xs.filter((x) => !x.startsWith("pick:"));
   const picks = (xs: readonly string[]) => xs.filter((x) => x.startsWith("pick:")).map((x) => x.slice(5));
-  const params = [`team=${encodeURIComponent(teamId)}`, ...(players(v.give).length ? [`give=${enc(players(v.give))}`] : []), ...(players(v.get).length ? [`get=${enc(players(v.get))}`] : []), ...(picks(v.give).length ? [`picks=${enc(picks(v.give))}`] : []), ...(picks(v.get).length ? [`tpicks=${enc(picks(v.get))}`] : [])];
+  // The salary the version keeps on a player Kyle sends, as the Trades page's "I keep" takes it ($M): the link grades the
+  // trade the row describes (Dec 5 2026: Chicago's "you keep $1.819M of Precious Achiuwa's salary" opened an illegal grade
+  // with nothing kept).
+  const kept = v.withheld && v.give.includes(v.withheld.id) ? [`keep=${encodeURIComponent(v.withheld.id)}`, `keepm=${v.withheld.amount / 1e6}`] : [];
+  const params = [`team=${encodeURIComponent(teamId)}`, ...(players(v.give).length ? [`give=${enc(players(v.give))}`] : []), ...(players(v.get).length ? [`get=${enc(players(v.get))}`] : []), ...(picks(v.give).length ? [`picks=${enc(picks(v.give))}`] : []), ...(picks(v.get).length ? [`tpicks=${enc(picks(v.get))}`] : []), ...kept];
   return `/l/${league}/trades?${params.join("&")}`;
 }
 

@@ -8,7 +8,7 @@ import { counterPath } from "@fa/planner/nba-trade-inquiries";
 import { actUrl } from "@/lib/act";
 import { db } from "@/lib/db";
 import { type TalkOffers, offerClosesOf, rowsOf } from "@/lib/open-offers";
-import { CAP_BAND_LABEL, WITHHOLD_READING_LABEL, type WithholdFit, money, pickLabel } from "@fa/rules";
+import { CAP_BAND_LABEL, type CapFinding, type TradeCheck, WITHHOLD_READING_LABEL, type WithholdFit, money, pickLabel } from "@fa/rules";
 import { ReadButton } from "@/components/ReadButton";
 import { latestReadRequest, latestSnapshot, latestSnapshotFields, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
@@ -21,7 +21,7 @@ import { type BooksRow, type ContractFact, type DynastyPayload, type ResignLine,
 import { FINISH_KIND, type FinishSnapshot, tradeFinishEffect } from "@fa/planner/nba-finish-odds";
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
 import { type TradeLotteryView, moved, tradeLotteryView } from "@/lib/finish-odds";
-import { storedRuleset } from "@/lib/today";
+import { capRuleset } from "@/lib/rulesets";
 import { dpesFor } from "@/lib/summer";
 
 type Status = TradeTeamInput["players"][number]["status"];
@@ -152,8 +152,9 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     return row && first >= 0 ? ` · ${Math.round(row.values[first]! * ratio)} pts in ${seasonLabel(plan.dynasty!.currentSeason + first)}${ratio !== 1 ? ` (×${ratio} by their rank)` : ""}` : row ? " · beyond the window" : "";
   };
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
-  // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not checked.
-  const ruleset = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  // The rules deployed with the site for the read's season, else the read's stored rules, never thrown on (audit section
+  // 5, item 9): without them the salaries are not checked.
+  const ruleset = capSnap ? capRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
   // An approved DPE until the trade deadline (the Cap tab; Kyle, Dec 5 2026: "Flag + use once approved").
   const dpe = ruleset?.cap ? dpeInForce({ dpes: await dpesFor(db(), l.id, ruleset.cap.season) }, { season: ruleset.cap.season, today: easternToday(new Date()) }) : undefined;
   // The offer's contracts for their side, from their newest cap table (every season), read before the Rosters page.
@@ -686,6 +687,16 @@ export function ResignLines({ lines, href }: { lines: readonly ResignLine[]; hre
   );
 }
 
+/** Each side whose verdict rests on its own mid-level, not read (another team's: "Legal if MLE unused"), and how much. */
+export function mleConditions(check: TradeCheck): Array<{ team: string; amount: number }> {
+  return check.sides.flatMap((s) => (s.exception?.kind === "mle" && !s.exception.known && s.verdict !== "illegal" ? [{ team: s.team, amount: s.exception.amount }] : []));
+}
+
+/** The order findings show in under the salary verdict: the exception a side leans on first, the reversal note last. */
+export function findingOrder(f: CapFinding): number {
+  return f.about === "exception" ? 0 : f.about === "reversal" ? 2 : 1;
+}
+
 function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason, lottery, lotteryNote }: { result: ReturnType<typeof gradeHawksTrade>; keepHref: (who: "me" | "them", id: string, amount: number) => string; resignHref: (id: string, choice: ResignChoice) => string; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number; lottery?: TradeLotteryView; lotteryNote?: string }) {
   const { grade, check, dynasty } = result;
   // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
@@ -753,7 +764,11 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
       {result.feeNotes.map((n, k) => <div key={k} className="muted">{n}</div>)}
       {check ? (
         <>
-          <div style={{ fontSize: 18 }}>Salaries: <b className={verdictTone(check.verdict)}>{check.verdict.toUpperCase()}</b></div>
+          <div style={{ fontSize: 18 }}>
+            Salaries: <b className={verdictTone(check.verdict)}>{check.verdict.toUpperCase()}</b>
+            {/* A verdict that rests on another team's mid-level (not read: Kyle's "Legal if MLE unused") leads with that condition. */}
+            {check.verdict !== "illegal" && mleConditions(check).length ? <b className="warn"> if {mleConditions(check).map((s) => `${s.team}'s mid-level has at least ${money(s.amount)} unused`).join(" and ")}: confirm with {mleConditions(check).map((s) => s.team).join(" and ")} before sending</b> : null}
+          </div>
           {check.sides.map((s, i) => (
             <div key={s.team} className="num">
               {s.team}: {s.payrollBefore !== undefined ? `${money(s.payrollBefore)} → ${money(s.payrollAfter!)} (${CAP_BAND_LABEL[s.band!]})` : "payroll not known"}
@@ -768,8 +783,9 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
               {s.cite ? <span className="muted"> ({s.cite})</span> : null}
             </div>
           ))}
-          {check.findings.filter((f) => f.about !== "withholding" && (!f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule)))).map((f, k) => (
-            <div key={k} className={f.level === "illegal" ? "bad" : f.level === "note" ? "muted" : "warn"}>{f.text}{f.cite ? <span className="muted"> ({f.cite})</span> : null}</div>
+          {/* The exception a side leans on first, then the rest in the check's order; the 48-hour note last. */}
+          {[...check.findings].filter((f) => f.about !== "withholding" && (!f.team || !check.sides.some((s) => s.team === f.team && f.text.endsWith(s.rule)))).sort((x, y) => findingOrder(x) - findingOrder(y)).map((f, k) => (
+            <div key={k} className={f.level === "illegal" ? "bad" : f.level === "note" && f.about !== "exception" ? "muted" : "warn"}>{f.text}{f.cite ? <span className="muted"> ({f.cite})</span> : null}</div>
           ))}
         </>
       ) : null}

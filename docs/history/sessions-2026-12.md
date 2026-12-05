@@ -6,6 +6,41 @@ entries as they were written.
 
 ---
 
+## Session 5f — Sat Dec 5, 2026, from about 1:15 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
+- A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's
+  12:42 PM read and the Slack connector agree; the newest is still Memphis' "No rush!", Fri 5:49 PM).
+- The sign-in: Kyle typed the site secret himself (the first try was refused, "That password did not match"; the
+  second, typed straight into the pane, went in). Never read or typed by Claude.
+- Pages changed since Nov 30, at 375 px and 1280 px: Trades (open offers, buyers `?sell=`, the grade with kept salary
+  and "Grade with it kept", `?rs=`, G-League cash both ways, a sign-and-trade both ways), Cap (the sheet on FODS's
+  count, the fees, the Summer section, the holds), the to-do, the inbox. Pressed and undone at once, as Kyle allowed:
+  the Lakers row Dead → Reopen; Cole Anthony's hold Keep → Board's call (the room after the picks $113.9M → $124.9M →
+  $113.9M); `settings.holdChoices` empty and no Lakers close left (SQL). Never pressed: Approve, Approved by Memphis,
+  Used, Read from FODS, the refresh.
+- Found and fixed (one PR):
+  1. **PR #197's rules were not on the site**: every page judged a FODS read on the ruleset stored with it (Fri 11:39
+     PM, before the merge), so $500 of G-League cash passed as a consideration, no check carried the 48-hour note, and
+     the MLE, sign-and-trade and DPE rules could not apply until the night's read. `apps/web/lib/rulesets.ts`
+     `capRuleset`: the Hawks ruleset deployed with the site when the stored one is the same league and cap season, else
+     the stored one (Trades, Cap, the Today page).
+  2. **A button's answer landed at the top of the page**, not its section (`#summer` after Keep / Renounce, `#dpe`,
+     `#offers`): the page streams in after the browser's jump. `components/ScrollToHash.tsx`, rendered by `Flash`.
+  3. **A buyer row that keeps salary linked to a grade without it** (Chicago: "you keep $1.819M of Precious Achiuwa's
+     salary" opened ILLEGAL): `counterPath` carries `keep` / `keepm`.
+  4. **The hold switches on a phone** were a sideways scroll from the player's name: now under the name.
+  5. **"Least salary to keep" offered half a sign-and-trade's hold** (Kuzma signed at $20M: "keep at least $14.186M",
+     half his $35M hold): sign-and-trades are not searched (`@fa/rules` `leastToKeep`).
+  6. **A verdict resting on another team's mid-level** showed its condition as a grey note at the end: the Salaries
+     line now leads with it ("LEGAL if Chicago Bulls's mid-level has at least $12M unused: confirm with … before
+     sending"), the exception first among the notes, the 48-hour note last.
+- Seen, left for Kyle: the Memphis row (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat with the
+  commissioner is the same DM: no 7 quiet days, and two "Memphis answered: Achiuwa also offered elsewhere" pushes Fri
+  5:42 and 6:42 PM; Dead on that row stops them. The buyer rows' "+11.49 a game after salary" weighs salary, the
+  grade's "+1.39" does not (both by design; a question of display). The inbox's "Stale sources" notice (Fri 9 AM:
+  sportsdataverse box scores stop at Dec 1) is still open. The summer uses are not graded yet (the first nightly run
+  with build F is tonight).
+- `pnpm check`: typecheck clean (root and web); 215 test files, 2,094 tests passed, 5 skipped; `next build` clean.
+
 ## Session 5e, continued — Sat Dec 5, 2026, about 11:40 AM to 1:00 PM PST: the CBA's missing trade rules (PR #197)
 - Kyle: **"whats left to build"**; from the list (the trade rules the checker did not encode, `docs/BUILD-QUEUE.md`
   item 5's leftovers, and the rest of the queue) he picked **"Missing trade rules"**, then answered four questions

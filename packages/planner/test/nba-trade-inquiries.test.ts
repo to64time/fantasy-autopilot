@@ -239,6 +239,8 @@ describe("the notification (nothing is posted anywhere)", () => {
     const x = { ...q(), counters: [inquiryCounters(input(), { teamId: NYK, focusId: "076t9" })!] };
     expect(inquiryPush(x).body).toContain("Darryn Peterson is untouchable");
     expect(counterPath(NYK, { give: ["05qtm"], get: ["049ki", "pick:2030|1|BKN"] })).toBe("/l/hawks/trades?team=ntqrpbj7mo1jpstj&give=05qtm&get=049ki&tpicks=2030%7C1%7CBKN");
+    // A version that keeps part of his salary opens the grade with it kept (Dec 5 2026: Chicago's buyer row).
+    expect(counterPath(NYK, { give: ["05qtm"], get: ["05uis"], withheld: { id: "05qtm", name: "Precious Achiuwa", amount: 1_819_000 } })).toBe("/l/hawks/trades?team=ntqrpbj7mo1jpstj&give=05qtm&get=05uis&keep=05qtm&keepm=1.819");
     const v = { label: "expected" as const, give: ["05qtm"], get: ["pick:2030|1|BKN"], giveNames: ["Precious Achiuwa"], getNames: ["2030 1st (BKN)"], mePerGame: 1.234, mePerGameToday: 1, themPerGame: -0.04, salary: { verdict: "unchecked" as const } };
     expect(counterLine(v)).toBe("Expected: 2030 1st (BKN) · you +1.2/g, them -0.0/g · salaries not checked");
     expect(draftInquiryReply({ teamName: "New York Knicks" }, { focus: { id: "05qtm", name: "Precious Achiuwa" } } as never, v)).toBe("Thanks for asking about Precious. Would you do 2030 1st (BKN) for him? Open to tweaks.");

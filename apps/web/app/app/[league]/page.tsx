@@ -11,6 +11,7 @@ import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } f
 import { chance, finishLine, pickSummary } from "@/lib/finish-odds";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
+import { capRuleset } from "@/lib/rulesets";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type HawksLeagueSnapshot, deadlinesFrom, hawksTradeRows, openLeagueIdeas } from "@/lib/hawks-league";
 import { KIND_LABEL } from "@/lib/league-talk";
@@ -125,8 +126,9 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const s = leagueSnap?.payload;
   const myTeamId = plan?.teamId ?? s?.myTeamId ?? l.platformTeamId ?? undefined;
 
-  // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not drawn.
-  const capRules = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  // The rules deployed with the site for the read's season, else the read's stored rules, never thrown on (audit section
+  // 5, item 9): without them the salaries are not drawn.
+  const capRules = capSnap ? capRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
   const cap = capSnap && capRules ? capSummary({ page: capSnap.payload.page, cap: capRules.cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
   const deadlines = [...deadlinesFrom(s?.calendar, today())].sort((a, b) => a.date.localeCompare(b.date));
   const segs = board ? callSegments(board.payload.cards) : [];
