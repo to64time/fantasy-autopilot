@@ -35,6 +35,9 @@ entries as they were written.
     sign-and-trade's matching shown on the new salary.
 - DMs at 12:42 PM (the talk read): none after Fri 5:49 PM.
 - `pnpm check`: typecheck clean (root and web); 214 test files, 2,090 tests passed, 5 skipped.
+- PR #197 ready, CI passed, merged (main `b3aaf5f`), Deploy jobs finished 1:05 PM PST. Checked by SQL: Simmons is on
+  Kyle's Fantrax roster, "Achilles - Out For Season - Expected return Oct 1" (ESPN: OFS, back 2027-10-01), so the
+  3 PM run should flag him.
 
 ## Session 5e — Sat Dec 5, 2026, from about 10:45 AM PST: DMs read through 11:19 AM; build F built (PR #195)
 - A new chat, opened with the summary of Session 5d. The DMs since Fri 3:48 PM read (the 7:42 AM talk, then the Slack
