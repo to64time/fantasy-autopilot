@@ -349,6 +349,9 @@ session log (`docs/history/`) has the conversations.
     the summer plan, beside Keep / Renounce for each hold, with the grade.
   - **"Note only"**: the 48-hour reversal (roster limits, an unpaid fee increase, a lopsided trade) is a note on every
     trade check, no computed verdict; lopsided is the commissioners' judgment.
+- **"whats left to build"** (about 1:15 PM PST, after the missing trade rules shipped, PR #197): multiple choice,
+  **"Check site on your PC"** over commissioner questions, buyout quotes and offers in group DMs: a chat on his PC,
+  signed in, goes through every site page changed since Nov 30 and fixes what looks wrong (`docs/HANDOFF.md` → Next).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

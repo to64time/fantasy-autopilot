@@ -1,4 +1,4 @@
-# Handoff — Sat Dec 5, 2026, about 1:10 PM PST (Session 5e: the missing trade rules live, PR #197; build F live)
+# Handoff — Sat Dec 5, 2026, about 1:20 PM PST (Session 5e: the missing trade rules live, PR #197; next: the site on Kyle's PC)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5e; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -56,8 +56,12 @@ The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 - **Summer switches** (Keep / Renounce / Sign-and-trade) are his call on the Cap tab; nothing is posted or moved.
 
 ## Next
-1. After Deploy jobs: the 3 PM PT Hawks run's DPE push for Simmons, and tonight's sweep (its run line: "summer uses:
-   ..." with the sign-and-trades). Check the Cap tab's DPE card and the checker's new fields on the live site.
-2. FODS's read after Kyle pays the fees (nightly, or the Cap tab's button); FO-1c after Dec 15.
+1. **Kyle's pick (Sat ~1:15 PM, "whats left to build"): check the site on his PC.** A chat in the Claude desktop app
+   on his PC, Computer use on, opened on this repo (this cloud chat had no computer to attach): go through each page
+   changed since Nov 30 signed in and fix what looks wrong. Trades: open offers, buyers, kept salary and least to keep,
+   re-sign or walk, the refresh button, the new cash / sign-and-trade fields and an approved DPE; Cap: the payroll on
+   FODS's count, the fees, the Summer section (Keep / Renounce / Sign-and-trade), the DPE card; the to-do's fee rows.
+2. The 3 PM PT Hawks run's DPE push for Simmons; tonight's sweep (its run line: "summer uses: ..." with the
+   sign-and-trades); FODS's read after Kyle pays the fees; FO-1c after Dec 15.
 3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers) at the next chat's DM read.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
