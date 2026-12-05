@@ -134,7 +134,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
-  (`resign.ts`), the offseason plan (`docs/OFFSEASON-PLANNER.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the conference race and
+  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the conference race and
   the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).

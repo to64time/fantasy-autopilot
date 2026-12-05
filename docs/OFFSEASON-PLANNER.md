@@ -66,3 +66,50 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
 - The worker builds it with the contracts board (`refreshContractBoard`) and saves `hawks-offseason`.
 - The site: the Cap tab's "2027 offseason" section (`components/OffseasonPlan.tsx`), the app's front office line, the
   2027-28 line on League-tab and Brainstorm ideas.
+
+## Summer 2027 in order (build F; Kyle, Dec 5 2026)
+Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End by 2028-29"**, **"Switch per player"**,
+**"Cap tab + pushes"**.
+- **Every use of next summer's room is graded as trades are** (`@fa/planner` `nba/summer.ts` `summerUses`, nightly in
+  the league sweep, saved as `hawks-summer`): his values over 2026-31 weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0, lineup-
+  weighted as the brainstorm does (`seasonDeltas`), after the salary at the going rate (the contracts board's fit),
+  this season left out (nothing changes on the books before the summer). Three kinds:
+  - **A contract taken for picks** (absorb): an overpaid contract (next season's salary above his worth at the going
+    rate) of at least $2M on another team that ends by 2028-29 (Kyle's limit: 2029-30, the compete season, keeps its
+    room), with up to two of the team's picks from 2028 on (a 2027 pick is drafted before the summer's trades), never a
+    pick its Stepien check needs. The best version for Kyle where the other team comes out even or better: their side
+    is his value by their timeline, the picks by the league's pick decay and the salary they shed at the same rate.
+    The league fee it saves them next season is shown (their committed salary against this season's lines).
+  - **A free agent** (a contract ending this season, on another team): priced at the going rate each season he signs
+    for (four), his re-sign-or-walk choice gone (he would be signed).
+  - **One of Kyle's holds re-signed**: at his agent's quote when recorded, else the going rate (build C's re-sign view).
+- **Keep / Renounce on each cap hold** (the Cap tab; `leagues.settings.holdChoices` through `@fa/db`
+  `recordHoldChoice`, one record per player, "Board's call" removes it): the default is Kyle's earlier call
+  (`front-office.json` `offseason.decided`), else the contracts board's (a keeper re-signs). A switch also sets build
+  C's re-sign-or-walk for that player in the trade ideas from the next nightly run.
+- **The steps in order** (`nba/summer-plan.ts` `summerPlan`, run on each view of the Cap tab with the switches in
+  force, so a switch moves the room at once): 1. options and QOs as the plan calls them; 2. re-sign first each kept
+  hold whose new deal is below his hold (signing replaces the hold, so it frees room); 3. renounce on WordPress each
+  hold switched to Renounce (CBA Pg. 8; a draft of the post for each, Kyle posts it); 4. use the room, best first:
+  contracts for picks and free agents that gain, each while it fits under the soft cap (one contract per team); 5.
+  re-sign last each kept hold above his hold (Bird rights go over the cap, Pg. 9); 6. the draft picks (draftees may be
+  signed over the cap, Pg. 7; whether an unsigned pick holds room is not written, so they come after the room); 7. what
+  is left (the exceptions by band, minimums, the floor). Each step shows the payroll and the room after it, on this
+  season's lines and the +7% ones. The section says when a switch changed after the night's grades (the room follows
+  at once, the grades at the next run).
+- **A push when a step's date is announced on Slack** (`nba/summer-dates.ts`; the hourly Slack read): a new post in the
+  league's channels (announcements, #general, the commissioner's help and payroll channels; never a DM, the trade
+  block, the agents, the feeds or Kyle's own) that names a step (options / QO, renounce / cap hold, free agency / RFA /
+  UFA, re-sign / Bird rights, the rookie draft / lottery, offseason / summer) and a date ("June 28", "6/28"), once per
+  post, at most two a read, group "intel" (kind `summer-date`, to the Cap tab's #summer): the step of his plan it dates
+  and the room after it. A step word without a date, or a date without one, pushes nothing.
+- **Where it runs:** `@fa/planner` `nba/summer.ts`, `nba/summer-plan.ts`, `nba/summer-dates.ts` (subpaths
+  `@fa/planner/nba-summer`, `@fa/planner/nba-summer-plan`); the worker's sweep (`lib/hawks-summer.ts`
+  `refreshSummerUses`, after the brainstorm) and Slack read (`lib/hawks-slack.ts`); the site's Cap tab
+  (`components/SummerPlan.tsx`, `lib/summer.ts`, the `saveHoldChoice` form). Tests:
+  `packages/planner/test/nba-summer.test.ts`, `nba-summer-dates.test.ts`, `apps/web/test/summer.test.ts`,
+  `packages/db/test/site-settings.test.ts`, `apps/worker/test/hawks-slack.test.ts`.
+- **What it does not know:** next season's lines (not announced: this season's and +7%), the summer's dates (the push
+  reads them as they are posted), whether an unsigned pick holds room, the league's offseason trade rules beyond the
+  CBA's, and the agents' prices (a quote counts once recorded). Under one going rate on both sides a contract for picks
+  is close to even; the gain comes from the timelines' different weights and the lineup fit. Nothing here is a move.

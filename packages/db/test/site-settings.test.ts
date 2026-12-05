@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, isPaused, leagues, pause, recordOfferClose, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
+import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, holdChoicesOf, isPaused, leagues, pause, recordHoldChoice, recordOfferClose, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 const now = new Date("2026-10-27T18:00:00Z");
@@ -147,6 +147,37 @@ describe("Done and Dead on the open offers list (build E, Dec 3 2026)", () => {
     await expect(recordOfferClose(db, "hawks", { ...row, key: " ", how: "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);
     await expect(recordOfferClose(db, "hawks", { ...row, teamName: "Den\u0007ver", how: "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);
     expect((await stored(db, "hawks")).offerCloses).toBeUndefined();
+    await close();
+  });
+});
+
+describe("Keep / Renounce on a cap hold (build F, Dec 5 2026)", () => {
+  it("keeps one record per player, the newest choice, and Board's call removes it", async () => {
+    const { db, close } = await setup();
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "renounce" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "renounce" }, "kyle:site", now)).toEqual({ changed: false });
+    expect(await recordHoldChoice(db, "hawks", { name: "Precious Achiuwa", choice: "keep" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "keep" }, "kyle:site", now)).toEqual({ changed: true });
+    const s = await stored(db, "hawks");
+    expect(s.automation).toEqual({ set_lineup: "auto" });
+    expect(s.holdChoices).toEqual([
+      { name: "Precious Achiuwa", choice: "keep", at: now.toISOString(), by: "kyle:site" },
+      { name: "Kyle Kuzma", choice: "keep", at: now.toISOString(), by: "kyle:site" },
+    ]);
+    expect(holdChoicesOf(s)).toEqual({ "Precious Achiuwa": "keep", "Kyle Kuzma": "keep" });
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "default" }, "kyle:site", now)).toEqual({ changed: true });
+    expect(await recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "default" }, "kyle:site", now)).toEqual({ changed: false });
+    expect(holdChoicesOf(await stored(db, "hawks"))).toEqual({ "Precious Achiuwa": "keep" });
+    expect(holdChoicesOf(undefined)).toEqual({});
+    await close();
+  });
+
+  it("refuses anything but keep, renounce or default, and empty or control-character names", async () => {
+    const { db, close } = await setup();
+    await expect(recordHoldChoice(db, "hawks", { name: "Kyle Kuzma", choice: "trade" as "keep" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordHoldChoice(db, "hawks", { name: " ", choice: "keep" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    await expect(recordHoldChoice(db, "hawks", { name: "Ky\u0007le", choice: "keep" }, "kyle:site", now)).rejects.toThrow(SettingsError);
+    expect((await stored(db, "hawks")).holdChoices).toBeUndefined();
     await close();
   });
 });

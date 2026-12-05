@@ -315,6 +315,17 @@ On Dec 3 four Thybulle rows were closed by hand after the Boston trade. `@fa/pla
   refresh push then does not follow.
 - **On the site**: a closed row says "Closed by the trade of …" under its Reopen.
 
+## Summer dates (build F; Kyle, Dec 5 2026: "Cap tab + pushes")
+A new post in the league's channels (announcements, #general, the "other" channels such as #payroll-updates and
+#questions-or-commish-help; never a DM, the trade block, the agents, the deal and roster feeds or Kyle's own) that names
+a step of the summer plan (options / QO, renounce / cap hold, free agency / RFA / UFA, re-sign / Bird rights, the rookie
+draft / lottery, offseason / summer) and a date ("June 28", "Jun. 25th", "6/28") is one push, group "intel", kind
+`summer-date`, to the Cap tab's #summer: the post quoted, the date, the step of Kyle's plan it dates and the room after
+it (`@fa/planner` `nba/summer-dates.ts`; the plan as the Cap tab shows it, `currentSummerPlan`). Once per post, at most
+`MAX_SUMMER_PUSHES` (2) a read, the rest at the next read; never from the backfill or a capped read; never also as
+League talk. Words and dates by fixed rules: a step word without a date, or a date without one, pushes nothing. Nothing
+is posted. Detail: `docs/OFFSEASON-PLANNER.md` → Summer 2027 in order.
+
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a
   team filter links to its posts); the posts themselves, newest first, each with its kind, team, text, link into Slack,

@@ -6,6 +6,43 @@ entries as they were written.
 
 ---
 
+## Session 5e — Sat Dec 5, 2026, from about 10:45 AM PST: DMs read through 11:19 AM; build F built (PR #195)
+- A new chat, opened with the summary of Session 5d. The DMs since Fri 3:48 PM read (the 7:42 AM talk, then the Slack
+  connector: nothing after Fri 5:49 PM, no group DMs):
+  - **Memphis (the commissioner)**, to Kyle's "if I'm the luxury tax should I pay (real money) as I go? Or wait till the
+    trade deadline is over" (5:21 PM): "its a pay by transaction system for us", "We bill per move essentially if it bumps
+    your salary"; Kyle: "I'll pay when I get to my computer tomorrow and in future will pay right away"; Memphis: "No
+    rush!". The read: pay the Jackson and Boston increases today (about $8.99 on the per-tier reading); *when* the fee is
+    billed is answered (per move), the formula (`tax-method`) is not. The to-do rows were closed Fri 5:23 PM (Boston
+    Done, Jackson Skip); FODS's Fri 11:39 PM read: paid up to $199,446,757 (the Oct 20 payroll), Need Billing YES.
+  - **The Lakers (Chris)**: Kyle, 5:03 PM, "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries,
+    anything changes lemme know". Kyle passed for now; the row stays open. Fri night's buyer screen for Achiuwa with a 1st
+    back: Miami (Jovic + MIN 2027 1st + LAL 2029 2nd; legal; +7.33 after salary) and Sacramento (Fultz + SAC 2029 1st +
+    OKC 2027 2nd; legal; +12.19 after salary, -1.93 today).
+  - **New Orleans (Mike)**, 4:42 PM, on Thybulle: "Good dont want that bitch anyway". Banter; nothing to answer.
+- `pnpm hawks:deadlines`: nothing within 14 days (Jan 1 extensions and two-ways; Jan 15 the deadline).
+- Kyle: **"once you get caught up i want to work on the upcoming summer build"** (build F, `docs/BUILD-QUEUE.md` item 6).
+- His four multiple-choice answers (about 11:00 AM; `docs/DECISIONS.md` Dec 5): "Graded by window", "End by 2028-29",
+  "Switch per player", "Cap tab + pushes". Built in PR #195 (`docs/OFFSEASON-PLANNER.md` → Summer 2027 in order):
+  - `@fa/planner` `nba/summer.ts` `summerUses`: contracts taken for picks (overpaid, at least $2M, ending by 2028-29,
+    up to two picks from 2028 on, Stepien-checked, their side even or better by their timeline), free agents at the
+    going rate, his holds re-signed (a quote first), graded by the window after salary (`seasonDeltas`, now exported).
+    A first fixture had no pick set leaving both sides even; the test team was made a deep contender with a $14M dead
+    contract, and both sides then cleared.
+  - `nba/summer-plan.ts` `summerPlan`: the holds with his switch, else his earlier call, else the board's; seven steps
+    with payroll and room after each; `renounceDraft` for WordPress. `nba/summer-dates.ts`: a step word and a date
+    in a league channel post.
+  - `@fa/db` `recordHoldChoice` / `holdChoicesOf` (`settings.holdChoices`); the worker's `hawks-summer` snapshot in
+    the nightly sweep (`refreshSummerUses`), the switches into build C's re-sign choices, the Slack read's
+    `summer-date` push (group intel, at most 2 a read); the Cap tab's Summer section (`components/SummerPlan.tsx`,
+    `lib/summer.ts`, the `saveHoldChoice` form).
+  - `pnpm check`: typecheck clean, 212 files / 2,064 tests.
+- Tonight's real books (the 07:39 UTC `hawks-offseason`, Fri 11:39 PM PST): $205.5M for 2027-28 as listed; nine holds
+  ($133.6M) all Renounce by default (Topic by his decline), $71.9M left, $93.0M of room on this season's soft cap
+  ($104.6M at +7%), $113.9M after the nine 2027 picks ($42.0M), $34.5M below the floor. No graded uses until the first
+  sweep after the deploy.
+- DMs again at 11:19 AM: none after Fri 5:49 PM.
+
 ## Session 5d, continued — Fri Dec 4, 2026, about 9:17 AM PST on: the night's runs checked; the fee pushes never rang (fixed); DMs read through 4:12 AM; Boston confirmed
 - PR #192 (the payroll fix) merged after CI (main `752aeca`), Deploy jobs ran (Thu 9:15 PM PST).
 - Kyle (Fri 9:17 AM): **"whats left to build"**. The night's runs checked first (by SQL):

@@ -1,0 +1,375 @@
+/**
+ * Summer 2027, the uses of the room (Kyle's build F, Dec 5 2026; docs/OFFSEASON-PLANNER.md → Summer 2027). Kyle's
+ * multiple-choice answers: "Graded by window" (every use of next summer's room graded as trades are: values over the
+ * window by his trade weights, 0.5 / 0.7 / 0.9 / 1.0 / 1.0, after salary at the league's going rate; best first), "End
+ * by 2028-29" (a contract taken for picks may run through 2028-29 at most, so the compete season keeps its room) and
+ * "Switch per player" (each cap hold Keep / Renounce; a kept player re-signs at his agent's quote, else the going rate).
+ *
+ * Three kinds, each graded on next summer's roster (this season counts nothing: every value and salary of this season is
+ * set to 0, so a use changes only the seasons after it):
+ * - **absorb**: another team's contract ending by `endBy`, overpaid next season at the going rate, taken into room with
+ *   up to two of its picks (2028 drafts on: the 2027 picks are players by July); the version kept is the most for me
+ *   that leaves them even, their side counting the salary they shed at the same rate across their timeline's window
+ *   (the brainstorm's sides otherwise: their players by their timeline, the picks by the league's window). Nothing
+ *   comes back from the Hawks: the room absorbs it (CBA Pg. 5: G-League cash may be the only consideration).
+ * - **free-agent**: a player whose deal ends this season, signed at his worth at the going rate each season of up to four
+ *   (CBA Pg. 9: the MLE and an RFA's offer sheet run four at most; a room signing's length is not written).
+ * - **re-sign**: one of Kyle's cap holds kept: his values after his deal against walking, at the agent's quote for a
+ *   season when one is on record (front-office.json `quotes`), else the going rate (build C's `resignView`).
+ *
+ * Pure. Nothing here is a move: every renouncement, signing and trade is Kyle's to make and post on WordPress.
+ */
+import { type Cap, stepienGaps, taxBill } from "@fa/rules";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, seasonDeltas } from "./brainstorm";
+import { type GoingRate, rateWorth, seasonText } from "./contracts";
+import { timelineWeights } from "./league";
+import { type ResignQuote, resignView } from "./resign";
+import { NBA_TRADE_WEIGHTS } from "./trade";
+import { decayWeights } from "./trade-rules";
+
+export type SummerUseKind = "absorb" | "free-agent" | "re-sign";
+
+/** Kyle's switch on a cap hold (the Cap tab; `leagues.settings.holdChoices`). */
+export type HoldChoice = "keep" | "renounce";
+
+export interface SummerPick {
+  id: string;
+  name: string;
+  year: number;
+  round: 1 | 2;
+  from: string;
+}
+
+export interface SummerUse {
+  /** "absorb:<teamId>:<playerId>", "fa:<teamId>:<playerId>", "resign:<playerId>". */
+  key: string;
+  kind: SummerUseKind;
+  playerId: string;
+  name: string;
+  /** His team now (absorb, free agent); absent for one of Kyle's own. */
+  teamId?: string;
+  teamName?: string;
+  /** Picks that come with him (absorb). */
+  picks: SummerPick[];
+  /** Salary on Kyle's books in each season of the window (index 0, this season, is always 0). */
+  salaryBySeason: number[];
+  /** Next season's salary: the room the use takes. */
+  next: number;
+  /** The last season with salary ("2028-29"). */
+  through: string;
+  /** My gain a game across the window: after salary (`me`), by the points alone (`gross`), the salary's cost. */
+  me: number;
+  gross: number;
+  cost: number;
+  /** Theirs (absorb): their value change by their timeline plus the salary they shed, at the same rate; 0 or more. */
+  them?: number;
+  /** The league fee the absorb saves them next season, on their committed salary against this season's lines. */
+  feeSaved?: number;
+  /** Re-sign: his cap hold, and how his new salary was set. */
+  hold?: number;
+  priced?: "quote" | "rate";
+  /** His values over the window (next season on). */
+  values: number[];
+  notes: string[];
+}
+
+export interface SummerUses {
+  /** Next season ("2027-28") and the last season an absorbed contract may run ("2028-29"). */
+  season: string;
+  endBy: string;
+  uses: SummerUse[];
+  /** Teams and players looked at, for the page's notes. */
+  looked: { teams: number; absorbs: number; freeAgents: number; holds: number };
+  notes: string[];
+}
+
+/** One of Kyle's cap holds, for its re-sign grade. */
+export interface SummerHold {
+  /** Fantrax id (the brainstorm's asset id). */
+  id: string;
+  name: string;
+  hold: number;
+  /** His deal's last season ("2026-27"). */
+  through: string;
+  quote?: ResignQuote;
+}
+
+export interface SummerInput {
+  brainstorm: BrainstormInput;
+  rate: GoingRate;
+  /** The cap block (this season's lines), for the Stepien rule and the fee saved. */
+  cap: Cap;
+  /** The last season an absorbed contract may run (Kyle: "End by 2028-29"). */
+  endBy: string;
+  holds: readonly SummerHold[];
+  /** Free agents graded (by next season's value; default 25), absorbs kept per team (default 2) and in all (default 25). */
+  freeAgents?: number;
+  absorbsPerTeam?: number;
+  absorbs?: number;
+}
+
+/** Kyle's answer, Dec 5 2026. */
+export const SUMMER_END_BY = "2028-29";
+/** A contract under this next season is not worth a dump (minimum deals, two-ways). */
+export const SUMMER_MIN_SALARY = 2_000_000;
+/** The most of their firsts an absorb asks for (the brainstorm's expected version takes one). */
+export const SUMMER_MAX_FIRSTS = 2;
+
+const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
+const M = (d: number) => `$${(d / 1e6).toFixed(Math.abs(d) >= 1e7 ? 1 : 2)}M`;
+const endYear = (season: string) => Number(season.slice(0, 4)) + 1;
+const zero0 = (v: readonly number[]) => v.map((x, s) => (s === 0 ? 0 : x));
+
+/** The asset as next summer sees it: nothing this season (my side's `mine` too). */
+function summerAsset<T extends BrainstormAsset>(a: T): T {
+  return { ...a, values: zero0(a.values), ...(a.mine ? { mine: zero0(a.mine) } : {}) };
+}
+
+/** Subsets of up to `max` items, the empty one first. */
+function upTo<T>(items: readonly T[], max: number): T[][] {
+  const out: T[][] = [[]];
+  const walk = (start: number, acc: T[]) => {
+    for (let i = start; i < items.length; i++) {
+      const next = [...acc, items[i]!];
+      out.push(next);
+      if (next.length < max) walk(i + 1, next);
+    }
+  };
+  walk(0, []);
+  return out;
+}
+
+interface Grader {
+  S: number;
+  games: number[];
+  weights: readonly number[];
+  den: number;
+  share: (s: number) => number;
+  perPoint: number;
+}
+
+function graderOf(input: BrainstormInput, rate: GoingRate): Grader {
+  const weights = input.rules.weights;
+  const S = weights.length;
+  const games = Array.from({ length: S }, (_, s) => (s === 0 ? input.gamesLeft : 82));
+  return { S, games, weights, den: weights.reduce((t, w, s) => t + w * games[s]!, 0), share: (s) => (s === 0 ? Math.min(1, input.gamesLeft / 82) : 1), perPoint: rate.perPoint };
+}
+
+/** Salary in points a game across a window (`w`), as the trade grades price it. */
+function salaryPoints(g: Grader, salBy: readonly number[], w: readonly number[]): number {
+  const den = w.reduce((t, x, s) => t + x * g.games[s]!, 0);
+  return den && g.perPoint > 0 ? salBy.reduce((t, d, s) => t + (w[s]! * d * g.share(s)) / g.perPoint, 0) / den : 0;
+}
+
+/** My side: my value change a game by my weights, the salary's cost, and the net. */
+function mySide(g: Grader, players: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], salBy: readonly number[], lineup = NBA_TRADE_WEIGHTS): { me: number; gross: number; cost: number } {
+  const d = seasonDeltas(players, [], incoming, g.S, lineup, true);
+  const gross = g.den ? d.reduce((t, x, s) => t + g.weights[s]! * x, 0) / g.den : 0;
+  const cost = salaryPoints(g, salBy, g.weights);
+  return { me: gross - cost, gross, cost };
+}
+
+/**
+ * Their side of an absorb: the player and the picks they send, the player by their timeline's window, the picks by
+ * the league's (the brainstorm's split for currency), plus the salary they shed at the going rate by their window.
+ */
+function theirSide(g: Grader, input: BrainstormInput, team: BrainstormTeam, players: readonly BrainstormAsset[], player: BrainstormAsset, picks: readonly BrainstormAsset[], salBy: readonly number[], lineup = NBA_TRADE_WEIGHTS): number {
+  const timelineW = timelineWeights(team.timeline, g.S);
+  const leagueW = decayWeights(input.decay, g.S);
+  const den = timelineW.reduce((t, x, s) => t + x * g.games[s]!, 0);
+  if (!den) return 0;
+  const rest = seasonDeltas(players, [player], [], g.S, lineup);
+  const all = picks.length ? seasonDeltas(players, [player, ...picks], [], g.S, lineup) : rest;
+  const weighted = (d: readonly number[], w: readonly number[]) => d.reduce((t, x, s) => t + w[s]! * x, 0);
+  const value = (weighted(rest, timelineW) + weighted(all.map((x, s) => x - rest[s]!), leagueW)) / den;
+  return value + salaryPoints(g, salBy, timelineW);
+}
+
+const pickOf = (a: BrainstormAsset): SummerPick | undefined => (a.pick ? { id: a.id, name: a.name, year: a.pick.year, round: a.pick.round, from: a.pick.from } : undefined);
+
+/** The salary a player has on the books each season, with this season's set to 0; undefined when not known. */
+function summerSalary(input: BrainstormInput, id: string, S: number): number[] | undefined {
+  const s = input.salaryCost?.salary(id);
+  return s ? Array.from({ length: S }, (_, i) => (i === 0 ? 0 : (s[i] ?? 0))) : undefined;
+}
+
+/** The last season with salary, from the window ("2028-29"); the current season when none after it. */
+function lastSeason(salBy: readonly number[], currentEnd: number): string {
+  let last = 0;
+  salBy.forEach((d, s) => {
+    if (d > 0) last = s;
+  });
+  return seasonText(currentEnd + last);
+}
+
+function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: BrainstormTeam, me: readonly BrainstormAsset[]): SummerUse[] {
+  const currentEnd = endYear(input.currentSeason);
+  const endIdx = endYear(o.endBy) - currentEnd;
+  const players = team.players.map(summerAsset);
+  // The 2027 picks are players by July: only later drafts can come with a contract next summer.
+  const picks = team.picks.filter((p) => p.pick && p.pick.year > currentEnd).map(summerAsset);
+  const nextCap: Cap = { ...o.cap, season: seasonText(currentEnd + 1) };
+  const owned = team.picks.filter((p) => p.pick && p.pick.year > currentEnd).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const gapsBefore = new Set(stepienGaps(nextCap, owned).map((x) => x.join("-")));
+  const stepienOk = (give: readonly BrainstormAsset[]) => {
+    if (!give.some((p) => p.pick?.round === 1)) return true;
+    const out = new Set(give.map((p) => p.id));
+    const left = team.picks.filter((p) => p.pick && p.pick.year > currentEnd && !out.has(p.id)).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+    return stepienGaps(nextCap, left).every((x) => gapsBefore.has(x.join("-")));
+  };
+  const pickSets = upTo(picks, 2).filter((ps) => ps.filter((p) => p.pick?.round === 1).length <= SUMMER_MAX_FIRSTS && stepienOk(ps));
+  const committedNext = team.players.reduce((t, p) => t + (summerSalary(input, p.id, g.S)?.[1] ?? 0), 0);
+  const out: SummerUse[] = [];
+  for (const p of players) {
+    const salBy = summerSalary(input, p.id, g.S);
+    if (!salBy || salBy[1]! < SUMMER_MIN_SALARY) continue;
+    if (salBy.some((d, s) => s > endIdx && d > 0)) continue;
+    // Overpaid next season at the going rate: the only contracts a team pays to move.
+    if (salBy[1]! <= rateWorth(o.rate, p.values[1] ?? 0)) continue;
+    let best: { ps: BrainstormAsset[]; me: number; gross: number; cost: number; them: number } | undefined;
+    for (const ps of pickSets) {
+      const them = theirSide(g, input, team, players, p, ps, salBy);
+      if (them < 0) continue;
+      // His seasons after his deal walk on my side (build C: a player I get walks unless Kyle switches him).
+      const mine = mySide(g, me, [p, ...ps], salBy);
+      const firsts = ps.filter((x) => x.pick?.round === 1).length;
+      const bestFirsts = best ? best.ps.filter((x) => x.pick?.round === 1).length : 0;
+      if (!best || Math.round(mine.me * 100) > Math.round(best.me * 100) || (Math.round(mine.me * 100) === Math.round(best.me * 100) && firsts > bestFirsts)) best = { ps, ...mine, them };
+    }
+    if (!best || best.me <= 0) continue;
+    const fee = (pay: number) => taxBill(o.cap, pay).fee;
+    const feeSaved = committedNext > 0 ? Math.round((fee(committedNext) - fee(committedNext - salBy[1]!)) * 100) / 100 : undefined;
+    out.push({
+      key: `absorb:${team.teamId}:${p.id}`,
+      kind: "absorb",
+      playerId: p.id,
+      name: p.name,
+      teamId: team.teamId,
+      teamName: team.name,
+      picks: best.ps.map(pickOf).filter((x): x is SummerPick => !!x),
+      salaryBySeason: salBy,
+      next: salBy[1]!,
+      through: lastSeason(salBy, currentEnd),
+      me: r2(best.me),
+      gross: r2(best.gross),
+      cost: r2(best.cost),
+      them: r2(best.them),
+      ...(feeSaved !== undefined && feeSaved > 0 ? { feeSaved } : {}),
+      values: p.values.slice(1),
+      notes: [
+        `${team.name} sheds ${M(salBy[1]!)} next season (worth about ${M(rateWorth(o.rate, p.values[1] ?? 0))} at the going rate)${feeSaved ? `, about $${feeSaved.toFixed(2)} in league fees on its committed ${M(committedNext)}` : ""}`,
+        best.ps.length ? `the most of its picks that still leaves ${team.name} even after the salary it sheds` : "no pick needed: he is worth his salary to you after it",
+        "the Stepien rule is checked on its picks after the 2027 draft; the apron #2 pick freeze and the band are checked at the trade",
+      ],
+    });
+  }
+  return out.sort((a, b) => b.me - a.me).slice(0, o.absorbsPerTeam ?? 2);
+}
+
+function freeAgentsOf(input: BrainstormInput, g: Grader, o: SummerInput, me: readonly BrainstormAsset[]): SummerUse[] {
+  const currentEnd = endYear(input.currentSeason);
+  const pool: Array<{ team: BrainstormTeam; p: BrainstormAsset }> = [];
+  for (const team of input.teams) {
+    for (const p of team.players) {
+      if (p.through !== input.currentSeason || p.salary === null || !((p.values[1] ?? 0) > 0)) continue;
+      pool.push({ team, p });
+    }
+  }
+  pool.sort((a, b) => (b.p.values[1] ?? 0) - (a.p.values[1] ?? 0));
+  const out: SummerUse[] = [];
+  for (const { team, p } of pool.slice(0, o.freeAgents ?? 25)) {
+    // Signed: his values count (not the walk build C gives a player I would get), at his worth each season, four at most.
+    const { mine: _walks, ...signed } = summerAsset(p);
+    const asset: BrainstormAsset = signed;
+    const salBy = Array.from({ length: g.S }, (_, s) => (s >= 1 && s <= 4 ? Math.round(rateWorth(o.rate, p.values[s] ?? 0)) : 0));
+    const side = mySide(g, me, [asset], salBy);
+    out.push({
+      key: `fa:${team.teamId}:${p.id}`,
+      kind: "free-agent",
+      playerId: p.id,
+      name: p.name,
+      teamId: team.teamId,
+      teamName: team.name,
+      picks: [],
+      salaryBySeason: salBy,
+      next: salBy[1]!,
+      through: lastSeason(salBy, currentEnd),
+      me: r2(side.me),
+      gross: r2(side.gross),
+      cost: r2(side.cost),
+      values: asset.values.slice(1),
+      notes: [`signed at his worth at the going rate each season (${M(salBy[1]!)} next season), ${salBy.filter((d) => d > 0).length} seasons; his agent sets the real price (CBA Pg. 11)`],
+    });
+  }
+  return out;
+}
+
+function resignsOf(input: BrainstormInput, g: Grader, o: SummerInput): SummerUse[] {
+  const currentEnd = endYear(input.currentSeason);
+  const seasons = Array.from({ length: g.S }, (_, s) => currentEnd + s);
+  const out: SummerUse[] = [];
+  for (const h of o.holds) {
+    const p = input.me.players.find((a) => a.id === h.id);
+    if (!p) continue;
+    const walk = resignView(p.values, { seasons, through: h.through, choice: "walk" });
+    const keep = resignView(p.values, { seasons, through: h.through, choice: "re-sign", rate: o.rate, ...(h.quote ? { quote: h.quote } : {}) });
+    if (!keep.after.length) continue;
+    // Next summer's roster with him walking, then him re-signed added.
+    const players = input.me.players.map((a) => summerAsset(a.id === h.id ? { ...a, mine: walk.values } : a));
+    const again: BrainstormAsset = summerAsset({ ...p, id: `${p.id}:re-signed`, mine: keep.values });
+    const salBy = keep.salary.map((d, s) => (s === 0 ? 0 : d));
+    const side = mySide(g, players, [again], salBy);
+    const priced = keep.priced && keep.priced.quote > 0 ? "quote" : "rate";
+    out.push({
+      key: `resign:${h.id}`,
+      kind: "re-sign",
+      playerId: h.id,
+      name: h.name,
+      picks: [],
+      salaryBySeason: salBy,
+      next: salBy[1] ?? 0,
+      through: lastSeason(salBy, currentEnd),
+      me: r2(side.me),
+      gross: r2(side.gross),
+      cost: r2(side.cost),
+      hold: h.hold,
+      priced,
+      values: zero0(keep.values).slice(1),
+      notes: [priced === "quote" ? `at ${h.quote!.from}'s quote of ${h.quote!.date}` : `at his worth at the going rate each season (${M(salBy[1] ?? 0)} next season); his agent sets the real price`, `his cap hold is ${M(h.hold)} until he signs or is renounced (CBA Pg. 8)`],
+    });
+  }
+  return out;
+}
+
+/**
+ * Every use of next summer's room, graded on next summer's roster (Kyle: "Graded by window"): absorbs (best per team,
+ * then the best overall), free agents and Kyle's holds re-signed, each with my gain a game after salary. Sorted best
+ * first; a use that does not gain is left out (absorbs) or kept with its grade (free agents, re-signs: Kyle may want
+ * one anyway, and his switch decides a hold).
+ */
+export function summerUses(o: SummerInput): SummerUses {
+  const input = o.brainstorm;
+  const g = graderOf(input, o.rate);
+  const currentEnd = endYear(input.currentSeason);
+  // Next summer's roster: my players as my side counts them (build C, the holds by Kyle's switch), nothing this season.
+  const me = input.me.players.map(summerAsset);
+  let absorbs: SummerUse[] = [];
+  for (const team of input.teams) absorbs.push(...absorbsFor(input, g, o, team, me));
+  absorbs = absorbs.sort((a, b) => b.me - a.me).slice(0, o.absorbs ?? 25);
+  const freeAgents = freeAgentsOf(input, g, o, me);
+  const resigns = resignsOf(input, g, o);
+  const uses = [...absorbs, ...freeAgents, ...resigns].sort((a, b) => b.me - a.me);
+  const notes = [
+    `Graded as trades are (Kyle, Dec 5 2026: "Graded by window"): each season's lineup value by your weights (${input.rules.weights.join(" / ")}), less the salary at the going rate ($${Math.round(o.rate.perPoint).toLocaleString("en-US")} a point, ${o.rate.n} contracts, ${o.rate.season}); this season counts nothing.`,
+    `A contract taken for picks ends by ${o.endBy} (Kyle: "End by ${o.endBy}"), is overpaid next season at the going rate, and comes with the most of its team's picks (2028 drafts on, two at most, ${SUMMER_MAX_FIRSTS} firsts at most) that leaves that team even after the salary it sheds at the same rate.`,
+    "A free agent is signed at his worth at the going rate each season, up to four; a re-sign at his agent's quote when one is on record, else the going rate. Agents set the real prices.",
+  ];
+  if (!input.salaryCost) notes.push("No salaries tonight: no contract could be taken for picks.");
+  return {
+    season: seasonText(currentEnd + 1),
+    endBy: o.endBy,
+    uses,
+    looked: { teams: input.teams.length, absorbs: absorbs.length, freeAgents: freeAgents.length, holds: resigns.length },
+    notes,
+  };
+}

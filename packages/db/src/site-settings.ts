@@ -10,7 +10,7 @@
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
-import { type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
+import { type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
@@ -259,6 +259,31 @@ export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCl
     const record: OfferCloseRecord = { key, offerId, teamId, teamName, how: c.how, at: now.toISOString(), by: actor, ...(note ? { note } : {}) };
     return { next: { ...current, offerCloses: [...list, record].slice(-OFFER_CLOSES_KEPT) }, result: { changed: true } };
   });
+}
+
+const HOLD_CHOICES_KEPT = 60;
+
+/**
+ * Kyle's Keep / Renounce on a cap hold (build F, Dec 5 2026: "Switch per player"), or "default" to go back to the
+ * board's call: one record per player (the newest kept), in `settings.holdChoices`. Returns whether anything changed.
+ */
+export async function recordHoldChoice(db: Db, leagueId: string, c: { name: string; choice: HoldChoiceRecord["choice"] | "default" }, actor: string, now: Date = new Date()): Promise<{ changed: boolean }> {
+  if (!["keep", "renounce", "default"].includes(c.choice)) throw new SettingsError(`not a hold choice: ${c.choice}`);
+  const name = text(c.name, "the player", 60);
+  return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
+    const list = current.holdChoices ?? [];
+    const others = list.filter((x) => x.name !== name);
+    const was = list.find((x) => x.name === name);
+    if (c.choice === "default") return was ? { next: { ...current, holdChoices: others }, result: { changed: true } } : { result: { changed: false } };
+    if (was?.choice === c.choice) return { result: { changed: false } };
+    const record: HoldChoiceRecord = { name, choice: c.choice, at: now.toISOString(), by: actor };
+    return { next: { ...current, holdChoices: [...others, record].slice(-HOLD_CHOICES_KEPT) }, result: { changed: true } };
+  });
+}
+
+/** Kyle's hold switches by player name (the Cap tab, the nightly summer grades). */
+export function holdChoicesOf(settings: Pick<LeagueSettings, "holdChoices"> | null | undefined): Record<string, HoldChoiceRecord["choice"]> {
+  return Object.fromEntries((settings?.holdChoices ?? []).map((x) => [x.name, x.choice]));
 }
 
 /** The pauses in force for a league: its own (whole league or one move type) and global ones. */

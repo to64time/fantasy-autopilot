@@ -3,13 +3,16 @@ import { CAP_BAND_LABEL, feesUnpaid, money, waiverRows, waiverRuling } from "@fa
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
 import { OffseasonPlan } from "@/components/OffseasonPlan";
+import { SummerPlan } from "@/components/SummerPlan";
 import { ReadButton } from "@/components/ReadButton";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestReadRequest, latestSnapshot, latestSnapshotFields, leagueOr404 } from "@/lib/data";
+import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 import { type HawksLeagueSnapshot, picksCheckLine } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
+import { type HawksSummerSnapshot, holdChoicesFor, summerView } from "@/lib/summer";
 import { millions, storedRuleset } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +41,12 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
     );
   }
   // Together, and only the league map's one field this page shows (the map is about 500 KB).
-  const [board, offseason, mapPicks] = await Promise.all([
+  const [board, offseason, mapPicks, summer, choices] = await Promise.all([
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
     latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
     latestSnapshotFields<HawksLeagueSnapshot, "picksCheck">(l.id, "hawks-league", ["picksCheck"]),
+    latestSnapshot<HawksSummerSnapshot>(l.id, "hawks-summer"),
+    holdChoicesFor(db(), l.id),
   ]);
   const picksCheck = mapPicks?.payload.picksCheck;
   const page = snap.payload.page;
@@ -56,6 +61,9 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   const waivers = ruling && view && rs?.cap ? waiverRows(rs.cap, view.sheet.payroll, page.units.filter((u) => u.unit === "active").flatMap((u) => u.contracts)) : [];
   // The sheet is on FODS's own count of the payroll (its space to the lines), as the fee pushes count it; My Team's unit
   // total can differ (Wed Dec 2 2026: $204,908,100 against FODS's $201,578,270; Kyle's "Payroll fix", Dec 3 2026).
+  // Summer 2027 in order (build F): the plan, tonight's grades and Kyle's switches, put in order on each view.
+  const exceptions = { ...(page.mle ? { mle: (page.mle.used ?? 0) + (page.mle.remaining ?? 0) } : {}), ...(page.bae ? { bae: (page.bae.used ?? 0) + (page.bae.remaining ?? 0), baeUsed: (page.bae.used ?? 0) > 0 } : {}) };
+  const summerPlan = summerView({ plan: offseason?.payload, uses: summer?.payload, cap: rs?.cap, choices, exceptions });
   const unpaid = view && rs?.cap && page.paidUpTo !== undefined ? feesUnpaid(rs.cap, view.sheet.payroll, page.paidUpTo) : undefined;
   return (
     <>
@@ -130,6 +138,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       ) : null}
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
       {offseason ? <OffseasonPlan plan={offseason.payload} /> : board ? <p className="empty">No offseason plan yet: it is built with the next contracts board.</p> : null}
+      {summerPlan ? <SummerPlan view={summerPlan} uses={summer?.payload.uses ?? []} league={l.id} {...(summer ? { gradedAt: summer.fetchedAt } : {})} /> : null}
       <section className="card tight" aria-labelledby="contracts">
         <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts by season · {facts.contracts.length}</h2>
         <div className="scroll">
