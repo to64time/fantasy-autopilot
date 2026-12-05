@@ -152,6 +152,18 @@ describe("sign-and-trades (Pg. 5-6; Kyle: \"Checker + summer plan\")", () => {
     expect(r.findings.some((f) => f.level === "illegal" && f.text === "Young RFA signed with Utah Jazz as an RFA: he can only be traded to them (the Deni Avdija rule)")).toBe(true);
     expect(check(side("Hawks", 190, [rfa]), side("Utah Jazz", 170, [c("Back", 15)])).verdict).toBe("legal");
   });
+
+  it("the least to keep never offers part of a sign-and-trade's hold (Dec 5 2026: Kuzma at $20M, \"keep $14.186M\")", () => {
+    // Chicago over the cap takes $20M for $10M out: illegal, and keeping is no way out for a sign-and-trade.
+    const r = check(side("Hawks", 202.578, [kuz]), side("Chicago", 175.347, [c("Olynyk", 16.2, { signAndTrade: { salary: 10 * M } })]));
+    expect(r.sides[1].verdict).toBe("illegal");
+    const fits = (r.withholding ?? []).filter((f) => f.keeper === "Hawks");
+    expect(fits.length).toBe(2);
+    for (const f of fits) {
+      expect(f.amount).toBeUndefined();
+      expect(f.why).toBe("Hawks sends no salary on its payroll to keep but by sign-and-trade (Kyle Kuzma: a new contract, not withheld here)");
+    }
+  });
 });
 
 describe("the 48-hour reversal (Pg. 6; Kyle: \"Note only\")", () => {

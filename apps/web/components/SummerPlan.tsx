@@ -63,20 +63,13 @@ export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded =
         {plan.holds.length ? (
           <div className="scroll">
             <table>
-              <thead><tr><th scope="col">Player</th><th scope="col" className="r">Hold</th><th scope="col">Now</th><th scope="col" className="r">Re-signed at</th><th scope="col" className="r">Gain a game</th><th scope="col">Sign-and-trade tonight</th><th scope="col">Switch</th></tr></thead>
+              <thead><tr><th scope="col">Player · switch</th><th scope="col" className="r">Hold</th><th scope="col">Now</th><th scope="col" className="r">Re-signed at</th><th scope="col" className="r">Gain a game</th><th scope="col">Sign-and-trade tonight</th></tr></thead>
               <tbody>{plan.holds.map((h) => (
                 <tr key={h.id}>
-                  <td>{h.name}{h.keeper ? <div className="muted" style={{ fontSize: 13 }}>keeper</div> : null}</td>
-                  <td className="r num">{money(h.hold)}</td>
                   <td>
-                    <span className={`tag ${CHOICE[h.choice].tone}`}>{CHOICE[h.choice].text}</span>
-                    <div className="muted" style={{ fontSize: 13 }}>{SOURCE[h.source]}{h.source === "switch" && h.defaultChoice !== h.choice ? ` (the board: ${h.defaultChoice})` : ""}</div>
-                  </td>
-                  <td className="r num">{h.price !== undefined ? money(h.price) : "—"}{h.priced ? <div className="muted" style={{ fontSize: 13 }}>{PRICED[h.priced]}</div> : null}</td>
-                  <td className={`r num ${h.me === undefined ? "" : h.me > 0 ? "good" : "bad"}`}>{g2(h.me)}</td>
-                  <td style={{ fontSize: 13 }}>{h.signAndTrade ? <>{h.signAndTrade.teamName}{h.signAndTrade.picks.length ? ` for ${h.signAndTrade.picks.join(", ")}` : ""} <span className={`num ${h.signAndTrade.me > 0 ? "good" : "bad"}`}>{g2(h.signAndTrade.me)}</span><div className="muted">at {money(h.signAndTrade.newSalary)} · {h.signAndTrade.partners} team{h.signAndTrade.partners === 1 ? "" : "s"} fit</div></> : <span className="muted">{signAndTradesGraded ? "no partner gains you anything" : "graded from the next nightly run"}</span>}</td>
-                  <td>
-                    <form action={actUrl("saveHoldChoice")} method="post" className="row" style={{ gap: 6 }}>
+                    {h.name}{h.keeper ? <div className="muted" style={{ fontSize: 13 }}>keeper</div> : null}
+                    {/* Under his name, not in a last column: on a phone that column was a sideways scroll away from the name (Dec 5 2026). */}
+                    <form action={actUrl("saveHoldChoice")} method="post" className="row" style={{ gap: 6, marginTop: 6 }}>
                       <input type="hidden" name="league" value={league} />
                       <input type="hidden" name="name" value={h.name} />
                       {h.choice !== "keep" ? <button type="submit" name="choice" value="keep" className="btn" aria-label={`Keep ${h.name}'s hold`}>Keep</button> : null}
@@ -85,6 +78,14 @@ export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded =
                       {h.source === "switch" ? <button type="submit" name="choice" value="default" className="btn" aria-label={`Back to the board's call for ${h.name}`}>Board&apos;s call</button> : null}
                     </form>
                   </td>
+                  <td className="r num">{money(h.hold)}</td>
+                  <td>
+                    <span className={`tag ${CHOICE[h.choice].tone}`}>{CHOICE[h.choice].text}</span>
+                    <div className="muted" style={{ fontSize: 13 }}>{SOURCE[h.source]}{h.source === "switch" && h.defaultChoice !== h.choice ? ` (the board: ${h.defaultChoice})` : ""}</div>
+                  </td>
+                  <td className="r num">{h.price !== undefined ? money(h.price) : "—"}{h.priced ? <div className="muted" style={{ fontSize: 13 }}>{PRICED[h.priced]}</div> : null}</td>
+                  <td className={`r num ${h.me === undefined ? "" : h.me > 0 ? "good" : "bad"}`}>{g2(h.me)}</td>
+                  <td style={{ fontSize: 13 }}>{h.signAndTrade ? <>{h.signAndTrade.teamName}{h.signAndTrade.picks.length ? ` for ${h.signAndTrade.picks.join(", ")}` : ""} <span className={`num ${h.signAndTrade.me > 0 ? "good" : "bad"}`}>{g2(h.signAndTrade.me)}</span><div className="muted">at {money(h.signAndTrade.newSalary)} · {h.signAndTrade.partners} team{h.signAndTrade.partners === 1 ? "" : "s"} fit</div></> : <span className="muted">{signAndTradesGraded ? "no partner gains you anything" : "graded from the next nightly run"}</span>}</td>
                 </tr>
               ))}</tbody>
             </table>

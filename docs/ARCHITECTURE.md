@@ -651,7 +651,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
   of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
-  query filtered by league (`lib/data.ts`); NFL and NBA variants per page. The strip on every page
+  query filtered by league (`lib/data.ts`); NFL and NBA variants per page. A FODS read's cap checks (the Trades
+  checker, the Cap tab, the Today page) run on `lib/rulesets.ts` `capRuleset`: the Hawks ruleset deployed with the
+  site (bundled from `leagues/hawks/ruleset.v1.json`) when the read's stored one is the same league and cap season, else
+  the stored one, so a rule reaches the site with its deploy, not the next FODS read (Dec 5 2026: PR #197's rules were
+  missing until the nightly read). The strip on every page
   (`lib/freshness.ts`): each league's latest roster read / plan and, for Yahoo leagues, the executor from the lease's
   `last_pass_at` (online within 12 min, late, not seen). **Act from the site (BUILD-QUEUE item 4, Oct 27):** every
   move waiting on Kyle has Approve / Reject or Done / Skip on the to-do (`components/DecisionButtons.tsx` →
@@ -660,7 +664,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `FORM_ACTIONS`; a server action's id changes with each build, so a page opened before a deploy used to post into
   nothing; the route runs the same action, follows its redirect as a 303, refuses another site's post; a signed-out
   tap goes to the sign-in page with a GET and back to its page, `lib/sign-in.ts`; only the sign-in stays a server action): `applyDecision` with actor `kyle:site`, which the
-  executors count as Kyle's own approval, then `wakeExecutors`; the answer comes back as a flash, `lib/flash.ts`); each
+  executors count as Kyle's own approval, then `wakeExecutors`; the answer comes back as a flash, `lib/flash.ts`, and
+  the page goes to the section the redirect names, `#summer`, `#dpe`, `#offers`: `components/ScrollToHash.tsx` in
+  `Flash`, since the page streams in after the browser's own jump, Dec 5 2026); each
   move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
   claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`
   `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team

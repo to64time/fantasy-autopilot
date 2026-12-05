@@ -14,7 +14,8 @@ import { when } from "@/lib/format";
 import { type HawksLeagueSnapshot, picksCheckLine } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
 import { type HawksSummerSnapshot, dpesFor, holdChoicesFor, summerView } from "@/lib/summer";
-import { millions, storedRuleset } from "@/lib/today";
+import { capRuleset } from "@/lib/rulesets";
+import { millions } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -52,8 +53,9 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   ]);
   const picksCheck = mapPicks?.payload.picksCheck;
   const page = snap.payload.page;
-  // The read's stored rules, never thrown on (audit section 5, item 9): without them the contracts still show.
-  const rs = storedRuleset(snap.payload.ruleset, "fods-my-team read");
+  // The rules deployed with the site for the read's season, else the read's stored rules, never thrown on (audit section
+  // 5, item 9): without them the contracts still show.
+  const rs = capRuleset(snap.payload.ruleset, "fods-my-team read");
   const view = rs?.cap ? capView(page, rs.cap) : undefined;
   // The contracts and the Stepien check stand without FODS's payroll total (audit BUG-179).
   const facts = capFacts(page, rs?.cap);
