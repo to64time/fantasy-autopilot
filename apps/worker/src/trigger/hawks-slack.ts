@@ -37,6 +37,7 @@ export const hawksSlack = schedules.task({
         notify: (p) => notifyHawks(db, { group: "intel", kind: "league-talk", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }),
         // A trade offer to Kyle on Slack (Kyle, Nov 25 2026: "Push + trade page"): the trade, its versions, the salaries.
         notifyOffer: (p) => notifyHawks(db, { group: "intel", kind: "trade-offer", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+        notifySummer: (p) => notifyHawks(db, { group: "intel", kind: "summer-date", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 7 * 86_400_000) }),
         // Every other DM to Kyle with the system's read of it (Kyle, Dec 3 2026: "any dm that is sent to me should be read
         // and analyzed"; "All but acks").
         notifyDm: (p) => notifyHawks(db, { group: "intel", kind: "hawks-dm", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),

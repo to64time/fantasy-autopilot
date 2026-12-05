@@ -315,7 +315,7 @@ function subsets<T>(items: readonly T[], max: number): T[][] {
 }
 
 /** One team's lineup-weighted value change in each season of the window. */
-function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], seasons: number, lineup: NbaTradeWeights, own = false): number[] {
+export function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], seasons: number, lineup: NbaTradeWeights, own = false): number[] {
   const out = new Set(gives.map((a) => a.id));
   const before = [...players, ...gives.filter((a) => a.kind === "pick")];
   const after = [...players.filter((a) => !out.has(a.id)), ...incoming];

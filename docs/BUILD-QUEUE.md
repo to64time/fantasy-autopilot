@@ -261,7 +261,11 @@ trade", "Trade + FODS", "Push + 12h-left nudge"), **built** (Session 5d; ruleset
 at "whats left to build" (Dec 3), **the payroll fix** ("Payroll fix"), **built** (Session 5d): the Cap tab, the trade
 checker, the app and the nightly books count the payroll as FODS does (its space to the lines, the League Index's
 figure: $201,578,270 on Wed's read), not My Team's 15-man total ($204,908,100), so apron #1 room reads $7.4M, not
-$4.1M. Left: item 6.
+$4.1M. Left: item 6. Item 6 next ("once you get caught up i want to work on the upcoming summer build", Dec 5) and
+**built** (Session 5e; Kyle's four answers in `docs/DECISIONS.md`; `docs/OFFSEASON-PLANNER.md` → Summer 2027 in
+order): every use of next summer's room graded by the window after salary, contracts for picks ending by 2028-29, Keep /
+Renounce per cap hold on the Cap tab, the steps in order with the room after each, a WordPress draft per renouncement
+and a push when a step's date is announced on Slack.
 1. **Withheld salary in the trade checker.** Show both readings of `withheld-salary`: matching on the full figure and
    on the reduced one. Also show the least salary to keep that makes a deal legal, and the Hawks' payroll and fee
    after. Today every kept-salary version reads "illegal" and was checked by hand: Sam's counter, LaRavia, the Lakers'

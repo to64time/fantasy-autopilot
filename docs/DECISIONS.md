@@ -318,6 +318,23 @@ session log (`docs/history/`) has the conversations.
   the nightly books count the payroll as FODS does (its space to the lines, the League Index's figure: $201,578,270
   on Wed's read), not My Team's 15-man total ($204,908,100), so apron #1 room reads $7.4M, not $4.1M.
 
+**Dec 4** (Fri; the same cloud chat, Session 5d)
+- Boston's fee row **Done** and Jackson's **Skip** on the to-do (5:23 PM PST, on the site); he told Memphis he would pay
+  both on Sat (Memphis: "No rush!").
+
+**Dec 5** (Sat; a new cloud chat started from his pasted summary, Session 5e)
+- **"once you get caught up i want to work on the upcoming summer build"**: build F, summer 2027 in the offseason
+  planner (`docs/BUILD-QUEUE.md` item 6; `docs/OFFSEASON-PLANNER.md`). Multiple choice (about 11:00 AM PST):
+  - **"Graded by window"**: every use of next summer's room (a contract taken for picks, a free agent, one of his own
+    re-signed) is graded as trades are: values over 2026-31 weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0, after salary; best
+    first.
+  - **"End by 2028-29"**: a contract taken for picks may run through 2028-29 at most, so 2029-30 (the compete season)
+    keeps its room.
+  - **"Switch per player"**: each cap hold Keep / Renounce on the Cap tab, starting from the contracts board's call; a
+    kept player is re-signed at his agent's quote, else the league's going rate; the room follows.
+  - **"Cap tab + pushes"**: the summer's steps in order on the Cap tab with the room after each, a push when a step's
+    date is announced on Slack, and a WordPress draft for each renouncement (Kyle posts it).
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

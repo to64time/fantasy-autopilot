@@ -455,7 +455,18 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `nba-offseason`); `lib/hawks-offseason.ts` (`refreshOffseasonPlan` → the `hawks-offseason` snapshot after each
   contracts board: the salary read and the nightly sweep, once the league map is saved); the site's Cap tab section
   (`components/OffseasonPlan.tsx`), the app's front-office line and each League-tab / Brainstorm idea's 2027-28 line
-  (`lib/offseason.ts` `nextSummerLine`, from the idea's `salaryBySeason`); `lib/hawks-contracts.ts`
+  (`lib/offseason.ts` `nextSummerLine`, from the idea's `salaryBySeason`). **Summer 2027 in order** (build F, Kyle,
+  Dec 5 2026; `docs/OFFSEASON-PLANNER.md` → Summer 2027 in order): `nba/summer.ts` (`summerUses`: contracts taken for
+  picks, free agents and Kyle's holds re-signed, graded by the window after salary at the going rate on the brainstorm's
+  input, `seasonDeltas` now exported from `nba/brainstorm.ts`; absorbs end by `SUMMER_END_BY` 2028-29, at least
+  `SUMMER_MIN_SALARY`, up to `SUMMER_MAX_FIRSTS` picks from the year after this season's draft, Stepien-checked, their
+  side even or better), `nba/summer-plan.ts` (`summerPlan`: the holds with Kyle's switches, the seven steps with payroll
+  and room after each, `renounceDraft`), `nba/summer-dates.ts` (`summerDateOf`, `summerDatePushes`, `summerYear`); the
+  worker's `lib/hawks-summer.ts` (`refreshSummerUses` → the `hawks-summer` snapshot in the nightly sweep after the
+  brainstorm, `hawksHoldChoices`, `currentSummerPlan` for the Slack read's summer-date push, kind `summer-date`); the
+  sweep's `resignPlanFor` takes the hold switches as build C's re-sign choices; the site's Cap tab section
+  (`components/SummerPlan.tsx`, `lib/summer.ts` `summerView` / `holdChoicesFor`, the `saveHoldChoice` form →
+  `@fa/db` `recordHoldChoice` into `leagues.settings.holdChoices`). `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
   before a deadline, a second push 3 days before, expired after). **Free agents** (Kyle, Oct 28 2026;
@@ -744,7 +755,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   an executor's `submitted` → `confirmed` lineup, exists; `settingsInForce`, read by the alerts, the Yahoo executor and
   the site's Settings page; nothing is written when it opens), the site's settings edits (`src/site-settings.ts`:
   `updateLadder`, `updatePreferences`, `activePauses`, `recordOfferClose` (Done / Dead / Reopen on the Hawks' open
-  offers list, `settings.offerCloses`, the newest 200 kept); each edit recorded in `settings.siteEdits`, which `applyAutomation`
+  offers list, `settings.offerCloses`, the newest 200 kept), `recordHoldChoice` / `holdChoicesOf` (Keep / Renounce /
+  Board's call on a Hawks cap hold, build F: `settings.holdChoices`, one record per player, the newest 60 kept); each edit recorded in `settings.siteEdits`, which `applyAutomation`
   and `applyPreferences` keep on `pnpm db:seed` unless `--registry-from-file`, Kyle Oct 27), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /

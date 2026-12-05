@@ -16,6 +16,8 @@
     "./nba-resign": "./src/nba/resign.ts",
     "./nba-league-contracts": "./src/nba/league-contracts.ts",
     "./nba-offseason": "./src/nba/offseason.ts",
+    "./nba-summer": "./src/nba/summer.ts",
+    "./nba-summer-plan": "./src/nba/summer-plan.ts",
     "./nba-free-agents": "./src/nba/free-agents.ts",
     "./nba-league-talk": "./src/nba/league-talk.ts",
     "./nba-trade-offers": "./src/nba/trade-offers.ts",

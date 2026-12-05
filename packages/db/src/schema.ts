@@ -158,6 +158,19 @@ export interface LeagueSettings {
    * row stays closed while its newest offer is `offerId`. Set on the site only; Set up database never touches them.
    */
   offerCloses?: OfferCloseRecord[];
+  /**
+   * Kyle's Keep / Renounce on each of his cap holds for next summer (build F, Dec 5 2026: "Switch per player"), by the
+   * player's name as FODS shows it, the newest per player. Set on the Cap tab only; Set up database never touches them.
+   */
+  holdChoices?: HoldChoiceRecord[];
+}
+
+/** One Keep or Renounce on the Cap tab's summer plan (`@fa/planner` `HoldChoice`); "default" clears it. */
+export interface HoldChoiceRecord {
+  name: string;
+  choice: "keep" | "renounce";
+  at: string;
+  by: string;
 }
 
 /** One Done or Dead on the open offers list (`@fa/planner` `OfferClose`). */

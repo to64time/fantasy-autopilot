@@ -148,6 +148,30 @@ describe("the Slack read", () => {
     await close();
   });
 
+  it("a summer date announced is one push to the Cap tab, its own kind, once per post (build F, Dec 5 2026)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    const conversations = [...fx.conversations, { id: "C0ANNOUNCE0001", name: "league-announcements", kind: "channel" }];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations, users: fx.users }), notify, config, days: 30 });
+    const announce: SlackMessage = { id: "C0ANNOUNCE0001:1793200000.000100", channelId: "C0ANNOUNCE0001", channelName: "league-announcements", userId: "U0DAVE0000001", userName: "dave", ts: "1793200000.000100", at: "2026-10-28T13:46:40.000Z", text: "Offseason calendar: QOs due June 28, free agency opens July 1." };
+    const summer: TalkPush[] = [];
+    const slack = new RecordedSlack({ messages: [...fx.messages, announce], conversations, users: fx.users });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, notifySummer: async (p) => void summer.push(p), config, days: 30 });
+    expect(r.pushed).toContain(announce.id);
+    expect(summer).toHaveLength(1);
+    expect(summer[0]).toMatchObject({ postId: announce.id, title: "Summer 2027: a date for options and qualifying offers (June 28)", path: "/l/hawks/cap#summer" });
+    // No offseason plan stored here: the date alone, no step's room.
+    expect(summer[0]!.body).toContain("The date in it: June 28.");
+    expect(summer[0]!.body).not.toContain("Step ");
+    // League talk's own push (Portland's post) still goes; the announcement is never also League talk.
+    expect(pushes.map((p) => p.postId)).not.toContain(announce.id);
+    expect(r.note).toMatch(/\(1 summer date\)/);
+    // The next read: nothing new, nothing again.
+    await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, notifySummer: async (p) => void summer.push(p), config, days: 30 });
+    expect(summer).toHaveLength(1);
+    await close();
+  });
+
   it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];

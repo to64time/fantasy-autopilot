@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { type SlackConversation, type SlackMessage, type SlackReader, type SlackUser, SlackAuthError } from "@fa/connector-slack";
 import { type Db, exceptions, leagues, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type DmPush, type DmPushContext, type DmQuestion, type InquiryPush, type LeagueTalk, MAX_DM_PUSHES, type OfferClose, type OfferPush, type OfferRow, type TalkPost, type TalkPush, type TalkTeam, conflictLines, conversationKey, dmGroups, dmPush, inquiryPush, offerReplyPush, offerRows, offerTime, pacificDay, parseLeagueTalk, substantive, talkPushes, talkSummary } from "@fa/planner";
+import { type DmPush, type DmPushContext, type DmQuestion, type InquiryPush, type LeagueTalk, MAX_DM_PUSHES, type OfferClose, type OfferPush, type OfferRow, type TalkPost, type TalkPush, type TalkTeam, conflictLines, conversationKey, dmGroups, dmPush, inquiryPush, offerReplyPush, offerRows, offerTime, pacificDay, parseLeagueTalk, substantive, summerDateOf, summerDatePushes, summerYear, talkPushes, talkSummary } from "@fa/planner";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
@@ -34,6 +34,7 @@ import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { MAX_OFFER_PUSHES, OFFER_PUSH_MAX_AGE_MS, offerLotteryLines, offerPushFor, withOffers } from "./hawks-offers";
 import { type BoardCard, MAX_INQUIRY_PUSHES, type InquiryDue, boardCall, inquiriesIn, inquiryPushes } from "./hawks-inquiries";
+import { currentSummerPlan } from "./hawks-summer";
 
 export const HAWKS = "hawks";
 export const SLACK_MESSAGES_KIND = "slack-messages";
@@ -44,6 +45,8 @@ export const SLACK_EXCEPTION = "slack-login-required";
 export const BACKFILL_DAYS = 90;
 /** Pushes per run at most; the rest wait for the League tab. */
 export const MAX_PUSHES = 3;
+/** Summer-date pushes per run at most (build F, Dec 5 2026), beside the others; the rest wait for the next read. */
+export const MAX_SUMMER_PUSHES = 2;
 /** A post's push that no channel took is tried again at each read for this long, then left to the League tab. */
 export const PUSH_RETRY_MS = 24 * 3_600_000;
 
@@ -135,6 +138,8 @@ export interface ReadSlackDeps {
   notifyOffer?: (p: OfferPush) => Promise<void>;
   /** A DM's push (every DM read, Dec 3 2026; its own kind in the inbox); `notify` when not given. */
   notifyDm?: (p: DmPush) => Promise<void>;
+  /** A summer date announced (build F, Dec 5 2026; its own kind in the inbox); `notify` when not given. */
+  notifySummer?: (p: TalkPush) => Promise<void>;
   /** An offer posted longer ago than this is not pushed (`OFFER_PUSH_MAX_AGE_MS`); tests lift it to isolate a reason. */
   offerMaxAgeMs?: number;
   /** The talk window (Kyle: 30 days). */
@@ -365,6 +370,23 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
       talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)),
       { ...news, ideasWith },
     );
+    // A summer date announced (build F, Dec 5 2026: "Cap tab + pushes"): a new post in the league's channels naming a step
+    // of the summer plan and a date, once per post, with the step and the room after it; never also as League talk.
+    const talkIds = new Set(due.map((p) => p.postId));
+    const summerPosts = talk.posts.filter((p) => owed(p.id) && !talkIds.has(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id) && !!summerDateOf(p));
+    let summerDue: TalkPush[] = [];
+    let summerNote = "";
+    if (summerPosts.length) {
+      let plan: Awaited<ReturnType<typeof currentSummerPlan>>;
+      try {
+        const cap = rulesetOf().cap;
+        plan = cap ? await currentSummerPlan(db, cap) : undefined;
+      } catch (e) {
+        // No plan: the date still reaches Kyle, without the step's room.
+        summerNote = `; summer plan not read (${(e as Error).message})`;
+      }
+      summerDue = summerDatePushes(summerPosts, { year: summerYear(pacificDay(deps.now)), ...(plan ? { plan } : {}) });
+    }
     // Every other new DM (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat", "All
     // but acks"): one push per conversation and poster with the system's read of it (`dmPush`). An offer or inquiry
     // pushed this read carries its poster's other new messages in that conversation instead; acks alone push nothing.
@@ -457,6 +479,9 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     }
     for (const p of dmDue.slice(MAX_DM_PUSHES)) waitAll(p.postIds);
     for (const p of due.slice(0, MAX_PUSHES)) await send(p.postId, () => deps.notify(p));
+    for (const p of summerDue.slice(0, MAX_SUMMER_PUSHES)) await send(p.postId, () => (deps.notifySummer ?? deps.notify)(p));
+    // Summer dates past this read's cap wait for the next read.
+    waitAll(summerDue.slice(MAX_SUMMER_PUSHES).map((p) => p.postId));
     if (pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
       await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed], ...(pending.length ? { pending } : {}) } satisfies TalkPushedSnapshot });
     }
@@ -470,10 +495,11 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const moreDms = dmDue.length - Math.min(dmDue.length, MAX_DM_PUSHES);
     // Pushes sent, not posts: one push can cover several posts (an answer's, a DM's, the messages riding on an offer).
     const talkSent = due.slice(0, MAX_PUSHES).filter((p) => pushed.includes(p.postId)).length;
-    const sentCount = offersSent + inquiriesPushed + repliesPushed + dmsPushed + talkSent;
+    const summerSent = summerDue.slice(0, MAX_SUMMER_PUSHES).filter((p) => pushed.includes(p.postId)).length;
+    const sentCount = offersSent + inquiriesPushed + repliesPushed + dmsPushed + talkSent + summerSent;
     pushNote =
-      due.length || offersDue.length || inquiriesDue.length || repliesDue.length || dmDue.length
-        ? `; ${sentCount} push${sentCount === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${repliesDue.length ? ` (${repliesPushed} answer${repliesPushed === 1 ? "" : "s"} with an offer elsewhere)` : ""}${dmDue.length ? ` (${dmsPushed} DM${dmsPushed === 1 ? "" : "s"}${moreDms ? `, ${moreDms} at the next read` : ""}${dmNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
+      due.length || offersDue.length || inquiriesDue.length || repliesDue.length || dmDue.length || summerDue.length
+        ? `; ${sentCount} push${sentCount === 1 ? "" : "es"}${offersDue.length ? ` (${offersSent} trade offer${offersSent === 1 ? "" : "s"}${moreOffers ? `, ${moreOffers} more on the Trades page` : ""}${lotteryNote})` : ""}${inquiriesDue.length ? ` (${inquiriesPushed} trade inquir${inquiriesPushed === 1 ? "y" : "ies"}${moreInquiries ? `, ${moreInquiries} at the next read` : ""}${inquiryPushNote})` : ""}${repliesDue.length ? ` (${repliesPushed} answer${repliesPushed === 1 ? "" : "s"} with an offer elsewhere)` : ""}${dmDue.length ? ` (${dmsPushed} DM${dmsPushed === 1 ? "" : "s"}${moreDms ? `, ${moreDms} at the next read` : ""}${dmNote})` : ""}${more ? ` (${more} more on the League tab)` : ""}${summerDue.length ? ` (${summerSent} summer date${summerSent === 1 ? "" : "s"}${summerDue.length > MAX_SUMMER_PUSHES ? `, ${summerDue.length - MAX_SUMMER_PUSHES} at the next read` : ""}${summerNote})` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}`
         : "";
   }
   const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league || !needMap ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${offerNote}${inquiryNote}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;

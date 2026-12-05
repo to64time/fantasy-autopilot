@@ -20,7 +20,8 @@ import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
-import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
@@ -181,9 +182,12 @@ export function resignPlanFor(i: {
   cards: ReadonlyArray<Pick<ContractCard, "fantraxId" | "kind" | "through" | "call" | "quote">>;
   rate?: GoingRate;
   through: (id: string) => string | undefined;
+  /** Kyle's Keep / Renounce on his cap holds (build F, the Cap tab), by name: Keep re-signs, Renounce walks. */
+  holdChoices?: Readonly<Record<string, "keep" | "renounce">>;
 }): ResignSnapshot {
   const ends = Array.from({ length: i.seasons }, (_, s) => i.currentSeason + s);
   const cardOf = new Map(i.cards.filter((c) => c.fantraxId).map((c) => [c.fantraxId!, c]));
+  const switchOf = new Map(Object.entries(i.holdChoices ?? {}).map(([name, c]) => [nbaNameKey(name), c === "keep" ? ("re-sign" as const) : ("walk" as const)]));
   const out: ResignSnapshot = { mine: {}, salary: {}, entries: [], through: {}, note: "" };
   let walked = 0;
   for (const v of i.values) {
@@ -196,7 +200,8 @@ export function resignPlanFor(i: {
         const c = mineSide ? cardOf.get(a.id) : undefined;
         const t = c ? (c.kind === "two-way" ? undefined : c.through) : i.through(a.id);
         if (t) out.through[a.id] = t;
-        return t ? { through: t, ...(c ? { call: c.call, ...(c.quote ? { quote: c.quote } : {}) } : {}) } : undefined;
+        const switched = mineSide ? switchOf.get(nbaNameKey(a.name)) : undefined;
+        return t ? { through: t, ...(c ? { call: c.call, ...(c.quote ? { quote: c.quote } : {}) } : {}), ...(switched ? { switched } : {}) } : undefined;
       },
     });
     for (const e of r.entries) {
@@ -460,7 +465,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   }
   // Re-sign or walk (Kyle's build C, Dec 3 2026): my side counts a player past his deal only if he re-signs, and a
   // re-sign's salary (an agent's quote, else the league rate) joins his committed salary in the cost.
-  const resign = resignPlanFor({ values, myTeamId, seasons, currentSeason, cards: boardCards, ...(boardRate ? { rate: boardRate } : {}), through: salaries.through });
+  // Kyle's hold switches (build F, Dec 5 2026: "Switch per player") decide those players' later seasons here too.
+  const holdChoices = await hawksHoldChoices(db);
+  const resign = resignPlanFor({ values, myTeamId, seasons, currentSeason, cards: boardCards, ...(boardRate ? { rate: boardRate } : {}), through: salaries.through, holdChoices });
   const assetsFor = (v: HawksTeamValues) => withResign(teamAssets(v, seasons), resign);
   const salaryWithResign = (id: string) => {
     const c = salaries.salary(id);
@@ -506,10 +513,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
   // The trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): the same reads, his trade rules and reactions.
   let brainstormNote: string;
+  let summerNote = "no summer uses: no trade rules or no brainstorm input";
   try {
     const rules = frontOfficeConfig().trades;
-    const snap = rules
-      ? buildBrainstorm({
+    const brainstormCtx: BuildContext | undefined = rules
+      ? {
           now: deps.now,
           date,
           ruleset,
@@ -529,8 +537,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           ...(salaryCost ? { salaryCost } : {}),
           salaryNote,
           through: salaries.through,
-        })
+        }
       : undefined;
+    const snap = brainstormCtx ? buildBrainstorm(brainstormCtx) : undefined;
+    // Summer 2027's uses of the room (build F), on the same input: a failure here never costs the brainstorm.
+    if (brainstormCtx) {
+      try {
+        summerNote = await refreshSummerUses(db, { now: deps.now, date, ctx: brainstormCtx, ruleset, cards: boardCards, ...(boardRate ? { rate: boardRate } : {}), holdChoices });
+      } catch (e) {
+        summerNote = `summer uses failed: ${(e as Error).message}`;
+      }
+    }
     if (snap) {
       // The expected version of each brainstorm idea, played out like the League tab's ideas.
       const versionOf = (i: (typeof snap.ideas)[number]) => i.versions.find((v) => v.label === "expected") ?? i.versions[0];
@@ -607,6 +624,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}${finishNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}`;
   return { text, snapshot };
 }
