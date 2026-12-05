@@ -6,6 +6,36 @@ entries as they were written.
 
 ---
 
+## Session 5e, continued — Sat Dec 5, 2026, about 11:40 AM to 1:00 PM PST: the CBA's missing trade rules (PR #197)
+- Kyle: **"whats left to build"**; from the list (the trade rules the checker did not encode, `docs/BUILD-QUEUE.md`
+  item 5's leftovers, and the rest of the queue) he picked **"Missing trade rules"**, then answered four questions
+  (about 11:50 AM; `docs/DECISIONS.md` Dec 5): "Legal if MLE unused", "Flag + use once approved", "Checker + summer
+  plan", "Note only".
+- Built in PR #197 (`docs/CBA-DIGEST.md` → Trades, each with its *Encoded* line):
+  - The ruleset's `cap` block: `mleTradeException`, `mleAmount`, `dpe`, `gLeagueCashMin`, `signAndTrade`, `reversal`,
+    each quoting its CBA page. `@fa/rules` `cap.ts`: the full MLE takes an incoming total the matching rejects (below
+    the tax line, no aggregation), another team's with its condition named; the DPE takes one incoming player on an
+    expiring contract (a deal end not known → `unclear`; with matched salary beside it → `unclear`, the CBA writes the
+    parsing for the MLE only); G-League cash (minimum, budget); sign-and-trades matched on the new contract (the
+    receiver below apron #1, an apron-#2 sender takes no salary back, the Deni Avdija rule); the reversal note on
+    every check. `cap-exceptions.test.ts`, 15 tests.
+  - `@fa/planner` `nba/league.ts`: `myFodsBook` (the Hawks' MLE only when FODS gives its remaining amount and it is not
+    the TPMLE: Kyle's reads TPMLE, $0 remaining, so none), `mleUnread` for every other team, `fodsThrough`; the ideas
+    and the brainstorm lead with the exception's condition, never the reversal.
+  - The DPE: `@fa/db` `recordDpe` / `dpeInForce` (`settings.dpes`); the worker's `lib/hawks-dpe.ts` after each Hawks
+    plan (a push per player a season, before the deadline only); the Cap tab's `DpeCard` (draft application,
+    Approved by Memphis / Used / Clear). Ben Simmons (ESPN: back Oct 1, 2027) should flag at the next run, about
+    $2.695M.
+  - The checker: "G-League cash I send / they send", "Sign-and-trade: I sign and send / they sign and send", the
+    approved DPE, the Hawks' MLE and budget, a partner's deal ends from the cap tables.
+  - The summer plan: a fourth kind of use, `signAndTradesOf` (each hold at the re-sign price to the team giving the
+    most picks while coming out even, among those that take him into their room and end below apron #1); a third
+    switch on each hold, a step after renounce, the S&T words in the summer-date push.
+  - Fixes on the way: money texts in the tests ($12M, not $12.0M); G-League cash shown in dollars, not millions; a
+    sign-and-trade's matching shown on the new salary.
+- DMs at 12:42 PM (the talk read): none after Fri 5:49 PM.
+- `pnpm check`: typecheck clean (root and web); 214 test files, 2,090 tests passed, 5 skipped.
+
 ## Session 5e — Sat Dec 5, 2026, from about 10:45 AM PST: DMs read through 11:19 AM; build F built (PR #195)
 - A new chat, opened with the summary of Session 5d. The DMs since Fri 3:48 PM read (the 7:42 AM talk, then the Slack
   connector: nothing after Fri 5:49 PM, no group DMs):
