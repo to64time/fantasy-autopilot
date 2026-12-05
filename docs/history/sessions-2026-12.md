@@ -42,6 +42,8 @@ entries as they were written.
   ($104.6M at +7%), $113.9M after the nine 2027 picks ($42.0M), $34.5M below the floor. No graded uses until the first
   sweep after the deploy.
 - DMs again at 11:19 AM: none after Fri 5:49 PM.
+- PR #195 ready, CI passed, merged (main `ffd57f6`), Deploy jobs finished 11:33 AM PST. The grading at league scale
+  (29 teams, 145 overpaid contracts, up to 79 pick sets each) timed at about 0.24 s in a scratch bench.
 
 ## Session 5d, continued — Fri Dec 4, 2026, about 9:17 AM PST on: the night's runs checked; the fee pushes never rang (fixed); DMs read through 4:12 AM; Boston confirmed
 - PR #192 (the payroll fix) merged after CI (main `752aeca`), Deploy jobs ran (Thu 9:15 PM PST).

@@ -1,4 +1,4 @@
-# Handoff — Sat Dec 5, 2026, about 11:25 AM PST (Session 5e: build F built, the summer 2027 plan; PR #195)
+# Handoff — Sat Dec 5, 2026, about 11:35 AM PST (Session 5e: build F live, the summer 2027 plan; PR #195)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5e; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,7 +13,7 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
 
 ## Live now
 - **Build F, summer 2027 in order** (Kyle's four answers, Sat ~11:00 AM: "Graded by window", "End by 2028-29", "Switch
-  per player", "Cap tab + pushes"; PR #195, live once merged and Deploy jobs runs; `docs/OFFSEASON-PLANNER.md` → Summer
+  per player", "Cap tab + pushes"; PR #195 merged, main `ffd57f6`, Deploy jobs 11:33 AM; `docs/OFFSEASON-PLANNER.md` → Summer
   2027 in order). On the Cap tab: Keep / Renounce per cap hold, the steps in order with the room after each, a
   WordPress draft per renouncement, every use of the room graded by the window after salary (contracts for picks
   ending by 2028-29, free agents, his holds re-signed). The grades come with the nightly sweep after the deploy; a push
@@ -64,8 +64,8 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   his re-sign); the contracts for picks to take are his, posted on WordPress; nothing is posted or moved by the system.
 
 ## Next
-1. Merge PR #195 after CI, Deploy jobs; the first summer grades with tonight's sweep (check the run line: "summer
-   uses: ...") and the Cap tab's Summer section on the live site.
+1. The first summer grades with tonight's sweep (check its run line: "summer uses: ...") and the Cap tab's Summer
+   section on the live site (not looked at in a browser: the site needs Kyle's sign-in).
 2. FODS's read after Kyle pays the fees (nightly, or the Cap tab's button); FO-1c after Dec 15.
 3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers) at the next chat's DM read.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
