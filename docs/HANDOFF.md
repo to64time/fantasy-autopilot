@@ -1,4 +1,4 @@
-# Handoff — Sat Dec 5, 2026, about 1:00 PM PST (Session 5e: the missing trade rules, PR #197; build F live)
+# Handoff — Sat Dec 5, 2026, about 1:10 PM PST (Session 5e: the missing trade rules live, PR #197; build F live)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5e; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,7 +13,8 @@ The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
 - **The CBA's missing trade rules** (Kyle: "whats left to build" → "Missing trade rules"; his answers about 11:50 AM:
-  "Legal if MLE unused", "Flag + use once approved", "Checker + summer plan", "Note only"; PR #197;
+  "Legal if MLE unused", "Flag + use once approved", "Checker + summer plan", "Note only"; PR #197 merged, main
+  `b3aaf5f`, Deploy jobs 1:05 PM;
   `docs/CBA-DIGEST.md` → Trades). Another team's full MLE as a trade exception: legal with the condition named, used
   by the ideas and the buyer screen (Kyle confirms with that team before sending; the Hawks' own is the TPMLE, so none).
   The **DPE**: the daily run flags a player out for the season, with a push and a Cap tab card (`#dpe`); once Kyle
