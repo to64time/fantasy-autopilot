@@ -1,17 +1,27 @@
-# Handoff — Sat Dec 5, 2026, about 11:00 AM PST (Session 5e: DMs read; Kyle: build F next, the summer 2027 plan)
+# Handoff — Sat Dec 5, 2026, about 11:25 AM PST (Session 5e: build F built, the summer 2027 plan; PR #195)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u-5d; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-5e; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Sat Dec 5, 10:50 AM PST** (none after Fri 5:49 PM; read at 10:50 AM: Memphis (the commissioner)
-on fees, Fri 5:30 PM: "its a pay by transaction system for us", "We bill per move essentially if it bumps your salary";
-Kyle, 5:42 PM: "I'll pay when I get to my computer tomorrow and in future will pay right away"; Memphis, 5:49 PM: "No
-rush!". The Lakers: Kyle, 5:03 PM: "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries, anything
-changes lemme know". New Orleans' Mike, 4:42 PM, on Thybulle: "dont want that bitch anyway", banter). Every chat on this
-repo starts by reading the DMs after this time and giving each conversation the GM's full read, then moves this line
-(CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
+**DMs read through: Sat Dec 5, 11:19 AM PST** (none after Fri 5:49 PM: Memphis (the commissioner) on fees, Fri 5:30 PM:
+"its a pay by transaction system for us", "We bill per move essentially if it bumps your salary"; Kyle, 5:42 PM: "I'll
+pay when I get to my computer tomorrow and in future will pay right away"; Memphis, 5:49 PM: "No rush!". The Lakers:
+Kyle, 5:03 PM: "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries, anything changes lemme
+know". New Orleans' Mike, 4:42 PM, on Thybulle: banter). Every chat on this repo starts by reading the DMs after this
+time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in
+`docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **Build F, summer 2027 in order** (Kyle's four answers, Sat ~11:00 AM: "Graded by window", "End by 2028-29", "Switch
+  per player", "Cap tab + pushes"; PR #195, live once merged and Deploy jobs runs; `docs/OFFSEASON-PLANNER.md` → Summer
+  2027 in order). On the Cap tab: Keep / Renounce per cap hold, the steps in order with the room after each, a
+  WordPress draft per renouncement, every use of the room graded by the window after salary (contracts for picks
+  ending by 2028-29, free agents, his holds re-signed). The grades come with the nightly sweep after the deploy; a push
+  when a summer step's date is posted on Slack. Tonight's books for 2027-28: **$205.5M** as FODS lists them; the nine
+  holds ($133.6M: Kuzma $35M, Ayton $30M, Bogdanovic $20M, Grant Williams $12M, Keon Johnson $12M, Lonzo $10M, Topic
+  $5.16M, Simmons $5.13M, Cole Anthony $4.31M) all default to Renounce (Topic by Kyle's decline; the rest the board's),
+  leaving **$71.9M**, **$93.0M of room** under this season's soft cap ($104.6M at +7%), $113.9M after the nine 2027
+  picks ($42.0M): $34.5M below the floor (no penalty written).
 - **The fee pushes ring** (PR #193, Fri morning): filed in the decisions group (`FEE_NOTICE`). The first two, Jackson
   (Thu 9:42 PM) and Boston (Fri 6:42 AM), went to the reminder group, inbox only by default, and never rang.
 - **The payroll on FODS's count** (Kyle: "Payroll fix"; PR #192, deployed Thu 9:15 PM): the Cap tab, the trade
@@ -50,11 +60,12 @@ repo starts by reading the DMs after this time and giving each conversation the 
 - **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15; `withheld-salary`;
   `buyouts` and `tpmle-length` (disputed); `tax-method` (the formula; *when* it is billed Memphis answered Fri: per
   move that raises the payroll); when the 48 hours start (the feed post is used; "No rush!" on Kyle's two).
-- **Build F (summer 2027)**: Kyle, Sat 10:50 AM: "i want to work on the upcoming summer build". His multiple-choice
-  answers first (`docs/BUILD-QUEUE.md` item 6; `docs/OFFSEASON-PLANNER.md`).
+- **Summer switches**: any hold to Keep is his call on the Cap tab (Kuzma's agent quote, if Billy gives one, prices
+  his re-sign); the contracts for picks to take are his, posted on WordPress; nothing is posted or moved by the system.
 
 ## Next
-1. Build F: Kyle's answers, then the build (a draft PR, ready when done).
+1. Merge PR #195 after CI, Deploy jobs; the first summer grades with tonight's sweep (check the run line: "summer
+   uses: ...") and the Cap tab's Summer section on the live site.
 2. FODS's read after Kyle pays the fees (nightly, or the Cap tab's button); FO-1c after Dec 15.
 3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers) at the next chat's DM read.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
