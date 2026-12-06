@@ -53,8 +53,8 @@ part for what you change). The session log: `docs/history/` (never required read
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
     deadline is Jan 15** (the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle: "Plan for Jan 15";
-    provision `trade-deadline`). Fantrax's settings said Dec 31 at the last read: a trade after Dec 31 may need the
-    commissioner on Fantrax.
+    provision `trade-deadline`; Kyle again Dec 6: "jan 15 is the trade deadline"). **Dec 31 is the last day to sign an
+    extension** (Kyle, Dec 6 2026; Fantrax's Dec 31 is that, not a trade deadline).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run

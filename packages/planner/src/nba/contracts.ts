@@ -212,6 +212,15 @@ const longDay = (date: string) => `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} 
  * 2027-28 options in fall 2026), on the rule's first date that first season and on `thereafter` every season after.
  * Undefined without the rule, and for an option decided before the rule's first season.
  */
+/**
+ * The last day to sign a final-season extension: Dec 31 of the season's first calendar year (Kyle, Dec 6 2026: "dec
+ * 31st is when extensions need to be signed by"; CBA Pg. 11 says "to January 1st"). `end` is the season's end year
+ * (2027 for 2026-27).
+ */
+export function extensionLastDay(end: number): string {
+  return `${end - 1}-12-31`;
+}
+
 export function rookieOptionDue(cap: Pick<Cap, "rookieOptionsDue"> | undefined, season: string): string | undefined {
   const rule = cap?.rookieOptionsDue?.value;
   if (!rule) return undefined;
@@ -284,14 +293,15 @@ function decisionsFor(c: BoardContractInput, kind: ContractKind, currentSeason: 
   if (kind === "standard" || kind === "second-round") {
     const end = seasonEnd(through);
     if (end >= currentSeason) {
-      const date = `${end}-01-01`;
       const now = through === current;
+      // This season's window closes on the calendar's date (the source of truth); a later season's on the same rule.
+      const date = now && ext ? ext.date : extensionLastDay(end);
       out.unshift({
         kind: "extension",
         season: through,
         text: now
-          ? `Final season: an extension only until Jan 1, ${end}; after it he becomes a UFA and Bird rights are kept`
-          : `Extension window: the ${end - 1} offseason to Jan 1, ${end} (his final season, ${through})`,
+          ? `Final season: an extension only until ${longDay(date)}; after it he becomes a UFA and Bird rights are kept`
+          : `Extension window: the ${end - 1} offseason to ${longDay(date)} (his final season, ${through})`,
         date,
         ...(now && ext?.date === date ? { deadlineId: ext.id } : {}),
         cite: "CBA Pg. 11",
@@ -418,9 +428,9 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   const worthNext = card.worth?.next !== undefined ? `; worth about ${M(card.worth.next)} a season at the league rate` : "";
   // The dates come from the calendar and the CBA, and the words change once they pass (audit BUG-178 / BUG-221): the
   // trade deadline is the calendar's (Jan 15: the commissioner's announcement of Dec 1 2026, as the CBA says), and a
-  // final-season extension closes on Jan 1 of that season (CBA Pg. 11).
+  // final-season extension closes on Dec 31 of that season (Kyle, Dec 6 2026; CBA Pg. 11's "to January 1st").
   const tradeBy = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
-  const extendBy = `${input.currentSeason}-01-01`;
+  const extendBy = input.calendar?.dates.find((d) => d.id === "final-year-extensions")?.date ?? extensionLastDay(input.currentSeason);
   const passed = (date: string | undefined) => date !== undefined && daysUntil(input.date, date) < 0;
   if (card.keeper) {
     const base = `${trend}, above the ${competeText} starter line (${pts(line.value)})`;
@@ -509,12 +519,12 @@ function deadlinesFor(cards: readonly ContractCard[], input: BoardInput): BoardD
           const price = [c.worth?.next !== undefined ? `about ${M(c.worth.next)} a season at the league rate` : "no league rate yet", c.after?.hold ? `cap hold ${M(c.after.hold)}` : ""].filter(Boolean).join("; ");
           const text =
             c.call === "extend"
-              ? `Extend ${c.name} by Jan 1 (${price})`
+              ? `Extend ${c.name} by ${shortDay(d.date)} (${price})`
               : c.call === "sell-by-deadline"
-                ? `${c.name}: no extension; the board says sell by ${sellBy}${c.brief ? ` (${c.brief})` : ""}. After Jan 1 he can only be re-signed in free agency, with Bird rights`
+                ? `${c.name}: no extension; the board says sell by ${sellBy}${c.brief ? ` (${c.brief})` : ""}. After ${shortDay(d.date)} he can only be re-signed in free agency, with Bird rights`
                 : c.call === "let-expire"
                   ? `${c.name}: no extension; the board says let him expire${c.brief ? ` (${c.brief})` : ""}, Bird rights kept`
-                  : `${c.name}: extend or not by Jan 1 (${c.brief ?? c.why})`;
+                  : `${c.name}: extend or not by ${shortDay(d.date)} (${c.brief ?? c.why})`;
           return { cardId: c.id, name: c.name, call: c.call, text };
         });
     } else if (d.id.startsWith("rookie-team-options")) {

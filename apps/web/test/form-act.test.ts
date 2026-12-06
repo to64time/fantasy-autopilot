@@ -35,10 +35,10 @@ afterAll(() => vi.unstubAllEnvs());
 
 describe("a button posted to /api/act/<name>", () => {
   it("follows the action's own redirect as a 303", async () => {
-    expect(await runFormAction("goes", form({ back: "/" }), site, hosts, actions)).toEqual({ status: 303, location: "/l/hawks/brainstorm?flash=Liked&tone=good" });
+    expect(await runFormAction("goes", form({ back: "/" }), site, hosts, actions)).toEqual({ status: 303, outcome: "ran", location: "/l/hawks/brainstorm?flash=Liked&tone=good" });
   });
   it("goes back to the form's page when the action returns, and with a flash when it fails", async () => {
-    expect(await runFormAction("returns", form({ back: "/l/hypeseason/settings" }), site, hosts, actions)).toEqual({ status: 303, location: "/l/hypeseason/settings" });
+    expect(await runFormAction("returns", form({ back: "/l/hypeseason/settings" }), site, hosts, actions)).toEqual({ status: 303, outcome: "ran", location: "/l/hypeseason/settings" });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broke = await runFormAction("breaks", form({ back: "/exceptions" }), site, hosts, actions);
     expect(broke.status).toBe(303);
@@ -60,13 +60,13 @@ describe("a button posted to /api/act/<name>", () => {
     const counted: Record<string, FormAction> = { counts: async () => void ran++ };
     for (const cookie of [undefined, "fa_session=forged", "other=1"]) {
       const h = new Headers({ origin: "https://fa.example.com", ...(cookie ? { cookie } : {}) });
-      expect(await runFormAction("counts", form({ back: "/l/hawks/league?team=MIA" }), h, hosts, counted)).toEqual({ status: 303, location: "/login?next=%2Fl%2Fhawks%2Fleague" });
+      expect(await runFormAction("counts", form({ back: "/l/hawks/league?team=MIA" }), h, hosts, counted)).toEqual({ status: 303, outcome: "signin", location: "/login?next=%2Fl%2Fhawks%2Fleague" });
     }
     vi.stubEnv("SITE_SECRET", "");
     expect((await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).location).toBe("/login?next=%2F");
     vi.stubEnv("SITE_SECRET", SECRET);
     expect(ran).toBe(0);
-    expect(await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).toEqual({ status: 303, location: "/" });
+    expect(await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).toEqual({ status: 303, outcome: "ran", location: "/" });
     expect(ran).toBe(1);
   });
   it("asks for a reload on a name it does not know, and never runs an object's own keys", async () => {

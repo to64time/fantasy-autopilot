@@ -38,15 +38,19 @@ export function surplus(c: Pick<ContractCard, "salary" | "worth">): number | und
 }
 
 /**
- * The board's counts for the header: "2 to extend by Jan 1 · 5 to sell by Dec 31 · 2 sell-high · 4 keepers". The sale's
- * date is the board's trade deadline (the calendar's, audit BUG-178), else "the trade deadline".
+ * The board's counts for the header: "2 to extend by Dec 31 · 5 to sell by Jan 15 · 2 sell-high · 4 keepers". Both
+ * dates are the board's (the calendar's, audit BUG-178): the extension deadline (Dec 31, Kyle's Dec 6 2026) and the
+ * trade deadline, else "the extension deadline" / "the trade deadline".
  */
 export function boardSummary(b: Pick<ContractBoard, "cards" | "deadlines">): string {
   const n = (call: BoardCall) => b.cards.filter((c) => c.call === call).length;
   const tradeBy = b.deadlines.find((d) => d.id === "trade-deadline")?.date;
-  const sellBy = tradeBy ? new Date(`${tradeBy}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "the trade deadline";
+  const extendByDate = b.deadlines.find((d) => d.id === "final-year-extensions")?.date;
+  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const sellBy = tradeBy ? day(tradeBy) : "the trade deadline";
+  const extendBy = extendByDate ? day(extendByDate) : "the extension deadline";
   return [
-    n("extend") ? `${n("extend")} to extend by Jan 1` : "",
+    n("extend") ? `${n("extend")} to extend by ${extendBy}` : "",
     n("sell-by-deadline") ? `${n("sell-by-deadline")} to sell by ${sellBy}` : "",
     n("sell-high") ? `${n("sell-high")} sell-high` : "",
     n("let-expire") ? `${n("let-expire")} to let expire` : "",
