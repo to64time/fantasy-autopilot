@@ -69,7 +69,11 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   only). A first name alone ("Ja") is never matched. A last name two players share is listed as unmatched.
 - **Shopping**: in a trade-block post, DM or general post, a named player on the poster's own roster. **Wants**: a named
   player on another roster. **Needs**: positions (guard / forward / center words) in a sentence that asks ("looking
-  for", "need", "upgrade at", "hoping for", "in the market for"…) and does not offer. **Offers**: picks, expiring money,
+  for", "need", "upgrade at", "hoping for", "in the market for"…) and does not offer. **Dec 6 2026:** a position letter
+  counts too in a wanting clause ("Looking for a G upgrade", "Need an F/C"; "G League" is no guard), and so does a
+  question to the block that names a position ("Any guards otb?", "anyone have a big available?": a sentence ending in
+  "?" that starts "any…", "anyone…", "who has…"), though "otb" / "available" are offer words. Both #tradeblock asks of
+  Dec 4-5 (Lakers, Clippers) had read as no need, so neither was pushed. **Offers**: picks, expiring money,
   young players in a sentence that offers ("available", "otb", "on the block", "listen on", "cut deals on", "willing"…).
   **Listens on everyone**: "willing to listen on everyone" and its kin.
 - **Per team**: posts, owners seen, last post, shopping (newest first with the post's date), needs, offers, listens on

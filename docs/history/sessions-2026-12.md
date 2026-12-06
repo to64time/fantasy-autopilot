@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
+- Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
+  `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),
+  so nothing to add to the read itself.
+- The gap: "Looking for a G upgrade" (Lakers, Dec 4) and "Any guards otb? Have Hartenstein, Dunn, picks available"
+  (Clippers, Dec 5) parsed as no need, so League talk never pushed them though Kyle sells guards. `league-talk.ts`: a
+  position letter (G / F / C, "G League" excluded) counts in a wanting clause; a question to the block naming a
+  position ("any…", "anyone…", "who has…" ending in "?") is a want. Tests added. Posts already read are not re-pushed;
+  the next ones are. Kyle got the #tradeblock read in the thread (Clippers the best guard buyer; Sacramento and Miami
+  now say they sell, so the buyer screen's 1st for Achiuwa from them is doubtful).
+
+---
+
 ## Session 5j (Yahoo) — Sun Dec 6, 2026, about 11:50 AM to 12:30 PM PST: signed in again, real add/drop pages
 - Yahoo asked for a sign-in at 10:34 AM (`login-challenge` on the executor's read of week 13). Week 13's lineup had
   already been confirmed Thu Dec 3, 3:46 PM, so Sunday's games were covered. On Kyle's PC (Remote Control): main

@@ -242,6 +242,19 @@ describe("last names (audit BUG-027)", () => {
     // A plain want is read as before, commas or not.
     expect(named("Need a guard, forward or center").needs).toEqual(["G", "F", "C"]);
   });
+  it("reads the asks of Dec 2026's #tradeblock: a position letter, a question for the block", () => {
+    // Lakers, Dec 4 2026, and Clippers, Dec 5 2026 (both were read as no need, so no push).
+    expect(named("Looking for a G upgrade").needs).toEqual(["G"]);
+    expect(named("Any guards otb? Have Hartenstein, Dunn, picks available. Open to idea from a role player to a really good one").needs).toEqual(["G"]);
+    expect(named("anyone have a big available?").needs).toEqual(["C"]);
+    expect(named("Need an F/C").needs).toEqual(["F", "C"]);
+    // An offer stays an offer: not a question, or a question naming no position.
+    expect(named("Any guards otb").needs).toEqual([]);
+    expect(named("Guards available, any takers?").needs).toEqual([]);
+    expect(named("Any offers?").needs).toEqual([]);
+    // "G League" is no guard.
+    expect(named("looking for a G League call up").needs).toEqual([]);
+  });
   it("everyday words are not players: a small forward is not Javon Small", () => {
     expect(named("looking for a small forward")).toEqual({ names: [], unmatched: [], needs: ["F"] });
     expect(named("the queen of the boards").names).toEqual([]);
