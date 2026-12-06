@@ -6,6 +6,16 @@ entries as they were written.
 
 ---
 
+## Session 5g — Sun Dec 6, 2026, about 11:00 AM PST: Kyle's offers read from group DMs
+- `detectSentOffers` read Kyle's own offers in one-to-one DMs only. Group DMs now: the chat's teams from its `mpdm-`
+  name (Slack handles → owners, `TalkPost.withTeamIds`) and its posters; the offer goes to the one team it reads on,
+  narrowed by the players it names, then by who it addresses; a tie is left out. Answers and a row's newest post count
+  only that team's posts (Kyle's offer to Boston is no post in Denver's row). Other owners' offers in group DMs were
+  already read. Five group DMs exist (none with posts in the talk's window today). Tests in `nba-open-offers` and
+  `nba-league-talk`.
+
+---
+
 ## Session 5f — Sat Dec 5, 2026, about 1:15 to 3:25 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
 - A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's
   12:42 PM read and the Slack connector agree; the newest is still Memphis' "No rush!", Fri 5:49 PM).

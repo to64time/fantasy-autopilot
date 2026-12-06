@@ -36,8 +36,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
 - The **"Stale sources"** notice never closes itself when the box scores catch up (sportsdataverse missed Dec 2-3, back
   by Saturday 9 AM; Kyle resolved it at 2:06 PM). A self-close was offered, not asked for yet.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.
-  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers are read from
-  one-to-one DMs only.
+  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers in **group
+  DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open only because the fee chat with Memphis is the same DM:

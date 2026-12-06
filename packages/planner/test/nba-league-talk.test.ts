@@ -393,3 +393,27 @@ describe("the site's feed and the agents' tags (Nov 2026)", () => {
     expect(t.unmatchedOwners).toEqual([]);
   });
 });
+
+describe("group DMs", () => {
+  it("names the other teams in a group DM from the members in its name", () => {
+    const t = parseLeagueTalk({
+      messages: [{ id: "C0AV:1796400000.000100", channelId: "C0AV", userId: "UATL", ts: "1796400000.000100", at: "2026-10-28T20:00:00Z", text: "Would you do Poole for Tatum?" }],
+      conversations: [{ id: "C0AV", name: "mpdm-sam.den--to64time--noahb--stranger-1", kind: "group-dm" }],
+      users: [
+        { id: "UATL", handle: "to64time", displayName: "Atlanta Hawks (Kyle)" },
+        { id: "UDEN", handle: "sam.den", displayName: "Denver Nuggets (Sam)" },
+        { id: "UBOS", handle: "noahb", displayName: "Boston Celtics (Noah)" },
+        { id: "UX", handle: "stranger", displayName: "Someone" },
+      ],
+      teams,
+      myTeamId: ATL,
+      now,
+      days: 30,
+    });
+    const p = t.posts[0]!;
+    expect(p.mine).toBe(true);
+    expect(p.channel.kind).toBe("group-dm");
+    expect(p.withTeamIds?.sort()).toEqual([BOS, DEN].sort());
+    expect(p.withTeamId).toBeUndefined();
+  });
+});

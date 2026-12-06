@@ -14,7 +14,7 @@
  * another team's trade did it (`feedClosePush`). Reads only: nothing is sent.
  */
 import type { TalkPost } from "./league-talk";
-import { type DetectOffersOptions, type OfferPush, type OfferReply, type TradeOffer, offerPath, offerTime, ownFirstNames, readOffer, sameConversation, teamShortName } from "./trade-offers";
+import { type DetectOffersOptions, type OfferPush, type OfferReply, type OfferTeam, type TradeOffer, offerPath, offerTime, ownFirstNames, readOffer, sameConversation, teamShortName } from "./trade-offers";
 
 /** Kyle's own offer in a DM with another owner, read from his side as theirs are (`give` is still the Hawks'). */
 export interface SentOffer extends Omit<TradeOffer, "reply" | "replies"> {
@@ -45,27 +45,83 @@ function ownerFirstNames(posts: readonly TalkPost[]): string[] {
 }
 
 /**
- * Kyle's offers in his DMs (build E): his own post in a one-to-one DM with a matched owner, read by `readOffer` from his
- * side, kept when it reads as an offer with at least one version. "Hey Sam, would you do…" never reads Sam as a player:
- * the owners' first names, and Kyle's, are never first names here. Each with the other team's answers after it.
+ * The other teams in a group DM: its members from Slack (`TalkPost.withTeamIds`) and anyone who has posted in it, Kyle's
+ * team left out.
+ */
+export function groupDmTeams(p: Pick<TalkPost, "channel" | "withTeamIds">, posts: readonly TalkPost[], myTeamId: string): string[] {
+  const ids = new Set(p.withTeamIds ?? []);
+  for (const q of posts) if (!q.mine && q.teamId && q.channel.id === p.channel.id) ids.add(q.teamId);
+  ids.delete(myTeamId);
+  return [...ids];
+}
+
+const wordIn = (text: string, word: string) => new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text);
+
+/**
+ * Is a team named or addressed in Kyle's post: tagged ("@Denver Nuggets (Sam)"), its owner's first name as his posts
+ * carry it ("Sam,"), or its franchise name, city or nickname?
+ */
+function addresses(text: string, team: { teamId: string; name: string; shortName?: string }, posts: readonly TalkPost[]): boolean {
+  const names = new Set<string>([team.name, ...(team.shortName ? [team.shortName] : [])]);
+  const w = team.name.trim().split(/\s+/);
+  names.add(w[w.length - 1]!);
+  names.add(w.slice(0, -1).join(" "));
+  for (const q of posts) {
+    if (q.mine || q.teamId !== team.teamId) continue;
+    const first = q.author.match(/\(([^)]+)\)/)?.[1]?.trim().split(/\s+/)[0];
+    if (first) names.add(first);
+  }
+  return [...names].filter((n) => n.length >= 3).some((n) => wordIn(text, n));
+}
+
+/**
+ * Kyle's offers in his DMs (build E): his own post in a DM with a matched owner, read by `readOffer` from his side, kept
+ * when it reads as an offer with at least one version. "Hey Sam, would you do…" never reads Sam as a player: the owners'
+ * first names, and Kyle's, are never first names here. Each with the other team's answers after it.
+ *
+ * In a group DM (Kyle and several owners) the offer is the team's whose side it reads on: read against each team in the
+ * chat, kept for the one team whose reading has an offer; when several do, the one whose players it names, then the one
+ * it addresses (a tag, the owner's first name, the franchise). A post still fitting two teams after that is left out,
+ * never guessed.
  */
 export function detectSentOffers(posts: readonly TalkPost[], o: DetectOffersOptions): SentOffer[] {
   const mine = o.teams.find((t) => t.teamId === o.myTeamId);
   if (!mine) return [];
   const notFirstNames = [...ownFirstNames(posts, o.teams), ...ownerFirstNames(posts)];
+  const read = (text: string, partner: OfferTeam) => readOffer(text, partner, mine, { teams: o.teams, ...(o.nicknames ? { nicknames: o.nicknames } : {}), notFirstNames, writer: "hawks", ...(o.maxVersions ? { maxVersions: o.maxVersions } : {}) });
   const out: SentOffer[] = [];
   for (const p of posts) {
-    if (!p.mine || p.channel.kind !== "dm" || !p.withTeamId || p.withTeamId === o.myTeamId) continue;
-    const partner = o.teams.find((t) => t.teamId === p.withTeamId);
-    if (!partner) continue;
-    const r = readOffer(p.text, partner, mine, { teams: o.teams, ...(o.nicknames ? { nicknames: o.nicknames } : {}), notFirstNames, writer: "hawks", ...(o.maxVersions ? { maxVersions: o.maxVersions } : {}) });
+    if (!p.mine) continue;
+    let partner: OfferTeam | undefined;
+    let r: ReturnType<typeof read> | undefined;
+    if (p.channel.kind === "dm") {
+      if (!p.withTeamId || p.withTeamId === o.myTeamId) continue;
+      partner = o.teams.find((t) => t.teamId === p.withTeamId);
+      if (!partner) continue;
+      r = read(p.text, partner);
+    } else if (p.channel.kind === "group-dm") {
+      let fits = groupDmTeams(p, posts, o.myTeamId)
+        .map((id) => o.teams.find((t) => t.teamId === id))
+        .filter((t): t is OfferTeam => !!t)
+        .map((t) => ({ t, r: read(p.text, t) }))
+        .filter((x) => x.r.cue && x.r.versions.length);
+      const narrow = (keep: (x: (typeof fits)[number]) => boolean) => {
+        const k = fits.filter(keep);
+        if (k.length) fits = k;
+      };
+      if (fits.length > 1) narrow((x) => x.r.versions.some((v) => v.get.length > 0));
+      if (fits.length > 1) narrow((x) => addresses(p.text, x.t, posts));
+      if (fits.length !== 1) continue;
+      partner = fits[0]!.t;
+      r = fits[0]!.r;
+    } else continue;
     if (!r.cue || !r.versions.length) continue;
     const { cue: _cue, oneSided: _oneSided, ...reading } = r;
     const ts = p.id.includes(":") ? p.id.slice(p.id.indexOf(":") + 1) : undefined;
     out.push({ sent: true, id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: partner.teamId, teamName: partner.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading });
   }
   for (const s of out) {
-    const next = out.filter((x) => x.id !== s.id && Date.parse(x.at) > Date.parse(s.at) && sameConversation(s, x)).map((x) => Date.parse(x.at)).sort((a, b) => a - b)[0] ?? Number.POSITIVE_INFINITY;
+    const next = out.filter((x) => x.id !== s.id && x.teamId === s.teamId && Date.parse(x.at) > Date.parse(s.at) && sameConversation(s, x)).map((x) => Date.parse(x.at)).sort((a, b) => a - b)[0] ?? Number.POSITIVE_INFINITY;
     const answers = posts
       .filter((q) => !q.mine && q.teamId === s.teamId && Date.parse(q.at) > Date.parse(s.at) && Date.parse(q.at) < next && sameConversation(s, q))
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -107,10 +163,12 @@ export function offerThreads(posts: readonly TalkPost[], received: readonly Trad
     } else byKey.set(key, { key, teamId: o.teamId, teamName: o.teamName, channel: o.channel, offers: [entry], last });
   }
   const threads = [...byKey.values()];
+  // In a group DM, Kyle's offer to one team is no post in another team's row.
+  const sentTo = new Map(sent.map((o) => [o.id, o.teamId]));
   for (const t of threads) {
     const newest = Date.parse(t.offers[t.offers.length - 1]!.at);
     const after = posts
-      .filter((p) => (p.mine || p.teamId === t.teamId) && Date.parse(p.at) >= newest && conversationKey(p) === t.key.split("|")[0])
+      .filter((p) => (p.mine ? (sentTo.get(p.id) ?? t.teamId) === t.teamId : p.teamId === t.teamId) && Date.parse(p.at) >= newest && conversationKey(p) === t.key.split("|")[0])
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const p = after[after.length - 1];
     if (p && Date.parse(p.at) >= Date.parse(t.last.at)) t.last = { id: p.id, at: p.at, by: p.mine ? "me" : "them", text: p.text, ...(p.permalink ? { permalink: p.permalink } : {}) };

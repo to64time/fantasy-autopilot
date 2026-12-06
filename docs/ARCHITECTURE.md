@@ -569,7 +569,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `lib/hawks-inquiries.ts` (`inquiriesIn`, `inquiryInput` from the stored reads, `inquiryPushes` with the lead counter's
   lottery effect via `ideaLotteries` and the contracts board's call); **the open offers list** (build E, Kyle, Dec 3
   2026; docs/SLACK-INTEL.md → Open offers): `nba/open-offers.ts` (subpath `nba-open-offers`: `detectSentOffers`, Kyle's
-  own offers in his one-to-one DMs read by `readOffer` with `writer: "hawks"` (only the owner words turn round: "one of
+  own offers in his DMs and group DMs read by `readOffer` with `writer: "hawks"` (a group DM's offer is the one team's
+  it reads on among the chat's teams, `groupDmTeams`: `TalkPost.withTeamIds` from the `mpdm-` name's handles plus its
+  posters; ties go to the team whose players it names, then the one it addresses; still two, left out) (only the owner words turn round: "one of
   your 2nd rounders" is theirs; the owners' first names from their Slack names are never first names), each with the
   other team's `answers`; `offerThreads`, one row per DM / group DM / channel thread with an offer either way, its
   offers oldest first and its newest post; `offerRows`, the status (`open`, `done` / `dead` while Kyle's close names the
