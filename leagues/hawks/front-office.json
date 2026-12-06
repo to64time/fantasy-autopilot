@@ -14,7 +14,7 @@
     "push": true,
     "todo": true
   },
-  "remindersSource": "Kyle, Oct 28 2026: a push 14 and 3 days before each deadline (Dec 18 and Dec 29 for the Jan 1 extension window), the decision on the to-do with Done / Skip",
+  "remindersSource": "Kyle, Oct 28 2026: a push 14 and 3 days before each deadline (Dec 17 and Dec 28 for the Dec 31 extension deadline, Kyle Dec 6 2026), the decision on the to-do with Done / Skip",
   "freeAgents": {
     "lists": [
       "help-now",

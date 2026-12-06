@@ -42,6 +42,8 @@ export function cookieFrom(headers: Headers, name: string): string | undefined {
 
 export interface ActResult {
   status: 303 | 403;
+  /** What came of the tap, for the tap trail (lib/taps.ts). */
+  outcome: "ran" | "signin" | "refused" | "unknown-action" | "error";
   /** Where the browser goes next (a site path, maybe with a flash), for a 303. */
   location?: string;
   text?: string;
@@ -56,21 +58,21 @@ export interface ActResult {
  * that no longer exists says so, anything else says "an error on the site" and its detail goes to the site's log.
  */
 export async function runFormAction(name: string, form: FormData, headers: Headers, hosts: readonly string[], actions: Readonly<Record<string, FormAction>>): Promise<ActResult> {
-  if (!sameSite(headers, hosts)) return { status: 403, text: "Refused: that form was posted from another site." };
+  if (!sameSite(headers, hosts)) return { status: 403, outcome: "refused", text: "Refused: that form was posted from another site." };
   const back = safeBack(form.get("back"));
-  if (!(await validSession(cookieFrom(headers, SESSION_COOKIE), process.env.SITE_SECRET))) return { status: 303, location: `/login?next=${encodeURIComponent(back)}` };
+  if (!(await validSession(cookieFrom(headers, SESSION_COOKIE), process.env.SITE_SECRET))) return { status: 303, outcome: "signin", location: `/login?next=${encodeURIComponent(back)}` };
   const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
-  if (!action) return { status: 303, location: withFlash(back, "bad", "That button is from an older version of the site: reload the page and tap it again.") };
+  if (!action) return { status: 303, outcome: "unknown-action", location: withFlash(back, "bad", "That button is from an older version of the site: reload the page and tap it again.") };
   try {
     await action(form);
   } catch (e) {
-    if (isRedirectError(e)) return { status: 303, location: getURLFromRedirectError(e) };
+    if (isRedirectError(e)) return { status: 303, outcome: "ran", location: getURLFromRedirectError(e) };
     if (isHTTPAccessFallbackError(e)) {
       const text = getAccessFallbackHTTPStatus(e) === 404 ? "Not saved: that league or move no longer exists. Reload the page." : "Not saved: that is not allowed from here. Reload the page.";
-      return { status: 303, location: withFlash(back, "bad", text) };
+      return { status: 303, outcome: "error", location: withFlash(back, "bad", text) };
     }
     console.error(`act ${name}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-    return { status: 303, location: withFlash(back, "bad", "Not saved: an error on the site. Reload the page and try again.") };
+    return { status: 303, outcome: "error", location: withFlash(back, "bad", "Not saved: an error on the site. Reload the page and try again.") };
   }
-  return { status: 303, location: back };
+  return { status: 303, outcome: "ran", location: back };
 }

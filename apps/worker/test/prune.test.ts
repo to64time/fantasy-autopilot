@@ -30,4 +30,14 @@ describe("pruneSnapshots", () => {
     expect(Object.keys(PRUNE_KEEP_DAYS).sort()).toEqual(["hawks-brainstorm", "hawks-contracts", "hawks-free-agents", "hawks-league-contracts", "hawks-league-talk", "hawks-offseason", "hawks-refresh"]);
     await close();
   });
+
+  it("deletes the site's tap trail after 30 days (no league)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const tap = (id: string, age: number) => ({ id, leagueId: null, source: "web", kind: "site-tap", fetchedAt: daysAgo(age), sha256: id, payload: {} });
+    await db.insert(snapshots).values([tap("tap-old", 31), tap("tap-new", 29)]);
+    expect(await pruneSnapshots(db, "hawks", now)).toEqual({ "site-tap": 1 });
+    expect((await db.select({ id: snapshots.id }).from(snapshots)).map((r) => r.id)).toEqual(["tap-new"]);
+    await close();
+  });
 });
