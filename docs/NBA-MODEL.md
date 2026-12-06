@@ -3,6 +3,34 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## G1 — the GTD factor from ESPN's comment (Dec 6, 2026; shipped on Kyle's OK, with a forward check pre-registered)
+Kyle, Dec 6 2026: "start doing all hte changes", on the December model review's recommendation C1
+(`docs/reviews/model-review-2026-12.md` → NBA → GTD study). Said up front, because it bends the usual order: this
+study was **not** pre-registered. It is the first test the GTD factor could have (ESPN injury snapshots exist only
+from Sep 2026, "Untestable" below), and it reads the 2027 season, the holdout. It scores who played, not the
+projection, so the holdout's projection score at season's end is untouched; the ledger records the look anyway.
+
+- **Data:** sportsdataverse's daily ESPN injury snapshots of the 2026-27 season through Dec 5 2026 (the file dated D is
+  read about 07:00 UTC on D, before any game that day), joined to that day's ESPN box scores: played = a box row with
+  minutes > 0. GTD player-days: 516. Script: `docs/reviews/model-review-2026-12/nba_gtd.py`.
+- **Flat result:** GTD players played 53.3% (implied factor 0.505): the 0.5 is right on average.
+- **By the cue word in ESPN's short comment** (checked doubtful → questionable → probable): probable 0.95 (n 87),
+  questionable 0.56 (n 300), doubtful 0.03 (n 40), no clear cue 0.20 (n 65).
+- **Walk-forward (the closest thing to a pre-registered test it could have):** cue rates learned on ISO weeks 43-45
+  (Oct 19 – Nov 8, shrunk toward the flat rate with 10 pseudo-days), scored on weeks 46-49 (Nov 9 – Dec 5). Brier:
+  flat 0.5 0.250, cue 0.200; difference −0.050, 90% CI [−0.061, −0.038] (paired bootstrap over days). The test weeks'
+  rates were 0.96 / 0.61 / 0.00.
+- **Shipped (code, not the fit; `GTD_CUE_FACTOR` in `packages/planner/src/nba/expected.ts`):** GTD + probable 0.95,
+  questionable 0.56, doubtful 0.03. A GTD comment with no cue word keeps 0.5: the 0.20 there rests on 65 days and the
+  words behind it ("re-evaluated", "won't play") are mixed, so it is not taken. Every other status keeps its factor.
+  One table for today's expectation (both paths), the rest of season's next game and the matchup odds.
+- **Effect on the Hawks:** small. 7 GTD player-days on the Hawks' roster in 44 days.
+- **Forward check, pre-registered (written before the data exists):** on GTD player-days Dec 6 2026 – Jan 4 2027,
+  the cue table's Brier must be below flat 0.5's. If it is not, the table is turned off (0.5 for every GTD) and the
+  result is reported to Kyle. Either way the rates are re-learned monthly from every day so far and changed here, with
+  the date and n, only when a rate moves by more than its 90% interval's half-width.
+- **Recorded:** `docs/backtest/ledger.json` → 2027, one comparison.
+
 ## F1 — the audit's two model fixes, pre-registered (Nov 30, 2026, before the run)
 Written and committed before `pnpm backtest:nba:f1` runs; nothing below changes after the run. Kyle, Nov 30 2026: "fix
 BUG-119, 120 and 122" (deferred on Nov 19 for the H0 backtest). BUG-120 is not here: production now measures the start
@@ -335,12 +363,13 @@ band RMSE on one common set of rows (BUG-035). Every round was re-run from the f
 The re-fitted numbers are not swapped in: that would be a new version, and a model change ships only after beating
 the live one on its own pre-registered comparison (CLAUDE.md → Models). Kyle's call whether that is worth a round.
 
-## Where it stands (Nov 30, 2026) — read this first
+## Where it stands (Dec 6, 2026) — read this first
 Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.5`** (v1.4's rules with 23 appearance flags, study F1, Kyle's OK
 Nov 30). Tonight's expectation = EW minutes (half-life 3; × 0.95 on
 the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
 season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regular-season rows only. P(plays) tonight:
-the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices) when ESPN lists him, else the 3-game appearance rate lifted to
+the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices; since G1 a GTD with "probable" / "questionable" /
+"doubtful" in ESPN's comment 0.95 / 0.56 / 0.03) when ESPN lists him, else the 3-game appearance rate lifted to
 0.55 / 0.72 one / two games into a return. Rest of season: half 3-game + half 20-game share; for a rotation player
 (3+ games before the gap, played at 0.8 or more) back from a 5+ game absence, plus 0.218 / 0.115 / 0.042 / 0.044 /
 0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. 23 appearance flags are kept since v1.5
@@ -360,13 +389,14 @@ projection (return rule, context, ramp; audit BUG-129), each player's own spread
 | 4 | vacated minutes | worse at every β | no change |
 | 5 | rest of season after a return | lift −5% on the returned samples; starters −0.08 low | no change |
 | 6 | starters back from an injury | offset by games since: rotation MSE −14.3%, z 5.0 | v1.4 |
+| G1 | GTD by ESPN's comment cue | Brier 0.250 → 0.200 walk-forward (2027, not pre-registered) | cue table (code) |
 
 The dynasty layer (later seasons and draft picks for the Hawks' trade grade, Oct 27-28 2026) has its own deep dive:
 `docs/NBA-DYNASTY.md` (aging curve A2, draft-slot curve S1, `fixtures/models/nba-dynasty-v1.json`).
 
 Untestable until a season of ESPN snapshots exists (archived daily by `hawks-daily` as `nba-injuries` / `nba-depth`
 snapshots): the GTD factor, the depth-rank prior for players without games, a teammate's first-night absence from
-his OUT tag. Everything below is the record, newest round last.
+his OUT tag (the GTD factor got its first test in G1). Everything below is the record, newest round last.
 
 ## What we are forecasting
 One number per rostered player per day: his expected Fantrax points today, which `planDailyLineup` turns into the best

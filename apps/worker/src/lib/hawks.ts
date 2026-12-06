@@ -770,8 +770,9 @@ export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit
       const proj = projectNba({ ruleset: hawksRuleset(sources), position, history: hist, fit, context, season: nbaSeasonOfDay(date) });
       const rank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
       const perGame = proj?.expected ?? (rank !== undefined ? (DEPTH_RANK_MINUTES[rank] ?? 2) * fit.params.league.pointsPerMinute : 0);
-      const status = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined).injury?.fantasyStatus;
-      const pPlay = status ? availabilityFactor(status) : fit.params.appearance && appearances.length ? tonightPlayRate(appearances, fit.params) : 1;
+      const injury = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined).injury;
+      const status = injury?.fantasyStatus;
+      const pPlay = status ? availabilityFactor(status, injury?.comment) : fit.params.appearance && appearances.length ? tonightPlayRate(appearances, fit.params) : 1;
       const spread = nbaPointsSd(hist, hawksRuleset(sources), position);
       const sd = spread && proj ? (spread.sd / Math.max(spread.mean, 1)) * proj.expected : undefined;
       return { id: p.scorerId, name: p.name, positions: p.positions, team: espn?.team, perGame, pPlay, sd, onIr: p.status === "ir" };
