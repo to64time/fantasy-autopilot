@@ -18,7 +18,7 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
@@ -44,6 +44,15 @@ export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb
 export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
 export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
+
+/**
+ * Close the open "stale sources" notices when this run found nothing wrong: no source problem, and fewer than two
+ * missing box-score days (the line where one is raised). Returns how many closed.
+ */
+export async function closeStaleSourcesIfClear(db: Db, input: { problems: readonly string[]; staleGameDays: readonly string[]; date: string }): Promise<number> {
+  if (input.problems.length || input.staleGameDays.length >= 2) return 0;
+  return resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "stale-sources", `the ${input.date} run found the sources whole again (closed by itself)`);
+}
 
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
   const { db, close } = openPostgres(env.databaseUrl());
@@ -277,6 +286,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await recordHeartbeat(db, { task: "hawks-daily-booking", leagueId: HAWKS_LEAGUE_ID, now, tz: env.timezone(), booked: [{ league: HAWKS_LEAGUE_ID, task: "hawks-daily", at: preTip.at.toISOString(), reason: preTip.reason }] }, { warn: (m, d) => logger.warn(m, d) });
     }
 
+    // The notice closes itself once a run finds the sources whole again (Dec 6 2026: the Dec 4 one stayed open after the
+    // box scores caught up, until Kyle pressed Resolve).
+    const cleared = await closeStaleSourcesIfClear(db, { problems, staleGameDays: day.sourcesAsOf.staleGameDays, date });
+    if (cleared) logger.info("stale-sources closed: the sources are whole again", { cleared });
     if (day.sourcesAsOf.staleGameDays.length >= 2) {
       // Informational: the plan still goes out (Kyle sees the STALE line), but the gap is on record for the System page.
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });

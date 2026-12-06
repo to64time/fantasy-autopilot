@@ -1011,3 +1011,18 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`src/lib/repo-files.ts`), not Trigger.dev's `additionalFiles`, which on Windows put them outside the bundle (deploy
   `20261130.1`, rolled back). Same files; Windows-safe paths; a group that copies nothing fails the build.
 
+
+### The small fixes of Dec 6 2026 (Session 5g)
+- **Extension deadline Dec 31** (Kyle): `leagues/hawks/calendar.json` `final-year-extensions` is 2026-12-31;
+  `@fa/planner` `extensionLastDay(end)` (Dec 31 of the season's first year) for seasons the calendar does not cover;
+  the board's words, the to-do and the header (`apps/web/lib/contracts.ts` `boardSummary`) take the calendar's date.
+- **The tap trail**: `/api/act/<name>` writes one `snapshots` row per button post (`kind: site-tap`, no league,
+  `apps/web/lib/taps.ts`): the action, its outcome (`ran`, `signin`, `refused`, `unknown-action`, `error`,
+  `not-a-form`), the page, the form's `kind`, the next page without its flash. Best effort; `runFormAction` returns the
+  outcome. The nightly prune (`apps/worker/src/lib/prune.ts`) keeps 30 days. To check a tap:
+  `select fetched_at, payload from snapshots where kind = 'site-tap' order by fetched_at desc`.
+- **"Stale sources" closes itself**: `hawks-daily` `closeStaleSourcesIfClear` resolves the open notices when a run
+  finds no source problem and fewer than two missing box-score days.
+- **An offer row's "answered" push** (`replyGroups` in `hawks-slack.ts`) counts only posts about the offer
+  (`@fa/planner` `aboutTheOffer`): within three days of the newest offer there, or later when it talks trade or names a
+  player of the offer. The DM read still pushes every DM.

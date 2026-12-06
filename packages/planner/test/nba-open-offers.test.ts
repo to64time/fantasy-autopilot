@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TalkPost } from "../src/nba/league-talk";
-import { type FeedTrade, type OfferClose, conflictLines, detectSentOffers, feedClosePush, feedCloses, hawksSide, offerPlayers, offerReplyPush, offerRows, offerSummary, offerThreads, playerNameKey } from "../src/nba/open-offers";
+import { type FeedTrade, type OfferClose, aboutTheOffer, conflictLines, detectSentOffers, feedClosePush, feedCloses, hawksSide, offerPlayers, offerReplyPush, offerRows, offerSummary, offerThreads, playerNameKey } from "../src/nba/open-offers";
 import { type OfferTeam, detectTradeOffers, readOffer } from "../src/nba/trade-offers";
 
 const ATL = "ey8ec4urmo1jpsti";
@@ -266,5 +266,25 @@ describe("offers that close themselves (Kyle, Dec 3 2026: \"Offers close themsel
     expect(playerNameKey("Kelly Oubre Jr.")).toBe("kelly oubre");
     const bos = sent.find((s) => s.teamId === BOS)!;
     expect(offerPlayers(bos)).toEqual(["Matisse Thybulle", "Lonzo Ball"]);
+  });
+});
+
+describe("a post that answers an offer (Dec 6 2026: the commissioner's fee chat in his offer's DM)", () => {
+  const offer = { versions: [{ giveNames: ["Kyle Kuzma"], getNames: ["De'Aaron Fox"], give: [{}], get: [{}], unresolvedPicks: [] }] } as unknown as Parameters<typeof aboutTheOffer>[1];
+  const OFFER_AT = "2026-11-24T20:00:00Z";
+  const post = (text: string, at = "2026-12-05T01:30:00Z", mentions: string[] = []) => ({ at, text, mentions: mentions.map((name) => ({ id: name, name, teamId: "t", teamName: "T" })) });
+  it("is an answer within three days of the newest offer, whatever it says", () => {
+    expect(aboutTheOffer(post("Let me think about it", "2026-11-24T22:00:00Z"), offer, OFFER_AT)).toBe(true);
+    expect(aboutTheOffer(post("No rush!", "2026-11-27T19:00:00Z"), offer, OFFER_AT)).toBe(true);
+  });
+  it("later, only when it talks trade or names one of its players", () => {
+    expect(aboutTheOffer(post("Would you do it for a 2nd instead?"), offer, OFFER_AT)).toBe(true);
+    expect(aboutTheOffer(post("I'd pass on that"), offer, OFFER_AT)).toBe(true);
+    expect(aboutTheOffer(post("how's his knee", undefined, ["Kyle Kuzma Jr."]), offer, OFFER_AT)).toBe(true);
+    // Memphis, Fri Dec 4 2026, verbatim: the fee, not the offer.
+    expect(aboutTheOffer(post("its a pay by transaction system for us"), offer, OFFER_AT)).toBe(false);
+    expect(aboutTheOffer(post("We bill per move essentially if it bumps your salary"), offer, OFFER_AT)).toBe(false);
+    expect(aboutTheOffer(post("No rush!"), offer, OFFER_AT)).toBe(false);
+    expect(aboutTheOffer(post("No rush!"), undefined, OFFER_AT)).toBe(false);
   });
 });
