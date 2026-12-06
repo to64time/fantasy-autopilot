@@ -120,6 +120,11 @@ export interface BrainstormInput {
   salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number; keep?: { id: string; amount: number } };
   reactions?: readonly TradeReaction[];
   /**
+   * The Hawks' approved, unused Disabled Player Exception (CBA Pg. 10; Kyle, Dec 5 2026: "Flag + use once approved"),
+   * as `dpeInForce` gives it: with it, the DPE pickup list (Kyle, Dec 6 2026: "Add a DPE pickup list").
+   */
+  dpe?: { player: string; amount: number };
+  /**
    * YYYY-MM-DD, the Pacific day of the run: a "not now" reaction hides its idea while `reaction.date + SNOOZE_DAYS` is
    * after it. The nightly run's Eastern day is already tomorrow and brought the idea back a day early (audit BUG-125).
    */
@@ -267,6 +272,67 @@ export interface Buyers {
   screens: BuyerScreen[];
 }
 
+/** One player the approved DPE can take alone: an expiring contract below it, nothing sent back (CBA Pg. 10). */
+export interface DpePickup {
+  teamId: string;
+  teamName: string;
+  id: string;
+  name: string;
+  salary: number;
+  /** His deal's last season, when the cap tables have it; without it the check is `unclear`. */
+  through?: string;
+  /** My lineup's gain this season, points a game (rest of season, lineup-weighted): a rental counts this season only. */
+  mePerGame: number;
+  /** What losing him costs them a game, their window's way (the Brainstorm's `them`, negative = a loss). */
+  themPerGame: number;
+  verdict: "legal" | "unclear";
+  note?: string;
+}
+
+export interface DpePickups {
+  dpe: { player: string; amount: number };
+  rows: DpePickup[];
+  /** Expiring contracts below the DPE that gain me under `MIN_DPE_GAIN` a game or fail the check, not listed. */
+  skipped: number;
+}
+
+/** Pickups listed (Kyle, Dec 6 2026). */
+export const MAX_DPE_PICKUPS = 10;
+/** The least a pickup must add to my lineup this season, points a game: below it he is a bench body, not listed. */
+export const MIN_DPE_GAIN = 0.1;
+
+/**
+ * The DPE pickup list (Kyle, Dec 6 2026: "Add a DPE pickup list"): every other team's player on a contract below the
+ * approved DPE that ends this season (or whose end is not read: `unclear`), that the CBA's check passes taken alone with
+ * nothing sent, and that gains my lineup this season (at least `MIN_DPE_GAIN` a game). Known expiring deals first, then my gain. Page only.
+ */
+export function dpePickups(input: BrainstormInput): DpePickups | undefined {
+  const dpe = input.dpe;
+  if (!dpe) return undefined;
+  const currentEnd = seasonEnd(input.currentSeason);
+  const lineup = input.lineup ?? NBA_TRADE_WEIGHTS;
+  const rows: DpePickup[] = [];
+  let skipped = 0;
+  for (const team of input.teams) {
+    for (const p of team.players) {
+      const salary = p.salary ?? 0;
+      if (!(salary > 0 && salary < dpe.amount)) continue;
+      if (p.through && seasonEnd(p.through) > currentEnd) continue;
+      const gain = input.gamesLeft > 0 ? (seasonDeltas(input.me.players, [], [p], 1, lineup, true)[0] ?? 0) / input.gamesLeft : 0;
+      const check = input.salary?.(team.teamId, [], [p]);
+      const verdict = check?.verdict;
+      if (gain < MIN_DPE_GAIN || (verdict !== "legal" && verdict !== "unclear")) {
+        skipped++;
+        continue;
+      }
+      const them = evaluate(input, team, [], [p]).them;
+      rows.push({ teamId: team.teamId, teamName: team.name, id: p.id, name: p.name, salary, ...(p.through ? { through: p.through } : {}), mePerGame: r2(gain), themPerGame: r2(them), verdict, ...(check?.note ? { note: check.note } : {}) });
+    }
+  }
+  rows.sort((a, b) => Number(!!b.through) - Number(!!a.through) || b.mePerGame - a.mePerGame || a.salary - b.salary || a.name.localeCompare(b.name));
+  return { dpe: { ...dpe }, rows: rows.slice(0, MAX_DPE_PICKUPS), skipped: skipped + Math.max(0, rows.length - MAX_DPE_PICKUPS) };
+}
+
 /** Take-backs listed per row. */
 export const MAX_TAKE_BACK = 5;
 
@@ -279,6 +345,8 @@ export interface Brainstorm {
   notes: string[];
   /** The buyer screen (build D); absent from snapshots before Dec 2026. */
   buyers?: Buyers;
+  /** The DPE pickup list, only while an approved DPE is in force (Kyle, Dec 6 2026). */
+  dpePickups?: DpePickups;
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
@@ -875,7 +943,8 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
       rows: screens.get(f.id)!.sort(byPicksFirst),
     })),
   };
-  return { ideas: kept, groups, snoozed, notes, buyers };
+  const pickups = dpePickups(input);
+  return { ideas: kept, groups, snoozed, notes, buyers, ...(pickups ? { dpePickups: pickups } : {}) };
 }
 
 /** One line per idea for the Monday digest: its expected version. */

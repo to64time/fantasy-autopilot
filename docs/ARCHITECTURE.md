@@ -249,6 +249,11 @@ When a change alters what a section below says, update the section in the same c
   `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount through the check's
   `withheld`, so both readings judge it; `keep`: the check's least to keep on one player, matching on the salaries that
   move, which `version` tries before the excess since Dec 3 2026).
+  **The DPE pickup list** (Kyle, Dec 6 2026; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list): `BrainstormInput.dpe`
+  (the worker's `brainstormInput` from `myBook.dpe`, i.e. `hawksDpeInForce`), `dpePickups` → `Brainstorm.dpePickups`
+  (other teams' contracts below it ending this season or with no read end, `salary(team, [], [p])` legal / unclear,
+  this season's lineup gain ≥ `MIN_DPE_GAIN`, at most `MAX_DPE_PICKUPS`); the site's `DpePickups` in
+  `components/HawksTrades.tsx`, shown only while `dpeInForce` still holds for that player today.
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.

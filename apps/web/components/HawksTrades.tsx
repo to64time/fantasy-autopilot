@@ -3,7 +3,7 @@ import { type RegisteredLeague, dpeInForce } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
 import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
 import { type OfferRow, type SentOffer, conflictLines, isSent } from "@fa/planner/nba-open-offers";
-import type { BuyerRow, Buyers as BuyerScreens } from "@fa/planner/nba-brainstorm";
+import type { BuyerRow, Buyers as BuyerScreens, DpePickups as DpePickupList } from "@fa/planner/nba-brainstorm";
 import { counterPath } from "@fa/planner/nba-trade-inquiries";
 import { actUrl } from "@/lib/act";
 import { db } from "@/lib/db";
@@ -64,7 +64,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const [talkOffers, closes, buyersSnap, refreshState, refreshLast, mapAt] = await Promise.all([
     latestSnapshotFields<TalkOffers, keyof TalkOffers>(l.id, "hawks-league-talk", ["offers", "sent", "offerThreads"]),
     offerClosesOf(db(), l.id),
-    latestSnapshotFields<{ buyers: BuyerScreens }, "buyers">(l.id, "hawks-brainstorm", ["buyers"]),
+    latestSnapshotFields<{ buyers: BuyerScreens; dpePickups?: DpePickupList }, "buyers" | "dpePickups">(l.id, "hawks-brainstorm", ["buyers", "dpePickups"]),
     latestSnapshot<RefreshStateView>(l.id, "hawks-refresh"),
     latestReadRequest(l.id, "league-refresh"),
     latestSnapshotFields<{ generatedAt: string }, "generatedAt">(l.id, "hawks-league", ["generatedAt"]),
@@ -157,6 +157,10 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const ruleset = capSnap ? capRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
   // An approved DPE until the trade deadline (the Cap tab; Kyle, Dec 5 2026: "Flag + use once approved").
   const dpe = ruleset?.cap ? dpeInForce({ dpes: await dpesFor(db(), l.id, ruleset.cap.season) }, { season: ruleset.cap.season, today: easternToday(new Date()) }) : undefined;
+  // The DPE pickup list from the nightly brainstorm (Kyle, Dec 6 2026: "Add a DPE pickup list"), shown only while that
+  // DPE is still approved and unused today: pressing Used or the deadline hides it before the next night's run.
+  const snapPickups = buyersSnap?.payload.dpePickups;
+  const pickups = snapPickups && (await dpeStillInForce(l.id, snapPickups.dpe.player)) ? snapPickups : undefined;
   // The offer's contracts for their side, from their newest cap table (every season), read before the Rosters page.
   const capTable = offer && team && offer.teamId === team.id ? offerCapTable(offer) : undefined;
   const result =
@@ -286,6 +290,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {result ? <TradeResult result={result} keepHref={keepHref} resignHref={resignHref} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} {...(lottery ? { lottery } : {})} {...(lotteryNote ? { lotteryNote } : {})} /> : null}
       </section>
       <LeagueRefresh state={refreshState?.payload} last={refreshLast} mapAt={mapAt?.fetchedAt} base={base} now={new Date()} />
+      {pickups ? <DpePickups pickups={pickups} at={buyersSnap!.fetchedAt} league={l.id} /> : null}
       {buyersSnap?.payload.buyers?.screens.length ? <Buyers buyers={buyersSnap.payload.buyers} sell={typeof q.sell === "string" ? q.sell : undefined} at={buyersSnap.fetchedAt} base={base} league={l.id} /> : null}
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -295,6 +300,41 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}
       </ul>
     </>
+  );
+}
+
+/** Whether the DPE for `player` is approved and unused today (any season on record; its `until` is the deadline). */
+async function dpeStillInForce(leagueId: string, player: string): Promise<boolean> {
+  const today = easternToday(new Date());
+  const dpes = await dpesFor(db(), leagueId, undefined);
+  return dpes.some((r) => r.player === player && dpeInForce({ dpes: [r] }, { season: r.season, today })?.player === player);
+}
+
+/**
+ * The DPE pickup list (Kyle, Dec 6 2026: "Add a DPE pickup list"): the league's players on an expiring contract below
+ * the approved DPE that the CBA's check passes taken alone, ranked by what they add to my lineup this season. Each links
+ * to its grade on this page with nothing sent. Page only; nothing is sent.
+ */
+export function DpePickups({ pickups, at, league }: { pickups: DpePickupList; at: Date; league: string }) {
+  const d = pickups.dpe;
+  return (
+    <section id="dpe-pickups" className="card stack-sm" aria-labelledby="dpe-pickups-h">
+      <h2 id="dpe-pickups-h" className="eyebrow">DPE pickups · {d.player}&apos;s {money(d.amount)} · {pickups.rows.length}</h2>
+      {pickups.rows.length ? (
+        <ul className="plain stack-sm">
+          {pickups.rows.map((r) => (
+            <li key={`${r.teamId}-${r.id}`} className="stack-sm" style={{ gap: 4, overflowWrap: "anywhere", paddingBottom: 8, borderBottom: "1px solid var(--line)" }}>
+              <div>
+                <a href={counterPath(r.teamId, { give: [], get: [r.id] }, league)}><b>{r.name}</b></a> <span className="muted">· {r.teamName} · {money(r.salary)}{r.through ? `, ends ${r.through}` : ", deal end not read"}</span>{" "}
+                <span className={`tag${r.verdict === "legal" ? " good" : " warn"}`}>{r.verdict === "legal" ? "Legal under the DPE" : "Unclear"}</span>
+              </div>
+              <div className="muted" style={{ fontSize: 14 }}>you {signed(r.mePerGame, 2)} a game this season · them {signed(r.themPerGame, 2)}{r.verdict !== "legal" && r.note ? ` · ${r.note}` : ""}</div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="empty">No expiring contract below {money(d.amount)} adds a tenth of a point a game to your lineup this season.</p>}
+      <p className="notes">From the nightly brainstorm of {when(at)}. Every other team&apos;s player on a contract below the DPE that ends this season, taken alone with nothing sent (CBA Pg. 10: one player, an expiring contract, never combined with another tool), best for your lineup this season first; a deal end the cap tables have not read is &ldquo;unclear&rdquo; until you confirm it ends this season. Their figure is the Brainstorm&apos;s; what they ask for him (a second, nothing) is yours to agree. You need an open roster spot, and the DPE is used once he arrives: press Used on the Cap tab. Shown while the DPE is approved and unused, until the trade deadline.{pickups.skipped ? ` ${pickups.skipped} more below it add under a tenth of a point a game this season or fail the check.` : ""}</p>
+    </section>
   );
 }
 
