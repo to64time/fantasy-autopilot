@@ -212,7 +212,10 @@ The case that asked for it: four Thybulle offers out at once on Dec 3 (Charlotte
 Denver's counter and Indiana's offer, Achiuwa with the Knicks and the Lakers. `@fa/planner` `nba/open-offers.ts`
 (subpath `nba-open-offers`; pure), the worker's `lib/hawks-offers.ts` and `lib/hawks-slack.ts`, the site's
 `lib/open-offers.ts` and `components/HawksTrades.tsx` `OpenOffers`.
-- **Kyle's own offers** (`detectSentOffers`): his post in a one-to-one DM with a matched owner, read by `readOffer` from
+- **Kyle's own offers** (`detectSentOffers`): his post in a DM or group DM with a matched owner (in a group DM, the
+  teams in it come from the members in its `mpdm-<handle>--<handle>-1` name and its posters; the offer goes to the one
+  team it reads on, then the one whose players it names, then the one it tags or names by owner or franchise; a post
+  that still fits two teams is left out, never guessed; its answers are that team's posts only), read by `readOffer` from
   his side (`writer: "hawks"`: only the owner words turn round, so "one of your 2nd rounders" is the other team's pick;
   sides are by roster as always), kept when it reads as an offer with a version. The owners' first names from their Slack
   names ("Denver Nuggets (Sam)") are never a player's first name, so "Hey Sam, would you do…" is never Sam Hauser.

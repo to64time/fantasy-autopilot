@@ -43,8 +43,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
 - Thursday's Refresh tap never reached the database (no `kyle:site` read request since Dec 1); the cause stays open, the
   tap trail answers the next one.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.
-  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers are read from
-  one-to-one DMs only.
+  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers in **group
+  DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);

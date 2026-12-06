@@ -6,6 +6,16 @@ entries as they were written.
 
 ---
 
+## Session 5h — Sun Dec 6, 2026, about 11:00 AM PST: Kyle's offers read from group DMs
+- `detectSentOffers` read Kyle's own offers in one-to-one DMs only. Group DMs now: the chat's teams from its `mpdm-`
+  name (Slack handles → owners, `TalkPost.withTeamIds`) and its posters; the offer goes to the one team it reads on,
+  narrowed by the players it names, then by who it addresses; a tie is left out. Answers and a row's newest post count
+  only that team's posts (Kyle's offer to Boston is no post in Denver's row). Other owners' offers in group DMs were
+  already read. Five group DMs exist (none with posts in the talk's window today). Tests in `nba-open-offers` and
+  `nba-league-talk`.
+
+---
+
 ## Session 5g — Sun Dec 6, 2026, about 10:45 AM to 11:30 AM PST: a project thread's deep dive, then the small fixes batch (branch `claude/project-thread-ycmvfw`)
 - A project thread (cloud) asked for a read-only deep dive of the repo; the map went to the project's own memory, not
   the repo. Found by SQL on the way: `read_requests` holds no `kyle:site` row of any kind since Dec 1, so Kyle's Refresh
