@@ -36,6 +36,9 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
+- **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back
+  to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
+  merged and Actions → Deploy jobs has run.
 - **Trade deadline Jan 15** (commissioner, Dec 1; Kyle, Dec 6). **Dec 31**: last day to sign an extension (Kyle, Dec 6;
   Fantrax's Dec 31 is this). **Jan 1**: two-way announcements.
 - **HypeSeason: Yahoo asked for a sign-in** (open `login-challenge`, Sun Dec 6, 10:34 AM): the executor stops until

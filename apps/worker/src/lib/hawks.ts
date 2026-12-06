@@ -732,7 +732,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
   for (const m of p.matchup ? [p.matchup, ...(p.moreMatchups ?? [])] : []) {
     const span = m.window === "fantrax" ? `period ${m.period} ${m.dates.join(" + ")}${m.daysPlayed ? ` (${m.daysPlayed} day${m.daysPlayed === 1 ? "" : "s"} already played, not counted)` : ""}` : `${m.dates.join(" + ")} (period boundaries not read; today + tomorrow assumed)`;
-    lines.push(`Matchup vs ${m.opponentName}, ${span}: P(win) ${(100 * m.pWin).toFixed(0)}% (${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected; my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}).`);
+    lines.push(`Matchup vs ${m.opponentName}, ${span}: P(win) ${(100 * m.pWin).toFixed(0)}% (${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected; my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)})${m.rosterNote ? `; ${m.rosterNote}` : ""}.`);
   }
   if (!p.matchup && p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
@@ -817,15 +817,20 @@ export interface HawksMatchup {
   p10: number;
   p90: number;
   theirStarters: Array<{ date: string; names: string[] }>;
+  /**
+   * Set when their roster did not come from this run's live read (Fantrax answered another team, or the read failed):
+   * where it came from and when (`hawks-opponent` `fallbackNote`), said with the odds.
+   */
+  rosterNote?: string;
 }
 
-export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string>; period?: MatchupPeriod } = {}): HawksMatchup {
+export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string>; period?: MatchupPeriod; rosterNote?: string } = {}): HawksMatchup {
   const period = opts.period && opts.period.start <= date && date <= opts.period.end ? opts.period : undefined;
   const dates = period ? period.dates.filter((d) => d >= date) : [date, addDays(date, 1)];
   const window = period ? ("fantrax" as const) : ("assumed" as const);
   const odds: MatchupOdds = matchupOdds({ ruleset: hawksRuleset(sources), schedule: sources.schedule, dates, me: matchupPlayers(mine, sources, fit, date, opts), them: matchupPlayers(theirs, sources, fit, date, opts), draws: 10_000, seed: Number(date.replace(/-/g, "")) });
   const opponentName = mine.teams.find((t) => t.id === theirs.teamId)?.name ?? theirs.teams.find((t) => t.id === theirs.teamId)?.name ?? theirs.teamId;
-  return { opponentTeamId: theirs.teamId, opponentName, dates, window, ...(period ? { period: period.period, periodLabel: period.label, daysPlayed: period.dates.length - dates.length } : {}), pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
+  return { opponentTeamId: theirs.teamId, opponentName, dates, window, ...(period ? { period: period.period, periodLabel: period.label, daysPlayed: period.dates.length - dates.length } : {}), pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })), ...(opts.rosterNote ? { rosterNote: opts.rosterNote } : {}) };
 }
 
 /** Cancel every other open set_lineup row of the day (proposed / awaiting_approval / alerted); returns the ids cancelled. */
