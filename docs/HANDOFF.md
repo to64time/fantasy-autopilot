@@ -3,7 +3,7 @@
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5f; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Sat Dec 5, 3:20 PM PST** (none after Fri 5:49 PM: Memphis (the commissioner) on fees, Fri 5:30
+**DMs read through: Sun Dec 6, 11:00 AM PST** (none after Fri 5:49 PM; the talk's 8:42 AM read and the Slack connector agree: Memphis (the commissioner) on fees, Fri 5:30
 PM: "its a pay by transaction system for us", "We bill per move essentially if it bumps your salary"; Kyle, 5:42 PM:
 "I'll pay when I get to my computer tomorrow and in future will pay right away"; Memphis, 5:49 PM: "No rush!". The
 Lakers: Kyle, 5:03 PM: "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries, anything changes

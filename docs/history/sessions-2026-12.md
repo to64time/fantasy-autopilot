@@ -6,6 +6,13 @@ entries as they were written.
 
 ---
 
+## Session 5g — Sun Dec 6, 2026, about 11:00 AM PST: what the ATMFL repo is (a question in a cloud chat)
+- DMs since Sat 3:20 PM: none (the talk's 8:42 AM read and the Slack connector agree; the newest is still Memphis' "No
+  rush!", Fri 5:49 PM). The handoff's "DMs read through" moved to Sun 11:00 AM; nothing else changed.
+- Kyle asked what `to64time/ATMFL` is: his earlier HypeSeason model (Python), the source of the league's scoring,
+  settings and history, and the model studied Oct 13 (`docs/ATMFL-MODEL-REVIEW.md`). Answered from this repo's docs;
+  the ATMFL repo itself was not opened.
+
 ## Session 5f — Sat Dec 5, 2026, about 1:15 to 3:25 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
 - A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's
   12:42 PM read and the Slack connector agree; the newest is still Memphis' "No rush!", Fri 5:49 PM).
