@@ -353,6 +353,13 @@ session log (`docs/history/`) has the conversations.
   **"Check site on your PC"** over commissioner questions, buyout quotes and offers in group DMs: a chat on his PC,
   signed in, goes through every site page changed since Nov 30 and fixes what looks wrong (`docs/HANDOFF.md` → Next).
 
+**Dec 6** (Sun; a project thread)
+- The DPE in the trade checks was already built and gated (Dec 5); asked whether to add a list on top (multiple
+  choice), **"Add a DPE pickup list"**: each night, the league's players on an expiring contract below the approved DPE
+  that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE
+  is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
+  `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.
