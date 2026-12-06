@@ -202,6 +202,8 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
       );
     },
     reactions: ctx.reactions,
+    // The approved DPE in force, as the books carry it: the pickup list (Kyle, Dec 6 2026: "Add a DPE pickup list").
+    ...(ctx.myBook?.dpe ? { dpe: ctx.myBook.dpe } : {}),
     // The Pacific day of the run, not the snapshot's Eastern day (already tomorrow at the nightly run): "not now" hides
     // an idea for 14 nights, not 13 (audit BUG-125).
     date: pacificDay(ctx.now),

@@ -171,6 +171,16 @@ team before sending. The Hawks' own MLE counts only as FODS's My Team reads it (
 approved Disabled Player Exception counts until Jan 15 ("Flag + use once approved"; the Cap tab's DPE card). The
 48-hour reversal is on every check as a note, never in an idea's headline ("Note only").
 
+## The DPE pickup list (Kyle, Dec 6 2026: "Add a DPE pickup list")
+The ideas buy only young players a team shops (worth something in the compete season), so an approved DPE would
+almost never show up in them. Once Kyle presses Approved by Memphis on the Cap tab, the nightly brainstorm also lists
+(`dpePickups`, at most 10) every other team's player on a contract below the DPE that ends this season (or whose end the
+cap tables have not read: `unclear`), that the CBA's check passes taken alone with nothing sent (Pg. 10), and that adds
+at least 0.1 points a game to his lineup this season (rest of season, lineup-weighted: a rental counts this season
+only). Known expiring deals first, then his gain. Their per-game figure is the Brainstorm's. Each row links to its grade
+on the Trades page. **Page only**; the section hides as soon as the DPE is marked Used, cleared or past Jan 15, before
+the next night's run. Nothing is priced for what the other team asks (a second, nothing): that is Kyle's to agree.
+
 ## Re-sign or walk (Kyle, Dec 3 2026)
 A player's dynasty values run the whole five-season window whatever his contract, so an expiring player used to count in
 every later season as if he re-signed for nothing (Kuzma and Poole end in 2026-27). Kyle's four answers (multiple

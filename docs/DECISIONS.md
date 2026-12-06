@@ -362,6 +362,11 @@ session log (`docs/history/`) has the conversations.
 - **"ok whats left to build"**: multiple choice, **"Small fixes batch"**: the extension date, the site's tap trail (the
   lost Refresh tap of Dec 3), the "Stale sources" notice that closes itself, and an offer row's "answered" push only for
   a post about the offer (the Memphis fee chat).
+- The DPE in the trade checks was already built and gated (Dec 5); asked whether to add a list on top (multiple
+  choice), **"Add a DPE pickup list"**: each night, the league's players on an expiring contract below the approved DPE
+  that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE
+  is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
+  `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

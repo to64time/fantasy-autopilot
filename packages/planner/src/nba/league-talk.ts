@@ -88,6 +88,11 @@ export interface TalkPost {
   /** For a DM: who Kyle is talking to (the other owner's team when matched). */
   withTeamId?: string;
   withTeamName?: string;
+  /**
+   * For a group DM: the other owners' teams in it (Kyle's left out), from the members Slack names the conversation by
+   * (`mpdm-<handle>--<handle>-1`), each matched to his team as a poster is. Owners not matched are left out.
+   */
+  withTeamIds?: string[];
   text: string;
   permalink?: string;
   threadTs?: string;
@@ -612,6 +617,23 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       const name = label || u?.displayName || u?.realName || u?.handle;
       return name ? `@${name}` : all;
     });
+  /** A group DM's other teams, from the handles in its name (`mpdm-colinhoch7--to64time--djwes487-1`). */
+  const byHandle = new Map((o.users ?? []).map((u) => [u.handle.toLowerCase(), u]));
+  const groupTeams = new Map<string, string[]>();
+  const groupTeamsOf = (conv: TalkConversation | undefined): string[] => {
+    if (!conv?.name) return [];
+    const hit = groupTeams.get(conv.id);
+    if (hit) return hit;
+    const handles = conv.name.replace(/^mpdm-/, "").replace(/-\d+$/, "").split("--").filter(Boolean);
+    const ids = new Set<string>();
+    for (const h of handles) {
+      const u = byHandle.get(h.toLowerCase());
+      const team = u ? ownerTeam(u.id, undefined).team : undefined;
+      if (team && team.teamId !== o.myTeamId) ids.add(team.teamId);
+    }
+    groupTeams.set(conv.id, [...ids]);
+    return [...ids];
+  };
   const posts: TalkPost[] = [];
   /** Each post's text as Slack sent it (its tags are the owners' ids; the post itself carries the readable text). */
   const raw = new Map<string, string>();
@@ -625,6 +647,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const { author, team } = ownerTeam(m.userId, m.userName);
     const mine = !!o.myTeamId && team?.teamId === o.myTeamId;
     const withTeam = kind === "dm" && conv?.userId ? ownerTeam(conv.userId, undefined).team : undefined;
+    const withTeamIds = kind === "group-dm" ? groupTeamsOf(conv) : [];
     const { players, unmatched } = matchPlayers(m.text, idx);
     const own = team ? players.filter((p) => p.teamId === team.teamId) : [];
     const others = team ? players.filter((p) => p.teamId !== team.teamId) : players;
@@ -659,6 +682,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       ...(team ? { teamId: team.teamId, teamName: team.name } : {}),
       mine,
       ...(withTeam ? { withTeamId: withTeam.teamId, withTeamName: withTeam.name } : {}),
+      ...(withTeamIds.length ? { withTeamIds } : {}),
       text: readable(m.text),
       ...(m.permalink ? { permalink: m.permalink } : {}),
       ...(m.threadTs ? { threadTs: m.threadTs } : {}),

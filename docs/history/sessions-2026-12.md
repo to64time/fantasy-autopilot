@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5h (opponent fallback) — Sun Dec 6, 2026, about 10:55 to 11:20 AM PST: the Hawks' matchup survives a wrong-team read
+## Session 5i (opponent fallback) — Sun Dec 6, 2026, about 10:55 to 11:20 AM PST: the Hawks' matchup survives a wrong-team read
 - Asked by Kyle in the project chat ("lets open a bunch of threads to fix these"): if Fantrax ignores the `teamId` on the
   opponent read and answers another team, the day plan should still name the right opponent from a reliable source.
 - Before: that read raised `TeamRosterUnsupportedError` and the day's matchup odds were dropped with a note; an opponent
@@ -17,6 +17,16 @@ entries as they were written.
   team within 72 hours (an archived read that named him, or the nightly league map), and the odds say which and when.
   No new Fantrax call except getStandings on every run (same connection), no Browserless units: the fallback is a
   database read after the session closes. Tests: `apps/worker/test/hawks-opponent.test.ts`.
+
+---
+
+## Session 5h — Sun Dec 6, 2026, about 11:00 AM PST: Kyle's offers read from group DMs
+- `detectSentOffers` read Kyle's own offers in one-to-one DMs only. Group DMs now: the chat's teams from its `mpdm-`
+  name (Slack handles → owners, `TalkPost.withTeamIds`) and its posters; the offer goes to the one team it reads on,
+  narrowed by the players it names, then by who it addresses; a tie is left out. Answers and a row's newest post count
+  only that team's posts (Kyle's offer to Boston is no post in Denver's row). Other owners' offers in group DMs were
+  already read. Five group DMs exist (none with posts in the talk's window today). Tests in `nba-open-offers` and
+  `nba-league-talk`.
 
 ---
 

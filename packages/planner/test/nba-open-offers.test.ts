@@ -269,6 +269,75 @@ describe("offers that close themselves (Kyle, Dec 3 2026: \"Offers close themsel
   });
 });
 
+describe("Kyle's offers in group DMs", () => {
+  const G = "C0AV6G5QD7D";
+  let k = 0;
+  /** A group DM post with Denver and Boston in it: Kyle's, or one of theirs. */
+  function g(at: string, text: string, by: "me" | OfferTeam, owner = "Owner"): TalkPost {
+    return {
+      id: `${G}:${1796400000 + k++}.000100`,
+      at,
+      channel: { id: G, name: "mpdm-colinhoch7--to64time--djwes487-1", kind: "group-dm" },
+      kind: "dm",
+      author: by === "me" ? "Atlanta Hawks" : `${by.name} (${owner})`,
+      ...(by === "me" ? { teamId: ATL, teamName: "Atlanta Hawks", withTeamIds: [DEN, BOS] } : { teamId: by.teamId, teamName: by.name, withTeamIds: [DEN, BOS] }),
+      mine: by === "me",
+      text,
+      shopping: [],
+      wants: [],
+      mentions: [],
+      needs: [],
+      offers: [],
+      openToAll: false,
+      unmatched: [],
+    };
+  }
+  const opts = { myTeamId: ATL, teams };
+
+  it("credits the offer to the team whose players it names, with that team's answers only", () => {
+    const posts = [
+      g("2026-12-05T18:00:00Z", "Would you do Lonzo Ball for Thybulle?", "me"),
+      g("2026-12-05T18:05:00Z", "Not for me", denver, "Sam"),
+      g("2026-12-05T18:06:00Z", "Let me think on it", boston, "Noah"),
+    ];
+    const sent = detectSentOffers(posts, opts);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.teamId).toBe(BOS);
+    expect(sent[0]!.versions[0]!.get).toEqual(["ball"]);
+    expect(sent[0]!.answers?.map((a) => a.text)).toEqual(["Let me think on it"]);
+  });
+
+  it("credits a picks-only offer to the owner it addresses, and leaves one that fits two teams out", () => {
+    const posts = [
+      g("2026-12-05T17:00:00Z", "Anyone want Kuzma?", denver, "Sam"),
+      g("2026-12-05T17:01:00Z", "Maybe", boston, "Noah"),
+      g("2026-12-05T18:00:00Z", "Sam, would you do your 2032 2nd for Thybulle?", "me"),
+      g("2026-12-05T18:10:00Z", "Would you do a 2nd for Thybulle?", "me"),
+    ];
+    const sent = detectSentOffers(posts, opts);
+    expect(sent.map((s) => [s.teamId, s.text])).toEqual([[DEN, "Sam, would you do your 2032 2nd for Thybulle?"]]);
+  });
+
+  it("finds the teams in the chat from its members even before they post, and the rows stay one per team", () => {
+    const posts = [
+      g("2026-12-05T18:00:00Z", "Would you do Patrick Williams for Thybulle?", "me"),
+      g("2026-12-05T18:20:00Z", "Would you do Lonzo Ball for Kuzma?", "me"),
+      g("2026-12-05T18:30:00Z", "Close, add a 2nd and it's done", denver, "Sam"),
+    ];
+    const sent = detectSentOffers(posts, opts);
+    expect(sent.map((s) => s.teamId).sort()).toEqual([BOS, DEN].sort());
+    expect(sent.find((s) => s.teamId === DEN)!.answers?.map((a) => a.text)).toEqual(["Close, add a 2nd and it's done"]);
+    const threads = offerThreads(posts, [], sent);
+    expect(threads).toHaveLength(2);
+    const bos = threads.find((t) => t.teamId === BOS)!;
+    const den = threads.find((t) => t.teamId === DEN)!;
+    // Kyle's Boston offer is not the newest post in Denver's row, nor Denver's answer in Boston's.
+    expect(den.last.text).toBe("Close, add a 2nd and it's done");
+    expect(bos.last.text).toBe("Would you do Lonzo Ball for Kuzma?");
+    expect(bos.key).toBe(`${G}|${BOS}`);
+  });
+});
+
 describe("a post that answers an offer (Dec 6 2026: the commissioner's fee chat in his offer's DM)", () => {
   const offer = { versions: [{ giveNames: ["Kyle Kuzma"], getNames: ["De'Aaron Fox"], give: [{}], get: [{}], unresolvedPicks: [] }] } as unknown as Parameters<typeof aboutTheOffer>[1];
   const OFFER_AT = "2026-11-24T20:00:00Z";

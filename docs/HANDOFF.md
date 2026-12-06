@@ -36,7 +36,7 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
-- **Hawks opponent fallback** (Session 5h, PR #205): a matchup read Fantrax answers with another team now falls back
+- **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back
   to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
   merged and Actions → Deploy jobs has run.
 - **Trade deadline Jan 15** (commissioner, Dec 1; Kyle, Dec 6). **Dec 31**: last day to sign an extension (Kyle, Dec 6;
@@ -46,8 +46,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
 - Thursday's Refresh tap never reached the database (no `kyle:site` read request since Dec 1); the cause stays open, the
   tap trail answers the next one.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.
-  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers are read from
-  one-to-one DMs only.
+  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers in **group
+  DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);

@@ -249,6 +249,11 @@ When a change alters what a section below says, update the section in the same c
   `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount through the check's
   `withheld`, so both readings judge it; `keep`: the check's least to keep on one player, matching on the salaries that
   move, which `version` tries before the excess since Dec 3 2026).
+  **The DPE pickup list** (Kyle, Dec 6 2026; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list): `BrainstormInput.dpe`
+  (the worker's `brainstormInput` from `myBook.dpe`, i.e. `hawksDpeInForce`), `dpePickups` → `Brainstorm.dpePickups`
+  (other teams' contracts below it ending this season or with no read end, `salary(team, [], [p])` legal / unclear,
+  this season's lineup gain ≥ `MIN_DPE_GAIN`, at most `MAX_DPE_PICKUPS`); the site's `DpePickups` in
+  `components/HawksTrades.tsx`, shown only while `dpeInForce` still holds for that player today.
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
@@ -569,7 +574,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `lib/hawks-inquiries.ts` (`inquiriesIn`, `inquiryInput` from the stored reads, `inquiryPushes` with the lead counter's
   lottery effect via `ideaLotteries` and the contracts board's call); **the open offers list** (build E, Kyle, Dec 3
   2026; docs/SLACK-INTEL.md → Open offers): `nba/open-offers.ts` (subpath `nba-open-offers`: `detectSentOffers`, Kyle's
-  own offers in his one-to-one DMs read by `readOffer` with `writer: "hawks"` (only the owner words turn round: "one of
+  own offers in his DMs and group DMs read by `readOffer` with `writer: "hawks"` (a group DM's offer is the one team's
+  it reads on among the chat's teams, `groupDmTeams`: `TalkPost.withTeamIds` from the `mpdm-` name's handles plus its
+  posters; ties go to the team whose players it names, then the one it addresses; still two, left out) (only the owner words turn round: "one of
   your 2nd rounders" is theirs; the owners' first names from their Slack names are never first names), each with the
   other team's `answers`; `offerThreads`, one row per DM / group DM / channel thread with an offer either way, its
   offers oldest first and its newest post; `offerRows`, the status (`open`, `done` / `dead` while Kyle's close names the

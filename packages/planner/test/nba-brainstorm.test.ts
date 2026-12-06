@@ -494,3 +494,43 @@ describe("the buyer screen (Kyle's build D, Dec 3 2026: \"Picks first\", \"Sell 
     expect(rows.find((r) => r.teamId === "apr")!.notes).toContain('you marked Apron "wrong team"');
   });
 });
+
+describe("the DPE pickup list (Kyle, Dec 6 2026: \"Add a DPE pickup list\")", () => {
+  const dpe = { player: "Ben Simmons", amount: 2_695_350 };
+  // Rentals below the DPE on the seller's roster: one expiring, one whose end is not read, one past this season, one
+  // above the DPE, one that adds nothing to my lineup.
+  const rentals = (): BrainstormTeam => ({
+    ...seller(),
+    players: [
+      ...seller().players,
+      player("rent", [1500, 0, 0, 0, 0], { name: "Good Rental", salary: 2_000_000, through: "2026-27", age: 30 }),
+      player("unk", [1400, 0, 0, 0, 0], { name: "Unread Rental", salary: 2_500_000, age: 29 }),
+      player("long", [1500, 1500, 1500, 0, 0], { name: "Long Deal", salary: 2_000_000, through: "2028-29", age: 26 }),
+      player("big", [1600, 0, 0, 0, 0], { name: "Too Big", salary: 3_000_000, through: "2026-27", age: 30 }),
+      player("bench", [10, 0, 0, 0, 0], { name: "Bench Guy", salary: 1_100_000, through: "2026-27", age: 33 }),
+    ],
+  });
+  const legal: BrainstormInput["salary"] = (_team, give, get) => (give.length === 0 && get.length === 1 && (get[0]!.salary ?? 0) < dpe.amount ? { verdict: get[0]!.through ? "legal" : "unclear", ...(get[0]!.through ? {} : { note: "his contract's end is not known here" }) } : { verdict: "legal" });
+
+  it("is absent without an approved DPE (the gate: off until Kyle presses Approved by Memphis)", () => {
+    expect(brainstormTrades(base({ teams: [rentals()], salary: legal })).dpePickups).toBeUndefined();
+  });
+
+  it("lists the expiring contracts below it that the check passes alone and that gain my lineup, known ends first", () => {
+    const b = brainstormTrades(base({ teams: [rentals()], salary: legal, dpe }));
+    const p = b.dpePickups!;
+    expect(p.dpe).toEqual(dpe);
+    expect(p.rows.map((r) => r.name)).toEqual(["Good Rental", "Unread Rental"]);
+    expect(p.rows[0]).toMatchObject({ teamId: "sel", salary: 2_000_000, through: "2026-27", verdict: "legal" });
+    expect(p.rows[0]!.mePerGame).toBeGreaterThan(0);
+    expect(p.rows[1]).toMatchObject({ verdict: "unclear", note: "his contract's end is not known here" });
+    expect(p.rows[1]!.through).toBeUndefined();
+    expect(p.skipped).toBe(1); // Bench Guy gains nothing; Long Deal and Too Big are not candidates at all.
+  });
+
+  it("drops a player the CBA's check refuses", () => {
+    const refuse: BrainstormInput["salary"] = (_team, _give, get) => ({ verdict: get[0]?.id === "rent" ? "illegal" : "legal" });
+    const p = brainstormTrades(base({ teams: [rentals()], salary: refuse, dpe })).dpePickups!;
+    expect(p.rows.map((r) => r.name)).toEqual(["Unread Rental"]);
+  });
+});
