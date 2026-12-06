@@ -1,7 +1,7 @@
-# Handoff — Sat Dec 5, 2026, about 3:25 PM PST (Session 5f: the site checked on Kyle's PC, six fixes live, Simmons' DPE flagged)
+# Handoff — Sun Dec 6, 2026, about 11:30 AM PST (Session 5g: the small fixes batch, PR open; extensions close Dec 31)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4t), `sessions-2026-12.md` (4u-5f; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
 **DMs read through: Sat Dec 5, 3:20 PM PST** (none after Fri 5:49 PM: Memphis (the commissioner) on fees, Fri 5:30
 PM: "its a pay by transaction system for us", "We bill per move essentially if it bumps your salary"; Kyle, 5:42 PM:
@@ -11,6 +11,11 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
+  **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
+  snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
+  small fixes of Dec 6); **"Stale sources" closes itself**; an offer row's "answered" push only for a **post about the
+  offer** (the Memphis fee chat no longer rings it).
 - **The site checked on Kyle's PC** (Session 5f; his pick at "whats left to build"): Trades, Cap, the to-do and the
   inbox at phone and desktop width, signed in by Kyle. Six fixes (PR #200, checked live after its deploy): the
   Trades / Cap / Today checks use the ruleset **deployed with the site** for the read's season
@@ -31,30 +36,32 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
-- **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31. **Jan 1**: last day to extend
-  Kuzma's final year; two-way announcements. Nothing else within 14 days.
-- The **"Stale sources"** notice never closes itself when the box scores catch up (sportsdataverse missed Dec 2-3, back
-  by Saturday 9 AM; Kyle resolved it at 2:06 PM). A self-close was offered, not asked for yet.
+- **Trade deadline Jan 15** (commissioner, Dec 1; Kyle, Dec 6). **Dec 31**: last day to sign an extension (Kyle, Dec 6;
+  Fantrax's Dec 31 is this). **Jan 1**: two-way announcements.
+- **HypeSeason: Yahoo asked for a sign-in** (open `login-challenge`, Sun Dec 6, 10:34 AM): the executor stops until
+  Kyle signs in on his PC (`apps/pc-executor` `login`).
+- Thursday's Refresh tap never reached the database (no `kyle:site` read request since Dec 1); the cause stays open, the
+  tap trail answers the next one.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.
   Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers in **group
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open only because the fee chat with Memphis is the same DM:
-  it never goes quiet and rang two "Memphis answered: Achiuwa also offered elsewhere" pushes Fri night. Dead on the
-  Trades page stops it, if that offer is gone.
+- **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
+  its pushes stop with 5g's fix. Dead on the Trades page closes it, if that offer is gone.
 - **Ben Simmons' DPE** (flagged, **$2.695M**, one incoming expiring contract or a 1-year signing, until Jan 15): apply
   to Memphis yourself (the Cap card has the draft); press Approved by Memphis there once he says yes.
-- **League fees: pay today**, as Kyle told Memphis (about **$8.99**; an unpaid roster scores no points, Pg. 3-4).
+- League fees: **paid** (Kyle, Dec 6, about 10:47 AM); FODS's read of Sat 11:39 PM still said "billing needed": the
+  next nightly read should clear the unpaid line.
 - **Achiuwa** (the Lakers' row open; Miami and Sacramento give a 1st back on the buyer screen), **Kuzma** (Billy's 4
   years / $69M not a quote until Kyle says; Phoenix the screen's best), **Zuby**: hold.
 - **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15;
   `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
 
 ## Next
-1. Tonight's sweep: the summer uses graded (its run line "summer uses: ..."); FODS's read after Kyle pays the fees
-   (the unpaid line should clear).
-2. Once Memphis approves Simmons' DPE: the trade checker and the buyer screen with it (a trade for one expiring
-   contract up to $2.695M).
-3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers) at the next chat's DM read; FO-1c after Dec 15.
+1. Merge 5g's PR after CI, run Deploy jobs (the worker) and check the site after Vercel's build; then a test tap of
+   Refresh leaves a `site-tap` row and a `league-refresh` request.
+2. The DM read since Sat 3:20 PM (not done in 5g); FODS's nightly read with the fees paid; once Memphis approves
+   Simmons' DPE, the checker and the buyer screen with it.
+3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers); FO-1c after Dec 15.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

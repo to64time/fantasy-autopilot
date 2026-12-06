@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5g — Sun Dec 6, 2026, about 11:00 AM PST: Kyle's offers read from group DMs
+## Session 5h — Sun Dec 6, 2026, about 11:00 AM PST: Kyle's offers read from group DMs
 - `detectSentOffers` read Kyle's own offers in one-to-one DMs only. Group DMs now: the chat's teams from its `mpdm-`
   name (Slack handles → owners, `TalkPost.withTeamIds`) and its posters; the offer goes to the one team it reads on,
   narrowed by the players it names, then by who it addresses; a tie is left out. Answers and a row's newest post count
@@ -15,6 +15,27 @@ entries as they were written.
   `nba-league-talk`.
 
 ---
+
+## Session 5g — Sun Dec 6, 2026, about 10:45 AM to 11:30 AM PST: a project thread's deep dive, then the small fixes batch (branch `claude/project-thread-ycmvfw`)
+- A project thread (cloud) asked for a read-only deep dive of the repo; the map went to the project's own memory, not
+  the repo. Found by SQL on the way: `read_requests` holds no `kyle:site` row of any kind since Dec 1, so Kyle's Refresh
+  tap of Thu Dec 3 (about 7:21 PM, the deploy with the button) never reached the database (the only `league-refresh`
+  is Fri 6:42 AM's `auto:slack-trade`, done in about 5 minutes); `task_tokens` has a valid `hawks-read` token. Vercel's
+  logs of Thursday have rolled over, so the cause stays open (a page from before the deploy, a sign-in bounce, or a
+  reload taken for the button). Also: an open HypeSeason `login-challenge` (Yahoo asked for a sign-in, 10:34 AM today).
+- Kyle (about 10:47 AM): **"i paid he fees. jan 15 is the trade deadline. dec 31st is when extensions need to be signed
+  by"**, then **"ok whats left to build"**: every queue item is built; multiple choice, **"Small fixes batch"**.
+- Built (one PR):
+  1. **Extension deadline Dec 31**: the calendar's `final-year-extensions` 2026-12-31, quoting Kyle and the CBA;
+     `extensionLastDay`; the board's words, the to-do and the header from the calendar's date; the reminders Dec 17 and
+     Dec 28. CLAUDE.md, CBA-DIGEST, CONTRACTS-BOARD, DECISIONS.
+  2. **The tap trail** (`apps/web/lib/taps.ts`): a `site-tap` snapshot per button post with its outcome; pruned after
+     30 days. A lost tap now shows where it stopped.
+  3. **"Stale sources" closes itself** on a clean Hawks run (`closeStaleSourcesIfClear`).
+  4. **The Memphis re-pushes**: an offer row's "answered" push counts a post only within three days of the newest offer
+     or when it talks trade or names one of its players (`aboutTheOffer`; Memphis' fee DMs of Dec 4 verbatim in the test).
+- `pnpm check`: typecheck clean (root and web); 217 test files, 2,100 tests passed, 5 skipped.
+- Not done here: the DM read since Sat 3:20 PM (the handoff's line is unchanged).
 
 ## Session 5f — Sat Dec 5, 2026, about 1:15 to 3:25 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
 - A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's

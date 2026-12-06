@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { type SlackConversation, type SlackMessage, type SlackReader, type SlackUser, SlackAuthError } from "@fa/connector-slack";
 import { type Db, exceptions, leagues, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type DmPush, type DmPushContext, type DmQuestion, type InquiryPush, type LeagueTalk, MAX_DM_PUSHES, type OfferClose, type OfferPush, type OfferRow, type TalkPost, type TalkPush, type TalkTeam, conflictLines, conversationKey, dmGroups, dmPush, inquiryPush, offerReplyPush, offerRows, offerTime, pacificDay, parseLeagueTalk, substantive, summerDateOf, summerDatePushes, summerYear, talkPushes, talkSummary } from "@fa/planner";
+import { type DmPush, type DmPushContext, type DmQuestion, type InquiryPush, type LeagueTalk, MAX_DM_PUSHES, type OfferClose, type OfferPush, type OfferRow, type TalkPost, type TalkPush, type TalkTeam, aboutTheOffer, conflictLines, conversationKey, dmGroups, dmPush, inquiryPush, offerReplyPush, offerRows, offerTime, pacificDay, parseLeagueTalk, substantive, summerDateOf, summerDatePushes, summerYear, talkPushes, talkSummary } from "@fa/planner";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
@@ -185,7 +185,8 @@ const clipText = (text: string, n = 220) => {
 
 /**
  * The trade conversations another team has answered in since the last read (`isNew`), each open with a conflict: the
- * row (`offerRows`) and the team's new posts there from its first offer on, oldest first.
+ * row (`offerRows`) and the team's new posts there from its first offer on, oldest first. Only posts about the offer
+ * count (`aboutTheOffer`, Dec 6 2026): the commissioner's fee chat in his offer's DM rang two "answered" pushes.
  */
 export function replyGroups(talk: LeagueTalk, closes: readonly OfferClose[], now: Date, isNew: (id: string, at: string) => boolean): Array<{ row: OfferRow; posts: TalkPost[] }> {
   if (!talk.offerThreads?.length) return [];
@@ -195,7 +196,8 @@ export function replyGroups(talk: LeagueTalk, closes: readonly OfferClose[], now
     if (row.status !== "open" || !row.conflicts.length) continue;
     const first = Date.parse(row.thread.offers[0]!.at);
     const key = row.thread.key.split("|")[0];
-    const posts = talk.posts.filter((p) => !p.mine && p.teamId === row.thread.teamId && conversationKey(p) === key && Date.parse(p.at) >= first && isNew(p.id, p.at)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const newestAt = row.thread.offers[row.thread.offers.length - 1]!.at;
+    const posts = talk.posts.filter((p) => !p.mine && p.teamId === row.thread.teamId && conversationKey(p) === key && Date.parse(p.at) >= first && isNew(p.id, p.at) && aboutTheOffer(p, row.offer, newestAt)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     if (posts.length) out.push({ row, posts });
   }
   return out;

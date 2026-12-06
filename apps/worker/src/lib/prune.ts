@@ -6,7 +6,7 @@
  * kept, whatever its age.
  */
 import { type Db, snapshots } from "@fa/db";
-import { and, desc, eq, lt, ne } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne } from "drizzle-orm";
 
 /** Days each rebuilt kind is kept. A kind not listed here is never pruned. */
 export const PRUNE_KEEP_DAYS: Readonly<Record<string, number>> = {
@@ -21,6 +21,9 @@ export const PRUNE_KEEP_DAYS: Readonly<Record<string, number>> = {
   "hawks-refresh": 7,
 };
 
+/** The site's tap trail (apps/web/lib/taps.ts, Dec 6 2026): one small row per button post, no league, kept 30 days. */
+export const SITE_TAP_KEEP_DAYS = 30;
+
 /** Delete the rebuilt copies older than their keep days, never the newest of a kind. Returns the rows deleted per kind. */
 export async function pruneSnapshots(db: Db, leagueId: string, now: Date): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -33,5 +36,10 @@ export async function pruneSnapshots(db: Db, leagueId: string, now: Date): Promi
       .returning();
     if (gone.length) out[kind] = gone.length;
   }
+  const taps = await db
+    .delete(snapshots)
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, "site-tap"), lt(snapshots.fetchedAt, new Date(now.getTime() - SITE_TAP_KEEP_DAYS * 86_400_000))))
+    .returning();
+  if (taps.length) out["site-tap"] = taps.length;
   return out;
 }

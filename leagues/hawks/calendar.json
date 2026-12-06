@@ -25,15 +25,15 @@
     },
     {
       "id": "final-year-extensions",
-      "date": "2027-01-01",
-      "title": "Last day to extend a standard or 2nd-round contract in its final season (2026-27); after it he becomes a UFA with Bird rights",
+      "date": "2026-12-31",
+      "title": "Last day to sign an extension of a standard or 2nd-round contract in its final season (2026-27): Dec 31 (Kyle, Dec 6 2026; the CBA's \"to January 1st\"); after it he becomes a UFA with Bird rights",
       "owner": "Contracts",
-      "source": { "source": "cba-2026-27", "locator": "Pg. 11", "quote": "Players on a standard NBA contract or 2nd round rookie contract can only be extended on the last year of their deal. ... I can only extend that player from the start of the 2024 offseason to January 1st of 2025. If no extension is reached, that player becomes a UFA but bird rights are still obtained." }
+      "source": { "source": "kyle-2026-12-06 + cba-2026-27", "locator": "Kyle in the project chat, Sun Dec 6 2026 10:47 AM PST (\"dec 31st is when extensions need to be signed by\"); CBA Pg. 11", "quote": "Players on a standard NBA contract or 2nd round rookie contract can only be extended on the last year of their deal. ... I can only extend that player from the start of the 2024 offseason to January 1st of 2025. If no extension is reached, that player becomes a UFA but bird rights are still obtained." }
     },
     {
       "id": "trade-deadline",
       "date": "2027-01-15",
-      "title": "Trade deadline (the commissioner's announcement of Dec 1, as the CBA says); the Disabled Player Exception expires with it (CBA Pg. 10). Fantrax's settings said Dec 31 at the last read: a trade after Dec 31 may need the commissioner on Fantrax",
+      "title": "Trade deadline (the commissioner's announcement of Dec 1, as the CBA says; Kyle, Dec 6 2026: \"jan 15 is the trade deadline\"); the Disabled Player Exception expires with it (CBA Pg. 10). Fantrax's Dec 31 is the extension deadline, not a trade deadline (Kyle, Dec 6 2026)",
       "owner": "Trade Desk",
       "source": { "source": "slack-league-announcements", "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)", "quote": "Happy trading season until the Trade Deadline of 1/15." }
     },

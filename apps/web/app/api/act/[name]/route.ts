@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { runFormAction } from "@/lib/act";
 import { FORM_ACTIONS } from "@/lib/act-registry";
+import { recordTap } from "@/lib/taps";
 
 /**
  * Every button on the site posts here (lib/act.ts): a fixed URL, so a page opened before a deploy still works. The
@@ -14,9 +15,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
   try {
     form = await req.formData();
   } catch {
+    await recordTap({ name, outcome: "not-a-form" });
     return new NextResponse("That was not a form.", { status: 400 });
   }
   const r = await runFormAction(name, form, req.headers, hosts, FORM_ACTIONS);
+  const field = (k: string) => (typeof form.get(k) === "string" ? String(form.get(k)).slice(0, 120) : undefined);
+  await recordTap({ name, outcome: r.outcome, back: field("back"), kind: field("kind"), location: r.location });
   if (r.status === 403) return new NextResponse(r.text, { status: 403 });
   return NextResponse.redirect(new URL(r.location ?? "/", req.url), 303);
 }

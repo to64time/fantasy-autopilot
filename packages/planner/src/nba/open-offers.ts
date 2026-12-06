@@ -331,6 +331,26 @@ export const playerNameKey = (name: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Words that make a post in an offer's conversation about a trade (offer, counter, a pick, an answer to one). */
+const TRADE_TALK = /\b(?:trades?|traded|trading|deals?|offers?|offered|counter(?:ed|s)?|accept(?:ed|s)?|declined?|pass(?:ing)?|interested|swap|picks?|1sts?|2nds?|firsts?|seconds?|for (?:him|them|that)|no thanks|works for me|send it)\b/i;
+
+/** How long after the newest offer any post in its conversation counts as an answer to it. */
+export const ANSWER_WINDOW_MS = 3 * 86_400_000;
+
+/**
+ * Whether another team's post in an offer's conversation answers that offer: posted within three days of the newest
+ * offer there ("Let me think about it"), or later and talking trade or naming a player of the offer (any version). A
+ * DM about something else long after (Memphis, the commissioner, on the league fee on Dec 4 2026 in the DM of his
+ * Nov 24 Kuzma-for-Fox offer) is no answer, and draws no "answered" push; the DM read still pushes it on its own.
+ */
+export function aboutTheOffer(post: Pick<TalkPost, "at" | "text" | "mentions">, offer: Pick<TradeOffer, "versions"> | undefined, newestOfferAt: string): boolean {
+  if (Date.parse(post.at) - Date.parse(newestOfferAt) <= ANSWER_WINDOW_MS) return true;
+  if (TRADE_TALK.test(post.text)) return true;
+  if (!offer) return false;
+  const names = new Set(offerPlayers(offer).map(playerNameKey));
+  return post.mentions.some((m) => names.has(playerNameKey(m.name)));
+}
+
 /** Every player named in an offer, either side, every version (picks left out). */
 export function offerPlayers(o: Pick<TradeOffer, "versions">): string[] {
   const out = new Set<string>();

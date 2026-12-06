@@ -56,12 +56,12 @@ describe("contract types and decisions (CBA Pg. 8, 11)", () => {
     expect(contractKind({ unit: "active", years: [y("2026-27", 2_000_000), y("2027-28", 2_100_000), y("2028-29", 2_700_000, "team-option"), y("2029-30", 3_500_000, "qualifying-offer")] }).kind).toBe("rookie-scale");
   });
 
-  it("a deal in its final season can be extended until Jan 1, then he is a UFA with Bird rights and a cap hold", () => {
+  it("a deal in its final season can be extended until Dec 31, then he is a UFA with Bird rights and a cap hold", () => {
     const k = card(board, "Kyle Kuzma");
     expect(k).toMatchObject({ through: "2026-27", after: { season: "2027-28", status: "UFA", hold: 35_000_000 } });
-    expect(k.decisions[0]).toMatchObject({ kind: "extension", date: "2027-01-01", deadlineId: "final-year-extensions", cite: "CBA Pg. 11" });
+    expect(k.decisions[0]).toMatchObject({ kind: "extension", date: "2026-12-31", deadlineId: "final-year-extensions", cite: "CBA Pg. 11" });
     // A later final season: the window is dated but belongs to no deadline of this season's calendar.
-    expect(card(board, "Gary Trent").decisions[0]).toMatchObject({ kind: "extension", season: "2027-28", date: "2028-01-01" });
+    expect(card(board, "Gary Trent").decisions[0]).toMatchObject({ kind: "extension", season: "2027-28", date: "2027-12-31" });
     expect(card(board, "Gary Trent").decisions[0]!.deadlineId).toBeUndefined();
   });
 
@@ -124,7 +124,7 @@ describe("the calls (compete 2029-30; expiring vets sold by the trade deadline)"
     expect(card(board, "Darryn Peterson").call).toBe("keeper");
     const g = card(board, "Grant Williams");
     expect(g.call).toBe("extend");
-    expect(g.why).toContain("extend by Jan 1 or re-sign him with Bird rights");
+    expect(g.why).toContain("extend by Dec 31 or re-sign him with Bird rights");
     expect(g.worth?.next).toBe(rateWorth(RATE, 1600));
     expect(card(board, "Zuby Ejiofor").call).toBe("develop");
   });
@@ -150,9 +150,10 @@ describe("the calls (compete 2029-30; expiring vets sold by the trade deadline)"
     expect(card(contractBoard(input({ calendar: undefined })), "Kyle Kuzma").why).toContain("sell by the trade deadline; if unsold");
   });
 
-  it("after the trade deadline an unsold vet is let go; after Jan 1 a keeper's extension window is closed", () => {
-    // Jan 1: the extension window is still open that day, and the trade deadline (Jan 15) is ahead.
-    const jan1 = contractBoard(input({ date: "2027-01-01" }));
+  it("after the trade deadline an unsold vet is let go; after Dec 31 a keeper's extension window is closed", () => {
+    // Dec 31: the extension window is still open that day (Kyle, Dec 6 2026), and the trade deadline (Jan 15) is ahead.
+    const jan1 = contractBoard(input({ date: "2026-12-31" }));
+    expect(card(contractBoard(input({ date: "2027-01-01" })), "Grant Williams").call).toBe("keeper");
     expect(card(jan1, "Grant Williams").call).toBe("extend");
     expect(card(jan1, "Kyle Kuzma").call).toBe("sell-by-deadline");
     // Jan 16: the trade deadline has passed.
@@ -166,7 +167,7 @@ describe("the calls (compete 2029-30; expiring vets sold by the trade deadline)"
     const jan2 = contractBoard(input({ date: "2027-02-10" }));
     const g = card(jan2, "Grant Williams");
     expect(g.call).toBe("keeper");
-    expect(g.why).toContain("the extension window closed Jan 1, 2027: re-sign him with Bird rights");
+    expect(g.why).toContain("the extension window closed Dec 31, 2026: re-sign him with Bird rights");
     expect(g.why).not.toMatch(/extend by/);
     expect(jan2.cards.filter((c) => c.call === "extend" || c.call === "sell-by-deadline")).toEqual([]);
   });
@@ -222,24 +223,24 @@ describe("next season and the deadlines", () => {
     expect(o.gLeague).toBeGreaterThan(0);
   });
 
-  it("lists the Jan 1 extension decisions and the sales by the trade deadline (Jan 15, the commissioner's), with days left; nothing once a date has passed", () => {
+  it("lists the Dec 31 extension decisions and the sales by the trade deadline (Jan 15, the commissioner's), with days left; nothing once a date has passed", () => {
     const d = contractBoard(input()).deadlines;
-    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["final-year-extensions", 12], ["trade-deadline", 26]]);
+    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["final-year-extensions", 11], ["trade-deadline", 26]]);
     const ext = d.find((x) => x.id === "final-year-extensions")!.items;
     expect(ext.map((i) => i.name)).toEqual(["Grant Williams", "Kyle Kuzma", "Jordan Poole", "Bogdan Bogdanovic", "Cole Anthony"]);
-    expect(ext[0]!.text).toBe("Extend Grant Williams by Jan 1 (about $21.0M a season at the league rate; cap hold $12.0M)");
+    expect(ext[0]!.text).toBe("Extend Grant Williams by Dec 31 (about $21.0M a season at the league rate; cap hold $12.0M)");
     expect(ext[1]!.text).toMatch(/^Kyle Kuzma: no extension; the board says sell by Jan 15 \(1,700 now → 1,100 in 2029-30 \(line 1,450\)\)/);
     const sells = d.find((x) => x.id === "trade-deadline")!.items;
     expect(sells.map((i) => i.name)).not.toContain("Grant Williams");
     expect(sells[0]!.text).toMatch(/^Sell .* by Jan 15 \(/);
-    // Jan 2: the extensions have closed, the sales are still open; Jan 16: both dates have passed.
+    // Jan 2: the extensions have closed (Dec 31), the sales are still open; Jan 16: both dates have passed.
     expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => [x.id, x.daysLeft])).toEqual([["trade-deadline", 13]]);
     expect(contractBoard(input({ date: "2027-01-16" })).deadlines.map((x) => x.id)).toEqual([]);
   });
 
   it("lists the rookie-scale options due Nov 30 (the commissioner's ruling): one item each, undecided = accepted", () => {
     const d = contractBoard(input({ date: "2026-11-22" })).deadlines;
-    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["rookie-team-options", 8], ["final-year-extensions", 40], ["trade-deadline", 54]]);
+    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["rookie-team-options", 8], ["final-year-extensions", 39], ["trade-deadline", 54]]);
     const opts = d[0]!.items;
     expect(opts.map((i) => i.name)).toEqual(["Nikola Topic", "Noa Essengue"]);
     expect(opts[0]!.text).toMatch(/^Decide Nikola Topic's 2027-28 team option \(\$7\.37M\) by Nov 30 on FODS; left undecided it is accepted \(/);
