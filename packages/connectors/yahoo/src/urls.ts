@@ -63,11 +63,12 @@ export function dropPlayerUrl(ref: YahooLeagueRef, dpid?: string): string {
 }
 
 /**
- * Trades. UNVERIFIED (no trade page has been captured yet, see docs/YAHOO-CONNECTOR.md): the propose
- * form is assumed at `/f1/<league>/<team>/proposetrade?tid=<otherTeam>`, and pending offers are
+ * Trades. The propose link, as another team's page shows it (seen Dec 6 2026, after the trade deadline, so the form itself
+ * is still uncaptured): `/f1/<league>/<team>/proposetrade?stage=1&mid2=<otherTeam>` (the page adds `tpids2[]=<id>` for
+ * the player it was opened from; the connector ticks players on the form instead). Pending offers are
  * assumed to show on the team page with a review link the connector follows (`parseTradeOffers`); no
  * review address is guessed, so an offer without a link on the page cannot be answered by the system.
  */
 export function proposeTradeUrl(ref: YahooLeagueRef, otherTeam: number): string {
-  return `${leagueUrl(ref)}/${ref.team}/proposetrade?tid=${otherTeam}`;
+  return `${leagueUrl(ref)}/${ref.team}/proposetrade?stage=1&mid2=${otherTeam}`;
 }
