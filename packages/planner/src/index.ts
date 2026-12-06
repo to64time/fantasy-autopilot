@@ -16,6 +16,7 @@ import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment, hasErrors, r
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
 import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, droppableBench, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
+import type { PublicProjections } from "./public-projections";
 import { type SourceLog, buildSourceLog } from "./sources";
 import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
 import { type RankPage, laterRanks } from "./later-rank";
@@ -143,6 +144,8 @@ export interface PlanInput {
   heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date; savedAt?: Date };
   /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
   rosterImport?: { fetchedAt: Date; periodKey: string };
+  /** Sleeper's and ESPN's projected points this week, logged in the source log only (review D1; no decision reads them). */
+  publicProjections?: PublicProjections;
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
   snapRows?: SnapRow[];
   expectedFacts?: PlayerWeekFact[];
@@ -1165,6 +1168,7 @@ export * from "./valuable";
 export * from "./counterfactual";
 export * from "./week-review";
 export * from "./sources";
+export * from "./public-projections";
 export * from "./breakouts";
 export * from "./breakout-grade";
 export * from "./market";

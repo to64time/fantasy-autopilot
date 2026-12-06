@@ -39,6 +39,9 @@ const cacheFiles: Record<string, string> = {
   // Breakout-alert inputs (item D): snap counts and expected points, from the ingest fixtures.
   [`nflverseSnapCounts-${season}.csv`]: "fixtures/ingest/snap-counts-2026-w04.csv",
   [`ffopportunity-${season}.csv`]: "fixtures/ingest/ep-weekly-2026-w04.csv",
+  // Sleeper's and ESPN's projections (review D1, logged only): a handful of real Week 14 rows relabeled Week 6.
+  [`sleeperProjections-${season}-w06.json`]: "fixtures/ingest/sleeper-proj-2026-w06.json",
+  [`espnProjections-${season}-w06.json`]: "fixtures/ingest/espn-proj-2026-w06.json",
 };
 
 const leagueFile = (JSON.parse(readFileSync(`${root}leagues/leagues.json`, "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> }).leagues[0]!;
@@ -106,6 +109,10 @@ describe("buildPlanInput", () => {
     expect(input.factsLastSeason.some((f) => f.id === allen[0]!.id && f.season === 2025)).toBe(true);
     expect(input.factsThisSeason.some((f) => f.id === "DEF:CIN" && f.week === 4)).toBe(true); // the games fixture has few Week 5 finals
     expect(input.streamingThreshold).toBe(1.5);
+    // Sleeper's and ESPN's numbers ride along, scored under the league's rules, keyed by our id (review D1).
+    expect(input.publicProjections?.sleeper?.get(allen[0]!.id)).toBeGreaterThan(10);
+    expect(input.publicProjections?.espn?.get(allen[0]!.id)).toBeGreaterThan(10);
+    expect(input.publicProjections?.sleeper?.has("DEF:BUF")).toBe(true);
     // Nothing was fetched (the cache was fresh), but this week's consensus rows and the rest-of-season page were kept.
     expect((await handle.db.select().from(snapshots)).map((s) => s.kind).sort()).toEqual(["ecr-ros", "ecr-weekly", "roster-import"]);
     // Earlier weeks come from the committed seed until the snapshots cover them: Oct 9 is the latest scrape before this one.

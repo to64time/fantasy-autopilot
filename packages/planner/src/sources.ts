@@ -39,6 +39,9 @@ export interface SourceLogEntry {
   yahoo?: number;
   /** FantasyPros' consensus projected points (r2p_pts) when this week's page carried them. */
   fantasypros?: number;
+  /** Sleeper's and ESPN's projected points under the league's scoring (logged only, review D1; not graded yet). */
+  sleeper?: number;
+  espn?: number;
 }
 
 export interface SourceLog {
@@ -52,6 +55,7 @@ export interface SourceLog {
 /** The point-in-time log for a plan: every player on every imported roster with each source's number. */
 export function buildSourceLog(input: PlanInput, fc: Pick<Forecaster, "forecasts" | "forecastFor" | "ecrById" | "week">): SourceLog {
   const entries: SourceLogEntry[] = [];
+  const { sleeper, espn } = input.publicProjections ?? {};
   for (const [team, roster] of [...input.rosters.entries()].sort((a, b) => a[0] - b[0])) {
     for (const p of roster) {
       const f = fc.forecasts[p.id] ?? fc.forecastFor(p, fc.week);
@@ -61,6 +65,8 @@ export function buildSourceLog(input: PlanInput, fc: Pick<Forecaster, "forecasts
         kickoff: f.kickoff?.toISOString(), locked: f.locked, ours: f.expected,
         ...(p.yahooProjected !== undefined ? { yahoo: p.yahooProjected } : {}),
         ...(fp !== undefined ? { fantasypros: fp } : {}),
+        ...(sleeper?.has(p.id) ? { sleeper: sleeper.get(p.id)! } : {}),
+        ...(espn?.has(p.id) ? { espn: espn.get(p.id)! } : {}),
       });
     }
   }

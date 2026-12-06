@@ -38,6 +38,11 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
+- **The model review's changes** (Session 5l, PR on `claude/project-thread-vdcbh9`; report
+  `docs/reviews/model-review-2026-12.md`): the watchdog's 24 h roster-import alert, the source grade's same-week fix,
+  the NBA GTD comment cue (G1; forward check Dec 6 – Jan 4, then monthly re-learn) and Sleeper / ESPN projections in
+  the NFL source log. Live once merged and Actions → Deploy jobs has run. **ATMFL's three Yahoo scheduled tasks are
+  paused** (they set lineups outside the ledger); resume only on Kyle's say-so.
 - **#tradeblock asks** (Session 5k, PR #206): "Looking for a G upgrade" and "Any guards
   otb?" now read as a need for a guard, so such a post pushes when a sell fills it (the Slack read already covers every
   channel hourly). Live once merged and Actions → Deploy jobs has run.

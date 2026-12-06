@@ -1798,6 +1798,22 @@ and the tally line; `apps/pc-executor run --loop` re-imports rosters when the la
 `--reimport-hours` (default 6) or from another week. A played row keeps its pre-game projection and a bye row projects 0
 on the real Week 5 page (pinned in the connector's test).
 
+#### Changes (Dec 6, 2026; the December model review, `docs/reviews/model-review-2026-12.md`)
+- **The same-week rule, fixed.** Tuesday's plan opens the new week on last week's roster import. A player dropped
+  before the next run had only that run before his kickoff, so it was chosen and flagged the week "import from another
+  week" (weeks 8, 11 and 12). A run whose import is from another week is now skipped when picking each player's run (he
+  counts as no run before kickoff if none other precedes it); `SourceGrade.otherWeekRuns` says how many were skipped.
+  The counting rule itself is unchanged.
+- **Sleeper and ESPN logged (review D1).** Each run also fetches Sleeper's and ESPN's weekly projections (free,
+  `SOURCES.sleeperProjections` / `espnProjections`), scores their stat lines under the league's ruleset
+  (`sleeperPoints` / `espnPoints` in `packages/planner/src/public-projections.ts`) and writes `sleeper` / `espn` into
+  each source-log entry. Logged only: no decision reads them, `gradeSources` does not score them, and a failed fetch is
+  a warning, never an input age. ESPN covers QB/RB/WR/TE (its kona view has no kicker or defense lines we score).
+  Grading them waits for its own pre-registered study once a few weeks are logged.
+- **The watchdog tells a stale roster import.** An NFL league in season (a plan run in the last 8 days) whose newest
+  roster import is over 24 hours old raises "No Yahoo roster import in 24 hours" once per stale stretch: Nov 2-19 2026
+  ran on old rosters with no alert.
+
 #### Evidence in hand (seed, never counted)
 `pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` (`docs/backtest/sources-seed.json`): ATMFL's `lineups_2026.csv`
 gives Yahoo's number for all 12 rosters (192 players a week); ours is rebuilt point in time with the live fit from the

@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 5l (model review, then its changes) — Sun Dec 6, 2026, about 9 AM to 1:45 PM PST
+- Asked by Kyle: a read-only review of the NFL and NBA models through four lenses (code audit, point-in-time backtest of
+  this season, points left on the bench, public projections). Report: `docs/reviews/model-review-2026-12.md`. NFL weeks
+  7-12: ours MAE 4.23, Yahoo 4.47, blend 50/50 4.30; Kyle's lineups took 90.1% of the best. NBA: 96.2% of the best; GTD
+  players played 53.3%, and ESPN's comment word sorts them (probable 0.95, questionable 0.56, doubtful 0.03). Found:
+  ATMFL's three Claude scheduled tasks were setting the Yahoo lineup outside the ledger; no roster import Nov 2-19 with
+  no alert; the source grade's "same-week import" failed weeks 8, 11 and 12 on Tuesday's run alone.
+- Kyle: "start doing all hte changes". A1 the three ATMFL tasks paused (they can be resumed). B1 the watchdog's stale
+  roster import alert and the same-week fix (`gradeSources` skips other-week import runs, `otherWeekRuns`). C1 the GTD
+  comment cue (`GTD_CUE_FACTOR`, `gtdCommentCue`; today's expectation, the rest of season and the matchup odds), written
+  up as G1 with the ledger line: it was not pre-registered and read the 2027 holdout's play rates, said so up front. D1
+  Sleeper's and ESPN's weekly NFL projections fetched each run (free, fail-soft), scored under the league's rules and
+  logged per source-log entry; checked live on week 14 (Sleeper 2,183 of 3,305 rows mapped, every DEF; ESPN 340 of 340).
+- Not built: Fantrax's NBA projections. The roster read would need Fantrax's projection view (`seasonOrProjection`
+  `PROJECTION_0_41n_EVENT_PROJECTED_WEEKLY`), unverified, and the selection may stick on Kyle's own Fantrax view; it
+  needs a live check on his PC first.
+
+---
+
 ## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
 - Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
   `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),

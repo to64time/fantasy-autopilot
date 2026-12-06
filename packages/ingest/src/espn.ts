@@ -16,6 +16,8 @@ import { type FantasyPosition, normalizePosition } from "@fa/players";
 import { sleeperStatsToCanonical } from "./sleeper";
 
 export interface EspnRow {
+  /** ESPN's athlete id (kona rows only; the ATMFL cache has none). */
+  espnId?: string;
   name: string;
   position: FantasyPosition;
   stats: StatLine;
@@ -50,7 +52,7 @@ export function parseEspnProjections(json: unknown, week?: number): EspnRow[] {
       if (typeof v === "number" && Number.isFinite(v)) sleeperKeyed[key] = v;
     }
     if (!Object.keys(sleeperKeyed).length) continue;
-    out.push({ name, position, stats: sleeperStatsToCanonical(sleeperKeyed) });
+    out.push({ ...(pl.id !== undefined && pl.id !== null ? { espnId: String(pl.id) } : {}), name, position, stats: sleeperStatsToCanonical(sleeperKeyed) });
   }
   return out;
 }
