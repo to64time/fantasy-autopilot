@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 5g (opponent fallback) — Sun Dec 6, 2026, about 10:55 to 11:20 AM PST: the Hawks' matchup survives a wrong-team read
+- Asked by Kyle in the project chat ("lets open a bunch of threads to fix these"): if Fantrax ignores the `teamId` on the
+  opponent read and answers another team, the day plan should still name the right opponent from a reliable source.
+- Before: that read raised `TeamRosterUnsupportedError` and the day's matchup odds were dropped with a note; an opponent
+  id equal to the Hawks' own was read and simulated against Kyle himself; a plan read of another team named that
+  team's opponents.
+- Now (`apps/worker/src/lib/hawks-opponent.ts`, wired in `hawks-daily`): the opponents are checked against the
+  registry's team id and the league's teams; a refused or failed read falls back to the newest verified roster of that
+  team within 72 hours (an archived read that named him, or the nightly league map), and the odds say which and when.
+  No new Fantrax call except getStandings on every run (same connection), no Browserless units: the fallback is a
+  database read after the session closes. Tests: `apps/worker/test/hawks-opponent.test.ts`.
+
 ## Session 5f — Sat Dec 5, 2026, about 1:15 to 3:25 PM PST: the site checked on Kyle's PC (Kyle's pick at "whats left to build")
 - A cloud chat linked to Kyle's PC (the built-in browser of the desktop app). DMs since 12:42 PM: none (the talk's
   12:42 PM read and the Slack connector agree; the newest is still Memphis' "No rush!", Fri 5:49 PM).

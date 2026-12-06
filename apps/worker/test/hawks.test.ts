@@ -402,6 +402,10 @@ describe("the Hawks' day", () => {
     const both = describeHawksPlan({ ...planHawksDay({ ruleset, roster: mine, sources: src, date: "2026-10-21" }), matchup: day2, moreMatchups: [second] });
     expect(both.match(/^Matchup vs /gm)).toHaveLength(2);
     expect(both).toContain("Matchup vs Second Opponent");
+    // A matchup computed from a fallback roster says where it came from, with the odds.
+    const fallback = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-21", { crosswalk, rosterNote: "their roster from the Fantrax read of Sat, Dec 5, 9:00 AM PST (x)" });
+    expect(fallback.rosterNote).toContain("Fantrax read of");
+    expect(describeHawksPlan({ ...planHawksDay({ ruleset, roster: mine, sources: src, date: "2026-10-21" }), matchup: fallback })).toMatch(/p10-p90 \d+-\d+\); their roster from the Fantrax read of Sat, Dec 5, 9:00 AM PST \(x\)\./);
   });
 
   it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {

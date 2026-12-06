@@ -29,8 +29,9 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
+import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
@@ -98,10 +99,17 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const { ruleset, aliases, fit, crosswalk, dynastyFit } = hawksConfig();
     // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
     let roster: FantraxRoster;
-    let opponent: { roster: FantraxRoster } | { error: unknown } | undefined;
-    // A period has two head-to-head opponents (audit BUG-154): the first is `matchup`, the rest `moreMatchups`.
-    const others: Array<{ id: string; roster?: FantraxRoster; error?: unknown }> = [];
+    // A period has two head-to-head opponents (audit BUG-154): the first is `matchup`, the rest `moreMatchups`. Each
+    // is read live; a read Fantrax answers with another team (or that fails) falls back to the newest verified roster
+    // of that team on record (lib/hawks-opponent.ts), after the session closes.
+    const opponents: Array<{ id: string; roster?: FantraxRoster; rosterNote?: string; error?: unknown }> = [];
+    let opponentProblem: string | undefined;
+    // Kyle's own side of the odds: this run's read, or his archived read when this run's answered another team.
+    let mySide: FantraxRoster | undefined;
     let periods: MatchupPeriod[] | { error: unknown } | undefined;
+    // The Hawks' own Fantrax team (the registry's platformTeamId): a plan read answering another team is caught by it.
+    const [registered] = await db.select({ teamId: leagues.platformTeamId }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
+    const myTeamId = registered?.teamId ?? undefined;
     let fx: FantraxSession | undefined;
     try {
       fx = openFantrax();
@@ -116,30 +124,35 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       } catch (e) {
         logger.error("real-NBA contract news failed", { error: (e as Error).message });
       }
-      // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
-      const opponentId = roster.opponentTeamIds[0];
-      if (opponentId) {
+      // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
+      try {
+        periods = await fetchMatchupPeriods(fx.client, season - 1);
+      } catch (e) {
+        periods = { error: e };
+      }
+      // Who Kyle plays: his own read's opponents, kept only when that read is his team and each is another team.
+      const checked = checkedOpponentIds(roster, myTeamId);
+      let ids = checked.ids;
+      mySide = roster;
+      if (checked.wrongTeam && myTeamId) {
+        const period = periods && !("error" in periods) ? matchupPeriodFor(periods, date) : undefined;
+        const archived = await archivedOpponentIds(db, { myTeamId, now, dates: period?.dates ?? [date] });
+        ids = archived?.ids ?? [];
+        mySide = archived?.roster;
+        opponentProblem = `Fantrax's roster read answered team ${checked.wrongTeam}, not the Hawks${archived ? `; the opponents come from the Hawks' read of ${pacificTime(archived.readAt)}` : ", and no read of the Hawks this matchup period is on record to name the opponent"}`;
+        logger.warn("hawks plan read answered another team", { got: checked.wrongTeam, opponents: ids });
+      } else if (checked.dropped.length) {
+        logger.warn("hawks opponent ids dropped", { dropped: checked.dropped, kept: ids });
+        if (!ids.length) opponentProblem = `Fantrax listed no other team as the opponent (${checked.dropped.join(", ")})`;
+      }
+      // The opponent's roster through the teamId parameter, trusted only when the response names him.
+      for (const id of ids) {
         try {
-          const theirs = await fetchTeamRosterInfo(fx.client, opponentId);
+          const theirs = await fetchTeamRosterInfo(fx.client, id);
           await archiveFantraxRoster(db, { data: theirs.data, date, now, teamId: theirs.roster.teamId, read: "opponent" });
-          opponent = { roster: theirs.roster };
-          // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
-          try {
-            periods = await fetchMatchupPeriods(fx.client, season - 1);
-          } catch (e) {
-            periods = { error: e };
-          }
+          opponents.push({ id, roster: theirs.roster });
         } catch (e) {
-          opponent = { error: e };
-        }
-        for (const id of roster.opponentTeamIds.slice(1)) {
-          try {
-            const read = await fetchTeamRosterInfo(fx.client, id);
-            await archiveFantraxRoster(db, { data: read.data, date, now, teamId: read.roster.teamId, read: "opponent" });
-            others.push({ id, roster: read.roster });
-          } catch (e) {
-            others.push({ id, error: e });
-          }
+          opponents.push({ id, error: e });
         }
       }
     } catch (e) {
@@ -165,6 +178,21 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await fx?.close();
     }
     if (fx) logger.info("fantrax reads", { connections: fx.connections() });
+    for (const o of opponents) {
+      if (o.roster) continue;
+      // Fantrax ignored the teamId (answered another team) or the read failed: the newest verified roster on record.
+      const why = o.error instanceof TeamRosterUnsupportedError ? `Fantrax's live read answered team ${o.error.got} instead` : `Fantrax's live read failed: ${((o.error as Error)?.message ?? String(o.error)).slice(0, 120)}`;
+      try {
+        const f = await fallbackOpponentRoster(db, { teamId: o.id, now });
+        if (f) {
+          o.roster = f.roster;
+          o.rosterNote = fallbackNote(f, why);
+          logger.warn("hawks opponent roster from the fallback", { opponentId: o.id, source: f.source, readAt: f.readAt.toISOString(), why });
+        }
+      } catch (e) {
+        logger.warn("hawks opponent fallback failed", { opponentId: o.id, error: (e as Error).message });
+      }
+    }
     const sources = await loadHawksSources(season, { dynasty: ruleset });
     sources.ruleset = ruleset;
     if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
@@ -201,24 +229,34 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     } catch (e) {
       logger.warn("DPE flag skipped", { error: (e as Error).message });
     }
-    const opponentId = roster.opponentTeamIds[0];
-    if (opponent) {
-      try {
-        if ("error" in opponent) throw opponent.error;
-        let matchupPeriod: MatchupPeriod | undefined;
-        if (periods && "error" in periods) logger.warn("matchup periods not read; today + tomorrow assumed", { error: (periods.error as Error).message });
-        else if (periods) {
-          matchupPeriod = matchupPeriodFor(periods, date);
-          if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
+    if (opponents.length || opponentProblem) {
+      let matchupPeriod: MatchupPeriod | undefined;
+      if (periods && "error" in periods) logger.warn("matchup periods not read; today + tomorrow assumed", { error: (periods.error as Error).message });
+      else if (periods) {
+        matchupPeriod = matchupPeriodFor(periods, date);
+        if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
+      }
+      const odds: HawksMatchup[] = [];
+      for (const o of mySide ? opponents : []) {
+        if (!o.roster) {
+          logger.warn("hawks matchup skipped", { opponentId: o.id, error: (o.error as Error)?.message });
+          continue;
         }
-        day.matchup = hawksMatchup(roster, opponent.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
-        for (const o of others) {
-          if (o.roster) day.moreMatchups = [...(day.moreMatchups ?? []), hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod })];
-          else logger.warn("hawks second matchup skipped", { opponentId: o.id, error: (o.error as Error)?.message });
+        try {
+          odds.push(hawksMatchup(mySide!, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
+        } catch (e) {
+          logger.warn("hawks matchup skipped", { opponentId: o.id, error: (e as Error).message });
         }
-      } catch (e) {
-        day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
-        logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });
+      }
+      if (odds.length) {
+        day.matchup = odds[0];
+        if (odds.length > 1) day.moreMatchups = odds.slice(1);
+        // Said with the odds when Kyle's side came from the archive (this run's read answered another team).
+        if (opponentProblem) day.matchup = { ...odds[0]!, rosterNote: [opponentProblem, odds[0]!.rosterNote].filter(Boolean).join("; ") };
+      } else {
+        const first = opponents[0]?.error;
+        day.matchupNote = opponentProblem ?? (first instanceof TeamRosterUnsupportedError ? "Fantrax answered another team for the opponent's roster, and no read of that team from the last three days is on record (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(first as Error)?.message ?? "unknown error"}`);
+        logger.warn("hawks matchup skipped", { opponentIds: opponents.map((o) => o.id), note: day.matchupNote });
       }
       day.text = describeHawksPlan(day);
     }

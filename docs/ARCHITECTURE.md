@@ -840,6 +840,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   alive, BUG-087); a recommending plan's pickup cancels older waiting pickups sharing a player, never Kyle's own or
   `submitted` rows (`RecordedPlan.superseded`, BUG-132); trade answers carry sorted sides (BUG-133); the waiver-gem scan
   skips a stream dropping a protected player (BUG-134).
+- **Hawks opponent fallback (Dec 6 2026, `apps/worker/src/lib/hawks-opponent.ts`):** the plan's opponents are kept
+  only when its own read is the Hawks (`leagues.platformTeamId`) and each id is another team of the league
+  (`checkedOpponentIds`); a plan read that answered another team takes the opponents, and Kyle's side of the odds, from
+  his newest archived read inside today's matchup period (`archivedOpponentIds`). An opponent read Fantrax answers with
+  another team (`TeamRosterUnsupportedError`) or that fails falls back, after the Browserless session closes (no units),
+  to the newest verified roster of that team within 72 hours: an archived `fantrax-roster` row whose answer names him,
+  or his players in the nightly `hawks-league` map (`fallbackOpponentRoster`); the matchup carries `rosterNote` (source
+  and Pacific read time), said in the plan text and on the site's matchup line. getStandings is now read every run.
 - **Hawks (Nov 2026 audit):** the matchup odds cover each of the period's two opponents (`moreMatchups`, BUG-154);
   Fantrax's "Nicolas Claxton" and "Ron Holland" are aliased (BUG-155); the daily grade scores the lineup confirmed on
   Fantrax (`saved`) against the day's first read, the last recommendation beside it (BUG-156); a free agent never

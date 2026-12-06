@@ -35,7 +35,7 @@ export interface HawksPlanPayload {
   dynasty?: DynastyPayload;
   /** Rest-of-season values (plans made with a fit). */
   ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
-  matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };
+  matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number; rosterNote?: string };
   /** The period's other head-to-head opponents (audit BUG-154), same shape. */
   moreMatchups?: Array<NonNullable<HawksPlanPayload["matchup"]>>;
   matchupNote?: string;
@@ -91,7 +91,7 @@ export function hawksLineupKey(date: string | undefined): string | undefined {
 /** The matchup line: opponent, window, P(win) and the expected totals. */
 export function matchupLine(m: NonNullable<HawksPlanPayload["matchup"]>): string {
   const window = `${m.window === "fantrax" ? `period ${m.period}: ` : ""}${m.dates.join(" + ")}${m.daysPlayed ? `, ${m.daysPlayed} day${m.daysPlayed === 1 ? "" : "s"} already played` : ""}${m.window === "assumed" ? ", today + tomorrow assumed" : ""}`;
-  return `vs ${m.opponentName ?? m.opponentTeamId} (${window}) · ${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected · my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}`;
+  return `vs ${m.opponentName ?? m.opponentTeamId} (${window}) · ${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected · my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}${m.rosterNote ? ` · ${m.rosterNote}` : ""}`;
 }
 
 /** Today's plan on the Hawks' This week page: the six starters, the bench, what the day needs. */

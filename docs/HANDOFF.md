@@ -31,6 +31,9 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
+- **Hawks opponent fallback** (Session 5g, draft PR): a matchup read Fantrax answers with another team now falls back
+  to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
+  merged and Actions → Deploy jobs has run.
 - **Trade deadline Jan 15** (commissioner, Dec 1); Fantrax's settings said Dec 31. **Jan 1**: last day to extend
   Kuzma's final year; two-way announcements. Nothing else within 14 days.
 - The **"Stale sources"** notice never closes itself when the box scores catch up (sportsdataverse missed Dec 2-3, back
