@@ -58,6 +58,9 @@ describe("sanitizeYahooPage", () => {
       `<img src="https://sb.example.invalid/p?c1=2&amp;ns_guid=GUIDVALUE03">`,
       `<a href="/x?a=1%26crumb%3D${crumb}">x</a>`,
       `<span data-user-guid=GUIDVALUE04>x</span>`,
+      // The league-notes close link of the week 13 capture: the crumb glued to the parameter before it, no separator.
+      `<a href="/f1/751011/league_notes?hide[]=tool.4crumb=markactivities|${crumb}">x</a>`,
+      `<a href="/f1/751011/league_notes?hide[]=tool.4&amp;crumb=markactivities|${crumb}">x</a>`,
     ];
     for (const f of forms) {
       const out = sanitizeYahooPage(f).html;

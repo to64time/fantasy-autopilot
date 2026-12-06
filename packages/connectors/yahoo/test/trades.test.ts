@@ -220,6 +220,9 @@ describe("respondTrade", () => {
 
 describe("proposeTrade", () => {
   const formUrl = proposeTradeUrl(ref, 3);
+  it("opens the propose page at the address another team's page links to (seen Dec 6 2026)", () => {
+    expect(formUrl).toBe("https://football.fantasysports.yahoo.com/f1/751011/6/proposetrade?stage=1&mid2=3");
+  });
   const postUrl = "https://football.fantasysports.yahoo.com/f1/751011/6/proposetrade";
   const proposeHtml = renderProposePage({ otherTeam: 3, otherName: "Team Three", mine: team6.map((r) => ({ key: r.yahooId, name: r.name })), theirs: team3.map((r) => ({ key: r.yahooId, name: r.name })) });
   const pages = (form = proposeHtml) => ({ [teamUrl]: renderTeamPage(team6, index), [formUrl]: form });
