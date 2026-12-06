@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 5j (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
+- Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
+  `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),
+  so nothing to add to the read itself.
+- The gap: "Looking for a G upgrade" (Lakers, Dec 4) and "Any guards otb? Have Hartenstein, Dunn, picks available"
+  (Clippers, Dec 5) parsed as no need, so League talk never pushed them though Kyle sells guards. `league-talk.ts`: a
+  position letter (G / F / C, "G League" excluded) counts in a wanting clause; a question to the block naming a
+  position ("any…", "anyone…", "who has…" ending in "?") is a want. Tests added. Posts already read are not re-pushed;
+  the next ones are. Kyle got the #tradeblock read in the thread (Clippers the best guard buyer; Sacramento and Miami
+  now say they sell, so the buyer screen's 1st for Achiuwa from them is doubtful).
+
 ## Session 5i (opponent fallback) — Sun Dec 6, 2026, about 10:55 to 11:20 AM PST: the Hawks' matchup survives a wrong-team read
 - Asked by Kyle in the project chat ("lets open a bunch of threads to fix these"): if Fantrax ignores the `teamId` on the
   opponent read and answers another team, the day plan should still name the right opponent from a reliable source.

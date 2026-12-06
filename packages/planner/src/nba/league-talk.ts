@@ -440,9 +440,18 @@ export function matchPlayers(text: string, idx: PlayerIndex): { players: NamedPl
 
 const WANT = /\b(looking for|look for|need|needs|needing|upgrade at|upgrade for|hoping for|in the market for|want|wants|wanting|seeking|searching for|interested in|wtb|buying|buyer for|could use|in need of|targeting)\b/;
 const OFFER = /\b(available|otb|on the block|listen|listening|cut deals|cut a deal|moving|shopping|selling|for sale|up for grabs|willing|open to|taking offers|offers on|wts)\b/;
-const GUARD = /\b(guard|guards|pg|sg|point guard|combo guard|backcourt|ball handler|playmaker)\b/;
-const FORWARD = /\b(forward|forwards|wing|wings|sf|pf|3 and d|three and d)\b/;
-const CENTER = /\b(center|centers|centre|big|bigs|big man|rim protector)\b/;
+// A position letter on its own ("looking for a G upgrade", Lakers, Dec 4 2026) counts only in a wanting clause, as the
+// words do ("G League" is no guard).
+const GUARD = /\b(guard|guards|pg|sg|g(?! league)|point guard|combo guard|backcourt|ball handler|playmaker)\b/;
+const FORWARD = /\b(forward|forwards|wing|wings|sf|pf|f|3 and d|three and d)\b/;
+const CENTER = /\b(center|centers|centre|c|big|bigs|big man|rim protector)\b/;
+const POSITION = (s: string) => GUARD.test(s) || FORWARD.test(s) || CENTER.test(s);
+/**
+ * A question asking for a position from the block ("Any guards otb?", Clippers, Dec 5 2026; "anyone have a big
+ * available?"): a want, though "otb" / "available" are offer words. Only a sentence that was a question ("?" in the
+ * post right after it) and names a position counts.
+ */
+const ASK_ANY = /^ (any|anyone|anybody|who s|whos|who has|who got|does anyone|is anyone|are there any|is there any)\b/;
 const OPEN_ALL = /\b(listen|listening|open|offers) (on|to|for) (everyone|anyone|anything|all|the whole roster)\b|\beveryone( is| s)? available\b|\bwhole roster\b/;
 
 /**
@@ -653,11 +662,13 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const others = team ? players.filter((p) => p.teamId !== team.teamId) : players;
     const needs = new Set<Need>();
     const offers = new Set<"picks" | "expiring" | "young">();
-    for (const raw of m.text.split(/[.!?\n]+/)) {
+    for (const piece of m.text.split(/(?<=[.!?\n])/)) {
+      const raw = piece.replace(/[.!?\n]+$/, "");
       const s = wordsOf(raw);
       if (!s.trim()) continue;
-      const wants = WANT.test(s);
-      const offersIn = OFFER.test(s);
+      const asks = /\?\s*$/.test(piece) && ASK_ANY.test(s) && POSITION(s);
+      const wants = asks || WANT.test(s);
+      const offersIn = !asks && OFFER.test(s);
       // A sentence that both wants and offers is read clause by clause (audit BUG-124: "Looking for a center, willing
       // to move picks." gave no need): a position counts in a wanting clause, and a clause with neither verb follows
       // the one before it ("looking for a guard, a wing or a big, willing to move picks").
