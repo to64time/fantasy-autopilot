@@ -124,6 +124,8 @@ export interface SourceGrade {
   missingFacts: number;
   medianYahooAgeHours?: number;
   sameWeekImport: boolean;
+  /** Runs left out because their roster import was read for another week (never chosen for any player). */
+  otherWeekRuns?: number;
   counted: boolean;
   countReasons: string[];
   /** The FantasyPros map used this week (walk-forward, from earlier counted weeks), per position; absent = identity. */
@@ -285,9 +287,25 @@ export function gradeSources(input: GradeSourcesInput): SourceGrade {
   let eligible = 0, noRun = 0;
   const seen = new Set<string>();
   const unfinishedIds = new Set<string>();
+  // A run whose roster import was read for another week (Tuesday's plan opens the new week before Yahoo's page has rolled
+  // over) carries last week's Yahoo numbers: it never speaks for this week. Before Dec 6 2026 such a run still supplied the
+  // players dropped before the next run, and that one row put "import from another week" on weeks 8, 11 and 12 whose
+  // every other row had a same-week import (docs/reviews/model-review-2026-12.md).
+  let otherWeekRuns = 0;
   for (let i = plans.length - 1; i >= 0; i--) {
     const plan = plans[i]!;
     const log = plan.sourceLog!;
+    if (!input.waiveImportTiming && log.import && log.import.periodKey !== plan.periodKey) {
+      otherWeekRuns++;
+      for (const e of log.entries) {
+        if (e.onBye || seen.has(e.playerId) || chosen.has(e.playerId)) continue;
+        if (input.finalTeams && (!e.nflTeam || !input.finalTeams.has(e.nflTeam))) continue;
+        if (!(e.kickoff || (e.nflTeam && input.kickoffs?.get(e.nflTeam)))) continue;
+        seen.add(e.playerId);
+        eligible++;
+      }
+      continue;
+    }
     const runAt = new Date(log.generatedAt).getTime();
     const importAt = log.import ? new Date(log.import.fetchedAt).getTime() : undefined;
     for (const e of log.entries) {
@@ -398,6 +416,7 @@ export function gradeSources(input: GradeSourcesInput): SourceGrade {
     periodKey, season, week, ...(input.provenance ? { provenance: input.provenance } : {}),
     runs: plans.length, teams: teams.size, eligible, scored: rows.length, yahooCoverage, fpCoverage: chosen.size ? withFp / chosen.size : 0,
     noRunBeforeKickoff: noRun, unfinished: unfinishedIds.size, missingFacts, ...(medianAge !== undefined ? { medianYahooAgeHours: medianAge } : {}), sameWeekImport: sameWeek,
+    ...(otherWeekRuns ? { otherWeekRuns } : {}),
     counted: reasons.length === 0, countReasons: reasons,
     ...(fpMap ? { fpMap } : {}), fpMapped: !!fpMap, fpStats,
     metrics: allSources(rows), oursOnFp: metricsOf(rows.filter((r) => r.pred.fantasypros !== undefined), "ours"), byPosition,

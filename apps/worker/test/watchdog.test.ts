@@ -145,6 +145,30 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
   });
 
+  it("tells an NFL league in season whose roster imports stopped, once per stale stretch (model review, Dec 6 2026)", async () => {
+    const { db } = await setup({ map: true });
+    const plan = (day: string) => recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: "T-90", now: pt("10:00", day), tz });
+    const imported = (id: string, at: Date) => db.insert(snapshots).values({ id, leagueId: "hypeseason", source: "pc-executor", kind: "roster-import", fetchedAt: at, sha256: id, payload: {} });
+    await plan("2026-11-18");
+    // No import ever: not watched.
+    expect((await watchdogGaps(db, pt("12:00"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    await imported("i1", pt("11:00", "2026-11-18"));
+    expect((await watchdogGaps(db, pt("10:59"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    const [gap] = (await watchdogGaps(db, pt("12:00"), tz)).filter((g) => g.title.startsWith("No Yahoo"));
+    expect(gap).toMatchObject({ leagueId: "hypeseason", title: "No Yahoo roster import in 24 hours" });
+    expect(gap!.message).toContain("no roster import since 11:00 AM PT on 2026-11-18");
+    // One stale stretch is one exception and one push, however many passes see it.
+    const told: Gap[] = [];
+    await runWatchdog(db, { now: pt("12:00"), tz, notify: async (g) => told.push(g) });
+    await runWatchdog(db, { now: pt("15:00"), tz, notify: async (g) => told.push(g) });
+    expect(told.filter((g) => g.title.startsWith("No Yahoo"))).toHaveLength(1);
+    // A fresh import clears it.
+    await imported("i2", pt("11:30"));
+    expect((await watchdogGaps(db, pt("12:00"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    // Out of season (no NFL plan in 8 days): quiet however old the import.
+    expect((await watchdogGaps(db, pt("12:00", "2026-12-01"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+  });
+
   it("a gap Kyle cleared is not raised or pushed again on the next passes (audit BUG-165)", async () => {
     const { db } = await setup();
     const told: Gap[] = [];

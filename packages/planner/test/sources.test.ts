@@ -201,7 +201,10 @@ describe("the counting rule", () => {
     const thin = gradeSources({ ruleset, plans: [synthPlan({ generatedAt: "2026-10-10T18:00:00Z", importAt: FRIDAY, yahooShare: 0.8 })], facts, expectedTeams: 12 });
     expect(thin.countReasons).toEqual(["Yahoo coverage 80% < 90%"]);
     expect(thin.scored).toBeLessThan(thin.eligible);
-    expect(gradeSources({ ruleset, plans: [synthPlan({ generatedAt: "2026-10-10T18:00:00Z", importAt: FRIDAY, importKey: "2026-w04" })], facts, expectedTeams: 12 }).countReasons).toEqual(["import from another week"]);
+    // A run whose import was read for another week never speaks for this one: nothing is scored from it.
+    const other = gradeSources({ ruleset, plans: [synthPlan({ generatedAt: "2026-10-10T18:00:00Z", importAt: FRIDAY, importKey: "2026-w04" })], facts, expectedTeams: 12 });
+    expect(other.countReasons).toEqual(["no run before kickoff", "0 of 12 rosters", "Yahoo coverage 0% < 90%", "import from another week", "Yahoo age unknown"]);
+    expect(other).toMatchObject({ scored: 0, eligible: 132, noRunBeforeKickoff: 132, otherWeekRuns: 1 });
     const stale = gradeSources({ ruleset, plans: [synthPlan({ generatedAt: "2026-10-10T18:00:00Z", importAt: "2026-10-08T12:00:00Z" })], facts, expectedTeams: 12 });
     expect(stale.countReasons).toEqual(["median Yahoo age 77 h > 48 h"]);
     expect(gradeSources({ ruleset, plans: [synthPlan({ generatedAt: "2026-10-10T18:00:00Z" })], facts, expectedTeams: 12 }).countReasons).toEqual(["no run before kickoff", "0 of 12 rosters", "Yahoo coverage 0% < 90%", "import from another week", "Yahoo age unknown"]);
@@ -237,6 +240,15 @@ describe("the per-player latest-run-before-kickoff rule", () => {
     expect(g.scored).toBe(131);
     expect(g.eligible).toBe(131);
     expect(g.noRunBeforeKickoff).toBe(0);
+  });
+  it("takes nobody from a run whose import was read for another week, so a player dropped after it does not void the week", () => {
+    // Tuesday's run opens the week on last week's import; a player on it is dropped before the next run (he is absent there).
+    const tuesday = synthPlan({ generatedAt: "2026-10-07T01:00:00Z", importAt: "2026-10-07T00:30:00Z", importKey: "2026-w04" });
+    tuesday.sourceLog!.entries.push({ ...tuesday.sourceLog!.entries[5]!, playerId: "dropped", name: "Dropped" });
+    const g = gradeSources({ ruleset, plans: [late, early, tuesday], facts, expectedTeams: 12 });
+    expect(g).toMatchObject({ runs: 3, scored: 132, sameWeekImport: true, counted: true, countReasons: [], otherWeekRuns: 1 });
+    expect(g.eligible).toBe(133);
+    expect(g.noRunBeforeKickoff).toBe(1);
   });
   it("skips a run whose import came after the kickoff", () => {
     const lateImport = synthPlan({ generatedAt: "2026-10-08T12:00:00Z", importAt: "2026-10-09T06:00:00Z", thursdayOurs: 30 });
