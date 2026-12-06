@@ -29,7 +29,8 @@ projection, so the holdout's projection score at season's end is untouched; the 
   the cue table's Brier must be below flat 0.5's. If it is not, the table is turned off (0.5 for every GTD) and the
   result is reported to Kyle. Either way the rates are re-learned monthly from every day so far and changed here, with
   the date and n, only when a rate moves by more than its 90% interval's half-width.
-- **Recorded:** `docs/backtest/ledger.json` → 2027, one comparison.
+- **Recorded:** `docs/backtest/ledger.json` → 2027, listed as a look with 0 comparisons (a holdout look, like the
+  November audit's), so the holdout's count stays 0 for its season-end score.
 
 ## F1 — the audit's two model fixes, pre-registered (Nov 30, 2026, before the run)
 Written and committed before `pnpm backtest:nba:f1` runs; nothing below changes after the run. Kyle, Nov 30 2026: "fix

@@ -111,8 +111,8 @@
         {
           "date": "2026-12-06",
           "study": "G1: GTD P(plays) by ESPN's comment cue vs flat 0.5 (walk-forward, weeks 43-45 → 46-49)",
-          "comparisons": 1,
-          "note": "not pre-registered: an exploratory look in docs/reviews/model-review-2026-12.md, then shipped on Kyle's OK with a forward check on Dec 6 2026 – Jan 4 2027 (docs/NBA-MODEL.md → G1). Scores who played, not the projection."
+          "comparisons": 0,
+          "note": "not pre-registered: an exploratory look in docs/reviews/model-review-2026-12.md, then shipped on Kyle's OK with a forward check on Dec 6 2026 – Jan 4 2027 (docs/NBA-MODEL.md → G1). Scores who played, not the projection; listed with 0 comparisons like every holdout look, so the holdout's count stays 0 until its season-end score."
         }
       ]
     }
