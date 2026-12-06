@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sessionValue } from "../lib/session";
 
+const taps: unknown[] = [];
+vi.mock("@/lib/taps", () => ({ recordTap: async (t: unknown) => void taps.push(t) }));
 vi.mock("@/lib/act-registry", () => ({
   FORM_ACTIONS: {
     decideMove: async (f: FormData) => redirect(`/?flash=${encodeURIComponent(`Approved ${String(f.get("id"))}.`)}&tone=good`),
@@ -30,6 +32,8 @@ describe("/api/act/<name>", () => {
     const res = await post("decideMove", "https://fa.example.com", { id: "a1", decision: "approve", back: "/" });
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("https://fa.example.com/?flash=Approved%20a1.&tone=good");
+    // The tap trail (lib/taps.ts) has the tap and what came of it.
+    expect(taps.at(-1)).toMatchObject({ name: "decideMove", outcome: "ran", back: "/" });
   });
   it("answers an unknown button with a reload request, and another site's post with a 403", async () => {
     const old = await post("someOldAction", "https://fa.example.com", { back: "/l/hawks" });
@@ -37,6 +41,7 @@ describe("/api/act/<name>", () => {
     expect(old.headers.get("location")).toMatch(/^https:\/\/fa\.example\.com\/l\/hawks\?flash=That\+button\+is\+from\+an\+older\+version/);
     const evil = await post("decideMove", "https://evil.example", { id: "a1", decision: "approve" });
     expect(evil.status).toBe(403);
+    expect(taps.slice(-2)).toMatchObject([{ name: "someOldAction", outcome: "unknown-action" }, { name: "decideMove", outcome: "refused" }]);
   });
   it("answers a body that is not a form with a 400, not a 500 (audit BUG-202)", async () => {
     const req = new NextRequest("https://fa.example.com/api/act/decideMove", { method: "POST", body: "--x\r\nnot a form", headers: { origin: "https://fa.example.com", cookie, "content-type": "multipart/form-data", host: "fa.example.com" } });

@@ -353,7 +353,15 @@ session log (`docs/history/`) has the conversations.
   **"Check site on your PC"** over commissioner questions, buyout quotes and offers in group DMs: a chat on his PC,
   signed in, goes through every site page changed since Nov 30 and fixes what looks wrong (`docs/HANDOFF.md` → Next).
 
-**Dec 6** (Sun; a project thread)
+**Dec 6** (Sun; a project thread, Session 5g)
+- **"i paid he fees. jan 15 is the trade deadline. dec 31st is when extensions need to be signed by"** (about 10:47
+  AM PST): the trade deadline stays Jan 15; Fantrax's Dec 31 is the extension deadline, not a trade deadline. The
+  final-season extension window closes **Dec 31** (was Jan 1, the CBA's "to January 1st"):
+  `leagues/hawks/calendar.json` `final-year-extensions`, `@fa/planner` `extensionLastDay`; the reminders move to Dec 17
+  and Dec 28.
+- **"ok whats left to build"**: multiple choice, **"Small fixes batch"**: the extension date, the site's tap trail (the
+  lost Refresh tap of Dec 3), the "Stale sources" notice that closes itself, and an offer row's "answered" push only for
+  a post about the offer (the Memphis fee chat).
 - The DPE in the trade checks was already built and gated (Dec 5); asked whether to add a list on top (multiple
   choice), **"Add a DPE pickup list"**: each night, the league's players on an expiring contract below the approved DPE
   that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE

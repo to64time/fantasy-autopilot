@@ -21,7 +21,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   two-way. The deal runs through its last salaried season that is not a cap hold or a QO; what follows is a UFA (a
   cap-hold year: Bird rights) or an RFA (a QO year).
 - **Decisions** (CBA Pg. 8-11):
-  - standard and 2nd-round deals: an extension only in the final season, from the offseason's start to **Jan 1**
+  - standard and 2nd-round deals: an extension only in the final season, from the offseason's start to **Dec 31** (Kyle, Dec 6 2026; the CBA says "to January 1st"; the calendar's `final-year-extensions`)
     (`final-year-extensions` in `leagues/hawks/calendar.json`); after it he is a UFA with Bird rights. Whether a
     2nd-round deal's final season is its option year or its QO year is **unclear** (read as the option year; ask the
     commissioner).
@@ -45,14 +45,14 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   the board is this season's value at that rate (next season's for an extension). While FODS's Rosters parser is
   unverified, the rate says so.
 - **The call** (in this order): two-way (no call); no value or no line → no call, with why; **keeper** (at or above the
-  line); **extend** (a keeper in the final season of a standard or 2nd-round deal: by Jan 1, or re-sign with Bird rights);
+  line); **extend** (a keeper in the final season of a standard or 2nd-round deal: by Dec 31, or re-sign with Bird rights);
   below the line: **develop** (a rookie deal), **sell by the deadline** (a standard deal ending this season; Kyle's
   default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
   whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A"). The sale's
   date is the calendar's `trade-deadline` entry (Jan 15, the commissioner's; the separate `cba-trade-deadline` entry is gone since Dec 1 2026),
   in the card and the header alike, never a date in the code. **After a date passes the call follows it** (audit
   BUG-178 / BUG-221): after the trade deadline an unsold vet's call is **let expire** (and he leaves the sell list);
-  after Jan 1 a keeper whose deal ends this season is a **keeper** to re-sign with Bird rights (the extension window
+  after Dec 31 a keeper whose deal ends this season is a **keeper** to re-sign with Bird rights (the extension window
   closed).
 - **Next season's books**: next season's salaries by kind (under contract, team options, cap holds, QOs) for the
   main roster (and a two-way's third-year cap hold, which counts against the cap, CBA Pg. 3), checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
@@ -70,7 +70,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   deadline, one by-hand `contract` row per decision (`alerted`: Done / Skip on the to-do; actor
   `operations:contracts`) and one push opening the Cap tab; from 3 days before, one more push for the rows still open
   (a "3-day reminder" ledger note makes it once); after the date, open rows expire; a row whose player left the
-  deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Jan 1 (final-year extensions: every
+  deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Dec 31 (final-year extensions; Jan 1 until Kyle's Dec 6 2026: every
   final-season standard or 2nd-round deal), Jan 15 (the trade deadline, the commissioner's announcement of Dec 1 2026: every sell)
   and **the rookie-scale options' day** (a calendar entry whose id starts `rookie-team-options`: Nov 30 2026, every
   first-round option due that day, one row each: "Decide <name>'s <season> team option ($) by Nov 30 on FODS; left

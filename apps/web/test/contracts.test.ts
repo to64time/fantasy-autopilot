@@ -19,9 +19,11 @@ describe("the board's words", () => {
     expect(surplus(card({ worth: { now: 12_000_000 } }))).toBe(2_000_000);
     expect(surplus(card({}))).toBeUndefined();
     const cards = [card({ call: "extend" }), card({ call: "sell-by-deadline" }), card({ call: "sell-by-deadline" }), card({ call: "keeper" }), card({ call: "keeper" }), card({ call: "develop" })];
-    // The sale's date is the board's trade deadline (the calendar's: Dec 31 on Fantrax), never a date in the code (BUG-178).
+    // Both dates are the board's (the calendar's), never a date in the code (BUG-178).
     const tradeDeadline = { id: "trade-deadline", date: "2026-12-31", title: "Trade deadline on Fantrax", daysLeft: 11, items: [] };
-    expect(boardSummary({ cards, deadlines: [tradeDeadline] })).toBe("1 to extend by Jan 1 · 2 to sell by Dec 31 · 2 keepers · 1 to develop");
+    const extensions = { id: "final-year-extensions", date: "2026-12-31", title: "Extensions", daysLeft: 11, items: [] };
+    expect(boardSummary({ cards, deadlines: [extensions, tradeDeadline] })).toBe("1 to extend by Dec 31 · 2 to sell by Dec 31 · 2 keepers · 1 to develop");
+    expect(boardSummary({ cards, deadlines: [tradeDeadline] })).toContain("1 to extend by the extension deadline");
     expect(boardSummary({ cards, deadlines: [{ ...tradeDeadline, date: "2027-01-15" }] })).toContain("2 to sell by Jan 15");
     expect(boardSummary({ cards, deadlines: [] })).toContain("2 to sell by the trade deadline");
     expect(CALL_TONE["sell-high"]).toBe("bad");
