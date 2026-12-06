@@ -32,11 +32,13 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   each, a WordPress draft per renouncement; books **$205.5M** as listed, the nine holds renounced **$71.9M**, **$93.0M
   of room**; the uses are graded from tonight's sweep (none yet).
 - Payroll on FODS's count **$202,578,270** ($2.15M over the tax line, **$6,436,730 under apron #1**); FODS paid up to
-  $199,446,757: about **$8.99 unpaid**. HypeSeason: every lineup waits for Approve; the PC executor loops. Hawks:
+  $199,446,757: about **$8.99 unpaid**. HypeSeason: every lineup waits for Approve; the PC executor loops (Kyle
+  signed in again Dec 6, 11:56 AM, after Yahoo's 10:34 AM prompt; the cloud session re-sealed; the add/drop page fix
+  from real week 13 captures is Session 5j's PR). Hawks:
   lineups `auto`.
 
 ## Broken or waiting
-- **#tradeblock asks** (Session 5j, PR on `claude/project-thread-ii2o9g`): "Looking for a G upgrade" and "Any guards
+- **#tradeblock asks** (Session 5k, PR #206): "Looking for a G upgrade" and "Any guards
   otb?" now read as a need for a guard, so such a post pushes when a sell fills it (the Slack read already covers every
   channel hourly). Live once merged and Actions → Deploy jobs has run.
 - **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back
@@ -44,12 +46,10 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   merged and Actions → Deploy jobs has run.
 - **Trade deadline Jan 15** (commissioner, Dec 1; Kyle, Dec 6). **Dec 31**: last day to sign an extension (Kyle, Dec 6;
   Fantrax's Dec 31 is this). **Jan 1**: two-way announcements.
-- **HypeSeason: Yahoo asked for a sign-in** (open `login-challenge`, Sun Dec 6, 10:34 AM): the executor stops until
-  Kyle signs in on his PC (`apps/pc-executor` `login`).
 - Thursday's Refresh tap never reached the database (no `kyle:site` read request since Dec 1); the cause stays open, the
   tap trail answers the next one.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.
-  Yahoo: BUG-110 and seven skipped real-page tests need a capture from Kyle's PC. Kyle's own offers in **group
+  Yahoo: the trade pages (BUG-110, three skipped real-page suites) wait for next season: the trade deadline has passed. Kyle's own offers in **group
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)

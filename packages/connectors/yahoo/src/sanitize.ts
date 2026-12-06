@@ -22,6 +22,12 @@
 const TOKEN_NAMES = /^(.*crumb.*|wssid|sid|token|csrf|csrftoken|_token|.*guid|ywa.*|cookie.*)$/i;
 /** A parameter carrying a token: its separator, its name, `=` (or `%3D`), its value. */
 const TOKEN_PARAMS = /([?&;'"(,\s]|&amp;|%26|%3F)(\.?[\w.-]*(?:crumb|wssid|guid|token|csrf)[\w.-]*|sid|login|\.?done)(=|%3D)([^&"'\s<>;)]+)/gi;
+/**
+ * A crumb, wssid or csrf parameter glued to whatever precedes it, with no separator the rule above knows: Yahoo's
+ * league-notes close link writes `hide[]=tool.4crumb=<value>` (week 13 capture, Dec 6 2026), which TOKEN_PARAMS missed.
+ * Its name, `=` (or `%3D`), its value. A blanked parameter (`crumb=` then `&` or a quote) has no value and is left alone.
+ */
+const CRUMB_ANYWHERE = /([\w.-]*(?:crumb|wssid|csrf)[\w.-]*)(=|%3D)([^&"'\s<>;)]+)/gi;
 const TOKEN_ATTRS = /\s(data-[\w-]*(?:crumb|wssid|token|guid)[\w-]*)=("[^"]*"|'[^']*'|[^\s"'>]+)/gi;
 /** `"crumb":"…"`, `'crumb':'…'`, `\"crumb\":\"…\"` and `&quot;crumb&quot;:&quot;…&quot;` (or `&#34;`): open, value, close. */
 const JSON_PAIRS: readonly RegExp[] = [
@@ -116,6 +122,10 @@ export function sanitizeYahooPage(html: string, opts: SanitizeOptions = {}): San
     bump(`query ${key.replace(/^\./, "").toLowerCase()}`);
     return `${sep}${key}${eq}`;
   });
+  out = out.replace(CRUMB_ANYWHERE, (_m, key: string, eq: string) => {
+    bump(`query ${key.replace(/^.*?((?:crumb|wssid|csrf)\w*)$/i, "$1").toLowerCase()}`);
+    return `${key}${eq}`;
+  });
   for (const re of JSON_PAIRS) {
     out = out.replace(re, (_m, open: string, value: string, close: string) => {
       if (value) bump("json pair");
@@ -177,6 +187,7 @@ export function residualTokens(html: string, source?: string): string[] {
     if (n && TOKEN_NAMES.test(n) && attr(tag, "value")) found.push(`input ${n}`);
   }
   for (const m of html.matchAll(TOKEN_PARAMS)) found.push(`query ${m[2]!.replace(/^\./, "").toLowerCase()}`);
+  for (const m of html.matchAll(CRUMB_ANYWHERE)) found.push(`query ${m[1]!.match(/crumb|wssid|csrf/i)![0].toLowerCase()}`);
   for (const m of html.matchAll(TOKEN_ATTRS)) if (unquote(m[2]!)) found.push(`attribute ${m[1]!.toLowerCase()}`);
   for (const tag of html.match(META_TAGS) ?? []) {
     const n = tokenMeta(tag);
@@ -204,6 +215,7 @@ function crumbValues(source: string): string[] {
   for (const tag of source.match(/<input\b[^>]*>/gi) ?? []) if (/crumb/i.test(attr(tag, "name") ?? "")) add(attr(tag, "value"));
   for (const tag of source.match(META_TAGS) ?? []) if (/crumb/i.test(tokenMeta(tag) ?? "")) add(attr(tag, "content"));
   for (const m of source.matchAll(TOKEN_PARAMS)) if (/crumb/i.test(m[2]!)) add(m[4]);
+  for (const m of source.matchAll(CRUMB_ANYWHERE)) if (/crumb/i.test(m[1]!)) add(m[3]);
   for (const m of source.matchAll(TOKEN_ATTRS)) if (/crumb/i.test(m[1]!)) add(unquote(m[2]!));
   for (const re of JSON_PAIRS) for (const m of source.matchAll(re)) if (/crumb/i.test(m[1]!)) add(m[2]);
   return [...values];

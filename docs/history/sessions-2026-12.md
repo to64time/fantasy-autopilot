@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5j (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
+## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
 - Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
   `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),
   so nothing to add to the read itself.
@@ -16,6 +16,26 @@ entries as they were written.
   position ("any…", "anyone…", "who has…" ending in "?") is a want. Tests added. Posts already read are not re-pushed;
   the next ones are. Kyle got the #tradeblock read in the thread (Clippers the best guard buyer; Sacramento and Miami
   now say they sell, so the buyer screen's 1st for Achiuwa from them is doubtful).
+
+---
+
+## Session 5j (Yahoo) — Sun Dec 6, 2026, about 11:50 AM to 12:30 PM PST: signed in again, real add/drop pages
+- Yahoo asked for a sign-in at 10:34 AM (`login-challenge` on the executor's read of week 13). Week 13's lineup had
+  already been confirmed Thu Dec 3, 3:46 PM, so Sunday's games were covered. On Kyle's PC (Remote Control): main
+  fast-forwarded, Kyle stopped the loop, `login` (Kyle signed in; the exception resolved at 11:56 AM), `read --week 13`
+  (12 rosters, no problems, no offers), `export-session` (cloud session re-sealed), loop restarted.
+- Captures, GET only, nothing pressed: team 6, the add page (from a free agent's Add link) and the drop page, sanitized
+  as `team-6-w13.html`, `add-w13.html`, `drop-w13.html`. The propose page answered "The trade end date has passed";
+  no offer pending, so the trade captures and BUG-110 wait for next season.
+- Fixed from them: `parseTransactionForm` found no drop choices (each `dpid` checkbox sits in its own `<div>`; the row is
+  now the nearest ancestor with a player link, up to the `<tr>`) and no submit (`submit_drop_player` lies after the
+  tables, outside the form as parsed; now read from the page's text); `proposeTradeUrl` → `proposetrade?stage=1&mid2=`;
+  the sanitizer missed a crumb glued to the parameter before it (`hide[]=tool.4crumb=…` on the league-notes link; blanked
+  by hand before the commit, now caught by `CRUMB_ANYWHERE`); `real-page.test.ts` builds its root with `fileURLToPath`
+  (it failed on Windows). New real-page suites for the week 13 team, add and drop pages.
+- Kyle's PC had two executor loops after the restart (his at 11:57 AM and one at 12:00 PM); he was asked to close one.
+
+---
 
 ## Session 5i (opponent fallback) — Sun Dec 6, 2026, about 10:55 to 11:20 AM PST: the Hawks' matchup survives a wrong-team read
 - Asked by Kyle in the project chat ("lets open a bunch of threads to fix these"): if Fantrax ignores the `teamId` on the

@@ -5,13 +5,15 @@
  * what has been verified: nothing here is asserted against synthetic markup.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parse } from "node-html-parser";
 import { describe, expect, it } from "vitest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { buildLineupBody, buildProposeBody, decisionControl, isLoginPage, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamOverview, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
+import { buildLineupBody, buildProposeBody, buildTransactionBody, decisionControl, isLoginPage, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamOverview, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
 
-const root = new URL("../../../../", import.meta.url).pathname;
+// fileURLToPath, not `.pathname`: on Windows `.pathname` gives "/C:/…" and the suite cannot open its files (Dec 6 2026).
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
 export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w05.html`;
 const WEEK = 5;
 
@@ -162,12 +164,14 @@ describe.skipIf(!existsSync(REAL_PAGE))("setLineup against the real page (record
 });
 
 /**
- * The transaction pages, once Kyle captures them (docs/YAHOO-CONNECTOR.md → "What is still needed"). Each suite
- * is skipped until its file exists, so nothing below is asserted against synthetic markup.
+ * The transaction pages (docs/YAHOO-CONNECTOR.md → "What is still needed"). The add and drop pages were saved on
+ * Kyle's PC on Sun Dec 6 2026 (week 13, GET only, nothing pressed) with the team page they belong to; the players list
+ * on Oct 20. Each suite is skipped until its file exists, so nothing below is asserted against synthetic markup.
  */
 const REAL_PLAYERS = `${root}fixtures/hypeseason/yahoo/players-w06.html`;
-const REAL_ADD = `${root}fixtures/hypeseason/yahoo/add-w06.html`;
-const REAL_DROP = `${root}fixtures/hypeseason/yahoo/drop-w06.html`;
+const REAL_TEAM_W13 = `${root}fixtures/hypeseason/yahoo/team-6-w13.html`;
+const REAL_ADD = `${root}fixtures/hypeseason/yahoo/add-w13.html`;
+const REAL_DROP = `${root}fixtures/hypeseason/yahoo/drop-w13.html`;
 
 describe.skipIf(!existsSync(REAL_PLAYERS))("the real available-players page", () => {
   const html = existsSync(REAL_PLAYERS) ? readFileSync(REAL_PLAYERS, "utf8") : "";
@@ -182,16 +186,68 @@ describe.skipIf(!existsSync(REAL_PLAYERS))("the real available-players page", ()
   });
 });
 
-for (const [label, file, kind] of [["add", REAL_ADD, "addplayer"], ["drop", REAL_DROP, "dropplayer"]] as const) {
-  describe.skipIf(!existsSync(file))(`the real ${label} confirmation page`, () => {
+describe.skipIf(!existsSync(REAL_TEAM_W13))("the real team 6 page (Week 13, Dec 6 2026)", () => {
+  const html = existsSync(REAL_TEAM_W13) ? readFileSync(REAL_TEAM_W13, "utf8") : "";
+  const page = parseTeamPage(html);
+  it("carries no token or owner name, reads 16 rows with nothing skipped, and builds the unchanged lineup cleanly", () => {
+    expect(residualTokens(html)).toEqual([]);
+    expect(html).not.toMatch(/to64time|Connell/);
+    expect(page.loginRequired).toBe(false);
+    expect(page.skipped).toEqual([]);
+    expect(page.rows).toHaveLength(16);
+    for (const r of page.rows) expect(r.key, r.name).toMatch(/^(\d+|DEF:.+)$/);
+    expect(page.rows.find((r) => r.key === "DEF:Broncos")).toMatchObject({ yahooId: "100007" });
+    const form = parseRosterForm(html)!;
+    expect(form.action).toMatch(/\/f1\/751011\/6\/editroster/);
+    // Every editable row kept where it is: a clean body, nothing to change.
+    expect(buildLineupBody(form, new Map(page.rows.filter((r) => !r.locked).map((r) => [r.key, r.slot]))).ok).toBe(true);
+  });
+  it("shows no trade offer (the league's trade deadline has passed) and no pending claim", () => {
+    expect(parseTradeOffers(html, { leagueId: "751011", myTeam: 6, myKeys: page.rows.map((r) => r.key) }).offers).toEqual([]);
+    expect(parsePendingClaims(html)).toEqual([]);
+  });
+});
+
+for (const [label, file, kind, submitValue, stage] of [
+  ["add", REAL_ADD, "addplayer", "Add this player and drop another player", "2"],
+  ["drop", REAL_DROP, "dropplayer", "Drop player", "1"],
+] as const) {
+  describe.skipIf(!existsSync(file) || !existsSync(REAL_TEAM_W13))(`the real ${label} confirmation page (Week 13)`, () => {
     const html = existsSync(file) ? readFileSync(file, "utf8") : "";
+    const team = existsSync(REAL_TEAM_W13) ? parseTeamPage(readFileSync(REAL_TEAM_W13, "utf8")) : undefined;
     it(`carries no token and has a form posting to ${kind} that re-posts cleanly`, () => {
       expect(residualTokens(html)).toEqual([]);
       const form = parseTransactionForm(html);
       expect(form).toBeDefined();
-      expect(form!.action).toMatch(new RegExp(kind));
+      expect(form!.action).toBe(`/f1/751011/6/${kind}`);
       expect(form!.method).toBe("post");
       expect(form!.fields.find((f) => f.name === "crumb")).toEqual({ name: "crumb", value: "" });
+      expect(form!.fields.find((f) => f.name === "stage")).toEqual({ name: "stage", value: stage });
+    });
+    it("offers each droppable roster player as a dpid checkbox, keyed like the team page, none ticked", () => {
+      const form = parseTransactionForm(html)!;
+      // One checkbox per row except the player on the can't-cut list (no checkbox on Yahoo's page).
+      expect(form.dropChoices).toHaveLength(15);
+      expect(form.dropChoices.every((c) => c.name === "dpid" && !c.checked)).toBe(true);
+      const keys = new Set(team!.rows.map((r) => r.key));
+      for (const c of form.dropChoices) expect(keys.has(c.key), c.key).toBe(true);
+      expect(form.dropChoices.find((c) => c.key === "DEF:Broncos")).toMatchObject({ value: "100007" });
+      const missing = team!.rows.filter((r) => !form.dropChoices.some((c) => c.key === r.key)).map((r) => r.key);
+      expect(missing).toEqual(["33393"]);
+    });
+    it("finds the submit Yahoo's page carries after the roster tables, and builds the body for a drop", () => {
+      const form = parseTransactionForm(html)!;
+      expect(form.submit).toEqual({ name: "submit_drop_player", value: submitValue });
+      const def = buildTransactionBody(form, { drop: "100007", dropKey: "DEF:Broncos" });
+      expect(def.ok).toBe(true);
+      expect(def.body.getAll("dpid")).toEqual(["100007"]);
+      expect(def.body.get("submit_drop_player")).toBe(submitValue);
+      const player = buildTransactionBody(form, { drop: "40900" });
+      expect(player.body.getAll("dpid")).toEqual(["40900"]);
+      // The can't-cut player is refused before anything is posted.
+      expect(buildTransactionBody(form, { drop: "33393" }).ok).toBe(false);
+      // An add with no drop wanted is clean: nothing is pre-ticked.
+      expect(buildTransactionBody(form).ok).toBe(true);
     });
   });
 }
