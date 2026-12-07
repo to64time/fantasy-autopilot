@@ -1,0 +1,126 @@
+{
+  "note": "The Hawks' sell plan to the Jan 15 trade deadline (docs/DEADLINE-PLAN.md). Kyle, Dec 6 2026: build \"a week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each\". Read nightly by the worker (lib/hawks-deadline.ts): each target is checked by the CBA validators on that night's FODS payrolls, and the first due target of each player becomes a trade pitch (trade agent, one tap per pitch, never sent without Kyle's Approve). Changed by Kyle's word or a chat on his behalf, with the date; the targets are the system's picks, not his.",
+  "deadline": "2027-01-15",
+  "deadlineSource": "Commissioner, Dec 1 2026 (#league-announcements: \"Trade Deadline of 1/15\"), the CBA Pg. 10; Kyle, Dec 6 2026: \"jan 15 is the trade deadline\" (ruleset provision trade-deadline).",
+  "goal": "Tank for a bottom-three finish (Kyle, Dec 6 2026: \"being bottom 3 is good\": relegated teams can't pick lower than 12th) and turn every vet into picks, young players or salary that ends this season, keeping summer 2027's room (about $93M). Peterson is untouchable and stays in the G League. G-League cash is never an asset (Kyle, Dec 6).",
+  "phases": [
+    { "from": "2026-12-07", "price": "ask", "label": "Ask", "text": "Open the market at the ask: each player's first targets, a first-round pick in the ask where the screen says a team can pay one." },
+    { "from": "2026-12-21", "price": "floor", "label": "Floor", "text": "Asks become floors: a team that never answered the ask is pitched once more at the floor; the guards and smaller deals open." },
+    { "from": "2027-01-04", "price": "floor", "label": "Last call", "text": "Anything expiring for a 2nd, or for nothing when it clears 2027-28 money. Unsold expirings expire and are renounced in the summer (front-office.json expiringDefault)." }
+  ],
+  "weeks": [
+    { "from": "2026-12-07", "to": "2026-12-13", "label": "Week 1: open the market", "focus": ["Achiuwa: Denver's answer on Poeltl + 2032 2nd by Wed Dec 9, else the Knicks", "Ayton to Minnesota (a center for their need), Cam Thomas to Charlotte (their cap room), Bogdanovic + Cole Anthony to Boston (a guard for their need)", "Grant Williams and Trent open after Denver answers"] },
+    { "from": "2026-12-14", "to": "2026-12-20", "label": "Week 2: Kuzma opens", "focus": ["Kuzma to Denver, Minnesota, then Phoenix (Kyle said \"nothing for now\" on Dec 6, so his first pitch waits for this week)", "Second targets for every week-1 player with no answer", "Dec 17: the extension reminder (14 days before Dec 31): don't extend Kuzma"] },
+    { "from": "2026-12-21", "to": "2026-12-27", "label": "Week 3: floors and guards", "focus": ["Prices drop to the floor", "Ball, Keon Johnson, Cole Anthony and Topic for 2nds", "Holidays: answers slow down, so pitch early in the week"] },
+    { "from": "2026-12-28", "to": "2027-01-03", "label": "Week 4: Dec 31, extensions and two-ways", "focus": ["Dec 31: the last day to sign an extension (Kyle, Dec 6 2026; not a trade deadline): Kuzma is not extended", "Two-way switches for the G-League winners by Dec 31", "Anyone still unsold: the floor"] },
+    { "from": "2027-01-04", "to": "2027-01-10", "label": "Week 5: last call", "focus": ["Any expiring for a 2nd", "A #tradeblock post Kyle writes himself (the system drafts it only when he asks)"] },
+    { "from": "2027-01-11", "to": "2027-01-15", "label": "Week 6: deadline", "focus": ["Last answers; nothing new pitched after Jan 14", "Unsold expirings ride out the season (helps the tank) and are renounced in the summer"] }
+  ],
+  "sell": [
+    {
+      "name": "Precious Achiuwa",
+      "goal": "Dump his 2027-28 to 2029-30 years ($49.6M) for salary that ends this season; a 2nd is a bonus.",
+      "targets": [
+        { "teamId": "n8oc3tr2mo1jpstj", "team": "Denver Nuggets", "from": "2026-12-06", "ask": ["Jakob Poeltl", "2032 2nd (DEN)"], "sent": "2026-12-06", "why": "Sent by Kyle Sun Dec 6, 12:54 PM PST; Poeltl's $14.0M ends this season." },
+        { "teamId": "ntqrpbj7mo1jpstj", "team": "New York Knicks", "from": "2026-12-09", "ask": ["Marvin Bagley", "2030 2nd (NY)"], "floor": ["Marvin Bagley"], "why": "Shopping Bagley ($14.25M, expiring); 35-10 and inside apron #1, so they take back at most 110%." },
+        { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-12", "ask": ["Derrick Jones", "Noah Clowney", "2027 2nd (PHX)"], "floor": ["Derrick Jones", "Noah Clowney"], "why": "Need a forward; both expiring ($16.7M), Clowney 22." },
+        { "teamId": "moll1pqfmo1jpstj", "team": "Los Angeles Lakers", "from": "2026-12-15", "ask": ["Paul George", "2027 1st (MEM)"], "floor": ["Paul George"], "why": "They asked for Achiuwa (Dec 3); Paul George's $13.0M ends this season, and the 2027 MEM 1st is the draft asset Kyle told Chris he was looking for." }
+      ]
+    },
+    {
+      "name": "Deandre Ayton",
+      "goal": "A first from a contender that needs a center, for salary that ends this season.",
+      "targets": [
+        { "teamId": "el70y9qdmo1jpstj", "team": "Minnesota Timberwolves", "from": "2026-12-07", "ask": ["Jerami Grant", "2030 1st (MEM)"], "floor": ["Jerami Grant", "2031 2nd (MIN)"], "why": "27-18, need a center; Grant ($34.5M, expiring) is dead weight to them (Dec 6 DM: they value his expiring)." },
+        { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-10", "ask": ["Cameron Johnson", "Noah Clowney", "2030 1st (PHX)"], "floor": ["Cameron Johnson", "Noah Clowney", "2029 2nd (PHX)"], "why": "29-16; both expiring ($27.5M)." },
+        { "teamId": "ajywxgydmo1jpstj", "team": "Toronto Raptors", "from": "2026-12-14", "ask": ["Keldon Johnson", "2030 1st (WSH)"], "floor": ["Keldon Johnson", "2029 2nd (TOR)"], "why": "25-20; Keldon Johnson's $26.4M ends this season." }
+      ]
+    },
+    {
+      "name": "Cameron Thomas",
+      "goal": "Clear his 2027-28 and 2028-29 money ($51.75M): a straight dump for expiring salary is a win.",
+      "targets": [
+        { "teamId": "xrzweflomo1jpstj", "team": "Charlotte Hornets", "from": "2026-12-08", "ask": ["Buddy Hield", "Jaesean Tate", "2031 1st (CHA)"], "floor": ["Buddy Hield", "Jaesean Tate"], "why": "Under the cap ($148.9M) and scoring-poor; Hield and Tate ($21M) both expire." },
+        { "teamId": "ajywxgydmo1jpstj", "team": "Toronto Raptors", "from": "2026-12-15", "ask": ["Terance Mann", "Tim Hardaway", "Cason Wallace", "2030 1st (WSH)"], "floor": ["Terance Mann", "Tim Hardaway", "Cason Wallace"], "why": "All three expire ($22M); Wallace is 23." },
+        { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-18", "ask": ["Cameron Johnson", "2029 2nd (PHX)"], "floor": ["Cameron Johnson"], "why": "29-16; Cameron Johnson's $23.0M ends this season (only while he is still theirs: Ayton's and Kuzma's Phoenix targets use him too)." }
+      ]
+    },
+    {
+      "name": "Kyle Kuzma",
+      "goal": "A first or a young player, plus salary that ends this season. Not extended (Dec 31 is the last day to sign one).",
+      "start": "2026-12-14",
+      "startWhy": "Kyle, Dec 6 2026, on Kuzma: \"nothing for now\".",
+      "targets": [
+        { "teamId": "n8oc3tr2mo1jpstj", "team": "Denver Nuggets", "from": "2026-12-14", "ask": ["Scoot Henderson", "Patrick Williams", "Zach Collins", "2029 1st (TOR)"], "floor": ["Zach Collins", "Patrick Williams", "Nique Clifford", "2032 2nd (DEN)"], "why": "27-18, need a forward, shopping Collins; Scoot (23) and Williams expire." },
+        { "teamId": "el70y9qdmo1jpstj", "team": "Minnesota Timberwolves", "from": "2026-12-14", "ask": ["Jerami Grant", "Taylor Hendricks", "2030 1st (MEM)"], "floor": ["Jerami Grant", "Taylor Hendricks"], "why": "Both expire ($40.5M); Hendricks is 23 (RFA). Only while Grant is still theirs (Ayton's first target uses him too)." },
+        { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-17", "ask": ["Cameron Johnson", "Derrick Jones", "2030 1st (PHX)"], "floor": ["Cameron Johnson", "Derrick Jones", "2029 2nd (PHX)"], "why": "Need a forward; both expire ($35.2M)." },
+        { "teamId": "ajywxgydmo1jpstj", "team": "Toronto Raptors", "from": "2026-12-21", "ask": ["Keldon Johnson", "Tim Hardaway", "2030 1st (WSH)"], "floor": ["Keldon Johnson", "Tim Hardaway", "2029 2nd (TOR)"], "why": "Both expire ($31.5M)." }
+      ]
+    },
+    {
+      "name": "Bogdan Bogdanovic",
+      "goal": "Picks for an expiring guard; Kawhi Leonard's expiring deal barely scores, which helps the tank.",
+      "targets": [
+        { "teamId": "n506h542mo1jpstj", "team": "Boston Celtics", "from": "2026-12-09", "give": ["Bogdan Bogdanovic", "Cole Anthony"], "ask": ["Kawhi Leonard", "2031 1st (BOS)"], "floor": ["Kawhi Leonard", "2031 2nd (BOS)"], "why": "31-14, need a guard; two guards for Kawhi's $30M expiring (125% matching on our side needs both)." },
+        { "teamId": "ntqrpbj7mo1jpstj", "team": "New York Knicks", "from": "2026-12-16", "ask": ["Marvin Bagley", "Mo Bamba", "Quenton Jackson", "2030 2nd (NY)"], "floor": ["Marvin Bagley", "Mo Bamba", "Quenton Jackson"], "why": "35-10; only while Bagley is still theirs (Achiuwa's Knicks target uses him too)." },
+        { "teamId": "xrzweflomo1jpstj", "team": "Charlotte Hornets", "from": "2026-12-21", "ask": ["Larry Nance", "2030 2nd (CHA)"], "floor": ["Larry Nance", "2030 2nd (CHA)"], "why": "Their cap room, if Cam Thomas didn't use it." }
+      ]
+    },
+    {
+      "name": "Grant Williams",
+      "goal": "Swap his expiring $12M for an expiring deal and a 2nd.",
+      "targets": [
+        { "teamId": "n8oc3tr2mo1jpstj", "team": "Denver Nuggets", "from": "2026-12-10", "ask": ["Patrick Williams", "2032 2nd (DEN)"], "floor": ["Patrick Williams"], "why": "Need a forward; Patrick Williams ($10M) expires." },
+        { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-13", "ask": ["Derrick Jones", "2029 2nd (PHX)"], "floor": ["Derrick Jones"], "why": "Need a forward; Jones ($12.2M) expires." },
+        { "teamId": "ajywxgydmo1jpstj", "team": "Toronto Raptors", "from": "2026-12-18", "ask": ["Terance Mann", "2029 2nd (TOR)"], "floor": ["Terance Mann"], "why": "Mann ($11.0M) expires." }
+      ]
+    },
+    {
+      "name": "Gary Trent",
+      "goal": "Clear his 2027-28 year ($14.7M).",
+      "targets": [
+        { "teamId": "r0rf6p3bmo1jpstj", "team": "New Orleans Pelicans", "from": "2026-12-11", "ask": ["Mario Hezonja", "2027 2nd (HOU)"], "floor": ["Mario Hezonja"], "why": "Under the cap; Hezonja's $6.0M next season saves $8.7M of 2027-28 money." },
+        { "teamId": "vahjirtkmo1jpstj", "team": "Detroit Pistons", "from": "2026-12-18", "ask": ["2029 2nd (DET)"], "why": "The buyer screen's legal row (on the mid-level condition)." },
+        { "teamId": "o2w0x90tmo1jpsti", "team": "Portland Trail Blazers", "from": "2026-12-22", "ask": ["2029 2nd (POR)"], "why": "The buyer screen's legal row." }
+      ]
+    },
+    {
+      "name": "Lonzo Ball",
+      "goal": "A 2nd for $10M expiring.",
+      "targets": [
+        { "teamId": "7mrroyt3mo1jpsti", "team": "Oklahoma City Thunder", "from": "2026-12-21", "ask": ["2028 2nd (OKC)"], "why": "The buyer screen's legal row." },
+        { "teamId": "qdkzaiycmo1jpstj", "team": "Utah Jazz", "from": "2026-12-24", "ask": ["2028 2nd (UTA)"], "why": "The buyer screen's legal row; need a guard." }
+      ]
+    },
+    {
+      "name": "Keon Johnson",
+      "goal": "A 2nd for $12M expiring.",
+      "targets": [
+        { "teamId": "qdkzaiycmo1jpstj", "team": "Utah Jazz", "from": "2026-12-21", "ask": ["2030 2nd (UTA)"], "why": "Need a guard; the buyer screen's legal row." },
+        { "teamId": "7mrroyt3mo1jpsti", "team": "Oklahoma City Thunder", "from": "2026-12-28", "ask": ["2030 2nd (OKC)"], "why": "The buyer screen's legal row." }
+      ]
+    },
+    {
+      "name": "Cole Anthony",
+      "goal": "A 2nd for $4.3M expiring (if he isn't in the Boston deal).",
+      "targets": [
+        { "teamId": "83t7atzdmo1jpstj", "team": "Los Angeles Clippers", "from": "2026-12-21", "ask": ["2030 2nd (LAC)"], "why": "33-12 contender; the buyer screen's legal row." },
+        { "teamId": "vahjirtkmo1jpstj", "team": "Detroit Pistons", "from": "2026-12-26", "ask": ["2029 2nd (DET)"], "why": "The buyer screen's legal row." }
+      ]
+    },
+    {
+      "name": "Nikola Topic",
+      "goal": "A 2nd before his deal ends (his 2027-28 option is declined).",
+      "targets": [
+        { "teamId": "r0rf6p3bmo1jpstj", "team": "New Orleans Pelicans", "from": "2026-12-21", "ask": ["2028 2nd (NY)"], "why": "Under the cap; the buyer screen's legal row." },
+        { "teamId": "n4w6rz9kmo1jpstj", "team": "Sacramento Kings", "from": "2026-12-26", "ask": ["2028 2nd (DEN)"], "why": "The buyer screen's legal row." }
+      ]
+    }
+  ],
+  "hold": [
+    { "name": "Darryn Peterson", "why": "Untouchable; stays in the G League (Kyle, Dec 6 2026)." },
+    { "name": "Zuby Ejiofor", "why": "Young, cheap through 2028-29; moved to the G League by Kyle for the tank (Dec 6 2026)." },
+    { "name": "Noa Essengue", "why": "Young; 2027-28 option exercised (Kyle, Nov 22 2026)." },
+    { "name": "Ben Simmons", "why": "Out for the season; his DPE application rests on him. Trading him first is a question for Memphis." }
+  ]
+}

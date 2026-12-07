@@ -29,4 +29,5 @@ export * from "./summer-plan";
 export * from "./summer-dates";
 export * from "./gleague";
 export * from "./other-leagues";
+export * from "./deadline";
 export * from "./counter-reply";

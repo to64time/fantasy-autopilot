@@ -701,7 +701,14 @@ Kept verbatim so nothing of the old wording is lost.
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
 
-**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5p: the counter-offer autopilot)
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5q: the counter-offer autopilot)
 - From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
   offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as
