@@ -24,18 +24,18 @@ seasons? Does a model that uses G League production beat age plus draft slot?
   stats.gleague.nba.com are out (their terms ban fantasy use). Sports Reference is out (its data-use page bars
   scrapers and "prompting, or instructing artificial intelligence models"). ESPN (`nba-development`) is grey, under the
   same Disney terms Kyle accepted for his personal use, and is refused from cloud containers.
-- **NBA outcomes:** sportsdataverse `espn_nba_player_boxscores` (CC BY, already allowed), seasons 2017-18 to 2025-26.
+- **NBA outcomes:** sportsdataverse `espn_nba_player_boxscores` (CC BY, already allowed), seasons 2015-16 to 2025-26 (those before 2018-19 only for the left-out rule below).
 - **Draft slot:** `fixtures/ingest/nba/drafts-wikipedia.csv` (undrafted = no slot).
 - **Age:** date of birth from the G League source; a player with none is left out and counted.
 - **Matching:** the G League player to the NBA box scores by ESPN athlete id where the source has it, else by the
   unique same-name player whose games fall in the window; a namesake conflict is left out and counted, never guessed.
 
 ## Sample
-- **Unit:** one G League player-season with at least 10 games, seasons 2016-17 to 2022-23 (2020-21 is the bubble season,
+- **Unit:** one G League player-season with at least 10 games, seasons 2018-19 to 2022-23 (2020-21 is the bubble season,
   kept and flagged). A player is in the sample for each such season.
 - **Left out:** players who already had an NBA rotation season (defined below) before or in that season; they are not
   prospects.
-- **Build seasons:** 2016-17 to 2020-21. **Test seasons:** 2021-22 and 2022-23 (their three-season windows close with
+- **Build seasons:** 2018-19 to 2020-21 (ESPN starts at 2018-19; changed Dec 6 before any data was read, the split picked on the card: "Learn 2018-21, test 2021-23"). **Test seasons:** 2021-22 and 2022-23 (their three-season windows close with
   2025-26). Nothing from the test seasons is used to choose anything.
 
 ## Outcome

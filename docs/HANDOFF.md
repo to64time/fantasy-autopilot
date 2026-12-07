@@ -53,8 +53,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
 ## Broken or waiting
 - **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
   G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
-  (its own commit). ESPN starts at 2018-19, so the study's build seasons 2016-17 and 2017-18 are not there: Kyle's
-  call before the study runs (`docs/GLEAGUE-RATING.md`; its rules are unchanged).
+  (its own commit), run by a PowerShell line Kyle pastes. ESPN starts at 2018-19, so the study learns from 2018-19 to
+  2020-21 and tests on 2021-22 and 2022-23 (changed before any data was read; `docs/GLEAGUE-RATING.md`).
 - **#tradeblock asks** (Session 5k, PR #206): live since Deploy jobs, Sun 12:50 PM. **Other leagues + real NBA or
   this league** (Session 5m, other leagues, PR #211): a push when someone in the league's Slack recruits
   for another league, any sport; #general posts about the real NBA no longer count as asks or offers. Live once
