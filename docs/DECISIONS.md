@@ -372,6 +372,42 @@ session log (`docs/history/`) has the conversations.
   chat some of the talk is about the real NBA and some of the chat is about this league" (`talkTopic`: an open
   channel's post gives asks, offers and trade offers only when it is about this league). `docs/SLACK-INTEL.md`.
 
+**Dec 6** (Sun, evening; a project thread, Session 5l: the G League)
+- After the G-League review, **"i dont want you to call anybody up i just want you to pick up players and have a
+  roaster"**, then **"so lets build it out where you can do it"** and **"so lets set it up where you run this"**: the
+  system runs the Hawks' G-League roster on FODS. It bids in G-League free agency and switches the players it wins to
+  two-way before the deadline, each move behind his Approve (`gleague_bid` and `two_way` at `recommend` in
+  `leagues/leagues.json`) until he grants auto; **never a call-up**, never a commissioner control. This replaces, for
+  these two moves only, "every other move is a cap move Kyle makes himself" (CLAUDE.md → Teams in scope). Lives in
+  `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (the write gate's `gleague-bid` and `two-way`),
+  `apps/worker` `lib/hawks-gleague.ts`; `docs/GLEAGUE.md`.
+- Earlier that evening, in another thread, **"ok lets bid on them"**: six bids placed by hand on FODS (Chandler, Nunez,
+  Flowers, Chomche, Olbrich, T. Smith; Lawal refused by FODS as "already been won"). The system tracks them from the bot.
+- **"you cant use cash as an assest"**: G-League cash is no trade asset in this league (over CBA Pg. 6);
+  `ruleset.v1.json` `cap.gLeagueCashTradeable: false`, the trade checker calls any cash illegal, the cash inputs are gone.
+- His scope pick: **"1,2,3 (doesnt have to be full but having at least 8 would be nice), 4, 5, 6, 8"** and **"the main
+  thing is finding young players"**: `fillTo` 8, `youthWeight`.
+- His spending rule: the card's **"Up to $25k each, full $100k"**, then **"dont go to 25k just for no reason"** and
+  **"only if they are must have"**: `maxBid` $5,000 for anyone, `mustHaveMaxBid` $25,000 only for the names in
+  `mustHave` (empty until he or the rating model names one), `seasonSpend` $100,000. **"do i get 100k cash each
+  year?"**: the CBA says each team "starts with a $100k budget prior to the season"; carry-over of unspent money is a
+  question for Memphis, planned as not carrying over.
+- **"i want you to create a model to rate each player"**, then on the card **"Full backtested model first"**: no G
+  League rating is shown or used until it beats age plus draft slot on past G League classes; the study's rules are
+  committed before the run (`docs/GLEAGUE-RATING.md`).
+- Its source, **"ESPN, pulled once from your PC"** (Session 5m): ESPN's `nba-development` endpoints, read once from his
+  PC (never a cloud job), at most one request a second, none in parallel, cached and resumable, stopped by any 403 or
+  429; he accepts ESPN's terms for this personal use. `pnpm gleague:history` (`tools/gleague-history-pull.ts`) →
+  `fixtures/ingest/nba/gleague-espn-player-seasons.csv`; no NBA outcome data read and nothing fitted by the pull.
+- The study's seasons (6:30 PM, the card closed for him as **"Learn 2018-21, test 2021-23"**): ESPN starts at 2018-19,
+  so the rating learns from 2018-19 to 2020-21 and is tested on 2021-22 and 2022-23; set before any data was read.
+- **"i moved 2 players down to the g league"** (about 6:30 PM; FODS: Zuby Ejiofor and Darryn Peterson), then **"i want
+  to keep him in g league since im tanking"**: the Hawks tank 2026-27 and Peterson stays in the G-League unit (Kyle's
+  own up/down move; the system never calls anyone up). Shown first: the 3 worst records get 2 lottery balls, the 4th to
+  10th worst 3 (CBA Pg. 10), and the commissioner may punish tanking. Lineups while tanking (multiple choice): **"Keep
+  best lineups on auto"**: nothing changes, each run still saves the best lineup. Trade grades keep the Oct 31 weights
+  (his Session 5b "a"); a tank-weighted grade only if he asks.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

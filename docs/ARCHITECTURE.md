@@ -1046,3 +1046,15 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - **An offer row's "answered" push** (`replyGroups` in `hawks-slack.ts`) counts only posts about the offer
   (`@fa/planner` `aboutTheOffer`): within three days of the newest offer there, or later when it talks trade or names a
   player of the offer. The DM read still pushes every DM.
+
+### The G League (Dec 6 2026, Session 5l)
+- `@fa/planner` `gleague.ts`: the bot's posts as events (`parseGleagueMessage`, `gleagueFeed`), auctions (`gleagueBoard`,
+  `withFodsAuctions`), the plan (`planGleague`: fill to `fillTo`, youth-weighted 2029-30 value, raises in steps to
+  `maxBid`, the season limit, two-way switches by the deadline, never a league-drafted player), the push.
+- `@fa/connector-fods` `gleague.ts`: the page parser, `placeGleagueBid`, `switchToTwoWay`; `browser.ts` write kinds;
+  `remote-browser.ts` `postForm` (only with `writes`).
+- `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
+  (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
+  `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
+- `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
+  the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.

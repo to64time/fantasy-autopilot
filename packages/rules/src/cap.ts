@@ -704,11 +704,13 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   for (const [s, other] of [[a, b], [b, a]] as const) {
     const cash = s.cash ?? 0;
     if (cash < 0 || !Number.isFinite(cash)) throw new Error(`${s.team}: G-League cash must be a positive amount (got ${cash})`);
-    if (cash > 0 && cashRule && cash < cashRule.value) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: at least ${dollars(cashRule.value)}`, cite: cite(cashRule) });
+    const noCash = cap.gLeagueCashTradeable?.value === false;
+    if (cash > 0 && noCash) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: G-League cash is no trade asset in this league`, cite: cite(cap.gLeagueCashTradeable!) });
+    else if (cash > 0 && cashRule && cash < cashRule.value) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: at least ${dollars(cashRule.value)}`, cite: cite(cashRule) });
     else if (cash > 0 && s.cashBudget !== undefined && cash > s.cashBudget) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash, more than its ${dollars(s.cashBudget)} G-League budget`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
     else if (cash > 0) findings.push({ level: "note", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: a consideration that moves no payroll`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
     const sendsNothing = !s.gives.length && !(s.givesPicks ?? []).length && cash <= 0;
-    if (sendsNothing && (other.gives.length || (other.givesPicks ?? []).length) && cashRule) findings.push({ level: "note", team: s.team, text: `${s.team} sends nothing: to take a contract without sending an asset, the CBA's way is at least ${dollars(cashRule.value)} of G-League cash`, cite: cite(cashRule) });
+    if (sendsNothing && !noCash && (other.gives.length || (other.givesPicks ?? []).length) && cashRule) findings.push({ level: "note", team: s.team, text: `${s.team} sends nothing: to take a contract without sending an asset, the CBA's way is at least ${dollars(cashRule.value)} of G-League cash`, cite: cite(cashRule) });
   }
   const withholds = [...a.gives, ...b.gives].some((c) => keptOf(c) > 0);
   const sa = checkSide(rs, cap, a, b.gives, withholds, findings);

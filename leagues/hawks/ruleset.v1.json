@@ -57,6 +57,13 @@
       "note": "Oct 21 2026, 9 AM: Kyle accepted this ruleset (status accepted). Provisions still ask-commissioner / manual-only stay flagged."
     },
     {
+      "id": "kyle-2026-12-06",
+      "title": "Kyle's answers on the G League (Dec 6 2026)",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-06",
+      "note": "\"you cant use cash as an assest\": G-League cash is no trade asset in this league, whatever CBA Pg. 6 says (docs/DECISIONS.md, Dec 6 evening)."
+    },
+    {
       "id": "slack-league-announcements",
       "title": "The commissioner's rulings in the league's Slack, #league-announcements",
       "kind": "rulebook",
@@ -559,6 +566,14 @@
         "locator": "Pg. 6 Trades",
         "quote": "You are now allowed to trade from your G-League budget as a form of “cash considerations,” similar to how it functions in the real NBA. If you have cap space available to absorb a player’s contract but prefer not to send an asset in return, you can now include a minimum of $1k in G-League cash to complete the deal.",
         "note": "Cash moves no payroll. The Hawks' G-League budget is read from FODS's My Team (G-League Budget); cash above it is illegal in the check."
+      }
+    },
+    "gLeagueCashTradeable": {
+      "value": false,
+      "source": {
+        "source": "kyle-2026-12-06",
+        "quote": "you cant use cash as an assest",
+        "note": "Kyle, Dec 6 2026: overrides CBA Pg. 6's G-League cash in trades (gLeagueCashMin above stays as the CBA's text). The check calls any cash in a trade illegal and never suggests it."
       }
     },
     "signAndTrade": {

@@ -45,15 +45,15 @@ export function fodsLogin(e: Record<string, string | undefined> = process.env): 
 
 /**
  * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE when there is one,
- * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only.
+ * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only, unless `writes` names the G-League bid or the two-way switch (the executor, after Kyle's Approve).
  */
-export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined> } = {}): BrowserFodsBrowser {
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<"gleague-bid" | "two-way"> } = {}): BrowserFodsBrowser {
   const e = opts.env ?? process.env;
   const cookie = e.FODS_COOKIE?.trim() || undefined;
   const login = fodsLogin(e);
   if (!cookie && !login) throw new MissingFodsCookieError();
   if (!opts.connect && !e.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
-  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, login, userAgent: env.fantraxUserAgent() });
+  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, login, userAgent: env.fantraxUserAgent(), ...(opts.writes?.length ? { writes: opts.writes } : {}) });
 }
 
 /** The page without its scripts, styles and runs of blank space: what is kept to check an unverified parser. */

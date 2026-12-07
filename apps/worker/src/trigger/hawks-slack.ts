@@ -14,7 +14,10 @@ import { HAWKS_LEAGUE, HAWKS_READ } from "../lib/hawks-reads";
 import { FEE_NOTICE, tradeFeeDues } from "../lib/hawks-fees";
 import { autoRefresh } from "../lib/hawks-refresh";
 import { MissingSlackTokenError, readSlack, slackReadFailed, slackSettings } from "../lib/hawks-slack";
-import { notifyHawks } from "./hawks-daily";
+import { type GleagueRunResult, planGleagueRun } from "../lib/hawks-gleague";
+import { armWakeup } from "../lib/wake";
+import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
+import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
@@ -77,7 +80,10 @@ export const hawksSlack = schedules.task({
         notify: (p) => notifyHawks(db, { ...FEE_NOTICE, title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
       });
       logger.info("hawks fees", { fees });
-      return { note: r.note, ...(refresh ? { refresh } : {}), fees };
+      // The G-League roster (Kyle, Dec 6 2026): the bot's posts this read stored, the bids and two-way switches wanted on
+      // his to-do. Its own failure never fails the Slack read.
+      const gleague = await runGleaguePlan(db as Parameters<typeof planGleagueRun>[0], "hourly");
+      return { note: r.note, ...(refresh ? { refresh } : {}), fees, gleague };
     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);
@@ -87,3 +93,25 @@ export const hawksSlack = schedules.task({
     }
   },
 });
+
+/**
+ * The G-League plan with the worker's pushes and executor start (lib/hawks-gleague.ts), from the hourly Slack read and
+ * the nightly FODS read. Never throws: a failure is logged and the next run plans again.
+ */
+export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], reason: string): Promise<{ note: string; recorded?: number; pushed?: number }> {
+  try {
+    const r: GleagueRunResult = await planGleagueRun(db, {
+      now: new Date(),
+      notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
+      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+      warn: (m, d) => logger.warn(m, d),
+    });
+    const note = r.skipped ?? `${r.plan?.bids.length ?? 0} bid(s), ${r.plan?.twoWays.length ?? 0} two-way(s) planned`;
+    logger.info("hawks g-league", { reason, note, recorded: r.recorded.length, pushed: r.pushed, notes: r.plan?.notes });
+    return { note, recorded: r.recorded.length, pushed: r.pushed };
+  } catch (e) {
+    logger.warn("hawks g-league plan failed", { reason, error: (e as Error).message });
+    return { note: `failed: ${(e as Error).message.slice(0, 200)}` };
+  }
+}

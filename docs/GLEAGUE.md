@@ -1,0 +1,54 @@
+# The Hawks' G League, run by the system
+
+Kyle, Dec 6 2026: "i dont want you to call anybody up i just want you to pick up players and have a roaster", then "so
+lets build it out where you can do it" and "so lets set it up where you run this" (`docs/DECISIONS.md` → Dec 6, evening).
+
+## What it does
+- **Watches the market** from the FODS bot's posts, which the hourly Slack read already stores: bids and outbids in
+  #gleaguebidding ("*Team* bid $N on *Player* (G-League FA) — high bid until ..."), results in #rostertransactions
+  (signed to a G-League contract, converted to two-way, released, called up). `@fa/planner` `gleagueFeed`,
+  `gleagueBoard`. FODS's own Live Auctions table, read nightly, is the word where it is newer (`withFodsAuctions`).
+- **Plans** (`planGleague`, hourly after the Slack read and after the nightly read): fill the G-League unit to 8 (`fillTo`) with
+  the best free agents by projected 2029-30 value, answer an outbid once in $1,000 steps up to the cap ($5,000, or $25,000 for a name in `mustHave`: Kyle, Dec 6,
+  "only if they are must have"), and switch the
+  players the Hawks win to two-way by Dec 31. Leading bids count against the spots and the money.
+- **Asks** with one push and a row per move on the site's to-do (`gleague_bid`, `two_way`), Approve or Reject. At
+  `auto` (only on Kyle's word) it submits them itself.
+- **Places** each approved move (`hawks-execute`, at once on Approve and every 15 minutes) in a Browserless browser
+  opened for those two writes only: `@fa/connector-fods` `placeGleagueBid` / `switchToTwoWay` read the page first,
+  post FODS's own form from FODS's page, and say `confirmed` only when the re-read shows it.
+- **Reports** each placed or failed move, and each Hawks auction that ends (won, lost, let go), one push each.
+
+## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
+`openingBid` $1,000, `raiseStep` $1,000, `maxBid` $3,000 a player, `reserve` $85,000 never bid (trade cash: CBA, G-League
+cash in trades, $1,000 minimum), `maxAge` 25, `maxOpenBids` 3, `fillTo` 10, `twoWays` 3, `exclude` (names). Defaults
+until his pick on the spending card; change them only on his word, with the date in `gLeagueSource`.
+
+## What it never does
+- Call anyone up, or move anyone between the G-League unit and the main roster (the write gate refuses
+  `/nba/player/<id>/g-league` and `/active`).
+- Use a commissioner control: FODS shows Kyle's account Close Period, the pool's ✕ / Restore, a force-drop, contract
+  and injury edits. All refused by `FORBIDDEN_WRITE_PATTERNS`.
+- Bid on a player with 82 or more NBA games, one whose games it cannot count and FODS's search did not list, over 25,
+  over the cap, into the reserve, or on a player whose row failed, was turned down by Kyle, or FODS called "already been
+  won" (a released two-way stays won: Tobi Lawal, Dec 6).
+- Switch a league-drafted player (FODS's UP/DOWN ELIG) to two-way: only G-League free agents won with a bid fill a
+  two-way slot (the commissioner, Nov 5 2026).
+
+## The FODS pages (read Dec 6 2026 on Kyle's account)
+- `/nba/gleague-fa[?q=]`: Your G-League Budget (Budget, Committed (open bids), Available); Live Auctions (Player, Pos, NBA,
+  GP, High Bid, Leader with "(you)" for the Hawks, Closes as `data-expires`); Eligible Players (60 shown, search to
+  narrow; Bid button `openBid(this, '<uuid>', <high>)`). Fixtures: `fixtures/hawks/fods/gleague-fa-2026-12-06-*.html`.
+- The bid: `POST /nba/gleague-fa/bid`, FormData `player_id`, `team_id`, `amount`; JSON `{"message":"Bid placed"}` or
+  `{"error":...}`. Minimum the high bid + $1,000.
+- The two-way switch: the player page's form `POST /nba/player/<uuid>/two-way`, `value=true` ("+ TWO-WAY"). The page
+  after a switch is not captured yet: the first real switch is its test (it fails unconfirmed rather than guess).
+
+## Open questions (for Memphis)
+- Does unspent budget carry over? (Planned as not.)
+- The two-way deadline's time zone (planned as Dec 31 PT, a day before the commissioner's Jan 1).
+- G-League max 10 (FODS) vs 15 (a Sep 29 post); rights for 2 or 3 seasons (FODS says two).
+
+## Cost
+The nightly read is one Browserless connection (the page and up to 8 searches), about 1-2 units; each placed move about
+1. A few dozen units a month at most. The hourly planning uses no browser.

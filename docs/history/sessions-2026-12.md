@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 5m (G League history) — Sun Dec 6, 2026, from about 6:07 PM PST: ESPN's G League seasons, pulled once from Kyle's PC
+- Asked by Kyle for the rating study (`docs/GLEAGUE-RATING.md`): his pick "ESPN, pulled once from your PC", "I accept
+  ESPN's terms for this personal use"; at most one request a second, none in parallel, cached and resumable, stop on any
+  403 or 429; no NBA outcome data, nothing fitted.
+- Probed from the PC's built-in browser (a few dozen requests, more than a second apart): ESPN has no G League season
+  totals, so a season is summed from box scores (month scoreboards → `summary?event=` → one athlete record each);
+  seasons from 2018-19 only; the Showcase Cup is season type 5; the athlete id is ESPN's NBA id too (findings in
+  `docs/NBA-DATA-SOURCES.md` → ESPN G League history).
+- Built `tools/gleague-history-pull.ts` (`pnpm gleague:history`) and `tools/lib/gleague-espn.ts`, tested on a real box
+  score (`fixtures/ingest/nba/espn-gleague-summary-401078266.json`) and run end to end here against a stand-in for ESPN
+  (pacing, the 429 stop, resume, a cached rerun byte-identical). The PC's own shell has no internet, so the pull
+  itself runs from one PowerShell line Kyle pastes; it commits the CSV to this branch and puts the folder back on main.
+
+---
+
 ## Session 5m (other leagues; real NBA or this league) — Sun Dec 6, 2026, about 6:05 to 6:40 PM PST
 - Kyle: "if people talk about joining other leagues let me know it doesnt matter the sport", then "be careful when
   scaning the general chat some of the talk is about the real NBA and some of the chat is about this league".
@@ -15,6 +30,22 @@ entries as they were written.
 - `talkTopic` in `league-talk.ts`: open-channel posts carry `topic` (league / real-nba / unclear); only "league" posts
   give shopping, needs, offers, listens-on-everyone, League talk pushes and trade offers. The trade block and DMs are
   unchanged. Tests with real-NBA and league examples; 1,112 tests pass.
+
+---
+
+## Session 5l (the G League) — Sun Dec 6, 2026, about 5:25 to 6:00 PM PST: the system runs the G-League roster
+- Asked by Kyle after the G-League review: "i dont want you to call anybody up i just want you to pick up players and
+  have a roaster", "so lets build it out where you can do it", "so lets set it up where you run this"; scope picked
+  1, 2, 3, 4, 5, 6, 8 ("having at least 8 would be nice"; "the main thing is finding young players"); "you cant use
+  cash as an assest"; the spending card: "Up to $25k each, full $100k", then "dont go to 25k just for no reason", "only if they are must have" ($5k cap, $25k for `mustHave`).
+- Read on Kyle's signed-in FODS (built-in browser, GETs only): the G-League page (budget, live auctions, eligible list,
+  the bid form's FormData) and a player page's two-way form; Kyle's account sees commissioner tools there (Close
+  Period, ✕ / Restore, force-drop), now refused by the write gate. Another thread placed six bids by hand meanwhile.
+- Built: `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (+ `postForm`, write kinds), `apps/worker`
+  `lib/hawks-gleague.ts` wired into `hawks-slack` (hourly plan), `hawks-cap` (nightly read + plan) and `hawks-execute`
+  (approved moves); action types `gleague_bid`, `two_way` (migration 0015, renumbered after the autopilot PR took 0014); levels `recommend` in leagues.json; rules
+  in front-office.json `gLeague`; `cap.gLeagueCashTradeable: false`. Tests on the real pages and posts; nothing bid
+  from the code.
 
 ---
 

@@ -121,3 +121,13 @@ The page's own check adds the first season's main-roster salaries, the dead mone
 is his cap-hold year (FODS's legend: "off-cap, except the cap-hold year (the final, green year), which counts toward the
 cap and is included in the Year Total"). Before, the two-ways were left out and Brooklyn's Nov 21 table (Justin Minaya
 in his hold year) failed its check, so it sat out of the going rate's fit.
+
+## G-League free agency and the two-way switch (Dec 6 2026)
+Kyle's decision of Dec 6 2026 adds two writes, each named by the caller (`FodsWriteKind`): `gleague-bid`
+(`POST /nba/gleague-fa/bid`, FormData `player_id`, `team_id`, `amount`) and `two-way`
+(`POST /nba/player/<uuid>/two-way`, `value=true`). `placeGleagueBid` and `switchToTwoWay` (`src/gleague.ts`) read the
+page first, refuse what they must, post FODS's own form, and confirm only from a re-read. The cloud browser sends them
+only when opened with `writes`, from inside FODS's page with the page's own fetch (`postForm`). The gate now also
+refuses `/nba/gleague-fa/toggle` and `/exclude` (commissioner tools Kyle's account sees) and the player page's `drop`,
+`g-league` and `active` (a force-drop and the call-up switches). Pages: `docs/GLEAGUE.md`; fixtures
+`gleague-fa-2026-12-06-lawal.html` (before any bid) and `-live.html` (four Hawks bids, "(you)").

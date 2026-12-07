@@ -25,6 +25,8 @@ import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
+import { openFods } from "../lib/hawks-reads";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -253,6 +255,26 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
     } catch (e) {
       logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+    }
+    // The approved G-League bids and two-way switches (Kyle, Dec 6 2026), on FODS in a Browserless browser opened for
+    // those two writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
+    try {
+      if ((await submittedGleague(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way"] })) });
+          logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const players = await rowPlayers(db, results.map((r) => r.actionId));
+          for (const r of results) {
+            const p = gleagueOutcomePush(r, players.get(r.actionId) ?? "a player");
+            if (p) await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-gleague-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("g-league outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("hawks g-league execute failed; the rows stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

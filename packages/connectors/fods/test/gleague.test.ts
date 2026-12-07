@@ -1,0 +1,181 @@
+/**
+ * G-League free agency on FODS against Kyle's real pages of Dec 6 2026: the page parser, the bid (read, refuse what it
+ * must, post FODS's own form, confirm only from the re-read), the two-way switch, and the write gate around both.
+ * Nothing here reaches FODS: `RecordedBrowser` plays the pages back.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  assertAllowedWrite,
+  ForbiddenWriteError,
+  GLEAGUE_BID_URL,
+  gleagueFaUrl,
+  guarded,
+  HAWKS_TEAM_ID,
+  parseGleagueFaPage,
+  parsePlayerForms,
+  placeGleagueBid,
+  RecordedBrowser,
+  switchToTwoWay,
+  twoWayUrl,
+} from "../src";
+
+const root = join(import.meta.dirname, "..", "..", "..", "..");
+const lawal = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
+const live = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-live.html"), "utf8");
+const LAWAL = "29af8f2a-a889-4b82-b1b8-f802ad41896d";
+const CHOMCHE = "7f559d1d-0890-4042-8e28-d909b034f6ee";
+const NGOY = "586f57e9-96f6-4e47-8bd1-810e05981887";
+const bid = { ownTeamId: HAWKS_TEAM_ID, ownTeamName: "Atlanta Hawks", maxAmount: 3_000 };
+
+/** Lawal's row after a bid: the Hawks lead at `amount` (what FODS's page shows once a bid stands). */
+function lawalLed(amount: number): string {
+  return lawal
+    .replace('<span style="color: var(--tc-text-faint);">—</span></td>', `$${amount.toLocaleString("en-US")}</td>`)
+    .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Atlanta Hawks (you)")
+    .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", `'29af8f2a-a889-4b82-b1b8-f802ad41896d',  ${amount} )`);
+}
+
+describe("the G-League page", () => {
+  it("reads the budget, the live auctions and the eligible players (Dec 6, before any bid)", () => {
+    const p = parseGleagueFaPage(lawal);
+    expect(p.periodOpen).toBe(true);
+    expect(p.budget).toEqual({ team: "Atlanta Hawks", budget: 100_000, committed: 0, available: 100_000 });
+    expect(p.live).toEqual([]);
+    expect(p.eligible).toEqual([{ id: LAWAL, name: "Tobi Lawal", pos: "F", nbaTeam: "DAL", high: 0 }]);
+    expect(p.bidTeamId).toBe(HAWKS_TEAM_ID);
+  });
+
+  it("reads the Hawks' own leads, marked (you), with each auction's close (Dec 6, after four bids)", () => {
+    const p = parseGleagueFaPage(live);
+    expect(p.budget).toEqual({ team: "Atlanta Hawks", budget: 100_000, committed: 7_000, available: 93_000 });
+    expect(p.live.map((r) => [r.name, r.high, r.leader, r.mine, r.expires])).toEqual([
+      ["Kennedy Chandler", 2_000, "Atlanta Hawks", true, "2026-12-08T01:33:26Z"],
+      ["Juan Nunez", 2_000, "Atlanta Hawks", true, "2026-12-08T01:33:26Z"],
+      ["Trentyn Flowers", 2_000, "Atlanta Hawks", true, "2026-12-08T01:33:26Z"],
+      ["Ulrich Chomche", 1_000, "Atlanta Hawks", true, "2026-12-08T01:33:26Z"],
+    ]);
+    expect(p.eligible).toEqual([{ id: CHOMCHE, name: "Ulrich Chomche", pos: "F", high: 1_000, leader: "Atlanta Hawks", mine: true }]);
+  });
+
+  it("never reads the commissioner's removed players as eligible", () => {
+    expect(parseGleagueFaPage(lawal).eligible.map((r) => r.name)).not.toContain("Ron Baker");
+  });
+});
+
+describe("the write gate for G-League moves", () => {
+  it("allows the bid and the two-way switch only when named", () => {
+    expect(() => assertAllowedWrite(GLEAGUE_BID_URL)).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(GLEAGUE_BID_URL, ["gleague-bid"])).not.toThrow();
+    expect(() => assertAllowedWrite(twoWayUrl(NGOY), ["gleague-bid"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(twoWayUrl(NGOY), ["two-way"])).not.toThrow();
+  });
+
+  it("refuses every commissioner tool and call-up on the pages, whatever is named", () => {
+    const all = ["lineup", "gleague-bid", "two-way"] as const;
+    for (const bad of ["/nba/gleague-fa/toggle", "/nba/gleague-fa/exclude", `/nba/player/${NGOY}/drop`, `/nba/player/${NGOY}/g-league`, `/nba/player/${NGOY}/active`, `/nba/player/${NGOY}/contract`, `/nba/player/${NGOY}/trade-block`, "/nba/player/not-a-uuid/two-way"]) {
+      expect(() => assertAllowedWrite(bad, all), bad).toThrow(ForbiddenWriteError);
+    }
+  });
+
+  it("guarded() passes postForm through the gate", async () => {
+    const b = guarded(new RecordedBrowser(), ["gleague-bid"]);
+    await expect(b.postForm!("/nba/gleague-fa/toggle", { open: "0" }, "urlencoded")).rejects.toThrow(ForbiddenWriteError);
+  });
+});
+
+describe("placeGleagueBid", () => {
+  it("posts FODS's own form and confirms from the re-read", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, (url, _body, pages) => {
+      pages.set(gleagueFaUrl("Tobi Lawal"), lawalLed(1_000));
+      return JSON.stringify({ message: "Bid placed" });
+    });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, playerId: LAWAL, amount: 1_000 });
+    expect(b.posts).toEqual([{ url: GLEAGUE_BID_URL, body: { player_id: LAWAL, team_id: HAWKS_TEAM_ID, amount: "1000", encoding: "multipart" } }]);
+  });
+
+  it("reports FODS's refusal and the bid as not placed", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, () => JSON.stringify({ error: "that player has already been won" }));
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: "FODS refused the bid: that player has already been won" });
+  });
+
+  it("posts nothing when the Hawks already lead", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Ulrich Chomche")]: live });
+    const r = await placeGleagueBid(b, { ...bid, name: "Ulrich Chomche", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: false });
+    expect(b.posts).toEqual([]);
+  });
+
+  it("posts nothing under the page's minimum, off the steps, over the cap, or over the budget", async () => {
+    const led = lawalLed(2_000).replace("Atlanta Hawks (you)", "Sacramento Kings");
+    for (const [page, amount, max, why] of [
+      [led, 2_000, 3_000, /minimum is \$3,000/],
+      [lawal, 1_500, 3_000, /not in \$1,000 steps/],
+      [lawal, 4_000, 3_000, /over the \$3000 cap/],
+      [lawal.replace("$100,000</td>\n            </tr>", "$500</td>\n            </tr>"), 1_000, 3_000, /\$500 available/],
+    ] as const) {
+      const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: page });
+      const r = await placeGleagueBid(b, { ...bid, maxAmount: max, name: "Tobi Lawal", amount });
+      expect(r.outcome).toBe("failed");
+      expect(r.posted).toBe(false);
+      expect(r.outcome === "failed" ? r.reason : "").toMatch(why);
+      expect(b.posts).toEqual([]);
+    }
+  });
+
+  it("posts nothing when free agency is closed, the player is missing, or the page bids for another team", async () => {
+    for (const [page, name, why] of [
+      [lawal.replace("● PERIOD OPEN", "● PERIOD CLOSED"), "Tobi Lawal", /closed/],
+      [lawal, "Jonas Aidoo", /not on FODS's G-League free-agent page/],
+      [lawal.replace('id="bid-team" value="11111111-1111-1111-1111-aaaaaaaa0011"', 'id="bid-team" value="11111111-1111-1111-1111-aaaaaaaa0001"'), "Tobi Lawal", /not the Hawks/],
+    ] as const) {
+      const b = new RecordedBrowser({ [gleagueFaUrl(name)]: page });
+      const r = await placeGleagueBid(b, { ...bid, name, amount: 1_000 });
+      expect(r.outcome === "failed" ? r.reason : "").toMatch(why);
+      expect(b.posts).toEqual([]);
+    }
+  });
+
+  it("calls a post the re-read does not show a failure that may have reached FODS", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, () => JSON.stringify({ message: "Bid placed" }));
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: true });
+  });
+});
+
+/** A player page's own-team switches as FODS served them for Ngoy on Dec 6 (the forms only). */
+function playerPage(id: string, opts: { twoWay: boolean; gLeague: boolean; own?: boolean }): string {
+  return `<html><head><title>Ngoy - Front Office Dynasty</title></head><body><main>${opts.own === false ? "" : "YOU OWN THIS TEAM"}
+<form method="POST" action="/nba/player/${id}/contract"><input name="c_2026"></form>
+<form method="POST" action="/nba/player/${id}/two-way" style="display: inline;"> <input type="hidden" name="value" value="${opts.twoWay ? "false" : "true"}"> <button type="submit">${opts.twoWay ? "✓" : "+"} TWO-WAY </button> </form>
+<form method="POST" action="/nba/player/${id}/g-league" style="display: inline;"> <input type="hidden" name="value" value="${opts.gLeague ? "false" : "true"}"> <button type="submit">${opts.gLeague ? "✓" : "+"} G-LEAGUE </button> </form>
+<form method="POST" action="/nba/player/${id}/drop"><button>⚙ Force-drop</button></form>
+</main></body></html>`;
+}
+
+describe("switchToTwoWay", () => {
+  const url = `https://frontofficedynastysports.com/nba/player/${CHOMCHE}`;
+  it("reads the switches", () => {
+    expect(parsePlayerForms(playerPage(CHOMCHE, { twoWay: false, gLeague: true }), CHOMCHE)).toEqual({ ownPlayer: true, twoWay: false, gLeague: true, name: "Ngoy" });
+  });
+
+  it("posts the two-way form and confirms from the re-read", async () => {
+    const b = new RecordedBrowser({ [url]: playerPage(CHOMCHE, { twoWay: false, gLeague: true }) }, (_u, _b, pages) => {
+      pages.set(url, playerPage(CHOMCHE, { twoWay: true, gLeague: true }));
+    });
+    const r = await switchToTwoWay(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(b.posts).toEqual([{ url: twoWayUrl(CHOMCHE), body: { value: "true", encoding: "urlencoded" } }]);
+  });
+
+  it("posts nothing for another team's player, one already two-way, or one not in the G-League unit", async () => {
+    for (const page of [playerPage(CHOMCHE, { twoWay: false, gLeague: true, own: false }), playerPage(CHOMCHE, { twoWay: true, gLeague: true }), playerPage(CHOMCHE, { twoWay: false, gLeague: false })]) {
+      const b = new RecordedBrowser({ [url]: page });
+      await switchToTwoWay(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
+      expect(b.posts).toEqual([]);
+    }
+  });
+});

@@ -1,0 +1,282 @@
+/**
+ * G-League free agency and the two-way switch on FODS (Kyle, Dec 6 2026: "i just want you to pick up players and have a
+ * roaster", "so lets build it out where you can do it"). Read on Kyle's signed-in page Dec 6 2026
+ * (`fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html`, the player page's forms in docs/FODS-CONNECTOR.md):
+ *
+ * - `/nba/gleague-fa[?q=&pos=]`: "Your G-League Budget" (Budget, Committed (open bids), Available), "Live Auctions"
+ *   (Player, Pos, NBA, GP, High Bid, Leader, Closes as `.glfa-countdown[data-expires]`), "Eligible Players" (Player as a
+ *   `/nba/player/<uuid>` link, Pos, NBA, GP, Current Bid, Leader, and a Bid button `openBid(this, '<uuid>', <high>)`).
+ * - A bid: the page's script posts FormData `player_id`, `team_id`, `amount` to `/nba/gleague-fa/bid` and reads JSON
+ *   (`{ error }` on a refusal). The minimum is the high bid + $1,000, in $1,000 steps.
+ * - The two-way switch: a plain form on the player page, `POST /nba/player/<uuid>/two-way` with `value=true` (the button
+ *   "+ TWO-WAY"; the G-League switch beside it shows "✓ G-LEAGUE" with `value=false` when on).
+ *
+ * The same page shows Kyle's account commissioner tools (Close Period, the pool's ✕ and Restore); the player page a
+ * force-drop and the G-League / main-roster switches. The write gate refuses all of them (`FORBIDDEN_WRITE_PATTERNS`).
+ * Every write here is read before and re-read after: `confirmed` only when the re-read shows it.
+ */
+import { type FodsBrowser, guarded, isSignInPage, LoginRequiredError } from "./browser";
+import { FODS_ORIGIN } from "./browser";
+
+export const GLEAGUE_FA_PATH = "/nba/gleague-fa";
+export const GLEAGUE_BID_URL = `${FODS_ORIGIN}/nba/gleague-fa/bid`;
+export const GLEAGUE_STEP = 1_000;
+
+export function gleagueFaUrl(q?: string): string {
+  const u = new URL(GLEAGUE_FA_PATH, FODS_ORIGIN);
+  if (q) u.searchParams.set("q", q);
+  return u.toString();
+}
+export function twoWayUrl(playerId: string): string {
+  return `${FODS_ORIGIN}/nba/player/${playerId}/two-way`;
+}
+
+export interface GleagueFaRow {
+  id: string;
+  name: string;
+  pos: string;
+  nbaTeam?: string;
+  /** NBA games FODS shows ("—" when none). */
+  gp?: number;
+  /** The current high bid (0: no bids). */
+  high: number;
+  leader?: string;
+  /** FODS marks the signed-in owner's own lead "(you)". */
+  mine?: boolean;
+  /** Live auctions: when the 24 hours end (ISO). */
+  expires?: string;
+}
+
+export interface GleagueFaPage {
+  periodOpen: boolean;
+  budget?: { team: string; budget: number; committed: number; available: number };
+  live: GleagueFaRow[];
+  eligible: GleagueFaRow[];
+  /** The bid modal's own team (`#bid-team`): the team a bid from this page goes for. */
+  bidTeamId?: string;
+}
+
+const text = (h: string) =>
+  h
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const dollars = (s: string) => {
+  const m = s.match(/\$\s*([\d,]+)/);
+  return m ? Number(m[1]!.replace(/,/g, "")) : undefined;
+};
+
+/** The section of the page after the header whose title matches, up to the next section header. */
+function section(html: string, title: RegExp): string | undefined {
+  const parts = html.split(/<div class="tc-section-header"/i);
+  for (const p of parts.slice(1)) {
+    const head = p.slice(0, p.indexOf("</div>") + 6);
+    if (title.test(text(head))) return p;
+  }
+  return undefined;
+}
+
+function rows(sec: string | undefined): string[][] {
+  if (!sec) return [];
+  const body = sec.match(/<tbody>([\s\S]*?)<\/tbody>/i)?.[1] ?? "";
+  return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1]!.matchAll(/<td\b[^>]*>[\s\S]*?<\/td>/gi)].map((c) => c[0]));
+}
+
+function playerRow(cells: string[], live: boolean): GleagueFaRow | undefined {
+  const link = cells[0]?.match(/href="\/nba\/player\/([0-9a-f-]{36})"[^>]*>([\s\S]*?)<\/a>/i);
+  if (!link) return undefined;
+  const gp = text(cells[3] ?? "");
+  const bidArg = cells.join(" ").match(/openBid\(this,\s*'([0-9a-f-]{36})',\s*(\d+)?\s*\)/);
+  const highCell = dollars(text(cells[4] ?? ""));
+  const leaderCell = text(cells[5] ?? "");
+  const mine = /\(you\)\s*$/i.test(leaderCell);
+  const leader = leaderCell.replace(/\s*\(you\)\s*$/i, "");
+  const expires = live ? (cells[6] ?? "").match(/data-expires="([^"]+)"/)?.[1] : undefined;
+  return {
+    id: link[1]!,
+    name: text(link[2]!),
+    pos: text(cells[1] ?? ""),
+    ...(text(cells[2] ?? "") ? { nbaTeam: text(cells[2] ?? "") } : {}),
+    ...(/^\d+$/.test(gp) ? { gp: Number(gp) } : {}),
+    high: bidArg?.[2] !== undefined ? Number(bidArg[2]) : (highCell ?? 0),
+    ...(leader && !/^no bids$/i.test(leader) && leader !== "—" ? { leader } : {}),
+    ...(mine ? { mine } : {}),
+    ...(expires ? { expires } : {}),
+  };
+}
+
+export function parseGleagueFaPage(html: string): GleagueFaPage {
+  const budgetRows = rows(section(html, /your g-league budget/i));
+  const b = budgetRows[0];
+  const budget =
+    b && b.length >= 4
+      ? { team: text(b[0]!), budget: dollars(text(b[1]!)) ?? 0, committed: dollars(text(b[2]!)) ?? 0, available: dollars(text(b[3]!)) ?? 0 }
+      : undefined;
+  const live = rows(section(html, /live auctions/i))
+    .map((c) => playerRow(c, true))
+    .filter((r): r is GleagueFaRow => !!r);
+  const eligible = rows(section(html, /eligible players/i))
+    .map((c) => playerRow(c, false))
+    .filter((r): r is GleagueFaRow => !!r);
+  const bidTeamId = html.match(/id="bid-team"[^>]*value="([0-9a-f-]{36})"/i)?.[1] ?? html.match(/value="([0-9a-f-]{36})"[^>]*id="bid-team"/i)?.[1];
+  const first = html.search(/<div class="tc-section-header"/i);
+  const head = first >= 0 ? html.slice(0, first) : html;
+  return { periodOpen: /PERIOD OPEN/i.test(text(head)), ...(budget ? { budget } : {}), live, eligible, ...(bidTeamId ? { bidTeamId } : {}) };
+}
+
+/** A name as FODS and the feed compare it. */
+const key = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
+
+/** The row for a player on the page: by uuid when known, else the one row whose name matches. */
+export function findRow(page: GleagueFaPage, who: { id?: string; name: string }): { row: GleagueFaRow; live: boolean } | undefined {
+  for (const [list, live] of [[page.live, true], [page.eligible, false]] as const) {
+    const byId = who.id ? list.find((r) => r.id === who.id) : undefined;
+    if (byId) return { row: byId, live };
+  }
+  for (const [list, live] of [[page.live, true], [page.eligible, false]] as const) {
+    const named = list.filter((r) => key(r.name) === key(who.name));
+    if (named.length === 1) return { row: named[0]!, live };
+  }
+  return undefined;
+}
+
+async function readPage(browser: FodsBrowser, url: string): Promise<GleagueFaPage> {
+  const page = await browser.get(url);
+  if (isSignInPage(page)) throw new LoginRequiredError(page.finalUrl);
+  if (page.status >= 400) throw new Error(`FODS answered HTTP ${page.status} for ${new URL(url).pathname}`);
+  return parseGleagueFaPage(page.html);
+}
+
+export interface PlaceBidInput {
+  /** The Hawks' FODS team uuid: the page's own bid team must be this one. */
+  ownTeamId: string;
+  /** The franchise name FODS shows as the leader for the Hawks ("Atlanta Hawks"). */
+  ownTeamName: string;
+  playerId?: string;
+  name: string;
+  amount: number;
+  /** Never more than this, whatever the page's minimum (Kyle's per-player cap). */
+  maxAmount: number;
+}
+
+export type PlaceBidResult =
+  | { outcome: "confirmed"; posted: boolean; playerId: string; amount: number; expires?: string; verifiedAt: Date; note: string }
+  | { outcome: "failed"; posted: boolean; playerId?: string; reason: string; detail?: unknown };
+
+/**
+ * Bid on one G-League free agent for the Hawks. Read the page (searched by name) first: nothing is posted when free
+ * agency is closed, the player is not on the page, the page's bid team is not the Hawks, the Hawks already lead (at
+ * this amount or more: nothing to do), the amount is under the page's minimum (high + $1,000), off the $1,000 steps,
+ * over the cap, or over the budget FODS shows available. After the post the page is read again: `confirmed` only when
+ * the Hawks show as the leader at the amount.
+ */
+export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): Promise<PlaceBidResult> {
+  const browser = guarded(raw, ["gleague-bid"]);
+  if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's bid form; nothing was posted" };
+  const url = gleagueFaUrl(input.name);
+  const before = await readPage(browser, url);
+  if (!before.periodOpen) return { outcome: "failed", posted: false, reason: "G-League free agency is closed on FODS; nothing was posted" };
+  if (before.bidTeamId !== input.ownTeamId) return { outcome: "failed", posted: false, reason: `the page's bid team is ${before.bidTeamId ?? "missing"}, not the Hawks (${input.ownTeamId}); nothing was posted` };
+  const found = findRow(before, { ...(input.playerId ? { id: input.playerId } : {}), name: input.name });
+  if (!found) return { outcome: "failed", posted: false, reason: `${input.name} is not on FODS's G-League free-agent page (signed, removed, or another name); nothing was posted` };
+  const { row } = found;
+  const ours = (r: GleagueFaRow) => r.mine === true || r.leader === input.ownTeamName;
+  if (ours(row) && row.high >= input.amount) {
+    return { outcome: "confirmed", posted: false, playerId: row.id, amount: row.high, ...(row.expires ? { expires: row.expires } : {}), verifiedAt: new Date(), note: `the Hawks already lead at $${row.high.toLocaleString("en-US")} (nothing posted)` };
+  }
+  const min = row.high + GLEAGUE_STEP;
+  if (input.amount % GLEAGUE_STEP !== 0) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is not in $1,000 steps; nothing was posted` };
+  if (input.amount < min) return { outcome: "failed", posted: false, playerId: row.id, reason: `the high bid is now $${row.high.toLocaleString("en-US")} (${row.leader ?? "no leader"}): the minimum is $${min.toLocaleString("en-US")}, over the approved $${input.amount.toLocaleString("en-US")}; nothing was posted`, detail: { high: row.high, leader: row.leader } };
+  if (input.amount > input.maxAmount) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is over the $${input.maxAmount} cap; nothing was posted` };
+  if (before.budget && input.amount > before.budget.available) return { outcome: "failed", posted: false, playerId: row.id, reason: `FODS shows $${before.budget.available.toLocaleString("en-US")} available, under $${input.amount.toLocaleString("en-US")}; nothing was posted` };
+  let reply;
+  try {
+    reply = await browser.postForm(GLEAGUE_BID_URL, { player_id: row.id, team_id: input.ownTeamId, amount: String(input.amount) }, "multipart");
+  } catch (e) {
+    // It may have left: the re-read below is the only word on it, never a second post.
+    reply = { html: JSON.stringify({ error: `no answer: ${(e as Error).message.slice(0, 200)}` }), finalUrl: GLEAGUE_BID_URL, status: 0, fetchedAt: new Date() };
+  }
+  // FODS answers JSON: {"message":"Bid placed"} or {"error":"..."} (e.g. "that player has already been won": a released
+  // two-way stays won and cannot be bid on again, Dec 6 2026).
+  let answer: { error?: string; message?: string } | undefined;
+  try {
+    answer = JSON.parse(reply.html) as { error?: string; message?: string };
+  } catch {
+    answer = undefined;
+  }
+  const after = await readPage(browser, url).catch(() => undefined);
+  const now = after ? findRow(after, { id: row.id, name: row.name }) : undefined;
+  if (now && ours(now.row) && now.row.high === input.amount) {
+    return { outcome: "confirmed", posted: true, playerId: row.id, amount: input.amount, ...(now.row.expires ? { expires: now.row.expires } : {}), verifiedAt: new Date(), note: `the re-read shows the Hawks leading at $${input.amount.toLocaleString("en-US")}${now.row.expires ? ` until ${now.row.expires}` : ""}` };
+  }
+  const reason = answer?.error ? `FODS refused the bid: ${answer.error}` : now ? `the re-read shows ${now.row.leader ?? "no leader"} at $${now.row.high.toLocaleString("en-US")}, not the Hawks at $${input.amount.toLocaleString("en-US")}` : "the re-read did not show the player";
+  return { outcome: "failed", posted: !answer?.error, playerId: row.id, reason, detail: { status: reply.status, answer: reply.html.slice(0, 300) } };
+}
+
+export interface PlayerFormState {
+  /** The page says the signed-in owner owns this player's team. */
+  ownPlayer: boolean;
+  /** The two-way switch: on (`value=false` would turn it off) or off (`value=true` turns it on); absent when not shown. */
+  twoWay?: boolean;
+  /** The G-League switch, the same way. */
+  gLeague?: boolean;
+  name?: string;
+}
+
+/** The player page's own-team switches (the two-way and G-League forms' hidden `value`: the state a press sets). */
+export function parsePlayerForms(html: string, playerId: string): PlayerFormState {
+  const form = (name: string) => html.match(new RegExp(`<form[^>]*action="/nba/player/${playerId}/${name}"[^>]*>([\\s\\S]*?)</form>`, "i"))?.[1];
+  const state = (f: string | undefined) => {
+    const v = f?.match(/name="value"\s+value="(true|false)"/i)?.[1] ?? f?.match(/value="(true|false)"\s+name="value"/i)?.[1];
+    return v === undefined ? undefined : v === "false";
+  };
+  const tw = state(form("two-way"));
+  const gl = state(form("g-league"));
+  const name = html.match(/<title>\s*([^<-]+?)\s*-/i)?.[1];
+  return { ownPlayer: /YOU OWN THIS TEAM/i.test(html), ...(tw !== undefined ? { twoWay: tw } : {}), ...(gl !== undefined ? { gLeague: gl } : {}), ...(name ? { name: name.trim() } : {}) };
+}
+
+export type TwoWayResult = { outcome: "confirmed"; posted: boolean; verifiedAt: Date; note: string } | { outcome: "failed"; posted: boolean; reason: string; detail?: unknown };
+
+/**
+ * Switch one of the Hawks' G-League players to a two-way contract. Read his page first: nothing is posted unless the
+ * page says the Hawks own him, he is in the G-League unit, and the two-way switch is off. After the post the page is read
+ * again: `confirmed` only when the switch shows on. (Whether he may be two-way, a G-League free agent the Hawks won and
+ * under 82 NBA games, is the planner's check: FODS shows the switch on every own player.)
+ */
+export async function switchToTwoWay(raw: FodsBrowser, input: { playerId: string; name: string }): Promise<TwoWayResult> {
+  const browser = guarded(raw, ["two-way"]);
+  if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's two-way form; nothing was posted" };
+  const pageUrl = `${FODS_ORIGIN}/nba/player/${input.playerId}`;
+  const read = async () => {
+    const p = await browser.get(pageUrl);
+    if (isSignInPage(p)) throw new LoginRequiredError(p.finalUrl);
+    if (p.status >= 400) throw new Error(`FODS answered HTTP ${p.status} for his page`);
+    return parsePlayerForms(p.html, input.playerId);
+  };
+  const before = await read();
+  if (!before.ownPlayer) return { outcome: "failed", posted: false, reason: `FODS does not show ${input.name} on the Hawks; nothing was posted` };
+  if (before.twoWay === true) return { outcome: "confirmed", posted: false, verifiedAt: new Date(), note: `${input.name} is already on a two-way (nothing posted)` };
+  if (before.twoWay === undefined) return { outcome: "failed", posted: false, reason: `no two-way switch on ${input.name}'s page; nothing was posted` };
+  if (before.gLeague !== true) return { outcome: "failed", posted: false, reason: `${input.name} is not in the G-League unit on FODS; nothing was posted` };
+  let status = 0;
+  try {
+    status = (await browser.postForm(twoWayUrl(input.playerId), { value: "true" }, "urlencoded")).status;
+  } catch (e) {
+    status = 0;
+    void e;
+  }
+  const after = await read().catch(() => undefined);
+  if (after?.twoWay === true) return { outcome: "confirmed", posted: true, verifiedAt: new Date(), note: `the re-read shows ${input.name} on a two-way` };
+  return { outcome: "failed", posted: true, reason: `the re-read does not show ${input.name} on a two-way (HTTP ${status})`, detail: after };
+}

@@ -19,6 +19,8 @@ import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refre
 import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
+import { readGleagueFa } from "../lib/hawks-gleague";
+import { runGleaguePlan } from "./hawks-slack";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
 
@@ -85,6 +87,21 @@ export const hawksCap = schedules.task({
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
       const r = await runReadRequest(db, request.id, readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
+      // G-League free agency (Kyle, Dec 6 2026): FODS's page and the best targets' searches (reads only, about one
+      // Browserless unit), then the plan on Kyle's to-do. Never fails the salary read.
+      let gleague = "";
+      try {
+        const fods = openFods();
+        try {
+          const g = await readGleagueFa(db, fods, { now: new Date() });
+          gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
+        } finally {
+          await fods.close();
+        }
+      } catch (e) {
+        gleague = `read failed: ${(e as Error).message.slice(0, 200)}`;
+      }
+      logger.info("hawks g-league read", { gleague, plan: await runGleaguePlan(db, "nightly") });
       // The league map runs after it (the salary read failing or not: the map stands on Fantrax), once per night.
       try {
         const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());

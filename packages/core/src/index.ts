@@ -34,6 +34,10 @@ export const ACTION_TYPES = [
   "trade_respond",
   "contract",
   "draft_pick",
+  // The Hawks' G-League roster on FODS (Kyle, Dec 6 2026): a bid in G-League free agency, a G-League signing switched
+  // to a two-way contract. Never a call-up.
+  "gleague_bid",
+  "two_way",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
