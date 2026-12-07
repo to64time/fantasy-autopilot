@@ -11,6 +11,9 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The weekly GM report** (Session 5o, PR on `claude/project-thread-yfmtqb`; live once merged, Deploy jobs run and
+  Vercel builds): Sundays 6 PM PT, one short push (a line each: the tank, trade talks, G League, deadlines, HypeSeason,
+  autopilot) and the whole report on `/report`. Reads only stored data; no new schedule, no Browserless unit.
 - **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
   0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
   #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and

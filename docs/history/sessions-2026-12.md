@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 5o — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+- Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
+- Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
+  `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
+  tied 3rd-7th worst, bottom 3 39%; four open talks; six G-League bids leading ($9k); Dec 31 / Jan 1 / Jan 15;
+  HypeSeason 9-3, playoffs locked, title 34%; eight moves confirmed this week. The week-over-week move of the bottom-3
+  chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
+- Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
+  in `bookings.test.ts`.
+
+---
+
 ## Session 5n — Sun Dec 6 (evening), 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
 - Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
 - Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,

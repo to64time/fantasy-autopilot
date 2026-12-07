@@ -243,3 +243,20 @@ export function notifyReleaseBooking(now: Date, tz: string): { at: Date; idempot
   const at = localInstant(today, QUIET_HOURS_END, tz);
   return at > now ? { at, idempotencyKey: `notify-release|${today}` } : undefined;
 }
+
+/**
+ * The weekly GM report (Kyle, Dec 6 2026: "a Sunday summary of the tank standings, trade talks, G League, and upcoming
+ * deadlines"): one `weekly-report` run at 6:00 PM Pacific each Sunday, after the day's early NFL games and before the
+ * week's Hawks moves, booked by the 4 AM planner as a delayed run (a schedule of its own would fire up to an hour late
+ * and take one of the free plan's 10). Keyed by the day, so a re-run of the planner books nothing twice. None on other
+ * days or once 6 PM has passed.
+ */
+export const WEEKLY_REPORT_DAY = "Sun";
+export const WEEKLY_REPORT_TIME = "18:00";
+
+export function weeklyReportBooking(now: Date, tz: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
+  const today = localParts(now, tz);
+  if (today.weekday !== WEEKLY_REPORT_DAY) return undefined;
+  const at = localInstant(today.date, WEEKLY_REPORT_TIME, tz);
+  return at > now ? { at, reason: "Sunday GM report", idempotencyKey: `weekly-report|${today.date}` } : undefined;
+}
