@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 5l (autopilot, Phase 0 + the trade agent in shadow) — Sun Dec 6, 2026, about 5:35 to 6:00 PM PST
+- Asked by Kyle: "ok lets do a big brainstorm and then you build this so you can run it yourself"; "i want the plan to
+  be a long term plan". The plan, a Claude doc: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS (three layers: the
+  jobs, a policy engine, a daily GM session; five tiers plus Shadow; limits; Stop; the journal; seven phases from now to
+  2029-30 and after; the five standing rules it would need lifted). His pick: **Foundation + Hawks deadline run**.
+- Built (PR on `claude/project-thread-v15khc`): `packages/autopilot` (`decide`, the policy `leagues/autopilot.json`,
+  every new Hawks kind at shadow), the journal `autopilot_decisions` (migration 0014, RLS on), Stop / Resume (a global
+  pause) on the home page and the new `/autopilot` page (tiers, limits, the deadline dates within 45 days, tonight's
+  pitches, every decision), the Hawks auto lineup journaled (no change in what it does), and the trade agent v1
+  (`apps/worker/src/lib/trade-agent.ts`): after the nightly sweep, the 3 best brainstorm ideas (expected version, a gain
+  both ways, salary legal, one per team and player, none repeated within 7 days) journaled with the Slack message each
+  would send. Nothing is sent: `trade_pitch` is shadow.
+- Open for Kyle in the doc's comments: how messages go out (the GM session with the connector's tag, or a posting
+  token), the G-League limits, and NFL lineups on a veto window.
+
 ## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
 - Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
   `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),

@@ -670,6 +670,35 @@ export const pushSubscriptions = pgTable(
   (t) => [uniqueIndex("push_subscriptions_endpoint").on(t.endpoint)],
 );
 
+/**
+ * The autopilot's journal (Phase 0 of the plan, Dec 6 2026): one row per verdict `@fa/autopilot` decide gave a move,
+ * whatever it was (act, veto, ask, kyle, refuse, log, wait). What was seen and why (`reasons`, `facts`), the tier that
+ * applied, the ledger row it became when there is one, and what came of it (`result`, written later: the platform's
+ * re-read, Kyle's Stop, a week-later grade). Kept for good: the weekly report and the tier changes read it.
+ */
+export const autopilotDecisions = pgTable(
+  "autopilot_decisions",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").references(() => leagues.id),
+    kind: text("kind").notNull(),
+    subject: text("subject").notNull(),
+    tier: text("tier").notNull(),
+    outcome: text("outcome").notNull(),
+    reasons: jsonb("reasons").$type<string[]>().notNull(),
+    facts: jsonb("facts"),
+    /** For a veto or a wait: when it runs unless stopped. */
+    dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }),
+    actionId: text("action_id").references(() => actions.id),
+    /** Who asked: the job or session ("hawks-daily", "gm-session"). */
+    source: text("source").notNull(),
+    result: text("result"),
+    resultAt: timestamp("result_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("autopilot_decisions_recent").on(t.createdAt), index("autopilot_decisions_league_kind").on(t.leagueId, t.kind, t.createdAt)],
+);
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -685,3 +714,4 @@ export type Scan = typeof scans.$inferSelect;
 export type ScanHit = typeof scanHits.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+export type AutopilotDecision = typeof autopilotDecisions.$inferSelect;

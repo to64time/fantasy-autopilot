@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 11:30 AM PST (Session 5g: the small fixes batch, PR open; extensions close Dec 31)
+# Handoff — Sun Dec 6, 2026, about 6:00 PM PST (Session 5l: the autopilot's foundation and trade agent, PR open)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,12 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The autopilot, Phase 0 + the trade agent in shadow** (Session 5l, PR on `claude/project-thread-v15khc`; live once
+  merged, Set up database for migration 0014, Deploy jobs and Vercel's build). Kyle's ask: the system runs his whole
+  team (plan: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS; his pick: Foundation + Hawks deadline run). Every
+  move kind gets a tier from `leagues/autopilot.json` through `@fa/autopilot` decide; verdicts land in
+  `autopilot_decisions`; Stop on the home page pauses everything. Each night the trade agent journals up to 3 pitches
+  with their messages (shadow: never sent). No standing rule changed.
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
@@ -65,9 +71,9 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
 
 ## Next
-1. Merge 5g's PR after CI, run Deploy jobs (the worker) and check the site after Vercel's build; then a test tap of
-   Refresh leaves a `site-tap` row and a `league-refresh` request.
-2. The DM read since Sat 3:20 PM (not done in 5g); FODS's nightly read with the fees paid; once Memphis approves
-   Simmons' DPE, the checker and the buyer screen with it.
-3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers); FO-1c after Dec 15.
+1. Merge the autopilot PR after CI, then Set up database (migration 0014), Deploy jobs and check `/autopilot` live;
+   Kyle answers the plan doc's three questions (message path, G-League limits, NFL veto).
+2. Once he lifts a rule: move that kind's tier in `leagues/autopilot.json` (with his words in DECISIONS), then the
+   sending path for pitches and the daily GM session (a scheduled Claude session on this repo).
+3. The DM read since Sat 3:20 PM (not done in 5g or 5l); the trade answers (Sam on Achiuwa for Poeltl).
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

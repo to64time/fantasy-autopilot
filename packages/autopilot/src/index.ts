@@ -1,0 +1,255 @@
+/**
+ * The autopilot's policy engine (Kyle, Dec 6 2026: "you build this so you can run it yourself"; the plan:
+ * https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). Every move any part of the system proposes goes through
+ * `decide` before it can run: the policy file (`leagues/autopilot.json`) gives its kind a tier, and the limits are
+ * checked here, in code, never by judgment. Pure: the caller reads the state (pauses, spend, counts, the platform's
+ * freshness) and records the verdict in the journal (`@fa/db` recordDecision).
+ *
+ * Tiers, from least to most of Kyle:
+ *   auto     → act now; the push says what changed;
+ *   veto     → push first; act at the deadline unless Kyle taps Stop;
+ *   approve  → wait for one tap;
+ *   kyle     → the system drafts, Kyle does it himself;
+ *   never    → refused;
+ *   shadow   → decide and log what would have happened, never act (every new kind starts here).
+ */
+import { z } from "zod";
+
+export const TIERS = ["shadow", "auto", "veto", "approve", "kyle", "never"] as const;
+export type Tier = (typeof TIERS)[number];
+
+/** What the system can do for Kyle, across both leagues. The ledger's action types plus the moves it has no row for yet. */
+export const MOVE_KINDS = [
+  "set_lineup",
+  "late_swap",
+  "add_drop",
+  "stream_kdef",
+  "read_refresh",
+  "gleague_bid",
+  "two_way_convert",
+  "offer_decline",
+  "trade_pitch",
+  "trade_counter",
+  "trade_accept",
+  "extension",
+  "renounce",
+  "fa_offer",
+  "dpe_use",
+  "fee_payment",
+  "league_post",
+  "call_up",
+  "commissioner_control",
+] as const;
+export type MoveKind = (typeof MOVE_KINDS)[number];
+
+/** What a verdict tells the caller to do. `wait` = allowed later (quiet hours, a follow-up too soon); `until` says when. */
+export const OUTCOMES = ["act", "veto", "ask", "kyle", "refuse", "log", "wait"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+const tierMap = z.partialRecord(z.enum(MOVE_KINDS), z.enum(TIERS));
+const hour = z.number().int().min(0).max(23);
+
+const limitsSchema = z
+  .object({
+    gleagueBidMax: z.number().nonnegative().optional(),
+    gleagueMonthMax: z.number().nonnegative().optional(),
+    gleagueBudget: z.number().nonnegative().optional(),
+    /** The payroll line no move may cross without Approve: a ruleset line's name ("tax", "apron1", "apron2"). */
+    payrollCeiling: z.enum(["tax", "apron1", "apron2"]).optional(),
+    /** Players never sent away, matched on the name (case and accents ignored, a last name alone matches). */
+    untouchable: z.array(z.string().min(1)).optional(),
+    /** The least dynasty value a trade may leave the Hawks with, on the front office's weights (0 = never lose value). */
+    tradeValueFloor: z.number().optional(),
+    pitchesPerOwnerPerDay: z.number().int().nonnegative().optional(),
+    followUpQuietHours: z.number().nonnegative().optional(),
+    /** [start, end) in Pacific hours when no message goes out, e.g. [23, 8]. */
+    quietHoursPT: z.tuple([hour, hour]).optional(),
+    autoMovesPerDay: z.number().int().nonnegative().optional(),
+    addDropsPerWeek: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+export type Limits = z.infer<typeof limitsSchema>;
+
+const leaguePolicySchema = z.object({ tiers: tierMap, tierNotes: z.partialRecord(z.enum(MOVE_KINDS), z.string()).optional(), limits: limitsSchema }).strict();
+export const policySchema = z.object({ version: z.literal(1), note: z.string().optional(), leagues: z.record(z.string(), leaguePolicySchema) }).strict();
+export type Policy = z.infer<typeof policySchema>;
+export type LeaguePolicy = z.infer<typeof leaguePolicySchema>;
+
+/** Kinds that no policy file can lift above `never` (CLAUDE.md; Kyle, Dec 6 2026 on call-ups). */
+export const HARD_NEVER: ReadonlySet<MoveKind> = new Set(["call_up", "commissioner_control"]);
+/** Kinds that send something to another person: quiet hours and per-owner counts apply. */
+export const MESSAGE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "offer_decline", "trade_accept"]);
+/** Kinds where a player leaves the team: the untouchable list and the value floor apply. */
+export const TRADE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "trade_accept"]);
+
+/** Parse a policy file; throws with every problem named, so a bad edit never loads half a policy. */
+export function loadPolicy(input: unknown): Policy {
+  const r = policySchema.safeParse(input);
+  if (!r.success) throw new Error(`autopilot policy: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  for (const [league, p] of Object.entries(r.data.leagues)) {
+    for (const k of HARD_NEVER) {
+      const t = p.tiers[k];
+      if (t && t !== "never") throw new Error(`autopilot policy: ${league}.${k} must stay never (it is ${t})`);
+    }
+  }
+  return r.data;
+}
+
+/** The tier a kind has in a league: the file's, `shadow` when the file does not list it, `never` for the hard nevers. */
+export function tierOf(policy: Policy, leagueId: string, kind: MoveKind): Tier {
+  if (HARD_NEVER.has(kind)) return "never";
+  return policy.leagues[leagueId]?.tiers[kind] ?? "shadow";
+}
+
+/** A move as the caller sees it. Only the facts a check needs; anything missing skips that check's "can act" path. */
+export interface Move {
+  leagueId: string;
+  kind: MoveKind;
+  /** One line for the journal and the push: "Bid $2,000 on Chandler", "Pitch Achiuwa for Poeltl + 2032 2nd to Sam". */
+  subject: string;
+  /** Dollars this move spends from a budget (a G-League bid). */
+  amount?: number;
+  /** Payroll after the move, and the ceiling line's value, in dollars. */
+  payrollAfter?: number;
+  ceiling?: number;
+  /** Players the Hawks send away. */
+  outgoing?: readonly string[];
+  /** Dynasty value the move leaves the Hawks with (theirs in minus ours out, the front office's weights). */
+  valueDelta?: number;
+  /** The other owner, for message counts. */
+  counterparty?: string;
+  /** The CBA validators' verdict, when the move has one: unclear or illegal never acts. */
+  legal?: "legal" | "illegal" | "unclear";
+}
+
+/** What the caller read before asking. */
+export interface State {
+  now: Date;
+  /** A global or league pause (the Stop button) covering this move. */
+  paused: boolean;
+  /** Any reason the system cannot see well enough to act alone: a stale read, a sign-in prompt, a low budget. */
+  blind?: string;
+  /** Moves this league's autopilot already made today (act + veto that ran). */
+  autoMovesToday?: number;
+  /** G-League dollars bid this month (open + won), and dollars spent of the season's budget. */
+  gleagueMonthSpent?: number;
+  gleagueBudgetUsed?: number;
+  /** Messages to this counterparty today, and when the last one went. */
+  messagesToCounterpartyToday?: number;
+  lastMessageToCounterparty?: Date;
+}
+
+export interface Verdict {
+  outcome: Outcome;
+  tier: Tier;
+  /** Every reason the verdict is what it is, in the order checked; the journal stores them. */
+  reasons: string[];
+  /** For `wait`: the earliest time the move may go. */
+  until?: Date;
+}
+
+/** Order of how much of Kyle a tier asks; a limit can only move a move up this ladder, never down. */
+const RANK: Record<Exclude<Tier, "shadow">, number> = { auto: 0, veto: 1, approve: 2, kyle: 3, never: 4 };
+const OUTCOME_OF: Record<Tier, Outcome> = { shadow: "log", auto: "act", veto: "veto", approve: "ask", kyle: "kyle", never: "refuse" };
+
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Whether a player is on the untouchable list: the full name, or a listed last name alone. */
+export function isUntouchable(player: string, list: readonly string[]): boolean {
+  const p = norm(player);
+  return list.some((u) => {
+    const n = norm(u);
+    return p === n || (!n.includes(" ") && p.split(" ").at(-1) === n);
+  });
+}
+
+/** The Pacific hour of a time (0-23). */
+export function pacificHour(d: Date): number {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d));
+}
+
+/** Whether a Pacific hour is inside [start, end), wrapping past midnight. */
+export function inQuietHours(h: number, [start, end]: readonly [number, number]): boolean {
+  return start <= end ? h >= start && h < end : h >= start || h < end;
+}
+
+/** The next whole hour at which quiet hours end. */
+function quietEnds(now: Date, end: number): Date {
+  const t = new Date(now.getTime());
+  t.setUTCMinutes(0, 0, 0);
+  for (let i = 0; i < 25; i++) {
+    t.setTime(t.getTime() + 3_600_000);
+    if (pacificHour(t) === end) return t;
+  }
+  return t;
+}
+
+/**
+ * The verdict on one move. Order: refusals first (a hard never, the tier, the CBA, the untouchable list, the value
+ * floor, the budget), then the Stop button (everything left becomes `log`), then what lifts a move to Approve (blind,
+ * the daily count, a limit), then timing (quiet hours, one pitch a day, the follow-up gap).
+ */
+export function decide(policy: Policy, move: Move, state: State): Verdict {
+  const reasons: string[] = [];
+  const lp = policy.leagues[move.leagueId];
+  const limits: Limits = lp?.limits ?? {};
+  let tier = tierOf(policy, move.leagueId, move.kind);
+  reasons.push(lp ? `tier ${tier} for ${move.kind}` : `no policy for league ${move.leagueId}: shadow`);
+  const refuse = (why: string): Verdict => ({ outcome: "refuse", tier, reasons: [...reasons, why] });
+
+  if (tier === "never") return { outcome: "refuse", tier, reasons };
+  if (move.legal === "illegal") return refuse("the CBA validators reject it");
+  if (move.legal === "unclear") return refuse("a rule it rests on is unclear (ask the commissioner first)");
+  if (TRADE_KINDS.has(move.kind)) {
+    const hit = (move.outgoing ?? []).find((p) => isUntouchable(p, limits.untouchable ?? []));
+    if (hit) return refuse(`${hit} is untouchable`);
+    if (limits.tradeValueFloor !== undefined && move.valueDelta !== undefined && move.valueDelta < limits.tradeValueFloor) {
+      return refuse(`value ${move.valueDelta.toFixed(1)} is under the floor ${limits.tradeValueFloor}`);
+    }
+  }
+  if (move.kind === "gleague_bid" && move.amount !== undefined && limits.gleagueBudget !== undefined) {
+    if ((state.gleagueBudgetUsed ?? 0) + move.amount > limits.gleagueBudget) return refuse(`over the G-League budget of $${limits.gleagueBudget.toLocaleString("en-US")}`);
+  }
+
+  if (state.paused) return { outcome: "log", tier, reasons: [...reasons, "Stop is on: logged, not done"] };
+  if (tier === "shadow" || tier === "kyle") return { outcome: OUTCOME_OF[tier], tier, reasons };
+
+  const lift = (to: Tier, why: string) => {
+    if (tier !== "shadow" && RANK[to as Exclude<Tier, "shadow">] > RANK[tier as Exclude<Tier, "shadow">]) {
+      tier = to;
+      reasons.push(why);
+    }
+  };
+  if (state.blind) lift("approve", `blind: ${state.blind}`);
+  if (limits.autoMovesPerDay !== undefined && (state.autoMovesToday ?? 0) >= limits.autoMovesPerDay) lift("approve", `${limits.autoMovesPerDay} automatic moves already today`);
+  if (move.kind === "gleague_bid" && move.amount !== undefined) {
+    if (limits.gleagueBidMax !== undefined && move.amount > limits.gleagueBidMax) lift("approve", `bid over $${limits.gleagueBidMax.toLocaleString("en-US")}`);
+    if (limits.gleagueMonthMax !== undefined && (state.gleagueMonthSpent ?? 0) + move.amount > limits.gleagueMonthMax) lift("approve", `over $${limits.gleagueMonthMax.toLocaleString("en-US")} this month`);
+  }
+  if (move.payrollAfter !== undefined && move.ceiling !== undefined && move.payrollAfter > move.ceiling) lift("approve", `payroll after it passes ${limits.payrollCeiling ?? "the ceiling"}`);
+  if (move.payrollAfter !== undefined && move.ceiling === undefined && limits.payrollCeiling) lift("approve", `payroll ceiling ${limits.payrollCeiling} not known for this move`);
+
+  if (MESSAGE_KINDS.has(move.kind)) {
+    if (limits.quietHoursPT && inQuietHours(pacificHour(state.now), limits.quietHoursPT)) {
+      return { outcome: "wait", tier, reasons: [...reasons, "quiet hours"], until: quietEnds(state.now, limits.quietHoursPT[1]) };
+    }
+    if (move.kind === "trade_pitch") {
+      if (limits.pitchesPerOwnerPerDay !== undefined && (state.messagesToCounterpartyToday ?? 0) >= limits.pitchesPerOwnerPerDay) {
+        return { outcome: "wait", tier, reasons: [...reasons, `already pitched ${move.counterparty ?? "this owner"} today`], until: new Date(state.now.getTime() + 86_400_000) };
+      }
+      if (limits.followUpQuietHours !== undefined && state.lastMessageToCounterparty) {
+        const next = state.lastMessageToCounterparty.getTime() + limits.followUpQuietHours * 3_600_000;
+        if (next > state.now.getTime()) return { outcome: "wait", tier, reasons: [...reasons, `${limits.followUpQuietHours} hours since the last message not yet passed`], until: new Date(next) };
+      }
+    }
+  }
+  return { outcome: OUTCOME_OF[tier], tier, reasons };
+}
