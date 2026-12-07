@@ -23,13 +23,13 @@
       },
       "tierNotes": {
         "set_lineup": "Kyle, Oct 24 2026: lineups auto.",
-        "gleague_bid": "Planned veto (bids up to the per-bid cap); shadow until Kyle lifts the rule that every Hawks move but the lineup is his own.",
+        "gleague_bid": "Kyle, Dec 6 2026: bids up to $5k, $25k only for a must-have (\"only if they are must have\"; front-office.json gLeague, which the G-League executor uses; new bids behind Approve there). Planned veto; shadow here until Kyle lifts the rule that every Hawks move but the lineup is his own.",
         "trade_pitch": "Planned approve (one tap to send); shadow until Kyle picks how messages go out (the plan's open question).",
         "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
         "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Memphis is the commissioner)."
       },
       "limits": {
-        "gleagueBidMax": 2000,
+        "gleagueBidMax": 5000,
         "gleagueMonthMax": 15000,
         "gleagueBudget": 100000,
         "payrollCeiling": "apron1",
