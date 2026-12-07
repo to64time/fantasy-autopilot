@@ -1,4 +1,6 @@
 import policyFile from "../../../../leagues/autopilot.json" with { type: "json" };
+import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
+import { parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
 import { MOVE_KINDS, type MoveKind, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
 import { globalStop, recentDecisions } from "@fa/db";
 import { Flash } from "@/components/Flash";
@@ -40,11 +42,22 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
   const names = new Map(leagues.map((l) => [l.id, l.name]));
   const ids = Object.keys(policy.leagues);
   const now = new Date();
+  const deadlines = upcomingDeadlines(parseHawksCalendar(calendarFile), pacificDay(now), 45);
+  const newestPitch = decisions.find((d) => d.kind === "trade_pitch")?.createdAt;
+  const pitches = newestPitch ? decisions.filter((d) => d.kind === "trade_pitch" && newestPitch.getTime() - d.createdAt.getTime() < 3_600_000) : [];
   return (
     <main className="wrap stack">
       <h1 className="disp" style={{ fontSize: 34 }}>Autopilot</h1>
       <Flash sp={await searchParams} />
       <StopSwitch stop={stop} back="/autopilot" />
+      <section className="card stack-sm" aria-labelledby="deadline">
+        <h2 id="deadline" className="eyebrow">Hawks deadline run</h2>
+        <ul className="plain">{deadlines.map((d) => <li key={d.id}><b>{whenText(d)}</b>: {d.title}</li>)}</ul>
+        <h3 className="eyebrow">Tonight's pitches</h3>
+        {pitches.length === 0 ? <p className="empty">None yet: the trade agent picks up to 3 after the nightly league sweep.</p> : (
+          <ul className="plain">{pitches.map((p) => { const f = p.facts as { message?: string; mePerGame?: number } | null; return <li key={p.id}><b>{p.subject.replace(/^Pitch /, "")}</b> ({p.outcome === "log" ? "would pitch, shadow" : p.outcome}{f?.mePerGame !== undefined ? `, ${f.mePerGame >= 0 ? "+" : ""}${f.mePerGame.toFixed(2)}/g` : ""}){f?.message ? <><br /><span className="muted">"{f.message}"</span></> : null}</li>; })}</ul>
+        )}
+      </section>
       <section className="card tight" aria-labelledby="tiers">
         <h2 id="tiers" className="eyebrow" style={{ margin: "0 8px 8px" }}>What it may do</h2>
         <div className="scroll">
