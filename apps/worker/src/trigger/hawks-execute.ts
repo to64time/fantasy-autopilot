@@ -309,7 +309,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
-        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: r.outcome === "confirmed" ? "Trade pitch sent" : "Trade pitch not sent", body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
+        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.reply ? "Reply" : "Trade pitch"} ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });

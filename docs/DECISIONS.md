@@ -708,7 +708,7 @@ Kept verbatim so nothing of the old wording is lost.
   (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
   waits until Dec 14, after his Dec 6 "nothing for now".
 
-**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5s: the pickups)
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5t: the pickups)
 - **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
   league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
@@ -732,3 +732,15 @@ Kept verbatim so nothing of the old wording is lost.
   rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
   every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the
   plan reports ahead / on track / behind, it never moves the season on its own.
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5s: the counter-offer autopilot)
+- From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
+  offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as
+  the Brainstorm grades, the CBA's salary check, Peterson untouchable, G-League cash left out) and sends it from his
+  Slack as him only after his Approve on it, never 11 PM-8 AM PT. `trade_counter`, `trade_accept` and `offer_decline`
+  at `approve` in `leagues/autopilot.json` (every reply waits for his tap whatever the tier says); the row is a Hawks
+  `trade_propose` with the reply in its payload, so no ladder change. An "accept" message says "Send it over and I'll
+  accept": the trade itself is still made on Fantrax, by Kyle. This adds these replies to the pitches as the only
+  Slack messages sent without his say-so on the words (CLAUDE.md → Slack posts). Lives in `@fa/planner`
+  `nba/counter-reply.ts`, `apps/worker` `lib/counter-replies.ts` (run by `hawks-slack` each hour), `lib/pitch-send.ts`.

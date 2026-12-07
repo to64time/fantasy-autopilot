@@ -1,7 +1,7 @@
 # Hawks pickups ("auto NBA waivers")
 
 Kyle, Dec 7 2026: **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young
-upside, not wins."** Built in Session 5s. The system finds the free agent worth a roster spot each night, sends the
+upside, not wins."** Built in Session 5t. The system finds the free agent worth a roster spot each night, sends the
 offer on FODS when its tier lets it. **No drops** (Kyle, Dec 7 2026, about 9:08 PM PST: "drop the waiver part"; the
 NBA side has no waivers): it never waives, drops or calls anyone up, and never uses a commissioner control.
 

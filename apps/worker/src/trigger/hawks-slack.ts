@@ -13,7 +13,11 @@ import { env } from "../lib/env";
 import { HAWKS_LEAGUE, HAWKS_READ } from "../lib/hawks-reads";
 import { FEE_NOTICE, tradeFeeDues } from "../lib/hawks-fees";
 import { autoRefresh } from "../lib/hawks-refresh";
-import { MissingSlackTokenError, readSlack, slackReadFailed, slackSettings } from "../lib/hawks-slack";
+import { MissingSlackTokenError, offerCloses, readSlack, slackReadFailed, slackSettings, talkRows } from "../lib/hawks-slack";
+import { draftCounterReplies } from "../lib/counter-replies";
+import { readFileSync } from "node:fs";
+import { requireRuleset } from "@fa/rules";
+import { repoFile } from "../lib/env";
 import { type GleagueRunResult, planGleagueRun } from "../lib/hawks-gleague";
 import { planPickupRun } from "../lib/hawks-pickups";
 import { hawksConfig } from "../lib/hawks";
@@ -51,6 +55,27 @@ export const hawksSlack = schedules.task({
         ...slack,
       });
       logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
+      // The counter-offer autopilot (Kyle, Dec 6 2026: "when someone counters a pitch, it drafts a short reply for your one
+      // tap"): one drafted reply per counter, behind his Approve, pushed now; his tap sends it as him. Never fails the read.
+      let counters = "";
+      if (r.talk && !r.backfill) {
+        try {
+          const now = new Date();
+          const c = await draftCounterReplies(db, {
+            now,
+            talk: r.talk,
+            rows: talkRows(r.talk, await offerCloses(db), now),
+            ruleset: requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8"))),
+            notify: (p) => notifyHawks(db, { group: "decision", kind: "trade-counter", title: p.title, body: p.body, mode: "approve", actionId: p.actionId, ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}), priority: 4 }),
+            arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+            warn: (m, d) => logger.warn(m, d),
+          });
+          counters = c.note.replace(/^; /, "");
+        } catch (e) {
+          counters = `counter replies not drafted: ${(e as Error).message}`;
+        }
+        if (counters) logger.info("hawks counters", { counters });
+      }
       // A trade in the site's feed (Kyle, Dec 3 2026: "Button + auto on trades", "2 a day", "Only if it touches my
       // offers"): the league read again in the day. Its own failure never fails the Slack read.
       let refresh = "";
@@ -85,7 +110,7 @@ export const hawksSlack = schedules.task({
       // The G-League roster (Kyle, Dec 6 2026): the bot's posts this read stored, the bids and two-way switches wanted on
       // his to-do. Its own failure never fails the Slack read.
       const gleague = await runGleaguePlan(db as Parameters<typeof planGleagueRun>[0], "hourly");
-      return { note: r.note, ...(refresh ? { refresh } : {}), fees, gleague };
+      return { note: r.note, ...(refresh ? { refresh } : {}), ...(counters ? { counters } : {}), fees, gleague };
     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);

@@ -253,6 +253,13 @@ Denver's counter and Indiana's offer, Achiuwa with the Knicks and the Lakers. `@
   pending; never from the backfill or a capped read, never for a post over a day old; when the post is itself an offer
   or an inquiry that pushes, the conflict lines ride on that push instead; never also as League talk. Nothing is posted.
 
+## Counters to Kyle's offers (Kyle, Dec 6 2026: "Counter-offer autopilot: ... a short reply for your one tap")
+When the owner Kyle offered a trade in a DM answers with an offer of his own, the hourly read drafts one short reply
+(accept, counter or decline) and pushes it with Approve / Reject; Approve sends it from Kyle's Slack as him
+(`SLACK_SEND_TOKEN`, never 11 PM-8 AM PT), Reject sends nothing. One draft per counter; none for a group DM, a counter
+Kyle has already answered, one over 48 hours old, or one read only in part that would otherwise be accepted. How it
+grades: `docs/ARCHITECTURE.md` → `packages/autopilot` (the counter-offer autopilot).
+
 ## Every DM (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed")
 His multiple-choice answers: **"Push + chat"** (the system's read in a push, and the full analysis in each Claude chat),
 **"All but acks"**, **"Hourly, as now"**. The case that asked for it: 47 DMs to him from Nov 27 to Dec 3 brought 4 pushes

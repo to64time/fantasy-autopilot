@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5s (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
+## Session 5t (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
 - Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
   an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
@@ -21,6 +21,17 @@ entries as they were written.
   `waive` kind removed; a full roster means no offer.
 
 
+
+## Session 5s — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
+- Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"; "build them all with different thread".
+- Built: `@fa/planner` `gradeTrade` (brainstorm.ts: any trade graded as written) and `nba/counter-reply.ts`
+  (`draftCounterReply`: accept / counter / decline, short messages, untouchable and salary check, never accepts a
+  counter read in part); `apps/worker` `lib/counter-replies.ts` (`countersDue`, `draftCounterReplies`, run by
+  `hawks-slack` after each read), `pitch-send.ts` payload `replyTo` / `reply`; tiers `trade_counter`, `trade_accept`,
+  `offer_decline` at approve. Tests: `nba-counter-reply.test.ts`, `counter-replies.test.ts`; full suite passed (231
+  files, 2,227 tests).
+- Waiting: this PR's merge (the pitch PR #212 is in), Deploy jobs, the send token (SETUP §15).
 ## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
 - Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
   tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
