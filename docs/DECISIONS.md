@@ -707,8 +707,14 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
   (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
   waits until Dec 14, after his Dec 6 "nothing for now".
+- The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
+  "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
+  both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`
+  (`docs/ARCHITECTURE.md` → The weekly GM report). The 6 PM time is the session's pick, not Kyle's: one constant
+  (`WEEKLY_REPORT_TIME` in `apps/worker/src/lib/bookings.ts`).
 
-**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5q: the living dynasty plan)
+
+**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5r: the living dynasty plan)
 - From the autopilot brainstorm: **"Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird
   rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
   every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the

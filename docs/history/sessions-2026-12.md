@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5q (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
 - Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
   tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
   map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
@@ -15,6 +15,18 @@ entries as they were written.
   team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
 - A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
   qualifies; Cam Thomas's $26.45M hold is renounced).
+## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+- Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
+- Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
+  `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
+  tied 3rd-7th worst, bottom 3 39%; four open talks; six G-League bids leading ($9k); Dec 31 / Jan 1 / Jan 15;
+  HypeSeason 9-3, playoffs locked, title 34%; eight moves confirmed this week. The week-over-week move of the bottom-3
+  chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
+- Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
+  in `bookings.test.ts`.
+
+---
+
 ## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
 - Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
   Achiuwa, Grant Williams and the rest, with targets for each".
