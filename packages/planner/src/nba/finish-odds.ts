@@ -17,6 +17,7 @@
 import { seededRandom } from "@fa/core";
 import type { Ruleset } from "@fa/rules";
 import { type DailyPlayer, optimizeDailyLineup } from "./daily";
+import type { DraftBoard } from "./draft-board";
 import { type Alignment, HAWKS_ALIGNMENT, type RaceRow, type RaceTeam, seededConference } from "./race";
 
 export const FINISH_MODEL = "nba-finish-v1";
@@ -26,6 +27,9 @@ export const FINISH_KIND = "hawks-finish-odds";
 export const LAST_REGULAR_PERIOD = 62;
 export const LOTTERY_TEAMS = 16;
 export const RELEGATED_FLOOR = 12;
+/** Picks in a round (30 teams). */
+export const ROUND_PICKS = 30;
+const pctOf = (w: number, l: number): number => (w + l > 0 ? w / (w + l) : 0);
 
 export interface FinishPlayer {
   id: string;
@@ -171,6 +175,20 @@ export interface FinishOdds {
   pFirstPick: number;
   /** P(pick k), k = 1..16 (index 0 = pick 1), on the every-pick-drawn reading. */
   pickDist: number[];
+  /**
+   * The whole first round, P(pick k) for k = 1..30 (index 0 = pick 1): the lottery's 16 as `pickDist`, then the 14 teams
+   * outside the lottery worst record first (the NBA's order; the CBA gives none for picks 17-30: provision
+   * `draft-order-rest`). Its own seeded stream, so every other number is the same as before (the rookie draft board).
+   */
+  firstDist?: number[];
+  /**
+   * The second round, P(pick 30 + k) for k = 1..30 (CBA Pg. 10 (D): the lottery teams in the inverse of their first-round
+   * order, then the others in inverse order of record, read as worst record first).
+   */
+  secondDist?: number[];
+  /** The first-round distribution in the runs this team finished bottom 3 (2 balls), and in those it had 3 balls. */
+  firstDistIfBottomThree?: number[];
+  firstDistIfThreeBalls?: number[];
 }
 
 export interface FinishResult {
@@ -210,7 +228,9 @@ export function simulateFinish(input: FinishInput): FinishResult {
   const periods = Math.max(0, ...teams.map((t) => t.mu.length));
   const avgMu = teams.map((t) => (t.mu.length ? t.mu.reduce((s, x) => s + x, 0) / t.mu.length : 0));
   const n = teams.length;
-  const acc = teams.map(() => ({ wins: 0, losses: 0, seeds: Array(15).fill(0) as number[], top6: 0, playIn: 0, playoffs: 0, three: 0, bottom: 0, lineTie: 0, lottery: 0, balls: 0, first: 0, picks: Array(LOTTERY_TEAMS).fill(0) as number[] }));
+  const acc = teams.map(() => ({ wins: 0, losses: 0, seeds: Array(15).fill(0) as number[], top6: 0, playIn: 0, playoffs: 0, three: 0, bottom: 0, lineTie: 0, lottery: 0, balls: 0, first: 0, picks: Array(LOTTERY_TEAMS).fill(0) as number[], r1: Array(ROUND_PICKS).fill(0) as number[], r2: Array(ROUND_PICKS).fill(0) as number[], r1Bottom: Array(ROUND_PICKS).fill(0) as number[], r1Three: Array(ROUND_PICKS).fill(0) as number[] }));
+  // The order past the lottery breaks equal records with its own stream, so the draws above are unchanged by it.
+  const rndOrder = seededRandom(seed + 1);
   const conferenceOf = new Map<string, string>();
   const divisionOf = new Map<string, string>();
   for (const c of alignment.conferences) for (const d of c.divisions) for (const t of d.teams) {
@@ -305,6 +325,27 @@ export function simulateFinish(input: FinishInput): FinishResult {
     order.forEach((id, k) => {
       acc[index.get(id)!]!.picks[k]! += 1;
     });
+    // The full draft order: the lottery's, then the rest worst record first; the second round as CBA Pg. 10 (D).
+    const inLottery = new Set(order);
+    const rest = ids
+      .filter((id) => !inLottery.has(id))
+      .map((id) => ({ id, pct: pctOf(wins[index.get(id)!]!, losses[index.get(id)!]!), k: rndOrder() }))
+      .sort((a, b) => a.pct - b.pct || a.k - b.k)
+      .map((x) => x.id);
+    const firstRound = [...order, ...rest];
+    const secondRound = [...[...order].reverse(), ...rest];
+    const tierOf = new Map(entries.map((e) => [e.teamId, e.relegated ? "bottom" : e.balls === 3 ? "three" : "other"]));
+    firstRound.forEach((id, k) => {
+      if (k >= ROUND_PICKS) return;
+      const a = acc[index.get(id)!]!;
+      a.r1[k]! += 1;
+      const tier = tierOf.get(id);
+      if (tier === "bottom") a.r1Bottom[k]! += 1;
+      else if (tier === "three") a.r1Three[k]! += 1;
+    });
+    secondRound.forEach((id, k) => {
+      if (k < ROUND_PICKS) acc[index.get(id)!]!.r2[k]! += 1;
+    });
   }
 
   const out: FinishOdds[] = teams.map((t, i) => {
@@ -329,6 +370,10 @@ export function simulateFinish(input: FinishInput): FinishResult {
       expectedBalls: a.balls / sims,
       pFirstPick: a.first / sims,
       pickDist: a.picks.map((x) => x / sims),
+      firstDist: a.r1.map((x) => x / sims),
+      secondDist: a.r2.map((x) => x / sims),
+      firstDistIfBottomThree: a.r1Bottom.map((x) => (a.bottom ? x / a.bottom : 0)),
+      firstDistIfThreeBalls: a.r1Three.map((x) => (a.three ? x / a.three : 0)),
     };
   });
   return { model: FINISH_MODEL, sims, seed, c: input.c, tau: input.tau, periodsLeft: periods, schedule: input.pairings ? "fantrax" : "random-pairings", teams: out };
@@ -451,6 +496,8 @@ export interface FinishSnapshot {
   notes: string[];
   /** What a trade's replay needs (`tradeFinishEffect`; Kyle, Nov 30 2026: "build the lottery effect into trade grades"). */
   inputs?: FinishInputs;
+  /** The rookie draft board's picks view (`./draft-board`, docs/DRAFT-BOARD.md). */
+  board?: DraftBoard;
 }
 
 /** Tonight's season as the simulation saw it, so a trade can be played out against it on the site. */

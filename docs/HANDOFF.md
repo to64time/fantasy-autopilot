@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 7:40 PM PST (Session 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 8:15 PM PST (Session 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,12 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
+  `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
+  rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit
+  later, about 8.1 vs 7.5, but never below 12th; Kyle's target stays bottom 3). The class: the June board goes by NBA
+  slot (study A failed: college adds nothing once slots are known); the **college watch list** (study B passed,
+  `prospect-rating-v1`) shows players with 15+ games (Kyle: "wait until mid-January"), read nightly from free files.
 - **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
   0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
   #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and
@@ -97,5 +103,5 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
 2. The autopilot: merge the pitch PR, set up the Slack send app on Kyle's PC (SETUP §15; he pastes the token), watch
    the first pitches. Kyle still to answer: G-League limits, NFL veto window. Then the daily GM session.
 3. Merge 5g's PR after CI and Deploy jobs; the DM read since Sat 3:20 PM (not done in 5g or 5l); the trade answers
-   (Sam on Achiuwa for Poeltl).
+   (Sam on Achiuwa for Poeltl). Then merge PR #213 (the draft board) after CI and Deploy jobs.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).
