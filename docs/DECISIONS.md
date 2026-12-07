@@ -692,3 +692,9 @@ Kept verbatim so nothing of the old wording is lost.
   its Stop button. No standing rule changed: the Hawks' non-lineup moves stay Kyle's, Slack still posts only on his
   say-so, HypeSeason lineups still wait for Approve.
 
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5o: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".

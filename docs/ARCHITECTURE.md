@@ -1058,3 +1058,13 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
+
+### The deadline plan (Dec 7 2026, Session 5o)
+- `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
+  `deadlineKey`, `parsePickName`): the week-by-week sell plan to Jan 15 and tonight's board (`docs/DEADLINE-PLAN.md`).
+- `apps/worker` `lib/hawks-deadline.ts`: the board in the nightly league sweep (the brainstorm's books, picks and CBA
+  check; `offerState` from the open offers list), saved as `hawks-deadline`; `deadlinePitches` reads the journal
+  (`autopilot_decisions` rows whose `ideaKey` starts `deadline|` and whose outcome put the pitch in front of Kyle).
+- `lib/trade-agent.ts`: `journalPitches` takes the plan's due targets first (`deadlinePitch`, kind `deadline`, no value
+  floor), then the brainstorm's ideas in the slots left, never about a player the plan sells or a team it pitched tonight.
+- `apps/web` `/l/[league]/deadline`: the board, read-only.
