@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 8:55 PM PST (Session 5r: the pickups, "auto NBA waivers", PR #218; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 9:05 PM PST (Session 5s: the pickups, "auto NBA waivers", PR #218; Session 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,11 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The living dynasty plan** (Session 5r, PR #217; live once merged, Deploy jobs runs
+  and Vercel builds; `docs/DYNASTY-PLAN.md`): the Plan tab: tank → build → consolidate → compete 2029-30, each season's
+  strength against the 10th-best team, payroll and room (flat and +7%), the Bird-rights call per expiring deal, the
+  picks by role, and the flip (ahead / on track / behind). Rebuilt after every sweep, trade refresh and salary read,
+  with a log of what moved. Nothing on it is a move.
 - **The weekly GM report** (Session 5q, PR #214; live once merged, Deploy jobs run and
   Vercel builds): Sundays 6 PM PT, one short push (a line each: the tank, trade talks, G League, deadlines, HypeSeason,
   autopilot) and the whole report on `/report`. Reads only stored data; no new schedule, no Browserless unit.
@@ -21,7 +26,7 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   payrolls (the absorb-for-a-2nd ones on the partner's unused mid-level). Each night the board (`hawks-deadline`, site
   tab "Deadline") picks at most one target per player and per team, and the trade agent pitches those first, each on
   Kyle's one tap. Dec 31 is only the extension deadline; trades run to Jan 15.
-- **The pickups ("auto NBA waivers")** (Session 5r, PR #218 on `claude/project-thread-uaf2sw`; live once merged,
+- **The pickups ("auto NBA waivers")** (Session 5s, PR #218 on `claude/project-thread-uaf2sw`; live once merged,
   Set up database applies migration 0016 and Deploy jobs runs; `docs/PICKUPS.md`). Kyle: "picks up and drops players
   within your rules, which while tanking means young upside, not wins". A signing here is an offer to the agency on
   FODS (the minimum, $2.45M for Phillips, 2 years max); each night the plan picks the young (25 or under) non-starter

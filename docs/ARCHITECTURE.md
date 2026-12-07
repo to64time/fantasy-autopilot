@@ -568,7 +568,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `fixtures/models/prospect-rating-v1.json`), `apps/worker` `lib/hawks-prospects.ts` (`refreshWatchList`: this college
   season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`), passed to the sweep as
   `SweepDeps.watchList` by `hawks-league`; a failed read leaves the board without it. The study: `@fa/backtest`
-  `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **The living dynasty plan** (Kyle, Dec 7 2026; `docs/DYNASTY-PLAN.md`): `@fa/planner` `nba/dynasty-plan.ts` (subpath `nba-dynasty-plan`: `dynastyPlan`, `keepsRights`, `planChanges`) builds the road to the compete season from the map, the contracts board, the draft board and the offseason plan (strength by season against the 10th-best team, cap room flat and +7%, the Bird-rights calls, the picks by role, the flip status, a log of what moved); `apps/worker` `lib/hawks-dynasty-plan.ts` (`refreshDynastyPlan`, snapshot `hawks-dynasty-plan`) runs after every offseason plan (the sweep, a trade refresh, a salary read); the site's **Plan** tab (`/l/hawks/plan`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
@@ -1081,7 +1081,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   floor), then the brainstorm's ideas in the slots left, never about a player the plan sells or a team it pitched tonight.
 - `apps/web` `/l/[league]/deadline`: the board, read-only.
 
-### The pickups (Dec 7 2026, Session 5r; `docs/PICKUPS.md`)
+### The pickups (Dec 7 2026, Session 5s; `docs/PICKUPS.md`)
 - `@fa/planner` `pickups.ts`: `planPickups` (young upside by 2029-30 value, never a would-be starter while tanking,
   G-League eligible players left to the G-League plan, the minimum only, one open offer and two a week, under apron #1;
   a waive idea only on a full roster), `pickupRefusal`, `pickupPlanPush`.

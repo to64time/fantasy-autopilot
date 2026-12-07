@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5r (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
+## Session 5s (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
 - Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
   an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
@@ -18,6 +18,16 @@ entries as they were written.
 - On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
   2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
 
+
+## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+- Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
+  tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
+  map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
+  (sweep, trade refresh, salary read) and logs what moved; the site's Plan tab (`docs/DYNASTY-PLAN.md`).
+- A dry run on Dec 6's numbers (others' picks approximated) read **behind**: about 750 points short of the 10th-best
+  team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
+- A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
+  qualifies; Cam Thomas's $26.45M hold is renounced).
 ## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
 - Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
 - Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
