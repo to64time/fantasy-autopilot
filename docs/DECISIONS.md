@@ -648,3 +648,12 @@ Kept verbatim so nothing of the old wording is lost.
   Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
   docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
   `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.
+- The whole team on autopilot (a project thread, about 5:35 PM PST): **"ok lets do a big brainstorm and then you build
+  this so you can run it yourself"**, then **"i want the plan to be a long term plan"**. The plan (Claude doc):
+  https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS (tiers, limits, Stop, journal, seven phases to 2029-30 and after).
+  First phase (multiple choice, about 5:40 PM PST): **"Foundation + Hawks deadline run"**. Lives in
+  `leagues/autopilot.json` (every new move kind at `shadow` until Kyle lifts the standing rule it touches),
+  `packages/autopilot`, the journal table `autopilot_decisions` (migration 0014) and the site's `/autopilot` page with
+  its Stop button. No standing rule changed: the Hawks' non-lineup moves stay Kyle's, Slack still posts only on his
+  say-so, HypeSeason lineups still wait for Approve.
+

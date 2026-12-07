@@ -8,6 +8,19 @@ When a change alters what a section below says, update the section in the same c
 
 ## Repo layout (in detail)
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/autopilot` — the autopilot's policy engine (Dec 6 2026; plan https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS).
+  `loadPolicy` reads `leagues/autopilot.json` (a tier per move kind per league: shadow, auto, veto, approve, kyle,
+  never; a kind not listed is shadow; `call_up` and `commissioner_control` can never be lifted); `decide(policy, move,
+  state)` gives one verdict (act, veto, ask, kyle, refuse, log, wait) with its reasons, in this order: refusals (a never,
+  the CBA validators' illegal or unclear, an untouchable sent away, value under the floor, the G-League budget), then
+  Stop (a pause turns the rest into `log`), then lifts to Approve (blind, the day's automatic moves, the per-bid and
+  monthly bid caps, payroll past the ceiling or a ceiling not known), then timing for messages (quiet hours, one pitch a
+  day per owner, the follow-up gap). Pure; the worker's `lib/autopilot.ts` `decideAndRecord` reads the pauses and
+  journals each verdict in `autopilot_decisions` (`@fa/db` autopilot.ts: `recordDecision`, `recordDecisionResult`,
+  `recentDecisions`, and the Stop button's `stopEverything` / `resumeEverything`, a global pause every executor
+  already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
+  behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
+  the Stop card.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
@@ -1043,5 +1056,5 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
   (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
   `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
-- `@fa/core` action types `gleague_bid`, `two_way` (migration 0014). `@fa/rules` `cap.gLeagueCashTradeable` (false for
+- `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.

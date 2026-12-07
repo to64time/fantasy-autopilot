@@ -13,6 +13,7 @@
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-slack": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
+    "@fa/autopilot": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/ingest": "workspace:*",

@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 6:00 PM PST (Session 5l: the system runs the G League, PR open)
+# Handoff — Sun Dec 6, 2026, about 6:10 PM PST (Session 5l: the G League run by the system, PR #210; the autopilot's foundation, PR #209 merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,13 +11,19 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
-- **The G League, run by the system** (Session 5l, PR on `claude/project-thread-a5wow7`, live once merged, migration
-  0014 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
+- **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
+  0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
   #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and
   two-way switch behind Approve on the to-do; an outbid answered by itself up to $5k, $25k for a must-have), the winners switched to two-way
   by Dec 31; never a call-up (`docs/GLEAGUE.md`). Six bids were placed by hand Dec 6 (Chandler, Nunez, Flowers,
   Chomche, Olbrich, T. Smith; close about 5:33 PM PST Mon Dec 7). G-League cash is no trade asset (Kyle): the
   checker calls it illegal, the Trades page has no cash fields.
+- **The autopilot, Phase 0 + the trade agent in shadow** (Session 5l, PR #209 merged Dec 6; live once
+  Set up database applies migration 0014, Deploy jobs and Vercel's build). Kyle's ask: the system runs his whole
+  team (plan: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS; his pick: Foundation + Hawks deadline run). Every
+  move kind gets a tier from `leagues/autopilot.json` through `@fa/autopilot` decide; verdicts land in
+  `autopilot_decisions`; Stop on the home page pauses everything. Each night the trade agent journals up to 3 pitches
+  with their messages (shadow: never sent). No standing rule changed.
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
@@ -72,12 +78,14 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
 
 ## Next
-0. Merge the G-League PR after CI; Set up database (migration 0014), `pnpm db:seed`, Deploy jobs. Then Kyle's scope's
-   rest: the prospect scout (the centerpiece: "the main thing is finding young players"), real-NBA call-up and contract
-   alerts for his stashes, the agent-signing watch for released players (Lawal), the Bird-rights pipeline to 2029-30.
-1. Merge 5g's PR after CI, run Deploy jobs (the worker) and check the site after Vercel's build; then a test tap of
-   Refresh leaves a `site-tap` row and a `league-refresh` request.
-2. The DM read since Sat 3:20 PM (not done in 5g); FODS's nightly read with the fees paid; once Memphis approves
-   Simmons' DPE, the checker and the buyer screen with it.
-3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers); FO-1c after Dec 15.
+1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
+   Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
+   rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
+   the fit and the gates. The rest of his G-League scope after it: real-NBA call-up and contract alerts for his
+   stashes, the agent-signing watch (Lawal), the Bird-rights pipeline to 2029-30.
+2. The autopilot: Kyle answers the plan doc's three questions (message path, G-League limits, NFL veto); once he lifts
+   a rule, move that kind's tier in `leagues/autopilot.json` (his words in DECISIONS), then the sending path for
+   pitches and the daily GM session.
+3. Merge 5g's PR after CI and Deploy jobs; the DM read since Sat 3:20 PM (not done in 5g or 5l); the trade answers
+   (Sam on Achiuwa for Poeltl).
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

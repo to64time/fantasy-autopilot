@@ -115,6 +115,10 @@ part for what you change). The session log: `docs/history/` (never required read
 ## Repo layout
 A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the behaviour the audits changed.
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/autopilot` — the autopilot's policy engine: `leagues/autopilot.json` gives each move kind a tier (shadow,
+  auto, veto, approve, kyle, never), `decide` checks the limits in code; verdicts journaled in `autopilot_decisions`;
+  the site's Stop button (`/autopilot`, home) is a global pause (Kyle, Dec 6 2026: "run it yourself"; the plan
+  https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). A kind moves up a tier only on Kyle's word.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed).
 - `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.

@@ -10,6 +10,7 @@
  * and its sell list leads the ideas; the free-agent pool is read in the same session and its two lists saved
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
+import { journalPitches } from "./trade-agent";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
@@ -571,6 +572,12 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       if (b.note) finishNote += `; brainstorm's lottery effect: ${b.note}`;
       await saveBrainstorm(db, snap, deps.now);
       brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
+      // The trade agent (autopilot Phase 2): tonight's best pitches, decided and journaled (shadow: logged, never sent).
+      try {
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now)}`;
+      } catch (e) {
+        brainstormNote += `; trade agent failed: ${(e as Error).message}`;
+      }
     } else brainstormNote = rules ? "no brainstorm: no dynasty values for the Hawks tonight" : "no brainstorm: front-office.json has no trades rules";
   } catch (e) {
     brainstormNote = `brainstorm failed: ${(e as Error).message}`;
