@@ -71,8 +71,11 @@ and the json beside it (when, sha256, counts per season). Probed from the PC's b
   November to March, so this keeps the seasons comparable) and leaves out pre- and postseason.
 - **The athlete id is ESPN's one id for the person:** the same id answers under `leagues/nba` (4585610 Kenneth Lofton
   Jr., 4065673 Tony Bradley), so the G League rows join the sportsdataverse NBA box scores (`athlete_id`) directly.
-- A box score's `active: false` does not mean he sat (Tony Bradley played 32 minutes with it): a game counts when the
-  row has a stat line and `didNotPlay` is not true.
+- A box score's `active: false` does not mean he sat (Tony Bradley played 32 minutes with it), and `didNotPlay: false`
+  does not mean he played: 296 of the first 682 games list someone with "--" minutes and zeros. A game counts when
+  `didNotPlay` is not true and the row has minutes above 0 or any other cell not zero. A row can lack an athlete id
+  (game 401164621, Nov 8 2019: "Nielsen", one name, benched); one that played without an id is left out and listed in
+  the json, never matched by name.
 
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.

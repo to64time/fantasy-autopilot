@@ -57,9 +57,11 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
-- **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
-  G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
-  (its own commit), run by a PowerShell line Kyle pastes. ESPN starts at 2018-19, so the study learns from 2018-19 to
+- **The G League rating study's data** (Session 5m, `claude/project-thread-a5wow7` again after PR #210's merge):
+  `pnpm gleague:history` pulls ESPN's G League seasons once, on Kyle's PC only (his pick, Dec 6), into
+  `fixtures/ingest/nba/gleague-espn-player-seasons.csv` (its own commit), run by a PowerShell line Kyle pastes. The
+  first run (7:17 PM) stopped at game 682 of 5,150 on a benched row without an id; the game rule is fixed and the next
+  run resumes from the cache. ESPN starts at 2018-19, so the study learns from 2018-19 to
   2020-21 and tests on 2021-22 and 2022-23 (changed before any data was read; `docs/GLEAGUE-RATING.md`).
 - **#tradeblock asks** (Session 5k, PR #206): live since Deploy jobs, Sun 12:50 PM. **Other leagues + real NBA or
   this league** (Session 5m, other leagues, PR #211): a push when someone in the league's Slack recruits

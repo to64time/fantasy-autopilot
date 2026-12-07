@@ -51,6 +51,26 @@ describe("ESPN G League box score", () => {
     expect(b.lines.find((l) => l.name === "Tony Bradley")).toBeDefined();
   });
 
+  it("counts a game only when something happened, and lists a player without an ESPN id instead of stopping", () => {
+    const zeros = ["0", "0-0", "0-0", "0-0", "0", "0", "0", "0", "0", "0", "0", "0", "0"];
+    const more = structuredClone(box) as { boxscore: { players: { statistics: { athletes: unknown[] }[] }[] } };
+    more.boxscore.players[0]!.statistics[0]!.athletes.push(
+      // Benched but not flagged: didNotPlay false, "--" minutes, zeros (296 of the first 682 games had such a row).
+      { athlete: { id: "9001", displayName: "Bench Rider" }, didNotPlay: false, stats: ["--", ...zeros] },
+      // The row that stopped the first run (game 401164621, Nov 8 2019, Austin): no id, nothing happened.
+      { active: false, athlete: { links: [], shortName: "Nielsen" }, starter: false, didNotPlay: false, ejected: false, stats: ["--", ...zeros] },
+      // No id but he played: left out of every season, listed.
+      { athlete: { shortName: "Ghost" }, didNotPlay: false, stats: ["5", "2", "1-2", "0-0", "0-0", "1", "0", "0", "0", "0", "0", "1", "1", "+2"] },
+      // No minutes recorded but a basket: a game, 0 minutes.
+      { athlete: { id: "9002", displayName: "Quick Two" }, didNotPlay: false, stats: ["--", "2", "1-1", "0-0", "0-0", "0", "0", "0", "0", "0", "0", "0", "0", "0"] },
+    );
+    const m = parseBoxScore(more);
+    expect(m.dnp).toBe(8);
+    expect(m.lines.map((l) => l.athleteId)).not.toContain("9001");
+    expect(m.lines.find((l) => l.athleteId === "9002")).toMatchObject({ min: 0, pts: 2, fgm: 1, fga: 1 });
+    expect(m.unidentified).toEqual([{ team: "SLC", name: "Ghost", min: 5, pts: 2 }]);
+  });
+
   it("finds the columns by key, not position, and stops on a box without one", () => {
     const shuffled = structuredClone(box) as { boxscore: { players: { statistics: { keys: string[]; athletes: { stats: string[] }[] }[] }[] } };
     for (const t of shuffled.boxscore.players) {

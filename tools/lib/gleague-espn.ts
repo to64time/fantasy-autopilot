@@ -68,10 +68,12 @@ export interface BoxScore {
   seasonType: number;
   date: string;
   completed: boolean;
-  /** Players who played (a stat line and `didNotPlay` false). */
+  /** Players who played: `didNotPlay` not true, and minutes above 0 or any other cell not zero. */
   lines: GameLine[];
-  /** Listed but did not play. */
+  /** Listed but did not play (`didNotPlay`, or a row of "--" minutes and zeros: 296 of the first 682 games had one). */
   dnp: number;
+  /** Rows that played but carry no ESPN athlete id (one name only): left out of every player season, listed. */
+  unidentified: { team: string; name: string; min: number; pts: number }[];
 }
 
 /** A box cell: "32", "+8", "-19", "--" or "" (no value counts 0). */
@@ -82,6 +84,16 @@ function cell(v: string | undefined): number {
   const n = Number(t);
   if (!Number.isFinite(n)) throw new Error(`box score: cell ${JSON.stringify(v)} is not a number`);
   return n;
+}
+
+/** A cell that says something happened: a number other than 0, or made-attempted other than "0-0". */
+function nonZero(v: string | undefined): boolean {
+  const t = (v ?? "").trim();
+  if (t === "" || /^-+$/.test(t)) return false;
+  const m = /^(\d+)-(\d+)$/.exec(t);
+  if (m) return Number(m[1]) > 0 || Number(m[2]) > 0;
+  const n = Number(t);
+  return Number.isFinite(n) && n !== 0;
 }
 
 /** "7-14" → [7, 14]. */
@@ -126,11 +138,12 @@ export function parseBoxScore(body: unknown): BoxScore {
     completed: comp?.status?.type?.completed === true,
     lines: [],
     dnp: 0,
+    unidentified: [],
   };
   for (const rawTeam of s?.boxscore?.players ?? []) {
     const t = rawTeam as {
       team?: { id?: string; abbreviation?: string };
-      statistics?: { keys?: string[]; athletes?: { athlete?: { id?: string; displayName?: string }; didNotPlay?: boolean; stats?: string[] }[] }[];
+      statistics?: { keys?: string[]; athletes?: { athlete?: { id?: string; displayName?: string; shortName?: string }; didNotPlay?: boolean; stats?: string[] }[] }[];
     };
     const group = (t.statistics ?? []).find((g) => g.keys?.includes("minutes"));
     if (!group) {
@@ -146,11 +159,15 @@ export function parseBoxScore(body: unknown): BoxScore {
     }
     for (const a of group.athletes ?? []) {
       const id = a.athlete?.id;
-      if (!id) throw new Error(`box score ${out.eventId}: a player without an id`);
       const stats = a.stats ?? [];
-      const played = a.didNotPlay !== true && stats.length > 0 && stats.some((v) => v.trim() !== "" && !/^-+$/.test(v.trim()));
+      // ESPN lists some benched players with didNotPlay false, "--" minutes and zeros: a game only when something happened.
+      const played = a.didNotPlay !== true && stats.length > 0 && (cell(stats[at.minutes!]) > 0 || stats.some((v, i) => i !== at.minutes && nonZero(v)));
       if (!played) {
         out.dnp++;
+        continue;
+      }
+      if (!id) {
+        out.unidentified.push({ team: t.team?.abbreviation ?? "", name: a.athlete?.displayName ?? a.athlete?.shortName ?? "", min: cell(stats[at.minutes!]), pts: cell(stats[at.points!]) });
         continue;
       }
       const [fgm, fga] = madeAttempted(stats[at["fieldGoalsMade-fieldGoalsAttempted"]!]);

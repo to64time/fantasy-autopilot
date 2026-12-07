@@ -246,6 +246,7 @@ async function main(): Promise<void> {
 
   // 2. The box scores.
   const seasons = new Map<string, PlayerSeason>();
+  const unidentified: { season: string; event: string; team: string; name: string; min: number; pts: number }[] = [];
   let typeMismatch = 0;
   phase = "box scores";
   phaseDone = 0;
@@ -264,6 +265,10 @@ async function main(): Promise<void> {
         log(`game ${e.id}: scoreboard says ${e.seasonYear}/${e.seasonType}, box score ${box.seasonYear}/${box.seasonType}; the scoreboard's is kept`);
         box.seasonYear = e.seasonYear;
         box.seasonType = e.seasonType;
+      }
+      for (const u of box.unidentified) {
+        unidentified.push({ season: seasonLabel(e.seasonYear), event: e.id, ...u });
+        log(`game ${e.id}: ${u.team} ${u.name || "(no name)"} played (${u.min} min, ${u.pts} pts) without an ESPN id; left out`);
       }
       if (box.lines.length === 0) c.box_scores_empty++;
       else {
@@ -329,7 +334,8 @@ async function main(): Promise<void> {
     seasons: bySeason,
     season_types_included: INCLUDED_SEASON_TYPES,
     season_types_left_out: "1 preseason, 3 postseason, 4 offseason",
-    game_counted_when: "the box score lists the player with a stat line and didNotPlay is not true",
+    game_counted_when: "didNotPlay is not true and the row has minutes above 0 or any other cell not zero (ESPN lists some benched players with \"--\" minutes and zeros)",
+    appearances_without_espn_id: unidentified,
     minutes: "the box score's whole minutes, summed",
     box_score_season_mismatches: typeMismatch,
     athlete_ids: "ESPN's one athlete id per person: the same id answers under leagues/nba (checked Dec 6 2026: 4585610 Kenneth Lofton Jr., 4065673 Tony Bradley)",

@@ -30,6 +30,12 @@ entries as they were written.
   score (`fixtures/ingest/nba/espn-gleague-summary-401078266.json`) and run end to end here against a stand-in for ESPN
   (pacing, the 429 stop, resume, a cached rerun byte-identical). The PC's own shell has no internet, so the pull
   itself runs from one PowerShell line Kyle pastes; it commits the CSV to this branch and puts the folder back on main.
+- PR #210 merged at 6:51 PM with the tool, and GitHub deleted the branch; the runner now makes it again from main. The
+  first run (7:17 to 7:30 PM, 738 requests at 1.1 s, no 403 or 429) stopped at box score 682 of 5,150 on purpose: a row
+  without an athlete id ("Nielsen", game 401164621, "--" minutes and zeros). The scan of the 682 cached games showed
+  296 more benched rows with `didNotPlay` false, which the old rule counted as games: a game now needs minutes above 0
+  or another cell not zero, and a player who played without an id is listed in the json, not stopped on. All 682 cached
+  games parse with the fix (13,314 player games).
 
 ---
 
