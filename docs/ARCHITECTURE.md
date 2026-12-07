@@ -1095,6 +1095,20 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   floor), then the brainstorm's ideas in the slots left, never about a player the plan sells or a team it pitched tonight.
 - `apps/web` `/l/[league]/deadline`: the board, read-only.
 
+### The pickups (Dec 7 2026, Session 5t; `docs/PICKUPS.md`)
+- `@fa/planner` `pickups.ts`: `planPickups` (young upside by 2029-30 value, never a would-be starter while tanking,
+  G-League eligible players left to the G-League plan, the minimum only, one open offer and two a week, under apron #1;
+  no drops: a full roster means no offer), `pickupRefusal`, `pickupPlanPush`.
+- `@fa/connector-fods` `fa-offer.ts`: the pool, offer form and My Offers parsers; `submitFaOffer` (read My Offers, the
+  pool and the form, post `/nba/offers/submit` at the minimum, confirm from My Offers). `browser.ts`: write kind
+  `fa-offer`; the race room and any change to an existing offer refused.
+- `apps/worker` `lib/hawks-pickups.ts`: `readPickupPool` (nightly in `hawks-cap`, `fods-fa-pool`), `planPickupRun`
+  (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`;
+  `hawks-pickups-plan`, `hawks-pickups-pushed`), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
+  `decideAndRecord` takes an optional policy (tests).
+- `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
+  `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
+
 ### The weekly GM report (Dec 6 2026, Session 5q)
 - `@fa/planner` `weekly-report.ts` (`./weekly-report`): pure `buildWeeklyReport` from what the jobs stored, sections in
   order: the Hawks' tank (record, rank from the bottom with ties as a span, the bottom-3 chance and its move since the

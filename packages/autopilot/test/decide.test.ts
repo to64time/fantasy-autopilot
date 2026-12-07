@@ -22,8 +22,8 @@ describe("the policy file", () => {
   it("loads: the kinds Kyle lifted on Approve, every other new Hawks kind in shadow", () => {
     const p = loadPolicy(policyFile);
     expect(tierOf(p, "hawks", "set_lineup")).toBe("auto");
-    for (const k of ["gleague_bid", "trade_pitch", "two_way_convert", "trade_counter", "trade_accept", "offer_decline"] as const) expect(tierOf(p, "hawks", k)).toBe("approve");
-    for (const k of ["extension", "renounce", "fa_offer"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
+    for (const k of ["gleague_bid", "trade_pitch", "two_way_convert", "trade_counter", "trade_accept", "offer_decline", "fa_offer"] as const) expect(tierOf(p, "hawks", k)).toBe("approve");
+    for (const k of ["extension", "renounce"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
     expect(tierOf(p, "hypeseason", "set_lineup")).toBe("approve");
     expect(tierOf(p, "hawks", "late_swap")).toBe("shadow");
   });

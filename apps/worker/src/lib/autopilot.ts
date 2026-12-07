@@ -18,10 +18,10 @@ export function autopilotPolicy(): Policy {
 export async function decideAndRecord(
   db: Db,
   move: Move,
-  opts: { source: string; actionType?: ActionType; actionId?: string; facts?: unknown; state?: Partial<State>; warn?: (m: string, d?: Record<string, unknown>) => void },
+  opts: { source: string; actionType?: ActionType; actionId?: string; facts?: unknown; state?: Partial<State>; warn?: (m: string, d?: Record<string, unknown>) => void; policy?: Policy },
 ): Promise<Verdict & { journalId?: string }> {
   const paused = opts.actionType ? await isPaused(db, move.leagueId, opts.actionType) : await isLeaguePaused(db, move.leagueId);
-  const verdict = decide(autopilotPolicy(), move, { now: new Date(), paused, ...opts.state });
+  const verdict = decide(opts.policy ?? autopilotPolicy(), move, { now: new Date(), paused, ...opts.state });
   try {
     const journalId = await recordDecision(db, {
       leagueId: move.leagueId,

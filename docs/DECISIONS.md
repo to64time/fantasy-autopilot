@@ -707,6 +707,19 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
   (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
   waits until Dec 14, after his Dec 6 "nothing for now".
+
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5t: the pickups)
+- **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
+  wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
+  league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
+  Kyle moves it to approve; waivers stay his to post (`waive` at `kyle`: FODS has no waiver wire yet and a waiver keeps
+  the whole contract as dead money). The rules' numbers (`front-office.json` `pickups`) are the system's first pick.
+- On the card (8:52 PM PST): **"Merge, offers on my Approve"**: `autopilot.json` `fa_offer` → **approve** from the
+  start (no shadow nights); each offer is a to-do row with one push, sent on his tap.
+- About 9:08 PM PST: **"drop the waiver part"** (the NBA side has no waivers): the waive ideas and the `waive` move kind
+  are gone; the pickups only make minimum offers, and a full roster means no offer (`docs/PICKUPS.md`).
+
+
 - The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
   "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
   both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`

@@ -38,6 +38,8 @@ export const ACTION_TYPES = [
   // to a two-way contract. Never a call-up.
   "gleague_bid",
   "two_way",
+  // A minimum-contract offer to a free agent's agency on FODS (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md).
+  "fa_offer",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 

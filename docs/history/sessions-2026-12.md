@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 5t (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
+- Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
+  wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
+  an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
+  MLE is used up, BAE $5.48M left); the pool lists 26 free agents on active NBA teams. Fixtures from those pages.
+- Built `@fa/connector-fods` `fa-offer.ts` (`submitFaOffer`, the `fa-offer` write kind; the race room and offer changes
+  refused), `@fa/planner` `pickups.ts`, `apps/worker` `lib/hawks-pickups.ts` (nightly pool read in `hawks-cap`, the plan
+  at the end of `hawks-league` through the autopilot, the executor in `hawks-execute`), action type `fa_offer`
+  (migration 0016), move kind `waive`. `fa_offer` starts at shadow; `waive` is Kyle's.
+- On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
+  2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
+- Kyle's card: "Merge, offers on my Approve" (`fa_offer` approve). Then "drop the waiver part": the waive ideas and the
+  `waive` kind removed; a full roster means no offer.
+
+
+
 ## Session 5s — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
 - Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"; "build them all with different thread".

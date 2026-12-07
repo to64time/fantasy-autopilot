@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 8:50 PM PST (Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 9:20 PM PST (Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -26,6 +26,12 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   payrolls (the absorb-for-a-2nd ones on the partner's unused mid-level). Each night the board (`hawks-deadline`, site
   tab "Deadline") picks at most one target per player and per team, and the trade agent pitches those first, each on
   Kyle's one tap. Dec 31 is only the extension deadline; trades run to Jan 15.
+- **The pickups ("auto NBA waivers")** (Session 5t, PR #218 on `claude/project-thread-uaf2sw`; live once merged,
+  Set up database applies migration 0016 and Deploy jobs runs; `docs/PICKUPS.md`). Kyle: "picks up and drops players
+  within your rules, which while tanking means young upside, not wins". A signing here is an offer to the agency on
+  FODS (the minimum, $2.45M for Phillips, 2 years max); each night the plan picks the young (25 or under) non-starter
+  past the G-League line with the most 2029-30 value (Dec 6: Julian Phillips, 353) and journals the offer: the
+  `fa_offer` tier is **approve** (Kyle's card: one tap per offer on the to-do). No drops or waive ideas (Kyle: "drop the waiver part").
 - **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
   `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
   rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit
@@ -116,6 +122,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
 
 ## Next
+0. The pickups PR: Kyle's merge; Set up database (0016), Deploy jobs; the first offer lands on the to-do
+   after the next nightly plan (approve).
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then

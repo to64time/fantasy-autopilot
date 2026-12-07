@@ -19,6 +19,8 @@ import { readFileSync } from "node:fs";
 import { requireRuleset } from "@fa/rules";
 import { repoFile } from "../lib/env";
 import { type GleagueRunResult, planGleagueRun } from "../lib/hawks-gleague";
+import { planPickupRun } from "../lib/hawks-pickups";
+import { hawksConfig } from "../lib/hawks";
 import { armWakeup } from "../lib/wake";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import type { hawksExecuteNow } from "./hawks-execute";
@@ -137,6 +139,30 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
     return { note, recorded: r.recorded.length, pushed: r.pushed };
   } catch (e) {
     logger.warn("hawks g-league plan failed", { reason, error: (e as Error).message });
+    return { note: `failed: ${(e as Error).message.slice(0, 200)}` };
+  }
+}
+
+/**
+ * The pickups plan with the worker's pushes and executor start (lib/hawks-pickups.ts; Kyle, Dec 7 2026: "Auto NBA
+ * waivers"), nightly after the league map. Never throws: a failure is logged and the next night plans again.
+ */
+export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], reason: string): Promise<{ note: string; recorded?: number; pushed?: number }> {
+  try {
+    const cap = hawksConfig().ruleset.cap;
+    const r = await planPickupRun(db, {
+      now: new Date(),
+      ...(cap ? { cap } : {}),
+      notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-pickups", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
+      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+      warn: (m, d) => logger.warn(m, d),
+    });
+    const note = r.skipped ?? `${r.plan?.offers.length ?? 0} offer(s) (${r.verdicts.map((v) => `${v.player}: ${v.outcome}`).join(", ") || "none"})`;
+    logger.info("hawks pickups", { reason, note, recorded: r.recorded.length, pushed: r.pushed, notes: r.plan?.notes });
+    return { note, recorded: r.recorded.length, pushed: r.pushed };
+  } catch (e) {
+    logger.warn("hawks pickups plan failed", { reason, error: (e as Error).message });
     return { note: `failed: ${(e as Error).message.slice(0, 200)}` };
   }
 }
