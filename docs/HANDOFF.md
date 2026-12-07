@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 6:30 PM PST (Session 5m: ESPN's G League history for the rating study, on PR #210; Session 5l: the G League run by the system, PR #210; the autopilot's foundation, PR #209 merged)
+# Handoff — Sun Dec 6, 2026, about 8:15 PM PST (Session 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,12 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
+  `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
+  rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit
+  later, about 8.1 vs 7.5, but never below 12th; Kyle's target stays bottom 3). The class: the June board goes by NBA
+  slot (study A failed: college adds nothing once slots are known); the **college watch list** (study B passed,
+  `prospect-rating-v1`) shows players with 15+ games (Kyle: "wait until mid-January"), read nightly from free files.
 - **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
   0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
   #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and
@@ -23,7 +29,13 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   team (plan: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS; his pick: Foundation + Hawks deadline run). Every
   move kind gets a tier from `leagues/autopilot.json` through `@fa/autopilot` decide; verdicts land in
   `autopilot_decisions`; Stop on the home page pauses everything. Each night the trade agent journals up to 3 pitches
-  with their messages (shadow: never sent). No standing rule changed.
+  with their messages.
+- **Trade pitches sent as Kyle, one tap each** (Session 5n, PR on `claude/project-thread-v15khc`; live once merged,
+  `pnpm db:seed` / Set up database writes `trade_propose: approve` for the Hawks, Deploy jobs runs, and Kyle sets
+  `SLACK_SEND_TOKEN`, SETUP §15). Kyle: "send them but not say sent using claude", "One tap per pitch". The nightly
+  pitches become `trade_propose` rows awaiting Approve; the 9 AM run pushes each (Approve / Reject); his tap starts
+  `hawks-execute-now`, which posts it from his Slack (no tag), re-reads the DM and confirms. Owner never guessed; never
+  11 PM-8 AM PT; a pass that died mid-send never sends again (row failed, "check the DM").
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
@@ -88,9 +100,8 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
    the fit and the gates. The rest of his G-League scope after it: real-NBA call-up and contract alerts for his
    stashes, the agent-signing watch (Lawal), the Bird-rights pipeline to 2029-30.
-2. The autopilot: Kyle answers the plan doc's three questions (message path, G-League limits, NFL veto); once he lifts
-   a rule, move that kind's tier in `leagues/autopilot.json` (his words in DECISIONS), then the sending path for
-   pitches and the daily GM session.
+2. The autopilot: merge the pitch PR, set up the Slack send app on Kyle's PC (SETUP §15; he pastes the token), watch
+   the first pitches. Kyle still to answer: G-League limits, NFL veto window. Then the daily GM session.
 3. Merge 5g's PR after CI and Deploy jobs; the DM read since Sat 3:20 PM (not done in 5g or 5l); the trade answers
-   (Sam on Achiuwa for Poeltl).
+   (Sam on Achiuwa for Poeltl). Then merge PR #213 (the draft board) after CI and Deploy jobs.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

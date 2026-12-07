@@ -19,10 +19,11 @@ const bid = (amount: number): Move => ({ leagueId: "hawks", kind: "gleague_bid",
 const pitch = (extra: Partial<Move> = {}): Move => ({ leagueId: "hawks", kind: "trade_pitch", subject: "Pitch", counterparty: "Sam", outgoing: ["Precious Achiuwa"], valueDelta: 3, legal: "legal", ...extra });
 
 describe("the policy file", () => {
-  it("loads, and every new Hawks kind starts in shadow until Kyle lifts it", () => {
+  it("loads: the kinds Kyle lifted on Approve, every other new Hawks kind in shadow", () => {
     const p = loadPolicy(policyFile);
     expect(tierOf(p, "hawks", "set_lineup")).toBe("auto");
-    for (const k of ["gleague_bid", "trade_pitch", "trade_counter", "offer_decline", "extension"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
+    for (const k of ["gleague_bid", "trade_pitch", "two_way_convert"] as const) expect(tierOf(p, "hawks", k)).toBe("approve");
+    for (const k of ["trade_counter", "offer_decline", "extension"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
     expect(tierOf(p, "hypeseason", "set_lineup")).toBe("approve");
     expect(tierOf(p, "hawks", "late_swap")).toBe("shadow");
   });

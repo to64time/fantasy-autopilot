@@ -30,7 +30,7 @@ import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-od
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
 import type { WatchList } from "@fa/planner/nba-draft-board";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
-import { LEAGUE_TALK_KIND } from "./hawks-slack";
+import { LEAGUE_TALK_KIND, slackConfig } from "./hawks-slack";
 import { hawksDpeInForce } from "./hawks-dpe";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -587,7 +587,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
       // The trade agent (autopilot Phase 2): tonight's best pitches, decided and journaled (shadow: logged, never sent).
       try {
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now)}`;
+        const talkRow = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, LEAGUE_TALK_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { talk: talkRow[0]?.payload as LeagueTalk | undefined, owners: slackConfig().owners })}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }

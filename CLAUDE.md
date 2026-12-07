@@ -55,7 +55,7 @@ part for what you change). The session log: `docs/history/` (never required read
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
-    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included; the system's
+    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches, each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that pitch (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"); the system's
     own jobs stay read-only (its token cannot post) and notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
@@ -133,7 +133,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
 - `packages/connectors/slack` — the read-only Slack reader for the Hawks' league (Kyle's user token; nothing posts;
-  `docs/SLACK-INTEL.md`).
+  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;

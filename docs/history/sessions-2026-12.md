@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5n (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
+## Session 5o (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
 - Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
   rounds, a second seeded stream: every earlier number unchanged, checked on the same inputs); `@fa/planner`
   `nba-draft-board` prices each 2027 pick on the slot curve and the rookie scale; the site's Draft tab.
@@ -22,6 +22,15 @@ entries as they were written.
   top 5 eight games in): team margin weighs a lot until conference play.
 - Shared with the G League rating study: `@fa/backtest` `prospect.ts` (`ridge`, `pickByGroups`, `rmseDiffSe`,
   `rankCorrelation`).
+## Session 5n — Sun Dec 6 (evening), 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
+- Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
+- Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,
+  chat.postMessage, re-read by ts); `apps/worker/src/lib/pitch-send.ts` (`pitchRecipient`, `recordPitch`,
+  `pushWaitingPitches`, `sendSubmittedPitches` with the send-once note and quiet hours); the trade agent records its
+  pitches as `trade_propose` rows (recipient from league talk DMs or `slack.json` owners); hawks-daily pushes them,
+  hawks-execute sends them. Tiers: `trade_pitch`, `gleague_bid`, `two_way_convert` at approve. SETUP §15, DECISIONS,
+  CLAUDE.md (Slack posts rule, layout). Tests: `apps/worker/test/pitch-send.test.ts`, sender tests; full suite passed.
+- Waiting: merge + db:seed + Deploy jobs; the Slack send app on Kyle's PC and his token paste.
 
 ---
 
