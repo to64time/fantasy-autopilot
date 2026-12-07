@@ -29,7 +29,8 @@
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
     "./nba-draft-board": "./src/nba/draft-board.ts",
     "./nba-deadline": "./src/nba/deadline.ts",
-    "./scans": "./src/scans.ts"
+    "./scans": "./src/scans.ts",
+    "./weekly-report": "./src/weekly-report.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

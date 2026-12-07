@@ -1094,3 +1094,19 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `lib/trade-agent.ts`: `journalPitches` takes the plan's due targets first (`deadlinePitch`, kind `deadline`, no value
   floor), then the brainstorm's ideas in the slots left, never about a player the plan sells or a team it pitched tonight.
 - `apps/web` `/l/[league]/deadline`: the board, read-only.
+
+### The weekly GM report (Dec 6 2026, Session 5q)
+- `@fa/planner` `weekly-report.ts` (`./weekly-report`): pure `buildWeeklyReport` from what the jobs stored, sections in
+  order: the Hawks' tank (record, rank from the bottom with ties as a span, the bottom-3 chance and its move since the
+  finish-odds run a week before, the projected rank, #1 pick, the other 2027 firsts), trade talks (the open offers
+  list's open rows with whose move, the week's Done / Dead, pitches waiting for Approve), the G League (`hawks-gleague-plan`
+  spots, bids, budget; two-way count from FODS's My Team; the switch deadline), the deadlines within 45 days (the
+  calendar), HypeSeason (record, seat, playoff and title odds, the week's chance, lineups waiting), the autopilot (Stop,
+  the week's confirmed / failed ledger moves, the journal's outcomes, what waits on Kyle as the app badge counts it).
+  The push is one line a section; a missing input makes its section say so.
+- `apps/worker` `lib/weekly-report.ts` (`gatherWeeklyReport`: only the needed jsonb fields of each snapshot, each part on
+  its own), `trigger/weekly-report.ts` (task `weekly-report`, micro): saves a `weekly-gm-report` snapshot (no league)
+  and pushes it (group `report`, rings: Kyle asked for it; the inbox row's id is the week's, so a retry sends nothing
+  twice). Booked by `daily-planner` for 6:00 PM Pacific each Sunday (`weeklyReportBooking`); no schedule, no site
+  read, no Browserless unit. Started by hand from Trigger.dev → Tasks → weekly-report → Test.
+- `apps/web` `/report` (linked on Home): the newest report, every section's lines.

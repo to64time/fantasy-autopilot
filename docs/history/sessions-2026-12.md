@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5q — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
+## Session 5r — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
 - Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"; "build them all with different thread".
 - Built: `@fa/planner` `gradeTrade` (brainstorm.ts: any trade graded as written) and `nba/counter-reply.ts`
@@ -16,6 +16,18 @@ entries as they were written.
   `offer_decline` at approve. Tests: `nba-counter-reply.test.ts`, `counter-replies.test.ts`; full suite passed (231
   files, 2,227 tests).
 - Waiting: this PR's merge (the pitch PR #212 is in), Deploy jobs, the send token (SETUP §15).
+## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+- Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
+- Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
+  `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
+  tied 3rd-7th worst, bottom 3 39%; four open talks; six G-League bids leading ($9k); Dec 31 / Jan 1 / Jan 15;
+  HypeSeason 9-3, playoffs locked, title 34%; eight moves confirmed this week. The week-over-week move of the bottom-3
+  chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
+- Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
+  in `bookings.test.ts`.
+
+---
+
 ## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
 - Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
   Achiuwa, Grant Williams and the rest, with targets for each".

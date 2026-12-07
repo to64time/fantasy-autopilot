@@ -707,8 +707,14 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
   (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
   waits until Dec 14, after his Dec 6 "nothing for now".
+- The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
+  "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
+  both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`
+  (`docs/ARCHITECTURE.md` → The weekly GM report). The 6 PM time is the session's pick, not Kyle's: one constant
+  (`WEEKLY_REPORT_TIME` in `apps/worker/src/lib/bookings.ts`).
 
-**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5q: the counter-offer autopilot)
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5r: the counter-offer autopilot)
 - From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
   offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as
