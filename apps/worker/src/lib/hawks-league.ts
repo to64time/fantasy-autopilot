@@ -17,6 +17,7 @@ import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster,
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { draftSlotValue } from "@fa/models";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -380,7 +381,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let finish: FinishSnapshot | undefined;
   if (standings && periods) {
     try {
-      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
+      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule, board: { slotValue: (n, y) => draftSlotValue(dynastyFit, n, y) } });
       const me = finish.odds.find((o) => o.teamId === myTeamId);
       finishNote = `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
     } catch (e) {
