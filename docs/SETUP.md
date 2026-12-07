@@ -385,3 +385,14 @@ Store, no Apple Developer account. Until a phone signs up, nothing changes and S
 The page lists each phone with when its last push arrived; a phone the push service drops is turned off by itself, and
 turning notifications on again signs it back up. The PC executor's own "Saved on Yahoo" pushes still go to Slack and
 ntfy only (its `.env` has no keys).
+
+## 15. Trade pitches sent as you (Slack send token; Dec 6 2026)
+Kyle's "send them but not say sent using claude" and "One tap per pitch": an approved pitch is posted from his own Slack
+account with a second Slack app, so the reading token (`SLACK_USER_TOKEN`, §11) stays read-only.
+1. api.slack.com/apps → **Create New App** → From scratch, name `Hawks pitches`, the league's workspace.
+2. **OAuth & Permissions** → **User Token Scopes**: `chat:write`, `im:write`, `im:history` (nothing else, no bot scopes).
+3. **Install to Workspace** → Allow. Copy the **User OAuth Token** (`xoxp-…`) with Ctrl+C at that moment.
+4. Trigger.dev → the project → Production → Environment Variables → `SLACK_SEND_TOKEN`, paste with Ctrl+V, Save.
+   The value never goes in a chat, a commit or a log.
+Until it is set, approved pitches wait (the `hawks-execute` pass logs "SLACK_SEND_TOKEN is not set"). To stop sending,
+delete the variable, tap Stop on the home page, or uninstall the app.

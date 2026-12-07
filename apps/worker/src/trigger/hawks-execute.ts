@@ -27,6 +27,9 @@ import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
+import { SlackSender } from "@fa/connector-slack";
+import { sendSubmittedPitches } from "../lib/pitch-send";
+import { autopilotPolicy } from "../lib/autopilot";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -275,6 +278,20 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("hawks g-league execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
+    // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.
+    try {
+      const token = env.slackSendToken();
+      const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
+      const sent = await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {});
+      if (sent.length) logger.info("trade pitches", { reason, sent });
+      for (const r of sent) {
+        if (r.outcome === "skipped") continue;
+        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: r.outcome === "confirmed" ? "Trade pitch sent" : "Trade pitch not sent", body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {
