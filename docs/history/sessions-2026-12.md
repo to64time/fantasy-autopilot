@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 5m (G League history) — Sun Dec 6, 2026, from about 6:07 PM PST: ESPN's G League seasons, pulled once from Kyle's PC
+- Asked by Kyle for the rating study (`docs/GLEAGUE-RATING.md`): his pick "ESPN, pulled once from your PC", "I accept
+  ESPN's terms for this personal use"; at most one request a second, none in parallel, cached and resumable, stop on any
+  403 or 429; no NBA outcome data, nothing fitted.
+- Probed from the PC's built-in browser (a few dozen requests, more than a second apart): ESPN has no G League season
+  totals, so a season is summed from box scores (month scoreboards → `summary?event=` → one athlete record each);
+  seasons from 2018-19 only; the Showcase Cup is season type 5; the athlete id is ESPN's NBA id too (findings in
+  `docs/NBA-DATA-SOURCES.md` → ESPN G League history).
+- Built `tools/gleague-history-pull.ts` (`pnpm gleague:history`) and `tools/lib/gleague-espn.ts`, tested on a real box
+  score (`fixtures/ingest/nba/espn-gleague-summary-401078266.json`) and run end to end here against a stand-in for ESPN
+  (pacing, the 429 stop, resume, a cached rerun byte-identical). The PC's own shell has no internet, so the pull
+  itself runs from one PowerShell line Kyle pastes; it commits the CSV to this branch and puts the folder back on main.
+
+---
+
 ## Session 5l (the G League) — Sun Dec 6, 2026, about 5:25 to 6:00 PM PST: the system runs the G-League roster
 - Asked by Kyle after the G-League review: "i dont want you to call anybody up i just want you to pick up players and
   have a roaster", "so lets build it out where you can do it", "so lets set it up where you run this"; scope picked
