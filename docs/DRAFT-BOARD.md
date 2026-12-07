@@ -27,11 +27,14 @@ from two that passed their studies.
   3-ball team ends 13th-16th about 21% of the time and the bottom-3 team never does. The page shows both, as facts;
   Kyle's target stays bottom 3 (his call: the floor over the odds).
 
-## Part 2: the class (next; nothing ranked until it passes)
-The 2027 class is not ranked yet. ESPN's pre-draft order in sportsdataverse's `espn_nba_draft/draft_2027.csv` is the
-2026 class reshuffled (54 of its 60 names are 2026 draftees), so it is no source. The free, licensed source is
-sportsdataverse's **men's college basketball box scores** (`espn_mens_college_basketball_player_boxscores`, CC BY 4.0,
-2008 to today, updated daily; the same terms as the NBA files already in use). Overseas and high-school prospects are
-not in it. The prospect model is pre-registered in `docs/PROSPECT-RATING.md` before any outcome is read; until it
-passes, the June board ranks the real draftees by NBA slot (`rankDraftClass`), the value the dynasty model gives a
-rookie anyway.
+## Part 2: the class
+- **The June board** ranks the real draftees by NBA slot (`rankDraftClass`): study A found a player's college line adds
+  nothing measurable once slots are known (`docs/PROSPECT-RATING.md` → Results).
+- **The college watch list** (study B passed; Kyle, Dec 6 2026: "Yes, but wait until mid-January"): each night the
+  league sweep reads this college season's file and the three before it from sportsdataverse (CC BY; no Browserless
+  unit), scores every player with **15+ games** and 10+ minutes a game with `prospect-rating-v1`
+  (`fixtures/models/prospect-rating-v1.json`; `apps/worker` `lib/hawks-prospects.ts`) and lists the top 30 on the
+  Draft tab (the board's `watch`). Until a player has 15 games the tab says so. The score is expected league points over
+  the next four NBA seasons; it leans to productive bigs, and early in the season team margin (blowouts) weighs a lot.
+  Overseas and high-school prospects are not in the data. ESPN's `draft_2027.csv` in sportsdataverse is the 2026 class
+  reshuffled, so no pre-draft order is used.

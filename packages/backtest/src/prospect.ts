@@ -9,7 +9,11 @@
  */
 import { seededRandom } from "@fa/core";
 import { normalizeNbaName } from "@fa/ingest";
-import type { DynastySeason } from "@fa/models";
+import { type CollegeSeason, type DynastySeason, PROSPECT_FEATURES, prospectFeatures, qualifiesWith } from "@fa/models";
+
+export { type CollegeBoxRow, type CollegeSeason, PROSPECT_FEATURES, collegeSeasons, numberSeasons, prospectFeatures } from "@fa/models";
+
+export const qualifies = (s: CollegeSeason): boolean => qualifiesWith(s, PROSPECT_STUDY.minGames, PROSPECT_STUDY.minMpg);
 
 export const PROSPECT_STUDY = {
   seed: 20261207,
@@ -164,102 +168,6 @@ export function standardizer(rows: readonly number[][]): Standardizer {
   return { mean, sd };
 }
 export const standardize = (s: Standardizer, x: readonly number[]): number[] => x.map((v, j) => (v - s.mean[j]!) / s.sd[j]!);
-
-// ---- College seasons ----
-
-/** One college box-score row, as the sportsdataverse parquet gives it (numbers may come as strings). */
-export type CollegeBoxRow = Record<string, unknown>;
-
-export interface CollegeSeason {
-  athleteId: string;
-  name: string;
-  season: number;
-  teamId: string;
-  games: number;
-  min: number;
-  pts: number;
-  reb: number;
-  ast: number;
-  stl: number;
-  blk: number;
-  tov: number;
-  fga: number;
-  fg3a: number;
-  fta: number;
-  /** The team's point margin a game (its unique games that season). */
-  teamMargin: number;
-  /** Seasons in the files through this one (the first = 1), capped at 4. Set by `numberSeasons`. */
-  seasonsSoFar: number;
-}
-
-const num = (v: unknown): number => {
-  const x = typeof v === "bigint" ? Number(v) : typeof v === "number" ? v : Number(v);
-  return Number.isFinite(x) ? x : 0;
-};
-const truthy = (v: unknown) => v === true || v === "true" || v === "TRUE";
-
-/** A season's lines from its box rows: a player-game counts when not "did not play" and minutes > 0. */
-export function collegeSeasons(rows: readonly CollegeBoxRow[], season: number): CollegeSeason[] {
-  const margin = new Map<string, Map<string, number>>();
-  const by = new Map<string, CollegeSeason & { teams: Map<string, number> }>();
-  for (const r of rows) {
-    const team = String(r.team_id ?? "");
-    const game = String(r.game_id ?? "");
-    if (team && game && r.team_score !== undefined && r.team_score !== null) {
-      const m = margin.get(team) ?? new Map<string, number>();
-      m.set(game, num(r.team_score) - num(r.opponent_team_score));
-      margin.set(team, m);
-    }
-    if (truthy(r.did_not_play) || !(num(r.minutes) > 0)) continue;
-    const id = String(r.athlete_id ?? "");
-    if (!id) continue;
-    const s = by.get(id) ?? { athleteId: id, name: String(r.athlete_display_name ?? id), season, teamId: team, games: 0, min: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fga: 0, fg3a: 0, fta: 0, teamMargin: 0, seasonsSoFar: 1, teams: new Map<string, number>() };
-    s.games++;
-    s.min += num(r.minutes);
-    s.pts += num(r.points);
-    s.reb += num(r.rebounds);
-    s.ast += num(r.assists);
-    s.stl += num(r.steals);
-    s.blk += num(r.blocks);
-    s.tov += num(r.turnovers);
-    s.fga += num(r.field_goals_attempted);
-    s.fg3a += num(r.three_point_field_goals_attempted);
-    s.fta += num(r.free_throws_attempted);
-    s.teams.set(team, (s.teams.get(team) ?? 0) + 1);
-    by.set(id, s);
-  }
-  const out: CollegeSeason[] = [];
-  for (const s of by.values()) {
-    // His team: the one he played most games for.
-    const team = [...s.teams].sort((a, b) => b[1] - a[1])[0]?.[0] ?? s.teamId;
-    const m = [...(margin.get(team)?.values() ?? [])];
-    const { teams: _, ...rest } = s;
-    out.push({ ...rest, teamId: team, teamMargin: m.length ? m.reduce((x, y) => x + y, 0) / m.length : 0 });
-  }
-  return out;
-}
-
-/** Sets `seasonsSoFar` across seasons (first season in the files = 1, capped at 4). */
-export function numberSeasons(bySeason: ReadonlyMap<number, CollegeSeason[]>): void {
-  const seen = new Map<string, number>();
-  for (const season of [...bySeason.keys()].sort((a, b) => a - b)) {
-    for (const s of bySeason.get(season)!) {
-      const k = (seen.get(s.athleteId) ?? 0) + 1;
-      seen.set(s.athleteId, k);
-      s.seasonsSoFar = Math.min(4, k);
-    }
-  }
-}
-
-export const qualifies = (s: CollegeSeason): boolean => s.games >= PROSPECT_STUDY.minGames && s.min / s.games >= PROSPECT_STUDY.minMpg;
-
-export const PROSPECT_FEATURES = ["pts40", "reb40", "ast40", "stl40", "blk40", "tov40", "fg3a40", "ts", "ftr", "mpg", "games", "seasonsSoFar", "teamMargin"] as const;
-
-export function prospectFeatures(s: CollegeSeason): number[] {
-  const per40 = (x: number) => (s.min > 0 ? (40 * x) / s.min : 0);
-  const tsa = 2 * (s.fga + 0.44 * s.fta);
-  return [per40(s.pts), per40(s.reb), per40(s.ast), per40(s.stl), per40(s.blk), per40(s.tov), per40(s.fg3a), tsa > 0 ? s.pts / tsa : 0, s.fga > 0 ? s.fta / s.fga : 0, s.min / s.games, s.games, s.seasonsSoFar, s.teamMargin];
-}
 
 // ---- NBA outcomes ----
 

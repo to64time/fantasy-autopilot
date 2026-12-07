@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 5n (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
+- Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
+  rounds, a second seeded stream: every earlier number unchanged, checked on the same inputs); `@fa/planner`
+  `nba-draft-board` prices each 2027 pick on the slot curve and the rookie scale; the site's Draft tab.
+- Found: bottom 3 has one ball fewer, so on a typical field it averages about pick 8.1 against 7.5 for a 3-ball team
+  (top 5 28% vs 39%) and buys the floor (never below 12th; a 3-ball team lands 13th-16th about 21%). Told Kyle as a
+  fact; his bottom-3 target stands. Rests on the `lottery-draw` reading.
+- Sources: sportsdataverse's `draft_2027.csv` is the 2026 class reshuffled (no source); sportsdataverse's men's
+  college box scores (CC BY, 2008-09 on) are the free source. Pre-registered `docs/PROSPECT-RATING.md` (two studies),
+  committed, then the code with data checks, then one scored run: **A fails** (slot + college = the slot, RMSE −1.0 ±
+  1.7, same top 10s), **B passes** (RMSE 6.8 ± 0.9 better than a simple read; top 30 ahead in all 5 test seasons).
+  Kyle: "Yes, but wait until mid-January": the watch list ships at 15 games (`fixtures/models/prospect-rating-v1.json`,
+  read nightly in the league sweep, no Browserless). Early-season preview is one team's blowouts (Illinois holds the
+  top 5 eight games in): team margin weighs a lot until conference play.
+- Shared with the G League rating study: `@fa/backtest` `prospect.ts` (`ridge`, `pickByGroups`, `rmseDiffSe`,
+  `rankCorrelation`).
+
+---
+
 ## Session 5m (G League history) — Sun Dec 6, 2026, from about 6:07 PM PST: ESPN's G League seasons, pulled once from Kyle's PC
 - Asked by Kyle for the rating study (`docs/GLEAGUE-RATING.md`): his pick "ESPN, pulled once from your PC", "I accept
   ESPN's terms for this personal use"; at most one request a second, none in parallel, cached and resumable, stop on any

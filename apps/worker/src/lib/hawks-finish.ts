@@ -10,7 +10,7 @@ import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { type NbaGame, gamesOn, saveSnapshot } from "@fa/ingest";
 import { FINISH_MODEL, type FinishFit, type FinishPick, type FinishPlayer, type FinishSnapshot, type PendingPeriod, type TradeLotteryView, finishReplayer, foldPending, parseIdeaPick, tradeLotteryView, habitRatios, remainingPeriods, simulateFinish, teamPeriodMean } from "@fa/planner/nba-finish-odds";
-import { buildDraftBoard } from "@fa/planner/nba-draft-board";
+import { type WatchList, buildDraftBoard } from "@fa/planner/nba-draft-board";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -54,7 +54,7 @@ export function buildFinishOdds(input: {
   sims?: number;
   seed?: number;
   /** The rookie draft board's inputs (docs/DRAFT-BOARD.md): the slot curve and the rookie scale by slot. */
-  board?: { slotValue: (n: number, y: number) => number; scale?: readonly number[] };
+  board?: { slotValue: (n: number, y: number) => number; scale?: readonly number[]; watch?: WatchList };
 }): FinishSnapshot {
   const notes: string[] = [];
   const playing = new Map<string, Set<string>>();
@@ -117,6 +117,7 @@ export function buildFinishOdds(input: {
         odds: result.teams,
         slotValue: input.board.slotValue,
         ...(input.board.scale ? { scale: input.board.scale } : {}),
+        ...(input.board.watch ? { watch: input.board.watch } : {}),
       })
     : undefined;
   return {

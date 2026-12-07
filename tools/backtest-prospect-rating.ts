@@ -12,9 +12,9 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { type CollegeSeason, type MultiplicityLedger, PROSPECT_STUDY, buildSampleA, buildSampleB, collegeSeasons, evaluateA, evaluateB, fitArmW, guardHoldout, numberSeasons, prospectFeatures } from "@fa/backtest";
+import { type CollegeSeason, type MultiplicityLedger, PROSPECT_STUDY, buildSampleA, buildSampleB, collegeSeasons, evaluateA, evaluateB, PROSPECT_FEATURES, fitArmW, guardHoldout, numberSeasons, prospectFeatures } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaDraft, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
-import { type DynastySeason, buildDynastySeason } from "@fa/models";
+import { type DynastySeason, type ProspectModel, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 
 const { values } = parseArgs({
@@ -26,6 +26,8 @@ const { values } = parseArgs({
     record: { type: "boolean", default: false },
     /** After a pass: W refit on every season 2009-2022, scored on this college season's file (e.g. 2027 = 2026-27). */
     preview: { type: "string" },
+    /** With --preview: write W (refit on every study season) to this fixture, e.g. fixtures/models/prospect-rating-v1.json. */
+    "write-fit": { type: "string" },
   },
 });
 const COLLEGE = [2009, 2026] as const;
@@ -78,6 +80,23 @@ if (values.preview) {
   console.log(`W refit on seasons ${seasonsB[0]}-${seasonsB[seasonsB.length - 1]} (alpha ${W.alpha}); ${season} watch list, top 40:`);
   for (const [i, p] of list.entries()) console.log(`${i + 1}. ${p.name} (yr ${p.seasons}, ${p.games} g, ${p.mpg} mpg, ${p.pts40} pts/40): ${Math.round(p.score)}`);
   writeFileSync(`data/raw/prospect-preview-${season}.json`, JSON.stringify(list, null, 2));
+  if (values["write-fit"]) {
+    const model: ProspectModel = {
+      version: "prospect-rating-v1",
+      fittedAt: new Date().toISOString().slice(0, 10),
+      features: [...PROSPECT_FEATURES],
+      mean: W.st.mean,
+      sd: W.st.sd,
+      coef: W.coef,
+      alpha: W.alpha,
+      seasons: [seasonsB[0]!, seasonsB[seasonsB.length - 1]!],
+      minGames: PROSPECT_STUDY.minGames,
+      minMpg: PROSPECT_STUDY.minMpg,
+      notes: ["study B (docs/PROSPECT-RATING.md) passed Dec 6 2026; refit on every college season 2008-09 to 2021-22; the score is expected league points over the next four NBA seasons; Kyle (Dec 6 2026): shown at 15+ games"],
+    };
+    writeFileSync(values["write-fit"], `${JSON.stringify(model, null, 2)}\n`);
+    console.log(`fit -> ${values["write-fit"]}`);
+  }
   process.exit(0);
 }
 

@@ -59,6 +59,32 @@ export interface BoardTank {
   gain?: number;
 }
 
+/** One college player on the watch list (`apps/worker` `lib/hawks-prospects.ts`; docs/PROSPECT-RATING.md, study B). */
+export interface WatchRow {
+  rank: number;
+  name: string;
+  athleteId: string;
+  team?: string;
+  /** College seasons in the files through this one (1 = his first; capped at 4). */
+  seasonsSoFar: number;
+  games: number;
+  mpg: number;
+  pts40: number;
+  reb40: number;
+  ast40: number;
+  /** The watch model's score: expected league points over the next four NBA seasons (a full season's games). */
+  score: number;
+}
+
+export interface WatchList {
+  /** The college season's end year (= the draft it feeds). */
+  season: number;
+  model: string;
+  minGames: number;
+  rows: WatchRow[];
+  note: string;
+}
+
 export interface DraftBoard {
   version: string;
   year: number;
@@ -68,6 +94,8 @@ export interface DraftBoard {
   curve: number[];
   /** The rookie scale's first-year salary by slot (1-30) when read. */
   scale?: number[];
+  /** The college watch list, when read tonight. */
+  watch?: WatchList;
   notes: string[];
 }
 
@@ -92,6 +120,7 @@ export interface BoardInput {
   slotValue: (n: number, y: number) => number;
   /** First-year salary by first-round slot, highest first (`rookieScale` from the cap tables). */
   scale?: readonly number[];
+  watch?: WatchList;
 }
 
 const r0 = (x: number) => Math.round(x);
@@ -182,6 +211,7 @@ export function buildDraftBoard(input: BoardInput): DraftBoard {
     ...(tank ? { tank } : {}),
     curve: Array.from({ length: 60 }, (_, i) => r0(slotYears(input.slotValue, i + 1).reduce((s, x) => s + x, 0))),
     ...(input.scale?.length ? { scale: [...input.scale] } : {}),
+    ...(input.watch ? { watch: input.watch } : {}),
     notes,
   };
 }

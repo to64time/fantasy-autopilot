@@ -562,7 +562,13 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `firstDistIfThreeBalls`), so the old numbers are unchanged; `@fa/planner` `nba/draft-board.ts` (subpath
   `nba-draft-board`, no imports: `buildDraftBoard`, `slotStats`, `rankDraftClass`) prices each pick of the draft the
   Hawks hold on the dynasty slot curve (career years 1-4) and the rookie scale (the newest `hawks-offseason`
-  snapshot's `rookieScale`), saved as the finish snapshot's `board`; the site's **Draft** tab (`/l/hawks/draft`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  snapshot's `rookieScale`), saved as the finish snapshot's `board`; the site's **Draft** tab (`/l/hawks/draft`). The
+  board's `watch` is the college watch list (`docs/PROSPECT-RATING.md`, study B; Kyle: shown at 15 games): `@fa/models`
+  `nba/prospect.ts` (`collegeSeasons`, `numberSeasons`, `prospectFeatures`, `prospectScore` with
+  `fixtures/models/prospect-rating-v1.json`), `apps/worker` `lib/hawks-prospects.ts` (`refreshWatchList`: this college
+  season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`), passed to the sweep as
+  `SweepDeps.watchList` by `hawks-league`; a failed read leaves the board without it. The study: `@fa/backtest`
+  `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by

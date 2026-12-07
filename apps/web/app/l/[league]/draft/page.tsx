@@ -46,6 +46,7 @@ export default async function Draft({ params }: { params: Promise<{ league: stri
   const b = snap?.payload.board;
   if (!snap || !b) return <p className="empty">No draft board yet. It is built each night with the finish odds, once the worker runs the version that has it.</p>;
   const t = b.tank;
+  const w = b.watch;
   const totalValue = b.picks.reduce((s, p) => s + p.value, 0);
   const firsts = b.picks.filter((p) => p.round === 1);
   return (
@@ -99,8 +100,37 @@ export default async function Draft({ params }: { params: Promise<{ league: stri
       </section>
 
       <section className="card stack-sm" aria-labelledby="class">
-        <h2 id="class" className="eyebrow">The {b.year} class</h2>
-        <p className="empty">Not ranked yet. The prospect model (college stats, free and licensed) shows a rating only once it passes its backtest; until then, the board ranks the class by real NBA slot after the June draft.</p>
+        <h2 id="class" className="eyebrow">College watch list · the {b.year} class</h2>
+        {w?.rows.length ? (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ minWidth: 560, fontSize: 14 }}>
+              <thead>
+                <tr><th>#</th><th style={{ textAlign: "left" }}>Player</th><th style={{ textAlign: "left" }}>School</th><th>Yr</th><th>G</th><th>MPG</th><th>Pts/40</th><th>Reb/40</th><th>Ast/40</th><th>Score</th></tr>
+              </thead>
+              <tbody>
+                {w.rows.map((r) => (
+                  <tr key={r.athleteId}>
+                    <td>{r.rank}</td>
+                    <td style={{ textAlign: "left" }}>{r.name}</td>
+                    <td style={{ textAlign: "left" }}>{r.team ?? ""}</td>
+                    <td>{r.seasonsSoFar >= 4 ? "4+" : r.seasonsSoFar}</td>
+                    <td>{r.games}</td>
+                    <td>{r.mpg.toFixed(1)}</td>
+                    <td>{r.pts40.toFixed(1)}</td>
+                    <td>{r.reb40.toFixed(1)}</td>
+                    <td>{r.ast40.toFixed(1)}</td>
+                    <td>{r.score.toLocaleString("en-US")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="empty">{w ? `Not shown yet: ${w.note}.` : "Not read tonight. The list starts once college players have 15 games, around mid-January."}</p>
+        )}
+        <p className="notes">
+          {w?.rows.length ? `${w.note}. ` : ""}Score: the watch model&apos;s expected league points over a player&apos;s next four NBA seasons (it beat a simple read in all 5 test seasons; it leans to productive bigs). Yr: college seasons in the data. The June board ranks the class by real NBA slot: college stats added nothing once slots were known (docs/PROSPECT-RATING.md).
+        </p>
       </section>
 
       <section className="stack-sm">
