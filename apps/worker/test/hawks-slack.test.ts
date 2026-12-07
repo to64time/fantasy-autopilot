@@ -172,6 +172,27 @@ describe("the Slack read", () => {
     await close();
   });
 
+  it("talk of joining another league in #general is one push, its own kind, once per post (Kyle, Dec 6 2026)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const msg = (n: number, text: string): SlackMessage => ({ id: `C0GENERAL00001:179320000${n}.000100`, channelId: "C0GENERAL00001", channelName: "general", userId: "U0DAVE0000001", userName: "dave", ts: `179320000${n}.000100`, at: `2026-10-28T13:4${n}:00.000Z`, text });
+    const join = msg(1, "Need 2 more owners for a Sleeper dynasty football league, $50 buy-in. Who's in?");
+    const realNba = msg(2, "Woj: the Lakers need a center after the Ayton injury, they're looking for a big");
+    const other: TalkPush[] = [];
+    const slack = new RecordedSlack({ messages: [...fx.messages, join, realNba], conversations: fx.conversations, users: fx.users });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, notifyOtherLeague: async (p) => void other.push(p), config, days: 30 });
+    expect(other.map((p) => p.postId)).toEqual([join.id]);
+    expect(other[0]!.title).toMatch(/^Another league: .+ in #general \(football\)$/);
+    // The real-NBA post is neither another league nor League talk's need for a center.
+    expect(pushes.map((p) => p.postId)).not.toContain(realNba.id);
+    expect(pushes.map((p) => p.postId)).not.toContain(join.id);
+    expect(r.note).toMatch(/\(1 about another league\)/);
+    await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, notifyOtherLeague: async (p) => void other.push(p), config, days: 30 });
+    expect(other).toHaveLength(1);
+    await close();
+  });
+
   it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];

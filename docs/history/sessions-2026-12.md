@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 5m (other leagues; real NBA or this league) — Sun Dec 6, 2026, about 6:05 to 6:40 PM PST
+- Kyle: "if people talk about joining other leagues let me know it doesnt matter the sport", then "be careful when
+  scaning the general chat some of the talk is about the real NBA and some of the chat is about this league".
+- `@fa/planner` `nba/other-leagues.ts` (`otherLeagueOf`, `otherLeaguePushes`) and the hourly read's push of kind
+  `other-league` (two a read at most). Checked on the real Oct 9 #general post ("the g league version … Need a handful
+  of owners").
+- `talkTopic` in `league-talk.ts`: open-channel posts carry `topic` (league / real-nba / unclear); only "league" posts
+  give shopping, needs, offers, listens-on-everyone, League talk pushes and trade offers. The trade block and DMs are
+  unchanged. Tests with real-NBA and league examples; 1,112 tests pass.
+
+---
+
 ## Session 5l (autopilot, Phase 0 + the trade agent in shadow) — Sun Dec 6, 2026, about 5:35 to 6:00 PM PST
 - Asked by Kyle: "ok lets do a big brainstorm and then you build this so you can run it yourself"; "i want the plan to
   be a long term plan". The plan, a Claude doc: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS (three layers: the
