@@ -420,6 +420,9 @@ session log (`docs/history/`) has the conversations.
   `apps/worker` `lib/pitch-send.ts`, `lib/trade-agent.ts`.
 - Then **"when you send the message i want them to be short and to the point"**: a pitch is one question, the trade
   and nothing else ("Would you do X for Y?"; `pitchMessage` in `lib/trade-agent.ts`).
+- On the plan's NFL veto question: **"keep hype season on my approvel for this year. next year we will go to auto"**:
+  every HypeSeason lineup still waits for his Approve through the 2026 playoffs (`set_lineup` stays `recommend`); in
+  2027 lineups go to auto (the plan's Phase 5). No code change now.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
