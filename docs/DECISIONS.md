@@ -714,4 +714,6 @@ Kept verbatim so nothing of the old wording is lost.
   league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
   Kyle moves it to approve; waivers stay his to post (`waive` at `kyle`: FODS has no waiver wire yet and a waiver keeps
   the whole contract as dead money). The rules' numbers (`front-office.json` `pickups`) are the system's first pick.
+- On the card (8:52 PM PST): **"Merge, offers on my Approve"**: `autopilot.json` `fa_offer` → **approve** from the
+  start (no shadow nights); each offer is a to-do row with one push, sent on his tap.
 

@@ -87,11 +87,16 @@ describe("the pickups' inputs", () => {
 });
 
 describe("the nightly run", () => {
-  it("in shadow (the tier it starts at): journals the offer, makes no row, sends no push", async () => {
+  it("the committed policy has offers on Kyle's Approve (his card, Dec 6 2026)", () => {
+    expect(policyFile.leagues.hawks!.tiers.fa_offer).toBe("approve");
+    expect(policyFile.leagues.hawks!.tiers.waive).toBe("kyle");
+  });
+
+  it("in shadow: journals the offer, makes no row, sends no push", async () => {
     const { db, close } = await setup();
     try {
       const pushes: unknown[] = [];
-      const r = await planPickupRun(db, deps({ notify: async (p: unknown) => void pushes.push(p) }));
+      const r = await planPickupRun(db, deps({ autopilot: withTier("shadow"), notify: async (p: unknown) => void pushes.push(p) }));
       expect(r.plan?.offers.map((o) => o.player)).toEqual(["Julian Phillips"]);
       expect(r.verdicts).toEqual([{ player: "Julian Phillips", outcome: "log" }]);
       expect(await offers(db)).toEqual([]);

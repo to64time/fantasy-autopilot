@@ -36,8 +36,8 @@ uses a commissioner control.
 - **Nightly plan** (`hawks-league`, after the league map rebuilds the free-agent lists; no browser):
   `@fa/planner` `planPickups` → `hawks-pickups-plan`; each offer through `@fa/autopilot` decide as `fa_offer`
   (journaled in `autopilot_decisions`), each waive idea as `waive`.
-  - **shadow** (where it starts): journaled only, on `/autopilot`; no row, no push.
-  - **approve**: a `fa_offer` ledger row awaiting Approve on the to-do (30 hours), one push.
+  - **shadow**: journaled only, on `/autopilot`; no row, no push.
+  - **approve** (in force: Kyle, Dec 6 8:52 PM PST, "Merge, offers on my Approve"): a `fa_offer` ledger row awaiting Approve on the to-do (30 hours), one push.
   - **auto**: sent at once (needs `leagues.json` `fa_offer` at auto too).
   - The Stop button turns every verdict into a log.
   - An agency's answer on My Offers (signed, turned down, countered) is one push, once. A signing adds payroll: FODS
@@ -52,8 +52,7 @@ uses a commissioner control.
 
 ## Going live
 1. Merge, then **Set up database** (migration 0016 adds the `fa_offer` action type) and **Deploy jobs**.
-2. Watch a few nights of shadow verdicts on `/autopilot`.
-3. On Kyle's word: `leagues/autopilot.json` `fa_offer` → `approve` (a one-line PR; recorded in `docs/DECISIONS.md`).
+2. `fa_offer` is at approve (Kyle's card): the first offer lands on the to-do after the first night's plan.
 
 ## Known limits
 - The minimum by tenure is read only on the form, at the send: the plan's payroll check uses the $3.5M cap.
