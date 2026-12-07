@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5o — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+## Session 5p — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
 - Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
 - Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
   `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
@@ -18,6 +18,22 @@ entries as they were written.
 
 ---
 
+## Session 5o (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
+- Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
+  rounds, a second seeded stream: every earlier number unchanged, checked on the same inputs); `@fa/planner`
+  `nba-draft-board` prices each 2027 pick on the slot curve and the rookie scale; the site's Draft tab.
+- Found: bottom 3 has one ball fewer, so on a typical field it averages about pick 8.1 against 7.5 for a 3-ball team
+  (top 5 28% vs 39%) and buys the floor (never below 12th; a 3-ball team lands 13th-16th about 21%). Told Kyle as a
+  fact; his bottom-3 target stands. Rests on the `lottery-draw` reading.
+- Sources: sportsdataverse's `draft_2027.csv` is the 2026 class reshuffled (no source); sportsdataverse's men's
+  college box scores (CC BY, 2008-09 on) are the free source. Pre-registered `docs/PROSPECT-RATING.md` (two studies),
+  committed, then the code with data checks, then one scored run: **A fails** (slot + college = the slot, RMSE −1.0 ±
+  1.7, same top 10s), **B passes** (RMSE 6.8 ± 0.9 better than a simple read; top 30 ahead in all 5 test seasons).
+  Kyle: "Yes, but wait until mid-January": the watch list ships at 15 games (`fixtures/models/prospect-rating-v1.json`,
+  read nightly in the league sweep, no Browserless). Early-season preview is one team's blowouts (Illinois holds the
+  top 5 eight games in): team margin weighs a lot until conference play.
+- Shared with the G League rating study: `@fa/backtest` `prospect.ts` (`ridge`, `pickByGroups`, `rmseDiffSe`,
+  `rankCorrelation`).
 ## Session 5n — Sun Dec 6 (evening), 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
 - Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
 - Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,

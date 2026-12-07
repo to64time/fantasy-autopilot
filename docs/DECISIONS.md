@@ -691,6 +691,15 @@ Kept verbatim so nothing of the old wording is lost.
   `packages/autopilot`, the journal table `autopilot_decisions` (migration 0014) and the site's `/autopilot` page with
   its Stop button. No standing rule changed: the Hawks' non-lineup moves stay Kyle's, Slack still posts only on his
   say-so, HypeSeason lineups still wait for Approve.
+
+
+**Dec 6** (Sun, about 7:36-7:55 PM PST; a project thread, Session 5o: the rookie draft board)
+- **"yes lets do # 2 now"** (the rookie draft board, from the autopilot brainstorm), then on the card **"Picks now,
+  prospect model next"**: the Draft tab with each 2027 pick's landing odds and slot value first, then a backtested
+  college prospect model (`docs/DRAFT-BOARD.md`, `docs/PROSPECT-RATING.md`).
+- After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
+  the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
+  `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
 - The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
   "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
   both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`

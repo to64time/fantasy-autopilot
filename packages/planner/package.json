@@ -27,6 +27,7 @@
     "./nba-dm-reads": "./src/nba/dm-reads.ts",
     "./nba-race": "./src/nba/race.ts",
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
+    "./nba-draft-board": "./src/nba/draft-board.ts",
     "./scans": "./src/scans.ts",
     "./weekly-report": "./src/weekly-report.ts"
   },

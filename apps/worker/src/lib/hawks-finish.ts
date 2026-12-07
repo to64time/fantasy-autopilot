@@ -10,6 +10,7 @@ import type { MatchupPeriod, StandingsRow } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { type NbaGame, gamesOn, saveSnapshot } from "@fa/ingest";
 import { FINISH_MODEL, type FinishFit, type FinishPick, type FinishPlayer, type FinishSnapshot, type PendingPeriod, type TradeLotteryView, finishReplayer, foldPending, parseIdeaPick, tradeLotteryView, habitRatios, remainingPeriods, simulateFinish, teamPeriodMean } from "@fa/planner/nba-finish-odds";
+import { type WatchList, buildDraftBoard } from "@fa/planner/nba-draft-board";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -52,6 +53,8 @@ export function buildFinishOdds(input: {
   previous?: Pick<FinishSnapshot, "habit" | "pending">;
   sims?: number;
   seed?: number;
+  /** The rookie draft board's inputs (docs/DRAFT-BOARD.md): the slot curve and the rookie scale by slot. */
+  board?: { slotValue: (n: number, y: number) => number; scale?: readonly number[]; watch?: WatchList };
 }): FinishSnapshot {
   const notes: string[] = [];
   const playing = new Map<string, Set<string>>();
@@ -105,6 +108,18 @@ export function buildFinishOdds(input: {
       return { year: p.year, round: p.round, from: p.from, ...(p.fromTeamId ? { fromTeamId: p.fromTeamId } : {}), ...(p.fromTeamId && nameOf.get(p.fromTeamId) ? { fromName: nameOf.get(p.fromTeamId)! } : {}), ...(o ? { pLottery: o.pLottery, pFirstPick: o.pFirstPick, pickDist: o.pickDist } : {}) };
     });
   const last = input.periods.find((p) => p.period === 62);
+  // The rookie draft board (Kyle, Dec 6 2026, "Picks now, prospect model next"): every pick of that draft, both rounds.
+  const board = input.board
+    ? buildDraftBoard({
+        year: draftYear,
+        myTeamId: input.myTeamId,
+        picks: (mine?.picks ?? []).map((p) => ({ ...p, ...(p.fromTeamId && nameOf.get(p.fromTeamId) ? { fromName: nameOf.get(p.fromTeamId)! } : {}) })),
+        odds: result.teams,
+        slotValue: input.board.slotValue,
+        ...(input.board.scale ? { scale: input.board.scale } : {}),
+        ...(input.board.watch ? { watch: input.board.watch } : {}),
+      })
+    : undefined;
   return {
     date: input.date,
     generatedAt: input.now.toISOString(),
@@ -129,6 +144,7 @@ export function buildFinishOdds(input: {
       mu: Object.fromEntries(teams.map((t) => [t.teamId, t.mu.map(round2)])),
     },
     ...(pending ? { pending } : {}),
+    ...(board ? { board } : {}),
     notes,
   };
 }
@@ -142,7 +158,19 @@ export async function refreshFinishOdds(db: Db, input: Omit<Parameters<typeof bu
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
   const previous = prev?.payload as FinishSnapshot | undefined;
-  const snap = buildFinishOdds({ ...input, fit: input.fit ?? finishFit(), ...(previous ? { previous } : {}) });
+  // The rookie scale by slot for the board: the newest offseason plan's (built from every team's cap table).
+  let board = input.board;
+  if (board && !board.scale) {
+    const [off] = await db
+      .select({ payload: snapshots.payload })
+      .from(snapshots)
+      .where(and(eq(snapshots.leagueId, FINISH_LEAGUE_ID), eq(snapshots.kind, "hawks-offseason")))
+      .orderBy(desc(snapshots.fetchedAt))
+      .limit(1);
+    const scale = (off?.payload as { rookieScale?: { bySlot?: number[] } } | undefined)?.rookieScale?.bySlot;
+    if (scale?.length) board = { ...board, scale };
+  }
+  const snap = buildFinishOdds({ ...input, fit: input.fit ?? finishFit(), ...(previous ? { previous } : {}), ...(board ? { board } : {}) });
   await saveSnapshot(db, { leagueId: FINISH_LEAGUE_ID, source: "worker", kind: FINISH_KIND, periodKey: input.date, fetchedAt: input.now, payload: snap });
   return snap;
 }
