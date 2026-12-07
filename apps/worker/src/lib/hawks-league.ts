@@ -26,6 +26,7 @@ import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConf
 import { type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
+import { refreshDynastyPlan } from "./hawks-dynasty-plan";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
@@ -673,6 +674,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     offseasonNote = o ? `; offseason plan: ${o.freeAgentCount} free agents, ${o.picks.length} picks` : "";
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
+  }
+  // The living dynasty plan from the same snapshots (docs/DYNASTY-PLAN.md): a failure never costs the sweep.
+  try {
+    const d = await refreshDynastyPlan(db, { now: deps.now, ruleset, dynastyFit });
+    offseasonNote += d ? `; dynasty plan: ${d.flip.status}${d.log[0]?.at === d.date && d.log[0].lines.length ? ` (${d.log[0].lines.length} changes)` : ""}` : "";
+  } catch (e) {
+    offseasonNote += `; dynasty plan failed: ${(e as Error).message}`;
   }
   const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}`;
   return { text, snapshot };
