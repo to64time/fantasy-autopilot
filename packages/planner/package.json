@@ -28,6 +28,7 @@
     "./nba-race": "./src/nba/race.ts",
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
     "./nba-draft-board": "./src/nba/draft-board.ts",
+    "./nba-dynasty-plan": "./src/nba/dynasty-plan.ts",
     "./scans": "./src/scans.ts"
   },
   "dependencies": {

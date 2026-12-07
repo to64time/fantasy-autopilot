@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 8:15 PM PST (Session 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 8:50 PM PST (Session 5p: the living dynasty plan, draft PR on `claude/project-thread-dilnll`; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,11 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The living dynasty plan** (Session 5p, draft PR on `claude/project-thread-dilnll`; live once merged, Deploy jobs runs
+  and Vercel builds; `docs/DYNASTY-PLAN.md`): the Plan tab: tank → build → consolidate → compete 2029-30, each season's
+  strength against the 10th-best team, payroll and room (flat and +7%), the Bird-rights call per expiring deal, the
+  picks by role, and the flip (ahead / on track / behind). Rebuilt after every sweep, trade refresh and salary read,
+  with a log of what moved. Nothing on it is a move.
 - **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
   `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
   rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit

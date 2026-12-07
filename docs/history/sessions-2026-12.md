@@ -6,6 +6,16 @@ entries as they were written.
 
 ---
 
+## Session 5p (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+- Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
+  tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
+  map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
+  (sweep, trade refresh, salary read) and logs what moved; the site's Plan tab (`docs/DYNASTY-PLAN.md`).
+- A dry run on Dec 6's numbers (others' picks approximated) read **behind**: about 750 points short of the 10th-best
+  team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
+- A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
+  qualifies; Cam Thomas's $26.45M hold is renounced).
+
 ## Session 5o (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
 - Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
   rounds, a second seeded stream: every earlier number unchanged, checked on the same inputs); `@fa/planner`

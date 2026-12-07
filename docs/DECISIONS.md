@@ -700,3 +700,9 @@ Kept verbatim so nothing of the old wording is lost.
 - After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
+
+**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5p: the living dynasty plan)
+- From the autopilot brainstorm: **"Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird
+  rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
+  every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the
+  plan reports ahead / on track / behind, it never moves the season on its own.
