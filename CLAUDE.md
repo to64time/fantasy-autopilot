@@ -55,7 +55,7 @@ part for what you change). The session log: `docs/history/` (never required read
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
-    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches, each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that pitch (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"); the system's
+    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches and the counter-offer autopilot's replies to a counter (`lib/counter-replies.ts`), each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that message (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"; "Counter-offer autopilot: ... a short reply for your one tap"); the system's
     own jobs stay read-only (its token cannot post) and notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
@@ -133,7 +133,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
 - `packages/connectors/slack` — the read-only Slack reader for the Hawks' league (Kyle's user token; nothing posts;
-  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch as Kyle with `SLACK_SEND_TOKEN`, re-read).
+  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
@@ -145,7 +145,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
-  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the conference race and
+  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the conference race and
   the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with

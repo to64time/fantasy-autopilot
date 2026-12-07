@@ -719,3 +719,15 @@ Kept verbatim so nothing of the old wording is lost.
   rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
   every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the
   plan reports ahead / on track / behind, it never moves the season on its own.
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5s: the counter-offer autopilot)
+- From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
+  offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as
+  the Brainstorm grades, the CBA's salary check, Peterson untouchable, G-League cash left out) and sends it from his
+  Slack as him only after his Approve on it, never 11 PM-8 AM PT. `trade_counter`, `trade_accept` and `offer_decline`
+  at `approve` in `leagues/autopilot.json` (every reply waits for his tap whatever the tier says); the row is a Hawks
+  `trade_propose` with the reply in its payload, so no ladder change. An "accept" message says "Send it over and I'll
+  accept": the trade itself is still made on Fantrax, by Kyle. This adds these replies to the pitches as the only
+  Slack messages sent without his say-so on the words (CLAUDE.md → Slack posts). Lives in `@fa/planner`
+  `nba/counter-reply.ts`, `apps/worker` `lib/counter-replies.ts` (run by `hawks-slack` each hour), `lib/pitch-send.ts`.

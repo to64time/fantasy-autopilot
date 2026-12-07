@@ -723,6 +723,34 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
   return { ...base, versions, ...(bestForYou ? { bestForYou } : {}), ...(theirs ? { theirs } : {}), ...rt, notes };
 }
 
+/**
+ * One trade graded as the Brainstorm grades its versions (the counter-offer autopilot, Dec 7 2026): the Hawks send
+ * `give`, the team sends `get` (players' Fantrax ids, picks as `pick:<year>|<round>|<from>`), my gain by Kyle's weights,
+ * theirs by their timeline, the CBA's salary check (an illegal trade is kept, the check says why; a failing one is not
+ * withheld into shape: the trade is graded as written). `missing` lists the ids neither side holds (never guessed);
+ * undefined when the team is not in the input or a side is empty after that.
+ */
+export function gradeTrade(input: BrainstormInput, q: { teamId: string; give: readonly string[]; get: readonly string[]; label?: CounterVersion["label"] }): { version?: CounterVersion; missing: string[] } {
+  const team = input.teams.find((t) => t.teamId === q.teamId);
+  if (!team) return { missing: [] };
+  const mine = [...input.me.players, ...input.me.picks];
+  const theirs = [...team.players, ...team.picks];
+  const missing: string[] = [];
+  const find = (pool: readonly BrainstormAsset[], id: string) => {
+    const a = pool.find((x) => x.id === id);
+    if (!a) missing.push(id);
+    return a;
+  };
+  const give = q.give.map((id) => find(mine, id)).filter((a): a is BrainstormAsset => !!a);
+  const get = q.get.map((id) => find(theirs, id)).filter((a): a is BrainstormAsset => !!a);
+  if (!give.length || !get.length) return { missing };
+  const c: Candidate = { give, get, v: evaluate(input, team, give, get), ...countFirsts(get) };
+  // The trade as written: no share of a salary withheld to make it pass (a share of 0 is never enough).
+  const asWritten: BrainstormInput = { ...input, rules: { ...input.rules, withhold: { ...input.rules.withhold, maxShare: 0 } } };
+  const v = version(asWritten, team, q.label ?? "theirs", c, true);
+  return { ...(v ? { version: v } : {}), missing };
+}
+
 /** A team's facts for the buyer screen: needs, payroll and band, and which of its picks can go alone. */
 function buyerTeam(input: BrainstormInput, team: BrainstormTeam): BuyerTeam {
   const cap = input.cap;

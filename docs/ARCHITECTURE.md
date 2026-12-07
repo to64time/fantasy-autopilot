@@ -21,6 +21,20 @@ When a change alters what a section below says, update the section in the same c
   already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
   behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
   the Stop card.
+  **The counter-offer autopilot** (Dec 7 2026; Kyle: "when someone counters a pitch, it drafts a short reply for your
+  one tap"): `apps/worker` `lib/counter-replies.ts`, run after each hourly Slack read (`hawks-slack`). `countersDue`: an
+  open offers-list row in a one-to-one DM whose newest offer is theirs, after one of Kyle's there, nothing from him
+  since, under 48 hours old (group DMs left out: the send token posts to one owner). `@fa/planner`
+  `draftCounterReply` (`nba/counter-reply.ts`) grades each version of their counter with `gradeTrade` (the Brainstorm's
+  `evaluate` and salary check on the trade as written, never withheld into shape; ids it cannot find listed, never
+  guessed): **accept** the best legal one that gains at least the floor and sends no untouchable ("Deal: X for Y. Send
+  it over and I'll accept."; read only in part: no draft at all); else **counter** with `inquiryCounters`' versions for
+  the Hawks player Kyle offered, the legal one at or over the floor that gives them the most, never his pitch or theirs
+  again ("Can't do that one. Would you do X for Y?"); else **decline** ("That's more than I can do. My offer stands.",
+  "That one doesn't work under the cap for me.", "<untouchable> isn't available."). `decideAndRecord` (`trade_accept`
+  / `trade_counter` / `offer_decline`), then a Hawks `trade_propose` row whose payload carries `replyTo` and `reply`,
+  always awaiting Approve (one per counter ever: `alreadyDrafted` looks the payload up), pushed at once (kind
+  `trade-counter`, armed so the tap sends it), sent by `sendSubmittedPitches` like a pitch.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room

@@ -6,6 +6,16 @@ entries as they were written.
 
 ---
 
+## Session 5s — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
+- Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"; "build them all with different thread".
+- Built: `@fa/planner` `gradeTrade` (brainstorm.ts: any trade graded as written) and `nba/counter-reply.ts`
+  (`draftCounterReply`: accept / counter / decline, short messages, untouchable and salary check, never accepts a
+  counter read in part); `apps/worker` `lib/counter-replies.ts` (`countersDue`, `draftCounterReplies`, run by
+  `hawks-slack` after each read), `pitch-send.ts` payload `replyTo` / `reply`; tiers `trade_counter`, `trade_accept`,
+  `offer_decline` at approve. Tests: `nba-counter-reply.test.ts`, `counter-replies.test.ts`; full suite passed (231
+  files, 2,227 tests).
+- Waiting: this PR's merge (the pitch PR #212 is in), Deploy jobs, the send token (SETUP §15).
 ## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
 - Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
   tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
