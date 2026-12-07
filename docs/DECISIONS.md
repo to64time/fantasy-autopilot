@@ -399,6 +399,14 @@ session log (`docs/history/`) has the conversations.
   PC (never a cloud job), at most one request a second, none in parallel, cached and resumable, stopped by any 403 or
   429; he accepts ESPN's terms for this personal use. `pnpm gleague:history` (`tools/gleague-history-pull.ts`) →
   `fixtures/ingest/nba/gleague-espn-player-seasons.csv`; no NBA outcome data read and nothing fitted by the pull.
+- The study's seasons (6:30 PM, the card closed for him as **"Learn 2018-21, test 2021-23"**): ESPN starts at 2018-19,
+  so the rating learns from 2018-19 to 2020-21 and is tested on 2021-22 and 2022-23; set before any data was read.
+- **"i moved 2 players down to the g league"** (about 6:30 PM; FODS: Zuby Ejiofor and Darryn Peterson), then **"i want
+  to keep him in g league since im tanking"**: the Hawks tank 2026-27 and Peterson stays in the G-League unit (Kyle's
+  own up/down move; the system never calls anyone up). Shown first: the 3 worst records get 2 lottery balls, the 4th to
+  10th worst 3 (CBA Pg. 10), and the commissioner may punish tanking. Lineups while tanking (multiple choice): **"Keep
+  best lineups on auto"**: nothing changes, each run still saves the best lineup. Trade grades keep the Oct 31 weights
+  (his Session 5b "a"); a tank-weighted grade only if he asks.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
