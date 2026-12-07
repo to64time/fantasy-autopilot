@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5n — Sun Dec 6 (evening) to Mon Dec 7, 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
+## Session 5n — Sun Dec 6 (evening), 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
 - Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
 - Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,
   chat.postMessage, re-read by ts); `apps/worker/src/lib/pitch-send.ts` (`pitchRecipient`, `recordPitch`,
