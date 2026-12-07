@@ -19,11 +19,11 @@ export async function decideAndRecord(
   db: Db,
   move: Move,
   opts: { source: string; actionType?: ActionType; actionId?: string; facts?: unknown; state?: Partial<State>; warn?: (m: string, d?: Record<string, unknown>) => void },
-): Promise<Verdict> {
+): Promise<Verdict & { journalId?: string }> {
   const paused = opts.actionType ? await isPaused(db, move.leagueId, opts.actionType) : await isLeaguePaused(db, move.leagueId);
   const verdict = decide(autopilotPolicy(), move, { now: new Date(), paused, ...opts.state });
   try {
-    await recordDecision(db, {
+    const journalId = await recordDecision(db, {
       leagueId: move.leagueId,
       kind: move.kind,
       subject: move.subject,
@@ -35,6 +35,7 @@ export async function decideAndRecord(
       actionId: opts.actionId,
       source: opts.source,
     });
+    return { ...verdict, journalId };
   } catch (e) {
     opts.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: move.kind });
   }

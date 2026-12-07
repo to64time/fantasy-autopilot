@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 5n — Sun Dec 6 (evening) to Mon Dec 7, 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
+- Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
+- Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,
+  chat.postMessage, re-read by ts); `apps/worker/src/lib/pitch-send.ts` (`pitchRecipient`, `recordPitch`,
+  `pushWaitingPitches`, `sendSubmittedPitches` with the send-once note and quiet hours); the trade agent records its
+  pitches as `trade_propose` rows (recipient from league talk DMs or `slack.json` owners); hawks-daily pushes them,
+  hawks-execute sends them. Tiers: `trade_pitch`, `gleague_bid`, `two_way_convert` at approve. SETUP §15, DECISIONS,
+  CLAUDE.md (Slack posts rule, layout). Tests: `apps/worker/test/pitch-send.test.ts`, sender tests; full suite passed.
+- Waiting: merge + db:seed + Deploy jobs; the Slack send app on Kyle's PC and his token paste.
+
+---
+
 ## Session 5m (G League history) — Sun Dec 6, 2026, from about 6:07 PM PST: ESPN's G League seasons, pulled once from Kyle's PC
 - Asked by Kyle for the rating study (`docs/GLEAGUE-RATING.md`): his pick "ESPN, pulled once from your PC", "I accept
   ESPN's terms for this personal use"; at most one request a second, none in parallel, cached and resumable, stop on any

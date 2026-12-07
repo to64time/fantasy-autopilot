@@ -408,6 +408,17 @@ session log (`docs/history/`) has the conversations.
   best lineups on auto"**: nothing changes, each run still saves the best lineup. Trade grades keep the Oct 31 weights
   (his Session 5b "a"); a tank-weighted grade only if he asks.
 
+**Dec 6** (Sun, 7:19 PM; a project thread, Session 5n: the trade pitches sent)
+- On how the trade agent's pitches go out: **"i want you to send them but not say sent using claude"**, then on the
+  card **"One tap per pitch"**: each pitch is sent from Kyle's own Slack account to his DM with that team's owner,
+  without the connector's "Sent using @Claude" tag, only after his Approve on that pitch (`trade_pitch` at `approve` in
+  `leagues/autopilot.json`, `trade_propose` at `approve` for the Hawks in `leagues/leagues.json`). It goes through a
+  second Slack app's user token, `SLACK_SEND_TOKEN` (SETUP §15), which he pastes into Trigger.dev himself; the reading
+  token stays read-only. A pitch's owner is never guessed (his DM with them, else `slack.json` owners); sent once,
+  re-read from Slack before it reads confirmed; never between 11 PM and 8 AM PT. This replaces, for these pitches
+  only, "nothing else is ever posted" (CLAUDE.md → Slack posts). Lives in `@fa/connector-slack` `sender.ts`,
+  `apps/worker` `lib/pitch-send.ts`, `lib/trade-agent.ts`.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

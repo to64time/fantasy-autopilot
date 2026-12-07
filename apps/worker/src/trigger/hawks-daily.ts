@@ -36,6 +36,7 @@ import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponent
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
+import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
 import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
 
@@ -84,6 +85,18 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (r.sent) logger.info("trade digest sent");
     } catch (e) {
       logger.warn("trade digest failed", { error: (e as Error).message });
+    }
+    // Last night's trade pitches (Kyle, Dec 6 2026: "One tap per pitch"): one push each with Approve / Reject; his tap
+    // starts the send at once (the wake token), the quarter-hour pass is the fallback.
+    try {
+      const r = await pushWaitingPitches(db, {
+        now: new Date(),
+        arm: (actionId, expiresAt) => armWakeup(db, { actionId, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+        notify: (p) => notifyHawks(db, { group: "decision", kind: "trade-pitch", title: p.title, body: p.body, mode: "approve", actionId: p.actionId, ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}), priority: 3 }),
+      });
+      if (r.pushed.length || r.errors.length) logger.info("trade pitches pushed", r);
+    } catch (e) {
+      logger.warn("trade pitch pushes failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);

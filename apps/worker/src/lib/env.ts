@@ -103,6 +103,8 @@ export const env = {
   vapid: (): { publicKey: string; privateKey: string; subject: string } | undefined => vapidKeysFrom(process.env, "https://fantasy-autopilot-nine.vercel.app"),
   /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
   slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
+  /** The send token (docs/SETUP.md §15): a second Slack app, chat:write + im:write + im:history only; pitches Kyle approved. */
+  slackSendToken: () => process.env.SLACK_SEND_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",
   /**
    * The NFL season the jobs plan: `SEASON` when set (docs/SETUP.md sets 2026), else the date's (`nflSeasonAt`); an empty
