@@ -367,6 +367,10 @@ session log (`docs/history/`) has the conversations.
   that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE
   is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
   `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
+- The Slack read (about 6:05 PM PST, project thread): "if people talk about joining other leagues let me know it doesnt
+  matter the sport" (a push of kind `other-league`, `nba/other-leagues.ts`), and "be careful when scaning the general
+  chat some of the talk is about the real NBA and some of the chat is about this league" (`talkTopic`: an open
+  channel's post gives asks, offers and trade offers only when it is about this league). `docs/SLACK-INTEL.md`.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
