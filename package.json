@@ -48,6 +48,7 @@
     "model:fit": "tsx tools/fit-model.ts",
     "nba:drafts": "tsx tools/nba-drafts.ts",
     "gleague:history": "tsx tools/gleague-history-pull.ts",
+    "backtest:gleague-rating": "tsx tools/backtest-gleague-rating.ts",
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",
     "db:seed": "tsx tools/db-seed.ts",

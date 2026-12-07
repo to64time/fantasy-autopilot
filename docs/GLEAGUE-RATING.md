@@ -57,14 +57,29 @@ seasons? Does a model that uses G League production beat age plus draft slot?
 - **G1:** R's log loss is below B's by more than one bootstrap SE of the paired difference (1,000 resamples of players).
 - **G2:** R's AUC is at least B's.
 - **G3:** in each test season, R's top 15 (by predicted chance) holds at least as many hits as B's top 15.
-- Reported beside, not gated: calibration by decile, hit rate by tier, the Hawks-points outcome by tier, and the build
-  seasons' cross-validated numbers.
+- Reported beside, not gated: calibration by decile of R's predicted chance with each decile's hit rate and mean
+  Hawks points over the three seasons (the "tiers" before any tier exists), and the build seasons' cross-validated
+  numbers.
+
+## How it is computed (written Dec 6 with the code, before any data was read)
+- Code: `@fa/backtest` `gleague-rating.ts` (`GR_STUDY`, `buildGrSamples`, `evaluateGr`), the tool
+  `tools/backtest-gleague-rating.ts` (`pnpm backtest:gleague-rating`; without `--record` the data checks only: rows,
+  each rule's left-out count, samples per season, no outcome read; `--record` is the one scored run, written to
+  `docs/backtest/gleague-rating.json` and logged in `docs/backtest/ledger.json`).
+- NBA seasons from sportsdataverse's ESPN box scores 2002-03 to 2025-26, the 30 teams' regular-season games with
+  minutes; the G League athlete id is ESPN's NBA id, so the join is by id. Hawks points by `buildDynastySeason`.
+- Drafted: a real pick (`drafts-wikipedia.csv`, ESPN spellings) of the same normalized name (accents, punctuation and
+  Jr./II/III dropped) from a draft before the season; two such picks: left out and counted.
+- Logistic fits by Newton's method from zero, the summed log loss plus (λ/2)·‖w‖², the intercept not penalized. B gets
+  a ridge of 1e-6 only so the system stays solvable when a column is constant; inputs scaled on the rows each fit is
+  trained on (the build seasons for the scored run; the other build seasons in each fold of the λ search).
 
 ## Then
 - **Pass:** R is refit on every season through 2022-23 and goes to Kyle with the results before it is used. Once he
   OKs it, it is `gleague-rating-v1`: the planner ranks free agents by it (youth still breaks ties), the site shows each
-  player's score (0-100 = the predicted chance) and tier, and the **must-have** tier is the smallest group from the top
-  whose hit rate in the build seasons is at least 50%. Must-have names go into `gLeague.mustHave` only with Kyle's OK.
+  player's score (0-100 = the predicted chance) and tier, and the **must-have** tier is the largest group from the top
+  (by predicted chance) whose hit rate in the build seasons stays at least 50% (worded "smallest" at first; clarified
+  Dec 6 before any data was read). Must-have names go into `gLeague.mustHave` only with Kyle's OK.
 - **Fail:** nothing changes (today's ranking and the $5k cap stay), and the failed gate goes to Kyle.
 - **Forking paths:** this is the first look at these seasons; one comparison is logged. The clean check is the 2023-24
   class once 2026-27 ends.
