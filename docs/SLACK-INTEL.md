@@ -76,6 +76,20 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   Dec 4-5 (Lakers, Clippers) had read as no need, so neither was pushed. **Offers**: picks, expiring money,
   young players in a sentence that offers ("available", "otb", "on the block", "listen on", "cut deals on", "willing"…).
   **Listens on everyone**: "willing to listen on everyone" and its kin.
+- **Real NBA or this league** (Kyle, Dec 6 2026: "some of the talk is about the real NBA and some of the chat is about
+  this league"; `talkTopic`, `TalkPost.topic`): a post in an open channel (#general, announcements, the other
+  channels) is read for shopping, needs, offers, "listens on everyone" and trade offers only when it is about this
+  league: a word only its trading uses ("otb", "dm me", "my team", "cap space", "would you do", "Fantrax", "FODS"…), or,
+  with no real-NBA news word ("Woj", "Shams", "reports", "tonight", "last night", "injury", "benched", "dropped 40"…),
+  a first-person ask or offer ("I need a center"). A news word with no league word is `real-nba`; neither is
+  `unclear`; both stay in the talk for reading only. The franchises' names decide nothing: every team here carries its
+  NBA franchise's name. The trade block and DMs are this league by their channel.
+- **Joining another league** (Kyle, Dec 6 2026: "if people talk about joining other leagues let me know it doesnt
+  matter the sport"; `nba/other-leagues.ts`): a post in any channel (never a DM, the feeds or Kyle's own) with a
+  recruiting or joining word ("join", "spot open", "need 2 more owners", "orphan", "buy-in"…), a league named (or an
+  invite link) and a sign it is another one (a sport or site this league is not, "another / new / a … league", a
+  Sleeper / ESPN / Yahoo / Fleaflicker / MFL / Fantrax invite link, a "G League version") is one push of its own kind
+  (`other-league`), at most two a read, once per post. "G League" alone is the NBA's minor league.
 - **Per team**: posts, owners seen, last post, shopping (newest first with the post's date), needs, offers, listens on
   everyone (any post in the window), DMs with Kyle, deals.
 - **The deals** (Nov 22 2026, Kyle: "Fix the deals"; until then a signing tagged `@owner` or a line of the site's feed

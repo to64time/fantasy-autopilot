@@ -112,7 +112,16 @@ export interface TalkPost {
   unmatched: string[];
   /** The teams this post records a deal for (a trade: both sides), when it records one. */
   aboutTeamIds?: string[];
+  /**
+   * A #general (or other open channel) post: what it is about (Kyle, Dec 6 2026: "some of the talk is about the real
+   * NBA and some of the chat is about this league"; `talkTopic`). Only a "league" post is read for shopping, needs,
+   * offers and trade offers; "real-nba" and "unclear" posts stay in the talk for reading only. Unset elsewhere: the
+   * trade block and DMs are this league by their channel.
+   */
+  topic?: TalkTopic;
 }
+
+export type TalkTopic = "league" | "real-nba" | "unclear";
 
 export interface TeamTalk {
   teamId: string;
@@ -452,6 +461,22 @@ const POSITION = (s: string) => GUARD.test(s) || FORWARD.test(s) || CENTER.test(
  * post right after it) and names a position counts.
  */
 const ASK_ANY = /^ (any|anyone|anybody|who s|whos|who has|who got|does anyone|is anyone|are there any|is there any)\b/;
+// What an open channel's post is about (Kyle, Dec 6 2026). Words that only this league's trading uses win; then the
+// real NBA's news words; then a first-person ask or offer ("I need a center", "we're selling") is this league; else
+// unclear. The franchises' names are no help: every team here is named after its NBA franchise.
+const LEAGUE_MARK = /\b(otb|on the block|trade block|tradeblock|taking offers|offers on|listen(?:ing)? on|dm me|hmu|my team|my roster|my guys|our league|this league|the league|in league|commish|commissioner|fantrax|fods|wordpress|cap space|cap room|salary match\w*|retain\w*|retention|would you do|would u do|i d do|id do|counter|i ll take|ill take|who wants)\b/;
+const REAL_MARK = /\b(irl|real life|real nba|in real|actual nba|woj|shams|charania|stein|haynes|per sources|sources|reportedly|reports?|reporting|espn|athletic|bleacher|tonight|last night|game \d|games? tonight|dropped \d+|\d+ (?:points|pts|rebounds|boards|assists|dimes|threes)|triple double|double double|injur\w*|out for the season|acl|achilles|mri|dnp|benched|ejected|fined|suspended|coach\w*|refs?|highlights?|nba cup|all star|mvp)\b/;
+const FIRST_PERSON = /\b(i|im|i m|i am|ive|i ve|we|were|we re|my|me|us)\b/;
+
+/** What an open channel's post is about: this league, the real NBA, or unclear (`TalkPost.topic`). */
+export function talkTopic(text: string): TalkTopic {
+  const w = wordsOf(text);
+  if (LEAGUE_MARK.test(w)) return "league";
+  if (REAL_MARK.test(w)) return "real-nba";
+  if (FIRST_PERSON.test(w) && (WANT.test(w) || OFFER.test(w))) return "league";
+  return "unclear";
+}
+
 const OPEN_ALL = /\b(listen|listening|open|offers) (on|to|for) (everyone|anyone|anything|all|the whole roster)\b|\beveryone( is| s)? available\b|\bwhole roster\b/;
 
 /**
@@ -658,6 +683,9 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const withTeam = kind === "dm" && conv?.userId ? ownerTeam(conv.userId, undefined).team : undefined;
     const withTeamIds = kind === "group-dm" ? groupTeamsOf(conv) : [];
     const { players, unmatched } = matchPlayers(m.text, idx);
+    // An open channel's post is read for trading only when it is about this league (Kyle, Dec 6 2026).
+    const topic = postKind === "general" || postKind === "other" || postKind === "announcement" ? talkTopic(m.text) : undefined;
+    const trading = topic === undefined || topic === "league";
     const own = team ? players.filter((p) => p.teamId === team.teamId) : [];
     const others = team ? players.filter((p) => p.teamId !== team.teamId) : players;
     const needs = new Set<Need>();
@@ -672,12 +700,12 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       // A sentence that both wants and offers is read clause by clause (audit BUG-124: "Looking for a center, willing
       // to move picks." gave no need): a position counts in a wanting clause, and a clause with neither verb follows
       // the one before it ("looking for a guard, a wing or a big, willing to move picks").
-      for (const c of wants && offersIn ? wantClauses(raw) : wants ? [s] : []) {
+      for (const c of !trading ? [] : wants && offersIn ? wantClauses(raw) : wants ? [s] : []) {
         if (GUARD.test(c)) needs.add("G");
         if (FORWARD.test(c)) needs.add("F");
         if (CENTER.test(c)) needs.add("C");
       }
-      if (offersIn || (!wants && /\b(picks?|expiring|young)\b/.test(s) && OFFER.test(wordsOf(m.text)))) {
+      if (trading && (offersIn || (!wants && /\b(picks?|expiring|young)\b/.test(s) && OFFER.test(wordsOf(m.text))))) {
         if (/\bpicks?\b/.test(s)) offers.add("picks");
         if (/\bexpiring\b/.test(s)) offers.add("expiring");
         if (/\byoung\b/.test(s)) offers.add("young");
@@ -697,13 +725,14 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       text: readable(m.text),
       ...(m.permalink ? { permalink: m.permalink } : {}),
       ...(m.threadTs ? { threadTs: m.threadTs } : {}),
-      shopping: postKind === "trade-block" || postKind === "dm" || postKind === "general" ? own : [],
+      shopping: trading && (postKind === "trade-block" || postKind === "dm" || postKind === "general") ? own : [],
       wants: postKind === "trade-block" || postKind === "dm" ? others : [],
       mentions: players,
       needs: [...needs],
       offers: [...offers],
-      openToAll: OPEN_ALL.test(wordsOf(m.text)),
+      openToAll: trading && OPEN_ALL.test(wordsOf(m.text)),
       unmatched,
+      ...(topic ? { topic } : {}),
     });
   }
   posts.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -875,7 +904,7 @@ export function talkNewsLines(p: TalkPost, ctx: Pick<TalkPushContext, "targets" 
 export function talkPushes(posts: readonly TalkPost[], ctx: TalkPushContext): TalkPush[] {
   const out: TalkPush[] = [];
   for (const p of posts) {
-    if (p.mine || !(p.kind === "trade-block" || p.kind === "general")) continue;
+    if (p.mine || !(p.kind === "trade-block" || p.kind === "general") || (p.topic && p.topic !== "league")) continue;
     const { shopped, fills } = talkNews(p, ctx);
     if (!shopped.length && !fills.length) continue;
     const who = p.teamName ?? p.author;

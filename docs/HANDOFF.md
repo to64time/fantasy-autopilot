@@ -51,9 +51,10 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
-- **#tradeblock asks** (Session 5k, PR #206): "Looking for a G upgrade" and "Any guards
-  otb?" now read as a need for a guard, so such a post pushes when a sell fills it (the Slack read already covers every
-  channel hourly). Live once merged and Actions → Deploy jobs has run.
+- **#tradeblock asks** (Session 5k, PR #206): live since Deploy jobs, Sun 12:50 PM. **Other leagues + real NBA or
+  this league** (Session 5m, PR #211): a push when someone in the league's Slack recruits
+  for another league, any sport; #general posts about the real NBA no longer count as asks or offers. Live once
+  merged and Deploy jobs has run.
 - **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back
   to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
   merged and Actions → Deploy jobs has run.

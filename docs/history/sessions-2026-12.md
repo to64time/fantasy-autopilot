@@ -6,6 +6,16 @@ entries as they were written.
 
 ---
 
+## Session 5m (other leagues; real NBA or this league) — Sun Dec 6, 2026, about 6:05 to 6:40 PM PST
+- Kyle: "if people talk about joining other leagues let me know it doesnt matter the sport", then "be careful when
+  scaning the general chat some of the talk is about the real NBA and some of the chat is about this league".
+- `@fa/planner` `nba/other-leagues.ts` (`otherLeagueOf`, `otherLeaguePushes`) and the hourly read's push of kind
+  `other-league` (two a read at most). Checked on the real Oct 9 #general post ("the g league version … Need a handful
+  of owners").
+- `talkTopic` in `league-talk.ts`: open-channel posts carry `topic` (league / real-nba / unclear); only "league" posts
+  give shopping, needs, offers, listens-on-everyone, League talk pushes and trade offers. The trade block and DMs are
+  unchanged. Tests with real-NBA and league examples; 1,112 tests pass.
+
 ## Session 5l (the G League) — Sun Dec 6, 2026, about 5:25 to 6:00 PM PST: the system runs the G-League roster
 - Asked by Kyle after the G-League review: "i dont want you to call anybody up i just want you to pick up players and
   have a roaster", "so lets build it out where you can do it", "so lets set it up where you run this"; scope picked
