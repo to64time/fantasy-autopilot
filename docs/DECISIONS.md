@@ -714,7 +714,13 @@ Kept verbatim so nothing of the old wording is lost.
   (`WEEKLY_REPORT_TIME` in `apps/worker/src/lib/bookings.ts`).
 
 
-**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5r: the counter-offer autopilot)
+**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5r: the living dynasty plan)
+- From the autopilot brainstorm: **"Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird
+  rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
+  every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the
+  plan reports ahead / on track / behind, it never moves the season on its own.
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5s: the counter-offer autopilot)
 - From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
   offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as

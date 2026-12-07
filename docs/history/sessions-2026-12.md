@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5r — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
+## Session 5s — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
 - Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
   reply for your one tap"; "build them all with different thread".
 - Built: `@fa/planner` `gradeTrade` (brainstorm.ts: any trade graded as written) and `nba/counter-reply.ts`
@@ -16,6 +16,15 @@ entries as they were written.
   `offer_decline` at approve. Tests: `nba-counter-reply.test.ts`, `counter-replies.test.ts`; full suite passed (231
   files, 2,227 tests).
 - Waiting: this PR's merge (the pitch PR #212 is in), Deploy jobs, the send token (SETUP §15).
+## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+- Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
+  tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
+  map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
+  (sweep, trade refresh, salary read) and logs what moved; the site's Plan tab (`docs/DYNASTY-PLAN.md`).
+- A dry run on Dec 6's numbers (others' picks approximated) read **behind**: about 750 points short of the 10th-best
+  team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
+- A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
+  qualifies; Cam Thomas's $26.45M hold is renounced).
 ## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
 - Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
 - Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
