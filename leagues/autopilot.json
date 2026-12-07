@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "note": "The autopilot's policy (Kyle, Dec 6 2026: \"you build this so you can run it yourself\"; plan https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). Every move any part of the system proposes gets a tier here before it can run (@fa/autopilot decide). Tiers: shadow = decide and log, never act; auto = act, push says what changed; veto = push first, act at the deadline unless Kyle taps Stop; approve = one tap; kyle = the system drafts, Kyle does it; never = refused in code. A kind not listed is shadow. New kinds start at shadow and move up only on Kyle's word, recorded in docs/DECISIONS.md. The Stop button (a global pause) turns every tier into shadow.",
+  "leagues": {
+    "hawks": {
+      "tiers": {
+        "set_lineup": "auto",
+        "read_refresh": "auto",
+        "gleague_bid": "shadow",
+        "two_way_convert": "shadow",
+        "offer_decline": "shadow",
+        "trade_pitch": "shadow",
+        "trade_counter": "shadow",
+        "trade_accept": "shadow",
+        "extension": "shadow",
+        "renounce": "shadow",
+        "fa_offer": "shadow",
+        "dpe_use": "shadow",
+        "fee_payment": "kyle",
+        "league_post": "kyle",
+        "call_up": "never",
+        "commissioner_control": "never"
+      },
+      "tierNotes": {
+        "set_lineup": "Kyle, Oct 24 2026: lineups auto.",
+        "gleague_bid": "Planned veto (bids up to the per-bid cap); shadow until Kyle lifts the rule that every Hawks move but the lineup is his own.",
+        "trade_pitch": "Planned approve (one tap to send); shadow until Kyle picks how messages go out (the plan's open question).",
+        "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
+        "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Memphis is the commissioner)."
+      },
+      "limits": {
+        "gleagueBidMax": 2000,
+        "gleagueMonthMax": 15000,
+        "gleagueBudget": 100000,
+        "payrollCeiling": "apron1",
+        "untouchable": ["Darryn Peterson"],
+        "tradeValueFloor": 0,
+        "pitchesPerOwnerPerDay": 1,
+        "followUpQuietHours": 48,
+        "quietHoursPT": [23, 8],
+        "autoMovesPerDay": 3
+      }
+    },
+    "hypeseason": {
+      "tiers": {
+        "set_lineup": "approve",
+        "late_swap": "approve",
+        "add_drop": "approve",
+        "stream_kdef": "approve",
+        "trade_pitch": "kyle",
+        "trade_accept": "approve",
+        "fee_payment": "never"
+      },
+      "tierNotes": {
+        "set_lineup": "Kyle, Oct 29 2026: \"yes, always ask first for hypeseason\". Planned veto (90 minutes before the first lock) only on his word."
+      },
+      "limits": {
+        "addDropsPerWeek": 2,
+        "autoMovesPerDay": 3,
+        "quietHoursPT": [23, 8]
+      }
+    }
+  }
+}

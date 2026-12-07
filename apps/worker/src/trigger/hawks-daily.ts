@@ -18,6 +18,7 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
+import { decideAndRecord } from "../lib/autopilot";
 import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, eq } from "drizzle-orm";
@@ -354,6 +355,11 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
     }
     if (step === "auto") {
+      // Phase 0 of the autopilot: the lineup's verdict is journaled beside what the ladder does (no change in behaviour
+      // until the gate: every auto lineup reads "act" in the journal).
+      await decideAndRecord(db, { leagueId: HAWKS_LEAGUE_ID, kind: "set_lineup", subject: `Hawks ${date}: ${day.plan.moves.length} lineup move${day.plan.moves.length === 1 ? "" : "s"} (+${(day.plan.expected - day.plan.currentExpected).toFixed(1)})` }, { source: "hawks-daily", actionType: "set_lineup", actionId: action.id, warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+        logger.warn("autopilot decide failed", { error: e instanceof Error ? e.message : String(e) }),
+      );
       const auto = await autoSubmit(db, action.id, {
         start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
         reason: opts.reason,

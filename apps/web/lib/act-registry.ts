@@ -5,6 +5,7 @@
  */
 import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExceptionFromSite, sendTestPush, turnOffDevice } from "@/app/actions";
 import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/brainstorm/actions";
+import { resumeAutopilot, stopAutopilot } from "@/app/autopilot/actions";
 import { saveDpe, saveHoldChoice } from "@/app/l/[league]/cap/actions";
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
@@ -43,6 +44,8 @@ export const FORM_ACTIONS = {
   likeTalkPostAction,
   saveDpe,
   saveHoldChoice,
+  stopAutopilot,
+  resumeAutopilot,
 } satisfies Record<string, FormAction>;
 
 export type FormActionName = keyof typeof FORM_ACTIONS;
