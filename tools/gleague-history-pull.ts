@@ -15,11 +15,12 @@
  * more is asked. Only `nba-development` URLs are read: no NBA outcome data, nothing fitted. Writes the CSV and a json
  * beside it (when, the CSV's sha256, the counts per season, the raw answers' manifest hash); `progress.json` and
  * `pull.log` in the cache folder say how far it is. On Windows it keeps the PC awake while it runs
- * (SetThreadExecutionState through a PowerShell child that ends with this process).
+ * (SetThreadExecutionState through a PowerShell child that ends with this process). A second copy started while one runs
+ * stops at once (exit 4, `pull.lock` in the cache folder), so ESPN never gets two requests a second.
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -362,8 +363,37 @@ async function main(): Promise<void> {
   log(`  asked of ESPN this run: ${stats.network}; from the cache: ${stats.cached}`);
 }
 
+// One pull at a time: two copies would ask ESPN twice a second. The lock names the process holding it.
+const lockFile = join(cacheDir, "pull.lock");
+function takeLock(): void {
+  if (existsSync(lockFile)) {
+    const pid = Number(readFileSync(lockFile, "utf8").trim());
+    let alive = false;
+    try {
+      if (pid > 0 && pid !== process.pid) {
+        process.kill(pid, 0);
+        alive = true;
+      }
+    } catch {
+      alive = false;
+    }
+    if (alive) {
+      console.error(`Another pull is running (process ${pid}, ${lockFile}): this one asks ESPN nothing and stops.`);
+      process.exit(4);
+    }
+  }
+  writeFileSync(lockFile, String(process.pid));
+}
+takeLock();
 const release = keepAwake();
-process.on("exit", release);
+process.on("exit", () => {
+  release();
+  try {
+    if (readFileSync(lockFile, "utf8").trim() === String(process.pid)) rmSync(lockFile);
+  } catch {
+    // already gone
+  }
+});
 process.on("SIGINT", () => {
   log("stopped by Ctrl+C; everything answered so far is cached, run it again to resume");
   release();
