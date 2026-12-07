@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrainstormIdea } from "@fa/planner";
-import { pickPitches, pitchMessage } from "../src/lib/trade-agent";
+import { deadlinePitch, pickPitches, pitchMessage } from "../src/lib/trade-agent";
 
 const idea = (key: string, teamId: string, focusId: string, score: number, v: { me?: number; them?: number; verdict?: "legal" | "illegal" | "unclear" | "unchecked" } = {}): BrainstormIdea =>
   ({
@@ -43,5 +43,20 @@ describe("the trade agent's pitches", () => {
   });
   it("writes the DM short and to the point", () => {
     expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of Kyle Kuzma's salary?");
+  });
+});
+
+describe("the deadline plan in the trade agent", () => {
+  it("leaves the plan's teams and players to it and fills the night's other slots", () => {
+    const ideas = [idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4), idea("c", "phx", "x", 3), idea("d", "tor", "y", 2)];
+    // The plan pitched Denver tonight and is selling "Player ach".
+    const p = pickPitches(ideas, new Set(), 2, { teams: new Set(["den"]), players: new Set(["player ach"]) });
+    expect(p.map((x) => x.ideaKey)).toEqual(["c", "d"]);
+  });
+  it("turns a due target into a one-line pitch", () => {
+    const p = deadlinePitch({ teamId: "min", team: "Minnesota Timberwolves", price: "ask", give: ["Deandre Ayton"], get: ["Jerami Grant", "2030 1st (MEM)"], key: "deadline|deandre ayton|min|ask", state: "due", why: "", from: "2026-12-07" }, "Deandre Ayton");
+    expect(p.message).toBe("Would you do Deandre Ayton for Jerami Grant + 2030 1st (MEM)?");
+    expect(p.kind).toBe("deadline");
+    expect(p.ideaKey).toBe("deadline|deandre ayton|min|ask");
   });
 });

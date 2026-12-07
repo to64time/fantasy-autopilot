@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 8:15 PM PST (Session 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 8:30 PM PST (Session 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,13 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The Jan 15 deadline plan** (Session 5p, PR #216; live once merged and Deploy
+  jobs and Vercel have run; `docs/DEADLINE-PLAN.md`). Kyle: "a week-by-week sell plan for Kuzma, Achiuwa, Grant
+  Williams and the rest, with targets for each". `leagues/hawks/deadline-plan.json`: 11 players, 31 targets (ask Dec
+  7-20, floor from Dec 21, last call from Jan 4; Kuzma from Dec 14), every one legal by the checker on the Dec 5 FODS
+  payrolls (the absorb-for-a-2nd ones on the partner's unused mid-level). Each night the board (`hawks-deadline`, site
+  tab "Deadline") picks at most one target per player and per team, and the trade agent pitches those first, each on
+  Kyle's one tap. Dec 31 is only the extension deadline; trades run to Jan 15.
 - **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
   `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
   rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit

@@ -10,7 +10,8 @@
  * and its sell list leads the ideas; the free-agent pool is read in the same session and its two lists saved
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
-import { journalPitches } from "./trade-agent";
+import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
+import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, saveDeadlineBoard } from "./hawks-deadline";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
@@ -30,7 +31,7 @@ import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-od
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
 import type { WatchList } from "@fa/planner/nba-draft-board";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
-import { LEAGUE_TALK_KIND, slackConfig } from "./hawks-slack";
+import { LEAGUE_TALK_KIND, offerCloses, slackConfig, talkRows } from "./hawks-slack";
 import { hawksDpeInForce } from "./hawks-dpe";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -588,7 +589,20 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       // The trade agent (autopilot Phase 2): tonight's best pitches, decided and journaled (shadow: logged, never sent).
       try {
         const talkRow = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, LEAGUE_TALK_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { talk: talkRow[0]?.payload as LeagueTalk | undefined, owners: slackConfig().owners })}`;
+        const talkNow = talkRow[0]?.payload as LeagueTalk | undefined;
+        // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
+        // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
+        let deadline: DeadlinePitches | undefined;
+        try {
+          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT });
+          await saveDeadlineBoard(db, board, deps.now);
+          const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
+          deadline = { due: board.due.map((t) => ({ player: by.get(t) ?? t.give[0]!, target: t })), players: new Set(board.players.filter((p) => p.status !== "sold").map((p) => nbaNameKey(p.name))) };
+          brainstormNote += `; deadline plan: ${board.daysLeft} days left, ${board.players.filter((p) => p.status === "sold").length} of ${board.players.length} sold, ${board.due.length} due`;
+        } catch (e) {
+          brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
+        }
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners }, undefined, deadline)}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }
