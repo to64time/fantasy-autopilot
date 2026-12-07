@@ -8,11 +8,20 @@
  */
 import type { Move } from "@fa/autopilot";
 import { type Db, autopilotDecisions, recordDecisionResult } from "@fa/db";
-import { type BrainstormIdea, type LeagueTalk, draftBrainstormSlack, pacificDay } from "@fa/planner";
+import { type BrainstormIdea, type LeagueTalk, pacificDay } from "@fa/planner";
 import { and, eq, gte } from "drizzle-orm";
 import { decideAndRecord } from "./autopilot";
 import { pitchRecipient, recordPitch } from "./pitch-send";
 import type { BrainstormSnapshot } from "./hawks-brainstorm";
+
+/**
+ * The DM a pitch sends, short and to the point (Kyle, Dec 6 2026: "when you send the message i want them to be short and
+ * to the point"): one question, the trade and nothing else.
+ */
+export function pitchMessage(v: { giveNames: readonly string[]; getNames: readonly string[]; withheld?: { name: string; amount: number } }): string {
+  const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${v.withheld.name}'s salary` : "";
+  return `Would you do ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
+}
 
 const HAWKS = "hawks";
 /** Pitches a night, each to a different team about a different player. */
@@ -67,7 +76,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
       mePerGame: v.mePerGame,
       themPerGame: v.themPerGame,
       legal: "legal",
-      message: draftBrainstormSlack(i, v),
+      message: pitchMessage(v),
       line: `${i.teamName}: ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}`,
     });
   }

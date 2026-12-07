@@ -418,6 +418,8 @@ session log (`docs/history/`) has the conversations.
   re-read from Slack before it reads confirmed; never between 11 PM and 8 AM PT. This replaces, for these pitches
   only, "nothing else is ever posted" (CLAUDE.md → Slack posts). Lives in `@fa/connector-slack` `sender.ts`,
   `apps/worker` `lib/pitch-send.ts`, `lib/trade-agent.ts`.
+- Then **"when you send the message i want them to be short and to the point"**: a pitch is one question, the trade
+  and nothing else ("Would you do X for Y?"; `pitchMessage` in `lib/trade-agent.ts`).
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
