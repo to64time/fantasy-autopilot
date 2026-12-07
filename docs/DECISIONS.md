@@ -708,7 +708,7 @@ Kept verbatim so nothing of the old wording is lost.
   (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
   waits until Dec 14, after his Dec 6 "nothing for now".
 
-**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5q: the pickups)
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5r: the pickups)
 - **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
   league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
@@ -717,3 +717,9 @@ Kept verbatim so nothing of the old wording is lost.
 - On the card (8:52 PM PST): **"Merge, offers on my Approve"**: `autopilot.json` `fa_offer` → **approve** from the
   start (no shadow nights); each offer is a to-do row with one push, sent on his tap.
 
+
+- The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
+  "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
+  both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`
+  (`docs/ARCHITECTURE.md` → The weekly GM report). The 6 PM time is the session's pick, not Kyle's: one constant
+  (`WEEKLY_REPORT_TIME` in `apps/worker/src/lib/bookings.ts`).

@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5q (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
+## Session 5r (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
 - Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
   an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
@@ -17,6 +17,16 @@ entries as they were written.
   (migration 0016), move kind `waive`. `fa_offer` starts at shadow; `waive` is Kyle's.
 - On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
   2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
+
+## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+- Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
+- Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
+  `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
+  tied 3rd-7th worst, bottom 3 39%; four open talks; six G-League bids leading ($9k); Dec 31 / Jan 1 / Jan 15;
+  HypeSeason 9-3, playoffs locked, title 34%; eight moves confirmed this week. The week-over-week move of the bottom-3
+  chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
+- Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
+  in `bookings.test.ts`.
 
 ---
 
