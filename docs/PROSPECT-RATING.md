@@ -55,6 +55,8 @@ any sample.
 
 ## Study B, the watch list
 - **Sample:** every college player-season 2008-09 to 2021-22 in the files that meets the minimums.
+- **Matching (B, written Dec 7 before any outcome was read):** NBA by ESPN athlete id, else the unique NBA namesake
+  first seen in the four seasons after, only when his name is unique among that college season's players.
 - **Outcome:** league points in the four NBA seasons after that college season (season + 1 to + 4), whenever he
   entered; 0 with no games.
 - **Arms:**
