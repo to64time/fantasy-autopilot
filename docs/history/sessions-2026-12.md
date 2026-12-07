@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 5l (the G League) — Sun Dec 6, 2026, about 5:25 to 6:00 PM PST: the system runs the G-League roster
+- Asked by Kyle after the G-League review: "i dont want you to call anybody up i just want you to pick up players and
+  have a roaster", "so lets build it out where you can do it", "so lets set it up where you run this"; scope picked
+  1, 2, 3, 4, 5, 6, 8 ("having at least 8 would be nice"; "the main thing is finding young players"); "you cant use
+  cash as an assest"; the spending card: "Up to $25k each, full $100k", then "dont go to 25k just for no reason", "only if they are must have" ($5k cap, $25k for `mustHave`).
+- Read on Kyle's signed-in FODS (built-in browser, GETs only): the G-League page (budget, live auctions, eligible list,
+  the bid form's FormData) and a player page's two-way form; Kyle's account sees commissioner tools there (Close
+  Period, ✕ / Restore, force-drop), now refused by the write gate. Another thread placed six bids by hand meanwhile.
+- Built: `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (+ `postForm`, write kinds), `apps/worker`
+  `lib/hawks-gleague.ts` wired into `hawks-slack` (hourly plan), `hawks-cap` (nightly read + plan) and `hawks-execute`
+  (approved moves); action types `gleague_bid`, `two_way` (migration 0014); levels `recommend` in leagues.json; rules
+  in front-office.json `gLeague`; `cap.gLeagueCashTradeable: false`. Tests on the real pages and posts; nothing bid
+  from the code.
+
+---
+
 ## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
 - Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
   `hawks-slack` read already covers every channel and DM (search, not history; 17 #tradeblock posts stored in 30 days),

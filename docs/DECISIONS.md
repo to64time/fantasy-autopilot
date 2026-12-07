@@ -368,6 +368,27 @@ session log (`docs/history/`) has the conversations.
   is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
   `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
 
+**Dec 6** (Sun, evening; a project thread, Session 5l: the G League)
+- After the G-League review, **"i dont want you to call anybody up i just want you to pick up players and have a
+  roaster"**, then **"so lets build it out where you can do it"** and **"so lets set it up where you run this"**: the
+  system runs the Hawks' G-League roster on FODS. It bids in G-League free agency and switches the players it wins to
+  two-way before the deadline, each move behind his Approve (`gleague_bid` and `two_way` at `recommend` in
+  `leagues/leagues.json`) until he grants auto; **never a call-up**, never a commissioner control. This replaces, for
+  these two moves only, "every other move is a cap move Kyle makes himself" (CLAUDE.md → Teams in scope). Lives in
+  `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (the write gate's `gleague-bid` and `two-way`),
+  `apps/worker` `lib/hawks-gleague.ts`; `docs/GLEAGUE.md`.
+- Earlier that evening, in another thread, **"ok lets bid on them"**: six bids placed by hand on FODS (Chandler, Nunez,
+  Flowers, Chomche, Olbrich, T. Smith; Lawal refused by FODS as "already been won"). The system tracks them from the bot.
+- **"you cant use cash as an assest"**: G-League cash is no trade asset in this league (over CBA Pg. 6);
+  `ruleset.v1.json` `cap.gLeagueCashTradeable: false`, the trade checker calls any cash illegal, the cash inputs are gone.
+- His scope pick: **"1,2,3 (doesnt have to be full but having at least 8 would be nice), 4, 5, 6, 8"** and **"the main
+  thing is finding young players"**: `fillTo` 8, `youthWeight`.
+- His spending rule: the card's **"Up to $25k each, full $100k"**, then **"dont go to 25k just for no reason"** and
+  **"only if they are must have"**: `maxBid` $5,000 for anyone, `mustHaveMaxBid` $25,000 only for the names in
+  `mustHave` (empty until he or the rating model names one), `seasonSpend` $100,000. **"do i get 100k cash each
+  year?"**: the CBA says each team "starts with a $100k budget prior to the season"; carry-over of unspent money is a
+  question for Memphis, planned as not carrying over.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.

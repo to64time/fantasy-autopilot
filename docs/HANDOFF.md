@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 11:30 AM PST (Session 5g: the small fixes batch, PR open; extensions close Dec 31)
+# Handoff — Sun Dec 6, 2026, about 6:00 PM PST (Session 5l: the system runs the G League, PR open)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,13 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The G League, run by the system** (Session 5l, PR on `claude/project-thread-a5wow7`, live once merged, migration
+  0014 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
+  #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and
+  two-way switch behind Approve on the to-do; an outbid answered by itself up to $5k, $25k for a must-have), the winners switched to two-way
+  by Dec 31; never a call-up (`docs/GLEAGUE.md`). Six bids were placed by hand Dec 6 (Chandler, Nunez, Flowers,
+  Chomche, Olbrich, T. Smith; close about 5:33 PM PST Mon Dec 7). G-League cash is no trade asset (Kyle): the
+  checker calls it illegal, the Trades page has no cash fields.
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
@@ -65,6 +72,9 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
 
 ## Next
+0. Merge the G-League PR after CI; Set up database (migration 0014), `pnpm db:seed`, Deploy jobs. Then Kyle's scope's
+   rest: the prospect scout (the centerpiece: "the main thing is finding young players"), real-NBA call-up and contract
+   alerts for his stashes, the agent-signing watch for released players (Lawal), the Bird-rights pipeline to 2029-30.
 1. Merge 5g's PR after CI, run Deploy jobs (the worker) and check the site after Vercel's build; then a test tap of
    Refresh leaves a `site-tap` row and a `league-refresh` request.
 2. The DM read since Sat 3:20 PM (not done in 5g); FODS's nightly read with the fees paid; once Memphis approves

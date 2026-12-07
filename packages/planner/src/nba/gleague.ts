@@ -1,0 +1,488 @@
+/**
+ * The Hawks' G-League roster, run by the system (Kyle, Dec 6 2026: "i dont want you to call anybody up i just want you to
+ * pick up players and have a roaster", then "so lets build it out where you can do it"). Pure: the worker hands it the
+ * league's bid feed, the Hawks' G-League unit and budget from FODS, the free agents with their values, and Kyle's
+ * G-League policy (`front-office.json` `gLeague`); it returns the bids to place and the two-way switches to make.
+ *
+ * The feed: FODS's bot ("WOJ Bombs") posts every bid in #gleaguebidding ("*Team* bid $33,000 on *Player* (G-League FA)
+ * — high bid until Fri 11:56 PM CT", with "*Team* you've been outbid on *Player*") and every result in
+ * #rostertransactions ("*Team* signed *Player* to a G-League contract ($33,000)", "converted *Player* to a two-way
+ * contract", "released two-way *Player* to free agency", "called up from the G-League"). A bid needs 24 hours with no
+ * higher bid and every bid restarts the clock (the commissioner, Dec 3 2026; the bot's "high bid until" is the bid's
+ * time plus 24 hours).
+ *
+ * What the plan never does: call anyone up (Kyle, Dec 6 2026: no call-ups), bid on a player with 82 or more NBA games or
+ * games it cannot count (two-way and G-League eligibility, CBA Pg. 4 (C)), bid past the per-player cap or the season's spending limit (the
+ * budget is for bids only: Kyle, Dec 6 2026, "you cant use cash as an assest"), or switch a league-drafted player to
+ * two-way (only G-League free agents won with a bid fill a two-way slot: the commissioner, Nov 5 2026).
+ */
+import { pacificDay } from "./calendar";
+
+/** The bid window: 24 hours with no higher bid; each bid restarts it. */
+export const GLEAGUE_BID_WINDOW_MS = 24 * 3_600_000;
+export const GLEAGUE_MIN_BID = 1_000;
+/** NBA games at which a player stops being G-League / two-way eligible (CBA Pg. 4 (C)). */
+export const GLEAGUE_MAX_NBA_GAMES = 82;
+export const HAWKS_FRANCHISE = "Atlanta Hawks";
+
+export type GleagueEvent =
+  | { kind: "bid"; team: string; player: string; amount: number; at: string; closesAt: string; id: string }
+  | { kind: "signed"; team: string; player: string; amount: number; at: string; id: string }
+  | { kind: "converted"; team: string; player: string; at: string; id: string }
+  | { kind: "released"; team: string; player: string; twoWay: boolean; at: string; id: string }
+  | { kind: "called-up"; team: string; player: string; at: string; id: string };
+
+export interface FeedMessage {
+  id: string;
+  /** ISO instant. */
+  at: string;
+  text: string;
+  channelName?: string;
+}
+
+/** Slack's markup off a name: bold, links (`<url|label>`), entities. */
+function clean(s: string): string {
+  return s
+    .replace(/<[^|>]*\|([^>]*)>/g, "$1")
+    .replace(/[*_]/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const money = (s: string) => Number(s.replace(/[$,]/g, ""));
+
+/** The G-League events in one bot post (a bid post carries the outbid line too; only the bid is kept: it says it all). */
+export function parseGleagueMessage(m: FeedMessage): GleagueEvent[] {
+  const out: GleagueEvent[] = [];
+  const at = new Date(m.at);
+  if (Number.isNaN(at.getTime())) return out;
+  for (const raw of m.text.split("\n")) {
+    const line = clean(raw.replace(/:[a-z0-9_+-]+:/g, ""));
+    let x: RegExpMatchArray | null;
+    if ((x = line.match(/^(.+?) bid (\$[\d,]+) on (.+?) \(G-League FA\)/i))) {
+      out.push({ kind: "bid", team: x[1]!.trim(), amount: money(x[2]!), player: x[3]!.trim(), at: at.toISOString(), closesAt: new Date(at.getTime() + GLEAGUE_BID_WINDOW_MS).toISOString(), id: m.id });
+    } else if ((x = line.match(/^(.+?) signed (.+?) to a G-League contract \((\$[\d,]+)\)/i))) {
+      out.push({ kind: "signed", team: x[1]!.trim(), player: x[2]!.trim(), amount: money(x[3]!), at: at.toISOString(), id: m.id });
+    } else if ((x = line.match(/^(.+?) converted (.+?) to a two-way contract/i))) {
+      out.push({ kind: "converted", team: x[1]!.trim(), player: x[2]!.trim(), at: at.toISOString(), id: m.id });
+    } else if ((x = line.match(/^(.+?) released (two-way )?(.+?) to free agency/i))) {
+      out.push({ kind: "released", team: x[1]!.trim(), twoWay: !!x[2], player: x[3]!.trim(), at: at.toISOString(), id: m.id });
+    } else if ((x = line.match(/^(?:Approved: )?(.+?) called up from the G-League \((.+?)\)/i))) {
+      out.push({ kind: "called-up", player: x[1]!.trim(), team: x[2]!.trim(), at: at.toISOString(), id: m.id });
+    }
+  }
+  return out;
+}
+
+/** Every G-League event in the stored Slack messages, oldest first, each post once. */
+export function gleagueFeed(messages: readonly FeedMessage[]): GleagueEvent[] {
+  const seen = new Set<string>();
+  const out: GleagueEvent[] = [];
+  for (const m of messages) {
+    if (m.channelName && !/^(gleaguebidding|rostertransactions)$/i.test(m.channelName)) continue;
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    out.push(...parseGleagueMessage(m));
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** A name as the feed and the lists compare it: lower case, no accents, no suffix, letters only. */
+export function nameKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "")
+    .replace(/[^a-z]/g, "");
+}
+
+export interface Auction {
+  player: string;
+  key: string;
+  high: { team: string; amount: number; at: string };
+  closesAt: string;
+  bids: Array<{ team: string; amount: number; at: string }>;
+  /** open: inside the 24 hours; closing: the 24 hours passed, no result posted yet; won: a signing was posted. */
+  status: "open" | "closing" | "won";
+  winner?: { team: string; amount: number; at: string };
+  /** The Hawks bid in it at some point. */
+  hawksIn: boolean;
+}
+
+export interface GleagueBoard {
+  auctions: Auction[];
+  /** Players under contract with a team after the feed (signed, converted), and players released back to free agency since. */
+  signedBy: Map<string, { team: string; at: string; amount?: number }>;
+  released: Map<string, { team: string; at: string }>;
+}
+
+/** The auctions as the feed shows them at `now`: one per player and bidding round (a signing ends the round). */
+export function gleagueBoard(events: readonly GleagueEvent[], now: Date, myTeam = HAWKS_FRANCHISE): GleagueBoard {
+  const open = new Map<string, Auction>();
+  const done: Auction[] = [];
+  const signedBy = new Map<string, { team: string; at: string; amount?: number }>();
+  const released = new Map<string, { team: string; at: string }>();
+  for (const e of events) {
+    const key = nameKey(e.player);
+    if (e.kind === "bid") {
+      const a = open.get(key);
+      const bid = { team: e.team, amount: e.amount, at: e.at };
+      if (a && Date.parse(a.closesAt) > Date.parse(e.at)) {
+        a.bids.push(bid);
+        if (e.amount > a.high.amount) {
+          a.high = bid;
+          a.closesAt = e.closesAt;
+        }
+        a.hawksIn ||= e.team === myTeam;
+      } else {
+        if (a) done.push(a);
+        open.set(key, { player: e.player, key, high: bid, closesAt: e.closesAt, bids: [bid], status: "open", hawksIn: e.team === myTeam });
+      }
+      released.delete(key);
+    } else if (e.kind === "signed") {
+      const a = open.get(key);
+      if (a) {
+        a.status = "won";
+        a.winner = { team: e.team, amount: e.amount, at: e.at };
+        done.push(a);
+        open.delete(key);
+      }
+      signedBy.set(key, { team: e.team, at: e.at, amount: e.amount });
+      released.delete(key);
+    } else if (e.kind === "converted") {
+      signedBy.set(key, { team: e.team, at: e.at, ...(signedBy.get(key)?.amount !== undefined ? { amount: signedBy.get(key)!.amount } : {}) });
+    } else if (e.kind === "released") {
+      signedBy.delete(key);
+      released.set(key, { team: e.team, at: e.at });
+    }
+  }
+  for (const a of open.values()) {
+    a.status = Date.parse(a.closesAt) <= now.getTime() ? "closing" : "open";
+    done.push(a);
+  }
+  return { auctions: done.sort((a, b) => a.closesAt.localeCompare(b.closesAt)), signedBy, released };
+}
+
+/**
+ * FODS's own Live Auctions table laid over the feed's board (the page is the source; the feed only fills in what the
+ * page does not show: other teams' bid history). A page row replaces the feed's open auction for that player; an auction
+ * the feed has open but the page no longer lists has settled (its signing post may still be on its way): `closing`.
+ */
+export function withFodsAuctions(board: GleagueBoard, live: ReadonlyArray<{ name: string; high: number; leader?: string; mine?: boolean; expires?: string }>, myTeam = HAWKS_FRANCHISE): GleagueBoard {
+  const byKey = new Map(live.map((r) => [nameKey(r.name), r]));
+  const auctions: Auction[] = [];
+  for (const a of board.auctions) {
+    if (a.status === "won") {
+      auctions.push(a);
+      continue;
+    }
+    const r = byKey.get(a.key);
+    if (!r) {
+      auctions.push({ ...a, status: "closing" });
+      continue;
+    }
+    byKey.delete(a.key);
+    const team = r.mine ? myTeam : (r.leader ?? a.high.team);
+    const high = team === a.high.team && r.high === a.high.amount ? a.high : { team, amount: r.high, at: a.high.at };
+    auctions.push({ ...a, high, closesAt: r.expires ? new Date(r.expires).toISOString() : a.closesAt, status: "open", hawksIn: a.hawksIn || team === myTeam });
+  }
+  for (const r of byKey.values()) {
+    const team = r.mine ? myTeam : (r.leader ?? "unknown");
+    const closesAt = r.expires ? new Date(r.expires).toISOString() : new Date(0).toISOString();
+    const at = new Date(Date.parse(closesAt) - GLEAGUE_BID_WINDOW_MS).toISOString();
+    const bid = { team, amount: r.high, at };
+    auctions.push({ player: r.name, key: nameKey(r.name), high: bid, closesAt, bids: [bid], status: "open", hawksIn: team === myTeam });
+  }
+  return { ...board, auctions: auctions.sort((a, b) => a.closesAt.localeCompare(b.closesAt)) };
+}
+
+/** Kyle's G-League rules (`front-office.json` `gLeague`): the plan stays inside them. */
+export interface GleaguePolicy {
+  /** G-League spots to fill (the CBA's 10). */
+  fillTo: number;
+  /** Two-way slots to fill before the deadline (the CBA's 3). */
+  twoWays: number;
+  /** The first bid on a player nobody has bid on. */
+  openingBid: number;
+  /** The raise over the high bid (when entering or answering an outbid). */
+  raiseStep: number;
+  /** Never more than this on one player... */
+  maxBid: number;
+  /** ...unless he is a must-have: then up to this (Kyle, Dec 6 2026: "dont go to 25k just for no reason", "only if they are must have"). */
+  mustHaveMaxBid: number;
+  /** The must-haves by name (Kyle's own, or the rating model's top tier once it ships). */
+  mustHave: string[];
+  /** Spent this season at most (won bids and leading bids together): Kyle's season limit. */
+  seasonSpend: number;
+  /** The budget each team starts the season with (CBA Pg. 4: $100k "prior to the season"). */
+  seasonBudget: number;
+  /** Answer an outbid by itself, inside the cap, once Kyle approved the first bid on the player (Kyle, Dec 6 2026). */
+  autoRaise: boolean;
+  /** Ranking weight for youth: a target's 2029-30 value × (1 + youthWeight × years under 25) (Kyle: "the main thing is finding young players"). */
+  youthWeight: number;
+  /** Age on June 30 of the season's end year, at most. */
+  maxAge: number;
+  /** Hawks bids open at once, at most (each one holds budget and a spot until it settles). */
+  maxOpenBids: number;
+  /** A free agent's 2029-30 value below this is no target. */
+  minCompeteValue: number;
+  /** Players Kyle ruled out (names). */
+  exclude: string[];
+}
+
+export const DEFAULT_GLEAGUE_POLICY: GleaguePolicy = {
+  fillTo: 8,
+  twoWays: 3,
+  openingBid: 1_000,
+  raiseStep: 1_000,
+  maxBid: 5_000,
+  mustHaveMaxBid: 25_000,
+  mustHave: [],
+  seasonSpend: 100_000,
+  seasonBudget: 100_000,
+  autoRaise: true,
+  youthWeight: 0.05,
+  maxAge: 25,
+  maxOpenBids: 3,
+  minCompeteValue: 0,
+  exclude: [],
+};
+
+/** The Hawks' G-League unit as FODS's My Team shows it. */
+export interface GleagueRoster {
+  /** Spots used and the cap (FODS's G-LEAGUE capacity) and two-way slots used and the cap. */
+  gLeague: { used: number; max: number };
+  twoWay: { used: number; max: number };
+  /** Budget left (FODS's gLeagueBudget). */
+  budget: number;
+  players: Array<{
+    /** FODS player uuid. */
+    id: string;
+    name: string;
+    /** FODS's tags ("UP/DOWN ELIG": a league-drafted rookie deal). */
+    tags: string[];
+    unit: "g-league" | "two-way";
+  }>;
+}
+
+export interface GleagueCandidate {
+  name: string;
+  /** FODS player uuid, when the G-League free-agent page listed him. */
+  fodsId?: string;
+  age?: number;
+  nbaTeam?: string;
+  /** Projected 2029-30 value (the stash list's). */
+  competeValue: number;
+  perGame?: number;
+  /** NBA regular-season games and whether that is his whole career. */
+  nbaGames?: { games: number; complete: boolean };
+  /** On FODS's G-League free-agent list (the site's own eligibility). */
+  onFodsList?: boolean;
+}
+
+export interface PlannedBid {
+  player: string;
+  key: string;
+  fodsId?: string;
+  amount: number;
+  /** open: nobody has bid; enter: another team holds the high bid; raise: the Hawks were outbid. */
+  kind: "open" | "enter" | "raise";
+  /** When the window would close if this bid stands. */
+  closesAt: string;
+  competeValue: number;
+  why: string;
+}
+
+export interface PlannedTwoWay {
+  player: string;
+  fodsId: string;
+  competeValue?: number;
+  why: string;
+}
+
+export interface GleaguePlan {
+  date: string;
+  bids: PlannedBid[];
+  twoWays: PlannedTwoWay[];
+  /** Spots: used on FODS, held by the Hawks' leading bids, open for new bids. */
+  spots: { used: number; leading: number; open: number; max: number };
+  /** Budget: FODS's figure, spent this season, held by leading bids, the season limit, and what bids may still use. */
+  money: { budget: number; spent: number; leading: number; limit: number; spendable: number };
+  /** The Hawks' auctions: leading, outbid and let go, won. */
+  standing: Array<{ player: string; status: "leading" | "outbid" | "won" | "lost"; high: number; mine?: number; closesAt: string; note?: string }>;
+  notes: string[];
+}
+
+export interface GleaguePlanInput {
+  roster: GleagueRoster;
+  board: GleagueBoard;
+  candidates: readonly GleagueCandidate[];
+  policy: GleaguePolicy;
+  now: Date;
+  /** The two-way deadline (the season's Jan 1, Pacific day, inclusive). */
+  twoWayDeadline: string;
+  myTeam?: string;
+  /** Players whose bid or switch is already waiting on Kyle or approved (name keys): not planned again. */
+  pending?: ReadonlySet<string>;
+}
+
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+
+/** The most the plan bids on one player: the must-have cap for a must-have, else the normal cap. */
+export function bidCap(name: string, policy: Pick<GleaguePolicy, "maxBid" | "mustHaveMaxBid" | "mustHave">): number {
+  return policy.mustHave.some((m) => nameKey(m) === nameKey(name)) ? Math.max(policy.maxBid, policy.mustHaveMaxBid) : policy.maxBid;
+}
+
+/** Why a candidate is no target, or nothing. */
+export function targetRefusal(c: GleagueCandidate, policy: GleaguePolicy): string | undefined {
+  if (policy.exclude.some((x) => nameKey(x) === nameKey(c.name))) return "ruled out by Kyle";
+  if (c.age === undefined) return "age not known";
+  if (c.age > policy.maxAge) return `age ${c.age} (over ${policy.maxAge})`;
+  if (c.competeValue < policy.minCompeteValue || c.competeValue <= 0) return "no 2029-30 value";
+  const g = c.nbaGames;
+  if (c.onFodsList) {
+    if (g && g.games >= GLEAGUE_MAX_NBA_GAMES) return `${g.games} NBA games`;
+    return undefined;
+  }
+  if (!g) return "NBA games not known, and not on FODS's G-League list";
+  if (g.games >= GLEAGUE_MAX_NBA_GAMES) return `${g.games} NBA games`;
+  if (!g.complete) return `only ${g.games} NBA games counted, career total not known`;
+  return undefined;
+}
+
+export function planGleague(input: GleaguePlanInput): GleaguePlan {
+  const { roster, board, policy, now } = input;
+  const me = input.myTeam ?? HAWKS_FRANCHISE;
+  const pending = input.pending ?? new Set<string>();
+  const notes: string[] = [];
+  const mine = (a: Auction) => a.bids.filter((b) => b.team === me).sort((x, y) => y.amount - x.amount)[0];
+  const onRoster = new Set(roster.players.map((p) => nameKey(p.name)));
+  const live = board.auctions.filter((a) => a.status !== "won");
+  const standing: GleaguePlan["standing"] = [];
+  for (const a of board.auctions) {
+    if (!a.hawksIn) continue;
+    const m = mine(a)!;
+    if (a.status === "won") standing.push({ player: a.player, status: a.winner?.team === me ? "won" : "lost", high: a.winner?.amount ?? a.high.amount, mine: m.amount, closesAt: a.closesAt });
+    else standing.push({ player: a.player, status: a.high.team === me ? "leading" : "outbid", high: a.high.amount, mine: m.amount, closesAt: a.closesAt });
+  }
+  // Leading bids hold a spot and their money until FODS settles them (a closing one too: the signing is not posted yet).
+  const leadingAuctions = live.filter((a) => a.high.team === me && !onRoster.has(a.key));
+  const leadingMoney = leadingAuctions.reduce((s, a) => s + a.high.amount, 0);
+  const spotsOpen = Math.max(0, Math.min(roster.gLeague.max, policy.fillTo) - roster.gLeague.used - leadingAuctions.length);
+  const spent = Math.max(0, policy.seasonBudget - roster.budget);
+  let spendable = Math.max(0, Math.min(roster.budget, policy.seasonSpend - spent) - leadingMoney);
+  const money = { budget: roster.budget, spent, leading: leadingMoney, limit: policy.seasonSpend, spendable };
+  let openBids = live.filter((a) => a.status === "open" && a.high.team === me).length;
+  let spots = spotsOpen;
+  const bids: PlannedBid[] = [];
+  const byKey = new Map(input.candidates.map((c) => [nameKey(c.name), c]));
+  const closes = new Date(now.getTime() + GLEAGUE_BID_WINDOW_MS).toISOString();
+
+  // 1. Outbid in an open window: answer once with the step, inside the cap and the money; otherwise let him go.
+  for (const a of live) {
+    if (a.status !== "open" || !a.hawksIn || a.high.team === me) continue;
+    const c = byKey.get(a.key);
+    const amount = a.high.amount + policy.raiseStep;
+    const s = standing.find((x) => x.player === a.player);
+    const cap = bidCap(a.player, policy);
+    const refuse = !c ? "no longer on the target list" : amount > cap ? `the next bid (${usd(amount)}) is over the ${usd(cap)} cap` : amount > spendable ? `the next bid (${usd(amount)}) would pass the ${usd(policy.seasonSpend)} season limit` : spots <= 0 ? "no G-League spot left" : openBids >= policy.maxOpenBids ? `${policy.maxOpenBids} bids already open` : pending.has(a.key) ? "a bid on him already waits for Kyle" : undefined;
+    if (refuse) {
+      if (s) s.note = `let go: ${refuse}`;
+      continue;
+    }
+    bids.push({ player: a.player, key: a.key, ...(c!.fodsId ? { fodsId: c!.fodsId } : {}), amount, kind: "raise", closesAt: closes, competeValue: c!.competeValue, why: `outbid by ${a.high.team} (${usd(a.high.amount)}); ${usd(amount)} is inside the ${usd(cap)} cap${cap > policy.maxBid ? " (a must-have)" : ""}` });
+    spendable -= amount;
+    spots--;
+    openBids++;
+  }
+
+  // 2. New targets, best 2029-30 value first: a player nobody holds opens at the opening bid; one another team leads is
+  // entered one step over, inside the cap.
+  const taken = (key: string) => onRoster.has(key) || (board.signedBy.has(key) && !board.released.has(key));
+  const score = (x: GleagueCandidate) => x.competeValue * (1 + policy.youthWeight * Math.max(0, 25 - (x.age ?? 25)));
+  const ranked = [...input.candidates].sort((a, b) => score(b) - score(a));
+  const skipped: string[] = [];
+  for (const c of ranked) {
+    if (spots <= 0 || openBids >= policy.maxOpenBids) break;
+    const key = nameKey(c.name);
+    if (taken(key) || pending.has(key) || bids.some((b) => b.key === key)) continue;
+    const refuse = targetRefusal(c, policy);
+    if (refuse) {
+      skipped.push(`${c.name}: ${refuse}`);
+      continue;
+    }
+    const a = live.find((x) => x.key === key);
+    if (a && a.high.team === me) continue;
+    // A window that closed with someone else on top is theirs (only the signing post is missing).
+    if (a && a.status === "closing") continue;
+    const amount = a ? a.high.amount + policy.raiseStep : policy.openingBid;
+    if (amount > bidCap(c.name, policy)) {
+      skipped.push(`${c.name}: ${a!.high.team} leads at ${usd(a!.high.amount)}, over the cap`);
+      continue;
+    }
+    if (amount > spendable) {
+      notes.push(`Out of bid money under the ${usd(policy.seasonSpend)} season limit: ${usd(spendable)} left.`);
+      break;
+    }
+    bids.push({
+      player: c.name,
+      key,
+      ...(c.fodsId ? { fodsId: c.fodsId } : {}),
+      amount,
+      kind: a ? "enter" : "open",
+      closesAt: closes,
+      competeValue: c.competeValue,
+      why: `${a ? `${a.high.team} leads at ${usd(a.high.amount)}; ` : ""}${c.age !== undefined ? `age ${c.age}, ` : ""}about ${Math.round(c.competeValue).toLocaleString("en-US")} points projected in 2029-30${c.nbaGames ? `, ${c.nbaGames.games} NBA games` : ""}${c.nbaTeam ? ` (${c.nbaTeam})` : ""}`,
+    });
+    spendable -= amount;
+    spots--;
+    openBids++;
+  }
+  if (skipped.length) notes.push(`Not targets: ${skipped.slice(0, 6).join("; ")}${skipped.length > 6 ? `; ${skipped.length - 6} more` : ""}.`);
+
+  // 3. Two-way switches before the deadline: G-League free agents the Hawks won (never a league-drafted UP/DOWN player).
+  const date = pacificDay(now);
+  const twoWays: PlannedTwoWay[] = [];
+  const free = Math.max(0, Math.min(roster.twoWay.max, policy.twoWays) - roster.twoWay.used);
+  if (date > input.twoWayDeadline) {
+    if (free) notes.push(`The two-way deadline (${input.twoWayDeadline}) has passed: ${free} two-way slot${free > 1 ? "s" : ""} stay empty this season.`);
+  } else if (free) {
+    const fits = roster.players
+      .filter((p) => p.unit === "g-league" && !p.tags.some((t) => /UP\/?DOWN/i.test(t)) && !pending.has(nameKey(p.name)))
+      .map((p) => ({ p, c: byKey.get(nameKey(p.name)) }))
+      .filter(({ c }) => !c?.nbaGames || c.nbaGames.games < GLEAGUE_MAX_NBA_GAMES)
+      .sort((x, y) => (y.c?.competeValue ?? 0) - (x.c?.competeValue ?? 0))
+      .slice(0, free);
+    for (const { p, c } of fits) twoWays.push({ player: p.name, fodsId: p.id, ...(c ? { competeValue: c.competeValue } : {}), why: `won in G-League free agency, so two-way eligible; off the cap this season and next, his cap hold in 2028-29 brings his Bird rights into 2029-30; switch by ${input.twoWayDeadline}` });
+    if (fits.length < free) notes.push(`${free - fits.length} two-way slot${free - fits.length > 1 ? "s" : ""} wait for G-League free agents the Hawks win (only those can be two-way); bid by about ${lastBidDay(input.twoWayDeadline)} to switch them in time.`);
+  }
+  if (spotsOpen === 0 && roster.gLeague.used >= Math.min(roster.gLeague.max, policy.fillTo)) notes.push(`The G-League unit is full (${roster.gLeague.used} of ${roster.gLeague.max}).`);
+  return { date, bids, twoWays, spots: { used: roster.gLeague.used, leading: leadingAuctions.length, open: spotsOpen, max: roster.gLeague.max }, money, standing, notes };
+}
+
+/** The last day a bid placed then still settles by the deadline: the window plus a day for FODS to post the signing. */
+export function lastBidDay(deadline: string): string {
+  const d = new Date(`${deadline}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 3);
+  // Dec 31 deadline -> Dec 28: the window (24 h), a day for FODS to post the win, a day's margin.
+  return d.toISOString().slice(0, 10);
+}
+
+/** Kyle's push for the bids and switches waiting on him. */
+export function gleaguePlanPush(plan: GleaguePlan): { title: string; body: string } | undefined {
+  if (!plan.bids.length && !plan.twoWays.length) return undefined;
+  const parts: string[] = [];
+  if (plan.bids.length) parts.push(`${plan.bids.length} bid${plan.bids.length > 1 ? "s" : ""}`);
+  if (plan.twoWays.length) parts.push(`${plan.twoWays.length} two-way switch${plan.twoWays.length > 1 ? "es" : ""}`);
+  const lines = [
+    ...plan.bids.map((b) => `• Bid ${usd(b.amount)} on ${b.player}: ${b.why}.`),
+    ...plan.twoWays.map((t) => `• Two-way: ${t.player}: ${t.why}.`),
+    `G League: ${plan.spots.used} of ${plan.spots.max} spots, ${plan.spots.leading} leading bid${plan.spots.leading === 1 ? "" : "s"}; ${usd(plan.money.spendable)} left to bid under the ${usd(plan.money.limit)} season limit.`,
+    "Approve each on the to-do; nothing is placed on FODS without it.",
+  ];
+  return { title: `Hawks G League: ${parts.join(" and ")} to approve`, body: lines.join("\n") };
+}

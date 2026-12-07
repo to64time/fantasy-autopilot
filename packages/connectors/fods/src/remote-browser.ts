@@ -14,7 +14,7 @@
  * signed-in cookies carry over to the next connection. The browser is typed structurally (the few Playwright methods
  * used), so this package needs no browser dependency.
  */
-import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, isSignInPage } from "./browser";
+import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, type FodsWriteKind, LoginRequiredError, assertAllowedWrite, isSignInPage } from "./browser";
 
 export const FODS_PROVIDER_CAP_MS = 60_000;
 export const FODS_LOAD_TIMEOUT_MS = 15_000;
@@ -32,6 +32,8 @@ export interface FodsRemotePage {
   press(selector: string, key: string, options: { timeout: number }): Promise<void>;
   check(selector: string, options: { timeout: number }): Promise<void>;
   waitForURL(url: (url: URL) => boolean, options: { timeout: number; waitUntil: "domcontentloaded" }): Promise<void>;
+  /** Run a function in the page (the G-League writes only: FODS's own fetch, from FODS's own page). */
+  evaluate?<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
 }
 /** The Playwright `BrowserContext` methods used. */
 export interface FodsRemoteContext {
@@ -219,7 +221,21 @@ export class BrowserFodsBrowser implements FodsBrowser {
   signIns = 0;
 
   constructor(
-    private readonly opts: { connect: () => Promise<FodsRemoteBrowser>; cookie?: string; login?: FodsLogin; userAgent?: string; budgetMs?: number; timeoutMs?: number; clock?: () => number; pollMs?: number },
+    private readonly opts: {
+      connect: () => Promise<FodsRemoteBrowser>;
+      cookie?: string;
+      login?: FodsLogin;
+      userAgent?: string;
+      budgetMs?: number;
+      timeoutMs?: number;
+      clock?: () => number;
+      pollMs?: number;
+      /**
+       * The writes this browser may send (Kyle, Dec 6 2026: G-League bids and two-way switches, each behind his
+       * Approve). Without it, or empty, it only reads, as before: every POST is refused.
+       */
+      writes?: readonly Exclude<FodsWriteKind, "lineup">[];
+    },
   ) {
     this.cookies = opts.cookie ? cookiesFromHeader(opts.cookie) : [];
     const login = opts.login && opts.login.username.trim() && opts.login.password ? opts.login : undefined;
@@ -367,6 +383,38 @@ export class BrowserFodsBrowser implements FodsBrowser {
 
   async postJson(url: string): Promise<FetchedPage> {
     throw new ReadOnlyFodsBrowserError(url);
+  }
+
+  /**
+   * A G-League write, sent from inside FODS's own page with the page's own fetch (the request FODS's Bid button or
+   * two-way switch makes, the session's cookies with it), only for a write this browser was opened for, through the
+   * write gate. The caller reads the page first (`get`): the post goes out from that page, never from Trigger.dev
+   * (CLAUDE.md hard rule 7). A page older than the connection budget is read again first (a read only), so the post
+   * never lands on a closed connection.
+   */
+  async postForm(url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded"): Promise<FetchedPage> {
+    const kinds = this.opts.writes ?? [];
+    if (!kinds.length) throw new ReadOnlyFodsBrowserError(url);
+    assertAllowedWrite(url, kinds);
+    if (!this.page?.evaluate) throw new ReadOnlyFodsBrowserError(url);
+    const at = new URL(this.page.url(), FODS_ORIGIN);
+    if (at.origin !== FODS_ORIGIN || SIGN_IN_PATH.test(at.pathname)) throw new ReadOnlyFodsBrowserError(`${url} (no signed-in FODS page open: read the page first)`);
+    if (this.now() - this.openedAt > (this.opts.budgetMs ?? FODS_CONNECTION_BUDGET_MS) || this.browser?.isConnected?.() === false) await this.get(at.toString());
+    const target = new URL(url, FODS_ORIGIN).toString();
+    const r = await this.page!.evaluate!(
+      async (a: { url: string; fields: Record<string, string>; encoding: "multipart" | "urlencoded" }) => {
+        let body: FormData | URLSearchParams;
+        if (a.encoding === "multipart") {
+          const fd = new FormData();
+          for (const [k, v] of Object.entries(a.fields)) fd.append(k, v);
+          body = fd;
+        } else body = new URLSearchParams(a.fields);
+        const res = await fetch(a.url, { method: "POST", body, credentials: "same-origin" });
+        return { status: res.status, url: res.url, text: await res.text() };
+      },
+      { url: target, fields, encoding },
+    );
+    return { html: r.text, finalUrl: r.url || target, status: r.status, fetchedAt: new Date(this.now()) };
   }
 
   private async reopen(): Promise<void> {

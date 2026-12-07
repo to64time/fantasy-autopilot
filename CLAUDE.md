@@ -35,10 +35,17 @@ part for what you change). The session log: `docs/history/` (never required read
     repeated in a reply, a commit or a log): typed by the worker only into FODS's own sign-in form, once per run;
     a refused login, a CAPTCHA or a 2-step code stops the read and alerts him. FODS is the one site with a stored
     password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
-  - **Every other move** (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is
+  - **The G League is the system's** (Kyle, Dec 6 2026: "pick up players and have a roaster", "so lets set it up where
+    you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS and switches the players it wins to
+    two-way by Dec 31, through the ledger (`gleague_bid`, `two_way`), Approve for each new bid and switch (an outbid on
+    a bid already made is answered by itself up to the cap), FODS's own form sent from FODS's page in a Browserless
+    browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $5k a player, $25k only for a must-have, the full $100k,
+    young players first, at least 8 of 10). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
+    Dec 6 2026, over CBA Pg. 6).
+  - **Every other move** (signings, waivers, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on
-    Fantrax; the FODS write gate).
+    Fantrax; the FODS write gate, which also refuses the G-League page's Close Period, ✕ and Restore).
   - **The front office:** every Hawks question is answered through the charter's nine agents and the GM's decision
     format (`docs/HAWKS-FRONT-OFFICE.md`); Operations surfaces deadlines within 14 days at the start of a session
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Every DM to Kyle is read

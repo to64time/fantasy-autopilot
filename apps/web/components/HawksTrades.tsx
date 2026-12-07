@@ -270,12 +270,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
               <select name="tkeep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <input name="tkeepm" inputMode="decimal" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
             </label>
-            <label className="field">G-League cash I send
-              <input name="cash" inputMode="numeric" placeholder="$, at least 1,000" defaultValue={cash ? String(cash) : ""} />
-            </label>
-            <label className="field">G-League cash they send
-              <input name="tcash" inputMode="numeric" placeholder="$, at least 1,000" defaultValue={theirCash ? String(theirCash) : ""} />
-            </label>
+            {/* No G-League cash fields: cash is no trade asset in this league (Kyle, Dec 6 2026); an old link's cash is still checked (illegal). */}
             <label className="field">Sign-and-trade: I sign and send (offseason)
               <select name="st" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <input name="stm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
