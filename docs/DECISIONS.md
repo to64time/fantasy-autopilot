@@ -701,7 +701,14 @@ Kept verbatim so nothing of the old wording is lost.
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
 
-**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5p: the pickups)
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".
+
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5q: the pickups)
 - **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
   league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until

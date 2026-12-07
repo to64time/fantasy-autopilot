@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5p (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: draft PR on `claude/project-thread-uaf2sw`
+## Session 5q (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
 - Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
   wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
   an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
@@ -17,6 +17,21 @@ entries as they were written.
   (migration 0016), move kind `waive`. `fa_offer` starts at shadow; `waive` is Kyle's.
 - On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
   2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
+
+---
+
+## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
+- Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
+  Achiuwa, Grant Williams and the rest, with targets for each".
+- Read: FODS My Team and Rosters (Dec 5), the buyer screen and every team's picks (Dec 5 brainstorm), standings, the
+  Dec 6 talks (Achiuwa for Poeltl + 2032 2nd sent to Denver 12:54 PM; Minnesota passed on Grant for Achiuwa + Trent).
+- Built: `leagues/hawks/deadline-plan.json` (11 players, 31 targets, three price phases, six weeks), `@fa/planner`
+  `deadline.ts` (board), `apps/worker` `lib/hawks-deadline.ts` (nightly board on the brainstorm's reads, `hawks-deadline`
+  snapshot), the trade agent's plan-first pitches, the site's Deadline tab. Every target checked by
+  `brainstormSalaryCheck` on the Dec 5 payrolls: all legal (Cam Thomas to New Orleans was illegal, replaced by Phoenix);
+  the guard dumps are legal on the partner's unused mid-level. Tests: `nba-deadline`, `hawks-deadline`, trade agent;
+  worker and planner suites passed (930).
+- Waiting: Kyle's read of the plan, the merge, Deploy jobs.
 
 ---
 

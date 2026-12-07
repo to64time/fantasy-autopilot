@@ -60,7 +60,7 @@ part for what you change). The session log: `docs/history/` (never required read
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
-    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches, each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that pitch (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"); the system's
+    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches, each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that pitch (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"); the system's
     own jobs stay read-only (its token cannot post) and notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
@@ -151,7 +151,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`).
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
 - `packages/db` — Drizzle schema and migrations, the ledger, registry, leases, settings in force, notifications, read
