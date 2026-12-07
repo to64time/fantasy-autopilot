@@ -701,7 +701,14 @@ Kept verbatim so nothing of the old wording is lost.
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
 
-**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5p: the living dynasty plan)
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".
+
+**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5q: the living dynasty plan)
 - From the autopilot brainstorm: **"Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird
   rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
   every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the

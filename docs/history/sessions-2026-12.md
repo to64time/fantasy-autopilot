@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5p (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+## Session 5q (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
 - Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
   tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
   map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
@@ -15,6 +15,20 @@ entries as they were written.
   team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
 - A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
   qualifies; Cam Thomas's $26.45M hold is renounced).
+## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
+- Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
+  Achiuwa, Grant Williams and the rest, with targets for each".
+- Read: FODS My Team and Rosters (Dec 5), the buyer screen and every team's picks (Dec 5 brainstorm), standings, the
+  Dec 6 talks (Achiuwa for Poeltl + 2032 2nd sent to Denver 12:54 PM; Minnesota passed on Grant for Achiuwa + Trent).
+- Built: `leagues/hawks/deadline-plan.json` (11 players, 31 targets, three price phases, six weeks), `@fa/planner`
+  `deadline.ts` (board), `apps/worker` `lib/hawks-deadline.ts` (nightly board on the brainstorm's reads, `hawks-deadline`
+  snapshot), the trade agent's plan-first pitches, the site's Deadline tab. Every target checked by
+  `brainstormSalaryCheck` on the Dec 5 payrolls: all legal (Cam Thomas to New Orleans was illegal, replaced by Phoenix);
+  the guard dumps are legal on the partner's unused mid-level. Tests: `nba-deadline`, `hawks-deadline`, trade agent;
+  worker and planner suites passed (930).
+- Waiting: Kyle's read of the plan, the merge, Deploy jobs.
+
+---
 
 ## Session 5o (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
 - Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
