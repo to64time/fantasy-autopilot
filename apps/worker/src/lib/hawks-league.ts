@@ -18,6 +18,7 @@ import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster,
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { draftSlotValue } from "@fa/models";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -28,6 +29,7 @@ import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoa
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
+import type { WatchList } from "@fa/planner/nba-draft-board";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND, offerCloses, slackConfig, talkRows } from "./hawks-slack";
 import { hawksDpeInForce } from "./hawks-dpe";
@@ -296,6 +298,8 @@ export interface SweepDeps {
   /** NBA_SEASON (2027 = 2026-27). */
   season: number;
   /** ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"): every URL in one Browserless connection, and the push. Left out, no ESPN read. */
+  /** The college watch list for a draft year (`refreshWatchList`). Left out, the board has none. */
+  watchList?: (season: number) => Promise<WatchList>;
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
 }
 
@@ -381,9 +385,18 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let finish: FinishSnapshot | undefined;
   if (standings && periods) {
     try {
-      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
+      // The college watch list (docs/PROSPECT-RATING.md; free files, no Browserless): a failure leaves the board without it.
+      let watch: WatchList | undefined;
+      if (deps.watchList) {
+        try {
+          watch = await deps.watchList(Math.max(...periods.map((p) => Number(p.end.slice(0, 4)))));
+        } catch (e) {
+          finishNote += `; watch list not read: ${(e as Error).message}`;
+        }
+      }
+      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule, board: { slotValue: (n, y) => draftSlotValue(dynastyFit, n, y), ...(watch ? { watch } : {}) } });
       const me = finish.odds.find((o) => o.teamId === myTeamId);
-      finishNote = `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
+      finishNote += `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
     } catch (e) {
       finishNote = `; finish odds failed: ${(e as Error).message}`;
     }

@@ -692,7 +692,16 @@ Kept verbatim so nothing of the old wording is lost.
   its Stop button. No standing rule changed: the Hawks' non-lineup moves stay Kyle's, Slack still posts only on his
   say-so, HypeSeason lineups still wait for Approve.
 
-**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5o: the deadline plan)
+
+**Dec 6** (Sun, about 7:36-7:55 PM PST; a project thread, Session 5o: the rookie draft board)
+- **"yes lets do # 2 now"** (the rookie draft board, from the autopilot brainstorm), then on the card **"Picks now,
+  prospect model next"**: the Draft tab with each 2027 pick's landing odds and slot value first, then a backtested
+  college prospect model (`docs/DRAFT-BOARD.md`, `docs/PROSPECT-RATING.md`).
+- After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
+  the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
+  `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
+
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
 - Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
   week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
   `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board

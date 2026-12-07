@@ -48,6 +48,20 @@ describe("the nightly finish odds (buildFinishOdds)", () => {
     expect(cle.pickDist).toHaveLength(16);
   });
 
+  it("builds the rookie draft board for that draft's picks only, when given the slot curve (docs/DRAFT-BOARD.md)", () => {
+    expect(snap.board).toBeUndefined();
+    const withBoard = buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date("2026-12-01T07:39:00Z"), myTeamId: HAWKS, standings, periods, values, schedule, sims: 300, seed: 3, board: { slotValue: (n, y) => (61 - n) * 10 * y, scale: [10e6, 9e6] } });
+    const b = withBoard.board!;
+    expect(b.year).toBe(2027);
+    expect(b.picks.map((p) => p.from)).toEqual(["CLE"]);
+    expect(b.picks[0]!.dist).toHaveLength(30);
+    expect(b.picks[0]!.salary).toBeGreaterThan(0);
+    expect(b.tank).toBeDefined();
+    expect(b.notes.some((n) => /own first is not on their roster/.test(n))).toBe(true);
+    // The board adds nothing to the odds themselves.
+    expect(withBoard.picks).toEqual(buildFinishOdds({ ruleset, fit: finishFit(), date: "2026-12-01", now: new Date("2026-12-01T07:39:00Z"), myTeamId: HAWKS, standings, periods, values, schedule, sims: 300, seed: 3 }).picks);
+  });
+
   it("starts the habit from the fit and saves no pending period while one is under way", () => {
     expect(snap.habit.throughPeriod).toBe(finishFit().throughPeriod);
     expect(snap.pending).toBeUndefined();

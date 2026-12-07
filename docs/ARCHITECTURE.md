@@ -556,7 +556,19 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   version); the League tab and the Brainstorm show it as one line (`lotteryIdeaLine`). The `hawks-league` task's
   `maxDuration` is 600 s. The
   backtest: `@fa/backtest` `nba-finish-odds.ts`, `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` on the nightly
-  snapshots exported to `data/raw/hawks/`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  snapshots exported to `data/raw/hawks/`. **The rookie draft board** (Kyle, Dec 6 2026: "Picks now, prospect model
+  next"; `docs/DRAFT-BOARD.md`): `simulateFinish` also keeps the whole draft order of every run on a second seeded
+  stream (`firstDist` / `secondDist` per team, 30 slots each; and the first round in its bottom-3 runs and its 3-ball runs, `firstDistIfBottomThree` /
+  `firstDistIfThreeBalls`), so the old numbers are unchanged; `@fa/planner` `nba/draft-board.ts` (subpath
+  `nba-draft-board`, no imports: `buildDraftBoard`, `slotStats`, `rankDraftClass`) prices each pick of the draft the
+  Hawks hold on the dynasty slot curve (career years 1-4) and the rookie scale (the newest `hawks-offseason`
+  snapshot's `rookieScale`), saved as the finish snapshot's `board`; the site's **Draft** tab (`/l/hawks/draft`). The
+  board's `watch` is the college watch list (`docs/PROSPECT-RATING.md`, study B; Kyle: shown at 15 games): `@fa/models`
+  `nba/prospect.ts` (`collegeSeasons`, `numberSeasons`, `prospectFeatures`, `prospectScore` with
+  `fixtures/models/prospect-rating-v1.json`), `apps/worker` `lib/hawks-prospects.ts` (`refreshWatchList`: this college
+  season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`), passed to the sweep as
+  `SweepDeps.watchList` by `hawks-league`; a failed read leaves the board without it. The study: `@fa/backtest`
+  `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
@@ -1059,7 +1071,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
-### The deadline plan (Dec 7 2026, Session 5o)
+### The deadline plan (Dec 6 2026, Session 5p)
 - `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
   `deadlineKey`, `parsePickName`): the week-by-week sell plan to Jan 15 and tonight's board (`docs/DEADLINE-PLAN.md`).
 - `apps/worker` `lib/hawks-deadline.ts`: the board in the nightly league sweep (the brainstorm's books, picks and CBA
