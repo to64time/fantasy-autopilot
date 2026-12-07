@@ -89,7 +89,7 @@ describe("the pickups' inputs", () => {
 describe("the nightly run", () => {
   it("the committed policy has offers on Kyle's Approve (his card, Dec 6 2026)", () => {
     expect(policyFile.leagues.hawks!.tiers.fa_offer).toBe("approve");
-    expect(policyFile.leagues.hawks!.tiers.waive).toBe("kyle");
+    expect("waive" in policyFile.leagues.hawks!.tiers).toBe(false);
   });
 
   it("in shadow: journals the offer, makes no row, sends no push", async () => {

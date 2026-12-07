@@ -26,7 +26,6 @@ const KIND_LABEL: Record<MoveKind, string> = {
   extension: "Extension",
   renounce: "Renounce a hold",
   fa_offer: "Free-agent offer",
-  waive: "Waive a player",
   dpe_use: "Use the DPE",
   fee_payment: "Pay a league fee",
   league_post: "Post on WordPress / Slack channels",

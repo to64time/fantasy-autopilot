@@ -1,9 +1,9 @@
-# Hawks pickups and drops ("auto NBA waivers")
+# Hawks pickups ("auto NBA waivers")
 
 Kyle, Dec 7 2026: **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young
 upside, not wins."** Built in Session 5s. The system finds the free agent worth a roster spot each night, sends the
-offer on FODS when its tier lets it, and suggests a waive when the roster is full. It never calls anyone up and never
-uses a commissioner control.
+offer on FODS when its tier lets it. **No drops** (Kyle, Dec 7 2026, about 9:08 PM PST: "drop the waiver part"; the
+NBA side has no waivers): it never waives, drops or calls anyone up, and never uses a commissioner control.
 
 ## How a pickup works in this league (read on FODS, Dec 6 2026; nothing posted)
 - Fantrax's claims and drops are off; FODS is the league site. **A signing is an offer to the player's agency**
@@ -13,7 +13,7 @@ uses a commissioner control.
   caps a minimum deal at **2 years**.
 - **A drop is a waiver**: FODS's waiver wire says "MODULE PENDING DEPLOYMENT"; the player page's drop is a commissioner
   control (refused by the write gate). A plain waiver keeps the full remaining contract as dead money (ruled Nov 30
-  2026, `waivers-dead-money`). So waivers stay Kyle's to post on WordPress (`waive` tier `kyle`).
+  2026, `waivers-dead-money`). So waivers stay Kyle's own, outside this system (no waive idea either).
 - FODS's pool by default lists the free agents on active NBA teams (26 on Dec 6). Players on no NBA team are G-League
   targets (`docs/GLEAGUE.md`).
 
@@ -27,15 +27,14 @@ uses a commissioner control.
 - **One offer open at a time, two a week**; a player with an open, recently failed or turned-down offer is left alone
   (30 days after Kyle's no).
 - **Payroll stays under apron #1** at the cap's worst case (`autopilot.json` payrollCeiling).
-- **A waive idea** only when the main roster is full: the weakest non-keeper, never Peterson (untouchable), with at most
-  **$3M** still owed and at least **100** fewer projected points than the free agent. Try a trade first.
+- **A full main roster means no offer** (a note on the plan, no push); the system never drops anyone to make room.
 
 ## Where it runs
 - **Nightly read** (`hawks-cap`, 10:40 PM PT, in the G-League read's FODS session: two more page loads, no new
   Browserless unit to speak of): FODS's pool and My Offers → `fods-fa-pool` (`lib/hawks-pickups.ts` `readPickupPool`).
 - **Nightly plan** (`hawks-league`, after the league map rebuilds the free-agent lists; no browser):
   `@fa/planner` `planPickups` → `hawks-pickups-plan`; each offer through `@fa/autopilot` decide as `fa_offer`
-  (journaled in `autopilot_decisions`), each waive idea as `waive`.
+  (journaled in `autopilot_decisions`).
   - **shadow**: journaled only, on `/autopilot`; no row, no push.
   - **approve** (in force: Kyle, Dec 6 8:52 PM PST, "Merge, offers on my Approve"): a `fa_offer` ledger row awaiting Approve on the to-do (30 hours), one push.
   - **auto**: sent at once (needs `leagues.json` `fa_offer` at auto too).

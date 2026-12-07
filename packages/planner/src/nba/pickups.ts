@@ -1,10 +1,10 @@
 /**
- * The Hawks' pickups and drops, run by the system (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players
+ * The Hawks' pickups, run by the system (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players
  * within your rules, which while tanking means young upside, not wins"; docs/PICKUPS.md). Pure: the worker hands it the
  * free agents the nightly lists valued (`hawks-free-agents`), which of them are in FODS's pool, the Hawks' main roster
  * with each contract (`hawks-contracts`, FODS's My Team), the cap lines, the offers already open, and Kyle's pickup
- * rules (`front-office.json` `pickups`); it returns the offers to send and, when the roster is full, the one waive worth
- * Kyle's look.
+ * rules (`front-office.json` `pickups`); it returns the offers to send. No drops: the NBA side has no waivers to run (Kyle, Dec 7 2026:
+ * "drop the waiver part").
  *
  * In this league a pickup is an offer through the player's agency on FODS, who accepts, rejects or counters (CBA Pg. 7,
  * 11); a drop is a waiver, posted by Kyle on WordPress, and the full remaining contract stays as dead money (ruled Nov 30
@@ -15,8 +15,7 @@
  * - leaves every player still G-League eligible (under 82 NBA games, or not counted) to the G-League plan: a bid costs
  *   no salary and fills a G-League spot, not one of the 15;
  * - keeps payroll under apron #1 (CBA Pg. 7-8; `autopilot.json` payrollCeiling) with the cap's worst case;
- * - never touches the untouchable (Peterson) or a keeper, and never calls anyone up;
- * - proposes a waive only as an idea for Kyle (he posts waivers himself), and only when the dead money is small.
+ * - never touches anyone on the roster (no waive, no drop, no call-up): a full roster means no offer.
  */
 import { pacificDay } from "./calendar";
 import { nameKey } from "./gleague";
@@ -39,10 +38,6 @@ export interface PickupPolicy {
   keepOpenSpots: number;
   /** Tanking: never add a player who would make the best six now. */
   tank: boolean;
-  /** A waive idea only when the dead money (everything still owed) is at most this. */
-  waiveMaxDeadMoney: number;
-  /** ... and the free agent projects at least this much more in the compete season than the player waived. */
-  waiveMargin: number;
   exclude: string[];
 }
 
@@ -56,8 +51,6 @@ export const DEFAULT_PICKUP_POLICY: PickupPolicy = {
   maxSalary: 3_500_000,
   keepOpenSpots: 0,
   tank: true,
-  waiveMaxDeadMoney: 3_000_000,
-  waiveMargin: 100,
   exclude: [],
 };
 
@@ -114,19 +107,9 @@ export interface PlannedOffer {
   payrollAfterMax: number;
 }
 
-export interface WaiveIdea {
-  player: string;
-  owed: number;
-  competeValue?: number;
-  /** The free agent the spot would go to. */
-  for: string;
-  why: string;
-}
-
 export interface PickupPlan {
   date: string;
   offers: PlannedOffer[];
-  waives: WaiveIdea[];
   /** The best free agents left out, and why (the top few, for the page and the journal). */
   passed: Array<{ player: string; why: string }>;
   notes: string[];
@@ -161,11 +144,6 @@ export function pickupRefusal(c: PickupCandidate, policy: PickupPolicy): string 
   return undefined;
 }
 
-function untouchable(name: string, list: readonly string[]): boolean {
-  const p = nameKey(name);
-  return list.some((u) => nameKey(u) === p || (!u.trim().includes(" ") && p.endsWith(nameKey(u))));
-}
-
 export function planPickups(input: PickupPlanInput): PickupPlan {
   const { policy, roster } = input;
   const date = pacificDay(input.now);
@@ -182,7 +160,6 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
     else ok.push(c);
   }
   const offers: PlannedOffer[] = [];
-  const waives: WaiveIdea[] = [];
   const spots = roster.main.max - roster.main.used - input.openOffers - policy.keepOpenSpots;
   const byOpen = policy.maxOpenOffers - input.openOffers;
   const byWeek = policy.offersPerWeek - input.sentThisWeek;
@@ -213,36 +190,17 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
     });
     payroll = after;
   }
-  // A full roster: the one waive worth a look, for the best pickup left (Kyle posts waivers himself).
-  const best = ok.find((c) => !offers.some((o) => o.player === c.name));
-  if (best && spots <= 0 && byOpen > 0 && byWeek > 0) {
-    const weakest = roster.players
-      .filter((p) => !p.keeper && !untouchable(p.name, input.untouchable) && p.owed <= policy.waiveMaxDeadMoney)
-      .filter((p) => (p.competeValue ?? 0) + policy.waiveMargin <= best.competeValue)
-      .sort((a, b) => (a.competeValue ?? 0) - (b.competeValue ?? 0) || a.owed - b.owed)[0];
-    if (weakest) {
-      waives.push({
-        player: weakest.name,
-        owed: weakest.owed,
-        ...(weakest.competeValue !== undefined ? { competeValue: Math.round(weakest.competeValue) } : {}),
-        for: best.name,
-        why: `${weakest.name} projects ${Math.round(weakest.competeValue ?? 0)} in the compete season against ${best.name}'s ${Math.round(best.competeValue)}; waiving keeps his ${M(weakest.owed)} as dead money (CBA Pg. 10, ruled Nov 30 2026). Try a trade first; a waiver is yours to post on WordPress`,
-      });
-    } else notes.push(`The main roster is full (${roster.main.used} of ${roster.main.max}): no one to waive for ${best.name} at ${M(policy.waiveMaxDeadMoney)} of dead money or less.`);
-  }
+  if (spots <= 0 && byOpen > 0 && byWeek > 0 && ok.length) notes.push(`The main roster is full (${roster.main.used} of ${roster.main.max}): no offer (the system never drops anyone).`);
   if (!ok.length) notes.push("No free agent fits the pickup rules tonight.");
-  return { date, offers, waives, passed: passed.slice(0, 8), notes };
+  return { date, offers, passed: passed.slice(0, 8), notes };
 }
 
 /** Kyle's push for the night's plan (only when it asks something of him). */
 export function pickupPlanPush(plan: PickupPlan, approve: boolean): { title: string; body: string } | undefined {
-  if (!plan.offers.length && !plan.waives.length) return undefined;
-  const lines = [
-    ...plan.offers.map((o) => `• Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""}): ${o.why}.`),
-    ...plan.waives.map((w) => `• Idea: waive ${w.player} for ${w.for}. ${w.why}.`),
-  ];
+  if (!plan.offers.length) return undefined;
+  const lines = plan.offers.map((o) => `• Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""}): ${o.why}.`);
   return {
-    title: `Hawks pickups: ${plan.offers.length ? `${plan.offers.length} offer${plan.offers.length > 1 ? "s" : ""}` : "a waive idea"}${approve && plan.offers.length ? " to approve" : ""}`,
-    body: `${lines.join("\n")}${approve && plan.offers.length ? "\nApprove on the to-do to send it on FODS." : ""}`,
+    title: `Hawks pickups: ${plan.offers.length} offer${plan.offers.length > 1 ? "s" : ""}${approve ? " to approve" : ""}`,
+    body: `${lines.join("\n")}${approve ? "\nApprove on the to-do to send it on FODS." : ""}`,
   };
 }

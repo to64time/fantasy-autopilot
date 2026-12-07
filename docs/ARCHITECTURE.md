@@ -1084,16 +1084,16 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 ### The pickups (Dec 7 2026, Session 5s; `docs/PICKUPS.md`)
 - `@fa/planner` `pickups.ts`: `planPickups` (young upside by 2029-30 value, never a would-be starter while tanking,
   G-League eligible players left to the G-League plan, the minimum only, one open offer and two a week, under apron #1;
-  a waive idea only on a full roster), `pickupRefusal`, `pickupPlanPush`.
+  no drops: a full roster means no offer), `pickupRefusal`, `pickupPlanPush`.
 - `@fa/connector-fods` `fa-offer.ts`: the pool, offer form and My Offers parsers; `submitFaOffer` (read My Offers, the
   pool and the form, post `/nba/offers/submit` at the minimum, confirm from My Offers). `browser.ts`: write kind
   `fa-offer`; the race room and any change to an existing offer refused.
 - `apps/worker` `lib/hawks-pickups.ts`: `readPickupPool` (nightly in `hawks-cap`, `fods-fa-pool`), `planPickupRun`
-  (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`, each waive as `waive`;
+  (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`;
   `hawks-pickups-plan`, `hawks-pickups-pushed`), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
   `decideAndRecord` takes an optional policy (tests).
-- `@fa/core` action type `fa_offer` (migration 0016); `@fa/autopilot` move kind `waive` (`kyle` for the Hawks);
-  `leagues.json` `fa_offer: recommend` (the executor's gate), `autopilot.json` `fa_offer: shadow` (whether a row is made).
+- `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
+  `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
 
 ### The weekly GM report (Dec 6 2026, Session 5q)
 - `@fa/planner` `weekly-report.ts` (`./weekly-report`): pure `buildWeeklyReport` from what the jobs stored, sections in

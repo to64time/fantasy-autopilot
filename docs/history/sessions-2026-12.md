@@ -17,6 +17,8 @@ entries as they were written.
   (migration 0016), move kind `waive`. `fa_offer` starts at shadow; `waive` is Kyle's.
 - On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
   2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
+- Kyle's card: "Merge, offers on my Approve" (`fa_offer` approve). Then "drop the waiver part": the waive ideas and the
+  `waive` kind removed; a full roster means no offer.
 
 
 ## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST

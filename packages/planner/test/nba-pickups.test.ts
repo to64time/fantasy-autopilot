@@ -57,7 +57,6 @@ describe("planPickups", () => {
     expect(plan.offers[0]!.payrollAfterMax).toBe(206_078_270);
     expect(plan.offers[0]!.why).toMatch(/over the tax line/);
     expect(plan.passed.map((p) => p.player)).toEqual(["Vet", "Low"]);
-    expect(plan.waives).toEqual([]);
   });
 
   it("one offer at a time, two a week, and none for a player already pending", () => {
@@ -72,15 +71,11 @@ describe("planPickups", () => {
     expect(plan.notes.join(" ")).toMatch(/over apron #1/);
   });
 
-  it("a full roster: a waive idea for Kyle only, never Peterson, a keeper or a big contract", () => {
-    const full = { ...roster, main: { used: 15, max: 15 } };
-    const plan = planPickups(input({ roster: full }));
+  it("a full roster: no offer and no drop (Kyle, Dec 7 2026: \"drop the waiver part\")", () => {
+    const plan = planPickups(input({ roster: { ...roster, main: { used: 15, max: 15 } } }));
     expect(plan.offers).toEqual([]);
-    expect(plan.waives.map((w) => [w.player, w.for, w.owed])).toEqual([["Bench Guy", "Julian Phillips", 1_200_000]]);
-    // Without the cheap bench player, nobody fits: Peterson is untouchable and the vet owes too much.
-    const none = planPickups(input({ roster: { ...full, players: full.players.filter((p) => p.name !== "Bench Guy") } }));
-    expect(none.waives).toEqual([]);
-    expect(none.notes.join(" ")).toMatch(/no one to waive/);
+    expect("waives" in plan).toBe(false);
+    expect(plan.notes.join(" ")).toMatch(/never drops anyone/);
   });
 
   it("the push says what Kyle approves", () => {

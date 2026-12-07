@@ -46,7 +46,8 @@ part for what you change). The session log: `docs/history/` (never required read
     tanking means young upside, not wins"; `docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on
     FODS (young upside, never a would-be starter while tanking, G-League eligible players left to the G-League plan,
     under apron #1), through the ledger (`fa_offer`), the autopilot's `fa_offer` tier (approve: Kyle's one tap per offer, Dec 6 2026), FODS's
-    own form from FODS's page in a Browserless browser, and verify-by-re-read of My Offers. A waiver is only suggested.
+    own form from FODS's page in a Browserless browser, and verify-by-re-read of My Offers. No drops or waive
+    ideas (Kyle, Dec 7 2026: "drop the waiver part"): a full roster means no offer.
   - **Every other move** (other signings, waivers, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on

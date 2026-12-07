@@ -133,7 +133,7 @@ export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], rea
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });
-    const note = r.skipped ?? `${r.plan?.offers.length ?? 0} offer(s) (${r.verdicts.map((v) => `${v.player}: ${v.outcome}`).join(", ") || "none"}), ${r.plan?.waives.length ?? 0} waive idea(s)`;
+    const note = r.skipped ?? `${r.plan?.offers.length ?? 0} offer(s) (${r.verdicts.map((v) => `${v.player}: ${v.outcome}`).join(", ") || "none"})`;
     logger.info("hawks pickups", { reason, note, recorded: r.recorded.length, pushed: r.pushed, notes: r.plan?.notes });
     return { note, recorded: r.recorded.length, pushed: r.pushed };
   } catch (e) {

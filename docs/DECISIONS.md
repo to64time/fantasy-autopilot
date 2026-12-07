@@ -716,6 +716,8 @@ Kept verbatim so nothing of the old wording is lost.
   the whole contract as dead money). The rules' numbers (`front-office.json` `pickups`) are the system's first pick.
 - On the card (8:52 PM PST): **"Merge, offers on my Approve"**: `autopilot.json` `fa_offer` → **approve** from the
   start (no shadow nights); each offer is a to-do row with one push, sent on his tap.
+- About 9:08 PM PST: **"drop the waiver part"** (the NBA side has no waivers): the waive ideas and the `waive` move kind
+  are gone; the pickups only make minimum offers, and a full roster means no offer (`docs/PICKUPS.md`).
 
 
 - The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's

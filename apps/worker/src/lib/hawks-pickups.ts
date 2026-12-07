@@ -1,13 +1,13 @@
 /**
- * The Hawks' pickups and drops, run by the system (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players
+ * The Hawks' pickups, run by the system (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players
  * within your rules, which while tanking means young upside, not wins"; docs/PICKUPS.md). Three parts, each small:
  *
  * - `readPickupPool` (nightly, `hawks-cap`, in the G-League read's FODS session: two page loads): FODS's free-agent
  *   pool and the Hawks' My Offers, saved as `fods-fa-pool`. Reads only.
  * - `planPickupRun` (nightly, after the league map rebuilds the free-agent lists; no browser): `@fa/planner`
  *   `planPickups` over the lists, the pool, the contracts board and My Team, then each offer through the autopilot
- *   (`fa_offer`: shadow = journaled only; approve = a ledger row on Kyle's to-do with one push; auto = sent) and each
- *   waive idea (`waive`: Kyle's to post). A change on My Offers (an agency signed, rejected or countered) is one push.
+ *   (`fa_offer`: shadow = journaled only; approve = a ledger row on Kyle's to-do with one push; auto = sent). No drops or
+ *   waive ideas (Kyle, Dec 7 2026: "drop the waiver part"). A change on My Offers (an agency signed, rejected or countered) is one push.
  * - `executePickupsSubmitted` (the Hawks executor, every 15 minutes and at once on Approve): each approved offer through
  *   `@fa/connector-fods` `submitFaOffer` in a Browserless browser opened for that one write (hard rule 7), read before
  *   and confirmed only from the re-read of My Offers (hard rule 3). Never retried blindly.
@@ -50,7 +50,7 @@ export interface PickupPoolSnapshot {
 /** Kyle's rules over the defaults (front-office.json `pickups`). */
 export function pickupPolicy(read: () => { pickups?: Partial<PickupPolicy> } = frontOfficeConfig): PickupPolicy {
   const p = { ...DEFAULT_PICKUP_POLICY, ...(read().pickups ?? {}) };
-  for (const k of ["maxAge", "minCompeteValue", "maxOpenOffers", "offersPerWeek", "years", "maxSalary", "keepOpenSpots", "waiveMaxDeadMoney", "waiveMargin"] as const) {
+  for (const k of ["maxAge", "minCompeteValue", "maxOpenOffers", "offersPerWeek", "years", "maxSalary", "keepOpenSpots"] as const) {
     if (typeof p[k] !== "number" || !Number.isFinite(p[k]) || p[k] < 0) throw new Error(`front-office.json pickups.${k} must be a number >= 0`);
   }
   if (!Number.isInteger(p.years) || p.years < 1 || p.years > 2) throw new Error("front-office.json pickups.years: 1 or 2 (FODS's minimum deal runs at most 2 years)");
@@ -185,7 +185,7 @@ export interface PickupRunResult {
   pushed: number;
 }
 
-/** The nightly pickups: the plan, each offer and waive through the autopilot, one push for what needs Kyle. */
+/** The nightly pickups: the plan, each offer through the autopilot, one push for what needs Kyle. */
 export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<PickupRunResult> {
   const { now } = deps;
   const policy = deps.policy ?? pickupPolicy();
@@ -243,18 +243,12 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       asked.push(o);
     }
   }
-  const waives: PickupPlan["waives"] = [];
-  for (const w of plan.waives) {
-    const v = await decideAndRecord(db, { leagueId: HAWKS, kind: "waive", subject: `Waive ${w.player} for ${w.for}`, outgoing: [w.player] }, { source: "pickups", facts: w, policy: ap, warn: deps.warn });
-    if (v.outcome === "kyle") waives.push(w);
-  }
 
   let pushed = 0;
   const done = new Set((await latest<{ ids: string[] }>(db, PICKUP_PUSHED_KIND))?.payload.ids ?? []);
-  const newWaives = waives.filter((w) => !done.has(`waive:${nameKey(w.player)}:${nameKey(w.for)}`));
-  const shown = pickupPlanPush({ ...plan, offers: asked, waives: newWaives }, asked.length > 0);
+  const shown = pickupPlanPush({ ...plan, offers: asked }, asked.length > 0);
   const statusLines = offerStatusLines(pool.payload.offers, done);
-  const ids = [...newWaives.map((w) => `waive:${nameKey(w.player)}:${nameKey(w.for)}`), ...statusLines.map((l) => l.id)];
+  const ids = statusLines.map((l) => l.id);
   try {
     if (shown) {
       await deps.notify({ ...shown, path: "/" });
