@@ -8,10 +8,10 @@
         "read_refresh": "auto",
         "gleague_bid": "approve",
         "two_way_convert": "approve",
-        "offer_decline": "shadow",
+        "offer_decline": "approve",
         "trade_pitch": "approve",
-        "trade_counter": "shadow",
-        "trade_accept": "shadow",
+        "trade_counter": "approve",
+        "trade_accept": "approve",
         "extension": "shadow",
         "renounce": "shadow",
         "fa_offer": "shadow",
@@ -27,7 +27,10 @@
         "trade_pitch": "Kyle, Dec 6 2026: \"i want you to send them but not say sent using claude\"; card \"One tap per pitch\": each pitch is sent as him (SLACK_SEND_TOKEN, no tag) after his Approve.",
         "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
         "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Memphis is the commissioner).",
-        "two_way_convert": "Kyle, Dec 6 2026 (docs/GLEAGUE.md): each switch to two-way behind his Approve (leagues.json two_way recommend)."
+        "two_way_convert": "Kyle, Dec 6 2026 (docs/GLEAGUE.md): each switch to two-way behind his Approve (leagues.json two_way recommend).",
+        "offer_decline": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
+        "trade_counter": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
+        "trade_accept": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says."
       },
       "limits": {
         "gleagueBidMax": 5000,

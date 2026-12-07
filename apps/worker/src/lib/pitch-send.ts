@@ -20,7 +20,9 @@ const HAWKS = "hawks";
 const TYPE: ActionType = "trade_propose";
 const SENDING = "sending to Slack";
 const ACTOR = "executor:slack";
-const PUSHED = "pitch pushed to Kyle";
+/** The note on a row once its Approve push went out (the 9 AM run never pushes it again). */
+export const PITCH_PUSHED = "pitch pushed to Kyle";
+const PUSHED = PITCH_PUSHED;
 
 export interface PitchPayload {
   channel: "slack-dm";
@@ -32,7 +34,16 @@ export interface PitchPayload {
   ideaKey: string;
   give: string[];
   get: string[];
+  /**
+   * A reply to another owner's counter (the counter-offer autopilot, Dec 7 2026; lib/counter-replies.ts): the post it
+   * answers (`<channel>:<ts>`) and what it says. A pitch has neither.
+   */
+  replyTo?: string;
+  reply?: "accept" | "counter" | "decline";
 }
+
+/** "Reply to Denver's counter" for a reply, "Trade pitch to Denver" for a pitch. */
+export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply">) => (p.reply ? `Reply to ${p.team}'s counter` : `Trade pitch to ${p.team}`);
 
 /**
  * Where a pitch to a team goes: Kyle's newest DM conversation with that team's owner, as the league talk matched it,
@@ -49,13 +60,13 @@ export function pitchRecipient(teamId: string, talk: Pick<LeagueTalk, "posts"> |
 }
 
 /** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string }) {
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string }) {
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
   const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
-  const rec = await recordIntent(db, { leagueId: HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: "trade-agent", explanation: { summary: `Trade pitch to ${p.payload.team}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
+  const rec = await recordIntent(db, { leagueId: HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" ? `${pitchLabel(p.payload)}: decline` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
   if (!rec.created) return rec;
-  if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "trade pitch: Approve sends it as Kyle" });
+  if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : "trade pitch"}: Approve sends it as Kyle` });
   else if (p.outcome === "act") await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" });
   else await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `trade pitch on veto: sent at ${p.dueAt?.toISOString()} unless Kyle stops it` });
   return rec;
@@ -65,6 +76,8 @@ export interface PitchSendResult {
   actionId: string;
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
+  /** A reply to a counter, not a pitch (for the outcome push's title). */
+  reply?: boolean;
 }
 
 /**
@@ -74,7 +87,7 @@ export interface PitchSendResult {
  */
 export async function pushWaitingPitches(
   db: Db,
-  deps: { notify: (p: { title: string; body: string; actionId: string; expiresAt?: Date }) => Promise<unknown>; arm?: (actionId: string, expiresAt: Date) => Promise<unknown>; now: Date },
+  deps: { notify: (p: { title: string; body: string; actionId: string; expiresAt?: Date }) => Promise<unknown>; arm?: (actionId: string, expiresAt: Date) => Promise<unknown>; now: Date; only?: "pitches" | "replies" },
 ): Promise<{ pushed: string[]; errors: string[] }> {
   const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), eq(actions.type, TYPE), eq(actions.status, "awaiting_approval")));
   const pushed: string[] = [];
@@ -82,6 +95,7 @@ export async function pushWaitingPitches(
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.text) continue;
+    if ((deps.only === "pitches" && payload.reply) || (deps.only === "replies" && !payload.reply)) continue;
     if (a.approvalExpiresAt && a.approvalExpiresAt < deps.now) {
       await transition(db, { actionId: a.id, from: "awaiting_approval", to: "expired", actor: "notifier", note: "not approved in time: not sent" });
       continue;
@@ -89,7 +103,7 @@ export async function pushWaitingPitches(
     if ((await history(db, a.id)).some((e) => e.note === PUSHED)) continue;
     try {
       if (a.approvalExpiresAt) await deps.arm?.(a.id, a.approvalExpiresAt);
-      await deps.notify({ title: `Trade pitch to ${payload.team}: approve to send`, body: `Approve sends this from your Slack, as you, to ${payload.team}'s owner:\n\n${payload.text}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
+      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}) })}: approve to send`, body: `Approve sends this from your Slack, as you, to ${payload.team}'s owner:\n\n${payload.text}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);
     } catch (e) {
@@ -109,7 +123,7 @@ export async function sendSubmittedPitches(db: Db, sender: SlackSender | undefin
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.to || !payload.text) continue;
-    const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note });
+    const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note, ...(payload.reply ? { reply: true } : {}) });
     if (await isPaused(db, HAWKS, TYPE)) {
       done("skipped", "paused");
       continue;

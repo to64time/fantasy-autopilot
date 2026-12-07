@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 7:40 PM PST (Session 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Sun Dec 6, 2026, about 8:20 PM PST (Session 5o: the counter-offer autopilot, PR on `claude/project-thread-l0rskw`; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -30,6 +30,12 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   pitches become `trade_propose` rows awaiting Approve; the 9 AM run pushes each (Approve / Reject); his tap starts
   `hawks-execute-now`, which posts it from his Slack (no tag), re-reads the DM and confirms. Owner never guessed; never
   11 PM-8 AM PT; a pass that died mid-send never sends again (row failed, "check the DM").
+- **Replies to counters, one tap each** (Session 5o, PR on `claude/project-thread-l0rskw`; live once merged,
+  Deploy jobs runs, and `SLACK_SEND_TOKEN` is set). Kyle: "when someone counters a pitch, it drafts a short
+  reply for your one tap". Each hour, an owner's offer in his DM after one of Kyle's (pitch or his own), unanswered and
+  under 48 h, gets one draft: accept ("Deal: X for Y. Send it over and I'll accept."), counter ("Can't do that one.
+  Would you do X for Y?") or decline, graded as the Brainstorm grades, salary-checked, Peterson never. Pushed at once
+  with Approve / Reject; Approve sends it as him (`lib/counter-replies.ts`, `nba/counter-reply.ts`).
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
