@@ -1,0 +1,1123 @@
+{
+  "study": "docs/PROSPECT-RATING.md",
+  "ranAt": "2026-12-07T03:52:24.557Z",
+  "data": {
+    "college": [
+      2009,
+      2026
+    ],
+    "nba": [
+      2010,
+      2026
+    ],
+    "collegeCounts": {
+      "2009": 5193,
+      "2010": 5417,
+      "2011": 5339,
+      "2012": 5377,
+      "2013": 5622,
+      "2014": 8159,
+      "2015": 8290,
+      "2016": 8438,
+      "2017": 8574,
+      "2018": 8722,
+      "2019": 8637,
+      "2020": 8738,
+      "2021": 6835,
+      "2022": 9359,
+      "2023": 9717,
+      "2024": 9838,
+      "2025": 9795,
+      "2026": 9988
+    },
+    "a": {
+      "picks": 838,
+      "noCollegeSeason": 171,
+      "ambiguousName": 19,
+      "underMinimums": 6,
+      "matchedNbaById": 294,
+      "matchedNbaByName": 306,
+      "noNbaGames": 42,
+      "rows": 642
+    },
+    "b": {
+      "rows": 43250,
+      "nbaById": 1588,
+      "nbaByName": 1232
+    },
+    "inputs": {
+      "data/raw/mbb/player_box_2009.parquet": "64f09ab0131f3996063e42f3dd94df108fc66bf2df2646fff3345620ce22956d",
+      "data/raw/mbb/player_box_2010.parquet": "2292e521603ab328116fc4ebba56be7d6e595c8cd3e6edbce0b376d674880dd3",
+      "data/raw/mbb/player_box_2011.parquet": "f033a65b9689601bdbddf713295ffebce3f9cf9c43cce1d36fb6b569791932b0",
+      "data/raw/mbb/player_box_2012.parquet": "c155a8cf88419cf4aef2c25c7d3166c7a33538e18db9a69d3bf0ebff74e53701",
+      "data/raw/mbb/player_box_2013.parquet": "82b25229a19a969da0bdeeab74f3f323c10ce2639c67944ff304efc4cc22aecc",
+      "data/raw/mbb/player_box_2014.parquet": "34feee492f63475935c68dd4a0a1c91c3424e7008d54af065e32485c89e31c14",
+      "data/raw/mbb/player_box_2015.parquet": "68796c5fd4dc25fba8e4199fd1270367d0fec9efba505802c0f1b21c51c7b5d2",
+      "data/raw/mbb/player_box_2016.parquet": "becd1a518d280bf1003d18297d1891c20932a6661f0d1e579b4e2a457591a6e1",
+      "data/raw/mbb/player_box_2017.parquet": "79a5aec15bb308d3f139ed496ef019b2997e8836545619eb818f1fc784010eeb",
+      "data/raw/mbb/player_box_2018.parquet": "88b2fa7853f54acce6d2bd168b1cb51ff2444bc541dbba25ef457305902c1aa8",
+      "data/raw/mbb/player_box_2019.parquet": "cf1e0294316430c654cdb3c09312e965dcf2b518ee88672a1401189d8884118e",
+      "data/raw/mbb/player_box_2020.parquet": "ca3b70ea2108731f0cf29376c5ffdbff83e51cc94f842cd3192656e0a6291e91",
+      "data/raw/mbb/player_box_2021.parquet": "5fab65cc7be24e8c6b07672c8f661bbf14fe5a93f256d2ca4a1a9a7b63bb006f",
+      "data/raw/mbb/player_box_2022.parquet": "86e3b24159222f27e150085aa91935de549ff4f45b3f5823d130595cf83a3ff4",
+      "data/raw/mbb/player_box_2023.parquet": "5ab4586a8bcb7822a5cff94de3b97355d1d77a727d0320b44904a846b2474e05",
+      "data/raw/mbb/player_box_2024.parquet": "5a0953a8199af746873f9a5cb48d31d327f489e220e65f9c6878830bf550de2a",
+      "data/raw/mbb/player_box_2025.parquet": "68c59c2367ea17d08112d294b9974cec060e24d086bc25d3136edf8aaaf8fad3",
+      "data/raw/mbb/player_box_2026.parquet": "62505219f40b4a83d9a89883620b927a336e6c78c4cea1d711db086641e2b810",
+      "data/raw/nba/history/player_box_2010.parquet": "7348037e2eecf56e404a9e9cab1e57ff7e323f0f880012efde08f032fa089b28",
+      "data/raw/nba/history/player_box_2011.parquet": "e39dbca5de9de0147b72fdf46e11d2df4f54c834a1da05334d268825a5750214",
+      "data/raw/nba/history/player_box_2012.parquet": "bd1409a0379717c88580e262ea89be4ddda3fcf985de6366f6eae1daff1bd1f5",
+      "data/raw/nba/history/player_box_2013.parquet": "411477c53159f1234e7655ae1f6e40c4f3a8c39077443095f1f423630e84bd80",
+      "data/raw/nba/history/player_box_2014.parquet": "7c91f80eb2ecc67a5ac2ea55aa3b65bf0d1509c6d9420b5929c9f63fdfffb559",
+      "data/raw/nba/history/player_box_2015.parquet": "1138c91bf6c1a47065add90725337b23a30aafdfff9c3d8f898d8e73d8b88238",
+      "data/raw/nba/history/player_box_2016.parquet": "89dcf2e4a86fd71b11e2b60b1a6cef91ea6c3080c500d571b4295cf396b37336",
+      "data/raw/nba/history/player_box_2017.parquet": "c11d6a2d8dc9946ed4f0f2f9584c5e8e20b4fd4cc8c2ebcc3809a163b6605388",
+      "data/raw/nba/history/player_box_2018.parquet": "0345e02855da65ed7fa9536fe195ef592356c5d74e8c2745721b79fd9dc261e4",
+      "data/raw/nba/history/player_box_2019.parquet": "dbdf7f55fc5b3929c48f56ee2e962c0e3b7b503a7cf1be916e8efbf444dd4dbe",
+      "data/raw/nba/history/player_box_2020.parquet": "9d9cb6be4517107d48745270102557b719f052b1dcc3cc90e3b8a3594e6b1eaa",
+      "data/raw/nba/history/player_box_2021.parquet": "50133d2a044dd9736e05b2c779e3faa3f0a03ed5f18219cf9f44962427c421c8",
+      "data/raw/nba/history/player_box_2022.parquet": "474d15255f2a908f2c0ac0f7104b504c3cf2815b02dd0b0097c69cb634fe4395",
+      "data/raw/nba/history/player_box_2023.parquet": "968d835cd04b10533c5b5af8c0e41bf0154a73782e9446c76f765109223e8679",
+      "data/raw/nba/history/player_box_2024.parquet": "1e500a538ec45ddbcb58d9789b5494f8db4f25658eafd01d90f2d09600921665",
+      "data/raw/nba/history/player_box_2025.parquet": "e89f7fbc1124092c715b722e6d72d9dd1b9d28776ca6888b508fd2831cd705e2",
+      "data/raw/nba/history/player_box_2026.parquet": "29a29dc9efd055a93e069a0382ac830d98a13274bee655beba69d95cff099713",
+      "fixtures/ingest/nba/drafts-wikipedia.csv": "8b226aacfb6a1e4c4c4beda8fcb695b88eedadc499bc164e49f9519a20bcd937"
+    }
+  },
+  "a": {
+    "chosen": {
+      "s": {
+        "lambda": 0.03
+      },
+      "p": {
+        "lambda": 0.03,
+        "alpha": 10
+      }
+    },
+    "rmse": {
+      "s": 1521.3251609845395,
+      "p": 1522.2791618396056,
+      "diff": -0.9540008550661696,
+      "se": 1.7117390676001325
+    },
+    "spearman": {
+      "s": 0.6592518998982111,
+      "p": 0.6590751129440687,
+      "byDraft": [
+        {
+          "draft": 2018,
+          "s": 0.7180795430791452,
+          "p": 0.7180795430791452
+        },
+        {
+          "draft": 2019,
+          "s": 0.671530612244898,
+          "p": 0.6682653061224489
+        },
+        {
+          "draft": 2020,
+          "s": 0.6706192358366272,
+          "p": 0.6669301712779974
+        },
+        {
+          "draft": 2021,
+          "s": 0.5837652999680157,
+          "p": 0.5891388717668845
+        },
+        {
+          "draft": 2022,
+          "s": 0.6522648083623693,
+          "p": 0.6529616724738676
+        }
+      ]
+    },
+    "top": [
+      {
+        "draft": 2018,
+        "s": 49676,
+        "p": 49676
+      },
+      {
+        "draft": 2019,
+        "s": 38381.75,
+        "p": 38381.75
+      },
+      {
+        "draft": 2020,
+        "s": 40891.75,
+        "p": 40891.75
+      },
+      {
+        "draft": 2021,
+        "s": 40090.25,
+        "p": 40090.25
+      },
+      {
+        "draft": 2022,
+        "s": 48120.25,
+        "p": 48120.25
+      }
+    ],
+    "gates": {
+      "a1": false,
+      "a2": false,
+      "a3": true
+    },
+    "passes": false,
+    "topTen": [
+      {
+        "draft": 2018,
+        "p": [
+          {
+            "name": "Deandre Ayton",
+            "overall": 1,
+            "outcome": 6610,
+            "pred": 5186
+          },
+          {
+            "name": "Marvin Bagley III",
+            "overall": 2,
+            "outcome": 3362,
+            "pred": 5033
+          },
+          {
+            "name": "Jaren Jackson Jr.",
+            "overall": 4,
+            "outcome": 4485,
+            "pred": 4636
+          },
+          {
+            "name": "Trae Young",
+            "overall": 5,
+            "outcome": 9060,
+            "pred": 4553
+          },
+          {
+            "name": "Mo Bamba",
+            "overall": 6,
+            "outcome": 3509,
+            "pred": 4322
+          },
+          {
+            "name": "Wendell Carter Jr.",
+            "overall": 7,
+            "outcome": 4584,
+            "pred": 4210
+          },
+          {
+            "name": "Collin Sexton",
+            "overall": 8,
+            "outcome": 4628,
+            "pred": 4073
+          },
+          {
+            "name": "Kevin Knox II",
+            "overall": 9,
+            "outcome": 1985,
+            "pred": 3915
+          },
+          {
+            "name": "Mikal Bridges",
+            "overall": 10,
+            "outcome": 5521,
+            "pred": 3840
+          },
+          {
+            "name": "Shai Gilgeous-Alexander",
+            "overall": 11,
+            "outcome": 5934,
+            "pred": 3680
+          }
+        ],
+        "s": [
+          {
+            "name": "Deandre Ayton",
+            "overall": 1,
+            "outcome": 6610,
+            "pred": 5201
+          },
+          {
+            "name": "Marvin Bagley III",
+            "overall": 2,
+            "outcome": 3362,
+            "pred": 5027
+          },
+          {
+            "name": "Jaren Jackson Jr.",
+            "overall": 4,
+            "outcome": 4485,
+            "pred": 4694
+          },
+          {
+            "name": "Trae Young",
+            "overall": 5,
+            "outcome": 9060,
+            "pred": 4535
+          },
+          {
+            "name": "Mo Bamba",
+            "overall": 6,
+            "outcome": 3509,
+            "pred": 4380
+          },
+          {
+            "name": "Wendell Carter Jr.",
+            "overall": 7,
+            "outcome": 4584,
+            "pred": 4230
+          },
+          {
+            "name": "Collin Sexton",
+            "overall": 8,
+            "outcome": 4628,
+            "pred": 4085
+          },
+          {
+            "name": "Kevin Knox II",
+            "overall": 9,
+            "outcome": 1985,
+            "pred": 3944
+          },
+          {
+            "name": "Mikal Bridges",
+            "overall": 10,
+            "outcome": 5521,
+            "pred": 3807
+          },
+          {
+            "name": "Shai Gilgeous-Alexander",
+            "overall": 11,
+            "outcome": 5934,
+            "pred": 3674
+          }
+        ]
+      },
+      {
+        "draft": 2019,
+        "p": [
+          {
+            "name": "Zion Williamson",
+            "overall": 1,
+            "outcome": 3857,
+            "pred": 5259
+          },
+          {
+            "name": "Ja Morant",
+            "overall": 2,
+            "outcome": 7215,
+            "pred": 5069
+          },
+          {
+            "name": "RJ Barrett",
+            "overall": 3,
+            "outcome": 5757,
+            "pred": 4854
+          },
+          {
+            "name": "De'Andre Hunter",
+            "overall": 4,
+            "outcome": 3484,
+            "pred": 4686
+          },
+          {
+            "name": "Jarrett Culver",
+            "overall": 6,
+            "outcome": 1305,
+            "pred": 4401
+          },
+          {
+            "name": "Coby White",
+            "overall": 7,
+            "outcome": 4280,
+            "pred": 4219
+          },
+          {
+            "name": "Jaxson Hayes",
+            "overall": 8,
+            "outcome": 3173,
+            "pred": 4041
+          },
+          {
+            "name": "Rui Hachimura",
+            "overall": 9,
+            "outcome": 3476,
+            "pred": 3981
+          },
+          {
+            "name": "Cam Reddish",
+            "overall": 10,
+            "outcome": 2269,
+            "pred": 3789
+          },
+          {
+            "name": "Cameron Johnson",
+            "overall": 11,
+            "outcome": 3567,
+            "pred": 3710
+          }
+        ],
+        "s": [
+          {
+            "name": "Zion Williamson",
+            "overall": 1,
+            "outcome": 3857,
+            "pred": 5201
+          },
+          {
+            "name": "Ja Morant",
+            "overall": 2,
+            "outcome": 7215,
+            "pred": 5027
+          },
+          {
+            "name": "RJ Barrett",
+            "overall": 3,
+            "outcome": 5757,
+            "pred": 4858
+          },
+          {
+            "name": "De'Andre Hunter",
+            "overall": 4,
+            "outcome": 3484,
+            "pred": 4694
+          },
+          {
+            "name": "Jarrett Culver",
+            "overall": 6,
+            "outcome": 1305,
+            "pred": 4380
+          },
+          {
+            "name": "Coby White",
+            "overall": 7,
+            "outcome": 4280,
+            "pred": 4230
+          },
+          {
+            "name": "Jaxson Hayes",
+            "overall": 8,
+            "outcome": 3173,
+            "pred": 4085
+          },
+          {
+            "name": "Rui Hachimura",
+            "overall": 9,
+            "outcome": 3476,
+            "pred": 3944
+          },
+          {
+            "name": "Cam Reddish",
+            "overall": 10,
+            "outcome": 2269,
+            "pred": 3807
+          },
+          {
+            "name": "Cameron Johnson",
+            "overall": 11,
+            "outcome": 3567,
+            "pred": 3674
+          }
+        ]
+      },
+      {
+        "draft": 2020,
+        "p": [
+          {
+            "name": "Anthony Edwards",
+            "overall": 1,
+            "outcome": 8401,
+            "pred": 5183
+          },
+          {
+            "name": "Patrick Williams",
+            "overall": 4,
+            "outcome": 3138,
+            "pred": 4658
+          },
+          {
+            "name": "Isaac Okoro",
+            "overall": 5,
+            "outcome": 3571,
+            "pred": 4508
+          },
+          {
+            "name": "Onyeka Okongwu",
+            "overall": 6,
+            "outcome": 4062,
+            "pred": 4362
+          },
+          {
+            "name": "Obi Toppin",
+            "overall": 8,
+            "outcome": 3315,
+            "pred": 4099
+          },
+          {
+            "name": "Jalen Smith",
+            "overall": 10,
+            "outcome": 2996,
+            "pred": 3782
+          },
+          {
+            "name": "Devin Vassell",
+            "overall": 11,
+            "outcome": 4277,
+            "pred": 3680
+          },
+          {
+            "name": "Tyrese Haliburton",
+            "overall": 12,
+            "outcome": 7263,
+            "pred": 3571
+          },
+          {
+            "name": "Kira Lewis Jr.",
+            "overall": 13,
+            "outcome": 920,
+            "pred": 3426
+          },
+          {
+            "name": "Aaron Nesmith",
+            "overall": 14,
+            "outcome": 2950,
+            "pred": 3303
+          }
+        ],
+        "s": [
+          {
+            "name": "Anthony Edwards",
+            "overall": 1,
+            "outcome": 8401,
+            "pred": 5201
+          },
+          {
+            "name": "Patrick Williams",
+            "overall": 4,
+            "outcome": 3138,
+            "pred": 4694
+          },
+          {
+            "name": "Isaac Okoro",
+            "overall": 5,
+            "outcome": 3571,
+            "pred": 4535
+          },
+          {
+            "name": "Onyeka Okongwu",
+            "overall": 6,
+            "outcome": 4062,
+            "pred": 4380
+          },
+          {
+            "name": "Obi Toppin",
+            "overall": 8,
+            "outcome": 3315,
+            "pred": 4085
+          },
+          {
+            "name": "Jalen Smith",
+            "overall": 10,
+            "outcome": 2996,
+            "pred": 3807
+          },
+          {
+            "name": "Devin Vassell",
+            "overall": 11,
+            "outcome": 4277,
+            "pred": 3674
+          },
+          {
+            "name": "Tyrese Haliburton",
+            "overall": 12,
+            "outcome": 7263,
+            "pred": 3545
+          },
+          {
+            "name": "Kira Lewis Jr.",
+            "overall": 13,
+            "outcome": 920,
+            "pred": 3419
+          },
+          {
+            "name": "Aaron Nesmith",
+            "overall": 14,
+            "outcome": 2950,
+            "pred": 3298
+          }
+        ]
+      },
+      {
+        "draft": 2021,
+        "p": [
+          {
+            "name": "Cade Cunningham",
+            "overall": 1,
+            "outcome": 5924,
+            "pred": 5191
+          },
+          {
+            "name": "Evan Mobley",
+            "overall": 3,
+            "outcome": 7533,
+            "pred": 4828
+          },
+          {
+            "name": "Scottie Barnes",
+            "overall": 4,
+            "outcome": 7590,
+            "pred": 4693
+          },
+          {
+            "name": "Jalen Suggs",
+            "overall": 5,
+            "outcome": 3586,
+            "pred": 4568
+          },
+          {
+            "name": "Franz Wagner",
+            "overall": 8,
+            "outcome": 7114,
+            "pred": 4085
+          },
+          {
+            "name": "Davion Mitchell",
+            "overall": 9,
+            "outcome": 3226,
+            "pred": 3981
+          },
+          {
+            "name": "Ziaire Williams",
+            "overall": 10,
+            "outcome": 2415,
+            "pred": 3741
+          },
+          {
+            "name": "James Bouknight",
+            "overall": 11,
+            "outcome": 468,
+            "pred": 3668
+          },
+          {
+            "name": "Joshua Primo",
+            "overall": 12,
+            "outcome": 459,
+            "pred": 3489
+          },
+          {
+            "name": "Chris Duarte",
+            "overall": 13,
+            "outcome": 1777,
+            "pred": 3435
+          }
+        ],
+        "s": [
+          {
+            "name": "Cade Cunningham",
+            "overall": 1,
+            "outcome": 5924,
+            "pred": 5201
+          },
+          {
+            "name": "Evan Mobley",
+            "overall": 3,
+            "outcome": 7533,
+            "pred": 4858
+          },
+          {
+            "name": "Scottie Barnes",
+            "overall": 4,
+            "outcome": 7590,
+            "pred": 4694
+          },
+          {
+            "name": "Jalen Suggs",
+            "overall": 5,
+            "outcome": 3586,
+            "pred": 4535
+          },
+          {
+            "name": "Franz Wagner",
+            "overall": 8,
+            "outcome": 7114,
+            "pred": 4085
+          },
+          {
+            "name": "Davion Mitchell",
+            "overall": 9,
+            "outcome": 3226,
+            "pred": 3944
+          },
+          {
+            "name": "Ziaire Williams",
+            "overall": 10,
+            "outcome": 2415,
+            "pred": 3807
+          },
+          {
+            "name": "James Bouknight",
+            "overall": 11,
+            "outcome": 468,
+            "pred": 3674
+          },
+          {
+            "name": "Joshua Primo",
+            "overall": 12,
+            "outcome": 459,
+            "pred": 3545
+          },
+          {
+            "name": "Chris Duarte",
+            "overall": 13,
+            "outcome": 1777,
+            "pred": 3419
+          }
+        ]
+      },
+      {
+        "draft": 2022,
+        "p": [
+          {
+            "name": "Paolo Banchero",
+            "overall": 1,
+            "outcome": 8018,
+            "pred": 5193
+          },
+          {
+            "name": "Chet Holmgren",
+            "overall": 2,
+            "outcome": 5143,
+            "pred": 4994
+          },
+          {
+            "name": "Jabari Smith Jr.",
+            "overall": 3,
+            "outcome": 6121,
+            "pred": 4851
+          },
+          {
+            "name": "Keegan Murray",
+            "overall": 4,
+            "outcome": 5032,
+            "pred": 4723
+          },
+          {
+            "name": "Jaden Ivey",
+            "overall": 5,
+            "outcome": 4065,
+            "pred": 4529
+          },
+          {
+            "name": "Bennedict Mathurin",
+            "overall": 6,
+            "outcome": 5331,
+            "pred": 4388
+          },
+          {
+            "name": "Jeremy Sochan",
+            "overall": 9,
+            "outcome": 3689,
+            "pred": 3934
+          },
+          {
+            "name": "Johnny Davis",
+            "overall": 10,
+            "outcome": 564,
+            "pred": 3806
+          },
+          {
+            "name": "Jalen Duren",
+            "overall": 13,
+            "outcome": 7425,
+            "pred": 3378
+          },
+          {
+            "name": "Ochai Agbaji",
+            "overall": 14,
+            "outcome": 2734,
+            "pred": 3308
+          }
+        ],
+        "s": [
+          {
+            "name": "Paolo Banchero",
+            "overall": 1,
+            "outcome": 8018,
+            "pred": 5201
+          },
+          {
+            "name": "Chet Holmgren",
+            "overall": 2,
+            "outcome": 5143,
+            "pred": 5027
+          },
+          {
+            "name": "Jabari Smith Jr.",
+            "overall": 3,
+            "outcome": 6121,
+            "pred": 4858
+          },
+          {
+            "name": "Keegan Murray",
+            "overall": 4,
+            "outcome": 5032,
+            "pred": 4694
+          },
+          {
+            "name": "Jaden Ivey",
+            "overall": 5,
+            "outcome": 4065,
+            "pred": 4535
+          },
+          {
+            "name": "Bennedict Mathurin",
+            "overall": 6,
+            "outcome": 5331,
+            "pred": 4380
+          },
+          {
+            "name": "Jeremy Sochan",
+            "overall": 9,
+            "outcome": 3689,
+            "pred": 3944
+          },
+          {
+            "name": "Johnny Davis",
+            "overall": 10,
+            "outcome": 564,
+            "pred": 3807
+          },
+          {
+            "name": "Jalen Duren",
+            "overall": 13,
+            "outcome": 7425,
+            "pred": 3419
+          },
+          {
+            "name": "Ochai Agbaji",
+            "overall": 14,
+            "outcome": 2734,
+            "pred": 3298
+          }
+        ]
+      }
+    ]
+  },
+  "b": {
+    "alpha": 0.1,
+    "rmse": {
+      "b0": 442.9767672287992,
+      "w": 436.21093162190755,
+      "diff": 6.765835606891642,
+      "se": 0.8709570799913523
+    },
+    "top": [
+      {
+        "season": 2018,
+        "b0": 27786.75,
+        "w": 60021.5
+      },
+      {
+        "season": 2019,
+        "b0": 19840.5,
+        "w": 40743
+      },
+      {
+        "season": 2020,
+        "b0": 22463.5,
+        "w": 25028.25
+      },
+      {
+        "season": 2021,
+        "b0": 21209.25,
+        "w": 31040.5
+      },
+      {
+        "season": 2022,
+        "b0": 22411,
+        "w": 60092.25
+      }
+    ],
+    "gates": {
+      "b1": true,
+      "b2": true
+    },
+    "passes": true,
+    "topTen": [
+      {
+        "season": 2018,
+        "w": [
+          {
+            "name": "Jaren Jackson Jr.",
+            "outcome": 4485,
+            "pred": 495
+          },
+          {
+            "name": "Wendell Carter Jr.",
+            "outcome": 4584,
+            "pred": 478
+          },
+          {
+            "name": "Trae Young",
+            "outcome": 9060,
+            "pred": 465
+          },
+          {
+            "name": "Marvin Bagley III",
+            "outcome": 3362,
+            "pred": 444
+          },
+          {
+            "name": "Deandre Ayton",
+            "outcome": 6610,
+            "pred": 438
+          },
+          {
+            "name": "Nick Ward",
+            "outcome": 0,
+            "pred": 437
+          },
+          {
+            "name": "Akolda Manyang",
+            "outcome": 0,
+            "pred": 425
+          },
+          {
+            "name": "Ajdin Penava",
+            "outcome": 0,
+            "pred": 411
+          },
+          {
+            "name": "Mike Daum",
+            "outcome": 0,
+            "pred": 404
+          },
+          {
+            "name": "Jemerrio Jones",
+            "outcome": 104,
+            "pred": 393
+          }
+        ]
+      },
+      {
+        "season": 2019,
+        "w": [
+          {
+            "name": "Brandon Clarke",
+            "outcome": 4378,
+            "pred": 583
+          },
+          {
+            "name": "Zion Williamson",
+            "outcome": 3857,
+            "pred": 581
+          },
+          {
+            "name": "Ja Morant",
+            "outcome": 7215,
+            "pred": 551
+          },
+          {
+            "name": "Nick Muszynski",
+            "outcome": 0,
+            "pred": 478
+          },
+          {
+            "name": "RJ Barrett",
+            "outcome": 5757,
+            "pred": 469
+          },
+          {
+            "name": "Cameron Jackson",
+            "outcome": 0,
+            "pred": 459
+          },
+          {
+            "name": "Rui Hachimura",
+            "outcome": 3476,
+            "pred": 424
+          },
+          {
+            "name": "Lamine Diane",
+            "outcome": 0,
+            "pred": 414
+          },
+          {
+            "name": "Anthony Lamb",
+            "outcome": 904,
+            "pred": 413
+          },
+          {
+            "name": "Mike Daum",
+            "outcome": 0,
+            "pred": 413
+          }
+        ]
+      },
+      {
+        "season": 2020,
+        "w": [
+          {
+            "name": "Vernon Carey Jr.",
+            "outcome": 127,
+            "pred": 505
+          },
+          {
+            "name": "Filip Petrusev",
+            "outcome": 3,
+            "pred": 451
+          },
+          {
+            "name": "Obi Toppin",
+            "outcome": 3315,
+            "pred": 417
+          },
+          {
+            "name": "Luka Garza",
+            "outcome": 674,
+            "pred": 393
+          },
+          {
+            "name": "Drew Timme",
+            "outcome": 0,
+            "pred": 389
+          },
+          {
+            "name": "Nick Muszynski",
+            "outcome": 0,
+            "pred": 386
+          },
+          {
+            "name": "Sha'markus Kennedy",
+            "outcome": 0,
+            "pred": 382
+          },
+          {
+            "name": "Precious Achiuwa",
+            "outcome": 3677,
+            "pred": 381
+          },
+          {
+            "name": "Xavier Tillman",
+            "outcome": 2746,
+            "pred": 378
+          },
+          {
+            "name": "Ahsan Asadullah",
+            "outcome": 0,
+            "pred": 376
+          }
+        ]
+      },
+      {
+        "season": 2021,
+        "w": [
+          {
+            "name": "Drew Timme",
+            "outcome": 159,
+            "pred": 464
+          },
+          {
+            "name": "Jalen Suggs",
+            "outcome": 3586,
+            "pred": 462
+          },
+          {
+            "name": "Neemias Queta",
+            "outcome": 1095,
+            "pred": 447
+          },
+          {
+            "name": "Evan Mobley",
+            "outcome": 7533,
+            "pred": 417
+          },
+          {
+            "name": "Luka Garza",
+            "outcome": 866,
+            "pred": 411
+          },
+          {
+            "name": "Jeff Woodward",
+            "outcome": 0,
+            "pred": 393
+          },
+          {
+            "name": "Jared Butler",
+            "outcome": 1419,
+            "pred": 377
+          },
+          {
+            "name": "Kofi Cockburn",
+            "outcome": 0,
+            "pred": 373
+          },
+          {
+            "name": "Loudon Love",
+            "outcome": 0,
+            "pred": 367
+          },
+          {
+            "name": "Charles Bassey",
+            "outcome": 1196,
+            "pred": 367
+          }
+        ]
+      },
+      {
+        "season": 2022,
+        "w": [
+          {
+            "name": "Chet Holmgren",
+            "outcome": 5143,
+            "pred": 629
+          },
+          {
+            "name": "Walker Kessler",
+            "outcome": 4725,
+            "pred": 515
+          },
+          {
+            "name": "Keegan Murray",
+            "outcome": 5032,
+            "pred": 500
+          },
+          {
+            "name": "Johni Broome",
+            "outcome": 22,
+            "pred": 492
+          },
+          {
+            "name": "Zach Edey",
+            "outcome": 1636,
+            "pred": 477
+          },
+          {
+            "name": "Oscar Tshiebwe",
+            "outcome": 742,
+            "pred": 459
+          },
+          {
+            "name": "Christian Koloko",
+            "outcome": 893,
+            "pred": 431
+          },
+          {
+            "name": "Mark Williams",
+            "outcome": 3899,
+            "pred": 427
+          },
+          {
+            "name": "Drew Timme",
+            "outcome": 293,
+            "pred": 419
+          },
+          {
+            "name": "Tari Eason",
+            "outcome": 3987,
+            "pred": 412
+          }
+        ]
+      }
+    ]
+  }
+}

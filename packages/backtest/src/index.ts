@@ -25,3 +25,4 @@ export * from "./nba-y1-fix";
 export * from "./nba-y1-level";
 export * from "./nba-real-drafts";
 export * from "./nba-finish-odds";
+export * from "./prospect";

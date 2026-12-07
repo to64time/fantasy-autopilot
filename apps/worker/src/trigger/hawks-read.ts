@@ -15,6 +15,7 @@ import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
+import { refreshWatchList } from "../lib/hawks-prospects";
 import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
 import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
@@ -38,7 +39,7 @@ function readDeps(db: Db): ReadDeps {
     refresh: {
       sweep: async (now) => {
         const season = env.nbaSeason();
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
@@ -135,6 +136,8 @@ export const hawksLeague = task({
         season,
         openFantrax: () => openFantrax(),
         sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }),
+        // The college watch list (docs/PROSPECT-RATING.md): sportsdataverse's free files, no Browserless.
+        watchList: refreshWatchList,
         // ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"), one Browserless connection for all of them.
         espnNews: {
           fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
