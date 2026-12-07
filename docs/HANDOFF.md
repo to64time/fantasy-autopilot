@@ -17,7 +17,7 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   7-20, floor from Dec 21, last call from Jan 4; Kuzma from Dec 14), every one legal by the checker on the Dec 5 FODS
   payrolls (the absorb-for-a-2nd ones on the partner's unused mid-level). Each night the board (`hawks-deadline`, site
   tab "Deadline") picks at most one target per player and per team, and the trade agent pitches those first, each on
-  Kyle's one tap. Aim: the big sales done by Dec 31 (Fantrax's own trade close).
+  Kyle's one tap. Dec 31 is only the extension deadline; trades run to Jan 15.
 - **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
   0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
   #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and

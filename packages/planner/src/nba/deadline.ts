@@ -51,8 +51,6 @@ export interface DeadlineWeek {
 
 export interface DeadlinePlan {
   deadline: string;
-  fantraxClose?: string;
-  fantraxCloseNote?: string;
   goal: string;
   phases: DeadlinePhase[];
   weeks: DeadlineWeek[];
@@ -103,7 +101,7 @@ export function parseDeadlinePlan(raw: unknown): DeadlinePlan {
     }
   }
   for (const h of r.hold ?? []) if (names.has(nbaNameKey(h.name))) bad(`${h.name} is on both the sell and hold lists`);
-  return { deadline: r.deadline!, ...(r.fantraxClose ? { fantraxClose: r.fantraxClose } : {}), ...(r.fantraxCloseNote ? { fantraxCloseNote: r.fantraxCloseNote } : {}), goal: r.goal ?? "", phases: r.phases!, weeks: r.weeks ?? [], sell: r.sell!, hold: r.hold ?? [] };
+  return { deadline: r.deadline!, goal: r.goal ?? "", phases: r.phases!, weeks: r.weeks ?? [], sell: r.sell!, hold: r.hold ?? [] };
 }
 
 /** Days from `a` to `b` (YYYY-MM-DD), whole days. */
@@ -185,8 +183,6 @@ export interface DeadlineBoard {
   daysLeft: number;
   phase: DeadlinePhase;
   week?: DeadlineWeek;
-  /** Days to Fantrax's own close (Dec 31), while it is ahead. */
-  fantraxDaysLeft?: number;
   players: DeadlineBoardPlayer[];
   hold: DeadlinePlan["hold"];
   /** Tonight's pitches, in the plan's order (the trade agent takes them before the brainstorm's). */
@@ -291,8 +287,6 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
                   : `${s.name}: nothing open.`;
     return { name: s.name, goal: s.goal, status, line, targets };
   });
-  const fantraxDaysLeft = plan.fantraxClose ? daysBetween(today, plan.fantraxClose) : undefined;
-  if (fantraxDaysLeft !== undefined && fantraxDaysLeft >= 0 && fantraxDaysLeft <= 7) notes.push(`Fantrax closes trades on ${plan.fantraxClose} (${fantraxDaysLeft} days): a deal agreed after it may need Memphis to process it.`);
   if (closed) notes.push(daysLeft < 0 ? "The trade deadline has passed." : "The last day: no new pitches.");
-  return { today, deadline: plan.deadline, daysLeft, phase, ...(weekOn(plan, today) ? { week: weekOn(plan, today)! } : {}), ...(fantraxDaysLeft !== undefined && fantraxDaysLeft >= 0 ? { fantraxDaysLeft } : {}), players, hold: plan.hold, due, notes };
+  return { today, deadline: plan.deadline, daysLeft, phase, ...(weekOn(plan, today) ? { week: weekOn(plan, today)! } : {}), players, hold: plan.hold, due, notes };
 }

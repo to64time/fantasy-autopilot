@@ -30,7 +30,7 @@ export default async function Deadline({ params }: { params: Promise<{ league: s
       <section className="card stack-sm" aria-labelledby="dl">
         <h2 id="dl" className="eyebrow">Trade deadline · {day(b.deadline)}</h2>
         <div className="tiles">
-          <div className="tile"><div className="lbl">DAYS LEFT</div><div className="val">{Math.max(0, b.daysLeft)}</div><div className="txt">{b.fantraxDaysLeft !== undefined ? `Fantrax closes in ${b.fantraxDaysLeft}` : "to Jan 15"}</div></div>
+          <div className="tile"><div className="lbl">DAYS LEFT</div><div className="val">{Math.max(0, b.daysLeft)}</div><div className="txt">to Jan 15</div></div>
           <div className="tile"><div className="lbl">SOLD</div><div className="val">{sold} of {b.players.length}</div><div className="txt">on the sell list</div></div>
           <div className="tile"><div className="lbl">PRICE</div><div className="val">{b.phase.label}</div><div className="txt">{b.due.length} pitch{b.due.length === 1 ? "" : "es"} tonight</div></div>
         </div>

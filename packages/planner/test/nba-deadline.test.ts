@@ -12,7 +12,6 @@ const real = parseDeadlinePlan(JSON.parse(readFileSync(root + "leagues/hawks/dea
 
 const plan: DeadlinePlan = {
   deadline: "2027-01-15",
-  fantraxClose: "2026-12-31",
   goal: "",
   phases: [
     { from: "2026-12-07", price: "ask", label: "Ask", text: "" },
@@ -105,7 +104,6 @@ describe("tonight's deadline board", () => {
     expect(b.due.find((t) => t.teamId === "nyk")?.get).toEqual(["Bagley"]);
     const later = deadlineBoard(base("2026-12-24", { pitched: asked }));
     expect(later.players.find((p) => p.name === "Ayton")!.targets[0]!.state).toBe("due");
-    expect(later.notes.join(" ")).toMatch(/Fantrax closes trades on 2026-12-31/);
   });
   it("nothing new on the last day or after the deadline", () => {
     expect(deadlineBoard(base("2027-01-15")).due).toEqual([]);

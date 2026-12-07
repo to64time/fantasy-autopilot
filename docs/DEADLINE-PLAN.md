@@ -25,7 +25,6 @@ stays in the G League; G-League cash is never an asset.
 - **The site:** `/l/hawks/deadline` (tab "Deadline").
 
 ## Dates
-- **Dec 31**: Fantrax's own trade close as read Oct 21 (8:59 PM PST; audit BUG-081): a deal agreed later may need
-  Memphis to process it, so the big sales aim to be done by then. Also the last day to sign an extension (Kuzma is not
-  extended) and for two-way switches.
+- **Dec 31**: the last day to sign an extension (Kyle, Dec 6 2026: not a trade deadline; Kuzma is not extended) and
+  for two-way switches.
 - **Jan 15**: the trade deadline (commissioner, Dec 1; the CBA Pg. 10; Kyle, Dec 6).
