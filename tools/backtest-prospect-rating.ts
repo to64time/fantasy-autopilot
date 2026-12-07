@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { type CollegeSeason, type MultiplicityLedger, PROSPECT_STUDY, buildSampleA, buildSampleB, collegeSeasons, evaluateA, evaluateB, guardHoldout, numberSeasons } from "@fa/backtest";
+import { type CollegeSeason, type MultiplicityLedger, PROSPECT_STUDY, buildSampleA, buildSampleB, collegeSeasons, evaluateA, evaluateB, fitArmW, guardHoldout, numberSeasons, prospectFeatures } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaDraft, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type DynastySeason, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
@@ -24,6 +24,8 @@ const { values } = parseArgs({
     drafts: { type: "string", default: "fixtures/ingest/nba/drafts-wikipedia.csv" },
     out: { type: "string", default: "docs/backtest/prospect-rating.json" },
     record: { type: "boolean", default: false },
+    /** After a pass: W refit on every season 2009-2022, scored on this college season's file (e.g. 2027 = 2026-27). */
+    preview: { type: "string" },
   },
 });
 const COLLEGE = [2009, 2026] as const;
@@ -59,6 +61,25 @@ const collegeCounts = Object.fromEntries([...college].map(([s, list]) => [s, lis
 console.log(`read in ${Date.now() - t0} ms; college players a season: ${JSON.stringify(collegeCounts)}`);
 console.log(`A (drafts ${draftsA[0]}-${draftsA[draftsA.length - 1]}): ${JSON.stringify(A.counts)}`);
 console.log(`B (seasons ${seasonsB[0]}-${seasonsB[seasonsB.length - 1]}): ${JSON.stringify(B.counts)}`);
+
+if (values.preview) {
+  // What B would ship: W refit on every season of the study, then this season's players (in season: 6 games or more).
+  const season = Number(values.preview);
+  const now = collegeSeasons(await parseParquet(read(join(values.mbb!, `player_box_${season}.parquet`))), season);
+  const all = new Map(college);
+  all.set(season, now);
+  numberSeasons(all);
+  const W = fitArmW(B.rows);
+  const list = now
+    .filter((p) => p.games >= 6 && p.min / p.games >= PROSPECT_STUDY.minMpg)
+    .map((p) => ({ name: p.name, id: p.athleteId, seasons: p.seasonsSoFar, games: p.games, mpg: Math.round(p.min / p.games), pts40: Math.round((40 * p.pts) / p.min), score: W.predict({ season, name: p.name, collegeId: p.athleteId, x: prospectFeatures(p), outcome: 0 }) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 40);
+  console.log(`W refit on seasons ${seasonsB[0]}-${seasonsB[seasonsB.length - 1]} (alpha ${W.alpha}); ${season} watch list, top 40:`);
+  for (const [i, p] of list.entries()) console.log(`${i + 1}. ${p.name} (yr ${p.seasons}, ${p.games} g, ${p.mpg} mpg, ${p.pts40} pts/40): ${Math.round(p.score)}`);
+  writeFileSync(`data/raw/prospect-preview-${season}.json`, JSON.stringify(list, null, 2));
+  process.exit(0);
+}
 
 if (!values.record) {
   console.log("data checks only: pass --record for the one scored run");

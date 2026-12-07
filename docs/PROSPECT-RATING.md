@@ -83,3 +83,27 @@ any sample.
   is the 2026 draft's first four seasons, and for B the 2022-23 to 2025-26 college seasons as their windows close.
 - **Shared code:** the ridge, the leave-one-group-out penalty pick and the paired bootstrap live in `@fa/backtest`
   `prospect-fit.ts` so the G League rating study (`docs/GLEAGUE-RATING.md`) can use them too.
+
+## Results (Dec 7 2026, about 8 PM PST Dec 6; `pnpm backtest:prospect --record`, `docs/backtest/prospect-rating.json`)
+Data: college seasons 2008-09 to 2025-26 (about 5,200-5,600 players a season through 2012-13, 8,000-10,000 after:
+ESPN's college box scores cover fewer games in the early seasons); A: 838 picks of drafts 2009-2022, 642 matched to a
+qualifying college season (171 with none: overseas, high school, G League; 19 namesakes; 6 under the minimums), NBA
+matched by id 294, by name 306, never played 42; B: 43,250 player-seasons.
+
+**A fails (A1 no, A2 no, A3 yes).** On the test drafts 2018-2022, slot + college has RMSE 1,522 against the slot's
+1,521 (−1.0 ± 1.7), the same mean within-draft rank correlation (0.659 both), and the same top 10 in every draft: the
+penalty the build drafts chose (10) shrinks the college terms to almost nothing. **Once the NBA draft has given slots,
+a player's college line adds nothing measurable to his slot.** The June board stays by slot.
+
+**B passes (B1 yes, B2 yes).** On the test seasons 2017-18 to 2021-22, the watch model's RMSE is 436.2 against the
+simple read's 443.0 (6.8 ± 0.9, 7.8 SE), and its top 30 a season scored more in all five (2018 60,022 vs 27,787; 2019
+40,743 vs 19,841; 2020 25,028 vs 22,464; 2021 31,041 vs 21,209; 2022 60,092 vs 22,411). Its top 10 for 2017-18:
+Jaren Jackson Jr., Wendell Carter Jr., Trae Young, Marvin Bagley III, Deandre Ayton, then four seniors who never
+played (Nick Ward, Akolda Manyang, Ajdin Penava, Mike Daum). It leans to productive bigs, low-major ones included.
+
+**What shipping B would mean** (waits on Kyle's OK, per Then): W refit on every season 2008-09 to 2021-22 (penalty 0.1),
+the current season's players with 10+ games scored nightly from the free file, listed on the Draft tab with the
+score (expected league points over the next four NBA seasons), his line and his college season count. A preview on
+the 2026-27 file of Dec 6 (players with 6+ games, `--preview 2027`, `data/raw/prospect-preview-2027.json`) is noisy
+eight games in: it mixes freshmen with seniors and early-season blowouts lift team margin. The list firms up as games
+pile up; the 10-game minimum is the study's.
