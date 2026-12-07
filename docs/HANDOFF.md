@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 6:10 PM PST (Session 5l: the G League run by the system, PR #210; the autopilot's foundation, PR #209 merged)
+# Handoff — Sun Dec 6, 2026, about 6:30 PM PST (Session 5m: ESPN's G League history for the rating study, on PR #210; Session 5l: the G League run by the system, PR #210; the autopilot's foundation, PR #209 merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -51,8 +51,12 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   lineups `auto`.
 
 ## Broken or waiting
+- **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
+  G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
+  (its own commit). ESPN starts at 2018-19, so the study's build seasons 2016-17 and 2017-18 are not there: Kyle's
+  call before the study runs (`docs/GLEAGUE-RATING.md`; its rules are unchanged).
 - **#tradeblock asks** (Session 5k, PR #206): live since Deploy jobs, Sun 12:50 PM. **Other leagues + real NBA or
-  this league** (Session 5m, PR #211): a push when someone in the league's Slack recruits
+  this league** (Session 5m, other leagues, PR #211): a push when someone in the league's Slack recruits
   for another league, any sport; #general posts about the real NBA no longer count as asks or offers. Live once
   merged and Deploy jobs has run.
 - **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back

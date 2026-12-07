@@ -16,6 +16,9 @@ Given what is known at the end of a G League season, which players have an NBA r
 seasons? Does a model that uses G League production beat age plus draft slot?
 
 ## Data (the source waits on Kyle's pick, Dec 6)
+**Kyle's pick, Dec 6: "ESPN, pulled once from your PC"** (he accepts ESPN's terms for this personal use):
+`pnpm gleague:history` → `fixtures/ingest/nba/gleague-espn-player-seasons.csv` and the json beside it
+(docs/NBA-DATA-SOURCES.md → ESPN G League history). The rules below are unchanged by the pick.
 - **G League seasons:** per player-season: games, minutes, points, rebounds, assists, steals, blocks, turnovers, field
   goals and free throws made and attempted, threes. Source options and terms: `docs/NBA-DATA-SOURCES.md`. NBA.com and
   stats.gleague.nba.com are out (their terms ban fantasy use). Sports Reference is out (its data-use page bars

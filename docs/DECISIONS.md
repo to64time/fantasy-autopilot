@@ -392,6 +392,13 @@ session log (`docs/history/`) has the conversations.
   `mustHave` (empty until he or the rating model names one), `seasonSpend` $100,000. **"do i get 100k cash each
   year?"**: the CBA says each team "starts with a $100k budget prior to the season"; carry-over of unspent money is a
   question for Memphis, planned as not carrying over.
+- **"i want you to create a model to rate each player"**, then on the card **"Full backtested model first"**: no G
+  League rating is shown or used until it beats age plus draft slot on past G League classes; the study's rules are
+  committed before the run (`docs/GLEAGUE-RATING.md`).
+- Its source, **"ESPN, pulled once from your PC"** (Session 5m): ESPN's `nba-development` endpoints, read once from his
+  PC (never a cloud job), at most one request a second, none in parallel, cached and resumable, stopped by any 403 or
+  429; he accepts ESPN's terms for this personal use. `pnpm gleague:history` (`tools/gleague-history-pull.ts`) →
+  `fixtures/ingest/nba/gleague-espn-player-seasons.csv`; no NBA outcome data read and nothing fitted by the pull.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 

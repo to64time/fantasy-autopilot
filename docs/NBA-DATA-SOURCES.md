@@ -53,6 +53,27 @@ it had OKC declining Topic's 2027-28 option, which Fantrax's news lines and ESPN
 Kyle's players only, in one Browserless connection (`SOURCES.espnNbaAthleteOverview`; the same terms as the live injury
 list: undocumented, Disney's terms bar automated access, Kyle accepted that for his personal use).
 
+**ESPN G League history (Dec 6 2026, Kyle: "ESPN, pulled once from your PC"):** the G League seasons for the rating
+study (docs/GLEAGUE-RATING.md), league `nba-development` (ESPN league id 69), under the same grey terms, accepted for his
+personal use. ESPN refuses cloud containers, so it runs only on his PC: `pnpm gleague:history`
+(`tools/gleague-history-pull.ts`; one request at a time, at least 1.1 s apart, no cookies, every answer cached gzip in
+`data/raw/gleague-espn/`, resumable, a 403 or 429 stops it) → `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
+and the json beside it (when, sha256, counts per season). Probed from the PC's built-in browser that evening:
+- **No season totals for the G League:** core `seasons/<y>/types/2/athletes/<id>/statistics`, `athletes/<id>/statisticslog`,
+  v3 `athletes/<id>/stats` and `gamelog`, and v3 `statistics/byathlete` all answer 404 or nothing. So a season is
+  summed from box scores: the month scoreboard (`site.api.../nba-development/scoreboard?dates=YYYYMM&limit=1000`; a
+  date range answers 400) lists the games, each game's `summary?event=` has every player's line (about 350 KB, the
+  play-by-play included), and the league's athlete record (`sports.core.api.../leagues/nba-development/athletes/<id>`)
+  has `dateOfBirth` and `height` (inches). A team's `roster?season=` answers empty for past seasons.
+- **Seasons from 2018-19:** core `seasons` lists 2019 to 2027 only, and the January 2017 and 2018 scoreboards are empty.
+- **Season types:** 1 preseason, 2 regular season, 3 postseason, 4 offseason, and from 2021-22 **5, the Showcase Cup**
+  (ESPN: "Tip-Off Tournament", November to late December). The pull sums 2 and 5 (the old regular season ran
+  November to March, so this keeps the seasons comparable) and leaves out pre- and postseason.
+- **The athlete id is ESPN's one id for the person:** the same id answers under `leagues/nba` (4585610 Kenneth Lofton
+  Jr., 4065673 Tony Bradley), so the G League rows join the sportsdataverse NBA box scores (`athlete_id`) directly.
+- A box score's `active: false` does not mean he sat (Tony Bradley played 32 minutes with it): a game counts when the
+  row has a stat line and `didNotPlay` is not true.
+
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.
 
