@@ -700,6 +700,13 @@ Kept verbatim so nothing of the old wording is lost.
 - After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
+
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".
 - The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
   "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
   both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`

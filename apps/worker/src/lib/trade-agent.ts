@@ -8,7 +8,7 @@
  */
 import type { Move } from "@fa/autopilot";
 import { type Db, autopilotDecisions, recordDecisionResult } from "@fa/db";
-import { type BrainstormIdea, type LeagueTalk, pacificDay } from "@fa/planner";
+import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, nbaNameKey, pacificDay } from "@fa/planner";
 import { and, eq, gte } from "drizzle-orm";
 import { decideAndRecord } from "./autopilot";
 import { pitchRecipient, recordPitch } from "./pitch-send";
@@ -31,7 +31,8 @@ export const REPITCH_DAYS = 7;
 
 export interface Pitch {
   ideaKey: string;
-  kind: BrainstormIdea["kind"];
+  /** "deadline": a target of the deadline plan (lib/hawks-deadline.ts); else the brainstorm's kind. */
+  kind: BrainstormIdea["kind"] | "deadline";
   team: string;
   teamId: string;
   focus: string;
@@ -53,14 +54,14 @@ function expected(i: BrainstormIdea) {
  * Tonight's pitches: the ideas by score, the expected version only, each a gain for the Hawks and a gain for them, the
  * salary judged legal, one per team and one per player, none pitched in the last `REPITCH_DAYS` days.
  */
-export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: ReadonlySet<string>, n = PITCHES_PER_NIGHT): Pitch[] {
+export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: ReadonlySet<string>, n = PITCHES_PER_NIGHT, taken: { teams?: ReadonlySet<string>; players?: ReadonlySet<string> } = {}): Pitch[] {
   const out: Pitch[] = [];
-  const teams = new Set<string>();
+  const teams = new Set<string>(taken.teams);
   const players = new Set<string>();
   for (const i of [...ideas].sort((a, b) => b.score - a.score)) {
     if (out.length >= n) break;
     const v = expected(i);
-    if (!v || recentKeys.has(i.key) || teams.has(i.teamId) || players.has(i.focus.id)) continue;
+    if (!v || recentKeys.has(i.key) || teams.has(i.teamId) || players.has(i.focus.id) || taken.players?.has(nbaNameKey(i.focus.name))) continue;
     if (!(v.mePerGame > 0) || !(v.themPerGame > 0)) continue;
     if (v.salary.verdict !== "legal") continue;
     teams.add(i.teamId);
@@ -83,6 +84,15 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
   return out;
 }
 
+/**
+ * A deadline plan target due tonight as a pitch (the board already holds one per team and one per player, checked
+ * legal on tonight's FODS payrolls). Its gain is not graded: the plan's targets are Kyle's sell list priced by phase.
+ */
+export function deadlinePitch(t: DeadlineBoardTarget, player: string): Pitch {
+  const line = `${t.team}: ${t.give.join(" + ")} for ${t.get.join(" + ")}`;
+  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get }), line };
+}
+
 /** The idea keys journaled as pitches in the last `REPITCH_DAYS` days. */
 export async function recentPitchKeys(db: Db, now: Date): Promise<Set<string>> {
   const rows = await db
@@ -92,6 +102,13 @@ export async function recentPitchKeys(db: Db, now: Date): Promise<Set<string>> {
   return new Set(rows.map((r) => (r.facts as { ideaKey?: string } | null)?.ideaKey).filter((k): k is string => !!k));
 }
 
+/** The deadline board's pitches for tonight, and the players it sells (the brainstorm leaves them to it). */
+export interface DeadlinePitches {
+  due: Array<{ player: string; target: DeadlineBoardTarget }>;
+  /** Name keys (`nbaNameKey`) of the players on the plan's sell list still on the roster. */
+  players: ReadonlySet<string>;
+}
+
 /** Who the pitches go to: the league talk's DMs and Kyle's owners list (leagues/hawks/slack.json). */
 export interface PitchRouting {
   talk?: Pick<LeagueTalk, "posts">;
@@ -99,12 +116,16 @@ export interface PitchRouting {
 }
 
 /** Journal tonight's pitches and record those the autopilot lets through; returns a note for the run's summary. */
-export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date, routing: PitchRouting = {}, warn?: (m: string, d?: Record<string, unknown>) => void): Promise<string> {
-  const pitches = pickPitches(snap.ideas, await recentPitchKeys(db, now));
+export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date, routing: PitchRouting = {}, warn?: (m: string, d?: Record<string, unknown>) => void, deadline?: DeadlinePitches): Promise<string> {
+  // The deadline plan's due targets first (Kyle, Dec 6 2026: the week-by-week sell plan), then the brainstorm's best
+  // ideas in the nights' remaining slots, never about a player the plan is selling or a team it pitched tonight.
+  const planned = (deadline?.due ?? []).slice(0, PITCHES_PER_NIGHT).map((d) => deadlinePitch(d.target, d.player));
+  const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set(planned.map((p) => p.teamId)), players: deadline?.players ?? new Set() })];
   const outcomes: string[] = [];
   for (const p of pitches) {
     const to = pitchRecipient(p.teamId, routing.talk, routing.owners);
-    const move: Move = { leagueId: HAWKS, kind: "trade_pitch", subject: `Pitch ${p.line}`, counterparty: p.team, outgoing: p.give, valueDelta: p.mePerGame, legal: p.legal };
+    const plan = p.kind === "deadline";
+    const move: Move = { leagueId: HAWKS, kind: "trade_pitch", subject: `Pitch ${p.line}`, counterparty: p.team, outgoing: p.give, ...(plan ? {} : { valueDelta: p.mePerGame }), legal: p.legal };
     const facts = { ideaKey: p.ideaKey, kind: p.kind, give: p.give, get: p.get, mePerGame: p.mePerGame, themPerGame: p.themPerGame, message: p.message, from: snap.date, ...(to ? { to } : {}) };
     // The nightly sweep runs at about 10:40 PM: judged at the next 9 AM, when the push goes out, not inside quiet hours.
     const v = await decideAndRecord(db, move, { source: "trade-agent", facts, ...(warn ? { warn } : {}) });
@@ -116,10 +137,10 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
         continue;
       }
       const outcome = v.outcome === "wait" ? "ask" : v.outcome;
-      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get }, day: pacificDay(now), outcome, ...(v.until ? { dueAt: v.until } : {}), now, explanation: `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)` });
+      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get }, day: pacificDay(now), outcome, ...(v.until ? { dueAt: v.until } : {}), now, explanation: plan ? `${p.line} (the deadline plan: ${p.focus}'s target tonight)` : `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)` });
       if (id) await recordDecisionResult(db, id, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);
   }
-  return pitches.length ? `trade agent: ${pitches.length} pitch${pitches.length === 1 ? "" : "es"} (${outcomes.join(", ")})` : "trade agent: no pitch tonight";
+  return pitches.length ? `trade agent: ${pitches.length} pitch${pitches.length === 1 ? "" : "es"}${planned.length ? ` (${planned.length} from the deadline plan)` : ""} (${outcomes.join(", ")})` : "trade agent: no pitch tonight";
 }

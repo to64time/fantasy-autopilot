@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5p — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
 - Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
 - Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
   `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
@@ -15,6 +15,21 @@ entries as they were written.
   chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
 - Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
   in `bookings.test.ts`.
+
+---
+
+## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
+- Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
+  Achiuwa, Grant Williams and the rest, with targets for each".
+- Read: FODS My Team and Rosters (Dec 5), the buyer screen and every team's picks (Dec 5 brainstorm), standings, the
+  Dec 6 talks (Achiuwa for Poeltl + 2032 2nd sent to Denver 12:54 PM; Minnesota passed on Grant for Achiuwa + Trent).
+- Built: `leagues/hawks/deadline-plan.json` (11 players, 31 targets, three price phases, six weeks), `@fa/planner`
+  `deadline.ts` (board), `apps/worker` `lib/hawks-deadline.ts` (nightly board on the brainstorm's reads, `hawks-deadline`
+  snapshot), the trade agent's plan-first pitches, the site's Deadline tab. Every target checked by
+  `brainstormSalaryCheck` on the Dec 5 payrolls: all legal (Cam Thomas to New Orleans was illegal, replaced by Phoenix);
+  the guard dumps are legal on the partner's unused mid-level. Tests: `nba-deadline`, `hawks-deadline`, trade agent;
+  worker and planner suites passed (930).
+- Waiting: Kyle's read of the plan, the merge, Deploy jobs.
 
 ---
 
