@@ -11,6 +11,9 @@ lemme know"). Every chat on this repo starts by reading the DMs after this time 
 full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The weekly GM report** (Session 5q, PR #214; live once merged, Deploy jobs run and
+  Vercel builds): Sundays 6 PM PT, one short push (a line each: the tank, trade talks, G League, deadlines, HypeSeason,
+  autopilot) and the whole report on `/report`. Reads only stored data; no new schedule, no Browserless unit.
 - **The Jan 15 deadline plan** (Session 5p, PR #216; live once merged and Deploy
   jobs and Vercel have run; `docs/DEADLINE-PLAN.md`). Kyle: "a week-by-week sell plan for Kuzma, Achiuwa, Grant
   Williams and the rest, with targets for each". `leagues/hawks/deadline-plan.json`: 11 players, 31 targets (ask Dec

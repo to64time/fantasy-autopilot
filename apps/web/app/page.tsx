@@ -19,7 +19,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ f
   // An exception with no league holds every league: it counts on every card, as in the headline (audit BUG-231).
   const waiting = waitingByLeague(items.needsYou, leagues.map((l) => l.id));
   const teamTabs = [...tabOrder(leagues).map((l) => ({ href: `/app/${l.id}`, label: tabLabel(l.name).toUpperCase() })), { href: "/inbox", label: items.needsYou.length ? `INBOX · ${items.needsYou.length}` : "INBOX" }];
-  const pages = [{ href: "/autopilot", label: stop ? "Autopilot · stopped" : "Autopilot" }, { href: "/activity", label: "Activity" }, { href: "/exceptions", label: "Exceptions" }, { href: "/system", label: "System" }, { href: "/devices", label: "Phone" }];
+  const pages = [{ href: "/autopilot", label: stop ? "Autopilot · stopped" : "Autopilot" }, { href: "/report", label: "Report" }, { href: "/activity", label: "Activity" }, { href: "/exceptions", label: "Exceptions" }, { href: "/system", label: "System" }, { href: "/devices", label: "Phone" }];
   return (
     <>
     <div className="bc-band" style={{ background: "var(--bar)" }}>
