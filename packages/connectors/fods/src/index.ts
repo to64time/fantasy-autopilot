@@ -14,3 +14,4 @@ export * from "./cap-page";
 export * from "./remote-browser";
 export * from "./cap-read";
 export * from "./gleague";
+export * from "./fa-offer";

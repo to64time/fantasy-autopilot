@@ -700,3 +700,11 @@ Kept verbatim so nothing of the old wording is lost.
 - After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
   the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
   `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
+
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5p: the pickups)
+- **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
+  wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
+  league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
+  Kyle moves it to approve; waivers stay his to post (`waive` at `kyle`: FODS has no waiver wire yet and a waiver keeps
+  the whole contract as dead money). The rules' numbers (`front-office.json` `pickups`) are the system's first pick.
+

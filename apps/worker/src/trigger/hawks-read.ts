@@ -21,7 +21,8 @@ import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { readGleagueFa } from "../lib/hawks-gleague";
-import { runGleaguePlan } from "./hawks-slack";
+import { readPickupPool } from "../lib/hawks-pickups";
+import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
 
@@ -96,6 +97,14 @@ export const hawksCap = schedules.task({
         try {
           const g = await readGleagueFa(db, fods, { now: new Date() });
           gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
+          // The pickups (Kyle, Dec 7 2026: "Auto NBA waivers"): FODS's free-agent pool and My Offers, in the same
+          // connection (two page loads). Its failure never costs the G-League read.
+          try {
+            const pool = await readPickupPool(db, fods, { now: new Date() });
+            gleague += `; pool ${pool.pool.length}, my offers ${pool.offers.length}`;
+          } catch (e) {
+            gleague += `; pickup pool read failed: ${(e as Error).message.slice(0, 120)}`;
+          }
         } finally {
           await fods.close();
         }
@@ -155,6 +164,8 @@ export const hawksLeague = task({
         return {};
       });
       if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+      // The pickups plan on tonight's free-agent lists (no browser): offers through the autopilot, shadow at first.
+      logger.info("hawks pickups", await runPickupPlan(db, "nightly"));
       return { text: r.text, pruned };
     } catch (e) {
       // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.

@@ -56,6 +56,7 @@ export function actionLabel(type: string): string {
     contract: "contract decision",
     gleague_bid: "G League bid",
     two_way: "two-way switch",
+    fa_offer: "free-agent offer",
   };
   return labels[type] ?? type.replace(/_/g, " ");
 }

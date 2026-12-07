@@ -27,6 +27,7 @@ import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
+import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
 import { autopilotPolicy } from "../lib/autopilot";
@@ -278,6 +279,26 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("hawks g-league execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // Approved free-agent offers (Kyle, Dec 7 2026: "Auto NBA waivers"): each sent on FODS in a Browserless browser
+    // opened for the offer form only, confirmed from My Offers. Never fails the pass.
+    try {
+      if ((await submittedPickups(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"] })) });
+          logger.info("hawks pickups execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const players = await rowPlayers(db, results.map((r) => r.actionId));
+          for (const r of results) {
+            const p = pickupOutcomePush(r, players.get(r.actionId) ?? "a player");
+            if (p) await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-pickups-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("pickup outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("hawks pickups execute failed; the rows stay approved", { error: (e as Error).message });
     }
     // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
     // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.

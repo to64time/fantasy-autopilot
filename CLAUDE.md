@@ -42,7 +42,12 @@ part for what you change). The session log: `docs/history/` (never required read
     browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $5k a player, $25k only for a must-have, the full $100k,
     young players first, at least 8 of 10). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
     Dec 6 2026, over CBA Pg. 6).
-  - **Every other move** (signings, waivers, up/down moves, trades, renouncements, extensions) is
+  - **Pickups** (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players within your rules, which while
+    tanking means young upside, not wins"; `docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on
+    FODS (young upside, never a would-be starter while tanking, G-League eligible players left to the G-League plan,
+    under apron #1), through the ledger (`fa_offer`), the autopilot's `fa_offer` tier (shadow until Kyle moves it), FODS's
+    own form from FODS's page in a Browserless browser, and verify-by-re-read of My Offers. A waiver is only suggested.
+  - **Every other move** (other signings, waivers, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on
     Fantrax; the FODS write gate, which also refuses the G-League page's Close Period, ✕ and Restore).

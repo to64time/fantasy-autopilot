@@ -39,11 +39,13 @@ export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
  * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
  * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
  */
-export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way";
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer";
 export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
   lineup: /^\/nba\/lineup\/submit$/,
   "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
   "two-way": /^\/nba\/player\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/two-way$/,
+  // A minimum-contract offer to a free agent's agency (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md).
+  "fa-offer": /^\/nba\/offers\/submit$/,
 };
 
 /**
@@ -59,6 +61,10 @@ export const FORBIDDEN_WRITE_PATTERNS: readonly RegExp[] = [
   // the player page a force-drop and the G-League / main-roster switches (a call-up: Kyle, Dec 6 2026, none).
   /^\/nba\/gleague-fa\/(toggle|exclude)$/i,
   /^\/nba\/player\/[^/]+\/(drop|g-league|active)$/i,
+  // The free-agent race room (a join and a chat every team in the race reads) and anything that changes an offer
+  // already made: the pickups send the offer form only (Dec 7 2026).
+  /^\/nba\/fa\/[^/]+\/race\/(join|message)$/i,
+  /^\/nba\/offers\/[^/]+\/(withdraw|accept|reject|counter|cancel|delete|finalize|implement)$/i,
 ];
 
 export class ForbiddenWriteError extends Error {

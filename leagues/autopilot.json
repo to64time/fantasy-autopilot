@@ -15,6 +15,7 @@
         "extension": "shadow",
         "renounce": "shadow",
         "fa_offer": "shadow",
+        "waive": "kyle",
         "dpe_use": "shadow",
         "fee_payment": "kyle",
         "league_post": "kyle",
@@ -27,7 +28,9 @@
         "trade_pitch": "Kyle, Dec 6 2026: \"i want you to send them but not say sent using claude\"; card \"One tap per pitch\": each pitch is sent as him (SLACK_SEND_TOKEN, no tag) after his Approve.",
         "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
         "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Memphis is the commissioner).",
-        "two_way_convert": "Kyle, Dec 6 2026 (docs/GLEAGUE.md): each switch to two-way behind his Approve (leagues.json two_way recommend)."
+        "two_way_convert": "Kyle, Dec 6 2026 (docs/GLEAGUE.md): each switch to two-way behind his Approve (leagues.json two_way recommend).",
+        "fa_offer": "Kyle, Dec 7 2026: \"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not wins\" (docs/PICKUPS.md). Starts in shadow: each night's offer is journaled, not sent; at approve each offer waits for his tap on the to-do and goes to the agency on FODS (leagues.json fa_offer recommend lets the executor send an approved row).",
+        "waive": "A waiver is posted on WordPress by Kyle himself (FODS's waiver wire is not built; the full remaining contract stays as dead money, ruled Nov 30 2026): the pickups only suggest one when the roster is full (docs/PICKUPS.md)."
       },
       "limits": {
         "gleagueBidMax": 5000,

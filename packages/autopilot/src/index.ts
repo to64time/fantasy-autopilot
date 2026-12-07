@@ -34,6 +34,7 @@ export const MOVE_KINDS = [
   "extension",
   "renounce",
   "fa_offer",
+  "waive",
   "dpe_use",
   "fee_payment",
   "league_post",
