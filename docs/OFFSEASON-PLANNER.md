@@ -100,8 +100,8 @@ Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End
 - **My roster next summer has my picks in the coming draft on it** (Dec 8 2026; `BrainstormInput.me.draftees`, every
   2027 pick, Stepien-locked ones too, valued by the draft board's four career years when the board has them,
   `lib/hawks-summer.ts` `drafteesOnBoard`): a signing who would sit behind a lottery rookie counts as bench.
-- **The salary's charge** (Dec 8 2026; `SummerCharge`, front-office.json `summer.charge`, Kyle's card): `compete` (the
-  default until he picks) charges nothing before the compete season (room unused in 2027-28 and 2028-29 is lost, and
+- **The salary's charge** (Dec 8 2026; `SummerCharge`, front-office.json `summer.charge`, Kyle's card): `compete` (his pick,
+  Dec 8 2026: "Free until 2029-30") charges nothing before the compete season (room unused in 2027-28 and 2028-29 is lost, and
   under the soft cap salary costs no league fee, CBA Pg. 1) and what the money buys from 2029-30 on (salary less the
   going rate's base, at its price a point); `surplus` charges what the money buys every season (a deal at the going
   rate grades 0 before the player it benches, so few signings gain); `rate` the whole salary at the price a point, as

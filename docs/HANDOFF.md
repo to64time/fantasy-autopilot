@@ -17,8 +17,8 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   priced at his worth, only the going rate's base left) is fixed: a free agent is a real contract (year 1 on next
   season's value, max / min by tenure from the ruleset's new `cap.contracts`, four seasons at 5%, two from 38) with
   "gains up to" for the agent talk and an RFA mark; the Hawks' 2027 picks are on next summer's roster (draft-board
-  values); the salary's charge is a switch (`front-office.json` `summer.charge`, default `compete`: free before
-  2029-30, on Kyle's card); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
+  values); the salary's charge is Kyle's pick (`front-office.json` `summer.charge: "compete"`, his card Dec 8: "Free
+  until 2029-30"); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
   the QO calendar (none due in 2027; Essengue, Zuby and three 2nd-rounders in 2029, Peterson in 2030); the 2027 picks
   slotted by the draft board's lottery odds. Nothing on it is a move.
 - **The league admin desk** (Session 5y, PR on `claude/project-thread-mni5ym`; live once merged, Set up database
@@ -143,9 +143,8 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The 2027 offseason tools** (Session 5z): the card on how a signing's salary is charged ("Free until 2029-30"
-  recommended, "What the money buys", "As trades are today"); then merge and Deploy jobs. His pick goes in
-  `front-office.json` `summer.charge` and `docs/DECISIONS.md`.
+- **The 2027 offseason tools** (Session 5z): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
+  (`front-office.json` `summer.charge: "compete"`).
 - **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
   Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
   draft he sends.
