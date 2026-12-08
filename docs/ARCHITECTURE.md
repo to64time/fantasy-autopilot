@@ -1085,6 +1085,13 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
   (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
   `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
+- Drops (Dec 7 2026): `@fa/core` `gleague_drop` (migration 0017), `leagues.json` `gleague_drop: recommend`,
+  `autopilot.json` `gleague_drop: approve`; `@fa/connector-fods` `parseWaivePage`, `pageToasts`, `waiveGleaguePlayer`,
+  write kind `gleague-waive`; `apps/worker` `lib/hawks-gleague-drops.ts` (`gleagueDrops` from `front-office.json`
+  `gLeague.drop`, `dropTarget`, `recordGleagueDrops` hourly from `hawks-slack`), the drop branch of
+  `executeGleagueSubmitted` (keeps the pages after the post as `fods-page`), named drops added to `exclude`.
+- The `fods-page` read (Dec 7 2026): `hawks-reads.ts` `capturePage` keeps one allow-listed FODS page whole
+  (`FODS_CAPTURE_PATHS`; `scrubCapturedPage` cuts anti-forgery values and the stored login).
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 

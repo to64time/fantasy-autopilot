@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { requireRuleset } from "@fa/rules";
 import { repoFile } from "../lib/env";
 import { type GleagueRunResult, planGleagueRun } from "../lib/hawks-gleague";
+import { recordGleagueDrops } from "../lib/hawks-gleague-drops";
 import { planPickupRun } from "../lib/hawks-pickups";
 import { hawksConfig } from "../lib/hawks";
 import { armWakeup } from "../lib/wake";
@@ -134,9 +135,17 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });
-    const note = r.skipped ?? `${r.plan?.bids.length ?? 0} bid(s), ${r.plan?.twoWays.length ?? 0} two-way(s) planned`;
-    logger.info("hawks g-league", { reason, note, recorded: r.recorded.length, pushed: r.pushed, notes: r.plan?.notes });
-    return { note, recorded: r.recorded.length, pushed: r.pushed };
+    // Kyle's named drops (Dec 7 2026; lib/hawks-gleague-drops.ts): one row each on his to-do, waived on FODS on Approve.
+    const drops = await recordGleagueDrops(db, {
+      now: new Date(),
+      notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague-drop", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
+      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+      warn: (m, d) => logger.warn(m, d),
+    }).catch((e: unknown) => ({ recorded: [] as string[], pushed: 0, notes: [`drops failed: ${(e as Error).message.slice(0, 200)}`] }));
+    const note = `${r.skipped ?? `${r.plan?.bids.length ?? 0} bid(s), ${r.plan?.twoWays.length ?? 0} two-way(s) planned`}${drops.recorded.length ? `; ${drops.recorded.length} drop(s) on the to-do` : ""}`;
+    logger.info("hawks g-league", { reason, note, recorded: r.recorded.length, pushed: r.pushed, notes: r.plan?.notes, drops });
+    return { note, recorded: r.recorded.length + drops.recorded.length, pushed: r.pushed + drops.pushed };
   } catch (e) {
     logger.warn("hawks g-league plan failed", { reason, error: (e as Error).message });
     return { note: `failed: ${(e as Error).message.slice(0, 200)}` };
