@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 5z (the baseball model, Phases 1-2) — Tue Dec 8, 2026, from about 2:30 PM PST: the PR on `claude/project-thread-gdpw9j`
+- Kyle's spec (thread "Build the baseball projection model"): a Python MLB + Triple-A projection and decision model,
+  built in phases, each with runnable code, a summary and the next decisions; start with Phase 1 (where the edge is)
+  and Phase 2 (data architecture). The write-up: https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV.
+- Built `mlb/` (Python, its own project): the terms-gated polite client (`policy.json`: MLB's bulk kinds wait for
+  Kyle), the player id crosswalk (12,742 people; Fantrax 9,081 of 9,936, 97.4% of those on an MLB org; 73 conflicts
+  recorded, none guessed), transactions with `known_at` from the announcement date, the DuckDB lake schema for every
+  phase, as-of roster state (93.1% / 94.8% / 91.6% agreement with MLB's dated 40-man rosters on May 1 / Jul 2 / Sep 1
+  2025; MLB's own dated rosters leak retroactive IL moves), the first call-up query.
+- Phase 1 evidence (`studies/pt_vs_rate.py`, 2022-25, a Marcel-style baseline): exact playing time would remove
+  61-71% of fantasy-points RMSE, exact rates (luck included) 13-21%. Playing time first.
+- Terms: FanGraphs' ToS §17 and Baseball Reference forbid scripts (never scraped; public projections come in as Kyle's
+  export); MLBAM's notice allows individual, non-commercial, non-bulk use, so the backfill and pitch-level kinds are
+  gated on his word.
+- Tests: 19 (pytest, no network). TS CI and Vercel skip `mlb/`.
+
 ## Session 5y (the league admin desk) — Tue Dec 8, 2026, from about 1:17 PM PST: the PR on `claude/project-thread-mni5ym`
 - Kyle: "write a draft for the league admin desk" (Sun Dec 6, 8:29 PM PST): the design doc
   https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd, updated the same evening with the CBA deep dive (18 questions

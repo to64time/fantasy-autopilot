@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 1:45 PM PST (Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 4:30 PM PST (Session 5z: the baseball model's Phases 1-2, `mlb/` in Python, PR on `claude/project-thread-gdpw9j`; Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -133,6 +133,10 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The baseball model** (Session 5z; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
+  review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
+  (`mlb/policy.json` stays `ask` until he says); the league's team count, a yearly rookie draft, and a FanGraphs export
+  each spring (doc comments). Phase 3 (playing time first) starts on his word.
 - **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
   Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
   draft he sends.

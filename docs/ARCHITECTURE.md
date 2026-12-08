@@ -856,6 +856,20 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
+- `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; the Phase 1-2
+  doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV; `mlb/README.md`). Its own project (`pyproject.toml`, uv, a
+  `.venv`), outside pnpm, TS CI (`paths-ignore`) and Vercel (`ignore-build.sh`). `sources.py`: every source with its
+  terms quote and the date read; `check_allowed` refuses FanGraphs and Baseball Reference (terms forbid scripts) and
+  MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
+  word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
+  log with each body's SHA-256. `statsapi.py` / `savant.py`: per-level summaries, transactions by month, rosters on a
+  date, schedules with lineups and probables. `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
+  role), conflicts recorded never picked, name matches only when unique in the organization (Fantrax 97.4% of players
+  on an MLB org). `transactions.py`: each move classified, `known_at` from the announcement date (never the
+  `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
+  / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
+  ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
+  and scoring stay in TypeScript.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
