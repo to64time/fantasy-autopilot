@@ -583,8 +583,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   board's `watch` is the college watch list (`docs/PROSPECT-RATING.md`, study B; Kyle: shown at 15 games): `@fa/models`
   `nba/prospect.ts` (`collegeSeasons`, `numberSeasons`, `prospectFeatures`, `prospectScore` with
   `fixtures/models/prospect-rating-v1.json`), `apps/worker` `lib/hawks-prospects.ts` (`refreshWatchList`: this college
-  season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`), passed to the sweep as
-  `SweepDeps.watchList` by `hawks-league`; a failed read leaves the board without it. The study: `@fa/backtest`
+  season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`, each read with `@fa/ingest`
+  `parquetColumnRows` for only `COLLEGE_BOX_COLUMNS`, the 19 columns `collegeSeasons` uses: the whole files as rows of
+  strings, about 1.4 GB a season, OOM-killed `hawks-league` on its 1 GB machine on Dec 6 and 7 2026; the column read
+  makes the same list and fits in a 128 MB heap), passed to the sweep as `SweepDeps.watchList` by `hawks-league`; a failed read
+  leaves the board without it. The study: `@fa/backtest`
   `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **The living dynasty plan** (Kyle, Dec 7 2026; `docs/DYNASTY-PLAN.md`): `@fa/planner` `nba/dynasty-plan.ts` (subpath `nba-dynasty-plan`: `dynastyPlan`, `keepsRights`, `planChanges`) builds the road to the compete season from the map, the contracts board, the draft board and the offseason plan (strength by season against the 10th-best team, cap room flat and +7%, the Bird-rights calls, the picks by role, the flip status, a log of what moved); `apps/worker` `lib/hawks-dynasty-plan.ts` (`refreshDynastyPlan`, snapshot `hawks-dynasty-plan`) runs after every offseason plan (the sweep, a trade refresh, a salary read); the site's **Plan** tab (`/l/hawks/plan`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed

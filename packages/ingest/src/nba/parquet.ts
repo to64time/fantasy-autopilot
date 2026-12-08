@@ -2,14 +2,59 @@
  * sportsdataverse publishes injuries and depth charts as parquet only (zstd). hyparquet reads them in pure JS;
  * BigInt columns are turned into numbers, Date columns into ISO dates, so the rest of the package sees plain rows.
  */
-import { parquetReadObjects } from "hyparquet";
+import { parquetRead, parquetReadObjects } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
 import type { Row } from "../csv";
 import { assertTermsChecked } from "../sources";
 
+const fileOf = (bytes: Uint8Array | ArrayBuffer): ArrayBuffer =>
+  bytes instanceof ArrayBuffer ? bytes : (bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+
+/**
+ * Only the named columns of a parquet file, as raw values (numbers, booleans, strings; never a row of strings), and the
+ * rows built one at a time while they are walked. For the big files read in a 1 GB job: `parseParquet` on a season of
+ * college box scores (about 200,000 rows of 55 columns) holds about 1.4 GB and was OOM-killed in the nightly league
+ * sweep (Dec 6-7 2026); the 19 columns the watch list reads, kept as columns, fit in a 128 MB heap. A column the file
+ * does not have reads as undefined on every row.
+ */
+export async function parquetColumnRows(bytes: Uint8Array | ArrayBuffer, columns: readonly string[]): Promise<{ length: number; rows: () => Generator<Record<string, unknown>> }> {
+  const chunks = new Map<string, Array<{ rowStart: number; data: ArrayLike<unknown> }>>();
+  let length = 0;
+  await parquetRead({
+    file: fileOf(bytes),
+    compressors,
+    columns: [...columns],
+    onChunk: (c) => {
+      chunks.set(c.columnName, [...(chunks.get(c.columnName) ?? []), { rowStart: c.rowStart, data: c.columnData }]);
+      length = Math.max(length, c.rowEnd);
+    },
+  });
+  // One array per column (the usual one chunk is kept as it came, typed or not).
+  const data = new Map<string, ArrayLike<unknown>>();
+  for (const [name, parts] of chunks) {
+    if (parts.length === 1 && parts[0]!.rowStart === 0) {
+      data.set(name, parts[0]!.data);
+      continue;
+    }
+    const all = new Array<unknown>(length);
+    for (const p of parts) for (let i = 0; i < p.data.length; i++) all[p.rowStart + i] = p.data[i];
+    data.set(name, all);
+  }
+  const cols = [...data];
+  return {
+    length,
+    rows: function* () {
+      for (let i = 0; i < length; i++) {
+        const row: Record<string, unknown> = {};
+        for (const [name, values] of cols) row[name] = values[i];
+        yield row;
+      }
+    },
+  };
+}
+
 export async function parseParquet(bytes: Uint8Array | ArrayBuffer): Promise<Row[]> {
-  const file = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const objects = (await parquetReadObjects({ file: file as ArrayBuffer, compressors })) as Record<string, unknown>[];
+  const objects = (await parquetReadObjects({ file: fileOf(bytes), compressors })) as Record<string, unknown>[];
   return objects.map((o) => {
     const row: Record<string, string | undefined> = {};
     for (const [k, v] of Object.entries(o)) {
