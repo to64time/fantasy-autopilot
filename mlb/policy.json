@@ -1,0 +1,5 @@
+{
+  "_why": "MLBAM's notice (gdx.mlb.com/components/copyright.txt) allows only individual, non-commercial, non-bulk use of the Stats API and Baseball Savant. Summaries and daily pulls always run; the two bulk kinds below run only when Kyle says so (card in the baseball model thread, Dec 8 2026). Set a value to \"allowed\" only with his word, and record it in docs/DECISIONS.md.",
+  "mlb_backfill": "ask",
+  "savant_pitch_level": "ask"
+}

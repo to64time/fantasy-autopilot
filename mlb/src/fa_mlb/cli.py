@@ -1,0 +1,123 @@
+"""fa-mlb: the data layer's commands.
+
+  fa-mlb probe                       which sources answer, how fast, and what the policy allows
+  fa-mlb ids [--seasons 2024,2025,2026]   build the crosswalk into the lake and print coverage
+  fa-mlb txns --start D --end D      load transactions (MLB orgs, all levels) into the lake
+  fa-mlb seed --date 2024-01-01      the 30 clubs' 40-man rosters on a date (the state transactions start from)
+  fa-mlb asof --at 2025-07-02T13:00-04:00 [--team 113]   roster states as known at a moment
+  fa-mlb callups --season 2025       first call-ups on record (the call-up model's targets)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from datetime import date, datetime, timedelta
+
+from . import idmaps, lake, pit, savant, statsapi
+from .http import PoliteClient
+from .sources import SOURCES, PolicyError, load_policy
+from .transactions import parse
+
+
+def cmd_probe(client: PoliteClient, _args) -> None:
+    y = date.today().year - 1
+    checks = [
+        ("mlb_statsapi", lambda: len(statsapi.teams(client, (1, 11), y)), "MLB + AAA teams"),
+        ("mlb_statsapi", lambda: len(statsapi.season_stats(client, "hitting", 11, y)), f"AAA hitters {y}"),
+        ("mlb_statsapi", lambda: len(statsapi.transactions(client, date(y, 7, 1), date(y, 7, 1), 1)),
+         f"transactions {y}-07-01"),
+        ("savant", lambda: len(savant.summary(client, "AAA", "batter", date(y, 6, 1), date(y, 6, 7))),
+         f"AAA Statcast batters, a week of {y}"),
+        ("savant", lambda: len(savant.pitch_level(client, "AAA", date(y, 6, 1))), "AAA pitch-level, one day"),
+        ("sfbb_idmap", lambda: len(idmaps.sfbb_rows(client)), "SFBB id map rows"),
+        ("fantrax_ids", lambda: len(idmaps.fantrax_records(client)), "Fantrax MLB players"),
+        ("fangraphs", lambda: client.get("fangraphs", "summary", "https://www.fangraphs.com/api/projections"),
+         "FanGraphs projections"),
+    ]
+    for source, fn, what in checks:
+        t0 = time.monotonic()
+        try:
+            n = fn()
+            print(f"ok      {source:<14} {what}: {n} ({time.monotonic() - t0:.1f}s)")
+        except PolicyError as e:
+            print(f"refused {source:<14} {what}: {e}")
+        except Exception as e:  # noqa: BLE001 — a probe reports, it does not stop
+            print(f"FAIL    {source:<14} {what}: {e}")
+    print("policy:", json.dumps(load_policy()))
+    for s in SOURCES.values():
+        print(f"  {s.id:<18} automated={s.automated:<9} terms checked {s.checked}")
+
+
+def cmd_ids(client: PoliteClient, args) -> None:
+    seasons = [int(s) for s in args.seasons.split(",")]
+    cw, report, ref_rows = idmaps.build_crosswalk(client, seasons)
+    con = lake.connect()
+    lake.upsert_players(con, ref_rows)
+    lake.write_crosswalk(con, cw)
+    print(json.dumps(report, indent=2))
+
+
+def cmd_txns(client: PoliteClient, args) -> None:
+    start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
+    raw = statsapi.transactions(client, start, end, sport_id=1)
+    con = lake.connect()
+    n = lake.upsert_transactions(con, [parse(r) for r in raw])
+    print(f"{len(raw)} transactions read, {n} new")
+    print(con.sql("SELECT kind, state_after, count(*) n FROM fact_transaction GROUP BY ALL ORDER BY n DESC"))
+
+
+def cmd_seed(client: PoliteClient, args) -> None:
+    """40-man rosters of the 30 clubs on a date: the starting state the transactions build on (30 requests)."""
+    from .transactions import MLB_TEAM_IDS, inferred_known_at
+
+    on = date.fromisoformat(args.date)
+    rosters = {tid: statsapi.roster(client, tid, "40Man", on) for tid in sorted(MLB_TEAM_IDS)}
+    con = lake.connect()
+    n = lake.seed_rosters(con, on, rosters, inferred_known_at(on))
+    print(f"{n} 40-man entries stored for {on}")
+
+
+def cmd_asof(_client: PoliteClient, args) -> None:
+    con = lake.connect()
+    at = datetime.fromisoformat(args.at)
+    rel = pit.roster_state_asof(con, at)
+    if args.team:
+        rel = rel.filter(f"team_id = {int(args.team)}")
+    print(rel.order("state, mlbam_id").limit(args.limit))
+    print(con.sql("SELECT state, count(*) FROM ($q) GROUP BY ALL ORDER BY 2 DESC".replace(
+        "$q", pit.ROSTER_STATE_SQL), params={"as_of": at}))
+
+
+def cmd_callups(_client: PoliteClient, args) -> None:
+    con = lake.connect()
+    print(pit.first_callups(con, args.season).limit(args.limit))
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="fa-mlb")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("probe")
+    p = sub.add_parser("ids")
+    p.add_argument("--seasons", default=f"{date.today().year - 2},{date.today().year - 1},{date.today().year}")
+    p = sub.add_parser("txns")
+    p.add_argument("--start", required=True)
+    p.add_argument("--end", default=(date.today() - timedelta(days=1)).isoformat())
+    p = sub.add_parser("seed")
+    p.add_argument("--date", required=True)
+    p = sub.add_parser("asof")
+    p.add_argument("--at", required=True)
+    p.add_argument("--team")
+    p.add_argument("--limit", type=int, default=40)
+    p = sub.add_parser("callups")
+    p.add_argument("--season", type=int, required=True)
+    p.add_argument("--limit", type=int, default=40)
+    args = ap.parse_args(argv)
+    client = PoliteClient()
+    {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups}[args.cmd](
+        client, args)
+
+
+if __name__ == "__main__":
+    main()
