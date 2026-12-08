@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 2:45 PM PST (Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
+# Handoff — Tue Dec 8, 2026, about 3:05 PM PST (Session 6a: the 2027 offseason tools, PR #235 on `claude/project-thread-iz38vl`; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,11 +13,21 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The 2027 offseason tools** (Session 6a, PR #235 on `claude/project-thread-iz38vl`; live once merged, Deploy jobs runs
+  and Vercel builds; no migration; `docs/OFFSEASON-PLANNER.md`). Kyle: "lets do 1 and 3" (3: QOs, a free-agency plan
+  for the room, a fix to the free-agent grades). The flat grade (every free agent -5.39 a game on Dec 7: each season
+  priced at his worth, only the going rate's base left) is fixed: a free agent is a real contract (year 1 on next
+  season's value, max / min by tenure from the ruleset's new `cap.contracts`, four seasons at 5%, two from 38) with
+  "gains up to" for the agent talk and an RFA mark; the Hawks' 2027 picks are on next summer's roster (draft-board
+  values); the salary's charge is Kyle's pick (`front-office.json` `summer.charge: "compete"`, his card Dec 8: "Free
+  until 2029-30"); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
+  the QO calendar (none due in 2027; Essengue, Zuby and three 2nd-rounders in 2029, Peterson in 2030); the 2027 picks
+  slotted by the draft board's lottery odds. Nothing on it is a move.
 - **The daily GM session** (Session 5z, PR #233 merged Tue Dec 8 about 3:01 PM on Kyle's card "Merge, deploy, start
   the task"; Deploy jobs and Vercel succeeded; scheduled task "Hawks daily GM session" `trig_01K1QV29NyPmfByBYkssDMxg`,
   daily 9:15 AM PT, first run Wed Dec 9; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
   cards "One tap each, sent as you" and "Morning, about 9:15 AM PT". Each morning a scheduled Claude session (his
-  plan, $0; Supabase connector only) reads the stored DMs and channels, writes the GM's read of each conversation,
+  plan, $0; it uses only the Supabase connector) reads the stored DMs and channels, writes the GM's read of each conversation,
   drafts at most 5 replies and finds rulings, and submits them in one statement; `hawks-execute` takes it within 15
   minutes: each reply checked, trade replies graded (a counter costing the other team more than 1 point a game is
   refused), then a row on his to-do behind Approve, sent as him like a pitch. Rulings become Possible rulings on the
@@ -144,6 +154,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
+  (`front-office.json` `summer.charge: "compete"`).
 - **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,
   `leagues.json` `league_message: approve`, CLAUDE.md's Slack rule) waits for CI, his merge card and Set up database.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);

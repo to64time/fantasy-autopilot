@@ -614,6 +614,52 @@
         "note": "Kyle, Dec 5 2026: \"Checker + summer plan\". The sender's books carry his cap hold (what leaves them); the matching and the receiver's books use the new contract's first year. A sender above apron #2 is judged on its payroll before the trade."
       }
     },
+    "contracts": {
+      "value": {
+        "maxShare": [
+          {
+            "minYears": 0,
+            "share": 0.25
+          },
+          {
+            "minYears": 7,
+            "share": 0.3
+          },
+          {
+            "minYears": 10,
+            "share": 0.35
+          }
+        ],
+        "minimum": [
+          {
+            "minYears": 0,
+            "salary": 1357763
+          },
+          {
+            "minYears": 1,
+            "salary": 1770540
+          },
+          {
+            "minYears": 2,
+            "salary": 2449421
+          }
+        ],
+        "seasons": 4,
+        "raise": 0.05,
+        "birdMaxSeasons": 5,
+        "birdMaxRaise": 0.08,
+        "age38": {
+          "age": 38,
+          "seasons": 2
+        }
+      },
+      "source": {
+        "source": "league-sheet-2026-12-06",
+        "locator": "League Office tab: Minimum Salary Table 2026-27, Max Salary Table, Notes for Contract Limitations (re-read Dec 8 2026); CBA Pg. 9 Restricted Free Agency, Mid-Level Exception, Bird Rights; Pg. 10 NBA Minimum Salary, Age 38 Rule",
+        "quote": "0 Years 1,357,763; 1 Year 1,770,540; 2 or More Years 2,449,421 ... 0-6 Years 25% of Soft Cap; 7-9 Years 30% of Soft Cap; 10 or More Years 35% of Soft Cap ... Bird Rights - Max Contract: up to 5 years, 8% variance ... Bird Rights - less than max: up to 4 years, 5% variance ... Mid-Level Exception (MLE) non-tax: up to 4 years, 5% variance ... Players >= 38 years old, up to 2 years, 5% variance",
+        "note": "CBA Pg. 9: \"competing teams with cap space can only go up to four seasons on RFA's ... with up to a 5% increase in each subsequent year.\" A signing into cap room has no written length; the summer plan takes the MLE's and an offer sheet's four seasons and 5% raises (the 2026 cap signings on the cap tables ran four seasons). Raises are read as a share of year 1 each season (the cap tables' 2026 deals rise by the same dollars each year). The league office tab is the CBA's named source for the max and the minimum (Pg. 9-10)."
+      }
+    },
     "reversal": {
       "value": {
         "hours": 48,
@@ -912,6 +958,20 @@
         "locator": "Pg. 8 Luxury Tax Threshold; Pg. 9 Mid-Level Exception (Tax and Non-Tax) & Bi-Annual Exception",
         "quote": "The only difference is the downgrading of the MLE to a taxpayer’s mid-level exception (TPMLE), which is less salary and only up to 2 years to offer free agents.",
         "note": "Settled from the league sheet (league-sheet-2026-12-06), League Office tab, Dec 6 2026. Pg. 9's other line: \"Mid-level (non-tax and taxpayers) exception players can sign up to four seasons at a 5% bump per season.\""
+      }
+    },
+    {
+      "id": "contract-limits",
+      "summary": "A free agent's contract: the max is 25% / 30% / 35% of the soft cap by NBA tenure (0-6 / 7-9 / 10+ years), the minimum $1,357,763 / $1,770,540 / $2,449,421 (0 / 1 / 2+ years); without Bird rights four seasons at most with up to 5% raises (an RFA's offer sheet, the MLE), with Bird rights a max for five at 8% or less than the max for four at 5%; a player 38 or older two seasons. Encoded in `cap.contracts`; the summer plan prices free agents and re-signings on it. A signing into cap room has no written length: the plan takes four seasons, the MLE's and an offer sheet's.",
+      "status": "encoded",
+      "encodedBy": [
+        "cap.contracts",
+        "@fa/planner summerUses"
+      ],
+      "source": {
+        "source": "league-sheet-2026-12-06",
+        "locator": "League Office tab: Minimum Salary Table 2026-27, Max Salary Table, Notes for Contract Limitations (re-read Dec 8 2026); CBA Pg. 9-10",
+        "quote": "Bird Rights - Max Contract: up to 5 years, 8% variance ... Bird Rights - less than max: up to 4 years, 5% variance ... Players >= 38 years old, up to 2 years, 5% variance"
       }
     }
   ]

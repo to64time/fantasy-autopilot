@@ -143,7 +143,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       ) : null}
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
       {offseason ? <OffseasonPlan plan={offseason.payload} /> : board ? <p className="empty">No offseason plan yet: it is built with the next contracts board.</p> : null}
-      {summerPlan ? <SummerPlan view={summerPlan} uses={summer?.payload.uses ?? []} league={l.id} {...(summer ? { gradedAt: summer.fetchedAt } : {})} signAndTradesGraded={summer?.payload.looked?.signAndTrades !== undefined} /> : null}
+      {summerPlan ? <SummerPlan view={summerPlan} uses={summer?.payload.uses ?? []} league={l.id} {...(summer ? { gradedAt: summer.fetchedAt } : {})} signAndTradesGraded={summer?.payload.looked?.signAndTrades !== undefined} notes={summer?.payload.notes ?? []} /> : null}
       <section className="card tight" aria-labelledby="contracts">
         <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts by season · {facts.contracts.length}</h2>
         <div className="scroll">

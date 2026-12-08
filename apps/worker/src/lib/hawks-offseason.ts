@@ -6,7 +6,7 @@
 import { type FodsCapPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type BoardContractInput, type OffseasonPlan, offseasonPlan, rookieScale, seasonText } from "@fa/planner";
+import { type BoardContractInput, type OffseasonBoardPick, type OffseasonPlan, offseasonPlan, rookieScale, seasonText } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { type ContractsSnapshot, type TeamValuesLike, HAWKS, boardValues, franchiseKey, frontOfficeConfig } from "./hawks-contracts";
@@ -46,6 +46,9 @@ export async function refreshOffseasonPlan(db: Db, deps: { now: Date; ruleset: R
   const mine = await latest<{ page: FodsCapPage; from?: "cap-table" }>(db, "fods-my-team");
   const league = await latest<LeagueSnapshotLike>(db, "hawks-league");
   const tablesRead = await latest<{ teams: Array<{ name: string; teamId: string; page?: FodsCapPage; error?: string }>; html?: Record<string, string> }>(db, "fods-cap-tables");
+  // The draft board (the finish odds and the lottery, Dec 6 2026): each pick's expected slot and first-year salary.
+  const odds = await latest<{ board?: { picks?: OffseasonBoardPick[] } }>(db, "hawks-finish-odds");
+  const draftBoard = (odds?.payload.board?.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from, expectedSlot: p.expectedSlot, ...(p.likelySlot !== undefined ? { likelySlot: p.likelySlot } : {}), ...(p.range ? { range: p.range } : {}), ...(p.salary !== undefined ? { salary: p.salary } : {}) }));
   const tables = tablesRead ? rereadCapTables(tablesRead.payload.teams, tablesRead.payload.html).filter((t) => t.page && !t.error) : [];
   const contractsOf = (p: FodsCapPage): BoardContractInput[] => p.units.flatMap((u) => u.contracts);
   const b = board.payload;
@@ -96,6 +99,7 @@ export async function refreshOffseasonPlan(db: Db, deps: { now: Date; ruleset: R
     picks,
     teams,
     ...(scale ? { rookieScale: scale } : {}),
+    ...(draftBoard.length ? { board: draftBoard } : {}),
     league: others,
     ...(cut ? { cut } : {}),
   });
