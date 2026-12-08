@@ -65,12 +65,15 @@ part for what you change). The session log: `docs/history/` (never required read
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Every DM to Kyle is read
     and analyzed** (Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat"): the hourly
     read pushes each with the system's read, and every chat on this repo starts with the GM's full read of the DMs since
-    the handoff's "DMs read through" time, then moves it (`docs/SLACK-INTEL.md` → Every DM); a Slack scan covers all 11
+    the later of the handoff's "DMs read through" time and the daily GM session's last `readThrough`, then moves it
+    (`docs/SLACK-INTEL.md` → Every DM); **the daily GM session** (Kyle, Dec 8 2026: "lets do 1 and 3"; his card "Morning,
+    about 9:15 AM PT"; `docs/GM-SESSION.md`) is a scheduled Claude session each morning that does that read by itself,
+    drafts replies and finds rulings, and hands them to the worker, which checks them; a Slack scan covers all 11
     league channels and the DMs (Kyle, Dec 7 2026; `docs/SLACK-INTEL.md` → The 11 channels). **Slack posts** (Kyle, Nov
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
-    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches and the counter-offer autopilot's replies to a counter (`lib/counter-replies.ts`), each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that message (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"; "Counter-offer autopilot: ... a short reply for your one tap"); the system's
+    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches, the counter-offer autopilot's replies to a counter (`lib/counter-replies.ts`) and the daily GM session's DM replies (`lib/gm-session.ts`; Kyle, Dec 8 2026, his card "One tap each, sent as you"), each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that message (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"; "Counter-offer autopilot: ... a short reply for your one tap"); the system's
     own jobs stay read-only (its token cannot post) and notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
@@ -92,7 +95,8 @@ part for what you change). The session log: `docs/history/` (never required read
   single time"). The repo's `.claude/settings.json` allows `mcp__Supabase__execute_sql`, read when a session starts on
   this repo; never ask Kyle before a query. A session that started elsewhere and attached the repo later does not load
   it: then say in one line that a new chat opened on this repo skips the prompt. Writes to the production database
-  still go the repo's way (schema through a migration and Set up database, moves through the `@fa/db` ledger).
+  still go the repo's way (schema through a migration and Set up database, moves through the `@fa/db` ledger); the
+  daily GM session's one write is its hand-off statement (`gmSubmitSql`), and the worker makes every ledger row.
   Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
 - Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4, §8
   and §9, `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
@@ -168,7 +172,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
-  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the conference race and
+  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
   the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
@@ -193,6 +197,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
   `pnpm league:intake [file] [--promote out]` (a league intake's progress, quotes and gaps; `docs/LEAGUE-INTAKE.md`) ·
   `pnpm mlb:history` (the Lahman database into `data/raw/mlb/lahman`) ·
+  `pnpm gm:check <output.json> [--day YYYY-MM-DD] [--sql <file>]` (the daily GM session's output checked by the same
+  schema the worker uses, and its one submit statement written; `docs/GM-SESSION.md`) ·
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck

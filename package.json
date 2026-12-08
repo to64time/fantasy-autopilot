@@ -63,6 +63,7 @@
     "hawks:today": "tsx tools/hawks-today.ts",
     "hawks:trade": "tsx tools/hawks-trade.ts",
     "hawks:deadlines": "tsx tools/hawks-deadlines.ts",
+    "gm:check": "tsx tools/gm-check.ts",
     "hawks:matchup": "tsx tools/hawks-matchup.ts",
     "hawks:crosswalk": "tsx tools/hawks-crosswalk.ts",
     "sources:seed": "tsx tools/source-seed.ts",

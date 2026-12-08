@@ -1154,6 +1154,31 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `saveDeskDecision` and `askMemphisAction`.
 
 
+### The daily GM session (Dec 8 2026; `docs/GM-SESSION.md`)
+- A claude.ai scheduled task (fresh session each morning about 9:15 AM PT, the `fantasy-autopilot` environment, the
+  Supabase connector only) follows the runbook: it reads the stored talk, ledger, deadline board and brainstorm, writes
+  the GM's read of each conversation, drafts at most 5 replies and finds rulings, then submits one SQL statement
+  (`gmSubmitSql`): a `gm-session-draft` snapshot and a `read_requests` row (kind `gm-session`, target the draft id).
+  `pnpm gm:check <file>` (`tools/gm-check.ts`) validates the output and writes that statement. No migration.
+- `@fa/planner` `nba/gm-session.ts` (subpath `nba-gm-session`; pure): `gmSessionSchema` / `parseGmSession` (strict zod,
+  version 1; a reply only with action `reply`; no conversation twice), `checkGmReply` (a 1:1 DM, `replyTo` a post of
+  theirs in that conversation and in the talk, under 72 hours, unanswered by Kyle since, the team matched, no word of
+  Claude, an assistant or a bot, no ping or link, under 300 characters, every player's last name in the text; a
+  words-only `dm_reply` that reads as a trade refused), `acceptMismatch` (an accept must be a version of their offer,
+  read whole), `resolveAssets` (names to ids on the two rosters, never guessed), `gmReplyPush`, `gmSummaryPush`,
+  `gmWeek` (the Sunday report's section, `weekly-report.ts` `gmSection`).
+- `apps/worker` `lib/gm-session.ts` `runGmIntake`, run by `hawks-read` when `hawks-execute` (or `scans-dispatch`) starts
+  the request (`lib/hawks-reads.ts` dispatch, `ReadDeps.gm`): a draft is taken once; a refused schema refuses all of it;
+  each reply is checked, a trade reply graded with `gradeTrade` on the brainstorm input of the newest league map (a
+  counter that costs the other team more than 1 point a game refused: Kyle's "realistic asks"), then
+  `decideAndRecord` (`dm_reply` / `trade_counter` / `trade_accept` / `offer_decline`, all `approve`) and `recordPitch`
+  (a Hawks `trade_propose` row with `payload.gm`, `ideaKey` `gm:<replyTo>`; none while another reply to that owner
+  waits), pushed with Approve / Reject and armed, sent by `sendSubmittedPitches` like a pitch. Rulings go into
+  `admin-desk-candidates` (`by: "gm-session"`, `read`) with a push each. One summary push (info) and a `gm-session`
+  snapshot (`GmSessionRecord`, period key the Pacific day).
+- `@fa/autopilot`: new message kind `dm_reply` (tier `approve`). `apps/web` `/autopilot#gm` (`components/GmDesk.tsx`):
+  the newest session's reads, drafts and their checks, the week's other runs.
+
 ### Baseball groundwork (Dec 8 2026; `docs/LEAGUE-INTAKE.md`, `docs/MLB-DATA-SOURCES.md`)
 - `@fa/core` `Sport` and the database's `sport` enum (migration 0019) gain `mlb`; `@fa/rules` `Ruleset.sport` too. MLB
   rulesets take effect by date (the loader's "by date, not week" check now covers every sport but the NFL).

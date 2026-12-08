@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 3:30 PM PST (Session 5z: the baseball league's groundwork, PR on `claude/project-thread-ursdc4`; Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 3:45 PM PST (Session 6a: the baseball league's groundwork, PR #234; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -9,9 +9,11 @@ Minnesota passed Sat 11:58 AM; no other DM. Memphis answered Kyle's three rules 
 five G-League bids Mon 5:37 PM (Chandler, Flowers, Chomche, Olbrich, Tyler Smith). The Lakers outbid them on Nunez ($3k,
 Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Every chat on this repo starts by reading the DMs after this
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
+Once the daily GM session runs (below), start from the later of this time and the newest `gm-session` snapshot's
+`readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The baseball league's groundwork** (Session 5z, PR on `claude/project-thread-ursdc4`; nothing reads, acts or
+- **The baseball league's groundwork** (Session 6a, PR #234; nothing reads, acts or
   pushes for it; Set up database applies migration 0019, the `mlb` sport). Kyle: a new dynasty league, "Fantrax plus
   FODS, like Hawks", its own CBA "kinda like the nba", a team he is taking over; rules unknown. Built: the rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`: 50 questions in `leagues/templates/mlb-dynasty.intake.json`, each
@@ -21,8 +23,16 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   minors slots, innings/starts limits, H2H and roto category results); the free MLB history (`pnpm mlb:history`, the
   Lahman database 1871-2025, `docs/MLB-DATA-SOURCES.md`). The projections are the thread "Build the baseball
   projection model".
-- **The league admin desk** (Session 5y, PR on `claude/project-thread-mni5ym`; live once merged, Set up database
-  applies migration 0018, Deploy jobs runs and Vercel builds; `docs/ADMIN-DESK.md`). Kyle: "start building the league
+- **The daily GM session** (Session 5z, PR on `claude/project-thread-wadlse`; live once merged, Deploy jobs runs,
+  Vercel builds the site, and the scheduled task is created; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
+  cards "One tap each, sent as you" and "Morning, about 9:15 AM PT". Each morning a scheduled Claude session (his
+  plan, $0; Supabase connector only) reads the stored DMs and channels, writes the GM's read of each conversation,
+  drafts at most 5 replies and finds rulings, and submits them in one statement; `hawks-execute` takes it within 15
+  minutes: each reply checked, trade replies graded (a counter costing the other team more than 1 point a game is
+  refused), then a row on his to-do behind Approve, sent as him like a pitch. Rulings become Possible rulings on the
+  Admin tab. The read and the checks show on `/autopilot#gm`; the Sunday report gets a GM line. No migration.
+- **The league admin desk** (Session 5y, PR #231 merged Tue Dec 8 about 2:14 PM; Set up database (migration 0018),
+  Deploy jobs and Vercel done, the Admin tab checked live; `docs/ADMIN-DESK.md`). Kyle: "start building the league
   admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
   lottery draw / 3rd-worst tie, G-League salaries in matching), each with its source; his posts that touch an open
   question become Possible rulings (one push each) for Kyle's Confirm; fees, deadlines and the DPE line. Ask Memphis
@@ -143,11 +153,14 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The baseball league**: merge the groundwork PR; then the league's name, its Fantrax link, the scoring and the CBA
-  when he has them (`docs/LEAGUE-INTAKE.md` runbook). The bulk minor-league pull waits on his OK of MLB's terms.
-- **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
-  Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
-  draft he sends.
+- **The baseball league**: merge the groundwork PR #234 (Set up database adds the `mlb` sport); then the league's
+  name, its Fantrax link, the scoring and the CBA when he has them (`docs/LEAGUE-INTAKE.md` runbook). The bulk
+  minor-league pull waits on his OK of MLB's terms.
+- **The daily GM session** (Session 5z): merge and deploy. After the merge the scheduled task is created (daily about
+  9:15 AM PT, a fresh session, the `fantasy-autopilot` environment, the Supabase connector only); its first run is
+  the next morning.
+- **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,
+  `leagues.json` `league_message: approve`, CLAUDE.md's Slack rule) waits for CI, his merge card and Set up database.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
   its pushes stop with 5g's fix. Dead on the Trades page closes it, if that offer is gone.
 - **Ben Simmons' DPE** (flagged, **$2.695M**, one incoming expiring contract or a 1-year signing, until Jan 15): apply
@@ -163,8 +176,9 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-0. The pickups PR: Kyle's merge; Set up database (0016), Deploy jobs; the first offer lands on the to-do
-   after the next nightly plan (approve).
+0. The GM session: after Kyle's merge, Deploy jobs and the scheduled task; then watch its first morning (the
+   `gm-session` snapshot, the read request's status, every refused draft's reasons on `/autopilot#gm`) and fix what
+   it shows (`docs/GM-SESSION.md` → Unverified until the first run).
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
