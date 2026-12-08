@@ -1098,6 +1098,20 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
+### Realistic asks (Dec 8 2026, Session 5y)
+Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
+`parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
+bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
+and `passes`; `marketValueOf`, `marketLine`, `sellFirstsCap` (0 firsts for an expiring deal or a player under the line,
+through `threeVersions`, `bestForYouOf`, the buyer screen and `inquiryCounters`); `evaluate` takes off their side the
+salary they take on past this season (`THEIR_SALARY_WEIGHT`, when `salaryCost` is given); a pass lowers the floor by
+`PRICE_STEP`, two drop the idea. `nba/deadline.ts`: input `passes` (one: the floor at once; none and heard: dead; two:
+dead); `deadlineKey` names the version. Worker: `lib/trade-market.ts` (`leagueMarketTrades` from the stored
+`hawks-league-talk` snapshots; `rejectedPitches`, Kyle's cancelled `trade_propose` rows; `tradePasses`), read in the
+nightly sweep (`hawks-league.ts`, into the brainstorm and the deadline board) and in `inquiryInput` (the counters and
+the counter autopilot; `hawks-slack` loaded at run time there). `trade-agent.ts` `pitchVersion`: the walk-away, else the
+expected.
+
 ### The deadline plan (Dec 6 2026, Session 5p)
 - `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
   `deadlineKey`, `parsePickName`): the week-by-week sell plan to Jan 15 and tonight's board (`docs/DEADLINE-PLAN.md`).

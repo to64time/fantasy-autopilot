@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BrainstormIdea } from "@fa/planner";
-import { deadlinePitch, pickPitches, pitchMessage } from "../src/lib/trade-agent";
+import { deadlinePitch, pickPitches, pitchMessage, pitchVersion } from "../src/lib/trade-agent";
+import { pitchFocus } from "../src/lib/trade-market";
 
 const idea = (key: string, teamId: string, focusId: string, score: number, v: { me?: number; them?: number; verdict?: "legal" | "illegal" | "unclear" | "unchecked" } = {}): BrainstormIdea =>
   ({
@@ -43,6 +44,22 @@ describe("the trade agent's pitches", () => {
   });
   it("writes the DM short and to the point", () => {
     expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of Kyle Kuzma's salary?");
+  });
+});
+
+describe("what a pitch sends (Kyle, Dec 8 2026: \"the trades you keep asking for are way to much\")", () => {
+  it("the walk-away version when there is one, else the expected", () => {
+    const i = idea("w", "den", "kuz", 5);
+    expect(pitchVersion(i)!.label).toBe("expected");
+    const walk = { ...i.versions[1]!, label: "walk-away" as const, get: ["p3"], getNames: ["2029 2nd"], mePerGame: 0.4, themPerGame: 1.5 };
+    const withWalk = { ...i, versions: [...i.versions, walk] };
+    expect(pitchVersion(withWalk)!.label).toBe("walk-away");
+    expect(pickPitches([withWalk], new Set())[0]!.message).toBe("Would you do Player kuz for 2029 2nd?");
+  });
+  it("a Reject counts against the player pitched: ours for a sell or a deadline target, theirs for a buy", () => {
+    expect(pitchFocus({ ideaKey: "sell:kylekuzma:den", give: ["Kyle Kuzma"], get: ["2029 2nd"] })).toBe("Kyle Kuzma");
+    expect(pitchFocus({ ideaKey: "deadline|deandre ayton|min|ask", give: ["Deandre Ayton"], get: ["Jerami Grant"] })).toBe("Deandre Ayton");
+    expect(pitchFocus({ ideaKey: "buy:jakelaravia:lal", give: ["Grant Williams"], get: ["Jake LaRavia"] })).toBe("Jake LaRavia");
   });
 });
 

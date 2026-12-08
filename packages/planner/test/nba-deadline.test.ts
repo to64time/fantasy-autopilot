@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type DeadlineBoardInput, type DeadlinePlan, deadlineBoard, deadlineKey, parseDeadlinePlan, parsePickName, phaseOn } from "../src";
+import { type DeadlineBoardInput, type DeadlinePlan, deadlineBoard, deadlineKey, parseDeadlinePlan, parsePickName, passKey, phaseOn } from "../src";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const real = parseDeadlinePlan(JSON.parse(readFileSync(root + "leagues/hawks/deadline-plan.json", "utf8")));
@@ -65,7 +65,7 @@ describe("tonight's deadline board", () => {
     expect(b.week?.label).toBe("Week 1");
   });
   it("after three days with no answer, Achiuwa's next target opens", () => {
-    const b = deadlineBoard(base("2026-12-09", { pitched: new Map([[deadlineKey("Ayton", "min", "ask"), "2026-12-07"]]) }));
+    const b = deadlineBoard(base("2026-12-09", { pitched: new Map([[deadlineKey("Ayton", "min", "ask", ["Grant", "2030 1st (MEM)"]), "2026-12-07"]]) }));
     expect(b.due.map((t) => t.teamId)).toEqual(["nyk"]);
   });
   it("a player in an open conversation waits; a busy team is skipped for the next", () => {
@@ -75,7 +75,7 @@ describe("tonight's deadline board", () => {
     expect(b.players.find((p) => p.name === "Ayton")!.targets[0]!.state).toBe("busy");
   });
   it("one pitch per team a night, and the night's limit", () => {
-    const b = deadlineBoard(base("2026-12-14", { pitched: new Map([[deadlineKey("Achiuwa", "nyk", "ask"), "2026-12-09"]]) }));
+    const b = deadlineBoard(base("2026-12-14", { pitched: new Map([[deadlineKey("Achiuwa", "nyk", "ask", ["Bagley", "2030 2nd (NY)"]), "2026-12-09"]]) }));
     // Ayton → Minnesota and Kuzma → Minnesota open the same night: Kuzma is queued, not moved to Toronto.
     expect(b.due.map((t) => `${t.give[0]}>${t.teamId}`)).toEqual(["Ayton>min"]);
     expect(b.players.find((p) => p.name === "Kuzma")!.targets[0]!.state).toBe("queued");
@@ -96,7 +96,7 @@ describe("tonight's deadline board", () => {
   });
   it("the floor: a team that heard the ask hears the floor once, a week later", () => {
     expect(phaseOn(plan, "2026-12-21").price).toBe("floor");
-    const asked = new Map([[deadlineKey("Ayton", "min", "ask"), "2026-12-17"], [deadlineKey("Achiuwa", "nyk", "ask"), "2026-12-09"]]);
+    const asked = new Map([[deadlineKey("Ayton", "min", "ask", ["Grant", "2030 1st (MEM)"]), "2026-12-17"], [deadlineKey("Achiuwa", "nyk", "ask", ["Bagley", "2030 2nd (NY)"]), "2026-12-09"]]);
     const b = deadlineBoard(base("2026-12-21", { pitched: asked }));
     const min = b.players.find((p) => p.name === "Ayton")!.targets[0]!;
     expect(min.state).toBe("later");
@@ -104,6 +104,24 @@ describe("tonight's deadline board", () => {
     expect(b.due.find((t) => t.teamId === "nyk")?.get).toEqual(["Bagley"]);
     const later = deadlineBoard(base("2026-12-24", { pitched: asked }));
     expect(later.players.find((p) => p.name === "Ayton")!.targets[0]!.state).toBe("due");
+  });
+  it("a pass sends that target to its floor at once; with no floor, or a second pass, it is dead (Dec 8 2026, fix 4)", () => {
+    const once = deadlineBoard(base("2026-12-09", { pitched: new Map([[deadlineKey("Ayton", "min", "ask", ["Grant", "2030 1st (MEM)"]), "2026-12-07"]]), passes: { [passKey("min", "Ayton")]: 1 } }));
+    const min = once.players.find((p) => p.name === "Ayton")!.targets[0]!;
+    expect(min.price).toBe("floor");
+    expect(min.get).toEqual(["Grant"]);
+    expect(min.state).toBe("due");
+    // No floor: dead once this very ask was heard; an ask the plan has changed since is still pitched.
+    const heard = new Map([[deadlineKey("Ayton", "phx", "ask", ["C. Johnson"]), "2026-12-10"]]);
+    expect(deadlineBoard(base("2026-12-14", { pitched: heard, passes: { [passKey("phx", "Ayton")]: 1 } })).players.find((p) => p.name === "Ayton")!.targets[1]!.state).toBe("dead");
+    expect(deadlineBoard(base("2026-12-10", { passes: { [passKey("phx", "Ayton")]: 1 } })).players.find((p) => p.name === "Ayton")!.targets[1]!.state).not.toBe("dead");
+    const twice = deadlineBoard(base("2026-12-09", { passes: { [passKey("min", "Ayton")]: 2 } }));
+    expect(twice.players.find((p) => p.name === "Ayton")!.targets[0]!).toMatchObject({ state: "dead", reason: "Minnesota passed 2 times" });
+  });
+  it("a changed ask is a new pitch: the key names the version", () => {
+    const old = new Map([[deadlineKey("Ayton", "min", "ask", ["Grant", "2030 1st (MEM)", "a 2nd"]), "2026-12-07"]]);
+    const b = deadlineBoard(base("2026-12-11", { pitched: old }));
+    expect(b.players.find((p) => p.name === "Ayton")!.targets[0]!.state).toBe("due");
   });
   it("nothing new on the last day or after the deadline", () => {
     expect(deadlineBoard(base("2027-01-15")).due).toEqual([]);

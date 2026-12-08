@@ -7,6 +7,7 @@
  * per player and one per team. The worker checks salaries and journals the pitches through the trade agent, where each
  * still waits for Kyle's Approve; nothing here sends anything.
  */
+import { PASSES_TO_STOP, passKey } from "./market";
 import { nbaNameKey } from "./league";
 
 export type DeadlinePrice = "ask" | "floor";
@@ -117,7 +118,8 @@ export function weekOn(plan: Pick<DeadlinePlan, "weeks">, day: string): Deadline
 }
 
 /** A journaled pitch's key: one per player, team and price, so a team that never answered the ask may hear the floor once. */
-export const deadlineKey = (player: string, teamId: string, price: DeadlinePrice) => `deadline|${nbaNameKey(player)}|${teamId}|${price}`;
+export const deadlineKey = (player: string, teamId: string, price: DeadlinePrice, get?: readonly string[]) =>
+  `deadline|${nbaNameKey(player)}|${teamId}|${price}${get ? `|${get.map(nbaNameKey).join("+")}` : ""}`;
 
 /** Days a player waits after a pitch before his next target hears from us (an answer usually comes within three). */
 export const ANSWER_DAYS = 3;
@@ -212,6 +214,11 @@ export interface DeadlineBoardInput {
   check?: (t: { teamId: string; give: readonly string[]; get: readonly string[] }) => DeadlineCheck | undefined;
   /** Pitches tonight at most (the trade agent's nightly limit). */
   max?: number;
+  /**
+   * Passes per `passKey(teamId, player)` (Kyle, Dec 8 2026, fix 4: an owner's "pass", a dead conversation, Kyle's
+   * Reject): one and that target goes to its floor at once (none: dead); `PASSES_TO_STOP` and it is dead.
+   */
+  passes?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -238,16 +245,20 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
     const talks = input.inTalks.has(me);
     let picked = false;
     const targets: DeadlineBoardTarget[] = s.targets.map((t) => {
-      const price: DeadlinePrice = phase.price === "floor" && t.floor ? "floor" : "ask";
+      const passed = input.passes?.[passKey(t.teamId, s.name)] ?? 0;
+      const price: DeadlinePrice = (phase.price === "floor" || passed > 0) && t.floor ? "floor" : "ask";
       const get = price === "floor" ? t.floor! : t.ask;
       const give = t.give ?? [s.name];
-      const key = deadlineKey(s.name, t.teamId, price);
-      const askKey = deadlineKey(s.name, t.teamId, "ask");
+      // The key names the version (Dec 8 2026): a price the plan changes is a new pitch, never the one already heard.
+      const key = deadlineKey(s.name, t.teamId, price, get);
+      const askKey = deadlineKey(s.name, t.teamId, "ask", t.ask);
       const base = { teamId: t.teamId, team: t.team, price, give, get, key, why: t.why, from: t.from };
+      if (passed >= PASSES_TO_STOP) return { ...base, state: "dead" as const, reason: `${t.team} passed ${passed} times` };
       const pitchedAt = input.pitched.get(key) ?? (price === "ask" ? t.sent : undefined);
+      if (passed > 0 && !t.floor && pitchedAt) return { ...base, state: "dead" as const, reason: `${t.team} passed, and the plan has no lower price` };
       if (pitchedAt) return { ...base, state: "pitched" as const, pitchedAt };
       const askAt = input.pitched.get(askKey) ?? t.sent;
-      if (price === "floor" && askAt && daysBetween(askAt, today) < FLOOR_AFTER_DAYS) return { ...base, state: "later" as const, reason: `heard the ask ${askAt}; the floor after ${FLOOR_AFTER_DAYS} days` };
+      if (price === "floor" && !passed && askAt && daysBetween(askAt, today) < FLOOR_AFTER_DAYS) return { ...base, state: "later" as const, reason: `heard the ask ${askAt}; the floor after ${FLOOR_AFTER_DAYS} days` };
       if (sold || closed) return { ...base, state: "later" as const };
       if (input.dead?.has(`${t.teamId}|${me}`)) return { ...base, state: "dead" as const, reason: "that conversation was closed as dead" };
       const gone = [...get.filter((p) => input.theirs?.(t.teamId, p) === false), ...give.filter((g) => nbaNameKey(g) !== me && onRoster !== undefined && !onRoster.has(nbaNameKey(g)))];
@@ -260,7 +271,7 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
       if (picked) return { ...withCheck, state: "later" as const };
       picked = true; // the first open target is his next, whatever tonight's limits do with it
       if (talks) return { ...withCheck, state: "later" as const, reason: "he is in an open conversation" };
-      if (waitingOnAnswer) return { ...withCheck, state: "later" as const, reason: `waits for the answer to ${lastPitch}'s pitch` };
+      if (waitingOnAnswer && !passed) return { ...withCheck, state: "later" as const, reason: `waits for the answer to ${lastPitch}'s pitch` };
       if (!check) return { ...withCheck, state: "later" as const, reason: "salaries not checked tonight" };
       if (teamsTonight.has(t.teamId) || due.length >= max) return { ...withCheck, state: "queued" as const, reason: "tonight's limit" };
       teamsTonight.add(t.teamId);

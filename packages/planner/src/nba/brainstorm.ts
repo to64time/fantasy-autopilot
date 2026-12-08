@@ -15,7 +15,8 @@
  */
 import type { TradeLotteryView } from "./finish-odds";
 import { type Cap, type CapBand, capBand, stepienGaps, taxBill } from "@fa/rules";
-import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
+import { type SalaryVerdict, type Timeline, nbaNameKey, timelineWeights } from "./league";
+import { type FirstsLine, type MarketTrade, PASSES_TO_STOP, firstsLine, passKey } from "./market";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
 
@@ -41,6 +42,12 @@ export const MAX_FIRSTS_EXPECTED = 1;
 export const MAX_FIRSTS_ASK = 2;
 /** Each "gives too much" on an idea raises the least we take (or lowers the most we pay) by this much a game. */
 export const PRICE_STEP = 0.25;
+/**
+ * The other team's cost of salary it takes on past this season, as a share of the going rate (Kyle, Dec 8 2026: "Apply
+ * all five fixes", fix 3: a dump is priced as the cap room it costs them; contenders over the aprons value expiring
+ * money). Counted on their side whenever the salaries are known (`salaryCost`), whatever my side's salary mode.
+ */
+export const THEIR_SALARY_WEIGHT = 1;
 /** Kyle's compete season (Oct 28 2026; front-office.json `competeSeason`, 2030 = 2029-30) when the caller passes none. */
 export const DEFAULT_COMPETE_SEASON = 2030;
 /** A "wrong team" lowers that team's ideas by this much a game in the ranking. */
@@ -137,6 +144,16 @@ export interface BrainstormInput {
    * versions picked and the ideas ordered by my gain less it) or only rides on each version (shadow).
    */
   salaryCost?: { salary: (id: string) => ReadonlyArray<number> | undefined; perPoint: number; rank: boolean };
+  /**
+   * The league's real trades (#woj-bombs; `marketTrades`): the weakest player a first bought sets the line under which
+   * a sell asks for no first (Kyle, Dec 8 2026, fix 5).
+   */
+  market?: readonly MarketTrade[];
+  /**
+   * Passes per `passKey(teamId, player)` (an owner's "pass" in his DM, a conversation closed as dead, Kyle's Reject of a
+   * pitch): one lowers the least we take by `PRICE_STEP`, `PASSES_TO_STOP` and that team gets no idea for him (fix 4).
+   */
+  passes?: Readonly<Record<string, number>>;
 }
 
 export interface BrainstormVersion {
@@ -461,9 +478,13 @@ function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly B
   const rest = seasonDeltas(team.players, get.filter((a) => !cur(a)), give.filter((a) => !cur(a)), S, lineup);
   const currency = theirs.map((d, s) => d - rest[s]!);
   const den = timelineW.reduce((t, x, s) => t + x * games[s]!, 0);
-  const them = den ? (weighted(rest, timelineW) + weighted(currency, leagueW)) / den : 0;
-  const gross = per(mine, input.rules.weights);
   const sal = salaryCostOf(input, give, get);
+  // Fix 3 (Dec 8 2026): the salary they take on past this season costs them its cap room at the going rate, by their
+  // timeline; salary they send us past this season is room they gain. This season's money is the CBA check's business.
+  const perPoint = input.salaryCost?.perPoint ?? 0;
+  const theirSalary = sal.salBy && perPoint > 0 ? sal.salBy.reduce((t, d, s) => (s === 0 ? t : t + (timelineW[s]! * -d) / perPoint), 0) * THEIR_SALARY_WEIGHT : 0;
+  const them = den ? (weighted(rest, timelineW) + weighted(currency, leagueW) - theirSalary) / den : 0;
+  const gross = per(mine, input.rules.weights);
   const me = input.salaryCost?.rank && sal.cost !== undefined ? gross - sal.cost : gross;
   return { me, gross, today: per(mine, leagueW), them, ...sal };
 }
@@ -550,18 +571,60 @@ export function firstLegal(input: BrainstormInput, team: BrainstormTeam, label: 
  * the most I pay while my gain stays at the floor. When we receive, the expected version and the walk-away take at
  * most `MAX_FIRSTS_EXPECTED` of their firsts and the ask at most `MAX_FIRSTS_ASK`; a buy's firsts are ours (`firsts` 0).
  */
-function threeVersions(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], kind: BrainstormKind, floor: number): BrainstormVersion[] | undefined {
-  const fair = cands.filter((c) => c.v.them >= 0 && c.v.me >= floor && c.firsts <= MAX_FIRSTS_EXPECTED);
+function threeVersions(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], kind: BrainstormKind, floor: number, maxFirsts = MAX_FIRSTS_ASK): BrainstormVersion[] | undefined {
+  const fair = cands.filter((c) => c.v.them >= 0 && c.v.me >= floor && c.firsts <= Math.min(MAX_FIRSTS_EXPECTED, maxFirsts));
   const expected = firstLegal(input, team, "expected", [...fair].sort((a, b) => better(a, b, (c) => c.v.me)), new Set());
   if (!expected) return undefined;
   const used = new Set([expected.c]);
-  const askPool = cands.filter((c) => c.v.them >= -ASK_SLACK && c.v.me > expected.c.v.me + 0.05 && c.firsts <= MAX_FIRSTS_ASK);
+  const askPool = cands.filter((c) => c.v.them >= -ASK_SLACK && c.v.me > expected.c.v.me + 0.05 && c.firsts <= Math.min(MAX_FIRSTS_ASK, maxFirsts));
   const ask = firstLegal(input, team, "ask", [...askPool].sort((a, b) => better(a, b, (c) => c.v.me)), used);
   if (ask) used.add(ask.c);
   const walkPool = kind === "buy" ? fair.filter((c) => c.v.them > expected.c.v.them + 0.05) : fair.filter((c) => c.v.me < expected.c.v.me - 0.05);
   // Sell / absorb: the smallest gain for me still at the floor; buy: the most they get while mine stays at it.
   const walk = firstLegal(input, team, "walk-away", [...walkPool].sort((a, b) => (kind === "buy" ? better(a, b, (c) => c.v.them) : better(a, b, (c) => -c.v.me))), used);
   return [...(ask ? [ask.v] : []), expected.v, ...(walk ? [walk.v] : [])];
+}
+
+/** This season's 82-game pace (fantasy points): `values[0]` is the rest of this season only. */
+function paceOf(input: Pick<BrainstormInput, "gamesLeft">, a: Pick<BrainstormAsset, "values">): number {
+  return input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0);
+}
+
+/**
+ * What the market prices a player on: this season's 82-game pace and next season's value, averaged (a buyer pays for
+ * now and the year after; a player hurt today keeps his next season).
+ */
+export function marketValueOf(input: Pick<BrainstormInput, "gamesLeft">, a: Pick<BrainstormAsset, "values">): number {
+  return (paceOf(input, a) + (a.values[1] ?? 0)) / 2;
+}
+
+/** The market's line for a first (`firstsLine`) on this input's values, by name across the league. */
+export function marketLine(input: BrainstormInput): FirstsLine {
+  if (!input.market?.length) return { comps: [] };
+  const pace = new Map<string, number>();
+  for (const a of [...input.me.players, ...input.teams.flatMap((t) => t.players)]) if (a.kind === "player") pace.set(nbaNameKey(a.name), marketValueOf(input, a));
+  return firstsLine(input.market, (n) => pace.get(nbaNameKey(n)));
+}
+
+/**
+ * The most firsts a sell of `focus` asks for (Kyle, Dec 8 2026, fixes 1 and 5): none for a contract ending this season
+ * (an expiring vet goes for players and seconds), none for a player under the market's line (no first in this league
+ * bought anyone weaker); else the usual caps. With the reason, for the idea's notes.
+ */
+export function sellFirstsCap(input: BrainstormInput, focus: BrainstormAsset, line: FirstsLine = marketLine(input)): { max: number; why?: string } {
+  const expiring = !!focus.through && seasonEnd(focus.through) <= seasonEnd(input.currentSeason);
+  if (expiring) return { max: 0, why: `no first asked: ${focus.name}'s contract ends this season, and expiring vets go for players and seconds` };
+  const value = marketValueOf(input, focus);
+  if (line.line !== undefined && value < line.line) {
+    const weakest = line.comps[0];
+    return { max: 0, why: `no first asked: ${focus.name}'s value (${Math.round(value)} points a season, now and next) is under the least a first has bought in this league (${weakest ? `${weakest.player}, ${weakest.pace}` : line.line})` };
+  }
+  return { max: MAX_FIRSTS_ASK };
+}
+
+/** Passes on this team and player (`BrainstormInput.passes`). */
+function passesOn(input: BrainstormInput, teamId: string, player: string): number {
+  return input.passes?.[passKey(teamId, player)] ?? 0;
 }
 
 function tagsOf(input: BrainstormInput, team: BrainstormTeam, kind: BrainstormKind): BrainstormTag[] {
@@ -683,9 +746,10 @@ export interface InquiryCounter {
  * When no version leaves them even: the best for Kyle that costs them at most `BEST_FOR_YOU_SLACK` a game, else the one
  * that costs them least of those that gain him anything (an inquiry's counter and the buyer screen alike).
  */
-function bestForYouOf(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], floor: number): { c: Candidate; v: BrainstormVersion } | undefined {
-  const near = cands.filter((c) => c.v.me > floor && c.firsts <= MAX_FIRSTS_ASK && c.v.them >= -BEST_FOR_YOU_SLACK);
-  return firstLegal(input, team, "expected", [...near].sort((a, b) => better(a, b, (c) => c.v.me)), new Set()) ?? firstLegal(input, team, "expected", cands.filter((c) => c.v.me > floor).sort((a, b) => b.v.them - a.v.them), new Set());
+function bestForYouOf(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], floor: number, maxFirsts = MAX_FIRSTS_ASK): { c: Candidate; v: BrainstormVersion } | undefined {
+  const capped = cands.filter((c) => c.firsts <= Math.min(MAX_FIRSTS_ASK, maxFirsts));
+  const near = capped.filter((c) => c.v.me > floor && c.v.them >= -BEST_FOR_YOU_SLACK);
+  return firstLegal(input, team, "expected", [...near].sort((a, b) => better(a, b, (c) => c.v.me)), new Set()) ?? firstLegal(input, team, "expected", capped.filter((c) => c.v.me > floor).sort((a, b) => b.v.them - a.v.them), new Set());
 }
 
 export function inquiryCounters(input: BrainstormInput, q: { teamId: string; focusId: string; theirIds?: readonly string[] }): InquiryCounter | undefined {
@@ -698,14 +762,21 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
   }
   const reactions = input.reactions ?? [];
   const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
-  const floor = PRICE_STEP * reactions.filter((r) => r.key === key && r.reason === "gives-too-much").length;
+  const raised = PRICE_STEP * reactions.filter((r) => r.key === key && r.reason === "gives-too-much").length;
+  const passed = passesOn(input, team.teamId, focus.name);
+  const floor = raised - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
   const banned = new Set(reactions.filter((r) => r.kind === "sell" && nameKey(r.focus) === nameKey(focus.name) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));
   const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned);
-  const versions: CounterVersion[] = threeVersions(input, team, cands, "sell", floor) ?? [];
-  const notes: string[] = floor ? [`your "gives too much" on this idea raised the least we take by ${floor.toFixed(2)} a game`] : [];
+  const cap = sellFirstsCap(input, focus);
+  const versions: CounterVersion[] = threeVersions(input, team, cands, "sell", floor, cap.max) ?? [];
+  const notes: string[] = [
+    ...(raised ? [`your "gives too much" on this idea raised the least we take by ${raised.toFixed(2)} a game`] : []),
+    ...(passed ? [`${team.name} passed on him ${passed === 1 ? "once" : `${passed} times`}: the price came down ${PRICE_STEP.toFixed(2)} a game`] : []),
+    ...(cap.why ? [cap.why] : []),
+  ];
   let bestForYou: CounterVersion | undefined;
   if (!versions.length) {
-    const pick = bestForYouOf(input, team, cands, floor);
+    const pick = bestForYouOf(input, team, cands, floor, cap.max);
     if (pick) {
       bestForYou = { ...pick.v, label: "best-for-you" };
       notes.push(`no version leaves ${team.name} even: the best one for you ${pick.c.v.them >= -BEST_FOR_YOU_SLACK ? `that costs them at most ${BEST_FOR_YOU_SLACK} a game` : "costs them the least of those that gain you anything"} (${r2(pick.c.v.them)} a game for them).`);
@@ -786,13 +857,13 @@ function buyerTeam(input: BrainstormInput, team: BrainstormTeam): BuyerTeam {
  * One team's row on the buyer screen for one of my sells: the expected version (else the best for Kyle, else why none),
  * its picks and grade after salary, their payroll after, and their players whose salary alone is a legal take-back.
  */
-function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, cands: readonly Candidate[], versions: BrainstormVersion[] | undefined, floor: number, notes: string[]): BuyerRow {
+function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, cands: readonly Candidate[], versions: BrainstormVersion[] | undefined, floor: number, notes: string[], maxFirsts = MAX_FIRSTS_ASK): BuyerRow {
   const currentEnd = seasonEnd(input.currentSeason);
   const expected = versions?.find((v) => v.label === "expected");
   let lead: CounterVersion | undefined = expected;
   let reason: string | undefined;
   if (!lead) {
-    const best = bestForYouOf(input, team, cands, floor);
+    const best = bestForYouOf(input, team, cands, floor, maxFirsts);
     if (best) {
       lead = { ...best.v, label: "best-for-you" };
       const them = r2(best.c.v.them);
@@ -869,6 +940,7 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const snoozed = reactions.filter((r) => r.reason === "not-now").map((r) => ({ key: r.key, until: addDays(r.date, SNOOZE_DAYS) })).filter((s) => s.until > input.date);
   const isSnoozed = (key: string) => snoozed.some((s) => s.key === key);
   const maxPlayers = rules.maxPerSide;
+  const line = marketLine(input);
   const ideas: BrainstormIdea[] = [];
   // The buyer screen (build D): every team for each sell, beside the ideas' best three.
   const buyerTeams: BuyerTeam[] = [];
@@ -900,13 +972,19 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     for (const focus of sells) {
       const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name));
       const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
-      const floor = priceFloor(key);
-      const versions = threeVersions(input, team, cands, "sell", floor);
-      const floorNote = floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : [];
-      finish("sell", team, focus, versions, floorNote);
+      const passed = passesOn(input, team.teamId, focus.name);
+      const floor = priceFloor(key) - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
+      const cap = sellFirstsCap(input, focus, line);
+      const versions = threeVersions(input, team, cands, "sell", floor, cap.max);
+      const floorNote = [
+        ...(priceFloor(key) ? [`your "gives too much" raised the least we take by ${priceFloor(key).toFixed(2)} a game`] : []),
+        ...(passed ? [passed >= PASSES_TO_STOP ? `${team.name} passed ${passed} times: not pitched again` : `${team.name} passed once: the price came down ${PRICE_STEP.toFixed(2)} a game`] : []),
+        ...(cap.why ? [cap.why] : []),
+      ];
+      if (passed < PASSES_TO_STOP) finish("sell", team, focus, versions, floorNote);
       const until = snoozed.find((s) => s.key === key)?.until;
       const rowNotes = [...floorNote, ...(until ? [`your "not now" hides this idea until ${until}`] : []), ...(wrongTeam(team.teamId) ? [`you marked ${team.name} "wrong team"`] : [])];
-      screens.get(focus.id)!.push(buyerRow(input, team, focus, cands, versions, floor, rowNotes));
+      screens.get(focus.id)!.push(buyerRow(input, team, focus, cands, versions, floor, rowNotes, cap.max));
     }
 
     // ---- Buy: a shopped player who fits the compete season, for our picks and expiring salary ----
@@ -929,6 +1007,7 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
         }
         const key = `buy:${nameKey(focus.name)}:${team.teamId}`;
         const floor = priceFloor(key);
+        if (passesOn(input, team.teamId, focus.name) >= PASSES_TO_STOP) continue;
         finish("buy", team, focus, threeVersions(input, team, cands, "buy", floor), [`on ${team.name}'s trade block (Slack)`, ...(floor ? [`your "gives too much" lowered the most we pay by ${floor.toFixed(2)} a game`] : [])]);
       }
     }
@@ -949,6 +1028,7 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
           }
         }
         const key = `absorb:${nameKey(focus.name)}:${team.teamId}`;
+        if (passesOn(input, team.teamId, focus.name) >= PASSES_TO_STOP) continue;
         finish("absorb", team, focus, threeVersions(input, team, cands, "absorb", priceFloor(key)), [`${team.name} is over apron 2 (${money(team.payroll)}): it cannot take back more salary than it sends`]);
       }
     }
@@ -963,6 +1043,9 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const notes = [
     `${sells.length} to sell (${sells.map((a) => a.name).join(", ") || "none"}): the contracts ending in ${input.currentSeason}${rules.sell.names.length ? ` and ${rules.sell.names.join(", ")}` : ""}; untouchable: ${rules.untouchable.join(", ") || "none"}.`,
     "Picks are valued by their round (the spread of its real outcomes in a lineup, nba-dynasty-v1.2); a rebuilder's first breaks ties, never changes a number.",
+    line.line !== undefined
+      ? `The market's line for a first: ${line.line} points a season (${line.comps.map((c) => `${c.player} ${c.pace}`).join(", ")}, from ${input.market!.length} league trades); a sell under it asks for no first.`
+      : `No league trade read shows what a first buys${input.market?.length ? ` (${input.market.length} trades read)` : ""}: only expiring contracts are kept from asking for one.`,
   ];
   const buyers: Buyers = {
     teams: buyerTeams,

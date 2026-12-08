@@ -70,7 +70,7 @@ export function offerState(rows: readonly OfferRow[], now: Date): { busyTeams: S
 }
 
 /** Tonight's board from the brainstorm's reads (the same books, picks and CBA check). */
-export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number }): DeadlineSnapshot {
+export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number; passes?: Readonly<Record<string, number>> }): DeadlineSnapshot {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   const myOwned = myPicksOf(ctx.capRead?.payload.page.picks, mine?.picks).map((p) => ({ year: p.year, round: p.round, from: p.from }));
   const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
@@ -88,6 +88,7 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
     busyTeams,
     inTalks,
     dead,
+    ...(o.passes ? { passes: o.passes } : {}),
     theirs: (teamId, p) => {
       const pick = parsePickName(p);
       if (pick) {

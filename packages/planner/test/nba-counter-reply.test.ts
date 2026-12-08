@@ -98,12 +98,13 @@ describe("draftCounterReply", () => {
     const d = draftCounterReply(input(), { ...base, theirs: [theirs], pitched })!;
     expect(d.reply).toBe("counter");
     expect(d.message).toBe(counterMessage(d.ours!));
-    expect(d.message).toBe("Can't do that one. Would you do Kyle Kuzma for 2028 1st (CON) + 2027 2nd (CON)?");
+    // Kuzma's deal ends this season: an expiring vet's counter asks for no first (Dec 8 2026, fix 1).
+    expect(d.message).toBe("Can't do that one. Would you do Kyle Kuzma for C Depth0 + 2027 2nd (CON)?");
     expect(gainOf(d.ours!)).toBeGreaterThanOrEqual(0);
     expect(d.ours!.salary.verdict).toBe("legal");
     expect(d.why[0]).toMatch(/^Counter: it costs you/);
     // The pitch itself is never offered again.
-    const asPitched = draftCounterReply(input(), { ...base, theirs: [theirs], pitched: ov(["kuz"], ["2028|1|CON", "2027|2|CON"], { give: ["Kyle Kuzma"], get: ["2028 1st (CON)", "2027 2nd (CON)"] }) })!;
+    const asPitched = draftCounterReply(input(), { ...base, theirs: [theirs], pitched: ov(["kuz"], ["c0", "2027|2|CON"], { give: ["Kyle Kuzma"], get: ["C Depth0", "2027 2nd (CON)"] }) })!;
     expect(asPitched.message).not.toBe(d.message);
   });
 

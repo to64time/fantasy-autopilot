@@ -1,0 +1,125 @@
+/**
+ * What the asks learn from (Kyle, Dec 8 2026: "the trades you keep asking for are way to much"; card "Apply all five
+ * fixes"): the league's real trades set the line for a first, and passes bring the price down, then stop the pitches.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, brainstormTrades, countPasses, firstsLine, gradeTrade, inquiryCounters, isPass, marketLine, marketTrades, offerPasses, parseMarketTrade, parseTradeRules, passKey, sellFirstsCap } from "../src";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
+
+// The feed's lines as WOJ Bombs posted them (Dec 2026).
+const LEBRON = ":left_right_arrow: *Trade* — Miami Heat send LeBron James to Los Angeles Lakers for Aaron Nesmith, 2027 2nd (TOR), 2029 1st (OKC). /nba/trades";
+const POOLE = ":left_right_arrow: *Trade* — Atlanta Hawks send Jordan Poole to Indiana Pacers for Deandre Ayton, 2031 2nd (IND), 2032 2nd (IND). /nba/trades";
+const SWAP = ":left_right_arrow: *Trade* — Minnesota Timberwolves send Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC). /nba/trades";
+
+describe("the league's real trades", () => {
+  it("reads a feed line's two sides, and nothing else", () => {
+    const t = parseMarketTrade(LEBRON, "2026-12-02T22:30:57Z")!;
+    expect(t.a).toEqual({ team: "Miami Heat", sent: ["LeBron James"] });
+    expect(t.b).toEqual({ team: "Los Angeles Lakers", sent: ["Aaron Nesmith", "2027 2nd (TOR)", "2029 1st (OKC)"] });
+    expect(parseMarketTrade(":white_check_mark: *Kris Dunn* — Agency accepted offer from LA Clippers (2yr / $10M total). /nba/offers/1", "x")).toBeUndefined();
+    expect(marketTrades([{ at: "2", text: LEBRON }, { at: "1", text: LEBRON }, { at: "3", text: POOLE }])).toHaveLength(2);
+  });
+
+  it("the line for a first is the weakest player a first bought; a swap of a first and a better player is not counted", () => {
+    const pace: Record<string, number> = { "LeBron James": 3300, "Aaron Nesmith": 1500, "Deandre Ayton": 2400, "Jordan Poole": 2000, "Reed Sheppard": 2600, "Julian Champagnie": 1400 };
+    const line = firstsLine(marketTrades([{ at: "1", text: LEBRON }, { at: "2", text: POOLE }, { at: "3", text: SWAP }]), (n) => pace[n]);
+    expect(line.line).toBe(3300);
+    expect(line.comps.map((c) => c.player)).toEqual(["LeBron James"]);
+    expect(firstsLine([], () => 1).line).toBeUndefined();
+  });
+});
+
+describe("passes", () => {
+  it("reads a pass, never a counter", () => {
+    for (const t of ["Meh Precious doesn’t do much for me", "Appreciate the offer, but I'll pass. I value Grant's expiring contract", "it doesn’t do much for me", "value Grant's expiring, not super interested in Achiuwa or Trent", "I'll pass", "no thanks", "no"]) expect(isPass(t)).toBe(true);
+    for (const t of ["what about Poeltl and a 2nd instead?", "would you do it for a 2030 2nd", "let me think about it"]) expect(isPass(t)).toBe(false);
+  });
+
+  it("counts a turned-down offer and a dead conversation once each, per player in the offer", () => {
+    const row = (teamId: string, status: string, by: "me" | "them", last: { by: "me" | "them"; text: string }, players: string[]) => ({ thread: { teamId, last }, by, status, players });
+    const passes = countPasses(
+      offerPasses([
+        row("min", "open", "me", { by: "them", text: "not super interested in Achiuwa or Trent" }, ["Precious Achiuwa", "Gary Trent Jr."]),
+        row("den", "dead", "me", { by: "me", text: "Would you do…" }, ["Precious Achiuwa"]),
+        row("nyk", "open", "me", { by: "me", text: "Would you do…" }, ["Precious Achiuwa"]),
+        row("phx", "open", "them", { by: "them", text: "pass" }, ["Kyle Kuzma"]), // their own offer: no pass of ours
+      ]),
+    );
+    expect(passes).toEqual({ [passKey("min", "Precious Achiuwa")]: 1, [passKey("min", "Gary Trent Jr.")]: 1, [passKey("den", "Precious Achiuwa")]: 1 });
+  });
+});
+
+// The brainstorm's small league (as nba-brainstorm.test.ts builds it).
+const player = (id: string, values: number[], extra: Partial<BrainstormAsset> = {}): BrainstormAsset => ({ id, name: extra.name ?? id, kind: "player", values, ...extra });
+const pick = (year: number, round: 1 | 2, from: string, values: number[]): BrainstormAsset => ({ id: `pick:${year}|${round}|${from}`, name: `${year} ${round === 1 ? "1st" : "2nd"} (${from})`, kind: "pick", values, pick: { year, round, from } });
+const depth = (prefix: string, n: number, v: number, salary: number) => Array.from({ length: n }, (_, i) => player(`${prefix}${i}`, [v, v, v, v, v], { salary, through: "2028-29", age: 27 }));
+const me = (): BrainstormInput["me"] => ({
+  name: "Atlanta Hawks",
+  players: [
+    player("kuz", [1200, 900, 600, 300, 100], { name: "Kyle Kuzma", salary: 35_000_000, through: "2026-27", age: 31 }),
+    player("ayt", [1500, 1400, 1200, 900, 600], { name: "Deandre Ayton", salary: 8_000_000, through: "2027-28", age: 28 }),
+    ...depth("a", 6, 800, 5_000_000),
+  ],
+  picks: [pick(2027, 2, "ATL", [0, 161, 219, 225, 236])],
+});
+const contender = (): BrainstormTeam => ({
+  teamId: "con",
+  name: "Contender",
+  timeline: "contender",
+  payroll: 205_000_000,
+  players: [...depth("c", 7, 700, 6_000_000), player("big", [3000, 3000, 2800, 2500, 2000], { name: "Big Star", salary: 40_000_000, through: "2029-30", age: 29 })],
+  picks: [pick(2027, 1, "CON", [0, 629, 826, 901, 893]), pick(2028, 1, "CON", [0, 0, 629, 826, 901]), pick(2027, 2, "CON", [0, 161, 219, 225, 236]), pick(2028, 2, "CON", [0, 0, 161, 219, 225])],
+  shopping: [],
+});
+const base = (over: Partial<BrainstormInput> = {}): BrainstormInput => ({ me: { ...me(), players: [...me().players] }, teams: [contender()], rules: { ...rules, sell: { ...rules.sell, names: ["Deandre Ayton"] } }, decay: 0.9, gamesLeft: 72, currentSeason: "2026-27", apron2: 221_686_000, date: "2026-12-08", ...over });
+const firstsIn = (names: readonly string[]) => names.filter((n) => / 1st /.test(` ${n} `)).length;
+
+describe("the asks", () => {
+  it("an expiring vet asks for no first in any version", () => {
+    const b = brainstormTrades(base());
+    const kuz = b.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma");
+    for (const v of kuz?.versions ?? []) expect(firstsIn(v.getNames)).toBe(0);
+    expect(sellFirstsCap(base(), me().players[0]!).max).toBe(0);
+  });
+
+  it("a player under the market's line asks for no first; with no trade read he may", () => {
+    const ayton = me().players[1]!;
+    expect(sellFirstsCap(base(), ayton).max).toBeGreaterThan(0);
+    // A first bought Big Star (pace far above Ayton's): Ayton is under the line.
+    const market = marketTrades([{ at: "1", text: ":left_right_arrow: *Trade* — Contender send Big Star to Somebody for c0, 2030 1st (SOM). /nba/trades" }]);
+    const input = base({ market });
+    expect(marketLine(input).line).toBeGreaterThan(2000);
+    expect(sellFirstsCap(input, ayton)).toMatchObject({ max: 0, why: expect.stringMatching(/under the least a first has bought in this league \(Big Star/) });
+    for (const i of brainstormTrades(input).ideas.filter((x) => x.focus.name === "Deandre Ayton")) for (const v of i.versions) expect(firstsIn(v.getNames)).toBe(0);
+  });
+
+  it("one pass lowers the least we take a step; two and that team gets no idea for him", () => {
+    const once = brainstormTrades(base({ passes: { [passKey("con", "Deandre Ayton")]: 1 } }));
+    const idea = once.ideas.find((i) => i.focus.name === "Deandre Ayton" && i.teamId === "con");
+    if (idea) expect(idea.notes.join(" ")).toMatch(/Contender passed once: the price came down 0.25 a game/);
+    const twice = brainstormTrades(base({ passes: { [passKey("con", "Deandre Ayton")]: 2 } }));
+    expect(twice.ideas.some((i) => i.focus.name === "Deandre Ayton" && i.teamId === "con")).toBe(false);
+    const counter = inquiryCounters(base({ passes: { [passKey("con", "Deandre Ayton")]: 1 } }), { teamId: "con", focusId: "ayt" });
+    expect(counter?.notes.join(" ")).toMatch(/Contender passed on him once/);
+  });
+
+  it("salary they take on past this season counts against the trade on their side", () => {
+    const salary = (id: string) => {
+      const a = [...me().players, ...contender().players].find((x) => x.id === id);
+      if (!a || a.salary == null) return undefined;
+      const end = Number(a.through!.slice(0, 4)) - 2026;
+      return [0, 1, 2, 3, 4].map((s) => (s <= end ? a.salary! : 0));
+    };
+    // Ayton ($8M through 2027-28) for a second: they take $8M of next season's money.
+    const q = { teamId: "con", give: ["ayt"], get: ["pick:2027|2|CON"] };
+    const plain = gradeTrade(base(), q).version!;
+    const priced = gradeTrade(base({ salaryCost: { salary, perPoint: 15_000, rank: false } }), q).version!;
+    expect(priced.themPerGame).toBeLessThan(plain.themPerGame);
+    // Kuzma's deal ends this season: nothing past it, nothing counted.
+    const k = { teamId: "con", give: ["kuz"], get: ["pick:2027|2|CON"] };
+    expect(gradeTrade(base({ salaryCost: { salary, perPoint: 15_000, rank: false } }), k).version!.themPerGame).toBeCloseTo(gradeTrade(base(), k).version!.themPerGame, 2);
+  });
+});

@@ -11,7 +11,7 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay } from "@fa/ingest";
-import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type SalaryBook, type TradeInquiry, detectInquiries, fodsPayroll, inquiryCounters, myFodsBook, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
+import { type BrainstormInput, type CounterVersion, type InquiryCounter, type InquiryPush, type LeagueTalk, type MarketTrade, type SalaryBook, type TradeInquiry, detectInquiries, fodsPayroll, inquiryCounters, myFodsBook, inquiryPush, leadCounter, teamShortName } from "@fa/planner";
 import { type FinishSnapshot, FINISH_KIND, lotteryAlertLines } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -21,6 +21,7 @@ import { ideaLotteries } from "./hawks-finish";
 import { hawksDpeInForce } from "./hawks-dpe";
 import { type HawksLeagueSnapshot, partnerBook, teamAssets, withResign } from "./hawks-league";
 import { offerTeams } from "./hawks-offers";
+import { leagueMarketTrades, tradePasses } from "./trade-market";
 
 const HAWKS = "hawks";
 /** Inquiry pushes per read at most, beside the offers' and League talk's own caps (the rest wait for the next read). */
@@ -78,8 +79,22 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
     decay: league.window?.decay ?? 0.9,
     gamesLeft: Math.max(0, ...mine.ros.map((r) => r.gamesRemaining)),
     reactions: await tradeReactions(db),
+    // What the asks learn from (Kyle, Dec 8 2026: "Apply all five fixes"): the league's trades and the passes.
+    ...(await marketAndPasses(db, deps)),
   });
   return input ? { input } : { note: "no dynasty values for the Hawks on the league map" };
+}
+
+/** The league's real trades and the passes, for a counter priced as the nightly ideas are; none when the read fails. */
+async function marketAndPasses(db: Db, deps: { now: Date; talk?: LeagueTalk }): Promise<{ market?: MarketTrade[]; passes?: Record<string, number> }> {
+  try {
+    // hawks-slack imports this module: loaded here, at run time, so neither waits on the other.
+    const { offerCloses, talkRows } = await import("./hawks-slack");
+    const rows = deps.talk ? talkRows(deps.talk, await offerCloses(db), deps.now) : [];
+    return { market: await leagueMarketTrades(db), passes: await tradePasses(db, rows) };
+  } catch {
+    return {};
+  }
 }
 
 /** A card of the contracts board (`hawks-contracts`): the call on one of Kyle's players. */

@@ -12,12 +12,13 @@
  */
 import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
 import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, saveDeadlineBoard } from "./hawks-deadline";
+import { leagueMarketTrades, tradePasses } from "./trade-market";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type MarketTrade, type OfferRow, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
 import { draftSlotValue } from "@fa/models";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -547,6 +548,18 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let summerNote = "no summer uses: no trade rules or no brainstorm input";
   try {
     const rules = frontOfficeConfig().trades;
+    // What the asks learn from (Kyle, Dec 8 2026: "Apply all five fixes"): the league's real trades and the passes.
+    // A failed read leaves the asks as before, never the brainstorm unbuilt.
+    let market: MarketTrade[] = [];
+    let passes: Record<string, number> = {};
+    let offerRowsNow: OfferRow[] = [];
+    try {
+      offerRowsNow = talk ? talkRows(talk.payload, await offerCloses(db), deps.now) : [];
+      market = await leagueMarketTrades(db);
+      passes = await tradePasses(db, offerRowsNow);
+    } catch (e) {
+      finishNote += `; market and passes not read: ${(e as Error).message}`;
+    }
     const brainstormCtx: BuildContext | undefined = rules
       ? {
           now: deps.now,
@@ -568,6 +581,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           ...(salaryCost ? { salaryCost } : {}),
           salaryNote,
           through: salaries.through,
+          market,
+          passes,
         }
       : undefined;
     const snap = brainstormCtx ? buildBrainstorm(brainstormCtx) : undefined;
@@ -595,7 +610,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
         let deadline: DeadlinePitches | undefined;
         try {
-          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT });
+          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT, passes });
           await saveDeadlineBoard(db, board, deps.now);
           const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
           deadline = { due: board.due.map((t) => ({ player: by.get(t) ?? t.give[0]!, target: t })), players: new Set(board.players.filter((p) => p.status !== "sold").map((p) => nbaNameKey(p.name))) };

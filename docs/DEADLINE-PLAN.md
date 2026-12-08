@@ -24,6 +24,15 @@ stays in the G League; G-League cash is never an asset.
   after it.
 - **The site:** `/l/hawks/deadline` (tab "Deadline").
 
+## Repriced Dec 8 2026 (Kyle: "the trades you keep asking for are way to much")
+No target asks for a first any more: in this league firsts went with LeBron, LaVine and Morant, and the Hawks'
+sellers are none of them. Dumps (Achiuwa's, Cam Thomas's and Trent's later years) bring back expiring salary alone;
+the others ask for players and at most a 2nd, the floor for the players alone. A pass (the owner's "pass" in his DM, a
+dead conversation, Kyle's Reject of the pitch) sends that target to its floor at once, without the week's wait; with
+no floor it is dead once its current ask was heard; two passes and it is dead. A pitch's key names the version
+(`deadlineKey(player, team, price, get)`), so an ask the plan changes is a new pitch, never mistaken for the one
+already heard.
+
 ## Dates
 - **Dec 31**: the last day to sign an extension (Kyle, Dec 6 2026: not a trade deadline; Kuzma is not extended) and
   for two-way switches.

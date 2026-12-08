@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 12:45 AM PST (Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 1:45 PM PST (Session 5y: realistic trade asks, PR on `claude/project-thread-bnk7zj`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,13 @@ Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Ever
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **Realistic trade asks** (Session 5y, the PR on `claude/project-thread-bnk7zj`; live once merged and Deploy jobs has
+  run; worker and planner only, no migration). Kyle: "the trades you keep asking for are way to much"; his card "Apply
+  all five fixes". Pitches send the walk-away version; no first for an expiring deal or for anyone under the market's
+  line (the weakest player a first bought in this league's real trades, #woj-bombs); the salary a partner takes on past
+  this season counts against the trade on their side; passes (an owner's "pass" in his DM, a dead conversation, Kyle's
+  Reject) lower the price a step, two and that team is not pitched him again. The deadline plan repriced: no firsts.
+  `docs/TRADE-BRAINSTORM.md` → What the market pays.
 - **G-League drops from the cloud, on Kyle's Approve** (Session 5w; the drop PR on `claude/project-thread-c1p88t`, live
   once merged, Set up database applies migration 0017 and seeds `gleague_drop: recommend`, and Deploy jobs runs;
   `docs/GLEAGUE.md` → Drops). Kyle: "yes" to the cloud making drops. A name in `front-office.json` `gLeague.drop` (with
@@ -132,7 +139,7 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   to Memphis yourself (the Cap card has the draft); press Approved by Memphis there once he says yes.
 - League fees: **paid** (Kyle, Dec 6, about 10:47 AM); FODS's read of Sat 11:39 PM still said "billing needed": the
   next nightly read should clear the unpaid line.
-- **Achiuwa** (the Lakers' row open; Miami and Sacramento give a 1st back on the buyer screen), **Kuzma** (Billy's 4
+- **Achiuwa** (the Lakers' row open; Minnesota and Denver passed, so both count as passes; the plan asks straight swaps for expiring salary now), **Kuzma** (Billy's 4
   years / $69M not a quote until Kyle says; Phoenix the screen's best), **Zuby**: hold.
 - **Commissioner questions:** asked and answered Dec 7 (budget resets to $100k; rights 2 seasons; withheld salary:
   only the part that moves). Settled from the league's own documents Dec 6: TPMLE 2 years ($6.064M), tax per tier by

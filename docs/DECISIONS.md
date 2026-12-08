@@ -805,3 +805,19 @@ Kept verbatim so nothing of the old wording is lost.
   no Approve for that drop, like an auto raise. Never a league-drafted player or one on a rookie deal (FODS's UP/DOWN
   ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
   (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.
+
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 5y: realistic trade asks)
+- "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
+  Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
+  version, even by our own model, which prices every first at its round's average and likes our vets more than other
+  owners do; the salary a partner takes on was never counted on their side; passes never fed back. His card "Apply all
+  five fixes" (1:04 PM): (1) pitches send the **walk-away** version (`trade-agent.ts` `pitchVersion`); (2) **no first**
+  in any version for a contract ending this season (`sellFirstsCap`); (3) the salary they take on past this season
+  counts against the trade **on their side** at the going rate (`THEIR_SALARY_WEIGHT`); (4) **passes** (an owner's
+  "pass" in his DM, a dead conversation, Kyle's Reject of a pitch or counter reply) per team and player: one lowers the
+  price a step (`PRICE_STEP`; the deadline board goes to the floor at once), two and that team is not pitched him again
+  (`PASSES_TO_STOP`); (5) the league's **real trades** (#woj-bombs) set the line for a first: no first asked for a player
+  worth less than the weakest one a first bought here (`firstsLine`, `docs/TRADE-BRAINSTORM.md` → What the market pays).
+  The deadline plan's asks were repriced the same day (no firsts). Kyle rejected the three 1st-laden pitches himself
+  from Slack at 9:20 AM ("reject them all for now").
+

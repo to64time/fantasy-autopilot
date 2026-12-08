@@ -45,13 +45,17 @@ export interface Pitch {
   line: string;
 }
 
-/** The expected version of an idea (else its first). */
-function expected(i: BrainstormIdea) {
-  return i.versions.find((v) => v.label === "expected") ?? i.versions[0];
+/**
+ * The version a pitch sends (Kyle, Dec 8 2026: "the trades you keep asking for are way to much"; his card "Apply all
+ * five fixes"): the walk-away, the version that leaves them the most while the Hawks still gain, else the expected.
+ * The ask and the expected are even by our own model, and our model likes our players more than other owners do.
+ */
+export function pitchVersion(i: BrainstormIdea) {
+  return i.versions.find((v) => v.label === "walk-away") ?? i.versions.find((v) => v.label === "expected") ?? i.versions[0];
 }
 
 /**
- * Tonight's pitches: the ideas by score, the expected version only, each a gain for the Hawks and a gain for them, the
+ * Tonight's pitches: the ideas by score, each in its `pitchVersion`, a gain for the Hawks and a gain for them, the
  * salary judged legal, one per team and one per player, none pitched in the last `REPITCH_DAYS` days.
  */
 export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: ReadonlySet<string>, n = PITCHES_PER_NIGHT, taken: { teams?: ReadonlySet<string>; players?: ReadonlySet<string> } = {}): Pitch[] {
@@ -60,7 +64,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
   const players = new Set<string>();
   for (const i of [...ideas].sort((a, b) => b.score - a.score)) {
     if (out.length >= n) break;
-    const v = expected(i);
+    const v = pitchVersion(i);
     if (!v || recentKeys.has(i.key) || teams.has(i.teamId) || players.has(i.focus.id) || taken.players?.has(nbaNameKey(i.focus.name))) continue;
     if (!(v.mePerGame > 0) || !(v.themPerGame > 0)) continue;
     if (v.salary.verdict !== "legal") continue;
