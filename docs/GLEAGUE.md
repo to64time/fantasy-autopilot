@@ -13,9 +13,8 @@ lets build it out where you can do it" and "so lets set it up where you run this
   win joins the unit and its money comes off the budget, a conversion moves a player to two-way, a call-up or a release
   frees the spot). Fixed Dec 7 2026: the five wins of 5:37 PM waited for the next night's read, the page's old rows
   still showed them "leading", and the Nunez outbid read as "closing", so the plan proposed nothing.
-- **Plans** (`planGleague`, hourly after the Slack read and after the nightly read): fill the G-League unit to 8 (`fillTo`) with
-  the best free agents by projected 2029-30 value, answer an outbid once in $1,000 steps up to the cap ($5,000, or $25,000 for a name in `mustHave`: Kyle, Dec 6,
-  "only if they are must have"), and switch the
+- **Plans** (`planGleague`, hourly after the Slack read and after the nightly read): fill the G-League unit to 10 (`fillTo`) with
+  the best free agents by projected 2029-30 value, answer an outbid once in $2,000 steps up to the cap ($15,000, or $25,000 for a name in `mustHave`: Kyle, Dec 7), and switch the
   players the Hawks win to two-way by Dec 31 (best value first, one per two-way slot not used or held by a switch
   waiting on Kyle). Leading bids count against the spots and the money; a switch to two-way frees its G-League spot.
   New targets fill to `fillTo`; a raise on a player Kyle already approved a bid on needs only a real spot (FODS's 10),
@@ -52,9 +51,12 @@ wait on your Approve". `lib/hawks-gleague-drops.ts`:
   agent approval", so it is the commissioner's tool, and the write gate refuses `/nba/player/<id>/drop`.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
-`openingBid` $1,000, `raiseStep` $1,000, `maxBid` $3,000 a player, `reserve` $85,000 never bid (trade cash: CBA, G-League
-cash in trades, $1,000 minimum), `maxAge` 25, `maxOpenBids` 3, `fillTo` 10, `twoWays` 3, `exclude` (names). Defaults
-until his pick on the spending card; change them only on his word, with the date in `gLeagueSource`.
+`maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
+one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget
+resets each season: the commissioner, Dec 7 2026), `maxAge` 25, `maxOpenBids` 3, `youthWeight` (young players first),
+`exclude` (names). From his card of Dec 7 2026, 6:46 PM PST: "Up to $15k a player, fill all 10", after "be more aggresse
+when bidding single we started late" (Dec 6's $5,000 cap and "at least 8" replaced). Change them only on his word, with
+the date in `gLeagueSource`.
 
 ## What it never does
 - Call anyone up, or move anyone between the G-League unit and the main roster (the write gate refuses
