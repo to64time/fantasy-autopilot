@@ -744,3 +744,11 @@ Kept verbatim so nothing of the old wording is lost.
   accept": the trade itself is still made on Fantrax, by Kyle. This adds these replies to the pitches as the only
   Slack messages sent without his say-so on the words (CLAUDE.md → Slack posts). Lives in `@fa/planner`
   `nba/counter-reply.ts`, `apps/worker` `lib/counter-replies.ts` (run by `hawks-slack` each hour), `lib/pitch-send.ts`.
+
+**Dec 7** (Mon, about 5:54 PM PST; the project chat, Session 5u: the Slack scan)
+- **"i need you to scan all of these when you do your scan"**, with a screenshot of his Slack sidebar listing 11
+  channels: #dynasty-association-news, #finalized-officialdeals-agentspostonly, #general, #gleaguebidding,
+  #league-announcements, #payroll-updates, #questions-or-commish-help, #rostertransactions, #tradeblock,
+  #website-issues-or-help and #woj-bombs. Every Slack scan in a chat reads all 11 and his DMs. The hourly read already
+  covers them (checked in production the same evening). See `docs/SLACK-INTEL.md` → The 11 channels and CLAUDE.md →
+  The front office.

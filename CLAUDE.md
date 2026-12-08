@@ -57,7 +57,8 @@ part for what you change). The session log: `docs/history/` (never required read
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Every DM to Kyle is read
     and analyzed** (Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat"): the hourly
     read pushes each with the system's read, and every chat on this repo starts with the GM's full read of the DMs since
-    the handoff's "DMs read through" time, then moves it (`docs/SLACK-INTEL.md` → Every DM). **Slack posts** (Kyle, Nov
+    the handoff's "DMs read through" time, then moves it (`docs/SLACK-INTEL.md` → Every DM); a Slack scan covers all 11
+    league channels and the DMs (Kyle, Dec 7 2026; `docs/SLACK-INTEL.md` → The 11 channels). **Slack posts** (Kyle, Nov
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
