@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 4:30 PM PST (Session 6a: the baseball model's Phases 1-2, `mlb/` in Python, PR #237; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
+# Handoff — Tue Dec 8, 2026, about 4:30 PM PST (Session 6b: the baseball model's Phases 1-2, `mlb/` in Python, PR #237; Session 6a: the 2027 offseason tools, PR #235 on `claude/project-thread-iz38vl`; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,16 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The 2027 offseason tools** (Session 6a, PR #235 on `claude/project-thread-iz38vl`; live once merged, Deploy jobs runs
+  and Vercel builds; no migration; `docs/OFFSEASON-PLANNER.md`). Kyle: "lets do 1 and 3" (3: QOs, a free-agency plan
+  for the room, a fix to the free-agent grades). The flat grade (every free agent -5.39 a game on Dec 7: each season
+  priced at his worth, only the going rate's base left) is fixed: a free agent is a real contract (year 1 on next
+  season's value, max / min by tenure from the ruleset's new `cap.contracts`, four seasons at 5%, two from 38) with
+  "gains up to" for the agent talk and an RFA mark; the Hawks' 2027 picks are on next summer's roster (draft-board
+  values); the salary's charge is Kyle's pick (`front-office.json` `summer.charge: "compete"`, his card Dec 8: "Free
+  until 2029-30"); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
+  the QO calendar (none due in 2027; Essengue, Zuby and three 2nd-rounders in 2029, Peterson in 2030); the 2027 picks
+  slotted by the draft board's lottery odds. Nothing on it is a move.
 - **The daily GM session** (Session 5z, PR on `claude/project-thread-wadlse`; live once merged, Deploy jobs runs,
   Vercel builds the site, and the scheduled task is created; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
   cards "One tap each, sent as you" and "Morning, about 9:15 AM PT". Each morning a scheduled Claude session (his
@@ -143,10 +153,12 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The baseball model** (Session 6a; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
+- **The baseball model** (Session 6b; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
   review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
   (`mlb/policy.json` stays `ask` until he says); the league's team count, a yearly rookie draft, and a FanGraphs export
   each spring (doc comments). Phase 3 (playing time first) starts on his word.
+- **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
+  (`front-office.json` `summer.charge: "compete"`).
 - **The daily GM session** (Session 5z): merge and deploy. After the merge the scheduled task is created (daily about
   9:15 AM PT, a fresh session, the `fantasy-autopilot` environment, the Supabase connector only); its first run is
   the next morning.

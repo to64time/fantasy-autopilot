@@ -133,6 +133,18 @@ describe("the offseason plan in the worker", () => {
     await close();
   });
 
+  it("slots each pick by the draft board when it has one (the finish odds and the lottery), else by today's standings", async () => {
+    const { db, close } = await setup();
+    await saveSnapshot(db, { leagueId: "hawks", source: "planner:hawks", kind: "hawks-finish-odds", periodKey: "2026-12-01", fetchedAt: now, payload: { board: { picks: [{ year: 2027, round: 1, from: "ATL", expectedSlot: 4.6, likelySlot: 3, range: [1, 9], salary: 9_900_000, byYear: [1000, 1100, 1200, 1200], dist: [] }] } } });
+    const plan = (await refreshOffseasonPlan(db, { now, ruleset }))!;
+    const atl = plan.picks.find((p) => p.round === 1 && p.from === "ATL")!;
+    expect(atl).toMatchObject({ slot: 5, expectedSlot: 4.6, range: [1, 9] });
+    expect(atl.salary[0]).toBe(9_900_000);
+    expect(atl.note).toMatch(/expected slot 4.6 on the draft board/);
+    expect(plan.picks.find((p) => p.round === 1 && p.from === "BOS")).toMatchObject({ slot: 23 });
+    await close();
+  });
+
   it("needs a contracts board", async () => {
     const h = await openMemoryDb();
     await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);

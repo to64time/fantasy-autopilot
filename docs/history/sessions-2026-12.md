@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6a (the baseball model, Phases 1-2) — Tue Dec 8, 2026, from about 2:30 PM PST: the PR on `claude/project-thread-gdpw9j`
+## Session 6b (the baseball model, Phases 1-2) — Tue Dec 8, 2026, from about 2:30 PM PST: the PR on `claude/project-thread-gdpw9j`
 - Kyle's spec (thread "Build the baseball projection model"): a Python MLB + Triple-A projection and decision model,
   built in phases, each with runnable code, a summary and the next decisions; start with Phase 1 (where the edge is)
   and Phase 2 (data architecture). The write-up: https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV.
@@ -22,6 +22,25 @@ entries as they were written.
   gated on his word.
 - Tests: 19 (pytest, no network). TS CI and Vercel skip `mlb/`.
 
+## Session 6a (the 2027 offseason tools) — Tue Dec 8, 2026, from about 2:15 PM PST: PR #235 on `claude/project-thread-iz38vl`
+- Kyle: "lets do 1 and 3" (Dec 8, 2:14 PM PST; 3 = the 2027 offseason tools: qualifying offers, a free-agency plan for
+  the room, a fix to the free-agent grades; 1, the daily GM session, is another thread).
+- Why every free agent graded the same (-5.57 on Dec 6, -5.39 on Dec 7): `freeAgentsOf` priced each season at his
+  worth at the going rate that season, so his points and his salary cancelled and only the rate's base
+  ($5.47M / $12,236 a point) was left. Re-signs (`resignView`) had the same flaw.
+- Read: the live CBA (Nov 20) Pg. 8-10 and the league sheet's League Office tab (re-read Dec 8: minimums $1,357,763 /
+  $1,770,540 / $2,449,421 by 0 / 1 / 2+ years; max 25% / 30% / 35% by 0-6 / 7-9 / 10+; Bird max 5 years at 8%, less
+  than max 4 at 5%; MLE 4 at 5%; 38+ two years). Encoded as `cap.contracts` (provision `contract-limits`).
+- Built: free agents and re-signs as real contracts (`contractFor`), "gains up to" (`most`), RFAs marked (from the
+  offseason plan's new `restricted`), my coming draft's picks on my summer roster (`me.draftees`, the draft board's
+  values), the salary's charge (`SummerCharge`; default `compete`, a card to Kyle), the free-agency plan (`fill`, Cap
+  tab step 4 follows it), the QO calendar (`qualifyingOfferCalendar`, a Cap tab table), the 2027 picks slotted by the
+  draft board. The first card recommended "What the money buys"; withdrawn minutes later and re-posted recommending
+  "Free until 2029-30" after the fixture showed that under it even good players at market grade below 0 (each signing
+  benches someone), so the plan would sign almost nobody with $109M of room that does not carry over.
+- The Hawks' QOs (Dec 8 cards): none due in summer 2027 (every expiring deal is a cap hold); Essengue ($12.26M),
+  Zuby Ejiofor, Ngoy, Lewis, Ishchenko ($3.5M each) in summer 2029, Peterson ($25.7M) in 2030.
+- Tests: 18 new (planner 14, worker 4); the whole suite passes (2,384) and the typecheck passes.
 ## Session 5z (the daily GM session) — Tue Dec 8, 2026, from about 2:15 PM PST: the PR on `claude/project-thread-wadlse`
 - Kyle, on the coordinator's list of three builds: **"lets do 1 and 3"** (1 the daily GM session, 3 the 2027 offseason
   tools in their own thread). His cards: replies go out **"One tap each, sent as you"**; it runs **"Morning, about

@@ -109,10 +109,12 @@ describe("the uses of next summer's room, graded as trades are (Kyle: \"Graded b
     expect(byKey(other, "absorb:dmp:bad")!.gross).toBeCloseTo(byKey(u, "absorb:dmp:bad")!.gross, 6);
   });
 
-  it("signs a free agent at his worth at the going rate each season, up to four", () => {
+  it("signs a free agent as the league signs them: year 1 at his worth on next season's value, four seasons, 5% raises", () => {
     const f = byKey(u, "fa:dmp:fa")!;
     expect(f.kind).toBe("free-agent");
-    expect(f.salaryBySeason).toEqual([0, ...[1400, 1400, 1300, 1200].map((v) => Math.round(rateWorth(RATE, v)))]);
+    const first = Math.round(rateWorth(RATE, 1400));
+    expect(f.salaryBySeason).toEqual([0, first, Math.round(first * 1.05), Math.round(first * 1.1), Math.round(first * 1.15)]);
+    expect(f.contract).toMatchObject({ first, raise: 0.05, seasons: 4 });
     expect(f.through).toBe("2030-31");
     // Signed, his values count (not the walk build C gives a player I would get).
     expect(f.gross).toBeGreaterThan(0);
@@ -167,7 +169,9 @@ describe("a hold signed and traded (Kyle, Dec 5 2026: \"Checker + summer plan\";
   });
 
   it("goes to the team that gives the most picks while coming out even; nothing comes back to my books", () => {
-    const u = uses({ teams: [dumper(), builder()] });
+    // A hold who grows into his four-year deal (a decliner's fixed deal leaves no partner even).
+    const steady = me().players.map((p) => (p.id === "kuz" ? { ...p, values: [1200, 900, 1000, 1050, 1100] } : p));
+    const u = uses({ teams: [dumper(), builder()], me: { ...me(), players: steady } });
     const st = u.uses.find((x) => x.kind === "sign-and-trade")!;
     expect(st).toMatchObject({ key: "st:kuz:bld", playerId: "kuz", teamName: "Builder", hold: 35_000_000, priced: "rate", newSalary: Math.round(rateWorth(RATE, 900)), next: 0, cost: 0 });
     expect(st.salaryBySeason.every((d) => d === 0)).toBe(true);
@@ -246,6 +250,16 @@ describe("summer 2027 in order (Kyle: \"Switch per player\", \"Cap tab + pushes\
     expect(s.passed[1]!.why).toMatch(/does not fit/);
     const step = s.steps.find((x) => x.id === "room")!;
     expect(step.payroll[0]).toBe(s.steps.find((x) => x.id === "renounce")!.payroll[0]! + 14_000_000);
+  });
+
+  it("follows tonight's free-agency plan first (each graded with the ones before it signed), then the rest by grade", () => {
+    const list = [use("absorb:t1:a", "absorb", "A", 10_000_000, 3, "t1"), use("fa:t3:d", "free-agent", "D", 4_000_000, 1, "t3"), { ...use("fa:t4:f", "free-agent", "F", 6_000_000, 2, "t4"), contract: { first: 6_000_000, raise: 0.05, seasons: 4 }, most: 8_000_000, restricted: { qo: 5_000_000 } }];
+    const fill = { room: 50_000_000, steps: [{ key: "fa:t3:d", me: 1, next: 4_000_000, left: 46_000_000 }, { key: "fa:t4:f", me: 0.8, next: 6_000_000, left: 40_000_000 }], passed: [], note: "" };
+    const s = summerPlan({ plan, cap, uses: { endBy: "2028-29", uses: list, fill } });
+    expect(s.taken.map((u) => u.name)).toEqual(["D", "F", "A"]);
+    const items = s.steps.find((x) => x.id === "room")!.items;
+    expect(items[1]!.text).toMatch(/^sign F \(4 seasons from \$6\.00M, up to \$8\.00M still gains, from t4; an RFA, t4 may match\): \+0\.80 a game after salary with the ones above signed$/);
+    expect(s.steps.find((x) => x.id === "room")!.note).toMatch(/free-agency plan's order/);
   });
 
   it("signs the picks after the room, and ends with the exceptions and the floor", () => {

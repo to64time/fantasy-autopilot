@@ -80,15 +80,47 @@ Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End
     pick its Stepien check needs. The best version for Kyle where the other team comes out even or better: their side
     is his value by their timeline, the picks by the league's pick decay and the salary they shed at the same rate.
     The league fee it saves them next season is shown (their committed salary against this season's lines).
-  - **A free agent** (a contract ending this season, on another team): priced at the going rate each season he signs
-    for (four), his re-sign-or-walk choice gone (he would be signed).
-  - **One of Kyle's holds re-signed**: at his agent's quote when recorded, else the going rate (build C's re-sign view).
+  - **A free agent** (a contract ending this season, on another team), signed as the league signs them (Dec 8 2026,
+    ruleset `cap.contracts`, the league office tab and CBA Pg. 9-10): year 1 at his worth at the going rate on next
+    season's value, held to his max (25% / 30% / 35% of the soft cap by tenure: ESPN's seasons when given, else his age
+    less 20) and raised to his minimum, then four seasons with 5% raises of year 1 (two from age 38; he walks after),
+    his re-sign-or-walk choice gone (he would be signed). Before Dec 8 each season was priced at his worth that season,
+    so only the going rate's base was left and every free agent graded the same (-5.39 a game on Dec 7); a fixed deal
+    makes a riser cheap later and a decliner dear. Each carries **"gains up to"** (`SummerUse.most`): the most year 1,
+    same raises and length, at which he still gains (for the agent talk), and an **RFA** mark with his QO
+    (`SummerUse.restricted`, from the offseason plan's `restricted`: his team may match an offer sheet within 48
+    hours, which runs four seasons at most, Pg. 9).
+  - **One of Kyle's holds re-signed**: at his agent's quote when recorded, else priced as a free agent's contract.
   - **One of Kyle's holds signed and traded** (Kyle, Dec 5 2026: "Checker + summer plan"; CBA Pg. 5-6): at the same
     re-sign price, to the team that gives the most of its picks (up to two from 2028 on, at most two firsts,
     Stepien-checked) while coming out even by its timeline after his salary, among the teams that take him into their
     room next summer and end below apron #1 (their committed books next season against this season's lines). Graded
     against him walking; nothing comes back to Kyle's books. A partner that sends salary back is checked on the Trades
     page (the checker's sign-and-trade fields).
+- **My roster next summer has my picks in the coming draft on it** (Dec 8 2026; `BrainstormInput.me.draftees`, every
+  2027 pick, Stepien-locked ones too, valued by the draft board's four career years when the board has them,
+  `lib/hawks-summer.ts` `drafteesOnBoard`): a signing who would sit behind a lottery rookie counts as bench.
+- **The salary's charge** (Dec 8 2026; `SummerCharge`, front-office.json `summer.charge`, Kyle's card): `compete` (his pick,
+  Dec 8 2026: "Free until 2029-30") charges nothing before the compete season (room unused in 2027-28 and 2028-29 is lost, and
+  under the soft cap salary costs no league fee, CBA Pg. 1) and what the money buys from 2029-30 on (salary less the
+  going rate's base, at its price a point); `surplus` charges what the money buys every season (a deal at the going
+  rate grades 0 before the player it benches, so few signings gain); `rate` the whole salary at the price a point, as
+  trades are (every signing at the going rate grades the base below 0). The other team's side of an absorb or a
+  sign-and-trade is never on Kyle's compete season: `compete` counts as `surplus` there.
+- **The free-agency plan** (Dec 8 2026; `SummerUses.fill`): with the room under the soft cap before step 4 (the steps
+  so far by Kyle's switches, `roomBeforeUses`), the best use first, then each other use re-graded on the roster with
+  the ones before it signed (a second starter at a full lineup gains less), while it fits; one contract per team for
+  picks; up to eight steps; the best ones that gained but did not fit are kept (`passed`). Step 4 on the Cap tab follows
+  this order, then the rest by their own grade, each while it fits the room on today's switches.
+- **The QO calendar** (Dec 8 2026; `nba/offseason.ts` `qualifyingOfferCalendar`, `OffseasonPlan.qualifyingOffers`, the
+  Cap tab's "Qualifying offers"): every QO on the Hawks' deals in the window (main roster, two-way, G League), with
+  FODS's amount, the summer it is due, the call (make it when a keeper or worth it at the going rate on that season's
+  value, a player with no value never; Kyle's `offseason.decided` wins) and the most to match an offer sheet (his worth,
+  at most the lowest max). On Dec 8: none due in summer 2027 (every expiring Hawks deal is a cap hold); Essengue, Zuby
+  Ejiofor and three 2nd-rounders in summer 2029, Peterson in 2030.
+- **The 2027 picks** take the draft board's expected slot and first-year salary (the finish odds and the lottery,
+  `hawks-finish-odds` `.board`, docs/DRAFT-BOARD.md) when it has the pick (`OffseasonInput.board`), else today's
+  standings.
 - **Keep / Renounce / Sign-and-trade on each cap hold** (the Cap tab; `leagues.settings.holdChoices` through `@fa/db`
   `recordHoldChoice`, one record per player, "Board's call" removes it; each row shows tonight's best sign-and-trade,
   whatever the switch): the default is Kyle's earlier call
@@ -116,9 +148,12 @@ Kyle's four answers (`docs/DECISIONS.md`, Dec 5): **"Graded by window"**, **"End
   `@fa/planner/nba-summer`, `@fa/planner/nba-summer-plan`); the worker's sweep (`lib/hawks-summer.ts`
   `refreshSummerUses`, after the brainstorm) and Slack read (`lib/hawks-slack.ts`); the site's Cap tab
   (`components/SummerPlan.tsx`, `lib/summer.ts`, the `saveHoldChoice` form). Tests:
-  `packages/planner/test/nba-summer.test.ts`, `nba-summer-dates.test.ts`, `apps/web/test/summer.test.ts`,
+  `packages/planner/test/nba-summer.test.ts`, `nba-summer-contracts.test.ts`, `nba-summer-dates.test.ts`,
+  `apps/worker/test/hawks-summer.test.ts`, `apps/web/test/summer.test.ts`,
   `packages/db/test/site-settings.test.ts`, `apps/worker/test/hawks-slack.test.ts`.
 - **What it does not know:** next season's lines (not announced: this season's and +7%), the summer's dates (the push
   reads them as they are posted), whether an unsigned pick holds room, the league's offseason trade rules beyond the
-  CBA's, and the agents' prices (a quote counts once recorded). Under one going rate on both sides a contract for picks
-  is close to even; the gain comes from the timelines' different weights and the lineup fit. Nothing here is a move.
+  CBA's, and the agents' prices (a quote counts once recorded; a room signing's length is not written, four is the
+  MLE's and an offer sheet's). Players' tenure is estimated from age unless ESPN's is passed (it moves only the max
+  and the minimum, which the going rate rarely reaches). Under one going rate on both sides a contract for picks is
+  close to even; the gain comes from the timelines' different weights and the lineup fit. Nothing here is a move.
