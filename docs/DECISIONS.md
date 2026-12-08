@@ -806,6 +806,12 @@ Kept verbatim so nothing of the old wording is lost.
   ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
   (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.
 
+**Dec 8** (Tue, about 1:17 PM PST; the project chat, relayed to the G League thread)
+- **"im not gonna make any players 2 way this year if i have to cut them do it"**: confirms Dec 7's `twoWays` 0 for
+  the whole 2026-27 season (no switch is proposed; the three he cancelled Dec 7 stay cancelled), and that a unit past
+  FODS's 10 is brought back by cutting: the auto drop of the weakest G-League bid signing (`gLeague.autoSwap`), never a
+  rookie or a rookie deal. Lives in `docs/GLEAGUE.md` → Swaps.
+
 **Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 5y: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*

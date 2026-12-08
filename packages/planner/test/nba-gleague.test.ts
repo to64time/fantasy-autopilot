@@ -352,6 +352,22 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(p.drops).toBeUndefined();
   });
 
+  it("a swap bid waiting on Kyle holds its swap and its money: the next hour plans none against the same signing", () => {
+    // Dec 8 2026: Bal (7:42 AM), then Lawal, Aidoo and KJ Simpson an hour apart, each "for" Flowers.
+    const lists = [...TARGETS, c("Tobi Lawal", 327, { age: 24, fodsId: "lawal" }), c("KJ Simpson", 263, { age: 24, fodsId: "kj" })];
+    const p = plan({ roster: FULL, candidates: lists, policy: POLICY, now: AT, knownValues: KNOWN, pending: new Set([nameKey("Adama Bal")]), pendingBids: new Map([[nameKey("Adama Bal"), 2_000]]) });
+    // Against the next weakest (Olbrich, 393): nobody clears 10%.
+    expect(p.bids).toEqual([]);
+    expect(p.spots).toMatchObject({ used: 10, open: 0, waiting: 1 });
+    expect(p.money).toMatchObject({ spendable: 91_000, waiting: 2_000 });
+  });
+
+  it("bids waiting on Kyle hold open spots and count toward the open bids", () => {
+    const p = plan({ candidates: [c("Adama Bal", 397), c("Tobi Lawal", 327)], pendingBids: new Map([["x", 1_000], ["y", 1_000], ["z", 1_000]]) });
+    expect(p.bids).toEqual([]);
+    expect(p.spots).toMatchObject({ used: 4, open: 1, waiting: 3 });
+  });
+
   it("without autoSwap a full unit gets no bid", () => {
     expect(plan({ roster: FULL, candidates: TARGETS, policy: { ...POLICY, autoSwap: false }, now: AT, knownValues: KNOWN }).bids).toEqual([]);
   });

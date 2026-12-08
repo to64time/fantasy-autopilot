@@ -68,6 +68,10 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   the weakest signing, `explanation.autoSwap` true, sent at once like an auto raise (the executor lets that one row
   through `after-approval` without a tap while `autoSwap` is on; it checks My Team's last read again and never sends a
   rookie deal). FODS's waive form and the re-read are the same as a named drop. A push says who was dropped and why.
+- **A bid waiting on Kyle holds its place:** a bid planned earlier and not on FODS yet (waiting on his Approve, or
+  approved and not yet placed) holds a spot, or with the unit full a swap, and its money, like a leading bid
+  (`waitingBids` → `planGleague` `pendingBids`). Before this (Dec 8 2026) each hour planned one more swap "for" the same
+  weakest signing: Bal, then Lawal, Aidoo and KJ Simpson, the last three taken off his to-do by hand.
 - **Never twice:** a drop in flight (a row open, or made since My Team's last read) is off the unit already
   (`dropsInFlight` → `planGleague` `dropping`), so the next hour plans no second drop.
 

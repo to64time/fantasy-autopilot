@@ -84,9 +84,12 @@ describe("the G-League run", () => {
       expect(row).toMatchObject({ status: "awaiting_approval", payload: { player: "Tobi Lawal", amount: 1_000, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" } });
       expect(armed).toEqual([row!.id]);
       expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid to approve"]);
-      await planGleagueRun(db, deps);
+      const again = await planGleagueRun(db, deps);
       expect(await bids(db)).toHaveLength(1);
       expect(pushes).toHaveLength(1);
+      // The waiting bid holds its spot and its money in the next hour's plan.
+      expect(again.plan?.spots).toMatchObject({ waiting: 1 });
+      expect(again.plan?.money).toMatchObject({ waiting: 1_000 });
     } finally {
       await close();
     }
