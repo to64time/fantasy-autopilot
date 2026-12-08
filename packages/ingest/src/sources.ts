@@ -123,6 +123,13 @@ const SOURCES_DEF = {
     id: "sportsdataverse", kind: "nba-player-box", url: ({ season }) => `${SDV}/espn_nba_player_boxscores/player_box_${season}.parquet`,
     terms: SDV_TERMS, maxAgeMs: 30 * 24 * H, cadence: "a completed season does not change",
   },
+  // Men's college basketball box scores (the prospect rating, docs/PROSPECT-RATING.md): sportsdataverse's releases of
+  // ESPN's college data, the same CC BY terms as the NBA files; 2009 = 2008-09; read by the study tool and, if the watch
+  // list ships, nightly for the current season.
+  sdvMbbPlayerBox: {
+    id: "sportsdataverse", kind: "mbb-player-box", url: ({ season }) => `${SDV}/espn_mens_college_basketball_player_boxscores/player_box_${season}.parquet`,
+    terms: SDV_TERMS, maxAgeMs: 24 * H, cadence: "daily in season (06:00-12:00 UTC); a completed season does not change",
+  },
   // ESPN's pre-draft prospect order, not the picks (found Nov 22 2026: 2022 Holmgren 1 / Banchero 3, 2026 Peterson 1 /
   // Dybantsa 2; 6.6 slots off on average): kept for the studies' reproductions only. The real picks: wikipediaNbaDrafts.
   sdvNbaDraft: {

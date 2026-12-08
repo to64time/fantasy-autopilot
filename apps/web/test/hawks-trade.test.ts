@@ -100,7 +100,9 @@ describe("the Hawks' trade grade on the site", () => {
     const after = before - 30_235_957 + 5_000_000 + 35_000_000;
     expect(r.check!.sides[0]).toMatchObject({ keeps: 5_000_000, payrollAfter: after });
     expect(r.check!.sides[1]).toMatchObject({ keptByOther: 5_000_000 });
-    expect(r.check!.sides[0].readings).toBeDefined();
+    // One reading only: the commissioner's (Dec 7 2026: "only part that moves").
+    expect(r.check!.sides[0].readings).toBeUndefined();
+    expect(r.check!.sides[0].matchOut).toBe(30_235_957 - 5_000_000);
     expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollAfter: after });
     expect(r.contracts.find((c) => c.id === poole)!.kept).toEqual({ season: "2026-27", amount: 5_000_000 });
     expect(booksBySeason(r.contracts).find((b) => b.season === "2026-27")).toMatchObject({ out: 30_235_957 - 5_000_000, in: 35_000_000 });
@@ -125,10 +127,10 @@ describe("the Hawks' trade grade on the site", () => {
     const kuzma = idOf("Kyle Kuzma");
     const grade = (extra: Partial<Parameters<typeof gradeHawksTrade>[0]>) =>
       gradeHawksTrade({ date: "2026-12-03", me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam }, them: { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters }, give: [poole], get: [kuzma], givePicks: [], ruleset, ...extra });
-    // Cash below the CBA's $1,000 is illegal; at it, a note, and the payrolls do not move.
+    // G-League cash is no trade asset in this league (Kyle, Dec 6 2026): any amount is illegal; the payrolls do not move.
     expect(grade({ cash: 500 }).check!.findings.some((f) => f.level === "illegal" && f.text.includes("$500 of G-League cash"))).toBe(true);
     const cash = grade({ theirCash: 1000 });
-    expect(cash.check!.findings.some((f) => f.text === "Boston Celtics sends $1,000 of G-League cash: a consideration that moves no payroll")).toBe(true);
+    expect(cash.check!.findings.some((f) => f.level === "illegal" && f.text === "Boston Celtics sends $1,000 of G-League cash: G-League cash is no trade asset in this league")).toBe(true);
     expect(cash.check!.sides[0].payrollAfter).toBe(grade({}).check!.sides[0].payrollAfter);
     // A sign-and-trade: matched on the new salary, said beside the books.
     const st = grade({ signAndTrade: { id: poole, amount: 20_000_000 } });

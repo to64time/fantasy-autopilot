@@ -6,6 +6,229 @@ entries as they were written.
 
 ---
 
+## Session 5x (the nightly league map's crash) — Tue Dec 8, 2026, from about 12:24 AM PST: the PR on `claude/project-thread-11dmtj`
+- Reported by the G-League thread: `hawks-league` (started by `hawks-cap`) was OOM-killed two nights running, Sun Dec 6
+  and Mon Dec 7 at 11:39 PM PST, on small-2x (1 GB); the last good run was Sat Dec 5 (235 s). The watchdog alerted
+  Kyle both mornings.
+- Where it died, from the snapshots' save times: on Dec 5 the run saved ESPN's news 30 s in and the finish odds 13 s
+  later; on Dec 6 and 7 it saved ESPN's news and nothing after. The college watch list (PR #213, merged Dec 6) loads
+  at the start of the finish odds.
+- Reproduced: `parseParquet` on one season of sportsdataverse's college box scores (198,586 rows, 55 columns, every
+  value made a string) holds 1.4 GB; the four seasons the list reads, 3.4 GB.
+- Fix: `@fa/ingest` `parquetColumnRows` (only the named columns, raw values, rows built one at a time) and
+  `@fa/models` `COLLEGE_BOX_COLUMNS` (the 19 columns `collegeSeasons` reads; a test fails if it reads another);
+  `lib/hawks-prospects.ts` reads each season that way. On the four real files (2024-2027): the same seasons and the
+  same list byte for byte, 3.4 GB and 19 s down to about 330 MB and 1.5 s, and it runs in a 128 MB heap. The study
+  tool (`pnpm backtest:prospect`, run on a PC) keeps the whole read. Tests: 2 new; the affected packages pass (734)
+  and the typecheck passes.
+- Kyle, on the card (7:13 AM PST Tue): **"Merge and deploy after CI"**. PR #226 merged after CI passed, Deploy jobs
+  (run 48090946534) at 7:15 AM. A `league-refresh` request (7:16 AM; scans-dispatch started it 7:22 AM, done 7:26 AM)
+  saved `hawks-league`, `hawks-free-agents` (300 values: Chandler 459, Olbrich 357, Tyler Smith 345, Nunez and
+  Flowers 0), `hawks-finish-odds` (watch list: no college player has 15 games yet, the most 13), the brainstorm and
+  the deadline board.
+
+## Session 5w (the FODS login and G-League drops from the cloud) — Mon Dec 7, 2026, from about 6:10 PM PST: PR #222 and the drop PR on `claude/project-thread-c1p88t`
+- Kyle: **"ok set up the priavte thing"** (the FODS login stored privately). It was already done: `FODS_USERNAME` /
+  `FODS_PASSWORD` on Trigger.dev Production since Nov 21 (Actions → Trigger.dev runs, run 47968864992, names only; no
+  `FODS_COOKIE`), and every nightly `hawks-cap` read since then got in (latest Sun Dec 6, 11:39 PM PST) with no
+  sign-in exception. The Claude app's browser pane on his PC is a separate browser: he signs in there himself.
+- Kyle: **"yes"** to building G-League drops into the cloud, each on his Approve. FODS's owner waive form had never
+  been read, so PR #222 (merged 6:33 PM PST, Deploy jobs) added the read-only `fods-page` read. Three captures with the
+  stored login (6:40 PM PST): Chomche's waive page (`POST /nba/waive`: `player_id`, `dm_2026` = 0, `notes`; "No cap
+  hit ... no dead money"), his player page (its "⚙ Force-drop" confirms "COMMISH: instantly drop"), and My Team (the
+  row's "WAIVE / WAIVE & STRETCH" link).
+- Told the G-League thread, which was about to drop Chomche in the browser pane, not to use the force-drop. It used
+  the owner's form. FODS processed it at once (Free Agent, no agent step, G League 10/10, budget $93,000). The
+  coordinator asked that no cloud drop be run, so `gLeague.drop` starts empty.
+- Built: `gleague_drop` (migration 0017, `leagues.json` recommend, `autopilot.json` approve, site labels),
+  `@fa/connector-fods` `parseWaivePage` / `pageToasts` / `waiveGleaguePlayer` and write kind `gleague-waive`,
+  `apps/worker` `lib/hawks-gleague-drops.ts` (named drops become to-do rows, hourly) and the executor's drop branch
+  (keeps the pages after the post). Fixture `waive-2026-12-07-chomche.html`. Tests: 10 connector and 10 worker tests
+  are new; the affected packages pass (677) and the typecheck passes.
+
+## Session 5v (the commissioner questions) — Sun Dec 6, 2026, from about 8:31 PM PST, to Mon Dec 7: PR #220 on `claude/project-thread-r706nv`
+- Kyle: a deep dive of the CBA before sending Memphis the 18 open questions. Read the repo's CBA (Oct 9), the live
+  Drive CBA (revised Nov 20: G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1), the
+  league's Google Sheet (League Office, Franchise Financial Status, ATL, 2026 Draft Lottery), FODS's League Calendar and
+  Slack (#questions-or-commish-help, #league-announcements, #payroll-updates). 6 answered, 8 partly, 4 open: doc
+  https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm. The tax per tier by the dollar reproduces the sheet's Fees to the
+  cent for ten teams.
+- Drafted the message; Kyle cut it to three questions and sent it himself. Memphis answered Dec 7 6:05 AM PST: budget
+  resets, rights 2 seasons, withheld salary counts only the part that moves.
+- Built: `cap.withheldMatching` (schema, loader, ruleset with two new sources); `checkTradeSalary` judges kept salary on
+  the commissioner's reading alone (no `readings`, the least to keep on that reading only, `matchOut`/`matchIn` the
+  moving figures); provisions `withheld-salary`, `tax-method`, `trade-band-basis` encoded, `tpmle-length`, `buyouts`
+  manual-only, `g-league-salaries` summary updated (payroll settled, matching still open). The G-League answers (budget,
+  rights) are recorded by the G-League thread's branch. Tests: the old two-reading tests run on a ruleset without the
+  ruling; new ones for the ruling.
+
+## Session 5u (Slack scan of all 11 channels) — Mon Dec 7, 2026, from about 5:52 PM PST: docs only
+- Kyle: "do a scan of the slack". The connector read the DMs and every channel since Dec 5. Denver (Sam) passed on
+  Achiuwa for Poeltl + the 2032 2nd (Sat 5:21 PM), after Minnesota's pass the same morning. Memphis answered the three
+  rules questions (Mon 6:05 AM: reset, 2 seasons, only the part that moves). Five G-League bids were won (Mon 5:37 PM).
+  The Lakers outbid the Hawks on Nunez at $3k (Mon 12:08 PM, open until Tue about 12:08 PM PT). Aidoo went into the
+  pool (San Antonio $7k). Memphis reminded owners of the under-82-games rule and pulled "Ivey/Smith". On Dec 7 the Hawks
+  were 13-33, tied for 3rd-worst with Brooklyn and OKC. No trades and no talk of other leagues.
+- Kyle, 5:54 PM, with a screenshot of his sidebar: "i need you to scan all of these when you do your scan". The second
+  pass read the six channels the first had covered only by search. New: the Clippers (Damian) on #tradeblock, Sat Dec
+  5 6:50 AM: "Any guards otb? Have Hartenstein, Dunn, picks available". Also the Lakers took LaVine off the block (Dec
+  6), the commissioner approved the Peterson and Zuby send-downs (Dec 6), and Indiana put Dort on IR (Dec 7).
+- The hourly read covers all 11 already (`search.messages`, no channel filter). Production's `slack-messages`
+  snapshots of the last 30 days hold messages from each channel, and each channel's newest message matches Slack.
+  Neither the ledger nor `autopilot_decisions` holds a `gleague_bid` or `two_way` row: the Nunez outbid has no answer
+  and the switches have not been proposed. Recorded: `docs/SLACK-INTEL.md` → The 11 channels, CLAUDE.md (one clause),
+  DECISIONS, the handoff's "DMs read through".
+
+## Session 5t (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
+- Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
+  wins". Read FODS on his PC (signed in, GETs only): the waiver wire is still "module pending deployment"; a signing is
+  an offer to the agency (`/nba/offers/submit`; the minimum by tenure filled in by the page, 2 years at most; the Hawks'
+  MLE is used up, BAE $5.48M left); the pool lists 26 free agents on active NBA teams. Fixtures from those pages.
+- Built `@fa/connector-fods` `fa-offer.ts` (`submitFaOffer`, the `fa-offer` write kind; the race room and offer changes
+  refused), `@fa/planner` `pickups.ts`, `apps/worker` `lib/hawks-pickups.ts` (nightly pool read in `hawks-cap`, the plan
+  at the end of `hawks-league` through the autopilot, the executor in `hawks-execute`), action type `fa_offer`
+  (migration 0016), move kind `waive`. `fa_offer` starts at shadow; `waive` is Kyle's.
+- On Dec 6's data the plan would offer Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) the minimum for
+  2 years with a team option; Lawal and the other young players under 82 games are the G-League plan's.
+- Kyle's card: "Merge, offers on my Approve" (`fa_offer` approve). Then "drop the waiver part": the waive ideas and the
+  `waive` kind removed; a full roster means no offer.
+
+
+
+## Session 5s — Sun Dec 6 (evening), 2026: the counter-offer autopilot (project thread "Build counter-offer autopilot")
+- Kyle, from the autopilot brainstorm list: "Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"; "build them all with different thread".
+- Built: `@fa/planner` `gradeTrade` (brainstorm.ts: any trade graded as written) and `nba/counter-reply.ts`
+  (`draftCounterReply`: accept / counter / decline, short messages, untouchable and salary check, never accepts a
+  counter read in part); `apps/worker` `lib/counter-replies.ts` (`countersDue`, `draftCounterReplies`, run by
+  `hawks-slack` after each read), `pitch-send.ts` payload `replyTo` / `reply`; tiers `trade_counter`, `trade_accept`,
+  `offer_decline` at approve. Tests: `nba-counter-reply.test.ts`, `counter-replies.test.ts`; full suite passed (231
+  files, 2,227 tests).
+- Waiting: this PR's merge (the pitch PR #212 is in), Deploy jobs, the send token (SETUP §15).
+## Session 5r (the living dynasty plan) — Sun Dec 6, 2026, from about 8:33 PM PST
+- Kyle: "Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird rights and when to flip from
+  tanking to contending, updated as moves happen." No new model or source: `@fa/planner` `nba-dynasty-plan` reads the
+  map, the contracts board, the draft board and the offseason plan; the worker rebuilds it after every offseason plan
+  (sweep, trade refresh, salary read) and logs what moved; the site's Plan tab (`docs/DYNASTY-PLAN.md`).
+- A dry run on Dec 6's numbers (others' picks approximated) read **behind**: about 750 points short of the 10th-best
+  team in 2029-30 after the room, under one average first; the live numbers come with the first nightly build.
+- A non-keeper is kept past his deal when his next season is worth his hold or QO at the going rate (Zuby's $3.5M QO
+  qualifies; Cam Thomas's $26.45M hold is renounced).
+## Session 5q — Sun Dec 6 (evening), 2026: the weekly GM report (project thread "Build the weekly GM report")
+- Kyle: "build them all with different thread" (the brainstorm's weekly GM report among them).
+- Built: `@fa/planner` `weekly-report.ts`, `apps/worker` `lib/weekly-report.ts` and the task `weekly-report` (booked by
+  `daily-planner` Sundays 6 PM PT), the site's `/report`. Checked against the real stored data of Dec 6: Hawks 13-32
+  tied 3rd-7th worst, bottom 3 39%; four open talks; six G-League bids leading ($9k); Dec 31 / Jan 1 / Jan 15;
+  HypeSeason 9-3, playoffs locked, title 34%; eight moves confirmed this week. The week-over-week move of the bottom-3
+  chance starts next Sunday (the finish odds began Nov 30; the run 6.5+ days back is the comparison).
+- Tests: `packages/planner/test/weekly-report.test.ts`, `apps/worker/test/weekly-report.test.ts` (PGlite), the booking
+  in `bookings.test.ts`.
+
+---
+
+## Session 5p — Sun Dec 6 (evening), 2026: the Jan 15 deadline plan (project thread "Plan the Jan 15 trade deadline")
+- Kyle (project chat, 7:58 PM PST): build the deadline plan in its own thread: "a week-by-week sell plan for Kuzma,
+  Achiuwa, Grant Williams and the rest, with targets for each".
+- Read: FODS My Team and Rosters (Dec 5), the buyer screen and every team's picks (Dec 5 brainstorm), standings, the
+  Dec 6 talks (Achiuwa for Poeltl + 2032 2nd sent to Denver 12:54 PM; Minnesota passed on Grant for Achiuwa + Trent).
+- Built: `leagues/hawks/deadline-plan.json` (11 players, 31 targets, three price phases, six weeks), `@fa/planner`
+  `deadline.ts` (board), `apps/worker` `lib/hawks-deadline.ts` (nightly board on the brainstorm's reads, `hawks-deadline`
+  snapshot), the trade agent's plan-first pitches, the site's Deadline tab. Every target checked by
+  `brainstormSalaryCheck` on the Dec 5 payrolls: all legal (Cam Thomas to New Orleans was illegal, replaced by Phoenix);
+  the guard dumps are legal on the partner's unused mid-level. Tests: `nba-deadline`, `hawks-deadline`, trade agent;
+  worker and planner suites passed (930).
+- Waiting: Kyle's read of the plan, the merge, Deploy jobs.
+
+---
+
+## Session 5o (the rookie draft board) — Sun Dec 6, 2026, from about 7:36 PM PST: PR #213
+- Kyle: "yes lets do # 2 now", then "Picks now, prospect model next". The finish odds keep the whole draft order (both
+  rounds, a second seeded stream: every earlier number unchanged, checked on the same inputs); `@fa/planner`
+  `nba-draft-board` prices each 2027 pick on the slot curve and the rookie scale; the site's Draft tab.
+- Found: bottom 3 has one ball fewer, so on a typical field it averages about pick 8.1 against 7.5 for a 3-ball team
+  (top 5 28% vs 39%) and buys the floor (never below 12th; a 3-ball team lands 13th-16th about 21%). Told Kyle as a
+  fact; his bottom-3 target stands. Rests on the `lottery-draw` reading.
+- Sources: sportsdataverse's `draft_2027.csv` is the 2026 class reshuffled (no source); sportsdataverse's men's
+  college box scores (CC BY, 2008-09 on) are the free source. Pre-registered `docs/PROSPECT-RATING.md` (two studies),
+  committed, then the code with data checks, then one scored run: **A fails** (slot + college = the slot, RMSE −1.0 ±
+  1.7, same top 10s), **B passes** (RMSE 6.8 ± 0.9 better than a simple read; top 30 ahead in all 5 test seasons).
+  Kyle: "Yes, but wait until mid-January": the watch list ships at 15 games (`fixtures/models/prospect-rating-v1.json`,
+  read nightly in the league sweep, no Browserless). Early-season preview is one team's blowouts (Illinois holds the
+  top 5 eight games in): team margin weighs a lot until conference play.
+- Shared with the G League rating study: `@fa/backtest` `prospect.ts` (`ridge`, `pickByGroups`, `rmseDiffSe`,
+  `rankCorrelation`).
+## Session 5n — Sun Dec 6 (evening), 2026: trade pitches sent as Kyle (project thread "Plan the full team autopilot")
+- Kyle on the send path: "i want you to send them but not say sent using claude"; card: "One tap per pitch".
+- Built: `SlackSender` (`packages/connectors/slack/src/sender.ts`: xoxp user token, conversations.open for a U id,
+  chat.postMessage, re-read by ts); `apps/worker/src/lib/pitch-send.ts` (`pitchRecipient`, `recordPitch`,
+  `pushWaitingPitches`, `sendSubmittedPitches` with the send-once note and quiet hours); the trade agent records its
+  pitches as `trade_propose` rows (recipient from league talk DMs or `slack.json` owners); hawks-daily pushes them,
+  hawks-execute sends them. Tiers: `trade_pitch`, `gleague_bid`, `two_way_convert` at approve. SETUP §15, DECISIONS,
+  CLAUDE.md (Slack posts rule, layout). Tests: `apps/worker/test/pitch-send.test.ts`, sender tests; full suite passed.
+- Waiting: merge + db:seed + Deploy jobs; the Slack send app on Kyle's PC and his token paste.
+
+---
+
+## Session 5m (G League history) — Sun Dec 6, 2026, from about 6:07 PM PST: ESPN's G League seasons, pulled once from Kyle's PC
+- Asked by Kyle for the rating study (`docs/GLEAGUE-RATING.md`): his pick "ESPN, pulled once from your PC", "I accept
+  ESPN's terms for this personal use"; at most one request a second, none in parallel, cached and resumable, stop on any
+  403 or 429; no NBA outcome data, nothing fitted.
+- Probed from the PC's built-in browser (a few dozen requests, more than a second apart): ESPN has no G League season
+  totals, so a season is summed from box scores (month scoreboards → `summary?event=` → one athlete record each);
+  seasons from 2018-19 only; the Showcase Cup is season type 5; the athlete id is ESPN's NBA id too (findings in
+  `docs/NBA-DATA-SOURCES.md` → ESPN G League history).
+- Built `tools/gleague-history-pull.ts` (`pnpm gleague:history`) and `tools/lib/gleague-espn.ts`, tested on a real box
+  score (`fixtures/ingest/nba/espn-gleague-summary-401078266.json`) and run end to end here against a stand-in for ESPN
+  (pacing, the 429 stop, resume, a cached rerun byte-identical). The PC's own shell has no internet, so the pull
+  itself runs from one PowerShell line Kyle pastes; it commits the CSV to this branch and puts the folder back on main.
+
+---
+
+## Session 5m (other leagues; real NBA or this league) — Sun Dec 6, 2026, about 6:05 to 6:40 PM PST
+- Kyle: "if people talk about joining other leagues let me know it doesnt matter the sport", then "be careful when
+  scaning the general chat some of the talk is about the real NBA and some of the chat is about this league".
+- `@fa/planner` `nba/other-leagues.ts` (`otherLeagueOf`, `otherLeaguePushes`) and the hourly read's push of kind
+  `other-league` (two a read at most). Checked on the real Oct 9 #general post ("the g league version … Need a handful
+  of owners").
+- `talkTopic` in `league-talk.ts`: open-channel posts carry `topic` (league / real-nba / unclear); only "league" posts
+  give shopping, needs, offers, listens-on-everyone, League talk pushes and trade offers. The trade block and DMs are
+  unchanged. Tests with real-NBA and league examples; 1,112 tests pass.
+
+---
+
+## Session 5l (the G League) — Sun Dec 6, 2026, about 5:25 to 6:00 PM PST: the system runs the G-League roster
+- Asked by Kyle after the G-League review: "i dont want you to call anybody up i just want you to pick up players and
+  have a roaster", "so lets build it out where you can do it", "so lets set it up where you run this"; scope picked
+  1, 2, 3, 4, 5, 6, 8 ("having at least 8 would be nice"; "the main thing is finding young players"); "you cant use
+  cash as an assest"; the spending card: "Up to $25k each, full $100k", then "dont go to 25k just for no reason", "only if they are must have" ($5k cap, $25k for `mustHave`).
+- Read on Kyle's signed-in FODS (built-in browser, GETs only): the G-League page (budget, live auctions, eligible list,
+  the bid form's FormData) and a player page's two-way form; Kyle's account sees commissioner tools there (Close
+  Period, ✕ / Restore, force-drop), now refused by the write gate. Another thread placed six bids by hand meanwhile.
+- Built: `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (+ `postForm`, write kinds), `apps/worker`
+  `lib/hawks-gleague.ts` wired into `hawks-slack` (hourly plan), `hawks-cap` (nightly read + plan) and `hawks-execute`
+  (approved moves); action types `gleague_bid`, `two_way` (migration 0015, renumbered after the autopilot PR took 0014); levels `recommend` in leagues.json; rules
+  in front-office.json `gLeague`; `cap.gLeagueCashTradeable: false`. Tests on the real pages and posts; nothing bid
+  from the code.
+
+---
+
+## Session 5l (autopilot, Phase 0 + the trade agent in shadow) — Sun Dec 6, 2026, about 5:35 to 6:00 PM PST
+- Asked by Kyle: "ok lets do a big brainstorm and then you build this so you can run it yourself"; "i want the plan to
+  be a long term plan". The plan, a Claude doc: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS (three layers: the
+  jobs, a policy engine, a daily GM session; five tiers plus Shadow; limits; Stop; the journal; seven phases from now to
+  2029-30 and after; the five standing rules it would need lifted). His pick: **Foundation + Hawks deadline run**.
+- Built (PR on `claude/project-thread-v15khc`): `packages/autopilot` (`decide`, the policy `leagues/autopilot.json`,
+  every new Hawks kind at shadow), the journal `autopilot_decisions` (migration 0014, RLS on), Stop / Resume (a global
+  pause) on the home page and the new `/autopilot` page (tiers, limits, the deadline dates within 45 days, tonight's
+  pitches, every decision), the Hawks auto lineup journaled (no change in what it does), and the trade agent v1
+  (`apps/worker/src/lib/trade-agent.ts`): after the nightly sweep, the 3 best brainstorm ideas (expected version, a gain
+  both ways, salary legal, one per team and player, none repeated within 7 days) journaled with the Slack message each
+  would send. Nothing is sent: `trade_pitch` is shadow.
+- Open for Kyle in the doc's comments: how messages go out (the GM session with the connector's tag, or a posting
+  token), the G-League limits, and NFL lineups on a veto window.
+
+---
+
 ## Session 5l (model review, then its changes) — Sun Dec 6, 2026, about 9 AM to 1:45 PM PST
 - Asked by Kyle: a read-only review of the NFL and NBA models through four lenses (code audit, point-in-time backtest of
   this season, points left on the bench, public projections). Report: `docs/reviews/model-review-2026-12.md`. NFL weeks

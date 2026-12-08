@@ -15,10 +15,14 @@ import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
+import { refreshWatchList } from "../lib/hawks-prospects";
 import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
 import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
+import { readGleagueFa } from "../lib/hawks-gleague";
+import { readPickupPool } from "../lib/hawks-pickups";
+import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
 
@@ -36,7 +40,7 @@ function readDeps(db: Db): ReadDeps {
     refresh: {
       sweep: async (now) => {
         const season = env.nbaSeason();
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
@@ -85,6 +89,29 @@ export const hawksCap = schedules.task({
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
       const r = await runReadRequest(db, request.id, readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
+      // G-League free agency (Kyle, Dec 6 2026): FODS's page and the best targets' searches (reads only, about one
+      // Browserless unit), then the plan on Kyle's to-do. Never fails the salary read.
+      let gleague = "";
+      try {
+        const fods = openFods();
+        try {
+          const g = await readGleagueFa(db, fods, { now: new Date() });
+          gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
+          // The pickups (Kyle, Dec 7 2026: "Auto NBA waivers"): FODS's free-agent pool and My Offers, in the same
+          // connection (two page loads). Its failure never costs the G-League read.
+          try {
+            const pool = await readPickupPool(db, fods, { now: new Date() });
+            gleague += `; pool ${pool.pool.length}, my offers ${pool.offers.length}`;
+          } catch (e) {
+            gleague += `; pickup pool read failed: ${(e as Error).message.slice(0, 120)}`;
+          }
+        } finally {
+          await fods.close();
+        }
+      } catch (e) {
+        gleague = `read failed: ${(e as Error).message.slice(0, 200)}`;
+      }
+      logger.info("hawks g-league read", { gleague, plan: await runGleaguePlan(db, "nightly") });
       // The league map runs after it (the salary read failing or not: the map stands on Fantrax), once per night.
       try {
         const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -118,6 +145,8 @@ export const hawksLeague = task({
         season,
         openFantrax: () => openFantrax(),
         sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }),
+        // The college watch list (docs/PROSPECT-RATING.md): sportsdataverse's free files, no Browserless.
+        watchList: refreshWatchList,
         // ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"), one Browserless connection for all of them.
         espnNews: {
           fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
@@ -135,6 +164,8 @@ export const hawksLeague = task({
         return {};
       });
       if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+      // The pickups plan on tonight's free-agent lists (no browser): offers through the autopilot, shadow at first.
+      logger.info("hawks pickups", await runPickupPlan(db, "nightly"));
       return { text: r.text, pruned };
     } catch (e) {
       // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.

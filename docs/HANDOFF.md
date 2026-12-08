@@ -1,16 +1,79 @@
-# Handoff — Sun Dec 6, 2026, about 11:30 AM PST (Session 5g: the small fixes batch, PR open; extensions close Dec 31)
+# Handoff — Tue Dec 8, 2026, about 12:45 AM PST (Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Sat Dec 5, 3:20 PM PST** (none after Fri 5:49 PM: Memphis (the commissioner) on fees, Fri 5:30
-PM: "its a pay by transaction system for us", "We bill per move essentially if it bumps your salary"; Kyle, 5:42 PM:
-"I'll pay when I get to my computer tomorrow and in future will pay right away"; Memphis, 5:49 PM: "No rush!". The
-Lakers: Kyle, 5:03 PM: "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries, anything changes
-lemme know"). Every chat on this repo starts by reading the DMs after this time and giving each conversation the GM's
-full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
+**DMs read through: Mon Dec 7, 5:55 PM PST** (Session 5u, a scan of all 11 league channels and the DMs: Denver (Sam)
+passed on Achiuwa for Poeltl + the 2032 2nd, Sat 5:21 PM: "Meh Precious doesn't do much for me", which Kyle has not answered;
+Minnesota passed Sat 11:58 AM; no other DM. Memphis answered Kyle's three rules questions Mon 6:05 AM. The Hawks won
+five G-League bids Mon 5:37 PM (Chandler, Flowers, Chomche, Olbrich, Tyler Smith). The Lakers outbid them on Nunez ($3k,
+Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Every chat on this repo starts by reading the DMs after this
+time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **G-League drops from the cloud, on Kyle's Approve** (Session 5w; the drop PR on `claude/project-thread-c1p88t`, live
+  once merged, Set up database applies migration 0017 and seeds `gleague_drop: recommend`, and Deploy jobs runs;
+  `docs/GLEAGUE.md` → Drops). Kyle: "yes" to the cloud making drops. A name in `front-office.json` `gLeague.drop` (with
+  his words) becomes one row on his to-do. On Approve the cloud sends FODS's owner waive form ($0 dead money, G-League
+  signings only, never the commissioner's force-drop) with the stored FODS login, and confirms from a re-read. The
+  list is empty: Chomche was waived by hand in the browser pane on Dec 7 (the owner's form; FODS processed it at once).
+  The stored FODS login (`FODS_USERNAME` / `FODS_PASSWORD`) has been on Trigger.dev since Nov 21 (names checked Dec 7).
+  Kyle asked to "set up the private thing", and it was already there.
+- **A FODS page kept whole on request** (PR #222, merged and deployed Dec 7): a `fods-page` read request keeps one
+  allow-listed FODS page (`/nba/my-team`, `/nba/gleague-fa`, a player's page, his waive form) as a snapshot, read-only.
+  Insert a `read_requests` row (kind `fods-page`, target the path); `scans-dispatch` starts it within 15 minutes.
+- **The living dynasty plan** (Session 5r, PR #217; live once merged, Deploy jobs runs
+  and Vercel builds; `docs/DYNASTY-PLAN.md`): the Plan tab: tank → build → consolidate → compete 2029-30, each season's
+  strength against the 10th-best team, payroll and room (flat and +7%), the Bird-rights call per expiring deal, the
+  picks by role, and the flip (ahead / on track / behind). Rebuilt after every sweep, trade refresh and salary read,
+  with a log of what moved. Nothing on it is a move.
+- **The weekly GM report** (Session 5q, PR #214; live once merged, Deploy jobs run and
+  Vercel builds): Sundays 6 PM PT, one short push (a line each: the tank, trade talks, G League, deadlines, HypeSeason,
+  autopilot) and the whole report on `/report`. Reads only stored data; no new schedule, no Browserless unit.
+- **The Jan 15 deadline plan** (Session 5p, PR #216; live once merged and Deploy
+  jobs and Vercel have run; `docs/DEADLINE-PLAN.md`). Kyle: "a week-by-week sell plan for Kuzma, Achiuwa, Grant
+  Williams and the rest, with targets for each". `leagues/hawks/deadline-plan.json`: 11 players, 31 targets (ask Dec
+  7-20, floor from Dec 21, last call from Jan 4; Kuzma from Dec 14), every one legal by the checker on the Dec 5 FODS
+  payrolls (the absorb-for-a-2nd ones on the partner's unused mid-level). Each night the board (`hawks-deadline`, site
+  tab "Deadline") picks at most one target per player and per team, and the trade agent pitches those first, each on
+  Kyle's one tap. Dec 31 is only the extension deadline; trades run to Jan 15.
+- **The pickups ("auto NBA waivers")** (Session 5t, PR #218 on `claude/project-thread-uaf2sw`; live once merged,
+  Set up database applies migration 0016 and Deploy jobs runs; `docs/PICKUPS.md`). Kyle: "picks up and drops players
+  within your rules, which while tanking means young upside, not wins". A signing here is an offer to the agency on
+  FODS (the minimum, $2.45M for Phillips, 2 years max); each night the plan picks the young (25 or under) non-starter
+  past the G-League line with the most 2029-30 value (Dec 6: Julian Phillips, 353) and journals the offer: the
+  `fa_offer` tier is **approve** (Kyle's card: one tap per offer on the to-do). No drops or waive ideas (Kyle: "drop the waiver part").
+- **The rookie draft board** (Session 5o, PR #213, live once merged, Deploy jobs run and Vercel builds;
+  `docs/DRAFT-BOARD.md`): the Draft tab, built nightly with the finish odds: each 2027 pick's landing odds (both
+  rounds), four-year slot value and rookie salary; the own first if bottom 3 vs 4th-10th (bottom 3 averages a bit
+  later, about 8.1 vs 7.5, but never below 12th; Kyle's target stays bottom 3). The class: the June board goes by NBA
+  slot (study A failed: college adds nothing once slots are known); the **college watch list** (study B passed,
+  `prospect-rating-v1`) shows players with 15+ games (Kyle: "wait until mid-January"), read nightly from free files.
+- **The G League, run by the system** (Session 5l, PR #210 on `claude/project-thread-a5wow7`, live once merged, migration
+  0015 applied by Set up database, Deploy jobs run and `pnpm db:seed` writes the new levels): the bot's bids in
+  #gleaguebidding tracked hourly, FODS's G-League page read nightly, the best young targets bid on (each new bid and
+  two-way switch behind Approve on the to-do; an outbid answered by itself up to $5k, $25k for a must-have), the winners switched to two-way
+  by Dec 31; never a call-up (`docs/GLEAGUE.md`). Six bids were placed by hand Dec 6 (Chandler, Nunez, Flowers,
+  Chomche, Olbrich, T. Smith; close about 5:33 PM PST Mon Dec 7). G-League cash is no trade asset (Kyle): the
+  checker calls it illegal, the Trades page has no cash fields.
+- **The autopilot, Phase 0 + the trade agent in shadow** (Session 5l, PR #209 merged Dec 6; live once
+  Set up database applies migration 0014, Deploy jobs and Vercel's build). Kyle's ask: the system runs his whole
+  team (plan: https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS; his pick: Foundation + Hawks deadline run). Every
+  move kind gets a tier from `leagues/autopilot.json` through `@fa/autopilot` decide; verdicts land in
+  `autopilot_decisions`; Stop on the home page pauses everything. Each night the trade agent journals up to 3 pitches
+  with their messages.
+- **Trade pitches sent as Kyle, one tap each** (Session 5n, PR on `claude/project-thread-v15khc`; live once merged,
+  `pnpm db:seed` / Set up database writes `trade_propose: approve` for the Hawks, Deploy jobs runs, and Kyle sets
+  `SLACK_SEND_TOKEN`, SETUP §15). Kyle: "send them but not say sent using claude", "One tap per pitch". The nightly
+  pitches become `trade_propose` rows awaiting Approve; the 9 AM run pushes each (Approve / Reject); his tap starts
+  `hawks-execute-now`, which posts it from his Slack (no tag), re-reads the DM and confirms. Owner never guessed; never
+  11 PM-8 AM PT; a pass that died mid-send never sends again (row failed, "check the DM").
+- **Replies to counters, one tap each** (Session 5s, PR #215; live once merged,
+  Deploy jobs runs, and `SLACK_SEND_TOKEN` is set). Kyle: "when someone counters a pitch, it drafts a short
+  reply for your one tap". Each hour, an owner's offer in his DM after one of Kyle's (pitch or his own), unanswered and
+  under 48 h, gets one draft: accept ("Deal: X for Y. Send it over and I'll accept."), counter ("Can't do that one.
+  Would you do X for Y?") or decline, graded as the Brainstorm grades, salary-checked, Peterson never. Pushed at once
+  with Approve / Reject; Approve sends it as him (`lib/counter-replies.ts`, `nba/counter-reply.ts`).
 - **Session 5g's small fixes** (PR on `claude/project-thread-ycmvfw`, live once merged and deployed): the
   **extension deadline is Dec 31** (Kyle, Dec 6; reminders Dec 17 and Dec 28); the site's **tap trail** (a `site-tap`
   snapshot per button post, so a lost tap like Thursday's Refresh shows where it stopped: `docs/ARCHITECTURE.md` → the
@@ -43,9 +106,19 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   the NBA GTD comment cue (G1; forward check Dec 6 – Jan 4, then monthly re-learn) and Sleeper / ESPN projections in
   the NFL source log. Live once merged and Actions → Deploy jobs has run. **ATMFL's three Yahoo scheduled tasks are
   paused** (they set lineups outside the ledger); resume only on Kyle's say-so.
-- **#tradeblock asks** (Session 5k, PR #206): "Looking for a G upgrade" and "Any guards
-  otb?" now read as a need for a guard, so such a post pushes when a sell fills it (the Slack read already covers every
-  channel hourly). Live once merged and Actions → Deploy jobs has run.
+- **The nightly league map crashed Sun Dec 6 and Mon Dec 7, 11:39 PM PST** (`hawks-league`, TASK_PROCESS_OOM_KILLED):
+  the college watch list (PR #213) read four seasons of college box scores whole, about 1.4 GB a season, on the 1 GB
+  machine. **Fixed** by PR #226 (only the 19 columns it uses; the same list), merged and deployed Tue Dec 8, 7:15 AM
+  PST (Kyle's card). A `league-refresh` at 7:22-7:26 AM saved the map, the free agents (the G-League swap's values),
+  finish odds, brainstorm and deadline board again. Tonight's 10:40 PM run is the first nightly on it.
+- **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
+  G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
+  (its own commit), run by a PowerShell line Kyle pastes. ESPN starts at 2018-19, so the study learns from 2018-19 to
+  2020-21 and tests on 2021-22 and 2022-23 (changed before any data was read; `docs/GLEAGUE-RATING.md`).
+- **#tradeblock asks** (Session 5k, PR #206): live since Deploy jobs, Sun 12:50 PM. **Other leagues + real NBA or
+  this league** (Session 5m, other leagues, PR #211): a push when someone in the league's Slack recruits
+  for another league, any sport; #general posts about the real NBA no longer count as asks or offers. Live once
+  merged and Deploy jobs has run.
 - **Hawks opponent fallback** (Session 5i, PR #205): a matchup read Fantrax answers with another team now falls back
   to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
   merged and Actions → Deploy jobs has run.
@@ -66,13 +139,22 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   next nightly read should clear the unpaid line.
 - **Achiuwa** (the Lakers' row open; Miami and Sacramento give a 1st back on the buyer screen), **Kuzma** (Billy's 4
   years / $69M not a quote until Kyle says; Phoenix the screen's best), **Zuby**: hold.
-- **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15;
-  `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
+- **Commissioner questions:** asked and answered Dec 7 (budget resets to $100k; rights 2 seasons; withheld salary:
+  only the part that moves). Settled from the league's own documents Dec 6: TPMLE 2 years ($6.064M), tax per tier by
+  the dollar, band after the trade, buyouts as the CBA says (Kyle). Still open, not worth asking now: two-ways toward
+  the 15, apron-2 one-for-many, IR, the 2027 lottery chart. The live CBA was revised Nov 20 (repo has Oct 9): G-League
+  FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-1. Merge 5g's PR after CI, run Deploy jobs (the worker) and check the site after Vercel's build; then a test tap of
-   Refresh leaves a `site-tap` row and a `league-refresh` request.
-2. The DM read since Sat 3:20 PM (not done in 5g); FODS's nightly read with the fees paid; once Memphis approves
-   Simmons' DPE, the checker and the buyer screen with it.
-3. The trade answers (Keith, Sam, Noah, Achiuwa's buyers); FO-1c after Dec 15.
+0. The pickups PR: Kyle's merge; Set up database (0016), Deploy jobs; the first offer lands on the to-do
+   after the next nightly plan (approve).
+1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
+   Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
+   rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
+   the fit and the gates. The rest of his G-League scope after it: real-NBA call-up and contract alerts for his
+   stashes, the agent-signing watch (Lawal), the Bird-rights pipeline to 2029-30.
+2. The autopilot: merge the pitch PR, set up the Slack send app on Kyle's PC (SETUP §15; he pastes the token), watch
+   the first pitches. Kyle still to answer: G-League limits, NFL veto window. Then the daily GM session.
+3. Merge 5g's PR after CI and Deploy jobs; the DM read since Sat 3:20 PM (not done in 5g or 5l); the trade answers
+   (Sam on Achiuwa for Poeltl). Then merge PR #213 (the draft board) after CI and Deploy jobs.
 - Cloud sessions run on the **`fantasy-autopilot` environment** (Node's fetch needs `NODE_USE_ENV_PROXY=1`).

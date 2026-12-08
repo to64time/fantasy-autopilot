@@ -185,6 +185,13 @@
         "comparisons": 1,
         "suggestedBySeason": false,
         "note": "a data correction (ESPN's draft files are its pre-draft order), not suggested by any outcome; the test drafts were scored before by Y1-P and Y1-F"
+      },
+      {
+        "date": "2026-12-06",
+        "study": "Prospect rating: A (slot + college vs the slot, test drafts 2018-2019-2020-2021-2022) and B (the watch list vs a simple read, test college seasons 2018-2019-2020-2021-2022)",
+        "comparisons": 2,
+        "suggestedBySeason": false,
+        "note": "the first look at college data; NBA outcomes 2019-2026 were used before by the dynasty studies"
       }
     ]
   }

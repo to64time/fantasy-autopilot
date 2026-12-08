@@ -99,6 +99,34 @@
       "when": 1796240088661,
       "tag": "0013_handy_rhodey",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796607791098,
+      "tag": "0014_autopilot_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796609450878,
+      "tag": "0015_polite_stick",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796618464284,
+      "tag": "0016_plain_supreme_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796697093692,
+      "tag": "0017_ordinary_warstar",
+      "breakpoints": true
     }
   ]
 }

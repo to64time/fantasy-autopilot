@@ -27,7 +27,11 @@
     "./nba-dm-reads": "./src/nba/dm-reads.ts",
     "./nba-race": "./src/nba/race.ts",
     "./nba-finish-odds": "./src/nba/finish-odds.ts",
-    "./scans": "./src/scans.ts"
+    "./nba-draft-board": "./src/nba/draft-board.ts",
+    "./nba-deadline": "./src/nba/deadline.ts",
+    "./nba-dynasty-plan": "./src/nba/dynasty-plan.ts",
+    "./scans": "./src/scans.ts",
+    "./weekly-report": "./src/weekly-report.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

@@ -18,6 +18,7 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
+import { decideAndRecord } from "../lib/autopilot";
 import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, eq } from "drizzle-orm";
@@ -35,6 +36,7 @@ import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponent
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
+import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
 import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
 
@@ -83,6 +85,18 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (r.sent) logger.info("trade digest sent");
     } catch (e) {
       logger.warn("trade digest failed", { error: (e as Error).message });
+    }
+    // Last night's trade pitches (Kyle, Dec 6 2026: "One tap per pitch"): one push each with Approve / Reject; his tap
+    // starts the send at once (the wake token), the quarter-hour pass is the fallback.
+    try {
+      const r = await pushWaitingPitches(db, {
+        now: new Date(),
+        arm: (actionId, expiresAt) => armWakeup(db, { actionId, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+        notify: (p) => notifyHawks(db, { group: "decision", kind: "trade-pitch", title: p.title, body: p.body, mode: "approve", actionId: p.actionId, ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}), priority: 3 }),
+      });
+      if (r.pushed.length || r.errors.length) logger.info("trade pitches pushed", r);
+    } catch (e) {
+      logger.warn("trade pitch pushes failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
@@ -354,6 +368,11 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
     }
     if (step === "auto") {
+      // Phase 0 of the autopilot: the lineup's verdict is journaled beside what the ladder does (no change in behaviour
+      // until the gate: every auto lineup reads "act" in the journal).
+      await decideAndRecord(db, { leagueId: HAWKS_LEAGUE_ID, kind: "set_lineup", subject: `Hawks ${date}: ${day.plan.moves.length} lineup move${day.plan.moves.length === 1 ? "" : "s"} (+${(day.plan.expected - day.plan.currentExpected).toFixed(1)})` }, { source: "hawks-daily", actionType: "set_lineup", actionId: action.id, warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+        logger.warn("autopilot decide failed", { error: e instanceof Error ? e.message : String(e) }),
+      );
       const auto = await autoSubmit(db, action.id, {
         start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
         reason: opts.reason,

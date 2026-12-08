@@ -40,6 +40,34 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   Slack's own Web API with a token Slack issued is an API client, not a scrape: it runs from Trigger.dev directly, no
   Browserless, no cost. **$0**: the Slack app is free; the hourly run is a few seconds of compute.
 
+## The 11 channels (Kyle, Mon Dec 7 2026, 5:54 PM PST: "i need you to scan all of these when you do your scan")
+He sent a screenshot of his Slack sidebar. Every Slack scan covers all of these channels and his DMs and group DMs:
+
+| Channel | Id | Read as |
+|---|---|---|
+| #dynasty-association-news | C05L9KP7TS6 | other |
+| #finalized-officialdeals-agentspostonly | C05ME3XMVRS | finalized deals |
+| #general | C022B837K9V | general |
+| #gleaguebidding | C09LZ35Q8CT | G-League moves (WOJ Bombs' bids and outbids, the commissioner's notices) |
+| #league-announcements | C02560R45L7 | announcements |
+| #payroll-updates | C03M48LBVFD | other (the commissioner's billing per move) |
+| #questions-or-commish-help | C02DX2HGKBK | other (the commissioner's rulings) |
+| #rostertransactions | C02E5NSTF6G | roster moves (WOJ Bombs: signings, G-League wins, send-downs, IR) |
+| #tradeblock | C02EJ5Q9NK0 | trade block |
+| #website-issues-or-help | C0BDNKE0JG4 | other |
+| #woj-bombs | C02NMC6KXU2 | news feed (WOJ Bombs' trades, the weekly stat report) |
+
+- **The hourly read covers all 11 already**: `search.messages` reads everything Kyle can see, with no channel filter.
+  This was checked Dec 7 against production's `slack-messages` snapshots: each of the 11 had messages stored in the
+  30-day window, and each channel's newest message matched Slack. What it pushes is a narrower set (League talk,
+  offers, DMs, other leagues, summer dates, feed trades, each described below).
+- **A scan in a chat** (Kyle's Slack connector) reads each of the 11 by its history (`slack_read_channel` from the
+  last scan) and the DMs and group DMs (search `after:<day>` with `channel_types` `im,mpim`). It reports every channel,
+  including the quiet ones. The connector's search leaves bot posts out unless `include_bots` is true, and WOJ Bombs
+  (FODS's feed: trades, signings, G-League bids and wins) is a bot. A search alone with the default setting misses
+  the feed.
+- A new channel Kyle joins is added here on his word.
+
 ## How the talk is parsed (`@fa/planner` `nba/league-talk.ts`, subpath `nba-league-talk`; rules, not fits)
 - **The window** is 30 days (Kyle). Older messages stay stored for chats.
 - **A post's kind comes from its conversation**: a channel named `trade…` is the trade block; `finaliz…` or
@@ -76,6 +104,20 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   Dec 4-5 (Lakers, Clippers) had read as no need, so neither was pushed. **Offers**: picks, expiring money,
   young players in a sentence that offers ("available", "otb", "on the block", "listen on", "cut deals on", "willing"…).
   **Listens on everyone**: "willing to listen on everyone" and its kin.
+- **Real NBA or this league** (Kyle, Dec 6 2026: "some of the talk is about the real NBA and some of the chat is about
+  this league"; `talkTopic`, `TalkPost.topic`): a post in an open channel (#general, announcements, the other
+  channels) is read for shopping, needs, offers, "listens on everyone" and trade offers only when it is about this
+  league: a word only its trading uses ("otb", "dm me", "my team", "cap space", "would you do", "Fantrax", "FODS"…), or,
+  with no real-NBA news word ("Woj", "Shams", "reports", "tonight", "last night", "injury", "benched", "dropped 40"…),
+  a first-person ask or offer ("I need a center"). A news word with no league word is `real-nba`; neither is
+  `unclear`; both stay in the talk for reading only. The franchises' names decide nothing: every team here carries its
+  NBA franchise's name. The trade block and DMs are this league by their channel.
+- **Joining another league** (Kyle, Dec 6 2026: "if people talk about joining other leagues let me know it doesnt
+  matter the sport"; `nba/other-leagues.ts`): a post in any channel (never a DM, the feeds or Kyle's own) with a
+  recruiting or joining word ("join", "spot open", "need 2 more owners", "orphan", "buy-in"…), a league named (or an
+  invite link) and a sign it is another one (a sport or site this league is not, "another / new / a … league", a
+  Sleeper / ESPN / Yahoo / Fleaflicker / MFL / Fantrax invite link, a "G League version") is one push of its own kind
+  (`other-league`), at most two a read, once per post. "G League" alone is the NBA's minor league.
 - **Per team**: posts, owners seen, last post, shopping (newest first with the post's date), needs, offers, listens on
   everyone (any post in the window), DMs with Kyle, deals.
 - **The deals** (Nov 22 2026, Kyle: "Fix the deals"; until then a signing tagged `@owner` or a line of the site's feed
@@ -238,6 +280,13 @@ Denver's counter and Indiana's offer, Achiuwa with the Knicks and the Lakers. `@
   every other open offer with the same player, opening the grade; at most 3 a read (`MAX_REPLY_PUSHES`), the rest
   pending; never from the backfill or a capped read, never for a post over a day old; when the post is itself an offer
   or an inquiry that pushes, the conflict lines ride on that push instead; never also as League talk. Nothing is posted.
+
+## Counters to Kyle's offers (Kyle, Dec 6 2026: "Counter-offer autopilot: ... a short reply for your one tap")
+When the owner Kyle offered a trade in a DM answers with an offer of his own, the hourly read drafts one short reply
+(accept, counter or decline) and pushes it with Approve / Reject; Approve sends it from Kyle's Slack as him
+(`SLACK_SEND_TOKEN`, never 11 PM-8 AM PT), Reject sends nothing. One draft per counter; none for a group DM, a counter
+Kyle has already answered, one over 48 hours old, or one read only in part that would otherwise be accepted. How it
+grades: `docs/ARCHITECTURE.md` → `packages/autopilot` (the counter-offer autopilot).
 
 ## Every DM (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed")
 His multiple-choice answers: **"Push + chat"** (the system's read in a push, and the full analysis in each Claude chat),

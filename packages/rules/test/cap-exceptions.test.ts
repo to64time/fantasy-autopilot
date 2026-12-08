@@ -101,7 +101,20 @@ describe("the Disabled Player Exception (Pg. 10)", () => {
   });
 });
 
-describe("G-League cash (Pg. 6)", () => {
+describe("G-League cash (Pg. 6; Kyle, Dec 6 2026: no trade asset in this league)", () => {
+  it("is illegal in any trade under the Hawks' ruleset, and never suggested", () => {
+    expect(rs.cap!.gLeagueCashTradeable?.value).toBe(false);
+    const r = check(side("Sellers", 150, [c("X", 5)]), side("Buyers", 140, [], { cash: 1000, cashBudget: 100_000 }));
+    expect(r.verdict).toBe("illegal");
+    expect(r.findings.some((f) => f.level === "illegal" && f.text === "Buyers sends $1,000 of G-League cash: G-League cash is no trade asset in this league")).toBe(true);
+    expect(notes(check(side("Sellers", 150, [c("X", 5)]), side("Buyers", 140, []))).join(" ")).not.toMatch(/G-League cash/);
+  });
+});
+
+describe("G-League cash as the CBA writes it (a ruleset without Kyle's override)", () => {
+  const { gLeagueCashTradeable: _off, ...cbaCap } = rs.cap!;
+  const cba = { ...rs, cap: cbaCap };
+  const check = (a: CapTradeSide, b: CapTradeSide, date = "2026-12-10") => checkTradeSalary(cba, { date, a, b });
   it("at least $1k, within the budget when known, and moves no payroll", () => {
     const a = side("Sellers", 150, [c("X", 5)]);
     const low = check(a, side("Buyers", 140, [], { cash: 500 }));
@@ -158,7 +171,7 @@ describe("sign-and-trades (Pg. 5-6; Kyle: \"Checker + summer plan\")", () => {
     const r = check(side("Hawks", 202.578, [kuz]), side("Chicago", 175.347, [c("Olynyk", 16.2, { signAndTrade: { salary: 10 * M } })]));
     expect(r.sides[1].verdict).toBe("illegal");
     const fits = (r.withholding ?? []).filter((f) => f.keeper === "Hawks");
-    expect(fits.length).toBe(2);
+    expect(fits.map((f) => f.reading)).toEqual(["reduced"]); // the commissioner's reading only (Dec 7 2026)
     for (const f of fits) {
       expect(f.amount).toBeUndefined();
       expect(f.why).toBe("Hawks sends no salary on its payroll to keep but by sign-and-trade (Kyle Kuzma: a new contract, not withheld here)");

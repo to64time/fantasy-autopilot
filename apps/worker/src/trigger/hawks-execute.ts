@@ -25,6 +25,12 @@ import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
+import { openFods } from "../lib/hawks-reads";
+import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
+import { SlackSender } from "@fa/connector-slack";
+import { sendSubmittedPitches } from "../lib/pitch-send";
+import { autopilotPolicy } from "../lib/autopilot";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -253,6 +259,60 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
     } catch (e) {
       logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+    }
+    // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
+    // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
+    try {
+      if ((await submittedGleague(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"] })) });
+          logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const players = await rowPlayers(db, results.map((r) => r.actionId));
+          for (const r of results) {
+            const p = gleagueOutcomePush(r, players.get(r.actionId) ?? "a player");
+            if (p) await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-gleague-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("g-league outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("hawks g-league execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // Approved free-agent offers (Kyle, Dec 7 2026: "Auto NBA waivers"): each sent on FODS in a Browserless browser
+    // opened for the offer form only, confirmed from My Offers. Never fails the pass.
+    try {
+      if ((await submittedPickups(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"] })) });
+          logger.info("hawks pickups execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const players = await rowPlayers(db, results.map((r) => r.actionId));
+          for (const r of results) {
+            const p = pickupOutcomePush(r, players.get(r.actionId) ?? "a player");
+            if (p) await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-pickups-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("pickup outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("hawks pickups execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
+    // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.
+    try {
+      const token = env.slackSendToken();
+      const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
+      const sent = await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {});
+      if (sent.length) logger.info("trade pitches", { reason, sent });
+      for (const r of sent) {
+        if (r.outcome === "skipped") continue;
+        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.reply ? "Reply" : "Trade pitch"} ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

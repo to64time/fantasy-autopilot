@@ -308,7 +308,8 @@ describe("trade offers on Slack", () => {
     expect(dmPushes[0]!.body).toContain("(2 messages):");
     expect(dmPushes[0]!.body).toContain("From an agent (Billy the Kid Sports Agency).");
     expect(dmPushes[0]!.body).toContain("Kyle Kuzma (yours): your contracts board says sell by deadline, $35.0M expiring.");
-    expect(dmPushes[0]!.body).toContain("It may answer your open question: buyouts (");
+    // Buyouts were settled from the CBA (Kyle, Dec 6 2026), so the DM no longer touches an open question.
+    expect(dmPushes[0]!.body).not.toContain("It may answer your open question");
     expect([...r.pushed].sort()).toEqual([offer.id, also.id, b1.id, b2.id].sort());
     expect(r.note).toMatch(/2 pushes \(1 trade offer\) \(1 DM\)$/);
     // Kyle tells Billy he'll come back; Billy's "Ok" is an ack: read, never pushed.

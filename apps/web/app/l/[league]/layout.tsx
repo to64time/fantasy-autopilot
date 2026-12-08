@@ -21,7 +21,7 @@ export default async function LeagueLayout({ children, params }: { children: Rea
     { href: `${base}/lineup`, label: "Lineup" },
     { href: `${base}/matchup`, label: "Matchup" },
     { href: `${base}/trades`, label: "Trades" },
-    ...(l.sport === "nba" ? [{ href: `${base}/cap`, label: "Cap" }, { href: `${base}/contracts`, label: "Contracts" }, { href: `${base}/league`, label: "League" }, { href: `${base}/odds`, label: "Odds" }, { href: `${base}/brainstorm`, label: "Brainstorm" }] : []),
+    ...(l.sport === "nba" ? [{ href: `${base}/cap`, label: "Cap" }, { href: `${base}/contracts`, label: "Contracts" }, { href: `${base}/league`, label: "League" }, { href: `${base}/odds`, label: "Odds" }, { href: `${base}/draft`, label: "Draft" }, { href: `${base}/plan`, label: "Plan" }, { href: `${base}/brainstorm`, label: "Brainstorm" }, { href: `${base}/deadline`, label: "Deadline" }] : []),
     { href: `${base}/scorecard`, label: "Scorecard" },
     { href: `${base}/activity`, label: "Activity" },
     { href: `${base}/settings`, label: "Settings" },

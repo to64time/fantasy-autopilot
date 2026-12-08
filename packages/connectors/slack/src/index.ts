@@ -4,3 +4,4 @@
  * here posts, reacts or joins anything.
  */
 export * from "./client";
+export * from "./sender";

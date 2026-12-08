@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
+import { type Move, type Policy, decide, inQuietHours, isUntouchable, loadPolicy, tierOf } from "../src/index";
+
+const NOON_PT = new Date("2026-12-07T20:00:00Z"); // 12:00 PM PST
+const MIDNIGHT_PT = new Date("2026-12-08T08:30:00Z"); // 12:30 AM PST
+
+const policy: Policy = loadPolicy({
+  version: 1,
+  leagues: {
+    hawks: {
+      tiers: { set_lineup: "auto", gleague_bid: "veto", trade_pitch: "approve", fee_payment: "kyle", call_up: "never" },
+      limits: { gleagueBidMax: 2000, gleagueMonthMax: 15000, gleagueBudget: 100000, untouchable: ["Peterson"], tradeValueFloor: 0, pitchesPerOwnerPerDay: 1, followUpQuietHours: 48, quietHoursPT: [23, 8], autoMovesPerDay: 3, payrollCeiling: "apron1" },
+    },
+  },
+});
+const base = { now: NOON_PT, paused: false };
+const bid = (amount: number): Move => ({ leagueId: "hawks", kind: "gleague_bid", subject: `Bid $${amount}`, amount });
+const pitch = (extra: Partial<Move> = {}): Move => ({ leagueId: "hawks", kind: "trade_pitch", subject: "Pitch", counterparty: "Sam", outgoing: ["Precious Achiuwa"], valueDelta: 3, legal: "legal", ...extra });
+
+describe("the policy file", () => {
+  it("loads: the kinds Kyle lifted on Approve, every other new Hawks kind in shadow", () => {
+    const p = loadPolicy(policyFile);
+    expect(tierOf(p, "hawks", "set_lineup")).toBe("auto");
+    for (const k of ["gleague_bid", "trade_pitch", "two_way_convert", "trade_counter", "trade_accept", "offer_decline", "fa_offer"] as const) expect(tierOf(p, "hawks", k)).toBe("approve");
+    for (const k of ["extension", "renounce"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
+    expect(tierOf(p, "hypeseason", "set_lineup")).toBe("approve");
+    expect(tierOf(p, "hawks", "late_swap")).toBe("shadow");
+  });
+  it("refuses a file that lifts a hard never", () => {
+    expect(() => loadPolicy({ version: 1, leagues: { hawks: { tiers: { call_up: "auto" }, limits: {} } } })).toThrow(/must stay never/);
+  });
+  it("refuses unknown kinds and tiers", () => {
+    expect(() => loadPolicy({ version: 1, leagues: { hawks: { tiers: { teleport: "auto" }, limits: {} } } })).toThrow();
+    expect(() => loadPolicy({ version: 1, leagues: { hawks: { tiers: { set_lineup: "yolo" }, limits: {} } } })).toThrow();
+  });
+});
+
+describe("decide", () => {
+  it("acts on an auto move and logs everything once Stop is on", () => {
+    const lineup: Move = { leagueId: "hawks", kind: "set_lineup", subject: "Lineup" };
+    expect(decide(policy, lineup, base).outcome).toBe("act");
+    const stopped = decide(policy, lineup, { ...base, paused: true });
+    expect(stopped.outcome).toBe("log");
+    expect(stopped.reasons.at(-1)).toMatch(/Stop/);
+  });
+  it("never acts on a hard never, even paused or with a file that forgets it", () => {
+    expect(decide(policy, { leagueId: "hawks", kind: "call_up", subject: "Call up Essengue" }, base).outcome).toBe("refuse");
+    expect(decide(policy, { leagueId: "hawks", kind: "commissioner_control", subject: "x" }, base).outcome).toBe("refuse");
+  });
+  it("shadows a league with no policy and a kind the file does not list", () => {
+    expect(decide(policy, { leagueId: "shivnen", kind: "set_lineup", subject: "x" }, base).outcome).toBe("log");
+    expect(decide(policy, { leagueId: "hawks", kind: "extension", subject: "x" }, base).outcome).toBe("log");
+  });
+  it("drafts a kyle-only move for him", () => {
+    expect(decide(policy, { leagueId: "hawks", kind: "fee_payment", subject: "Pay $8.99" }, base).outcome).toBe("kyle");
+  });
+  it("lets a small bid run on veto and lifts a big one to Approve", () => {
+    expect(decide(policy, bid(2000), base).outcome).toBe("veto");
+    const big = decide(policy, bid(2500), base);
+    expect(big.outcome).toBe("ask");
+    expect(big.reasons.join(" ")).toMatch(/over \$2,000/);
+  });
+  it("lifts a bid past the month's cap and refuses one past the budget", () => {
+    expect(decide(policy, bid(1000), { ...base, gleagueMonthSpent: 14500 }).outcome).toBe("ask");
+    expect(decide(policy, bid(1000), { ...base, gleagueBudgetUsed: 99500 }).outcome).toBe("refuse");
+  });
+  it("lifts to Approve when blind or past the day's automatic moves", () => {
+    expect(decide(policy, bid(1000), { ...base, blind: "FODS read 30 hours old" }).outcome).toBe("ask");
+    expect(decide(policy, bid(1000), { ...base, autoMovesToday: 3 }).outcome).toBe("ask");
+  });
+  it("lifts a move that passes the payroll ceiling, or whose ceiling is unknown", () => {
+    expect(decide(policy, { ...bid(1000), payrollAfter: 210e6, ceiling: 209e6 }, base).outcome).toBe("ask");
+    expect(decide(policy, { ...bid(1000), payrollAfter: 200e6 }, base).outcome).toBe("ask");
+    expect(decide(policy, { ...bid(1000), payrollAfter: 200e6, ceiling: 209e6 }, base).outcome).toBe("veto");
+  });
+  it("refuses a trade that sends an untouchable, loses value, or rests on an unclear rule", () => {
+    expect(decide(policy, pitch({ outgoing: ["Achiuwa", "Peterson"] }), base).outcome).toBe("refuse");
+    expect(decide(policy, pitch({ valueDelta: -0.5 }), base).outcome).toBe("refuse");
+    expect(decide(policy, pitch({ legal: "unclear" }), base).outcome).toBe("refuse");
+    expect(decide(policy, pitch({ legal: "illegal" }), base).outcome).toBe("refuse");
+    expect(decide(policy, pitch(), base).outcome).toBe("ask");
+  });
+  it("holds a message in quiet hours until 8 AM PT", () => {
+    const v = decide(policy, pitch(), { ...base, now: MIDNIGHT_PT });
+    expect(v.outcome).toBe("wait");
+    expect(v.until?.toISOString()).toBe("2026-12-08T16:00:00.000Z");
+  });
+  it("holds a second pitch to the same owner and a follow-up inside 48 hours", () => {
+    expect(decide(policy, pitch(), { ...base, messagesToCounterpartyToday: 1 }).outcome).toBe("wait");
+    const v = decide(policy, pitch(), { ...base, lastMessageToCounterparty: new Date(NOON_PT.getTime() - 24 * 3_600_000) });
+    expect(v.outcome).toBe("wait");
+    expect(v.until?.toISOString()).toBe(new Date(NOON_PT.getTime() + 24 * 3_600_000).toISOString());
+  });
+  it("still refuses an untouchable while paused (a refusal is never just logged)", () => {
+    expect(decide(policy, pitch({ outgoing: ["Peterson"] }), { ...base, paused: true }).outcome).toBe("refuse");
+  });
+});
+
+describe("helpers", () => {
+  it("matches untouchables by full name or last name, ignoring accents and case", () => {
+    expect(isUntouchable("Darryn Peterson", ["Peterson"])).toBe(true);
+    expect(isUntouchable("Nikola Jokić", ["nikola jokic"])).toBe(true);
+    expect(isUntouchable("Peterson Smith", ["Peterson"])).toBe(false);
+  });
+  it("wraps quiet hours past midnight", () => {
+    expect(inQuietHours(23, [23, 8])).toBe(true);
+    expect(inQuietHours(7, [23, 8])).toBe(true);
+    expect(inQuietHours(8, [23, 8])).toBe(false);
+    expect(inQuietHours(13, [12, 14])).toBe(true);
+  });
+});

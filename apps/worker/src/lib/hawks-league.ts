@@ -10,12 +10,15 @@
  * and its sell list leads the ideas; the free-agent pool is read in the same session and its two lists saved
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
+import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
+import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, saveDeadlineBoard } from "./hawks-deadline";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type ContractCard, type DynastyAsset, type GoingRate, type IdeaOptions, type ResignEntry, committedSalaries, dealThrough, fodsPayroll, fodsThrough, myFodsBook, planResign, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
+import { draftSlotValue } from "@fa/models";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -23,11 +26,13 @@ import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConf
 import { type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
+import { refreshDynastyPlan } from "./hawks-dynasty-plan";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
+import type { WatchList } from "@fa/planner/nba-draft-board";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
-import { LEAGUE_TALK_KIND } from "./hawks-slack";
+import { LEAGUE_TALK_KIND, offerCloses, slackConfig, talkRows } from "./hawks-slack";
 import { hawksDpeInForce } from "./hawks-dpe";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -294,6 +299,8 @@ export interface SweepDeps {
   /** NBA_SEASON (2027 = 2026-27). */
   season: number;
   /** ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"): every URL in one Browserless connection, and the push. Left out, no ESPN read. */
+  /** The college watch list for a draft year (`refreshWatchList`). Left out, the board has none. */
+  watchList?: (season: number) => Promise<WatchList>;
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
 }
 
@@ -379,9 +386,18 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let finish: FinishSnapshot | undefined;
   if (standings && periods) {
     try {
-      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule });
+      // The college watch list (docs/PROSPECT-RATING.md; free files, no Browserless): a failure leaves the board without it.
+      let watch: WatchList | undefined;
+      if (deps.watchList) {
+        try {
+          watch = await deps.watchList(Math.max(...periods.map((p) => Number(p.end.slice(0, 4)))));
+        } catch (e) {
+          finishNote += `; watch list not read: ${(e as Error).message}`;
+        }
+      }
+      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule, board: { slotValue: (n, y) => draftSlotValue(dynastyFit, n, y), ...(watch ? { watch } : {}) } });
       const me = finish.odds.find((o) => o.teamId === myTeamId);
-      finishNote = `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
+      finishNote += `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
     } catch (e) {
       finishNote = `; finish odds failed: ${(e as Error).message}`;
     }
@@ -571,6 +587,26 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       if (b.note) finishNote += `; brainstorm's lottery effect: ${b.note}`;
       await saveBrainstorm(db, snap, deps.now);
       brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
+      // The trade agent (autopilot Phase 2): tonight's best pitches, decided and journaled (shadow: logged, never sent).
+      try {
+        const talkRow = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, LEAGUE_TALK_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+        const talkNow = talkRow[0]?.payload as LeagueTalk | undefined;
+        // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
+        // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
+        let deadline: DeadlinePitches | undefined;
+        try {
+          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT });
+          await saveDeadlineBoard(db, board, deps.now);
+          const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
+          deadline = { due: board.due.map((t) => ({ player: by.get(t) ?? t.give[0]!, target: t })), players: new Set(board.players.filter((p) => p.status !== "sold").map((p) => nbaNameKey(p.name))) };
+          brainstormNote += `; deadline plan: ${board.daysLeft} days left, ${board.players.filter((p) => p.status === "sold").length} of ${board.players.length} sold, ${board.due.length} due`;
+        } catch (e) {
+          brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
+        }
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners }, undefined, deadline)}`;
+      } catch (e) {
+        brainstormNote += `; trade agent failed: ${(e as Error).message}`;
+      }
     } else brainstormNote = rules ? "no brainstorm: no dynasty values for the Hawks tonight" : "no brainstorm: front-office.json has no trades rules";
   } catch (e) {
     brainstormNote = `brainstorm failed: ${(e as Error).message}`;
@@ -638,6 +674,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     offseasonNote = o ? `; offseason plan: ${o.freeAgentCount} free agents, ${o.picks.length} picks` : "";
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
+  }
+  // The living dynasty plan from the same snapshots (docs/DYNASTY-PLAN.md): a failure never costs the sweep.
+  try {
+    const d = await refreshDynastyPlan(db, { now: deps.now, ruleset, dynastyFit });
+    offseasonNote += d ? `; dynasty plan: ${d.flip.status}${d.log[0]?.at === d.date && d.log[0].lines.length ? ` (${d.log[0].lines.length} changes)` : ""}` : "";
+  } catch (e) {
+    offseasonNote += `; dynasty plan failed: ${(e as Error).message}`;
   }
   const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}`;
   return { text, snapshot };

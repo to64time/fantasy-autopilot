@@ -1,0 +1,107 @@
+import policyFile from "../../../../leagues/autopilot.json" with { type: "json" };
+import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
+import { parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
+import { MOVE_KINDS, type MoveKind, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
+import { globalStop, recentDecisions } from "@fa/db";
+import { Flash } from "@/components/Flash";
+import { StopSwitch } from "@/components/StopSwitch";
+import { allLeagues } from "@/lib/data";
+import { db } from "@/lib/db";
+import { when } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+const KIND_LABEL: Record<MoveKind, string> = {
+  set_lineup: "Lineup",
+  late_swap: "Late-scratch swap",
+  add_drop: "Add / drop",
+  stream_kdef: "K / DEF stream",
+  read_refresh: "Refresh after a league trade",
+  gleague_bid: "G-League bid",
+  two_way_convert: "Two-way conversion",
+  gleague_drop: "G-League drop (waive to his agent)",
+  offer_decline: "Decline a losing offer",
+  trade_pitch: "Send a trade pitch",
+  trade_counter: "Send a counter",
+  trade_accept: "Accept a trade",
+  extension: "Extension",
+  renounce: "Renounce a hold",
+  fa_offer: "Free-agent offer",
+  dpe_use: "Use the DPE",
+  fee_payment: "Pay a league fee",
+  league_post: "Post on WordPress / Slack channels",
+  call_up: "Call-up",
+  commissioner_control: "Commissioner controls",
+};
+const TIER_LABEL: Record<Tier, string> = { shadow: "Shadow (logs only)", auto: "Auto", veto: "Auto + veto", approve: "Approve", kyle: "You do it", never: "Never" };
+const TIER_TONE: Partial<Record<Tier, string>> = { auto: "good", veto: "good", never: "bad" };
+
+/** The autopilot (Phase 0, Dec 6 2026): the Stop switch, what each league's autopilot may do, and every decision. */
+export default async function Autopilot({ searchParams }: { searchParams: Promise<{ flash?: string; tone?: string }> }) {
+  const policy = loadPolicy(policyFile);
+  const [stop, decisions, leagues] = await Promise.all([globalStop(db()), recentDecisions(db(), { limit: 100 }), allLeagues()]);
+  const names = new Map(leagues.map((l) => [l.id, l.name]));
+  const ids = Object.keys(policy.leagues);
+  const now = new Date();
+  const deadlines = upcomingDeadlines(parseHawksCalendar(calendarFile), pacificDay(now), 45);
+  const newestPitch = decisions.find((d) => d.kind === "trade_pitch")?.createdAt;
+  const pitches = newestPitch ? decisions.filter((d) => d.kind === "trade_pitch" && newestPitch.getTime() - d.createdAt.getTime() < 3_600_000) : [];
+  return (
+    <main className="wrap stack">
+      <h1 className="disp" style={{ fontSize: 34 }}>Autopilot</h1>
+      <Flash sp={await searchParams} />
+      <StopSwitch stop={stop} back="/autopilot" />
+      <section className="card stack-sm" aria-labelledby="deadline">
+        <h2 id="deadline" className="eyebrow">Hawks deadline run</h2>
+        <ul className="plain">{deadlines.map((d) => <li key={d.id}><b>{whenText(d)}</b>: {d.title}</li>)}</ul>
+        <h3 className="eyebrow">Tonight's pitches</h3>
+        {pitches.length === 0 ? <p className="empty">None yet: the trade agent picks up to 3 after the nightly league sweep.</p> : (
+          <ul className="plain">{pitches.map((p) => { const f = p.facts as { message?: string; mePerGame?: number } | null; return <li key={p.id}><b>{p.subject.replace(/^Pitch /, "")}</b> ({p.outcome === "log" ? "would pitch, shadow" : p.outcome}{f?.mePerGame !== undefined ? `, ${f.mePerGame >= 0 ? "+" : ""}${f.mePerGame.toFixed(2)}/g` : ""}){f?.message ? <><br /><span className="muted">"{f.message}"</span></> : null}</li>; })}</ul>
+        )}
+      </section>
+      <section className="card tight" aria-labelledby="tiers">
+        <h2 id="tiers" className="eyebrow" style={{ margin: "0 8px 8px" }}>What it may do</h2>
+        <div className="scroll">
+          <table style={{ fontSize: 14 }}>
+            <thead><tr><th scope="col">Move</th>{ids.map((id) => <th key={id} scope="col">{names.get(id) ?? id}</th>)}</tr></thead>
+            <tbody>
+              {MOVE_KINDS.filter((k) => ids.some((id) => policy.leagues[id]!.tiers[k])).map((k) => (
+                <tr key={k}>
+                  <td>{KIND_LABEL[k]}</td>
+                  {ids.map((id) => {
+                    const t = tierOf(policy, id, k);
+                    const listed = !!policy.leagues[id]!.tiers[k];
+                    return <td key={id} title={policy.leagues[id]!.tierNotes?.[k]}>{listed ? <span className={`tag${TIER_TONE[t] ? ` ${TIER_TONE[t]}` : ""}`}>{TIER_LABEL[t]}</span> : <span className="muted">n/a</span>}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ margin: "8px" }}>A move type moves up a tier only on your word (docs/DECISIONS.md). Limits: G-League bids up to ${policy.leagues.hawks?.limits.gleagueBidMax?.toLocaleString("en-US")} a bid and ${policy.leagues.hawks?.limits.gleagueMonthMax?.toLocaleString("en-US")} a month; payroll stays under {policy.leagues.hawks?.limits.payrollCeiling}; never traded: {(policy.leagues.hawks?.limits.untouchable ?? []).join(", ")}.</p>
+      </section>
+      <section className="card tight" aria-labelledby="journal">
+        <h2 id="journal" className="eyebrow" style={{ margin: "0 8px 8px" }}>Every decision</h2>
+        {decisions.length === 0 ? <p className="empty" style={{ margin: 8 }}>No decisions yet.</p> : (
+          <div className="scroll">
+            <table style={{ fontSize: 14 }}>
+              <thead><tr><th scope="col">When</th><th scope="col">League</th><th scope="col">Move</th><th scope="col">Verdict</th><th scope="col">Why</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                {decisions.map((d) => (
+                  <tr key={d.id}>
+                    <td>{when(d.createdAt, now)}</td>
+                    <td>{d.leagueId ? (names.get(d.leagueId) ?? d.leagueId) : "all"}</td>
+                    <td>{d.subject}</td>
+                    <td>{d.outcome}{d.dueAt ? ` (${when(d.dueAt, now)})` : ""}</td>
+                    <td>{d.reasons.slice(1).join("; ") || d.reasons[0]}</td>
+                    <td>{d.result ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

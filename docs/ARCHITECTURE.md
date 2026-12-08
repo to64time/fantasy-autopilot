@@ -8,6 +8,33 @@ When a change alters what a section below says, update the section in the same c
 
 ## Repo layout (in detail)
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/autopilot` — the autopilot's policy engine (Dec 6 2026; plan https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS).
+  `loadPolicy` reads `leagues/autopilot.json` (a tier per move kind per league: shadow, auto, veto, approve, kyle,
+  never; a kind not listed is shadow; `call_up` and `commissioner_control` can never be lifted); `decide(policy, move,
+  state)` gives one verdict (act, veto, ask, kyle, refuse, log, wait) with its reasons, in this order: refusals (a never,
+  the CBA validators' illegal or unclear, an untouchable sent away, value under the floor, the G-League budget), then
+  Stop (a pause turns the rest into `log`), then lifts to Approve (blind, the day's automatic moves, the per-bid and
+  monthly bid caps, payroll past the ceiling or a ceiling not known), then timing for messages (quiet hours, one pitch a
+  day per owner, the follow-up gap). Pure; the worker's `lib/autopilot.ts` `decideAndRecord` reads the pauses and
+  journals each verdict in `autopilot_decisions` (`@fa/db` autopilot.ts: `recordDecision`, `recordDecisionResult`,
+  `recentDecisions`, and the Stop button's `stopEverything` / `resumeEverything`, a global pause every executor
+  already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
+  behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
+  the Stop card.
+  **The counter-offer autopilot** (Dec 7 2026; Kyle: "when someone counters a pitch, it drafts a short reply for your
+  one tap"): `apps/worker` `lib/counter-replies.ts`, run after each hourly Slack read (`hawks-slack`). `countersDue`: an
+  open offers-list row in a one-to-one DM whose newest offer is theirs, after one of Kyle's there, nothing from him
+  since, under 48 hours old (group DMs left out: the send token posts to one owner). `@fa/planner`
+  `draftCounterReply` (`nba/counter-reply.ts`) grades each version of their counter with `gradeTrade` (the Brainstorm's
+  `evaluate` and salary check on the trade as written, never withheld into shape; ids it cannot find listed, never
+  guessed): **accept** the best legal one that gains at least the floor and sends no untouchable ("Deal: X for Y. Send
+  it over and I'll accept."; read only in part: no draft at all); else **counter** with `inquiryCounters`' versions for
+  the Hawks player Kyle offered, the legal one at or over the floor that gives them the most, never his pitch or theirs
+  again ("Can't do that one. Would you do X for Y?"); else **decline** ("That's more than I can do. My offer stands.",
+  "That one doesn't work under the cap for me.", "<untouchable> isn't available."). `decideAndRecord` (`trade_accept`
+  / `trade_counter` / `offer_decline`), then a Hawks `trade_propose` row whose payload carries `replyTo` and `reply`,
+  always awaiting Approve (one per counter ever: `alreadyDrafted` looks the payload up), pushed at once (kind
+  `trade-counter`, armed so the tap sends it), sent by `sendSubmittedPitches` like a pitch.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
@@ -15,8 +42,10 @@ When a change alters what a section below says, update the section in the same c
   the main-roster limit; open points come back `unclear` or as a note, never guessed). **Withheld salary** (Kyle's
   build A, Dec 3 2026; provision `withheld-salary`): `CapContract.withheld` is year-1 salary the sender keeps (up to
   `withholdMaxShare`; more is illegal; on a two-way or G-League contract it changes nothing, said); the payrolls after
-  follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching is
-  judged on both readings (`WithholdReading`: `full`, whole salaries both sides, the kept part moving only the payrolls
+  follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching
+  counts only the salaries that move (the commissioner, Dec 7 2026: `cap.withheldMatching` "reduced", so a check and its
+  least-to-keep use that reading alone and `SideCheck.readings` is absent); a ruleset without that ruling is judged on
+  both readings (`WithholdReading`: `full`, whole salaries both sides, the kept part moving only the payrolls
   and so the bands; `reduced`, the kept part counted for neither side), the side `unclear` when they differ
   (`SideCheck.readings`, `keeps`, `keptByOther`, `feeBefore` / `feeAfter`). For a side that fails with nothing kept,
   `TradeCheck.withholding` gives the least the other side would have to keep under each reading (`WithholdFit`: each
@@ -260,7 +289,8 @@ When a change alters what a section below says, update the section in the same c
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
   page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`
-  provisions (tax-method, g-league-salaries, apron2-one-for-many, trade-band-basis, withheld-salary). NBA data sources:
+  provisions (g-league-salaries for matching, apron2-one-for-many, ir-eligibility, lottery-draw); tax-method,
+  trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
@@ -543,7 +573,22 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   version); the League tab and the Brainstorm show it as one line (`lotteryIdeaLine`). The `hawks-league` task's
   `maxDuration` is 600 s. The
   backtest: `@fa/backtest` `nba-finish-odds.ts`, `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` on the nightly
-  snapshots exported to `data/raw/hawks/`. **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  snapshots exported to `data/raw/hawks/`. **The rookie draft board** (Kyle, Dec 6 2026: "Picks now, prospect model
+  next"; `docs/DRAFT-BOARD.md`): `simulateFinish` also keeps the whole draft order of every run on a second seeded
+  stream (`firstDist` / `secondDist` per team, 30 slots each; and the first round in its bottom-3 runs and its 3-ball runs, `firstDistIfBottomThree` /
+  `firstDistIfThreeBalls`), so the old numbers are unchanged; `@fa/planner` `nba/draft-board.ts` (subpath
+  `nba-draft-board`, no imports: `buildDraftBoard`, `slotStats`, `rankDraftClass`) prices each pick of the draft the
+  Hawks hold on the dynasty slot curve (career years 1-4) and the rookie scale (the newest `hawks-offseason`
+  snapshot's `rookieScale`), saved as the finish snapshot's `board`; the site's **Draft** tab (`/l/hawks/draft`). The
+  board's `watch` is the college watch list (`docs/PROSPECT-RATING.md`, study B; Kyle: shown at 15 games): `@fa/models`
+  `nba/prospect.ts` (`collegeSeasons`, `numberSeasons`, `prospectFeatures`, `prospectScore` with
+  `fixtures/models/prospect-rating-v1.json`), `apps/worker` `lib/hawks-prospects.ts` (`refreshWatchList`: this college
+  season's sportsdataverse file and the three before it, `SOURCES.sdvMbbPlayerBox`, each read with `@fa/ingest`
+  `parquetColumnRows` for only `COLLEGE_BOX_COLUMNS`, the 19 columns `collegeSeasons` uses: the whole files as rows of
+  strings, about 1.4 GB a season, OOM-killed `hawks-league` on its 1 GB machine on Dec 6 and 7 2026; the column read
+  makes the same list and fits in a 128 MB heap), passed to the sweep as `SweepDeps.watchList` by `hawks-league`; a failed read
+  leaves the board without it. The study: `@fa/backtest`
+  `prospect.ts`, `pnpm backtest:prospect [--record | --preview <season> --write-fit <file>]`. **The living dynasty plan** (Kyle, Dec 7 2026; `docs/DYNASTY-PLAN.md`): `@fa/planner` `nba/dynasty-plan.ts` (subpath `nba-dynasty-plan`: `dynastyPlan`, `keepsRights`, `planChanges`) builds the road to the compete season from the map, the contracts board, the draft board and the offseason plan (strength by season against the 10th-best team, cap room flat and +7%, the Bird-rights calls, the picks by role, the flip status, a log of what moved); `apps/worker` `lib/hawks-dynasty-plan.ts` (`refreshDynastyPlan`, snapshot `hawks-dynasty-plan`) runs after every offseason plan (the sweep, a trade refresh, a salary read); the site's **Plan** tab (`/l/hawks/plan`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
@@ -1033,3 +1078,62 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - **An offer row's "answered" push** (`replyGroups` in `hawks-slack.ts`) counts only posts about the offer
   (`@fa/planner` `aboutTheOffer`): within three days of the newest offer there, or later when it talks trade or names a
   player of the offer. The DM read still pushes every DM.
+
+### The G League (Dec 6 2026, Session 5l)
+- `@fa/planner` `gleague.ts`: the bot's posts as events (`parseGleagueMessage`, `gleagueFeed`), auctions (`gleagueBoard`,
+  `withFodsAuctions`), the plan (`planGleague`: fill to `fillTo`, youth-weighted 2029-30 value, raises in steps to
+  `maxBid`, the season limit, two-way switches by the deadline, never a league-drafted player), the push.
+- `@fa/connector-fods` `gleague.ts`: the page parser, `placeGleagueBid`, `switchToTwoWay`; `browser.ts` write kinds;
+  `remote-browser.ts` `postForm` (only with `writes`).
+- `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
+  (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
+  `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
+- Drops (Dec 7 2026): `@fa/core` `gleague_drop` (migration 0017), `leagues.json` `gleague_drop: recommend`,
+  `autopilot.json` `gleague_drop: approve`; `@fa/connector-fods` `parseWaivePage`, `pageToasts`, `waiveGleaguePlayer`,
+  write kind `gleague-waive`; `apps/worker` `lib/hawks-gleague-drops.ts` (`gleagueDrops` from `front-office.json`
+  `gLeague.drop`, `dropTarget`, `recordGleagueDrops` hourly from `hawks-slack`), the drop branch of
+  `executeGleagueSubmitted` (keeps the pages after the post as `fods-page`), named drops added to `exclude`.
+- The `fods-page` read (Dec 7 2026): `hawks-reads.ts` `capturePage` keeps one allow-listed FODS page whole
+  (`FODS_CAPTURE_PATHS`; `scrubCapturedPage` cuts anti-forgery values and the stored login).
+- `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
+  the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
+
+### The deadline plan (Dec 6 2026, Session 5p)
+- `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
+  `deadlineKey`, `parsePickName`): the week-by-week sell plan to Jan 15 and tonight's board (`docs/DEADLINE-PLAN.md`).
+- `apps/worker` `lib/hawks-deadline.ts`: the board in the nightly league sweep (the brainstorm's books, picks and CBA
+  check; `offerState` from the open offers list), saved as `hawks-deadline`; `deadlinePitches` reads the journal
+  (`autopilot_decisions` rows whose `ideaKey` starts `deadline|` and whose outcome put the pitch in front of Kyle).
+- `lib/trade-agent.ts`: `journalPitches` takes the plan's due targets first (`deadlinePitch`, kind `deadline`, no value
+  floor), then the brainstorm's ideas in the slots left, never about a player the plan sells or a team it pitched tonight.
+- `apps/web` `/l/[league]/deadline`: the board, read-only.
+
+### The pickups (Dec 7 2026, Session 5t; `docs/PICKUPS.md`)
+- `@fa/planner` `pickups.ts`: `planPickups` (young upside by 2029-30 value, never a would-be starter while tanking,
+  G-League eligible players left to the G-League plan, the minimum only, one open offer and two a week, under apron #1;
+  no drops: a full roster means no offer), `pickupRefusal`, `pickupPlanPush`.
+- `@fa/connector-fods` `fa-offer.ts`: the pool, offer form and My Offers parsers; `submitFaOffer` (read My Offers, the
+  pool and the form, post `/nba/offers/submit` at the minimum, confirm from My Offers). `browser.ts`: write kind
+  `fa-offer`; the race room and any change to an existing offer refused.
+- `apps/worker` `lib/hawks-pickups.ts`: `readPickupPool` (nightly in `hawks-cap`, `fods-fa-pool`), `planPickupRun`
+  (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`;
+  `hawks-pickups-plan`, `hawks-pickups-pushed`), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
+  `decideAndRecord` takes an optional policy (tests).
+- `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
+  `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
+
+### The weekly GM report (Dec 6 2026, Session 5q)
+- `@fa/planner` `weekly-report.ts` (`./weekly-report`): pure `buildWeeklyReport` from what the jobs stored, sections in
+  order: the Hawks' tank (record, rank from the bottom with ties as a span, the bottom-3 chance and its move since the
+  finish-odds run a week before, the projected rank, #1 pick, the other 2027 firsts), trade talks (the open offers
+  list's open rows with whose move, the week's Done / Dead, pitches waiting for Approve), the G League (`hawks-gleague-plan`
+  spots, bids, budget; two-way count from FODS's My Team; the switch deadline), the deadlines within 45 days (the
+  calendar), HypeSeason (record, seat, playoff and title odds, the week's chance, lineups waiting), the autopilot (Stop,
+  the week's confirmed / failed ledger moves, the journal's outcomes, what waits on Kyle as the app badge counts it).
+  The push is one line a section; a missing input makes its section say so.
+- `apps/worker` `lib/weekly-report.ts` (`gatherWeeklyReport`: only the needed jsonb fields of each snapshot, each part on
+  its own), `trigger/weekly-report.ts` (task `weekly-report`, micro): saves a `weekly-gm-report` snapshot (no league)
+  and pushes it (group `report`, rings: Kyle asked for it; the inbox row's id is the week's, so a retry sends nothing
+  twice). Booked by `daily-planner` for 6:00 PM Pacific each Sunday (`weeklyReportBooking`); no schedule, no site
+  read, no Browserless unit. Started by hand from Trigger.dev → Tasks → weekly-report → Test.
+- `apps/web` `/report` (linked on Home): the newest report, every section's lines.

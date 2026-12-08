@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, FODS_PAGE_KIND, MissingFodsCookieError, capTablePages, fodsCapturePath, scrubCapturedPage, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -386,6 +386,45 @@ describe("a trade partner's roster", () => {
     // a request runs once
     expect((await runReadRequest(db, a.request.id, deps())).status).toBe("skipped");
     await close();
+  });
+});
+
+describe("a FODS page kept whole (Dec 7 2026, for the G-League drop)", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const waive = `<html><head><meta name="csrf-token" content="sess-abc"></head><body><p>Signed in as kyle-fods</p>
+<form method="POST" action="/nba/waive"><input type="hidden" name="csrf_token" value="sess-abc"><input type="hidden" name="player" value="${id}">
+<select name="stretch"><option value="0">No stretch</option></select><button>Waive</button></form></body></html>`;
+
+  it("keeps the page with its forms, the session's token and the stored login cut, and closes the request", async () => {
+    const { db, close } = await setup();
+    const path = `/nba/waive?player=${id}`;
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-page", target: path, by: "claude:capture", now });
+    const r = await runReadRequest(db, request.id, deps({ openFods: fods({ [`https://frontofficedynastysports.com${path}`]: waive }), login: { username: "kyle-fods", password: "pw-zq9" } }));
+    expect(r.status).toBe("done");
+    expect(r.note).toMatch(/kept \/nba\/waive\?player=.* \(HTTP 200, .*forms: \/nba\/waive\)/);
+    const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, FODS_PAGE_KIND));
+    const p = snap!.payload as { path: string; html: string };
+    expect(p.path).toBe(path);
+    expect(p.html).toContain('action="/nba/waive"');
+    expect(p.html).toContain(`name="player" value="${id}"`);
+    expect(p.html).not.toContain("sess-abc");
+    expect(p.html).not.toContain("kyle-fods");
+    await close();
+  });
+
+  it("reads only My Team, the G-League page, a player's page and his waive form", async () => {
+    expect(fodsCapturePath("/nba/my-team")).toBe("/nba/my-team");
+    expect(fodsCapturePath(`/nba/player/${id}`)).toBe(`/nba/player/${id}`);
+    for (const bad of ["/admin", `/nba/player/${id}/drop`, "https://example.com/nba/my-team", "/nba/waive?player=x", "", null]) expect(() => fodsCapturePath(bad)).toThrow(/not a FODS page/);
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-page", target: "/admin/users", by: "claude:capture", now });
+    expect((await runReadRequest(db, request.id, deps())).status).toBe("failed");
+    expect(await db.select().from(snapshots).where(eq(snapshots.kind, FODS_PAGE_KIND))).toEqual([]);
+    await close();
+  });
+
+  it("cuts only values whose name says token, never the form's own fields", () => {
+    expect(scrubCapturedPage('<input type="hidden" name="authenticity_token" value="x1"><input name="amount" value="5">', undefined)).toBe('<input type="hidden" name="authenticity_token" value="[cut]"><input name="amount" value="5">');
   });
 });
 

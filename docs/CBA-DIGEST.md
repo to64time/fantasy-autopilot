@@ -97,6 +97,9 @@ minimum salaries), the number is not in this document.
 - **G-League cash** ($1k minimum) may be the only consideration when absorbing a contract into cap space (Pg. 5).
   *Encoded Dec 5 2026* (`cap.gLeagueCashMin`): less than $1,000 is illegal, more than the team's G-League budget (FODS's
   My Team, the Hawks only) is illegal; it moves no payroll; a side that sends nothing is told the CBA's way is cash.
+  **Overridden Dec 6 2026 (Kyle: "you cant use cash as an assest")**: G-League cash is no trade asset in this league;
+  `cap.gLeagueCashTradeable: false` makes any cash in a trade illegal, the "send cash" note is gone, and the Trades page
+  has no cash fields. The G-League budget is for bids only (`docs/GLEAGUE.md`).
 - Trades are posted on WordPress with reasoning and executed on Fantrax; once accepted on either they are final, but a
   lopsided or illegal one is reversed within 48 h (roster limits, unpaid salary increase, league integrity) (Pg. 6).
   *Encoded Dec 5 2026 as a note on every check, never a verdict* (Kyle: "Note only"; `cap.reversal`), with each

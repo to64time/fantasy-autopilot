@@ -375,6 +375,62 @@ session log (`docs/history/`) has the conversations.
   Changes). **C1** a GTD player's P(plays) by ESPN's comment cue, probable 0.95 / questionable 0.56 / doubtful 0.03, no
   cue 0.5 (`docs/NBA-MODEL.md` → G1, forward check through Jan 4). **D1** Sleeper's and ESPN's NFL projections logged
   in the source log (not graded, no decision reads them); Fantrax's NBA projections not built (see the session log).
+- The Slack read (about 6:05 PM PST, project thread): "if people talk about joining other leagues let me know it doesnt
+  matter the sport" (a push of kind `other-league`, `nba/other-leagues.ts`), and "be careful when scaning the general
+  chat some of the talk is about the real NBA and some of the chat is about this league" (`talkTopic`: an open
+  channel's post gives asks, offers and trade offers only when it is about this league). `docs/SLACK-INTEL.md`.
+
+**Dec 6** (Sun, evening; a project thread, Session 5l: the G League)
+- After the G-League review, **"i dont want you to call anybody up i just want you to pick up players and have a
+  roaster"**, then **"so lets build it out where you can do it"** and **"so lets set it up where you run this"**: the
+  system runs the Hawks' G-League roster on FODS. It bids in G-League free agency and switches the players it wins to
+  two-way before the deadline, each move behind his Approve (`gleague_bid` and `two_way` at `recommend` in
+  `leagues/leagues.json`) until he grants auto; **never a call-up**, never a commissioner control. This replaces, for
+  these two moves only, "every other move is a cap move Kyle makes himself" (CLAUDE.md → Teams in scope). Lives in
+  `@fa/planner` `gleague.ts`, `@fa/connector-fods` `gleague.ts` (the write gate's `gleague-bid` and `two-way`),
+  `apps/worker` `lib/hawks-gleague.ts`; `docs/GLEAGUE.md`.
+- Earlier that evening, in another thread, **"ok lets bid on them"**: six bids placed by hand on FODS (Chandler, Nunez,
+  Flowers, Chomche, Olbrich, T. Smith; Lawal refused by FODS as "already been won"). The system tracks them from the bot.
+- **"you cant use cash as an assest"**: G-League cash is no trade asset in this league (over CBA Pg. 6);
+  `ruleset.v1.json` `cap.gLeagueCashTradeable: false`, the trade checker calls any cash illegal, the cash inputs are gone.
+- His scope pick: **"1,2,3 (doesnt have to be full but having at least 8 would be nice), 4, 5, 6, 8"** and **"the main
+  thing is finding young players"**: `fillTo` 8, `youthWeight`.
+- His spending rule: the card's **"Up to $25k each, full $100k"**, then **"dont go to 25k just for no reason"** and
+  **"only if they are must have"**: `maxBid` $5,000 for anyone, `mustHaveMaxBid` $25,000 only for the names in
+  `mustHave` (empty until he or the rating model names one), `seasonSpend` $100,000. **"do i get 100k cash each
+  year?"**: the CBA says each team "starts with a $100k budget prior to the season"; carry-over of unspent money is a
+  question for Memphis, planned as not carrying over. Replaced Dec 7 (Mon, 6:46 PM PST): $15,000 a player, fill all 10.
+- **"i want you to create a model to rate each player"**, then on the card **"Full backtested model first"**: no G
+  League rating is shown or used until it beats age plus draft slot on past G League classes; the study's rules are
+  committed before the run (`docs/GLEAGUE-RATING.md`).
+- Its source, **"ESPN, pulled once from your PC"** (Session 5m): ESPN's `nba-development` endpoints, read once from his
+  PC (never a cloud job), at most one request a second, none in parallel, cached and resumable, stopped by any 403 or
+  429; he accepts ESPN's terms for this personal use. `pnpm gleague:history` (`tools/gleague-history-pull.ts`) →
+  `fixtures/ingest/nba/gleague-espn-player-seasons.csv`; no NBA outcome data read and nothing fitted by the pull.
+- The study's seasons (6:30 PM, the card closed for him as **"Learn 2018-21, test 2021-23"**): ESPN starts at 2018-19,
+  so the rating learns from 2018-19 to 2020-21 and is tested on 2021-22 and 2022-23; set before any data was read.
+- **"i moved 2 players down to the g league"** (about 6:30 PM; FODS: Zuby Ejiofor and Darryn Peterson), then **"i want
+  to keep him in g league since im tanking"**: the Hawks tank 2026-27 and Peterson stays in the G-League unit (Kyle's
+  own up/down move; the system never calls anyone up). Shown first: the 3 worst records get 2 lottery balls, the 4th to
+  10th worst 3 (CBA Pg. 10), and the commissioner may punish tanking. Lineups while tanking (multiple choice): **"Keep
+  best lineups on auto"**: nothing changes, each run still saves the best lineup. Trade grades keep the Oct 31 weights
+  (his Session 5b "a"); a tank-weighted grade only if he asks.
+
+**Dec 6** (Sun, 7:19 PM; a project thread, Session 5n: the trade pitches sent)
+- On how the trade agent's pitches go out: **"i want you to send them but not say sent using claude"**, then on the
+  card **"One tap per pitch"**: each pitch is sent from Kyle's own Slack account to his DM with that team's owner,
+  without the connector's "Sent using @Claude" tag, only after his Approve on that pitch (`trade_pitch` at `approve` in
+  `leagues/autopilot.json`, `trade_propose` at `approve` for the Hawks in `leagues/leagues.json`). It goes through a
+  second Slack app's user token, `SLACK_SEND_TOKEN` (SETUP §15), which he pastes into Trigger.dev himself; the reading
+  token stays read-only. A pitch's owner is never guessed (his DM with them, else `slack.json` owners); sent once,
+  re-read from Slack before it reads confirmed; never between 11 PM and 8 AM PT. This replaces, for these pitches
+  only, "nothing else is ever posted" (CLAUDE.md → Slack posts). Lives in `@fa/connector-slack` `sender.ts`,
+  `apps/worker` `lib/pitch-send.ts`, `lib/trade-agent.ts`.
+- Then **"when you send the message i want them to be short and to the point"**: a pitch is one question, the trade
+  and nothing else ("Would you do X for Y?"; `pitchMessage` in `lib/trade-agent.ts`).
+- On the plan's NFL veto question: **"keep hype season on my approvel for this year. next year we will go to auto"**:
+  every HypeSeason lineup still waits for his Approve through the 2026 playoffs (`set_lineup` stays `recommend`); in
+  2027 lineups go to auto (the plan's Phase 5). No code change now.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
@@ -635,3 +691,125 @@ Kept verbatim so nothing of the old wording is lost.
   Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
   docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
   `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.
+- The whole team on autopilot (a project thread, about 5:35 PM PST): **"ok lets do a big brainstorm and then you build
+  this so you can run it yourself"**, then **"i want the plan to be a long term plan"**. The plan (Claude doc):
+  https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS (tiers, limits, Stop, journal, seven phases to 2029-30 and after).
+  First phase (multiple choice, about 5:40 PM PST): **"Foundation + Hawks deadline run"**. Lives in
+  `leagues/autopilot.json` (every new move kind at `shadow` until Kyle lifts the standing rule it touches),
+  `packages/autopilot`, the journal table `autopilot_decisions` (migration 0014) and the site's `/autopilot` page with
+  its Stop button. No standing rule changed: the Hawks' non-lineup moves stay Kyle's, Slack still posts only on his
+  say-so, HypeSeason lineups still wait for Approve.
+
+
+**Dec 6** (Sun, about 7:36-7:55 PM PST; a project thread, Session 5o: the rookie draft board)
+- **"yes lets do # 2 now"** (the rookie draft board, from the autopilot brainstorm), then on the card **"Picks now,
+  prospect model next"**: the Draft tab with each 2027 pick's landing odds and slot value first, then a backtested
+  college prospect model (`docs/DRAFT-BOARD.md`, `docs/PROSPECT-RATING.md`).
+- After the study (the June board failed, the watch list passed), on the card **"Yes, but wait until mid-January"**:
+  the college watch list ships, shown only for players with **15 games** or more (`WATCH_MIN_GAMES`, apps/worker
+  `lib/hawks-prospects.ts`); the June board ranks the class by real NBA slot.
+
+**Dec 6** (Sun, about 7:58 PM; the project chat, then a project thread, Session 5p: the deadline plan)
+- Asked for the Jan 15 deadline plan, built in its own thread (**"build them all with different thread"**): "a
+  week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each". Built as
+  `leagues/hawks/deadline-plan.json` (the targets are the system's picks, changed on his word) and its nightly board
+  (`docs/DEADLINE-PLAN.md`); its targets go out only as trade pitches on his Approve, as before. Kuzma's first pitch
+  waits until Dec 14, after his Dec 6 "nothing for now".
+
+**Dec 7** (Sun Dec 6, about 8:33 PM PST; a project thread, Session 5t: the pickups)
+- **"Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not
+  wins."** Built as the pickups (`docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on FODS (the
+  league's signing path), behind the autopilot's `fa_offer` tier, which starts at **shadow** (journaled, not sent) until
+  Kyle moves it to approve; waivers stay his to post (`waive` at `kyle`: FODS has no waiver wire yet and a waiver keeps
+  the whole contract as dead money). The rules' numbers (`front-office.json` `pickups`) are the system's first pick.
+- On the card (8:52 PM PST): **"Merge, offers on my Approve"**: `autopilot.json` `fa_offer` → **approve** from the
+  start (no shadow nights); each offer is a to-do row with one push, sent on his tap.
+- About 9:08 PM PST: **"drop the waiver part"** (the NBA side has no waivers): the waive ideas and the `waive` move kind
+  are gone; the pickups only make minimum offers, and a full roster means no offer (`docs/PICKUPS.md`).
+
+
+- The weekly GM report (project chat, about 7:58 PM PST): **"build them all with different thread"**, for the brainstorm's
+  "Weekly GM report: a Sunday summary of the tank standings, trade talks, G League, and upcoming deadlines". Built for
+  both teams, pushed Sunday 6:00 PM PT (Slack DM and the app) with the whole report on the site's `/report`
+  (`docs/ARCHITECTURE.md` → The weekly GM report). The 6 PM time is the session's pick, not Kyle's: one constant
+  (`WEEKLY_REPORT_TIME` in `apps/worker/src/lib/bookings.ts`).
+
+
+**Dec 7** (Sun Dec 6, about 8:32 PM PST; a project thread, Session 5r: the living dynasty plan)
+- From the autopilot brainstorm: **"Living dynasty plan: a multi-year roadmap to 2029-30 covering picks, cap, Bird
+  rights and when to flip from tanking to contending, updated as moves happen."** The site's Plan tab, rebuilt after
+  every sweep, trade refresh and salary read (`docs/DYNASTY-PLAN.md`). The compete season stays 2029-30 (Oct 28); the
+  plan reports ahead / on track / behind, it never moves the season on its own.
+
+**Dec 6** (Sun, about 7:58 PM PST; the project chat, Session 5s: the counter-offer autopilot)
+- From the autopilot brainstorm's list, **"Counter-offer autopilot: when someone counters a pitch, it drafts a short
+  reply for your one tap"**, and **"build them all with different thread"**: when another owner answers one of Kyle's
+  offers in his DM with an offer of his own, the system drafts one short reply (accept, counter or decline, graded as
+  the Brainstorm grades, the CBA's salary check, Peterson untouchable, G-League cash left out) and sends it from his
+  Slack as him only after his Approve on it, never 11 PM-8 AM PT. `trade_counter`, `trade_accept` and `offer_decline`
+  at `approve` in `leagues/autopilot.json` (every reply waits for his tap whatever the tier says); the row is a Hawks
+  `trade_propose` with the reply in its payload, so no ladder change. An "accept" message says "Send it over and I'll
+  accept": the trade itself is still made on Fantrax, by Kyle. This adds these replies to the pitches as the only
+  Slack messages sent without his say-so on the words (CLAUDE.md → Slack posts). Lives in `@fa/planner`
+  `nba/counter-reply.ts`, `apps/worker` `lib/counter-replies.ts` (run by `hawks-slack` each hour), `lib/pitch-send.ts`.
+
+**Dec 7** (Mon, about 5:54 PM PST; the project chat, Session 5u: the Slack scan)
+- **"i need you to scan all of these when you do your scan"**, with a screenshot of his Slack sidebar listing 11
+  channels: #dynasty-association-news, #finalized-officialdeals-agentspostonly, #general, #gleaguebidding,
+  #league-announcements, #payroll-updates, #questions-or-commish-help, #rostertransactions, #tradeblock,
+  #website-issues-or-help and #woj-bombs. Every Slack scan in a chat reads all 11 and his DMs. The hourly read already
+  covers them (checked in production the same evening). See `docs/SLACK-INTEL.md` → The 11 channels and CLAUDE.md →
+  The front office.
+
+**Dec 7** (Sun Dec 6, about 8:35-8:43 PM PST, and Mon Dec 7 6:05 AM PST; a project thread: the commissioner questions)
+- The CBA deep dive before asking Memphis (**"do a deep dive of the cba and the rules of this league to make sure we
+  cant answer them ourselves before i send it to the commish"**): settled from the league's own documents, no question
+  sent: TPMLE up to 2 years (the league sheet's League Office tab), the tax per tier by the dollar (the sheet's Fees),
+  the apron band after the trade (CBA Pg. 6). Provisions `tpmle-length`, `tax-method`, `trade-band-basis` closed.
+- Buyouts: **"if the cba says it that is the answer. i think that is stretching a player not buying them out"**:
+  provision `buyouts` follows the CBA (waive-and-stretch up to five years, evenly); not asked.
+- Kyle: a G-League bid must be won by Jan 1 to make the player a two-way (**"the answer to 1 is yes"**). On budget
+  carryover he first said yes, then **"i wasnt sure ... so ask that one"**.
+- He sent Memphis three questions himself; the commissioner answered (Dec 7, 6:05 AM PST,
+  https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009): **"1) reset"** (G-League budget back
+  to $100k each season), **"2) its 2 seasons"** (G-League rights; the CBA's Pg. 4 example is out of date), **"3) only
+  part that moves"** (withheld salary in matching): `cap.withheldMatching` in `leagues/hawks/ruleset.v1.json`, used by
+  `@fa/rules` `checkTradeSalary`; provision `withheld-salary` encoded.
+
+
+**Dec 7** (Mon, about 6:10-6:45 PM PST; the project chat and a project thread: the FODS login and G-League drops)
+- **"can i give you the sign into front office i dont care if you have my password for it"**, then **"ok set up the
+  priavte thing"**: already in place since Nov 21. `FODS_USERNAME` / `FODS_PASSWORD` are on Trigger.dev Production
+  (names checked Dec 7, 6:12 PM PST, through Actions → Trigger.dev runs; no `FODS_COOKIE`), and every nightly FODS read
+  since then has signed in with them. The browser pane in the Claude app on his PC is separate: he signs in there
+  himself, because Claude never types a password into a sign-in page.
+- Asked "Should I build drops into the cloud system? ... each drop would still wait on your Approve": **"yes"**. The
+  cloud lets go a G-League signing Kyle names (`front-office.json` `gLeague.drop`, with his words) through FODS's
+  owner waive form, a request to the player's agent at $0 dead money. It is sent only after his Approve on the to-do
+  (`leagues.json` `gleague_drop: recommend`, `autopilot.json` `gleague_drop: approve`) and confirmed from a re-read.
+  Never a league-drafted player, a two-way or Peterson. Never the player page's "⚙ Force-drop", which FODS marks
+  "COMMISH". Chomche was waived the same evening by hand in the browser pane (another thread, Kyle signed in, the
+  owner's form; FODS processed it at once), so the list starts empty. Lives in
+  `docs/GLEAGUE.md` → Drops and `apps/worker` `lib/hawks-gleague-drops.ts`.
+
+**Dec 7** (Mon, about 6:15-6:46 PM PST; a project thread: the G League after the first wins)
+- On the card (6:17 PM PST), **"Merge and deploy after CI"**: the plan fix (PR #221) that counts the night's wins
+  before My Team is read again, keeps a newer outbid open and switches winners to two-way; its first run raised Juan
+  Nunez to $4,000 by itself (inside the cap he set Dec 6) and put Chandler, Olbrich and Tyler Smith up for two-way.
+- After the commissioner's "reset": **"ok if we get to reset the 100k each year be more aggresse when bidding single we
+  started late"**, then on the card (6:46 PM PST) **"Up to $15k a player, fill all 10"**: `front-office.json`
+  `gLeague` `maxBid` $15,000 (replaces Dec 6's $5,000), `mustHaveMaxBid` $25,000 unchanged, `openingBid` and
+  `raiseStep` $2,000, `fillTo` 10 (replaces "at least 8"); `autopilot.json` `gleagueBidMax` $15,000 and
+  `gleagueMonthMax` $100,000 (the season's budget, no monthly hold-back). Every new bid still waits for his Approve.
+- About 6:56-6:59 PM PST he cancelled the three two-way switches on the site, then: **"none i want to cut someone
+  instead i dont want to spend any salary cap money"**: `front-office.json` `gLeague` `twoWays` 0, no switch is
+  proposed; the winners stay on G-League contracts (off the cap). Replaces Dec 6's "switches the players it wins to
+  two-way".
+- About 7:00 PM PST: **"if you find better players and win the bid auto drop the worst player. do not draft any
+  rookies does that make sense"**, then **"or people on rookie deals"**; on the card (7:01 PM PST), **"Yes, never drop
+  them"**. `front-office.json` `gLeague` `autoSwap` true, `swapMargin` 0.1: with the unit full, a new bid (or a raise)
+  goes only on a player at least 10% better (value × youth) than the weakest G-League bid signing, and once a win takes
+  the unit past FODS's 10 the weakest bid signing (never the one just won) is waived by itself on FODS's owner form:
+  no Approve for that drop, like an auto raise. Never a league-drafted player or one on a rookie deal (FODS's UP/DOWN
+  ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
+  (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.

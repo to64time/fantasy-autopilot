@@ -782,6 +782,8 @@ export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOpt
     if (p.mine || !p.teamId || p.teamId === o.myTeamId) continue;
     const dm = p.kind === "dm";
     if (!dm && p.kind !== "trade-block" && p.kind !== "general") continue;
+    // A #general post about the real NBA (or not clearly this league) is no offer (Kyle, Dec 6 2026).
+    if (p.topic && p.topic !== "league") continue;
     const poster = o.teams.find((t) => t.teamId === p.teamId);
     if (!poster) continue;
     const r = readOffer(p.text, poster, mine, { teams: o.teams, ...(o.nicknames ? { nicknames: o.nicknames } : {}), notFirstNames, ...(o.maxVersions ? { maxVersions: o.maxVersions } : {}) });

@@ -35,20 +35,42 @@ part for what you change). The session log: `docs/history/` (never required read
     repeated in a reply, a commit or a log): typed by the worker only into FODS's own sign-in form, once per run;
     a refused login, a CAPTCHA or a 2-step code stops the read and alerts him. FODS is the one site with a stored
     password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
-  - **Every other move** (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is
+  - **The G League is the system's** (Kyle, Dec 6 2026: "pick up players and have a roaster", "so lets set it up where
+    you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS (and, only if Kyle asks again, switches
+    winners to two-way by Dec 31: none for now, Dec 7 2026, `twoWays` 0), and lets go a G-League signing Kyle names
+    (`front-office.json` `gLeague.drop`; Kyle, Dec 7 2026: yes to cloud drops "each drop would still wait on your
+    Approve": FODS's owner waive form, a request to the player's agent at $0 dead money, never the commissioner's
+    force-drop), through the ledger (`gleague_bid`, `two_way`, `gleague_drop`), Approve for each new bid, switch and
+    named drop (an outbid on a bid already made is answered by itself up to the cap; with the unit full it bids only
+    on a player 10% better than the weakest bid signing, and after that win drops the weakest bid signing by itself:
+    Kyle, Dec 7 2026, "if you find better players and win the bid auto drop the worst player", never a rookie or a
+    rookie deal, his card "Yes, never drop them"; `gLeague.autoSwap`), FODS's own form sent from FODS's page
+    in a Browserless browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $15k a player,
+    $25k for a must-have, the full $100k each season (it resets), young players first, all 10 spots: Kyle, Dec 7 2026,
+    "Up to $15k a player, fill all 10"). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
+    Dec 6 2026, over CBA Pg. 6).
+  - **Pickups** (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players within your rules, which while
+    tanking means young upside, not wins"; `docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on
+    FODS (young upside, never a would-be starter while tanking, G-League eligible players left to the G-League plan,
+    under apron #1), through the ledger (`fa_offer`), the autopilot's `fa_offer` tier (approve: Kyle's one tap per offer, Dec 6 2026), FODS's
+    own form from FODS's page in a Browserless browser, and verify-by-re-read of My Offers. No drops or waive
+    ideas (Kyle, Dec 7 2026: "drop the waiver part"): a full roster means no offer.
+  - **Every other move** (other signings, waivers other than a named G-League drop, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on
-    Fantrax; the FODS write gate).
+    Fantrax; the FODS write gate, which also refuses the G-League page's Close Period, ✕ and Restore and the player
+    page's force-drop).
   - **The front office:** every Hawks question is answered through the charter's nine agents and the GM's decision
     format (`docs/HAWKS-FRONT-OFFICE.md`); Operations surfaces deadlines within 14 days at the start of a session
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Every DM to Kyle is read
     and analyzed** (Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat"): the hourly
     read pushes each with the system's read, and every chat on this repo starts with the GM's full read of the DMs since
-    the handoff's "DMs read through" time, then moves it (`docs/SLACK-INTEL.md` → Every DM). **Slack posts** (Kyle, Nov
+    the handoff's "DMs read through" time, then moves it (`docs/SLACK-INTEL.md` → Every DM); a Slack scan covers all 11
+    league channels and the DMs (Kyle, Dec 7 2026; `docs/SLACK-INTEL.md` → The 11 channels). **Slack posts** (Kyle, Nov
     22 2026: "Post when I say so"; Dec 1 2026: "dont post anything until i tell you to"; Dec 2 2026: "its fine that it
     says it"): when Kyle tells a chat to send a specific message, that chat posts it as him through his claude.ai Slack
     connector, one message per say-so (the connector adds "Sent using @Claude" to sends and drafts alike; Kyle accepts
-    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included; the system's
+    it); a Slack draft instead only when he asks for one; nothing else is ever posted, drafts included, except the trade agent's pitches and the counter-offer autopilot's replies to a counter (`lib/counter-replies.ts`), each sent as Kyle (no tag, `SLACK_SEND_TOKEN`, SETUP §15) only after his Approve on that message (the deadline plan's targets first: `leagues/hawks/deadline-plan.json`, `docs/DEADLINE-PLAN.md`) (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per pitch"; "Counter-offer autopilot: ... a short reply for your one tap"); the system's
     own jobs stay read-only (its token cannot post) and notify only Kyle. Compete season 2029-30
     (`leagues/hawks/front-office.json`); how trade ideas think: `docs/TRADE-BRAINSTORM.md` (Peterson untouchable; the
     seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0); the contracts board: `docs/CONTRACTS-BOARD.md`. **The trade
@@ -108,6 +130,10 @@ part for what you change). The session log: `docs/history/` (never required read
 ## Repo layout
 A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the behaviour the audits changed.
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/autopilot` — the autopilot's policy engine: `leagues/autopilot.json` gives each move kind a tier (shadow,
+  auto, veto, approve, kyle, never), `decide` checks the limits in code; verdicts journaled in `autopilot_decisions`;
+  the site's Stop button (`/autopilot`, home) is a global pause (Kyle, Dec 6 2026: "run it yourself"; the plan
+  https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). A kind moves up a tier only on Kyle's word.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
   NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed).
 - `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
@@ -122,7 +148,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
 - `packages/connectors/slack` — the read-only Slack reader for the Hawks' league (Kyle's user token; nothing posts;
-  `docs/SLACK-INTEL.md`).
+  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
@@ -134,8 +160,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
-  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`).
+  (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the conference race and
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
+  task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
 - `packages/db` — Drizzle schema and migrations, the ledger, registry, leases, settings in force, notifications, read

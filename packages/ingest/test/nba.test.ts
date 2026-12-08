@@ -27,6 +27,7 @@ import {
   parseNbaRosters,
   parseNbaSchedule,
   parseParquet,
+  parquetColumnRows,
   SOURCES,
 } from "../src/index";
 
@@ -145,6 +146,24 @@ describe("injuries and depth charts (parquet)", () => {
     // Two rows carry no fantasy status, both "Day-To-Day": read as GTD from the label, as on the live list (audit BUG-082).
     expect(rows.filter((r) => r.status === "Day-To-Day").every((r) => r.fantasyStatus === "GTD")).toBe(true);
     expect(new Set(rows.map((r) => r.fantasyStatus))).toEqual(new Set(["OUT", "GTD", "OFS"]));
+  });
+  it("reads only the named columns, raw, with the same values as the whole file (the watch list's lean read)", async () => {
+    const bytes = fxBytes("depthcharts-2027-2026-10-20.parquet");
+    const whole = await parseParquet(bytes);
+    const names = Object.keys(whole[0]!).slice(0, 3);
+    const read = await parquetColumnRows(bytes, [...names, "no_such_column"]);
+    expect(read.length).toBe(whole.length);
+    // parseParquet's own conversion: every value a string, null as undefined.
+    const asParsed = (v: unknown) => (v === null || v === undefined ? undefined : v instanceof Date ? v.toISOString() : String(v));
+    let i = 0;
+    for (const row of read.rows()) {
+      expect(Object.keys(row).sort()).toEqual([...names].sort());
+      for (const n of names) expect(asParsed(row[n])).toBe(whole[i]![n]);
+      i++;
+    }
+    expect(i).toBe(whole.length);
+    // Walked twice, the same rows.
+    expect([...read.rows()].length).toBe(whole.length);
   });
   it("reads the depth charts and each player's best rank", async () => {
     const rows = parseNbaDepthCharts(await parseParquet(fxBytes("depthcharts-2027-2026-10-20.parquet")));

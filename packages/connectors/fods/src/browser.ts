@@ -14,6 +14,12 @@ export interface FodsBrowser {
   get(url: string): Promise<FetchedPage>;
   /** POST a JSON body (Content-Type application/json) and return the response as text. */
   postJson(url: string, body: unknown): Promise<FetchedPage>;
+  /**
+   * POST form fields the way FODS's own page sends them (`multipart`: its script's FormData, the G-League bid;
+   * `urlencoded`: a plain HTML form, the player page's two-way switch). Optional: a browser without it cannot make these
+   * moves (the connector says so and posts nothing).
+   */
+  postForm?(url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded"): Promise<FetchedPage>;
 }
 
 export interface FetchedPage {
@@ -29,6 +35,24 @@ export const FODS_ORIGIN = "https://frontofficedynastysports.com";
 export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
 
 /**
+ * The writes the connector can make, each one path. `lineup` is always on; the G-League ones only when the caller
+ * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
+ * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
+ */
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive";
+export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
+  lineup: /^\/nba\/lineup\/submit$/,
+  "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
+  "two-way": /^\/nba\/player\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/two-way$/,
+  // A minimum-contract offer to a free agent's agency (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md).
+  "fa-offer": /^\/nba\/offers\/submit$/,
+  // The owner's waive form: a request to the player's agent (Kyle, Dec 7 2026: the cloud drops G-League players on his
+  // Approve). The connector sends it only for an off-cap G-League contract with $0 dead money (`waiveGleaguePlayer`);
+  // the commissioner's force-drop (`/nba/player/<id>/drop`) stays refused below.
+  "gleague-waive": /^\/nba\/waive$/,
+};
+
+/**
  * Paths that are commissioner-only or irreversible cap moves. Listed so a mistake in a later slice fails
  * loudly here instead of reaching the site. Never extend ALLOWED_WRITE_PATHS with any of these without
  * Kyle's explicit decision in CLAUDE.md.
@@ -37,6 +61,14 @@ export const FORBIDDEN_WRITE_PATTERNS: readonly RegExp[] = [
   /^\/admin(\/|$)/i,
   /^\/nba\/player\/[^/]+\/(contract|injury|acquisition|awards?)$/i,
   /^\/nba\/key-dates/i,
+  // The G-League page shows Kyle's account the period switch and the pool's remove / restore (commissioner tools), and
+  // the player page a force-drop and the G-League / main-roster switches (a call-up: Kyle, Dec 6 2026, none).
+  /^\/nba\/gleague-fa\/(toggle|exclude)$/i,
+  /^\/nba\/player\/[^/]+\/(drop|g-league|active)$/i,
+  // The free-agent race room (a join and a chat every team in the race reads) and anything that changes an offer
+  // already made: the pickups send the offer form only (Dec 7 2026).
+  /^\/nba\/fa\/[^/]+\/race\/(join|message)$/i,
+  /^\/nba\/offers\/[^/]+\/(withdraw|accept|reject|counter|cancel|delete|finalize|implement)$/i,
 ];
 
 export class ForbiddenWriteError extends Error {
@@ -60,21 +92,32 @@ export function fodsPath(url: string): string {
   return u.pathname;
 }
 
-/** Throws unless `url` is one of the allowed team-owner write paths. Every POST calls this first. */
-export function assertAllowedWrite(url: string): void {
+/**
+ * Throws unless `url` is one of the allowed team-owner write paths for the writes named (the lineup only, unless the
+ * caller names more). Every POST calls this first.
+ */
+export function assertAllowedWrite(url: string, kinds: readonly FodsWriteKind[] = ["lineup"]): void {
   const path = fodsPath(url);
   if (FORBIDDEN_WRITE_PATTERNS.some((re) => re.test(path))) throw new ForbiddenWriteError(url);
-  if (!(ALLOWED_WRITE_PATHS as readonly string[]).includes(path)) throw new ForbiddenWriteError(url);
+  if (!kinds.some((k) => WRITE_PATHS[k].test(path))) throw new ForbiddenWriteError(url);
 }
 
 /** Wrap any browser so its POSTs pass through the write gate. The connector only ever uses a guarded browser. */
-export function guarded(browser: FodsBrowser): FodsBrowser {
+export function guarded(browser: FodsBrowser, kinds: readonly FodsWriteKind[] = ["lineup"]): FodsBrowser {
   return {
     get: (url) => browser.get(url),
     postJson: async (url, body) => {
-      assertAllowedWrite(url);
+      assertAllowedWrite(url, kinds);
       return browser.postJson(url, body);
     },
+    ...(browser.postForm
+      ? {
+          postForm: async (url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded") => {
+            assertAllowedWrite(url, kinds);
+            return browser.postForm!(url, fields, encoding);
+          },
+        }
+      : {}),
   };
 }
 
@@ -117,6 +160,11 @@ export class RecordedBrowser implements FodsBrowser {
   async postJson(url: string, body: unknown): Promise<FetchedPage> {
     this.posts.push({ url, body });
     const reply = this.onPost?.(url, body, this.pages);
+    return { html: reply ?? JSON.stringify({ ok: true }), finalUrl: url, status: 200, fetchedAt: new Date() };
+  }
+  async postForm(url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded"): Promise<FetchedPage> {
+    this.posts.push({ url, body: { ...fields, encoding } });
+    const reply = this.onPost?.(url, fields, this.pages);
     return { html: reply ?? JSON.stringify({ ok: true }), finalUrl: url, status: 200, fetchedAt: new Date() };
   }
 }

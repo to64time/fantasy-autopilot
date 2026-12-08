@@ -1,0 +1,252 @@
+/**
+ * The Hawks' G-League roster in the worker (Kyle, Dec 6 2026: "pick up players and have a roaster", "so lets set it up
+ * where you run this"): the plan puts its bids on Kyle's to-do behind Approve with one push, never twice; an approved bid
+ * is placed through FODS's own form and confirmed from the re-read; nothing is placed without the Approve. On PGlite,
+ * with FODS's real G-League page of Dec 6 (`RecordedBrowser`: nothing reaches FODS).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
+import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
+import { actions, leagues, snapshots, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { and, eq } from "drizzle-orm";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+
+const root = join(import.meta.dirname, "..", "..", "..");
+const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
+type Db = Awaited<ReturnType<typeof openMemoryDb>>["db"];
+let n = 0;
+const snap = (db: Db, kind: string, at: string, payload: Record<string, unknown>) =>
+  db.insert(snapshots).values({ id: `s${++n}`, leagueId: "hawks", source: "test", kind, periodKey: at.slice(0, 10), fetchedAt: new Date(at), sha256: "x", payload });
+const NOW = new Date("2026-12-07T02:00:00Z");
+const policy = DEFAULT_GLEAGUE_POLICY;
+
+/** FODS's My Team of Sat Dec 5, 11:39 PM PST: 4 of 10 G-League spots (all league-drafted), no two-way, $100k. */
+const myTeam = {
+  page: {
+    gLeagueBudget: 100_000,
+    capacity: { "G-LEAGUE": { max: 10, used: 4 }, "TWO-WAY UNIT": { max: 3, used: 0 }, "15-MAN ROSTER": { max: 15, used: 14 } },
+    units: [
+      {
+        unit: "g-league",
+        contracts: [
+          { id: "586f57e9-96f6-4e47-8bd1-810e05981887", name: "Narcisse Ngoy", tags: ["UP/DOWN ELIG"] },
+          { id: "292f0729-4140-445b-a9d2-a2cd792aae9c", name: "Noa Essengue", tags: ["UP/DOWN ELIG"] },
+          { id: "e77545f2-2a88-41e9-b83a-ba03b89aebbc", name: "Malique Lewis", tags: ["UP/DOWN ELIG"] },
+          { id: "9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7", name: "Vsevolod Ishchenko", tags: ["UP/DOWN ELIG"] },
+        ],
+      },
+    ],
+  },
+};
+const pick = (name: string, competeValue: number, games?: number) => ({
+  id: name,
+  name,
+  positions: ["F"],
+  age: 24,
+  competeValue,
+  perGame: 4,
+  routes: [{ route: "g-league", open: "check", text: games === undefined ? "G-League claim: his NBA games are not known here" : `G-League claim: ${games} NBA games; 6 G-League spots open`, cite: "" }],
+});
+const freeAgents = { lists: { stash: [pick("Tobi Lawal", 327, 8), pick("Killian Hayes", 249)], helpNow: [] } };
+const read = { readAt: "2026-12-07T01:35:00Z", page: { periodOpen: true, budget: { team: "Atlanta Hawks", budget: 100_000, committed: 0, available: 100_000 }, live: [] }, searched: { tobilawal: { found: true, id: "29af8f2a-a889-4b82-b1b8-f802ad41896d", high: 0 } } };
+
+async function setup(automation: Record<string, string> = { gleague_bid: "recommend", two_way: "recommend" }) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation } as never });
+  await snap(h.db, "fods-my-team", "2026-12-06T07:39:21Z", myTeam);
+  await snap(h.db, "hawks-free-agents", "2026-12-06T07:39:26Z", freeAgents);
+  await snap(h.db, GLEAGUE_READ_KIND, "2026-12-07T01:35:00Z", read);
+  return h;
+}
+const bids = (db: Db) => db.select().from(actions).where(and(eq(actions.leagueId, "hawks"), eq(actions.type, "gleague_bid")));
+
+describe("the G-League run", () => {
+  it("reads the roster and the candidates from the stored reads", () => {
+    expect(rosterFrom(myTeam, read as never)).toMatchObject({ gLeague: { used: 4, max: 10 }, twoWay: { used: 0, max: 3 }, budget: 100_000 });
+    expect(candidatesFrom(freeAgents as never, read as never)).toEqual([
+      { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
+      { name: "Killian Hayes", competeValue: 249, perGame: 4, age: 24 },
+    ]);
+  });
+
+  it("puts the bid on Kyle's to-do behind Approve with one push, and never twice", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const armed: string[] = [];
+      const deps = { now: NOW, policy, messages: [], notify: async (p: { title: string; body: string }) => void pushes.push(p), arm: async (id: string) => void armed.push(id) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.bids.map((b) => [b.player, b.amount])).toEqual([["Tobi Lawal", 1_000]]);
+      const [row] = await bids(db);
+      expect(row).toMatchObject({ status: "awaiting_approval", payload: { player: "Tobi Lawal", amount: 1_000, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" } });
+      expect(armed).toEqual([row!.id]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid to approve"]);
+      await planGleagueRun(db, deps);
+      expect(await bids(db)).toHaveLength(1);
+      expect(pushes).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("without the ladder's level the bid is a by-hand move, never placed", async () => {
+    const { db, close } = await setup({});
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      expect((await bids(db))[0]?.status).toBe("alerted");
+      expect(await executeGleagueSubmitted(db, { browser: () => new RecordedBrowser(), now: NOW, policy })).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("places an approved bid through FODS's form and confirms it from the re-read", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const led = lawalPage
+        .replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$1,000</td>")
+        .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Atlanta Hawks (you)")
+        .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d',  1000 )");
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, (_u, _b, pages) => {
+        pages.set(gleagueFaUrl("Tobi Lawal"), led);
+        return JSON.stringify({ message: "Bid placed" });
+      });
+      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
+      expect(browser.posts).toEqual([{ url: GLEAGUE_BID_URL, body: { player_id: "29af8f2a-a889-4b82-b1b8-f802ad41896d", team_id: HAWKS_TEAM_ID, amount: "1000", encoding: "multipart" } }]);
+      expect((await bids(db))[0]?.status).toBe("confirmed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("fails an approved bid FODS refuses, and leaves the player out of the plan for a while", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, () => JSON.stringify({ error: "that player has already been won" }));
+      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject([{ outcome: "failed", posted: false, note: "FODS refused the bid: that player has already been won" }]);
+      const again = await planGleagueRun(db, { now: new Date(NOW.getTime() + 3_600_000), policy, messages: [], notify: async () => undefined });
+      expect(again.plan?.bids).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+/**
+ * Mon Dec 7 2026, 5:42 PM PST, as stored then: My Team and FODS's page of Dec 6 (11:39 PM), the bot's posts since (the
+ * Lakers on Juan Nunez at 12:08 PM, five Hawks signings at 5:37 PM). The run proposed nothing that evening.
+ */
+describe("the run after the Dec 7 wins", () => {
+  const H = "Atlanta Hawks";
+  const m = (id: string, at: string, text: string, channelName = "gleaguebidding") => ({ id, at, text, channelName });
+  const bid = (id: string, at: string, team: string, amount: string, player: string) => m(id, at, `:money_with_wings: *${team}* bid ${amount} on *${player}* (G-League FA) — high bid until x`);
+  const signed = (id: string, player: string, amount: string) => m(id, "2026-12-08T01:37:10Z", `:pen: *${H}* signed *${player}* to a G-League contract (${amount})`, "rostertransactions");
+  const feed = [
+    bid("b1", "2026-12-07T01:33:26.592Z", H, "$2,000", "Kennedy Chandler"),
+    bid("b2", "2026-12-07T01:33:26.600Z", H, "$2,000", "Juan Nunez"),
+    bid("b3", "2026-12-07T01:33:26.625Z", H, "$2,000", "Trentyn Flowers"),
+    bid("b4", "2026-12-07T01:33:26.667Z", H, "$1,000", "Ulrich Chomche"),
+    bid("b5", "2026-12-07T01:34:34.855Z", H, "$1,000", "Lachlan Olbrich"),
+    bid("b6", "2026-12-07T01:34:34.895Z", H, "$1,000", "Tyler Smith"),
+    bid("b7", "2026-12-07T20:08:07.247Z", "Los Angeles Lakers", "$3,000", "Juan Nunez"),
+    signed("s1", "Kennedy Chandler", "$2,000"),
+    signed("s2", "Trentyn Flowers", "$2,000"),
+    signed("s3", "Ulrich Chomche", "$1,000"),
+    signed("s4", "Lachlan Olbrich", "$1,000"),
+    signed("s5", "Tyler Smith", "$1,000"),
+  ];
+  const row = (name: string, id: string, high: number, expires: string) => ({ id, pos: "G", name, high, leader: H, mine: true, expires });
+  const dec6Read = {
+    readAt: "2026-12-07T07:39:21.409Z",
+    page: {
+      periodOpen: true,
+      budget: { team: H, budget: 100_000, available: 91_000, committed: 9_000 },
+      live: [
+        row("Kennedy Chandler", "8b89f3a7-72bd-45f0-9c0c-54dfa431744f", 2_000, "2026-12-08T01:33:26Z"),
+        row("Juan Nunez", "b702eb53-ef96-42d7-936b-82ef47ede2b9", 2_000, "2026-12-08T01:33:26Z"),
+        row("Trentyn Flowers", "f52c3110-44e1-4e6a-9ca8-31345d4704d4", 2_000, "2026-12-08T01:33:26Z"),
+        row("Ulrich Chomche", "7f559d1d-0890-4042-8e28-d909b034f6ee", 1_000, "2026-12-08T01:33:26Z"),
+        row("Lachlan Olbrich", "48f3634e-ca20-4d47-9b8a-ed22c50876ce", 1_000, "2026-12-08T01:34:34Z"),
+        row("Tyler Smith", "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", 1_000, "2026-12-08T01:34:34Z"),
+      ],
+    },
+    searched: {},
+  };
+  const dec6Team = {
+    page: {
+      ...myTeam.page,
+      capacity: { "G-LEAGUE": { max: 10, used: 6 }, "TWO-WAY UNIT": { max: 3, used: 0 }, "15-MAN ROSTER": { max: 15, used: 12 } },
+      units: [
+        {
+          unit: "g-league",
+          contracts: [
+            ...myTeam.page.units[0]!.contracts,
+            { id: "906977fc-50a7-471f-aff5-a2787f0103c3", name: "Zuby Ejiofor", tags: ["UP/DOWN ELIG"] },
+            { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"] },
+          ],
+        },
+      ],
+    },
+  };
+  const dec5Lists = { lists: { stash: [pick("Kennedy Chandler", 459, 47), pick("Lachlan Olbrich", 357, 0), pick("Tyler Smith", 345, 0), pick("Adama Bal", 397, 0)], helpNow: [] } };
+  const NOW7 = new Date("2026-12-08T01:42:55Z");
+
+  it("puts the three best wins up for two-way on Kyle's to-do and places the Nunez raise by itself", async () => {
+    const h = await openMemoryDb();
+    try {
+      const { db } = h;
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { gleague_bid: "recommend", two_way: "recommend" } } as never });
+      await snap(db, "fods-my-team", "2026-12-07T07:39:18.632Z", dec6Team);
+      // The night's list after the wins no longer carries them: their values come from the week's earlier list.
+      await snap(db, "hawks-free-agents", "2026-12-06T07:39:26Z", dec5Lists);
+      await snap(db, "hawks-free-agents", "2026-12-08T01:00:00Z", { lists: { stash: [pick("Adama Bal", 397, 0)], helpNow: [] } });
+      await snap(db, GLEAGUE_READ_KIND, "2026-12-07T07:39:21.409Z", dec6Read);
+      // The 5:42 PM run pushed the five wins under the page's round time (to the second): not pushed again.
+      await snap(db, GLEAGUE_PUSHED_KIND, "2026-12-08T01:42:55Z", { ids: ["kennedychandler:2026-12-07T01:33:26.000Z:won", "trentynflowers:2026-12-07T01:33:26.000Z:won", "ulrichchomche:2026-12-07T01:33:26.000Z:won", "lachlanolbrich:2026-12-07T01:34:34.000Z:won", "tylersmith:2026-12-07T01:34:34.000Z:won"] });
+      const pushes: Array<{ title: string; body: string }> = [];
+      const started: string[] = [];
+      const deps = { now: NOW7, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async (id: string) => void started.push(id) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.twoWays.map((t) => t.player)).toEqual(["Kennedy Chandler", "Lachlan Olbrich", "Tyler Smith"]);
+      expect(r.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Juan Nunez", 4_000, "raise"]]);
+      const rows = await db.select().from(actions).where(eq(actions.leagueId, "hawks"));
+      expect(rows.filter((x) => x.type === "two_way").map((x) => [(x.payload as { player: string }).player, x.status])).toEqual([
+        ["Kennedy Chandler", "awaiting_approval"],
+        ["Lachlan Olbrich", "awaiting_approval"],
+        ["Tyler Smith", "awaiting_approval"],
+      ]);
+      const raise = rows.find((x) => x.type === "gleague_bid");
+      expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9" } });
+      expect(started).toEqual([raise!.id]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid and 3 two-way switches to approve"]);
+      // The next hour: nothing new, and no fourth switch (Flowers, Chomche) while three wait on Kyle.
+      const again = await planGleagueRun(db, { ...deps, now: new Date(NOW7.getTime() + 3_600_000) });
+      expect(again.plan?.twoWays).toEqual([]);
+      expect(again.plan?.bids).toEqual([]);
+      expect(await db.select().from(actions).where(eq(actions.leagueId, "hawks"))).toHaveLength(4);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("pushedBefore", () => {
+  it("matches the same ending of the same round to within two minutes, never another round or ending", () => {
+    const done = new Set(["kennedychandler:2026-12-07T01:33:26.000Z:won"]);
+    expect(pushedBefore(done, "kennedychandler:2026-12-07T01:33:26.592Z:won")).toBe(true);
+    expect(pushedBefore(done, "kennedychandler:2026-12-07T01:33:26.592Z:lost")).toBe(false);
+    expect(pushedBefore(done, "kennedychandler:2026-12-09T01:33:26.592Z:won")).toBe(false);
+    expect(pushedBefore(done, "juannunez:2026-12-07T01:33:26.600Z:won")).toBe(false);
+  });
+});

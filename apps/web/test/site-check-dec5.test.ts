@@ -16,7 +16,7 @@ describe("the rules a FODS read's cap checks run on", () => {
   it("the ruleset deployed with the site when the read's is the same league and season, so a new rule shows at once", async () => {
     const { capRuleset } = await import("@/lib/rulesets");
     // Fri 11:39 PM's read stored the ruleset as it was before PR #197: none of the new trade rules.
-    const { reversal: _r, gLeagueCashMin: _g, mleTradeException: _m, mleAmount: _a, dpe: _d, signAndTrade: _s, ...oldCap } = file.cap;
+    const { reversal: _r, gLeagueCashMin: _g, gLeagueCashTradeable: _t, mleTradeException: _m, mleAmount: _a, dpe: _d, signAndTrade: _s, ...oldCap } = file.cap;
     const stored = { ...file, cap: oldCap };
     expect(requireRuleset(stored).cap?.reversal).toBeUndefined();
     const rs = capRuleset(stored, "fods-my-team read")!;

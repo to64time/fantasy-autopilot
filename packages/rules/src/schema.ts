@@ -183,6 +183,11 @@ export const Cap = z.object({
   twoWaysInMatching: cited(z.boolean()),
   /** The share of a player's year-1 salary a team may withhold to comply. */
   withholdMaxShare: cited(z.number().min(0).max(1)),
+  /**
+   * Which figure salary matching uses when salary is withheld (provision withheld-salary): `reduced`, only the part that
+   * moves (the commissioner, Dec 7 2026); `full`, the whole salaries. Absent: not ruled, both readings are judged.
+   */
+  withheldMatching: cited(z.enum(["full", "reduced"])).optional(),
   /** Players signed or extended in the offseason may be traded from this day of the season's first year ("MM-DD"). */
   offseasonSignedTradeableFrom: cited(z.string().regex(/^\d{2}-\d{2}$/)),
   /** Picks tradeable this many drafts out; Stepien: a 1st in any two consecutive drafts. */
@@ -213,6 +218,8 @@ export const Cap = z.object({
   dpe: cited(z.object({ share: z.number().min(0).max(1) })).optional(),
   /** G-League cash as a trade consideration (Pg. 6): at least this many dollars. */
   gLeagueCashMin: cited(z.number().min(0)).optional(),
+  /** Whether G-League cash may go in a trade at all (false for the Hawks: Kyle, Dec 6 2026, over Pg. 6). */
+  gLeagueCashTradeable: cited(z.boolean()).optional(),
   /**
    * Sign-and-trades (Pg. 5-6): matched on the new contract; the receiving team must end below apron #1; a sender above
    * apron #2 takes no salary back; an RFA who signed with another team goes only to that team (the Deni Avdija rule).
