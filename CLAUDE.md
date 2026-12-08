@@ -77,6 +77,11 @@ part for what you change). The session log: `docs/history/` (never required read
     deadline is Jan 15** (the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle: "Plan for Jan 15";
     provision `trade-deadline`; Kyle again Dec 6: "jan 15 is the trade deadline"). **Dec 31 is the last day to sign an
     extension** (Kyle, Dec 6 2026; Fantrax's Dec 31 is that, not a trade deadline).
+- **The baseball league** (Kyle, Dec 8 2026: "im going to add a baseball team very soon"): a dynasty league on
+  **Fantrax with FODS for contracts** ("Fantrax plus FODS, like Hawks"), its own CBA "kinda like the nba", a team he is
+  taking over. Rules unknown: `leagues/baseball/intake.json` holds what is known, `docs/LEAGUE-INTAKE.md` the runbook
+  for when the CBA arrives. Not registered: nothing reads, acts or pushes for it yet. The projections are the thread
+  "Build the baseball projection model" (`docs/MLB-DATA-SOURCES.md`).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -135,8 +140,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   the site's Stop button (`/autopilot`, home) is a global pause (Kyle, Dec 6 2026: "run it yourself"; the plan
   https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). A kind moves up a tier only on Kyle's word.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
-  NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed).
-- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
+  NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed), the league
+  intake (`intake.ts`: a new league's rules as questions, quotes checked word for word, promoted to a draft ruleset).
+- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown; category leagues' totals,
+  head-to-head and roto.
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines.
 - `packages/players` — the NFL player id crosswalk (`fixtures/players/crosswalk-2026.csv`, built by
   `pnpm crosswalk:build` with the hand corrections in `crosswalk-overrides.csv` / `crosswalk-exclusions.csv`; never
@@ -152,7 +159,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
-  `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`).
+  `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`); `src/mlb` the MLB ones (the Lahman database, the canonical
+  MLB season line: `docs/MLB-DATA-SOURCES.md`).
 - `packages/models` — the NFL forecast v1.2 (`docs/MODEL.md`); `src/nba` the NBA projection v1.5 (`docs/NBA-MODEL.md`)
   and dynasty value (`docs/NBA-DYNASTY.md`).
 - `packages/decisions` — the NFL lineup optimizer, K/DEF streaming, trade grading and proposals, the simulated roster
@@ -173,7 +181,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   links; every button posts to `/api/act/<name>`.
 - `apps/pc-executor` — the Yahoo executor on Kyle's PC (Playwright, a persistent profile): `login`, `export-session`,
   `read`, `run --loop`.
-- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
+- `leagues/` — each league's ruleset (every rule cites its source), `templates/` (blank intakes: `mlb-dynasty`), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 
@@ -183,6 +191,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed) ·
   `pnpm nba:drafts` (the real NBA drafts from Wikipedia into `fixtures/ingest/nba/drafts-wikipedia.csv`, after each June
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
+  `pnpm league:intake [file] [--promote out]` (a league intake's progress, quotes and gaps; `docs/LEAGUE-INTAKE.md`) ·
+  `pnpm mlb:history` (the Lahman database into `data/raw/mlb/lahman`) ·
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck
@@ -227,7 +237,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - Canonical NFL stat keys: `pass_yd pass_td pass_int pass_2pt rush_yd rush_td rush_2pt rec rec_yd rec_td rec_2pt ret_td
   fum_rec_td fum_lost fg_made_{0_19,20_29,30_39,40_49,50_59,60p} fg_missed_* pat_made pat_missed def_sack def_int
   def_fum_rec def_td def_safety def_block_kick def_st_td def_2pt_ret def_pts_allowed`. NBA stat keys: `min pts reb
-  oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta ft_miss pf plus_minus`.
+  oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta ft_miss pf plus_minus`. MLB stat keys
+  (`packages/ingest/src/mlb/lines.ts`): batting `b_*` (`b_pa b_ab b_h b_1b b_2b b_3b b_hr b_r b_rbi b_sb b_cs b_bb b_ibb
+  b_so b_hbp b_sh b_sf b_gidp`), pitching `p_*` (`p_g p_gs p_w p_l p_sv p_hld p_qs p_outs p_bf p_h p_er p_hr p_bb p_so
+  ...`), derived `b_tb b_xbh b_nsb p_ip`.
 - Tests next to each package in `test/`; property tests with fast-check for legality code.
 - **The handoff** (Kyle, Nov 19 2026: "One page + history"). Kyle starts new chats often, so at every milestone and at
   the end of each session:

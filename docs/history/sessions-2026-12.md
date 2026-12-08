@@ -6,6 +6,27 @@ entries as they were written.
 
 ---
 
+## Session 5z (the baseball league's groundwork) — Tue Dec 8, 2026, from about 2:00 PM PST: the PR on `claude/project-thread-ursdc4`
+- Kyle: "im going to add a baseball team very soon ... how can we get ready for that before we know the rules and the
+  cba?", then "yes lets get to work"; "dynasty, same site as baseball, will have a differentt cba cause it baseball but
+  kinda like the nba, and im taking over a team"; card: "Fantrax plus FODS, like Hawks". "should we wait to build any
+  models until we know the rules" → "do a deep dive on that part then. take your time".
+- Data (fc46a2e): a pure-TypeScript R data reader (`packages/ingest/src/mlb/rdata.ts`), the Lahman database's tables
+  read from the R package's files on GitHub (1871-2025, v14.0), canonical MLB season lines (`b_*` / `p_*`),
+  `pnpm mlb:history`. Checked: 2025's batting HR (5,650) equals the teams' total. statsapi.mlb.com, Retrosheet and
+  the Lahman site were blocked in this session's environment; Kyle switched the project to `fantasy-autopilot` (open
+  internet) for later threads. MLB's terms allow "individual, non-commercial, non-bulk use" only: the bulk
+  minor-league pull waits on Kyle.
+- Split (2:30 PM): the thread "Build the baseball projection model" owns projections, valuation and decisions (the
+  Marcel work started here went to it as a patch in the project files); this thread kept the plumbing.
+- Built: `@fa/rules` `intake.ts` (questions, answers with quotes checked word for word, "spacing" matches for PDF
+  text, doubts and open questions as `disputed` / `ask-commissioner` provisions, promotion to a draft ruleset; on the
+  Hawks' ruleset and CBA text 30 of 31 quotes are found, the one miss a paraphrase), the MLB template (50 fields),
+  `leagues/baseball/intake.json` (4 answered from Kyle's words), `pnpm league:intake`; the rules schema's MLB sport,
+  the "*" position, ratio / signed-sum categories, qualifiers, minors slots and usage limits; `@fa/scoring`
+  category values, H2H results and roto points; the `mlb` sport in the database (migration 0019), the worker's
+  registry and the site (no ladder for MLB). Nothing reads, acts or pushes for the league.
+
 ## Session 5y (the league admin desk) — Tue Dec 8, 2026, from about 1:17 PM PST: the PR on `claude/project-thread-mni5ym`
 - Kyle: "write a draft for the league admin desk" (Sun Dec 6, 8:29 PM PST): the design doc
   https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd, updated the same evening with the CBA deep dive (18 questions

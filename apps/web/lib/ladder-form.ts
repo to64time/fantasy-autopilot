@@ -5,14 +5,17 @@
 import { LADDER_TYPES } from "@fa/db";
 import type { FormSource } from "./settings-form";
 
-/** The move types a league's ladder shows: the Hawks have only lineups (every other move is a cap move Kyle makes). */
+/**
+ * The move types a league's ladder shows: the Hawks have only lineups (every other move is a cap move Kyle makes); an
+ * MLB league none yet (nothing acts in it until its jobs are built, docs/LEAGUE-INTAKE.md); the NFL league all.
+ */
 export function ladderTypes(sport: string): readonly string[] {
-  return sport === "nba" ? ["set_lineup"] : LADDER_TYPES;
+  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? LADDER_TYPES : [];
 }
 
 /** The move types a league can pause one by one: the ladder's, plus the NFL trade moves (a reply, a proposal). */
 export function pauseTypes(sport: string): readonly string[] {
-  return sport === "nba" ? ["set_lineup"] : [...LADDER_TYPES, "trade_respond", "trade_propose"];
+  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? [...LADDER_TYPES, "trade_respond", "trade_propose"] : [];
 }
 
 /** The levels a type's select offers: the site's, plus its level in force when the site could not set it (auto). */

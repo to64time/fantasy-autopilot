@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataFrameRows, lahmanPeople, lahmanSeasonLines, mlbSeasonAge, plateAppearances, readRData, SOURCES, termsUnchecked } from "../src";
+import { withDerivedMlbStats, dataFrameRows, lahmanPeople, lahmanSeasonLines, mlbSeasonAge, plateAppearances, readRData, SOURCES, termsUnchecked } from "../src";
 
 /** A tiny XDR writer: enough of R's serialization to build test files by hand. */
 class W {
@@ -137,6 +137,12 @@ describe("Lahman season lines", () => {
     expect(mlbSeasonAge(people.get("a")!, 2025)).toBe(30);
     expect(mlbSeasonAge({ birthYear: 1994, birthMonth: 6 }, 2025)).toBe(31);
     expect(mlbSeasonAge(people.get("b")!, 2025)).toBeNull();
+  });
+
+  it("derived stats: total bases, extra-base hits, net steals, innings", () => {
+    expect(withDerivedMlbStats({ b_h: 6, b_1b: 3, b_2b: 1, b_3b: 0, b_hr: 2, b_sb: 2, b_cs: 1 })).toMatchObject({ b_tb: 13, b_xbh: 3, b_nsb: 1 });
+    expect(withDerivedMlbStats({ p_outs: 20 }).p_ip).toBeCloseTo(6.667, 3);
+    expect(withDerivedMlbStats({ p_outs: 3 })).not.toHaveProperty("b_tb");
   });
 
   it("the MLB sources carry checked terms", () => {

@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 1:45 PM PST (Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 3:30 PM PST (Session 5z: the baseball league's groundwork, PR on `claude/project-thread-ursdc4`; Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,16 @@ Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Ever
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The baseball league's groundwork** (Session 5z, PR on `claude/project-thread-ursdc4`; nothing reads, acts or
+  pushes for it; Set up database applies migration 0019, the `mlb` sport). Kyle: a new dynasty league, "Fantrax plus
+  FODS, like Hawks", its own CBA "kinda like the nba", a team he is taking over; rules unknown. Built: the rules intake
+  (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`: 50 questions in `leagues/templates/mlb-dynasty.intake.json`, each
+  answer with a quote checked word for word against its source, doubts become commissioner questions, promoted to a
+  draft ruleset); `leagues/baseball/intake.json` (4 of 50 answered, 11 required still open); sport-neutral rules and
+  scoring (MLB sport, "any player" points rules, ERA/WHIP-style ratio categories, net steals, innings minimums,
+  minors slots, innings/starts limits, H2H and roto category results); the free MLB history (`pnpm mlb:history`, the
+  Lahman database 1871-2025, `docs/MLB-DATA-SOURCES.md`). The projections are the thread "Build the baseball
+  projection model".
 - **The league admin desk** (Session 5y, PR on `claude/project-thread-mni5ym`; live once merged, Set up database
   applies migration 0018, Deploy jobs runs and Vercel builds; `docs/ADMIN-DESK.md`). Kyle: "start building the league
   admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
@@ -133,6 +143,8 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The baseball league**: merge the groundwork PR; then the league's name, its Fantrax link, the scoring and the CBA
+  when he has them (`docs/LEAGUE-INTAKE.md` runbook). The bulk minor-league pull waits on his OK of MLB's terms.
 - **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
   Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
   draft he sends.

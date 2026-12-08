@@ -388,8 +388,12 @@ export async function clearNoticesBefore(db: Db, leagueId: string, before: Date)
   return out.length;
 }
 
-/** August 1 before a season's first games: NFL season 2026 → Aug 1 2026; NBA season 2027 (2026-27) → Aug 1 2026. */
-export function noticeSeasonStart(sport: "nfl" | "nba" | string, season: number): Date {
+/**
+ * Before a season's first games: NFL season 2026 → Aug 1 2026; NBA season 2027 (2026-27) → Aug 1 2026; MLB season 2027
+ * → Nov 1 2026 (the winter after the World Series, when a dynasty baseball league's offseason moves start).
+ */
+export function noticeSeasonStart(sport: "nfl" | "nba" | "mlb" | string, season: number): Date {
+  if (sport === "mlb") return localHour(`${season - 1}-11-01`, 0, QUIET_HOURS.tz);
   const year = sport === "nba" ? season - 1 : season;
   return localHour(`${year}-08-01`, 0, QUIET_HOURS.tz);
 }

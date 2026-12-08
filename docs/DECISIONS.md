@@ -819,3 +819,19 @@ Kept verbatim so nothing of the old wording is lost.
   only in a PR. Ask Memphis ships as a draft he sends himself (`autopilot.json` `commish_question: kyle`); sending it
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
+
+**Dec 8** (Tue, from about 2:15 PM PST; the project chat and the thread "Get ready for the baseball league")
+- 2:15 PM: **"im going to add a baseball team very soon so that will be a brand new league. how can we get ready for
+  that before we know the rules and the cba?"**; 2:16 PM, on the coordinator's plan (sport-neutral core, MLB data and
+  projections, a rules intake, the questions to find out early): **"yes lets get to work"**.
+- 2:18 PM: **"dynasty, same site as baseball, will have a differentt cba cause it baseball but kinda like the nba, and
+  im taking over a team"**; on the card (2:20 PM), **"Fantrax plus FODS, like Hawks"**. Lives in
+  `leagues/baseball/intake.json` (with his words in `leagues/baseball/sources/kyle-2026-12-08.txt`) and
+  `docs/LEAGUE-INTAKE.md`. The league is not registered; nothing acts in it.
+- 2:17-2:18 PM: **"should we wait to build any models until we know the rules"**, then **"do a deep dive on that part
+  then. take your time"**: the rules-independent stat projections (per stat, age curves, prospects) now, the
+  scoring-dependent values once the scoring is known. The projection work moved to its own thread ("Build the baseball
+  projection model", Kyle's spec of 2:29 PM); this thread's MLB data layer is its starting point
+  (`docs/MLB-DATA-SOURCES.md`).
+- About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
+  MLB's Stats API.

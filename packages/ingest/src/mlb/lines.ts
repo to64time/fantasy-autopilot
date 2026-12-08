@@ -59,3 +59,19 @@ export function mlbSeasonAge(p: Pick<MlbPerson, "birthYear" | "birthMonth">, sea
 
 /** Plate appearances from their parts, as MLB counts them (catcher's interference is not in Lahman, a handful a season). */
 export const plateAppearances = (b: Pick<MlbBatLine, "b_ab" | "b_bb" | "b_hbp" | "b_sh" | "b_sf">): number => b.b_ab + b.b_bb + b.b_hbp + b.b_sh + b.b_sf;
+
+/**
+ * Stats a league may score that are not on the line itself: total bases (b_tb), extra-base hits (b_xbh), net steals
+ * (b_nsb), innings as a number (p_ip = outs / 3). Category rules name them like any other key (SLG = b_tb / b_ab).
+ */
+export function withDerivedMlbStats(stats: Readonly<Record<string, number>>): Record<string, number> {
+  const g = (k: string) => stats[k] ?? 0;
+  const out: Record<string, number> = { ...stats };
+  if ("b_h" in stats || "b_1b" in stats) {
+    out.b_tb = g("b_1b") + 2 * g("b_2b") + 3 * g("b_3b") + 4 * g("b_hr");
+    out.b_xbh = g("b_2b") + g("b_3b") + g("b_hr");
+    out.b_nsb = g("b_sb") - g("b_cs");
+  }
+  if ("p_outs" in stats) out.p_ip = g("p_outs") / 3;
+  return out;
+}

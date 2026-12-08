@@ -30,7 +30,12 @@ export const SourceDoc = z.object({
 });
 export type SourceDoc = z.infer<typeof SourceDoc>;
 
+/**
+ * Positions a rule applies to. "*" = every player whose line has the stat: an MLB points league scores the batting keys
+ * (b_*) for anyone who bats and the pitching keys (p_*) for anyone who pitches, so a two-way player scores both.
+ */
 const Positions = z.array(z.string().min(1)).min(1);
+export const ANY_POSITION = "*";
 
 /** Linear points: `points` per unit of `stat` for players at the listed positions. */
 export const PointsRule = z.object({
@@ -74,12 +79,26 @@ export const PointsScoring = z.object({
 });
 export type PointsScoring = z.infer<typeof PointsScoring>;
 
+/** One stat, or the sum of several (WHIP's hits + walks, OBP's times on base). */
+const StatSum = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]);
+export type StatSum = z.infer<typeof StatSum>;
+
 export const Category = z.object({
   id: z.string().min(1),
   stat: z.string().min(1),
   higherIsBetter: z.boolean(),
-  /** For percentage categories (FG%, FT%): computed as sum(num) / sum(den) over the period. */
-  ratioOf: z.object({ num: z.string(), den: z.string() }).optional(),
+  /**
+   * For ratio categories: scale × sum(num) / sum(den) over the period. FG% is { num: "fgm", den: "fga" }; ERA is
+   * { num: "p_er", den: "p_outs", scale: 27 }; WHIP { num: ["p_h", "p_bb"], den: "p_outs", scale: 3 }.
+   */
+  ratioOf: z.object({ num: StatSum, den: StatSum, scale: z.number().positive().optional() }).optional(),
+  /** For net counting categories: the signed sum of stats (net steals: b_sb − b_cs; saves + holds). `stat` is its name. */
+  sumOf: z.array(z.object({ stat: z.string().min(1), sign: z.union([z.literal(1), z.literal(-1)]) })).min(1).optional(),
+  /**
+   * A minimum the team must reach for the category to count in a period (baseball's innings minimum for ERA and WHIP):
+   * below it the category is lost (`lose`) or left out of the matchup (`void`).
+   */
+  qualifier: z.object({ stat: StatSum, atLeast: z.number().min(0), effect: z.enum(["lose", "void"]) }).optional(),
   source: SourceRef,
 });
 export type Category = z.infer<typeof Category>;
@@ -108,6 +127,12 @@ export const Roster = z.object({
     count: z.number().int().min(0),
     eligibleStatuses: z.array(z.string()),
   }),
+  /**
+   * Minor-league (prospect) slots, slot "MIN": a dynasty baseball league stashes prospects here. Who may go there is the
+   * league's own rule (rookie limits, service time), kept as its wording in `eligibility`; the platform's flag on the
+   * player (`minorsEligible`) is what the lineup check reads.
+   */
+  minors: z.object({ count: z.number().int().min(0), eligibility: z.string().min(1), source: SourceRef }).optional(),
   source: SourceRef,
 });
 export type Roster = z.infer<typeof Roster>;
@@ -147,6 +172,24 @@ export const Playoffs = z.object({
   weeks: z.array(z.number().int()),
   source: SourceRef,
 });
+
+/**
+ * A usage limit (baseball's innings cap, a weekly starts maximum, games per position): `stat` summed over `per`, for the
+ * team or for the listed slots, at most `max` and/or at least `min`. What happens past it is the league's wording in
+ * `effect` (e.g. "stats past the cap do not count").
+ */
+export const UsageLimit = z.object({
+  id: z.string().min(1),
+  stat: z.string().min(1),
+  max: z.number().min(0).optional(),
+  min: z.number().min(0).optional(),
+  per: z.enum(["period", "week", "season"]),
+  scope: z.enum(["team", "slots"]),
+  slots: z.array(z.string().min(1)).optional(),
+  effect: z.string().min(1),
+  source: SourceRef,
+});
+export type UsageLimit = z.infer<typeof UsageLimit>;
 
 /** A cited value: the number or switch a rule uses, and the page it comes from. */
 const cited = <T extends z.ZodType>(value: T) => z.object({ value, source: SourceRef });
@@ -245,7 +288,7 @@ export const Ruleset = z.object({
   leagueId: z.string().min(1),
   version: z.number().int().min(1),
   status: z.enum(["draft", "accepted"]),
-  sport: z.enum(["nfl", "nba"]),
+  sport: z.enum(["nfl", "nba", "mlb"]),
   platform: z.enum(["yahoo", "fods", "fantrax", "manual"]),
   effective: z.object({
     season: z.number().int(),
@@ -259,6 +302,7 @@ export const Ruleset = z.object({
   waivers: Waivers,
   trades: Trades,
   playoffs: Playoffs.optional(),
+  limits: z.array(UsageLimit).default([]),
   cap: Cap.optional(),
   provisions: z.array(Provision).default([]),
 });
