@@ -30,6 +30,7 @@ const KIND_LABEL: Record<MoveKind, string> = {
   dpe_use: "Use the DPE",
   fee_payment: "Pay a league fee",
   league_post: "Post on WordPress / Slack channels",
+  commish_question: "Ask the commissioner (DM)",
   call_up: "Call-up",
   commissioner_control: "Commissioner controls",
 };

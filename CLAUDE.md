@@ -161,7 +161,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -173,7 +173,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   links; every button posts to `/api/act/<name>`.
 - `apps/pc-executor` — the Yahoo executor on Kyle's PC (Playwright, a persistent profile): `login`, `export-session`,
   `read`, `run --loop`.
-- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, front office, aliases, Slack
+- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 

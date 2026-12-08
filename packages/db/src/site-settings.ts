@@ -10,7 +10,7 @@
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
-import { type DpeRecord, type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
+import { type DeskDecisionRecord, type DpeRecord, type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
@@ -284,6 +284,27 @@ export async function recordHoldChoice(db: Db, leagueId: string, c: { name: stri
 /** Kyle's hold switches by player name (the Cap tab, the nightly summer grades). */
 export function holdChoicesOf(settings: Pick<LeagueSettings, "holdChoices"> | null | undefined): Record<string, HoldChoiceRecord["choice"]> {
   return Object.fromEntries((settings?.holdChoices ?? []).map((x) => [x.name, x.choice]));
+}
+
+const DESK_DECISIONS_KEPT = 200;
+
+/**
+ * Kyle's Confirm or Not a ruling on a Possible ruling (the league admin desk, Dec 8 2026), or "clear" to put it back:
+ * one record per post (the newest kept), in `settings.deskDecisions`. Nothing in the rules changes here: a confirmed
+ * ruling reaches `leagues/hawks/admin-desk.json` and the ruleset only in a PR.
+ */
+export async function recordDeskDecision(db: Db, leagueId: string, c: { postId: string; status: DeskDecisionRecord["status"] | "clear" }, actor: string, now: Date = new Date()): Promise<{ changed: boolean }> {
+  if (!["confirmed", "rejected", "clear"].includes(c.status)) throw new SettingsError(`not a ruling decision: ${c.status}`);
+  const postId = text(c.postId, "the post", 80);
+  return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
+    const list = current.deskDecisions ?? [];
+    const others = list.filter((x) => x.postId !== postId);
+    const was = list.find((x) => x.postId === postId);
+    if (c.status === "clear") return was ? { next: { ...current, deskDecisions: others }, result: { changed: true } } : { result: { changed: false } };
+    if (was?.status === c.status) return { result: { changed: false } };
+    const record: DeskDecisionRecord = { postId, status: c.status, at: now.toISOString(), by: actor };
+    return { next: { ...current, deskDecisions: [...others, record].slice(-DESK_DECISIONS_KEPT) }, result: { changed: true } };
+  });
 }
 
 const DPES_KEPT = 20;

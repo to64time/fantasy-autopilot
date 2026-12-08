@@ -6,7 +6,20 @@ entries as they were written.
 
 ---
 
-## Session 5y (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+## Session 5y (the league admin desk) — Tue Dec 8, 2026, from about 1:17 PM PST: the PR on `claude/project-thread-mni5ym`
+- Kyle: "write a draft for the league admin desk" (Sun Dec 6, 8:29 PM PST): the design doc
+  https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd, updated the same evening with the CBA deep dive (18 questions
+  down to 6, then 3 after the commissioner's Dec 7 answers). Tue Dec 8: **"start building the league admin desk"**.
+- Built (`docs/ADMIN-DESK.md`): `leagues/hawks/admin-desk.json` (14 rulings, 19 questions, every row with its source;
+  3 open), `@fa/planner` `nba/admin-desk.ts`, the hourly read's Possible rulings (`apps/worker` `lib/admin-desk.ts`,
+  one push each), Confirm / Not a ruling on the new Admin tab, fees, deadlines and the DPE line there, and Ask Memphis
+  (a `league_message` row, migration 0018; tier `commish_question: kyle`, so a draft Kyle sends himself). The send
+  path on Approve is built and tested but off until his word.
+- Tests: 16 new (planner 9, worker 4, web 3); the whole suite passes (2,364) and the typecheck passes.
+
+---
+
+## Session 5z (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
 - Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
   and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
   the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for

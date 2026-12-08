@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 1:45 PM PST (Session 5y: realistic trade asks, PR on `claude/project-thread-bnk7zj`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 2:20 PM PST (Session 5z: realistic trade asks, PR #230 on `claude/project-thread-bnk7zj`; Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,7 +11,14 @@ Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Ever
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
-- **Realistic trade asks** (Session 5y, the PR on `claude/project-thread-bnk7zj`; live once merged and Deploy jobs has
+- **The league admin desk** (Session 5y, PR on `claude/project-thread-mni5ym`; live once merged, Set up database
+  applies migration 0018, Deploy jobs runs and Vercel builds; `docs/ADMIN-DESK.md`). Kyle: "start building the league
+  admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
+  lottery draw / 3rd-worst tie, G-League salaries in matching), each with its source; his posts that touch an open
+  question become Possible rulings (one push each) for Kyle's Confirm; fees, deadlines and the DPE line. Ask Memphis
+  drafts one short DM on the to-do that Kyle sends himself (`commish_question: kyle`); sending it on his Approve is
+  built but off until he says.
+- **Realistic trade asks** (Session 5z, PR #230, the PR on `claude/project-thread-bnk7zj`; live once merged and Deploy jobs has
   run; worker and planner only, no migration). Kyle: "the trades you keep asking for are way to much"; his card "Apply
   all five fixes". Pitches send the walk-away version; no first for an expiring deal or for anyone under the market's
   line (the weakest player a first bought in this league's real trades, #woj-bombs); the salary a partner takes on past
@@ -133,6 +140,9 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
+  Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
+  draft he sends.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
   its pushes stop with 5g's fix. Dead on the Trades page closes it, if that offer is gone.
 - **Ben Simmons' DPE** (flagged, **$2.695M**, one incoming expiring contract or a 1-year signing, until Jan 15): apply
