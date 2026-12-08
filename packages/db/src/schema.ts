@@ -505,7 +505,7 @@ export const readRequests = pgTable(
     leagueId: text("league_id")
       .notNull()
       .references(() => leagues.id),
-    /** "fantrax-team" (target = the Fantrax team id) or "fods-cap". */
+    /** "fantrax-team" (target = the Fantrax team id), "fods-cap", "league-refresh" or "fods-page" (target = the FODS path). */
     kind: text("kind").notNull(),
     target: text("target"),
     /** pending → running → done | failed. */

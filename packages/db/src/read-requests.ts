@@ -13,7 +13,8 @@ import { type ReadRequest, readRequests, taskTokens } from "./schema";
  * `fantrax-team`: another team's roster (a trade grade); `fods-cap`: the salaries; `league-refresh` (Kyle, Dec 3 2026):
  * the salaries and the whole league map again in the day, after a trade (apps/worker/src/lib/hawks-refresh.ts).
  */
-export type ReadKind = "fantrax-team" | "fods-cap" | "league-refresh";
+/** `fods-page`: one FODS page kept whole (target = its path; GETs only), for building a write against the real form. */
+export type ReadKind = "fantrax-team" | "fods-cap" | "league-refresh" | "fods-page";
 
 /** A read running this long died with its task (`hawks-read`'s maxDuration is 12 minutes): it is closed as failed. */
 export const STUCK_READ_MS = 15 * 60_000;
