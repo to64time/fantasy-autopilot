@@ -13,6 +13,7 @@ import { chance, type FinishOdds, type FinishPick } from "./nba/finish-odds";
 import { type HawksCalendar, upcomingDeadlines, whenText } from "./nba/calendar";
 import type { GleaguePlan } from "./nba/gleague";
 import type { OfferRow } from "./nba/open-offers";
+import type { GmWeek } from "./nba/gm-session";
 
 export const WEEKLY_REPORT_KIND = "weekly-gm-report";
 /** Deadlines this far ahead are listed (the trade deadline five weeks out is in from Dec 11). */
@@ -79,10 +80,12 @@ export interface WeeklyReportInput {
   decisions: readonly ReportDecision[];
   stopped?: boolean;
   leagueNames?: Record<string, string>;
+  /** The daily GM session's week (Dec 8 2026, docs/GM-SESSION.md; `gmWeek`). Undefined before its first run. */
+  gm?: GmWeek;
 }
 
 export interface ReportSection {
-  id: "hawks" | "trades" | "gleague" | "deadlines" | "hypeseason" | "autopilot";
+  id: "hawks" | "trades" | "gleague" | "deadlines" | "hypeseason" | "gm" | "autopilot";
   title: string;
   /** The push's one line for it. */
   headline: string;
@@ -228,6 +231,20 @@ function nflSection(n: NonNullable<WeeklyReportInput["nfl"]>, waiting: readonly 
   return { id: "hypeseason", title: n.name, headline: `${head}${lineups ? `; ${lineups} lineup${lineups > 1 ? "s" : ""} to approve` : ""}.`.replace(/\.\.$/, "."), lines };
 }
 
+/** The GM desk's week: how many mornings it ran, what its replies became, the rulings it found, its newest summary. */
+export function gmSection(g: GmWeek): ReportSection {
+  const ran = g.days.length;
+  const lines = [`Ran ${ran} of the last 7 mornings.`];
+  if (g.drafted || g.refused) {
+    const became = [g.sent ? `${g.sent} sent` : "", g.rejected ? `${g.rejected} rejected` : "", g.expired ? `${g.expired} expired` : "", g.waiting ? `${g.waiting} still waiting` : ""].filter(Boolean);
+    lines.push(`Replies: ${g.drafted} drafted for your tap${became.length ? ` (${became.join(", ")})` : ""}${g.refused ? `; ${g.refused} stopped by the checks` : ""}.`);
+  } else lines.push("No reply drafted this week.");
+  if (g.rulings) lines.push(`${g.rulings} possible ruling${g.rulings === 1 ? "" : "s"} sent to the Admin tab.`);
+  if (g.latest) lines.push(`Latest (${shortDate(g.latest.day)}): ${short(g.latest.summary, 240)}`);
+  for (const n of g.notes) lines.push(n);
+  return { id: "gm", title: "GM desk", headline: `GM desk: ${ran} run${ran === 1 ? "" : "s"}, ${g.drafted} repl${g.drafted === 1 ? "y" : "ies"} drafted${g.sent ? ` (${g.sent} sent)` : ""}.`, lines };
+}
+
 function autopilotSection(input: WeeklyReportInput): ReportSection {
   const name = (id: string | null) => (id ? (input.leagueNames?.[id] ?? id) : "all");
   const confirmed = input.settled.filter((m) => m.status === "confirmed" || m.status === "reported_done");
@@ -261,6 +278,7 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
     sections.push(deadlinesSection(input.hawks.calendar, today));
   }
   if (input.nfl) sections.push(nflSection(input.nfl, input.waiting));
+  if (input.gm) sections.push(gmSection(input.gm));
   sections.push(autopilotSection(input));
   return {
     generatedAt: input.now.toISOString(),

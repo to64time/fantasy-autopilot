@@ -33,6 +33,7 @@ export const MOVE_KINDS = [
   "trade_pitch",
   "trade_counter",
   "trade_accept",
+  "dm_reply",
   "extension",
   "renounce",
   "fa_offer",
@@ -80,7 +81,7 @@ export type LeaguePolicy = z.infer<typeof leaguePolicySchema>;
 /** Kinds that no policy file can lift above `never` (CLAUDE.md; Kyle, Dec 6 2026 on call-ups). */
 export const HARD_NEVER: ReadonlySet<MoveKind> = new Set(["call_up", "commissioner_control"]);
 /** Kinds that send something to another person: quiet hours and per-owner counts apply. */
-export const MESSAGE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "offer_decline", "trade_accept"]);
+export const MESSAGE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "offer_decline", "trade_accept", "dm_reply"]);
 /** Kinds where a player leaves the team: the untouchable list and the value floor apply. */
 export const TRADE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "trade_accept"]);
 
