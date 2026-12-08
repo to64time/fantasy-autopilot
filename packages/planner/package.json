@@ -32,7 +32,8 @@
     "./nba-admin-desk": "./src/nba/admin-desk.ts",
     "./nba-dynasty-plan": "./src/nba/dynasty-plan.ts",
     "./scans": "./src/scans.ts",
-    "./weekly-report": "./src/weekly-report.ts"
+    "./weekly-report": "./src/weekly-report.ts",
+    "./nba-gm-session": "./src/nba/gm-session.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
@@ -44,7 +45,8 @@
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "@fa/scoring": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",

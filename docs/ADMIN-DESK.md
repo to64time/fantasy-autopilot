@@ -26,6 +26,11 @@ questions still open for him, fees owed, deadlines in the next 30 days and reque
 - On the Admin tab Kyle taps **Confirm** or **Not a ruling** (league settings `deskDecisions`, `@fa/db`
   `recordDeskDecision`). Confirm changes no rule: the confirmed post waits under "Confirmed, waiting to go into the
   rules" until a chat writes it into the desk and the ruleset with its source, in a PR he merges.
+- **The daily GM session** (`docs/GM-SESSION.md`) adds to both, each morning: a commissioner post the hourly words
+  missed, with its read of which open question it answers (`by: "gm-session"`, `read`; the worker checks the post is
+  in the talk, is the commissioner's and the question is open, then pushes it like the others with "GM's read: ..."),
+  and every confirmed post not yet in the rules written into `admin-desk.json` and the ruleset as a **draft PR** on
+  `claude/gm-ruling-<day>` (never ready, never merged by the session: Kyle merges it).
 
 ## Ask Memphis
 - The Admin tab lists the open questions with boxes; **Ask Memphis** drafts one short numbered DM (`askMemphisText`,

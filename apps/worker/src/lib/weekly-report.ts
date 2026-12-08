@@ -16,6 +16,8 @@ import { type ReportFinish, type ReportMove, type ReportNflPlan, type WeeklyRepo
 import { and, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { nbaSeasonAt, repoFile } from "./env";
 import { twoWayDeadline } from "./hawks-gleague";
+import { recentGmRecords } from "./gm-session";
+import { gmWeek } from "@fa/planner/nba-gm-session";
 
 export { WEEKLY_REPORT_KIND, type WeeklyReport } from "@fa/planner/weekly-report";
 
@@ -125,8 +127,16 @@ export async function gatherWeeklyReport(db: Db, now: Date, warn: (m: string, d?
   const settled = ((await part("settled moves", () => db.select(cols).from(actions).where(and(gte(actions.updatedAt, weekAgo), inArray(actions.status, ["confirmed", "reported_done", "failed"]))).orderBy(desc(actions.updatedAt)).limit(200))) ?? []).map(move);
   const decisions = (await part("autopilot journal", () => db.select({ leagueId: autopilotDecisions.leagueId, kind: autopilotDecisions.kind, subject: autopilotDecisions.subject, outcome: autopilotDecisions.outcome, createdAt: autopilotDecisions.createdAt }).from(autopilotDecisions).where(gte(autopilotDecisions.createdAt, weekAgo)).limit(500))) ?? [];
   const stopped = !!(await part("stop switch", () => globalStop(db)));
+  // The daily GM session's week (Dec 8 2026): its records and what became of the replies it drafted.
+  const gm = await part("gm sessions", async () => {
+    const records = await recentGmRecords(db, weekAgo);
+    if (!records.length) return undefined;
+    const ids = records.flatMap((r) => r.record.replies.map((x) => x.actionId)).filter((x): x is string => !!x);
+    const rows = ids.length ? await db.select({ id: actions.id, status: actions.status }).from(actions).where(inArray(actions.id, ids)) : [];
+    return gmWeek(records, rows);
+  });
 
-  return { now, leagueNames, waiting, settled, decisions, stopped, ...(hawks ? { hawks } : {}), ...(nfl ? { nfl } : {}) };
+  return { now, leagueNames, waiting, settled, decisions, stopped, ...(hawks ? { hawks } : {}), ...(nfl ? { nfl } : {}), ...(gm ? { gm } : {}) };
 }
 
 export async function weeklyReport(db: Db, now: Date, warn?: (m: string, d?: Record<string, unknown>) => void) {
