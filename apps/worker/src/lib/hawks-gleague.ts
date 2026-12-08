@@ -174,6 +174,20 @@ export async function openTwoWays(db: Db): Promise<Set<string>> {
   return new Set(rows.map(playerOf));
 }
 
+/** Bids planned and not on FODS yet (proposed, waiting on Kyle, approved): name key to amount. The plan holds their spots. */
+export async function waitingBids(db: Db): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ payload: actions.payload })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "gleague_bid"), inArray(actions.status, ["proposed", "awaiting_approval", "alerted", "submitted"])));
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const p = r.payload as { player?: string; amount?: number };
+    if (p.player) out.set(nameKey(p.player), Math.max(out.get(nameKey(p.player)) ?? 0, Number(p.amount ?? 0)));
+  }
+  return out;
+}
+
 /**
  * The G-League drops in flight: a row open (proposed, waiting on Kyle, approved), or made after My Team's last read
  * (FODS's My Team still lists him until the next one, the bot's release post may not be stored yet). The plan takes
@@ -281,6 +295,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     pendingTwoWays: await openTwoWays(db),
     knownValues: await knownValues(db, now),
     dropping: await dropsInFlight(db, myTeamRead?.fetchedAt),
+    pendingBids: await waitingBids(db),
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 

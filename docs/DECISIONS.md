@@ -805,3 +805,9 @@ Kept verbatim so nothing of the old wording is lost.
   no Approve for that drop, like an auto raise. Never a league-drafted player or one on a rookie deal (FODS's UP/DOWN
   ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
   (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.
+
+**Dec 8** (Tue, about 1:17 PM PST; the project chat, relayed to the G League thread)
+- **"im not gonna make any players 2 way this year if i have to cut them do it"**: confirms Dec 7's `twoWays` 0 for
+  the whole 2026-27 season (no switch is proposed; the three he cancelled Dec 7 stay cancelled), and that a unit past
+  FODS's 10 is brought back by cutting: the auto drop of the weakest G-League bid signing (`gLeague.autoSwap`), never a
+  rookie or a rookie deal. Lives in `docs/GLEAGUE.md` → Swaps.
