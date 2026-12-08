@@ -9,7 +9,7 @@
  */
 import { type Cap, type CapBand, CAP_BAND_LABEL, capSheet } from "@fa/rules";
 import { daysUntil } from "./calendar";
-import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, rookieOptionDue, seasonText } from "./contracts";
+import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, rookieOptionDue, seasonEnd, seasonText } from "./contracts";
 import { nbaNameKey } from "./league";
 
 /** The CBA's 2nd-round first-year salary (Pg. 11). */
@@ -66,8 +66,11 @@ export interface OffseasonPick {
   from: string;
   /** The original team's place in today's standings (1 = best), when known. */
   fromRank?: number;
-  /** The slot by today's standings (worst first; no lottery), when known. */
+  /** The slot: the draft board's expected slot when it has the pick (finish odds and the lottery), else by today's standings (worst first; no lottery). */
   slot?: number;
+  /** From the draft board: the expected slot (1-60, a decimal) and the 10th to 90th percentile. */
+  expectedSlot?: number;
+  range?: [number, number];
   /** First-year salary in each growth case (index as `OFFSEASON_GROWTH`). */
   salary: number[];
   note: string;
@@ -118,6 +121,38 @@ export interface OffseasonFreeAgent {
   note: string;
 }
 
+/** A qualifying offer on one of the Hawks' deals, in any season of the window (the QO calendar). */
+export interface OffseasonQo {
+  id: string;
+  name: string;
+  unit: string;
+  /** The season the QO is for ("2029-30"), FODS's amount for it, and the summer it is due in (2029). */
+  season: string;
+  amount: number;
+  summer: number;
+  /** His value that season (82-game points) and his worth at the going rate on it. */
+  value?: number;
+  worth?: number;
+  keeper?: boolean;
+  call: "qualify" | "no-qo";
+  /** Kyle already decided it (`offseason.decided`). */
+  decided?: boolean;
+  /** The most to match an offer sheet: his worth at the going rate, at most the max an RFA can get (the lowest tier). */
+  matchUpTo?: number;
+  why: string;
+}
+
+/** The draft board's read of one pick (`@fa/planner` draft-board.ts), as the plan takes it. */
+export interface OffseasonBoardPick {
+  year: number;
+  round: 1 | 2;
+  from: string;
+  expectedSlot: number;
+  likelySlot?: number;
+  range?: [number, number];
+  salary?: number;
+}
+
 export interface OffseasonPlan {
   date: string;
   /** Next season ("2027-28"). */
@@ -131,6 +166,10 @@ export interface OffseasonPlan {
   rookieScale?: RookieScale;
   scenarios: OffseasonScenario[];
   freeAgents: OffseasonFreeAgent[];
+  /** Every RFA in next summer's class (his team made or owes the QO), past the top-N cut too: the summer plan marks them. */
+  restricted?: Array<{ name: string; team: string; qo: number }>;
+  /** Every QO on the Hawks' deals in the window, soonest first (the QO calendar). */
+  qualifyingOffers?: OffseasonQo[];
   /** The free-agent class's size before the top-N cut, and teams read. */
   freeAgentCount: number;
   teamsRead: number;
@@ -158,6 +197,8 @@ export interface OffseasonInput {
   /** Teams in the league (30): the slot by rank. */
   teams: number;
   rookieScale?: RookieScale;
+  /** The draft board's picks (expected slot and first-year salary, from the finish odds and the lottery). */
+  board?: readonly OffseasonBoardPick[];
   /** Every other team's contracts and values (cap tables + the league map), for the free-agent class. */
   league?: ReadonlyArray<{ team: string; contracts: readonly BoardContractInput[]; values: readonly BoardValue[] }>;
   /** Free agents listed (by next season's value). */
@@ -314,6 +355,18 @@ function exceptionsFor(band: CapBand, input: OffseasonInput, g: number): string[
 }
 
 function pickFor(p: OffseasonInput["picks"][number], input: OffseasonInput, growth: readonly number[]): OffseasonPick {
+  // The draft board's read (Dec 6 2026, the finish odds and the lottery) beats today's standings when it has the pick.
+  const b = input.board?.find((x) => x.year === p.year && x.round === p.round && x.from === p.from);
+  if (b) {
+    const slot = Math.round(b.expectedSlot);
+    const extra = { slot, expectedSlot: b.expectedSlot, ...(b.range ? { range: b.range } : {}) };
+    const span = b.range ? `, ${b.range[0]} to ${b.range[1]} in 8 of 10` : "";
+    if (p.round === 2) return { ...p, ...extra, salary: growth.map(() => SECOND_ROUND_FIRST_YEAR), note: `expected slot ${b.expectedSlot.toFixed(1)} on the draft board${span}; a 2nd-rounder: ${M(SECOND_ROUND_FIRST_YEAR)} (CBA Pg. 11)` };
+    const scale = input.rookieScale?.bySlot;
+    const at = b.salary ?? (scale?.length ? scale[Math.min(slot, scale.length) - 1] : undefined);
+    if (at === undefined) return { ...p, ...extra, salary: growth.map(() => 0), note: `expected slot ${b.expectedSlot.toFixed(1)} on the draft board${span}; no rookie scale read: salary unknown` };
+    return { ...p, ...extra, salary: growth.map((g) => r0(at * (1 + g))), note: `expected slot ${b.expectedSlot.toFixed(1)} on the draft board (finish odds and the lottery${span}); ${M(r0(at))} expected on the ${input.rookieScale?.season ?? "current"} scale` };
+  }
   const slotIn = p.fromRank !== undefined ? input.teams + 1 - p.fromRank : undefined;
   const slot = slotIn !== undefined ? (p.round === 1 ? slotIn : input.teams + slotIn) : undefined;
   if (p.round === 2) return { ...p, ...(slot !== undefined ? { slot } : {}), salary: growth.map(() => SECOND_ROUND_FIRST_YEAR), note: `a 2nd-rounder: ${M(SECOND_ROUND_FIRST_YEAR)} (CBA Pg. 11)` };
@@ -324,8 +377,9 @@ function pickFor(p: OffseasonInput["picks"][number], input: OffseasonInput, grow
   return { ...p, ...(slot !== undefined ? { slot } : {}), salary: growth.map((g) => r0(at * (1 + g))), note: `${how}; ${M(r0(at))} on the ${input.rookieScale!.season} scale` };
 }
 
-function freeAgentClass(input: OffseasonInput, season: string, k: number, room: number): { list: OffseasonFreeAgent[]; count: number } {
+function freeAgentClass(input: OffseasonInput, season: string, k: number, room: number): { list: OffseasonFreeAgent[]; count: number; restricted: Array<{ name: string; team: string; qo: number }> } {
   const out: OffseasonFreeAgent[] = [];
+  const restricted: Array<{ name: string; team: string; qo: number }> = [];
   const now = seasonText(input.currentSeason);
   const mle = input.exceptions?.mle;
   for (const t of input.league ?? []) {
@@ -336,6 +390,7 @@ function freeAgentClass(input: OffseasonInput, season: string, k: number, room: 
       const salary = c.years.find((y) => y.season === now)?.salary;
       const y = c.years.find((x) => x.season === season);
       if (!salary || !y || !(isHold(y.kind) || isQo(y.kind))) continue;
+      if (isQo(y.kind) && (y.salary ?? 0) > 0) restricted.push({ name: c.name, team: t.team, qo: y.salary! });
       const hits = byName.get(nbaNameKey(c.name));
       const v = hits?.length === 1 ? hits[0]! : undefined;
       const next = v?.seasons[1];
@@ -359,7 +414,46 @@ function freeAgentClass(input: OffseasonInput, season: string, k: number, room: 
     }
   }
   out.sort((a, b) => b.next - a.next);
-  return { list: out.slice(0, input.freeAgentsShown ?? 25), count: out.length };
+  return { list: out.slice(0, input.freeAgentsShown ?? 25), count: out.length, restricted };
+}
+
+/**
+ * The QO calendar: every qualifying offer on the Hawks' deals (main roster, two-way and G League) in the window. The
+ * amount is FODS's (the rookie scale's QO, CBA Pg. 11); the call is to make it when he is a keeper or worth it at the
+ * going rate that season (a QO the agent may take for one season, CBA Pg. 8), else let him go to unrestricted free
+ * agency. Making it keeps the right to match an offer sheet within 48 hours (Pg. 9): worth matching up to his worth at
+ * the going rate, at most the lowest max (an RFA comes off a rookie or short deal: 0-6 seasons).
+ */
+export function qualifyingOfferCalendar(input: Pick<OffseasonInput, "cards" | "currentSeason" | "competeSeason" | "rate" | "decided" | "cap">): OffseasonQo[] {
+  const out: OffseasonQo[] = [];
+  const max = input.cap.contracts ? Math.round(Math.min(...input.cap.contracts.value.maxShare.map((m) => m.share)) * input.cap.bands.softCap) : undefined;
+  const competeText = seasonText(input.competeSeason);
+  for (const c of input.cards) {
+    for (const y of c.years) {
+      if (!isQo(y.kind) || !(y.salary && y.salary > 0)) continue;
+      const end = seasonEnd(y.season);
+      if (!Number.isFinite(end) || end <= input.currentSeason) continue;
+      const idx = end - input.currentSeason;
+      const value = c.values?.length ? c.values[Math.min(idx, c.values.length - 1)] : undefined;
+      const worth = input.rate && value !== undefined ? r0(rateWorth(input.rate, value)) : undefined;
+      const decided = input.decided?.[c.name];
+      const base = { id: c.id, name: c.name, unit: c.unit, season: y.season, amount: y.salary, summer: end - 1, ...(value !== undefined ? { value } : {}), ...(worth !== undefined ? { worth } : {}), ...(c.keeper !== undefined ? { keeper: c.keeper } : {}) };
+      const matchUpTo = worth !== undefined ? (max !== undefined ? Math.min(worth, max) : worth) : undefined;
+      if (decided === "qualify" || decided === "no-qo") {
+        out.push({ ...base, call: decided, decided: true, ...(decided === "qualify" && matchUpTo !== undefined ? { matchUpTo } : {}), why: "your call (front-office.json offseason.decided)" });
+        continue;
+      }
+      // A player with no value is worth nothing, whatever the going rate's base says ($5.5M at 0 points on Dec 7 2026).
+      const worthIt = worth !== undefined && (value ?? 0) > 0 && worth >= y.salary;
+      if (c.keeper || worthIt) {
+        const reason = c.keeper ? `a keeper (at or above the ${competeText} starter line)` : `worth about ${M(worth!)} at the going rate against the ${M(y.salary)} QO`;
+        out.push({ ...base, call: "qualify", ...(matchUpTo !== undefined ? { matchUpTo } : {}), why: `${reason}; make the ${M(y.salary)} QO by the league's date in summer ${end - 1} (Slack) to keep the right to match${matchUpTo !== undefined ? `, worth matching an offer sheet up to about ${M(matchUpTo)} a year` : ""}` });
+      } else {
+        out.push({ ...base, call: "no-qo", why: `${worth !== undefined ? `worth about ${M(worth)} at the going rate` : "no value read"} against the ${M(y.salary)} QO: no QO, he becomes a UFA (his cap hold goes with it)` });
+      }
+    }
+  }
+  return out.sort((a, b) => a.summer - b.summer || b.amount - a.amount);
 }
 
 export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
@@ -402,6 +496,7 @@ export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
   });
   const plan = scenarios.find((s) => s.id === "plan")!;
   const fa = freeAgentClass(input, season, k, Math.max(0, plan.cases[0]!.capRoomBeforePicks));
+  const qos = qualifyingOfferCalendar(input);
   const notes = [
     `${season}'s cap lines are not announced: room is shown against ${input.cap.season}'s lines and against them grown ${growth.filter((g) => g).map((g) => `${Math.round(g * 100)}%`).join(", ")} (assumptions; the league's lines are the NBA's).`,
     "Whether an unsigned draft pick holds cap room is unclear (draftees may be signed over the cap, CBA Pg. 7): room is shown before the picks, the payroll after them.",
@@ -426,6 +521,8 @@ export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
     ...(input.rookieScale ? { rookieScale: input.rookieScale } : {}),
     scenarios,
     freeAgents: fa.list,
+    ...(fa.restricted.length ? { restricted: fa.restricted } : {}),
+    ...(qos.length ? { qualifyingOffers: qos } : {}),
     freeAgentCount: fa.count,
     teamsRead: input.league?.length ?? 0,
     ...(input.rate ? { rate: { season: input.rate.season, n: input.rate.n, perPoint: input.rate.perPoint } } : {}),
