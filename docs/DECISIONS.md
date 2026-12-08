@@ -744,3 +744,19 @@ Kept verbatim so nothing of the old wording is lost.
   accept": the trade itself is still made on Fantrax, by Kyle. This adds these replies to the pitches as the only
   Slack messages sent without his say-so on the words (CLAUDE.md → Slack posts). Lives in `@fa/planner`
   `nba/counter-reply.ts`, `apps/worker` `lib/counter-replies.ts` (run by `hawks-slack` each hour), `lib/pitch-send.ts`.
+
+**Dec 7** (Sun Dec 6, about 8:35-8:43 PM PST, and Mon Dec 7 6:05 AM PST; a project thread: the commissioner questions)
+- The CBA deep dive before asking Memphis (**"do a deep dive of the cba and the rules of this league to make sure we
+  cant answer them ourselves before i send it to the commish"**): settled from the league's own documents, no question
+  sent: TPMLE up to 2 years (the league sheet's League Office tab), the tax per tier by the dollar (the sheet's Fees),
+  the apron band after the trade (CBA Pg. 6). Provisions `tpmle-length`, `tax-method`, `trade-band-basis` closed.
+- Buyouts: **"if the cba says it that is the answer. i think that is stretching a player not buying them out"**:
+  provision `buyouts` follows the CBA (waive-and-stretch up to five years, evenly); not asked.
+- Kyle: a G-League bid must be won by Jan 1 to make the player a two-way (**"the answer to 1 is yes"**). On budget
+  carryover he first said yes, then **"i wasnt sure ... so ask that one"**.
+- He sent Memphis three questions himself; the commissioner answered (Dec 7, 6:05 AM PST,
+  https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009): **"1) reset"** (G-League budget back
+  to $100k each season), **"2) its 2 seasons"** (G-League rights; the CBA's Pg. 4 example is out of date), **"3) only
+  part that moves"** (withheld salary in matching): `cap.withheldMatching` in `leagues/hawks/ruleset.v1.json`, used by
+  `@fa/rules` `checkTradeSalary`; provision `withheld-salary` encoded.
+

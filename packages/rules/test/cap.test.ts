@@ -25,7 +25,9 @@ describe("the Hawks' cap block", () => {
     expect(res.ok).toBe(true);
     expect(res.issues.filter((i) => i.severity === "error")).toEqual([]);
     const open = res.issues.filter((i) => i.code === "unresolved-provision").flatMap((i) => i.ids ?? []);
-    expect(open).toEqual(expect.arrayContaining(["tax-method", "g-league-salaries", "apron2-one-for-many", "trade-band-basis", "withheld-salary", "buyouts", "tpmle-length"]));
+    expect(open).toEqual(expect.arrayContaining(["g-league-salaries", "apron2-one-for-many"]));
+    // Settled Dec 6-7 2026: the league sheet, the CBA and the commissioner (docs/DECISIONS.md).
+    for (const id of ["tax-method", "trade-band-basis", "withheld-salary", "buyouts", "tpmle-length"]) expect(open).not.toContain(id);
   });
 
   it("rejects bands that do not rise", () => {
@@ -215,7 +217,14 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(r.findings.find((f) => f.text.includes("withheld"))?.text).toContain(money(1.4 * M));
   });
 
-  describe("withheld salary (provision withheld-salary; Kyle's build A, Dec 3 2026)", () => {
+  describe("withheld salary (provision withheld-salary; Kyle's build A, Dec 3 2026), on a ruleset without the ruling", () => {
+    // Before the commissioner's Dec 7 answer both readings were judged; a ruleset without `cap.withheldMatching` still is.
+    const rsOpen = requireRuleset((() => {
+      const r = structuredClone(raw);
+      delete r.cap.withheldMatching;
+      return r;
+    })());
+    const check = (a: CapTradeSide, b: CapTradeSide, date = "2026-12-01") => checkTradeSalary(rsOpen, { date, a, b });
     const D = (dollars: number, extra: Partial<CapContract> = {}) => (name: string): CapContract => ({ id: name, name, salary: dollars, ...extra });
     const sideD = (team: string, payroll: number, gives: CapContract[]): CapTradeSide => ({ team, payroll, gives });
     const fit = (r: ReturnType<typeof check>, reading: "full" | "reduced", fits?: string) => r.withholding?.find((f) => f.reading === reading && (!fits || f.fits === fits));
@@ -305,7 +314,7 @@ describe("salary matching, the CBA's worked examples", () => {
       expect(check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)])).withholding).toBeUndefined();
       // Me takes $24M for $8M + $8M sent: 125% + $100k of $16M is $20.1M, $3.9M over; no $6M player alone is enough on the
       // salaries that move (each up to $3M), two together are: the first in full, the next for the rest.
-      const r = checkTradeSalary(rs, { date: "2026-12-01", a: side("Me", 190, [c("A", 8), c("A2", 8)]), b: side("Them", 195, [c("B", 6), c("B2", 6), c("B3", 6), c("B4", 6)]) });
+      const r = checkTradeSalary(rsOpen, { date: "2026-12-01", a: side("Me", 190, [c("A", 8), c("A2", 8)]), b: side("Them", 195, [c("B", 6), c("B2", 6), c("B3", 6), c("B4", 6)]) });
       expect(r.sides[0].verdict).toBe("illegal");
       const f = r.withholding!.find((x) => x.reading === "reduced" && x.fits === "Me")!;
       expect(f.keeper).toBe("Them");
@@ -333,6 +342,42 @@ describe("salary matching, the CBA's worked examples", () => {
         ),
         { numRuns: 300 },
       );
+    });
+  });
+
+  describe("withheld salary: the commissioner's ruling (Dec 7 2026: \"only part that moves\")", () => {
+    const D = (dollars: number, extra: Partial<CapContract> = {}) => (name: string): CapContract => ({ id: name, name, salary: dollars, ...extra });
+    const hawks = (kuzma: Partial<CapContract> = {}): CapTradeSide => ({ team: "Hawks", payroll: 201_578_270, gives: [D(9_000_000)("Thybulle"), D(35_000_000, kuzma)("Kuzma")] });
+    const denver: CapTradeSide = { team: "Denver", payroll: 195_470_000, gives: [D(10_000_000)("Williams"), D(15_400_000)("Collins")] };
+
+    it("is in the ruleset, cited", () => {
+      expect(cap.withheldMatching).toMatchObject({ value: "reduced", source: { source: "slack-commish-answer-2026-12-07" } });
+      expect(rs.provisions.find((p) => p.id === "withheld-salary")?.status).toBe("encoded");
+    });
+
+    it("judges a trade with salary kept on the salaries that move alone: Sam's counter is legal with $12.2M of Kuzma kept", () => {
+      const r = check(hawks({ withheld: 12_200_000 }), denver);
+      const den = r.sides[1];
+      expect(den).toMatchObject({ verdict: "legal", matchIn: 44_000_000 - 12_200_000, keptByOther: 12_200_000, payrollAfter: 195_470_000 - 25_400_000 + 44_000_000 - 12_200_000 });
+      expect(den.readings).toBeUndefined();
+      expect(r.verdict).toBe("legal");
+      expect(r.findings.some((f) => f.text.includes("provision withheld-salary") && f.level !== "note")).toBe(false);
+    });
+
+    it("$1,000 short of the least is illegal, not unclear", () => {
+      const r = check(hawks({ withheld: 12_149_000 }), denver);
+      expect(r.sides[1].verdict).toBe("illegal");
+      expect(r.sides[1].rule).toContain("the commissioner's ruling");
+    });
+
+    it("gives the least to keep on that reading only", () => {
+      const r = check(hawks(), denver);
+      expect(r.sides[1].verdict).toBe("illegal");
+      expect(r.withholding?.map((f) => f.reading)).toEqual(["reduced"]);
+      expect(r.withholding?.[0]).toMatchObject({ keeper: "Hawks", fits: "Denver", amount: 12_150_000 });
+      const note = r.findings.find((f) => f.about === "withholding")!;
+      expect(note.text).toContain("the commissioner's ruling");
+      expect(note.text).not.toContain("not written");
     });
   });
 

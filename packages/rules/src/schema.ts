@@ -183,6 +183,11 @@ export const Cap = z.object({
   twoWaysInMatching: cited(z.boolean()),
   /** The share of a player's year-1 salary a team may withhold to comply. */
   withholdMaxShare: cited(z.number().min(0).max(1)),
+  /**
+   * Which figure salary matching uses when salary is withheld (provision withheld-salary): `reduced`, only the part that
+   * moves (the commissioner, Dec 7 2026); `full`, the whole salaries. Absent: not ruled, both readings are judged.
+   */
+  withheldMatching: cited(z.enum(["full", "reduced"])).optional(),
   /** Players signed or extended in the offseason may be traded from this day of the season's first year ("MM-DD"). */
   offseasonSignedTradeableFrom: cited(z.string().regex(/^\d{2}-\d{2}$/)),
   /** Picks tradeable this many drafts out; Stepien: a 1st in any two consecutive drafts. */

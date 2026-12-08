@@ -42,8 +42,10 @@ When a change alters what a section below says, update the section in the same c
   the main-roster limit; open points come back `unclear` or as a note, never guessed). **Withheld salary** (Kyle's
   build A, Dec 3 2026; provision `withheld-salary`): `CapContract.withheld` is year-1 salary the sender keeps (up to
   `withholdMaxShare`; more is illegal; on a two-way or G-League contract it changes nothing, said); the payrolls after
-  follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching is
-  judged on both readings (`WithholdReading`: `full`, whole salaries both sides, the kept part moving only the payrolls
+  follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching
+  counts only the salaries that move (the commissioner, Dec 7 2026: `cap.withheldMatching` "reduced", so a check and its
+  least-to-keep use that reading alone and `SideCheck.readings` is absent); a ruleset without that ruling is judged on
+  both readings (`WithholdReading`: `full`, whole salaries both sides, the kept part moving only the payrolls
   and so the bands; `reduced`, the kept part counted for neither side), the side `unclear` when they differ
   (`SideCheck.readings`, `keeps`, `keptByOther`, `feeBefore` / `feeAfter`). For a side that fails with nothing kept,
   `TradeCheck.withholding` gives the least the other side would have to keep under each reading (`WithholdFit`: each
@@ -287,7 +289,8 @@ When a change alters what a section below says, update the section in the same c
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
   page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`
-  provisions (tax-method, g-league-salaries, apron2-one-for-many, trade-band-basis, withheld-salary). NBA data sources:
+  provisions (g-league-salaries for matching, apron2-one-for-many, ir-eligibility, lottery-draw); tax-method,
+  trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright

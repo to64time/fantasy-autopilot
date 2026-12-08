@@ -118,8 +118,11 @@ full read, then moves this line (CLAUDE.md → The front office; the query in `d
   next nightly read should clear the unpaid line.
 - **Achiuwa** (the Lakers' row open; Miami and Sacramento give a 1st back on the buyer screen), **Kuzma** (Billy's 4
   years / $69M not a quote until Kyle says; Phoenix the screen's best), **Zuby**: hold.
-- **Commissioner questions, no DM yet:** dead money in next season's totals; two-ways toward the 15;
-  `withheld-salary`; `buyouts`, `tpmle-length`; `tax-method`; when the 48 hours start; a DPE with matched salary.
+- **Commissioner questions:** asked and answered Dec 7 (budget resets to $100k; rights 2 seasons; withheld salary:
+  only the part that moves). Settled from the league's own documents Dec 6: TPMLE 2 years ($6.064M), tax per tier by
+  the dollar, band after the trade, buyouts as the CBA says (Kyle). Still open, not worth asking now: two-ways toward
+  the 15, apron-2 one-for-many, IR, the 2027 lottery chart. The live CBA was revised Nov 20 (repo has Oct 9): G-League
+  FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
 0. The pickups PR: Kyle's merge; Set up database (0016), Deploy jobs; the first offer lands on the to-do

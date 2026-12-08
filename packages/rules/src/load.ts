@@ -141,6 +141,7 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
     refs.push(["cap.bands", c.bands.source], ["cap.tax", c.tax.source], ["cap.picks", c.picks.source]);
     for (const k of ["match", "apron1Share", "apron2NoAggregation", "underCapRoom", "bandAfterTrade", "twoWaysInMatching", "withholdMaxShare", "offseasonSignedTradeableFrom", "apron2FrozenPickYearsOut"] as const) refs.push([`cap.${k}`, c[k].source]);
     if (c.rookieOptionsDue) refs.push(["cap.rookieOptionsDue", c.rookieOptionsDue.source]);
+    if (c.withheldMatching) refs.push(["cap.withheldMatching", c.withheldMatching.source]);
     const b = c.bands;
     const lines = [b.floor, b.softCap, b.luxuryTax, b.apron1, b.apron2];
     if (lines.some((v, i) => i > 0 && v <= lines[i - 1]!)) {

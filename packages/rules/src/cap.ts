@@ -98,8 +98,8 @@ export interface CapContract {
   /**
    * Year-1 salary the sending team keeps when it trades him (CBA Pg. 5: up to 50%). On the league's books it stays on the
    * sender's payroll as this season's dead money, the receiver carries the rest of this season and later seasons go whole
-   * (FODS's cap tables, Nov 21 2026). Which figure the salary matching uses is not written (provision withheld-salary), so
-   * the check judges both readings (`WithholdReading`).
+   * (FODS's cap tables, Nov 21 2026). The salary matching counts only the part that moves (the commissioner, Dec 7 2026:
+   * `cap.withheldMatching`); a ruleset without that ruling judges both readings (`WithholdReading`).
    */
   withheld?: number;
   /** The last season of his contract ("2026-27"), when known: the DPE takes only an expiring one (Pg. 10). */
@@ -120,6 +120,9 @@ export interface CapContract {
 export type WithholdReading = "full" | "reduced";
 export const WITHHOLD_READINGS: readonly WithholdReading[] = ["full", "reduced"];
 export const WITHHOLD_READING_LABEL: Record<WithholdReading, string> = { full: "on the full salaries", reduced: "on the salaries that move" };
+
+/** The readings a cap judges: the commissioner's one when ruled (`cap.withheldMatching`), else both. */
+export const withholdReadings = (cap: Cap): readonly WithholdReading[] => (cap.withheldMatching ? [cap.withheldMatching.value] : WITHHOLD_READINGS);
 
 export interface DraftPick {
   year: number;
@@ -443,12 +446,14 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
     findings.push({ level: "unknown", team: side.team, text });
     return { ...base, verdict: "unknown", rule: text };
   }
-  const full = judge(cap, side, incoming, "full");
-  // With salary withheld on either side, both readings (provision withheld-salary): the same verdict stands; two
-  // different ones are the commissioner's to settle, never a guess.
-  const reduced = withholds ? judge(cap, side, incoming, "reduced") : undefined;
+  // With salary withheld on either side: the commissioner's reading when ruled (Dec 7 2026: "only part that moves"),
+  // else both readings (provision withheld-salary): the same verdict stands; two different ones are the
+  // commissioner's to settle, never a guess. Payrolls and bands are the same on either reading.
+  const ruled = withholds && cap.withheldMatching ? cap.withheldMatching.value : undefined;
+  const full = judge(cap, side, incoming, ruled ?? "full");
+  const reduced = withholds && !ruled ? judge(cap, side, incoming, "reduced") : undefined;
   let verdict: SideCheck["verdict"] = full.r.verdict;
-  let rule = full.r.rule;
+  let rule = ruled ? `matching ${WITHHOLD_READING_LABEL[ruled]} (the commissioner's ruling): ${full.r.rule}` : full.r.rule;
   if (reduced) {
     if (reduced.r.verdict !== full.r.verdict) verdict = "unclear";
     if (reduced.r.rule !== full.r.rule) rule = `matching ${WITHHOLD_READING_LABEL.full}, ${full.r.verdict}: ${full.r.rule}; ${WITHHOLD_READING_LABEL.reduced}, ${reduced.r.verdict}: ${reduced.r.rule}${verdict === "unclear" && full.r.verdict !== "unclear" && reduced.r.verdict !== "unclear" ? ". Which figure the matching uses when salary is withheld is not written (ask the commissioner: provision withheld-salary)" : ""}`;
@@ -513,6 +518,8 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   const keptByOther = sumKept(incoming);
   return {
     ...base,
+    // On the commissioner's reading the matched figures are the salaries that move.
+    ...(ruled ? { matchOut: full.matchOut, matchIn: full.matchIn } : {}),
     verdict,
     payrollBefore: side.payroll,
     payrollAfter: full.payrollAfter,
@@ -618,7 +625,8 @@ function fitText(fits: readonly WithholdFit[], cap: Cap): string {
     const on = f.on!.length === 1 ? `${money(f.amount)} of ${f.on![0]!.name}` : `${money(f.amount)} (${f.on!.map((o) => `${money(o.amount)} of ${o.name}`).join(", ")})`;
     return `matching ${how}, ${f.keeper} would have to keep at least ${on}: ${f.fits} ${money(theirs.payroll)} after (${CAP_BAND_LABEL[theirs.band]}), ${f.keeper} ${money(mine.payroll)} (fee $${mine.fee.toFixed(2)})${f.verdict === "unclear" ? ", still unclear on another open point" : ""}`;
   });
-  return `${f0.fits} would fit if ${f0.keeper} withheld year-1 salary (up to ${Math.round(cap.withholdMaxShare.value * 100)}% of a player's): ${parts.join("; ")}. How withheld salary counts in the matching is not written (provision withheld-salary)`;
+  const how = cap.withheldMatching ? `Matching counts only ${cap.withheldMatching.value === "reduced" ? "the part that moves" : "the full salaries"} (the commissioner's ruling)` : "How withheld salary counts in the matching is not written (provision withheld-salary)";
+  return `${f0.fits} would fit if ${f0.keeper} withheld year-1 salary (up to ${Math.round(cap.withholdMaxShare.value * 100)}% of a player's): ${parts.join("; ")}. ${how}`;
 }
 
 const pickKey = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
@@ -723,9 +731,9 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   if (sa.verdict !== "unknown" && sb.verdict !== "unknown") {
     for (const [keeper, receiver] of [[b, a], [a, b]] as const) {
       const bare: CapTradeSide = { ...keeper, gives: keeper.gives.map(({ withheld: _w, ...c }) => c as CapContract) };
-      const fails = WITHHOLD_READINGS.some((rd) => judge(cap, receiver, bare.gives, rd).r.verdict === "illegal");
+      const fails = withholdReadings(cap).some((rd) => judge(cap, receiver, bare.gives, rd).r.verdict === "illegal");
       if (!fails) continue;
-      const fits = WITHHOLD_READINGS.map((rd) => leastToKeep(cap, keeper, receiver, rd));
+      const fits = withholdReadings(cap).map((rd) => leastToKeep(cap, keeper, receiver, rd));
       withholding.push(...fits);
       findings.push({ level: "note", team: receiver.team, text: fitText(fits, cap), cite: cite(cap.withholdMaxShare), about: "withholding" });
     }
