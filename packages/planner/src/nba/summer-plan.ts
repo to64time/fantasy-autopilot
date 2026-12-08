@@ -9,8 +9,9 @@
  * 3. Renounce on WordPress each hold switched to Renounce: the hold comes off the books, his Bird rights end (Pg. 8).
  *    Each hold switched to Sign-and-trade (Kyle, Dec 5 2026: "Checker + summer plan"; Pg. 5-6) goes to tonight's best
  *    partner for its picks: his hold comes off once he signs and goes; with no partner tonight it stays.
- * 4. Use the room, best first: contracts taken for picks and free agents by their grade, each while it fits the room
- *    left under the soft cap (one contract per team; a use that does not gain is not taken).
+ * 4. Use the room, best first: the nightly free-agency plan's order (`SummerUses.fill`: each use re-graded with the
+ *    ones before it signed), then the rest of the contracts taken for picks and free agents by their grade, each while
+ *    it fits the room left under the soft cap (one contract per team; a use that does not gain is not taken).
  * 5. Re-sign last each kept hold whose new deal is above his hold: Bird rights go over the cap (Pg. 9), and his hold held
  *    only that much room while the room was used.
  * 6. Sign the draft picks: draftees may be signed over the cap (Pg. 7); whether an unsigned pick holds room is not
@@ -87,7 +88,7 @@ export interface SummerPlan {
 
 export interface SummerPlanInput {
   plan: Pick<OffseasonPlan, "season" | "growth" | "rows" | "picks" | "scenarios">;
-  uses?: Pick<SummerUses, "uses" | "endBy">;
+  uses?: Pick<SummerUses, "uses" | "endBy"> & Partial<Pick<SummerUses, "fill">>;
   /** This season's lines (the plan's growth is applied to them). */
   cap: Cap;
   /** Kyle's switches by player name (`leagues.settings.holdChoices`). */
@@ -201,7 +202,12 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
     note: "The partner must end below apron #1 (CBA Pg. 5-6), judged on its committed books next season against this season's lines; one sending salary back is checked on the Trades page.",
   });
   // 4. The room, best first.
-  const candidates = (input.uses?.uses ?? []).filter((u) => (u.kind === "absorb" || u.kind === "free-agent") && u.me > 0).sort((a, b) => b.me - a.me);
+  // The nightly plan's order first (each graded with the ones before it signed), then the rest by their own grade.
+  const fillMe = new Map((input.uses?.fill?.steps ?? []).map((f) => [f.key, f.me]));
+  const byKey = new Map((input.uses?.uses ?? []).map((u) => [u.key, u]));
+  const ordered = (input.uses?.fill?.steps ?? []).map((f) => byKey.get(f.key)).filter((u): u is SummerUse => !!u);
+  const byGrade = (input.uses?.uses ?? []).filter((u) => (u.kind === "absorb" || u.kind === "free-agent") && u.me > 0 && !fillMe.has(u.key)).sort((a, b) => b.me - a.me);
+  const candidates = [...ordered, ...byGrade];
   const taken: SummerUse[] = [];
   const passed: Array<{ use: SummerUse; why: string }> = [];
   const teamsUsed = new Set<string>();
@@ -223,15 +229,21 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
     playersUsed.add(u.playerId);
     if (u.kind === "absorb" && u.teamId) teamsUsed.add(u.teamId);
     roomPayroll += u.next;
-    const what = u.kind === "absorb" ? `take ${u.name} (${M(u.next)}, through ${u.through}) from ${u.teamName}${u.picks.length ? ` with ${u.picks.map((p) => p.name).join(" and ")}` : ""}` : `sign ${u.name} (${M(u.next)} next season${u.teamName ? `, from ${u.teamName}` : ""})`;
-    roomItems.push({ text: `${what}: ${u.me >= 0 ? "+" : ""}${u.me.toFixed(2)} a game after salary`, change: u.next, use: u.key });
+    const what =
+      u.kind === "absorb"
+        ? `take ${u.name} (${M(u.next)}, through ${u.through}) from ${u.teamName}${u.picks.length ? ` with ${u.picks.map((p) => p.name).join(" and ")}` : ""}`
+        : `sign ${u.name} (${u.contract ? `${u.contract.seasons} seasons from ${M(u.next)}` : `${M(u.next)} next season`}${u.most !== undefined ? `, up to ${M(u.most)} still gains` : ""}${u.teamName ? `, from ${u.teamName}` : ""}${u.restricted ? `; an RFA, ${u.teamName ?? "his team"} may match` : ""})`;
+    const me = fillMe.get(u.key) ?? u.me;
+    roomItems.push({ text: `${what}: ${me >= 0 ? "+" : ""}${me.toFixed(2)} a game after salary${fillMe.has(u.key) && taken.length > 1 ? " with the ones above signed" : ""}`, change: u.next, use: u.key });
   }
   close({
     id: "room",
     title: "Use the room, best first",
     when: "once the holds are off: trades as the league's offseason allows, free agents when free agency opens (dates announced on Slack)",
     items: roomItems,
-    note: candidates.length ? `By grade, while each fits the room left on this season's lines (the grown lines leave ${M(soft[soft.length - 1]! - soft[0]!)} more).` : "No use of the room gains tonight.",
+    note: candidates.length
+      ? `${ordered.length ? "In tonight's free-agency plan's order (each graded with the ones before it signed), then by grade" : "By grade"}, while each fits the room left on this season's lines (the grown lines leave ${M(soft[soft.length - 1]! - soft[0]!)} more).`
+      : "No use of the room gains tonight.",
   });
   // 5. Kept holds above their holds: Bird rights go over the cap, last.
   close({

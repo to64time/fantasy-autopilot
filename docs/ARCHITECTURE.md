@@ -508,7 +508,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `SUMMER_MIN_SALARY`, up to `SUMMER_MAX_FIRSTS` picks from the year after this season's draft, Stepien-checked, their
   side even or better; since Dec 5 2026 a fourth kind, **sign-and-trade**, `signAndTradesOf`: each hold signed at the
   re-sign price and sent to the team giving the most picks while coming out even, among teams that take him into their
-  room next summer and end below apron #1 on this season's lines; `SummerUse.newSalary` / `partners`), `nba/summer-plan.ts`
+  room next summer and end below apron #1 on this season's lines; `SummerUse.newSalary` / `partners`; since Dec 8 2026
+free agents and re-signs priced as real contracts on the ruleset's `cap.contracts` (`contractFor`: year 1 at the going
+rate on next season's value, max / min by tenure, four seasons at 5%, two from 38; `SummerUse.contract`, `most`,
+`restricted`), my coming draft's picks on my roster (`me.draftees`), the salary's charge (`SummerCharge`:
+`compete` default / `surplus` / `rate`; front-office.json `summer.charge`) and the free-agency plan (`fill`, re-graded
+as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.ts` since Dec 8 also the QO calendar
+(`qualifyingOfferCalendar`, `qualifyingOffers`), the class's RFAs (`restricted`) and the draft board's picks
+(`OffseasonInput.board`), `nba/summer-plan.ts`
   (`summerPlan`: the holds with Kyle's switches (Keep / Renounce / Sign-and-trade; `SummerHoldRow.signAndTrade`, tonight's
   best partner whatever the switch), the steps with payroll and room after each (a `sign-and-trade` step after renounce),
   `renounceDraft`), `nba/summer-dates.ts` (`summerDateOf`, `summerDatePushes`, `summerYear`); the
@@ -1098,7 +1105,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
-### Realistic asks (Dec 8 2026, Session 6a)
+### Realistic asks (Dec 8 2026, Session 6b)
 Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
 `parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
 bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`

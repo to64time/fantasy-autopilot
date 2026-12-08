@@ -13,7 +13,7 @@ import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { type EspnAthleteNews, espnAthleteOverviewUrl, parseEspnAthleteNews, saveSnapshot } from "@fa/ingest";
-import { type GleaguePolicy, type PickupPolicy, type LeagueContractsSnapshot, leagueContracts, nbaNameKey, type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseResignQuotes, parseTradeRules, type ResignQuote, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type GleaguePolicy, type PickupPolicy, type LeagueContractsSnapshot, leagueContracts, nbaNameKey, type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseResignQuotes, parseTradeRules, type ResignQuote, rateSamples, seasonText, starterLine, SUMMER_CHARGES, type SummerCharge } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -45,13 +45,23 @@ export interface FrontOffice {
   offseason?: { decided?: Record<string, OffseasonAction> };
   /** Agents' quotes (build C, Dec 3 2026: "Tell a chat"): a re-sign is priced on them (`@fa/planner` resign.ts). */
   quotes?: ResignQuote[];
+  /** The summer plan (docs/OFFSEASON-PLANNER.md → Summer 2027): how a signing's salary is charged (`SummerCharge`). */
+  summer?: { charge?: SummerCharge };
+}
+
+/** `summer` from front-office.json: only a known charge passes (a typo fails loudly, never a silent default). */
+export function parseSummerConfig(raw: unknown): FrontOffice["summer"] {
+  if (raw === undefined) return undefined;
+  const o = (raw ?? {}) as Record<string, unknown>;
+  if (o.charge !== undefined && !SUMMER_CHARGES.includes(o.charge as SummerCharge)) throw new Error(`leagues/hawks/front-office.json summer.charge: one of ${SUMMER_CHARGES.join(", ")}, not ${JSON.stringify(o.charge)}`);
+  return o.charge !== undefined ? { charge: o.charge as SummerCharge } : {};
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
   const trades = raw.trades ? parseTradeRules(raw.trades, raw.trades.weights?.length ?? 0) : undefined;
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}), ...(raw.gLeague ? { gLeague: raw.gLeague } : {}), ...(raw.pickups ? { pickups: raw.pickups } : {}), ...(raw.quotes ? { quotes: parseResignQuotes(raw.quotes) } : {}) };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}), ...(raw.gLeague ? { gLeague: raw.gLeague } : {}), ...(raw.pickups ? { pickups: raw.pickups } : {}), ...(raw.quotes ? { quotes: parseResignQuotes(raw.quotes) } : {}), ...(raw.summer !== undefined ? { summer: parseSummerConfig(raw.summer) } : {}) };
 }
 
 /**
