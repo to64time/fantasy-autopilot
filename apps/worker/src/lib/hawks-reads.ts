@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -368,6 +368,53 @@ async function capRead(db: Db, deps: ReadDeps, now: () => Date): Promise<string>
   return note;
 }
 
+/**
+ * The FODS pages a `fods-page` read may keep whole (Kyle, Dec 7 2026: the cloud drops G-League players, each on his
+ * Approve; the owner's waive form had never been read): My Team, the G-League page, one player's page and his waive
+ * form. GETs only, in the read-only browser (every POST refused), so a capture can never change anything on FODS.
+ */
+export const FODS_PAGE_KIND = "fods-page";
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+export const FODS_CAPTURE_PATHS: readonly RegExp[] = [/^\/nba\/my-team$/, /^\/nba\/gleague-fa$/, new RegExp(`^/nba/player/${UUID}$`), new RegExp(`^/nba/waive\\?player=${UUID}$`)];
+
+/** The FODS path a `fods-page` request names, or a refusal: only the pages listed above, on FODS's own origin. */
+export function fodsCapturePath(target: string | null | undefined): string {
+  const t = (target ?? "").trim();
+  if (!FODS_CAPTURE_PATHS.some((re) => re.test(t))) throw new Error(`not a FODS page a capture may read: ${t || "(none)"}`);
+  return t;
+}
+
+/**
+ * A captured page with the session's anti-forgery values cut (a hidden input or meta tag whose name says csrf / token /
+ * nonce keeps its name, not its value) and the stored login cut, so nothing a session could reuse is kept.
+ */
+export function scrubCapturedPage(html: string, login: FodsLogin | undefined): string {
+  const secretName = /csrf|xsrf|token|nonce|authenticity/i;
+  const cut = (tag: string) =>
+    secretName.test(tag.match(/\b(?:name|id)\s*=\s*["']([^"']*)["']/i)?.[1] ?? "") ? tag.replace(/\b(value|content)\s*=\s*(["'])[^"']*\2/i, '$1="[cut]"') : tag;
+  return scrubLogin(html.replace(/<input\b[^>]*>/gi, cut).replace(/<meta\b[^>]*>/gi, cut), login);
+}
+
+/** One FODS page kept whole (`fods-page`), for building a write against FODS's real form. */
+async function capturePage(db: Db, deps: ReadDeps, target: string | null, now: () => Date): Promise<string> {
+  const path = fodsCapturePath(target);
+  const fods = deps.openFods();
+  try {
+    const page = await fods.get(new URL(path, FODS_ORIGIN).toString());
+    const finalPath = (() => {
+      const u = new URL(page.finalUrl, FODS_ORIGIN);
+      return `${u.pathname}${u.search}`;
+    })();
+    if (page.status >= 400) throw new Error(`FODS answered HTTP ${page.status} for ${path}`);
+    const html = scrubCapturedPage(page.html, deps.login ?? fodsLogin());
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: FODS_PAGE_KIND, periodKey: path, fetchedAt: now(), payload: { path, finalPath, status: page.status, html } });
+    const forms = [...html.matchAll(/<form\b[^>]*\baction\s*=\s*["']([^"']*)["']/gi)].map((m) => m[1]!.replace(new RegExp(UUID, "g"), "<id>"));
+    return `kept ${path} (HTTP ${page.status}${finalPath !== path ? `, ended at ${finalPath}` : ""}, ${Math.round(html.length / 1024)} KB; forms: ${forms.length ? [...new Set(forms)].join(", ") : "none"})`;
+  } finally {
+    await fods.close();
+  }
+}
+
 /** Run one request: claim it (once), read, close it with what was found or why not. Never throws for a failed read. */
 export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promise<{ status: "done" | "failed" | "skipped"; note: string; request?: ReadRequest }> {
   const now = deps.now ?? (() => new Date());
@@ -380,6 +427,8 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
+    } else if (req.kind === FODS_PAGE_KIND) {
+      note = await capturePage(db, deps, req.target, now);
     } else if (req.kind === "league-refresh") {
       if (!deps.refresh) throw new Error("this runner has no league sweep for a refresh");
       // The salaries first, which the sweep checks every trade idea with; their failure is noted (the nightly read raises

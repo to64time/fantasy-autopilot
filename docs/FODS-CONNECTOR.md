@@ -131,3 +131,11 @@ only when opened with `writes`, from inside FODS's page with the page's own fetc
 refuses `/nba/gleague-fa/toggle` and `/exclude` (commissioner tools Kyle's account sees) and the player page's `drop`,
 `g-league` and `active` (a force-drop and the call-up switches). Pages: `docs/GLEAGUE.md`; fixtures
 `gleague-fa-2026-12-06-lawal.html` (before any bid) and `-live.html` (four Hawks bids, "(you)").
+
+## A page kept whole: the `fods-page` read (Dec 7 2026)
+Kyle, Dec 7 2026, yes to the cloud dropping G-League players on his Approve. FODS's owner waive form had never been
+read, so a write could not be built against it. A `read_requests` row of kind `fods-page` (target: the FODS path)
+makes `hawks-read` load that one page in the read-only cloud browser (the stored login signs in; every POST refused)
+and keep it whole as a `fods-page` snapshot (period key = the path). Only `/nba/my-team`, `/nba/gleague-fa`,
+`/nba/player/<uuid>` and `/nba/waive?player=<uuid>` may be read. Hidden inputs and meta tags named like a csrf / token
+/ nonce keep their names, not their values, and the stored login is cut. The note lists the page's form actions.
