@@ -823,3 +823,16 @@ Kept verbatim so nothing of the old wording is lost.
   sends it from your Slack as you, no Claude tag, like trade pitches"). `autopilot.json` `commish_question: approve`,
   `leagues.json` hawks `league_message: approve`; CLAUDE.md's Slack rule lists the DM beside the pitches and counter
   replies. Replaces the draft-only start above.
+
+**Dec 8** (Tue, about 2:14-2:17 PM PST; the project chat, then a project thread: the daily GM session)
+- On the next builds (1 the daily GM session, 2 moving tasks to auto, 3 the 2027 offseason tools): **"lets do 1 and
+  3"**, 1 being "a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up
+  rulings". Built as a claude.ai scheduled task on his Claude plan ($0) that follows `docs/GM-SESSION.md`, with the
+  Supabase connector only (no Slack connector: it reads the hourly read's stored talk and cannot post).
+- On how its DM replies go out, the card **"One tap each, sent as you"**: every reply it drafts waits for his Approve
+  on that message and is then sent from his own Slack, without the "Sent using @Claude" tag, like a pitch
+  (`dm_reply`, `trade_counter`, `trade_accept`, `offer_decline` at `approve` in `leagues/autopilot.json`). This adds
+  the GM session's replies to the posts CLAUDE.md allows. Lives in `apps/worker` `lib/gm-session.ts`.
+- On when it runs, the card **"Morning, about 9:15 AM PT"**: a fresh session each day about 9:15 AM PT, after the 9 AM
+  plan and inside the 9 AM-7 PM window of `hawks-execute`, which takes its output. The task is created only after the
+  PR merges (the runbook must be on main).
