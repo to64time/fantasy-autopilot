@@ -820,7 +820,8 @@ Kept verbatim so nothing of the old wording is lost.
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
 
-**Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 5z: the 2027 offseason tools)
+<<<<<<< HEAD
+**Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
 - **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
   free-agency plan for the room and a fix to the free-agent grades (1, the daily GM session, is another thread).
 - How the summer plan charges a signing's salary: his card (3:00 PM), **"Free until 2029-30"**: salary in 2027-28 and
@@ -829,3 +830,17 @@ Kept verbatim so nothing of the old wording is lost.
   signing below 0: each benches someone) and "As trades are today" (the old flat grade). Lives in
   `leagues/hawks/front-office.json` `summer.charge: "compete"` (`@fa/planner` `SummerCharge`;
   `docs/OFFSEASON-PLANNER.md` → Summer 2027).
+=======
+**Dec 8** (Tue, about 2:14-2:17 PM PST; the project chat, then a project thread: the daily GM session)
+- On the next builds (1 the daily GM session, 2 moving tasks to auto, 3 the 2027 offseason tools): **"lets do 1 and
+  3"**, 1 being "a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up
+  rulings". Built as a claude.ai scheduled task on his Claude plan ($0) that follows `docs/GM-SESSION.md`, with the
+  Supabase connector only (no Slack connector: it reads the hourly read's stored talk and cannot post).
+- On how its DM replies go out, the card **"One tap each, sent as you"**: every reply it drafts waits for his Approve
+  on that message and is then sent from his own Slack, without the "Sent using @Claude" tag, like a pitch
+  (`dm_reply`, `trade_counter`, `trade_accept`, `offer_decline` at `approve` in `leagues/autopilot.json`). This adds
+  the GM session's replies to the posts CLAUDE.md allows. Lives in `apps/worker` `lib/gm-session.ts`.
+- On when it runs, the card **"Morning, about 9:15 AM PT"**: a fresh session each day about 9:15 AM PT, after the 9 AM
+  plan and inside the 9 AM-7 PM window of `hawks-execute`, which takes its output. The task is created only after the
+  PR merges (the runbook must be on main).
+>>>>>>> origin/main

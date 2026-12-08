@@ -1,11 +1,12 @@
 import policyFile from "../../../../leagues/autopilot.json" with { type: "json" };
 import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
-import { parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
+import { GM_RECORD_KIND, type GmSessionRecord, parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
 import { MOVE_KINDS, type MoveKind, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
 import { globalStop, recentDecisions } from "@fa/db";
 import { Flash } from "@/components/Flash";
 import { StopSwitch } from "@/components/StopSwitch";
-import { allLeagues } from "@/lib/data";
+import { GmDesk } from "@/components/GmDesk";
+import { allLeagues, snapshotsOf } from "@/lib/data";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 
@@ -24,6 +25,7 @@ const KIND_LABEL: Record<MoveKind, string> = {
   trade_pitch: "Send a trade pitch",
   trade_counter: "Send a counter",
   trade_accept: "Accept a trade",
+  dm_reply: "Reply to a DM (the GM session)",
   extension: "Extension",
   renounce: "Renounce a hold",
   fa_offer: "Free-agent offer",
@@ -40,7 +42,7 @@ const TIER_TONE: Partial<Record<Tier, string>> = { auto: "good", veto: "good", n
 /** The autopilot (Phase 0, Dec 6 2026): the Stop switch, what each league's autopilot may do, and every decision. */
 export default async function Autopilot({ searchParams }: { searchParams: Promise<{ flash?: string; tone?: string }> }) {
   const policy = loadPolicy(policyFile);
-  const [stop, decisions, leagues] = await Promise.all([globalStop(db()), recentDecisions(db(), { limit: 100 }), allLeagues()]);
+  const [stop, decisions, leagues, gm] = await Promise.all([globalStop(db()), recentDecisions(db(), { limit: 100 }), allLeagues(), snapshotsOf<GmSessionRecord>("hawks", GM_RECORD_KIND, 7)]);
   const names = new Map(leagues.map((l) => [l.id, l.name]));
   const ids = Object.keys(policy.leagues);
   const now = new Date();
@@ -60,6 +62,7 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
           <ul className="plain">{pitches.map((p) => { const f = p.facts as { message?: string; mePerGame?: number } | null; return <li key={p.id}><b>{p.subject.replace(/^Pitch /, "")}</b> ({p.outcome === "log" ? "would pitch, shadow" : p.outcome}{f?.mePerGame !== undefined ? `, ${f.mePerGame >= 0 ? "+" : ""}${f.mePerGame.toFixed(2)}/g` : ""}){f?.message ? <><br /><span className="muted">"{f.message}"</span></> : null}</li>; })}</ul>
         )}
       </section>
+      <GmDesk records={gm} now={now} />
       <section className="card tight" aria-labelledby="tiers">
         <h2 id="tiers" className="eyebrow" style={{ margin: "0 8px 8px" }}>What it may do</h2>
         <div className="scroll">

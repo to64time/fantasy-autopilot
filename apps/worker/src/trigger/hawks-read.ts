@@ -23,7 +23,12 @@ import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRe
 import { readGleagueFa } from "../lib/hawks-gleague";
 import { readPickupPool } from "../lib/hawks-pickups";
 import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
-import { notifyHawks } from "./hawks-daily";
+import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
+import { runGmIntake } from "../lib/gm-session";
+import { armWakeup } from "../lib/wake";
+import { readFileSync } from "node:fs";
+import { requireRuleset } from "@fa/rules";
+import { repoFile } from "../lib/env";
 import { hawksExecutorLimit } from "./hawks-execute";
 
 /** A trade that touches one of Kyle's open offers, after the read that covered it (build B, Dec 3 2026). */
@@ -48,6 +53,21 @@ function readDeps(db: Db): ReadDeps {
     },
     // The fee after a trade (Kyle, Dec 3 2026: "Trade + FODS"): a rise FODS shows, a nudge due.
     feeNotify: (p) => notifyHawks(db, { ...FEE_NOTICE, title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+    // The daily GM session's output (Kyle, Dec 8 2026; docs/GM-SESSION.md): checked, graded, each reply behind his Approve.
+    gm: async (draftId, requestId) => {
+      const r = await runGmIntake(db, draftId, {
+        now: new Date(),
+        requestId,
+        ruleset: requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8"))),
+        notify: (p) =>
+          p.mode === "approve"
+            ? notifyHawks(db, { group: "decision", kind: p.kind, title: p.title, body: p.body, mode: "approve", ...(p.actionId ? { actionId: p.actionId } : {}), ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}), priority: 4 })
+            : notifyHawks(db, { group: "intel", kind: p.kind, title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}) }),
+        arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+        warn: (m, d) => logger.warn(m, d),
+      });
+      return r.note;
+    },
   };
 }
 
