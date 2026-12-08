@@ -171,7 +171,7 @@ describe("sign-and-trades (Pg. 5-6; Kyle: \"Checker + summer plan\")", () => {
     const r = check(side("Hawks", 202.578, [kuz]), side("Chicago", 175.347, [c("Olynyk", 16.2, { signAndTrade: { salary: 10 * M } })]));
     expect(r.sides[1].verdict).toBe("illegal");
     const fits = (r.withholding ?? []).filter((f) => f.keeper === "Hawks");
-    expect(fits.length).toBe(2);
+    expect(fits.map((f) => f.reading)).toEqual(["reduced"]); // the commissioner's reading only (Dec 7 2026)
     for (const f of fits) {
       expect(f.amount).toBeUndefined();
       expect(f.why).toBe("Hawks sends no salary on its payroll to keep but by sign-and-trade (Kyle Kuzma: a new contract, not withheld here)");

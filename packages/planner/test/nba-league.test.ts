@@ -318,10 +318,9 @@ describe("the salary check and the drafted post", () => {
     expect(none.verdict).toBe("illegal");
     expect(none.keep).toEqual({ id: "a", amount: 3_420_000 });
     expect(none.excess).toBeCloseTo(15_044_000 - 1.1 * 9_219_961, 0);
-    // Kept: matching on the salaries that move it fits, on the full salaries it does not: unclear, never legal.
+    // Kept: matching counts only the salaries that move (the commissioner, Dec 7 2026), and on them it fits.
     const kept = brainstormSalaryCheck(ruleset, "2026-12-03", me, lakers, give, get, { id: "a", amount: 3_420_000 });
-    expect(kept.verdict).toBe("unclear");
-    expect(kept.note).toMatch(/provision withheld-salary/);
+    expect(kept.verdict).toBe("legal");
   });
 
   it("another team's mid-level is taken as unused: a trade that needs it is legal on that named condition (Kyle, Dec 5 2026)", () => {

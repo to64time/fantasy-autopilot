@@ -100,7 +100,9 @@ describe("the Hawks' trade grade on the site", () => {
     const after = before - 30_235_957 + 5_000_000 + 35_000_000;
     expect(r.check!.sides[0]).toMatchObject({ keeps: 5_000_000, payrollAfter: after });
     expect(r.check!.sides[1]).toMatchObject({ keptByOther: 5_000_000 });
-    expect(r.check!.sides[0].readings).toBeDefined();
+    // One reading only: the commissioner's (Dec 7 2026: "only part that moves").
+    expect(r.check!.sides[0].readings).toBeUndefined();
+    expect(r.check!.sides[0].matchOut).toBe(30_235_957 - 5_000_000);
     expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollAfter: after });
     expect(r.contracts.find((c) => c.id === poole)!.kept).toEqual({ season: "2026-27", amount: 5_000_000 });
     expect(booksBySeason(r.contracts).find((b) => b.season === "2026-27")).toMatchObject({ out: 30_235_957 - 5_000_000, in: 35_000_000 });

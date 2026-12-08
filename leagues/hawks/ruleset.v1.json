@@ -76,6 +76,22 @@
       "kind": "user-statement",
       "capturedAt": "2026-11-30",
       "note": "Washington Wizards (Joey), an assistant commissioner (CBA Pg. 1), 5:13 PM PST (the first four questions) and 6:18 PM PST (Kyle's three follow-ups, posted 5:23 PM) by Kyle's Slack clock; Kyle pasted a screenshot of each into the session (Session 4t). Not yet read through the Slack connector, so no permalink."
+    },
+    {
+      "id": "slack-commish-answer-2026-12-07",
+      "title": "The commissioner's answers to Kyle's three rules questions in #questions-or-commish-help, Mon Dec 7 2026 6:05 AM PST",
+      "kind": "rulebook",
+      "capturedAt": "2026-12-07",
+      "url": "https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009",
+      "note": "Kyle's questions (Sun Dec 6, 8:42 PM PST): G-League budget carryover, G-League rights 2 or 3 seasons, which salary counts for matching when salary is withheld. Answers: \"1) reset 2) its 2 seasons - good catch on inconsistency; ill update cba (it used to be 3 so forgot to update thate xample) 3) only part that moves\"."
+    },
+    {
+      "id": "league-sheet-2026-12-06",
+      "title": "The league's Google Sheet (commissioner's), League Office and Franchise Financial Status tabs, read Dec 6 2026",
+      "kind": "rulebook",
+      "capturedAt": "2026-12-06",
+      "url": "https://docs.google.com/spreadsheets/d/1pRcznYV5wsdKDejrDL6XaMobxTAUoVcDj_RLhwskCsQ/edit",
+      "note": "League Office: 2026-27 cap lines, MLE $15,044,000, TPMLE $6,064,000, BAE $5,477,000 and the contract-limit notes (\"Tax Payers Mid-Level Exception (TPMLE) tax payer: up to 2 years, 5% variance\"). Franchise Financial Status: each team's payroll and Fees, which the per-tier tax reproduces to the cent for all ten teams checked (Hawks $50.75 on $202,578,270). The CBA calls this sheet the source for limits (\"league office\" tab). The live CBA on Drive was revised Nov 20 2026 (G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1); this ruleset still cites the Oct 9 page numbers."
     }
   ],
   "scoring": {
@@ -486,7 +502,16 @@
         "source": "cba-2026-27",
         "locator": "Pg. 5 Trades",
         "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant.",
-        "note": "Never assumed: a kept amount is one Kyle enters, judged on both readings of provision withheld-salary, and for a failed match the least to keep is shown under each reading (@fa/rules checkTradeSalary, Dec 3 2026)."
+        "note": "Never assumed: a kept amount is one Kyle enters. Salary matching counts only the part that moves (cap.withheldMatching, the commissioner, Dec 7 2026); for a failed match the least to keep is shown on that reading (@fa/rules checkTradeSalary)."
+      }
+    },
+    "withheldMatching": {
+      "value": "reduced",
+      "source": {
+        "source": "slack-commish-answer-2026-12-07",
+        "locator": "#questions-or-commish-help, Dec 7 2026 6:05 AM PST, answer 3",
+        "quote": "3) only part that moves",
+        "note": "The sender's kept share counts for neither side's matching; the books are unchanged (the sender carries it as this season's dead money)."
       }
     },
     "offseasonSignedTradeableFrom": {
@@ -767,22 +792,24 @@
     },
     {
       "id": "tax-method",
-      "summary": "The fee is read as: each tier's rate on the part of the payroll inside that tier, counted by the dollar (Pg. 1's only example, $165.961M -> $0.28, fits; whole-$1M steps or one rate on the whole payroll would not change that example). The league's \"Salary Calculator\" sheet decides; the cap sheet labels the figure an estimate.",
-      "status": "ask-commissioner",
+      "summary": "The fee is each tier's rate on the part of the payroll inside that tier, counted by the dollar. Confirmed Dec 6 2026 against the league's own sheet: this method reproduces the Franchise Financial Status tab's Fees to the cent for all ten teams checked (Hawks $50.75 on $202,578,270; Boston $113.57; San Antonio $436.76); whole-$1M steps or one rate on the whole payroll do not.",
+      "status": "encoded",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 1 Additional Salary Fees",
-        "quote": "teams that exceed the soft cap will be billed a tax based on our “Salary Calculator,” which is available through Google Sheets."
+        "quote": "teams that exceed the soft cap will be billed a tax based on our “Salary Calculator,” which is available through Google Sheets.",
+        "note": "Confirmed on the league sheet (source league-sheet-2026-12-06), Franchise Financial Status tab, Dec 6 2026."
       }
     },
     {
       "id": "g-league-salaries",
-      "summary": "Whether standard contracts in the G-League unit count against payroll is not written. FODS leaves them out (Oct 20: payroll 199,446,757 = the 15-man unit only; the G-League unit's 12.0M is not in it); two-way contracts \"do not affect your payroll\" except a third-year cap hold (Pg. 3). The cap sheet uses FODS's payroll and says when a trade moves a G-League contract.",
+      "summary": "Standard contracts in the G-League unit are off payroll while down and come onto it when called up: FODS leaves them out (Oct 20: payroll 199,446,757 = the 15-man unit only), the league sheet's Team Salary is the main roster plus dead money exactly (Hawks $202,578,270, Dec 6 2026), and the commissioner bills call-ups as payroll increases (#payroll-updates, Oct 21 to Nov 29: \"Kon call up\", \"proctor call up\", \"small call up\"). Two-way contracts \"do not affect your payroll\" except a third-year cap hold (Pg. 3; the commissioner, Nov 25). Still not written: whether a G-League contract's salary counts for salary matching in a trade, so the checker calls a trade unclear when that decides it.",
       "status": "ask-commissioner",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 3 G-League Rosters",
-        "quote": "These contracts do not affect your payroll. ... However, the cap hold year does count towards the cap."
+        "quote": "These contracts do not affect your payroll. ... However, the cap hold year does count towards the cap.",
+        "note": "Payroll treatment confirmed from the league sheet (league-sheet-2026-12-06) and the commissioner's billing posts, Dec 6 2026; the matching question stays open."
       }
     },
     {
@@ -806,22 +833,23 @@
     },
     {
       "id": "trade-band-basis",
-      "summary": "Pg. 6 judges apron restrictions on the payroll after the trade; Pg. 5's 110% sentence says only \"if a team's payroll is within the tax apron #1 threshold\". The checker uses the payroll after the trade for every band and shows the answer on the payroll before when it differs.",
-      "status": "ask-commissioner",
+      "summary": "Every apron restriction is judged on the payroll after the trade: Pg. 6 says \"apron restrictions are determined by a team's salary position upon conclusion of the transaction\", and Pg. 5's 110% sentence is one of those restrictions (CBA deep dive, Dec 6 2026; not contradicted by the Nov 20 revision). The checker uses the payroll after the trade for every band and notes the answer on the payroll before when it differs.",
+      "status": "encoded",
       "source": {
         "source": "cba-2026-27",
-        "locator": "Pg. 5 Trades; Pg. 6 Trade Aggregation"
+        "locator": "Pg. 5 Trades; Pg. 6 Trade Aggregation",
+        "quote": "The one exception is if the trade itself moves the team below the second apron, in which case aggregation is permitted since apron restrictions are determined by a team's salary position upon conclusion of the transaction."
       }
     },
     {
       "id": "withheld-salary",
-      "summary": "A team may withhold up to 50% of a player's year-1 salary (Pg. 5). On the league's books (FODS cap tables of Nov 21 2026, six trades this season) the withheld share stays with the sending team as dead money for that season only, the receiving team carries the rest of that season's salary, and later seasons go to it in full: Ja Morant ($17.0M dead in Portland, $17.0M at Golden State, his $34.0M option whole), Paul George, Jaren Jackson, Amen Thompson, Derrick White, Lauri Markkanen. Shares other than half are used (Thompson 33.6%; Julian Champagnie 13.6%, announced Nov 22, after that read). Still not written: which figure each side's salary matching uses. The checker (Dec 3 2026) never assumes a withholding: with an amount kept it counts the payrolls as the league's books do and judges the matching both ways, on the full salaries and on the salaries that move (the kept part counted for neither side), unclear when the two differ; for a failed match it gives the least to keep under each reading, with both teams' payroll, band and fee after.",
-      "status": "ask-commissioner",
+      "summary": "A team may withhold up to 50% of a player's year-1 salary (Pg. 5). On the league's books (FODS cap tables of Nov 21 2026, six trades this season) the withheld share stays with the sending team as dead money for that season only, the receiving team carries the rest of that season's salary, and later seasons go to it in full: Ja Morant ($17.0M dead in Portland, $17.0M at Golden State, his $34.0M option whole), Paul George, Jaren Jackson, Amen Thompson, Derrick White, Lauri Markkanen. Shares other than half are used (Thompson 33.6%; Julian Champagnie 13.6%). Salary matching counts only the part that moves (the commissioner, Dec 7 2026: \"only part that moves\"; `cap.withheldMatching`): the checker judges a trade with salary kept on that reading alone, and for a failed match gives the least to keep on it, with both teams' payroll, band and fee after.",
+      "status": "encoded",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 5 Trades",
         "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant.",
-        "note": "The league's practice: the commissioner's #woj-bombs posts (Morant \"50% retained\", Nov 19 2026, https://thedynastyassociation.slack.com/archives/C02NMC6KXU2/p1795127254155969; Champagnie \"retaining 13.6%\", Nov 22; George \"retaining 50%\" and Thompson \"retaining 33.6%\", Nov 6) against the Dead Money rows of FODS's cap tables read Nov 21 2026 (the fods-cap-tables snapshot)."
+        "note": "The league's practice: the commissioner's #woj-bombs posts (Morant \"50% retained\", Nov 19 2026, https://thedynastyassociation.slack.com/archives/C02NMC6KXU2/p1795127254155969; Champagnie \"retaining 13.6%\", Nov 22; George \"retaining 50%\" and Thompson \"retaining 33.6%\", Nov 6) against the Dead Money rows of FODS's cap tables read Nov 21 2026 (the fods-cap-tables snapshot). Settled by the commissioner, Dec 7 2026 (https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009)."
       }
     },
     {
@@ -866,24 +894,24 @@
     },
     {
       "id": "buyouts",
-      "summary": "A one-year buyout is negotiated with the player's agent when the team asks; a part-buyout / part-waive-and-stretch is up to the agent; a team at any payroll status may buy out or stretch (CBA Pg. 10). How much an agent takes off is case by case (Billy the Kid Sports Agency, Dec 3 2026: \"depends on if we feel there will be a market for the player\"). Disputed: whether the salary left after a buyout can be spread over later seasons. The CBA says the rest \"can be spread evenly for up to five years\"; Billy answered Kyle on Dec 3 2026 \"I don't believe the remainder of a buyout can be stretched\". On Kyle's list of commissioner questions (Dec 3). Every buyout is a cap move Kyle makes himself; the system never buys out. Not encoded: neither `cap` nor the re-sign grade models a buyout.",
-      "status": "disputed",
+      "summary": "Buyouts and stretches follow the CBA as written (Kyle, Dec 6 2026: \"if the cba says it that is the answer\"): a one-year buyout is negotiated with the player's agent when the team asks; a waive-and-stretch, negotiated with the agent, spreads the agreed salary evenly over up to five years as dead money (Pg. 10; the assistant commissioner, Nov 30 2026: spread evenly); part-buyout / part-stretch is up to the agent; any team may do either. How much an agent takes off is case by case. Every buyout is a cap move Kyle makes himself; the system never buys out. Not encoded: neither `cap` nor the re-sign grade models a buyout.",
+      "status": "manual-only",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 10 Waivers/Buyouts/Retirements/etc.",
         "quote": "One-year buyouts may be negotiated with the respective player’s Agent if requested. Agents can negotiate part-buyout/part-waive & stretch, but that is up to the agent’s discretion. Whatever remaining salary exists post buyout can be spread evenly for up to five years. A team at any payroll status can conduct a buyout or waive and stretch provision.",
-        "note": "The other side: Billy the Kid Sports Agency's DM to Kyle, Thu Dec 3 2026 3:50 PM PST (https://thedynastyassociation.slack.com/archives/D093R58U202/p1796341836419319), answering Kyle's 2:18 PM questions: \"Buyouts are case by case, depends on if we feel there will be a market for the player. I don't believe the remainder of a buyout can be stretched\". Kyle (Dec 3, multiple choice: \"Record + ask commish\"): recorded as disputed and added to the commissioner questions; nothing sent."
+        "note": "Kyle, Dec 6 2026 (CBA deep dive): \"if the cba says it that is the answer. i think that is stretching a player not buying them out\"; the question was dropped from the commissioner's list."
       }
     },
     {
       "id": "tpmle-length",
-      "summary": "How long a taxpayer's mid-level (TPMLE) contract may run: Pg. 8 says the TPMLE has \"only up to 2 years to offer free agents\"; Pg. 9 says mid-level players, \"non-tax and taxpayers\", \"can sign up to four seasons at a 5% bump per season\". The TPMLE's amount is not written either (\"less salary\"). Matters only for a signing with the TPMLE: the Hawks used 2026-27's mid-level on Achiuwa ($15,044,000; FODS's My Team, Dec 2 2026: \"TPMLE\", $0 left). Not encoded: every signing is a cap move Kyle makes himself.",
-      "status": "disputed",
+      "summary": "A taxpayer's mid-level (TPMLE) contract runs up to 2 years with 5% raises and is $6,064,000 in 2026-27; the non-tax MLE ($15,044,000) runs up to 4. Settled Dec 6 2026 from the league sheet's League Office tab (\"Tax Payers Mid-Level Exception (TPMLE) tax payer: up to 2 years, 5% variance\"), which the CBA names as the source for limits; Pg. 9's \"up to four seasons\" line covers the non-tax mid-level. Not encoded: every signing is a cap move Kyle makes himself.",
+      "status": "manual-only",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 8 Luxury Tax Threshold; Pg. 9 Mid-Level Exception (Tax and Non-Tax) & Bi-Annual Exception",
         "quote": "The only difference is the downgrading of the MLE to a taxpayer’s mid-level exception (TPMLE), which is less salary and only up to 2 years to offer free agents.",
-        "note": "The other side, Pg. 9: \"Mid-level (non-tax and taxpayers) exception players can sign up to four seasons at a 5% bump per season.\" Found Dec 3 2026 answering Kyle's \"what happens if im in the luxury tax\"; on the commissioner questions list."
+        "note": "Settled from the league sheet (league-sheet-2026-12-06), League Office tab, Dec 6 2026. Pg. 9's other line: \"Mid-level (non-tax and taxpayers) exception players can sign up to four seasons at a 5% bump per season.\""
       }
     }
   ]

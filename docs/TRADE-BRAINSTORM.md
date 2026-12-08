@@ -23,7 +23,8 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
    most of all), or for a player who fits 2029-30. The tax line is not a hard limit; the league fee is shown as a fact.
 8. **Withholding** (Kyle: "i dont mind keeping half the players salary to make the other team more willing to do it.
    i like to get creative like that"): up to 50% of a player's year-1 salary (CBA Pg. 5), whenever it improves the
-   return or the odds of a yes. Every such idea says "ask the commissioner how it counts" (provision `withheld-salary`).
+   return or the odds of a yes. Matching counts only the part that moves (the commissioner, Dec 7 2026; provision
+   `withheld-salary`).
 9. **Fairness: lean our way, no cap.** The Red Team names the 48-hour reversal of lopsided trades (CBA Pg. 6) when our
    edge is big; Kyle judges it.
 10. **Shapes:** 1-for-1 up to 3-for-3, consolidating (2- or 3-for-1) or spreading out (1-for-2 or 3), picks either way.

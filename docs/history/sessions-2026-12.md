@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 5v (the commissioner questions) — Sun Dec 6, 2026, from about 8:31 PM PST, to Mon Dec 7: PR #220 on `claude/project-thread-r706nv`
+- Kyle: a deep dive of the CBA before sending Memphis the 18 open questions. Read the repo's CBA (Oct 9), the live
+  Drive CBA (revised Nov 20: G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1), the
+  league's Google Sheet (League Office, Franchise Financial Status, ATL, 2026 Draft Lottery), FODS's League Calendar and
+  Slack (#questions-or-commish-help, #league-announcements, #payroll-updates). 6 answered, 8 partly, 4 open: doc
+  https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm. The tax per tier by the dollar reproduces the sheet's Fees to the
+  cent for ten teams.
+- Drafted the message; Kyle cut it to three questions and sent it himself. Memphis answered Dec 7 6:05 AM PST: budget
+  resets, rights 2 seasons, withheld salary counts only the part that moves.
+- Built: `cap.withheldMatching` (schema, loader, ruleset with two new sources); `checkTradeSalary` judges kept salary on
+  the commissioner's reading alone (no `readings`, the least to keep on that reading only, `matchOut`/`matchIn` the
+  moving figures); provisions `withheld-salary`, `tax-method`, `trade-band-basis` encoded, `tpmle-length`, `buyouts`
+  manual-only, `g-league-salaries` summary updated (payroll settled, matching still open). The G-League answers (budget,
+  rights) are recorded by the G-League thread's branch. Tests: the old two-reading tests run on a ruleset without the
+  ruling; new ones for the ruling.
+
 ## Session 5u (Slack scan of all 11 channels) — Mon Dec 7, 2026, from about 5:52 PM PST: docs only
 - Kyle: "do a scan of the slack". The connector read the DMs and every channel since Dec 5. Denver (Sam) passed on
   Achiuwa for Poeltl + the 2032 2nd (Sat 5:21 PM), after Minnesota's pass the same morning. Memphis answered the three
