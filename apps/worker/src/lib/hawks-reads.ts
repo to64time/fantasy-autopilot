@@ -9,7 +9,7 @@ import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type Fods
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import type { FeePush } from "@fa/planner";
+import { type FeePush, GM_REQUEST_KIND } from "@fa/planner";
 import { auth } from "@trigger.dev/sdk";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { connectBrowserless } from "./browserless";
@@ -315,6 +315,8 @@ export interface ReadDeps {
   refresh?: { sweep: (now: Date) => Promise<string>; failed?: (now: Date) => Promise<void> };
   /** The fee after a trade's push (lib/hawks-fees.ts): a fee FODS shows owed, a nudge due. */
   feeNotify?: (p: FeePush) => Promise<void>;
+  /** The daily GM session's intake (`gm-session`, lib/gm-session.ts): the draft snapshot's id, the request's; the note. */
+  gm?: (draftId: string | null, requestId: string) => Promise<string>;
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
@@ -429,6 +431,10 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
     } else if (req.kind === FODS_PAGE_KIND) {
       note = await capturePage(db, deps, req.target, now);
+    } else if (req.kind === GM_REQUEST_KIND) {
+      // The daily GM session's output (docs/GM-SESSION.md): no page is read; the intake checks and records it.
+      if (!deps.gm) throw new Error("this runner has no GM session intake");
+      note = await deps.gm(req.target, req.id);
     } else if (req.kind === "league-refresh") {
       if (!deps.refresh) throw new Error("this runner has no league sweep for a refresh");
       // The salaries first, which the sweep checks every trade idea with; their failure is noted (the nightly read raises

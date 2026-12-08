@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 5z (the daily GM session) — Tue Dec 8, 2026, from about 2:15 PM PST: the PR on `claude/project-thread-wadlse`
+- Kyle, on the coordinator's list of three builds: **"lets do 1 and 3"** (1 the daily GM session, 3 the 2027 offseason
+  tools in their own thread). His cards: replies go out **"One tap each, sent as you"**; it runs **"Morning, about
+  9:15 AM PT"**.
+- Design: a claude.ai scheduled task (his Claude plan, $0), a fresh session each morning on the `fantasy-autopilot`
+  environment with the Supabase connector only. It reads what the hourly read stored (the talk, the ledger, the
+  deadline board, the brainstorm), writes the GM's read of each conversation, drafts at most 5 replies, finds rulings,
+  and submits one SQL statement: a `gm-session-draft` snapshot and a `gm-session` read request. The worker's
+  `hawks-read` takes it (`runGmIntake`): every reply checked (1:1 DM, unanswered, under 72 h, his voice, no ping or
+  link, players named), trade replies graded and salary-checked and refused when they ask too much (more than 1 point
+  a game from the other team: Kyle's "realistic asks"), Peterson never; each one a `trade_propose` row on his Approve,
+  sent as him like a pitch. Rulings go to the Admin tab's Possible rulings; confirmed ones become draft PRs.
+- Built: `@fa/planner` `nba/gm-session.ts`, `apps/worker` `lib/gm-session.ts`, the `gm-session` read kind, the
+  autopilot's `dm_reply` kind (approve), the GM desk on `/autopilot`, a GM section in the Sunday report,
+  `pnpm gm:check`, the runbook `docs/GM-SESSION.md`. No migration, no new secret, no Browserless unit.
+- The submit statement was run once on production inside a rolled-back block (the insert shape and the casts work);
+  nothing was left behind.
+- Tests: 23 new (planner 17, worker 6); every test in planner, autopilot, db, worker and web passes (1,430) and the
+  typecheck passes. The scheduled task is created after the merge.
+
 ## Session 5y (the league admin desk) — Tue Dec 8, 2026, from about 1:17 PM PST: the PR on `claude/project-thread-mni5ym`
 - Kyle: "write a draft for the league admin desk" (Sun Dec 6, 8:29 PM PST): the design doc
   https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd, updated the same evening with the CBA deep dive (18 questions

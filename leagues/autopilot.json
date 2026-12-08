@@ -13,6 +13,7 @@
         "trade_pitch": "approve",
         "trade_counter": "approve",
         "trade_accept": "approve",
+        "dm_reply": "approve",
         "extension": "shadow",
         "renounce": "shadow",
         "fa_offer": "approve",
@@ -35,6 +36,7 @@
         "offer_decline": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
         "trade_counter": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
         "trade_accept": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
+        "dm_reply": "The daily GM session (Kyle, Dec 8 2026: \"lets do 1 and 3\", 1 being \"a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up rulings\"; his card \"One tap each, sent as you\"; docs/GM-SESSION.md): a reply in words only (no trade) to an owner's DM, sent as him (SLACK_SEND_TOKEN, no tag) after his Approve. The GM session's trade replies go as trade_counter / trade_accept / offer_decline, graded by the worker first. Every GM reply waits for his tap whatever this tier says.",
         "commish_question": "The league admin desk's \"Ask Memphis\" DM (Kyle, Dec 8 2026: \"start building the league admin desk\"; docs/ADMIN-DESK.md): kyle = the site drafts the DM on his to-do and he sends it himself. approve (Approve sends it from his Slack, as him, with SLACK_SEND_TOKEN) only on his word, with leagues.json hawks automation league_message: approve; CLAUDE.md then lists it beside the pitches."
       },
       "limits": {

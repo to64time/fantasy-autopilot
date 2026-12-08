@@ -14,7 +14,11 @@ import { type ReadRequest, readRequests, taskTokens } from "./schema";
  * the salaries and the whole league map again in the day, after a trade (apps/worker/src/lib/hawks-refresh.ts).
  */
 /** `fods-page`: one FODS page kept whole (target = its path; GETs only), for building a write against the real form. */
-export type ReadKind = "fantrax-team" | "fods-cap" | "league-refresh" | "fods-page";
+/**
+ * `gm-session` (Dec 8 2026, docs/GM-SESSION.md): no read at all, the daily GM session's output handed to the worker
+ * (target = its `gm-session-draft` snapshot's id); the read request is only the hand-off, with its status and note.
+ */
+export type ReadKind = "fantrax-team" | "fods-cap" | "league-refresh" | "fods-page" | "gm-session";
 
 /** A read running this long died with its task (`hawks-read`'s maxDuration is 12 minutes): it is closed as failed. */
 export const STUCK_READ_MS = 15 * 60_000;

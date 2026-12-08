@@ -142,6 +142,9 @@ export interface RulingCandidate {
   permalink?: string;
   /** The open questions it touches. */
   questionIds: string[];
+  /** Found by the daily GM session (docs/GM-SESSION.md), not the words match: its read of what the post settles. */
+  by?: "gm-session";
+  read?: string;
 }
 
 /** Is this post the commissioner's, in a place where he rules (his channels, or a DM with Kyle)? */
@@ -194,6 +197,7 @@ export function rulingCandidatePush(c: RulingCandidate, desk: Pick<AdminDesk, "q
     body: [
       `${c.where}: "${clip(c.text, 280)}"`,
       `It may answer: ${qs.map((q) => q.question).join(" / ")}`,
+      ...(c.read ? [`GM's read: ${clip(c.read, 280)}`] : []),
       "Confirm or Not a ruling on the Admin tab. Nothing changes until you confirm it.",
     ].join("\n"),
     path: "/l/hawks/admin#possible",
