@@ -13,8 +13,9 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The daily GM session** (Session 5z, PR on `claude/project-thread-wadlse`; live once merged, Deploy jobs runs,
-  Vercel builds the site, and the scheduled task is created; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
+- **The daily GM session** (Session 5z, PR #233 merged Tue Dec 8 about 3:01 PM on Kyle's card "Merge, deploy, start
+  the task"; Deploy jobs and Vercel succeeded; scheduled task "Hawks daily GM session" `trig_01K1QV29NyPmfByBYkssDMxg`,
+  daily 9:15 AM PT, first run Wed Dec 9; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
   cards "One tap each, sent as you" and "Morning, about 9:15 AM PT". Each morning a scheduled Claude session (his
   plan, $0; Supabase connector only) reads the stored DMs and channels, writes the GM's read of each conversation,
   drafts at most 5 replies and finds rulings, and submits them in one statement; `hawks-execute` takes it within 15
@@ -143,9 +144,6 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The daily GM session** (Session 5z): merge and deploy. After the merge the scheduled task is created (daily about
-  9:15 AM PT, a fresh session, the `fantasy-autopilot` environment, the Supabase connector only); its first run is
-  the next morning.
 - **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,
   `leagues.json` `league_message: approve`, CLAUDE.md's Slack rule) waits for CI, his merge card and Set up database.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
@@ -163,9 +161,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-0. The GM session: after Kyle's merge, Deploy jobs and the scheduled task; then watch its first morning (the
-   `gm-session` snapshot, the read request's status, every refused draft's reasons on `/autopilot#gm`) and fix what
-   it shows (`docs/GM-SESSION.md` → Unverified until the first run).
+0. The GM session: watch its first morning, Wed Dec 9 (its thread, the `gm-session` snapshot, the read request's
+   status, every refused draft's reasons on `/autopilot#gm`) and fix what it shows (`docs/GM-SESSION.md` → Unverified
+   until the first run).
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
