@@ -3,12 +3,12 @@
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
 
-**DMs read through: Sat Dec 5, 3:20 PM PST** (none after Fri 5:49 PM: Memphis (the commissioner) on fees, Fri 5:30
-PM: "its a pay by transaction system for us", "We bill per move essentially if it bumps your salary"; Kyle, 5:42 PM:
-"I'll pay when I get to my computer tomorrow and in future will pay right away"; Memphis, 5:49 PM: "No rush!". The
-Lakers: Kyle, 5:03 PM: "I'm gonna try to find a draft asset for him for now"; Chris: "Ok no worries, anything changes
-lemme know"). Every chat on this repo starts by reading the DMs after this time and giving each conversation the GM's
-full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
+**DMs read through: Mon Dec 7, 5:55 PM PST** (Session 5u, a scan of all 11 league channels and the DMs: Denver (Sam)
+passed on Achiuwa for Poeltl + the 2032 2nd, Sat 5:21 PM: "Meh Precious doesn't do much for me", which Kyle has not answered;
+Minnesota passed Sat 11:58 AM; no other DM. Memphis answered Kyle's three rules questions Mon 6:05 AM. The Hawks won
+five G-League bids Mon 5:37 PM (Chandler, Flowers, Chomche, Olbrich, Tyler Smith). The Lakers outbid them on Nunez ($3k,
+Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Every chat on this repo starts by reading the DMs after this
+time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
 - **The living dynasty plan** (Session 5r, PR #217; live once merged, Deploy jobs runs

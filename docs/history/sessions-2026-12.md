@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 5u (the commissioner questions) — Sun Dec 6, 2026, from about 8:31 PM PST, to Mon Dec 7: PR on `claude/project-thread-r706nv`
+## Session 5v (the commissioner questions) — Sun Dec 6, 2026, from about 8:31 PM PST, to Mon Dec 7: PR #220 on `claude/project-thread-r706nv`
 - Kyle: a deep dive of the CBA before sending Memphis the 18 open questions. Read the repo's CBA (Oct 9), the live
   Drive CBA (revised Nov 20: G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1), the
   league's Google Sheet (League Office, Franchise Financial Status, ATL, 2026 Draft Lottery), FODS's League Calendar and
@@ -21,6 +21,23 @@ entries as they were written.
   manual-only, `g-league-salaries` summary updated (payroll settled, matching still open). The G-League answers (budget,
   rights) are recorded by the G-League thread's branch. Tests: the old two-reading tests run on a ruleset without the
   ruling; new ones for the ruling.
+
+## Session 5u (Slack scan of all 11 channels) — Mon Dec 7, 2026, from about 5:52 PM PST: docs only
+- Kyle: "do a scan of the slack". The connector read the DMs and every channel since Dec 5. Denver (Sam) passed on
+  Achiuwa for Poeltl + the 2032 2nd (Sat 5:21 PM), after Minnesota's pass the same morning. Memphis answered the three
+  rules questions (Mon 6:05 AM: reset, 2 seasons, only the part that moves). Five G-League bids were won (Mon 5:37 PM).
+  The Lakers outbid the Hawks on Nunez at $3k (Mon 12:08 PM, open until Tue about 12:08 PM PT). Aidoo went into the
+  pool (San Antonio $7k). Memphis reminded owners of the under-82-games rule and pulled "Ivey/Smith". On Dec 7 the Hawks
+  were 13-33, tied for 3rd-worst with Brooklyn and OKC. No trades and no talk of other leagues.
+- Kyle, 5:54 PM, with a screenshot of his sidebar: "i need you to scan all of these when you do your scan". The second
+  pass read the six channels the first had covered only by search. New: the Clippers (Damian) on #tradeblock, Sat Dec
+  5 6:50 AM: "Any guards otb? Have Hartenstein, Dunn, picks available". Also the Lakers took LaVine off the block (Dec
+  6), the commissioner approved the Peterson and Zuby send-downs (Dec 6), and Indiana put Dort on IR (Dec 7).
+- The hourly read covers all 11 already (`search.messages`, no channel filter). Production's `slack-messages`
+  snapshots of the last 30 days hold messages from each channel, and each channel's newest message matches Slack.
+  Neither the ledger nor `autopilot_decisions` holds a `gleague_bid` or `two_way` row: the Nunez outbid has no answer
+  and the switches have not been proposed. Recorded: `docs/SLACK-INTEL.md` → The 11 channels, CLAUDE.md (one clause),
+  DECISIONS, the handoff's "DMs read through".
 
 ## Session 5t (the pickups, "auto NBA waivers") — Sun Dec 6, 2026, from about 8:33 PM PST: PR #218 on `claude/project-thread-uaf2sw`
 - Kyle: "Auto NBA waivers: picks up and drops players within your rules, which while tanking means young upside, not

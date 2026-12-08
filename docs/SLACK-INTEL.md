@@ -40,6 +40,34 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   Slack's own Web API with a token Slack issued is an API client, not a scrape: it runs from Trigger.dev directly, no
   Browserless, no cost. **$0**: the Slack app is free; the hourly run is a few seconds of compute.
 
+## The 11 channels (Kyle, Mon Dec 7 2026, 5:54 PM PST: "i need you to scan all of these when you do your scan")
+He sent a screenshot of his Slack sidebar. Every Slack scan covers all of these channels and his DMs and group DMs:
+
+| Channel | Id | Read as |
+|---|---|---|
+| #dynasty-association-news | C05L9KP7TS6 | other |
+| #finalized-officialdeals-agentspostonly | C05ME3XMVRS | finalized deals |
+| #general | C022B837K9V | general |
+| #gleaguebidding | C09LZ35Q8CT | G-League moves (WOJ Bombs' bids and outbids, the commissioner's notices) |
+| #league-announcements | C02560R45L7 | announcements |
+| #payroll-updates | C03M48LBVFD | other (the commissioner's billing per move) |
+| #questions-or-commish-help | C02DX2HGKBK | other (the commissioner's rulings) |
+| #rostertransactions | C02E5NSTF6G | roster moves (WOJ Bombs: signings, G-League wins, send-downs, IR) |
+| #tradeblock | C02EJ5Q9NK0 | trade block |
+| #website-issues-or-help | C0BDNKE0JG4 | other |
+| #woj-bombs | C02NMC6KXU2 | news feed (WOJ Bombs' trades, the weekly stat report) |
+
+- **The hourly read covers all 11 already**: `search.messages` reads everything Kyle can see, with no channel filter.
+  This was checked Dec 7 against production's `slack-messages` snapshots: each of the 11 had messages stored in the
+  30-day window, and each channel's newest message matched Slack. What it pushes is a narrower set (League talk,
+  offers, DMs, other leagues, summer dates, feed trades, each described below).
+- **A scan in a chat** (Kyle's Slack connector) reads each of the 11 by its history (`slack_read_channel` from the
+  last scan) and the DMs and group DMs (search `after:<day>` with `channel_types` `im,mpim`). It reports every channel,
+  including the quiet ones. The connector's search leaves bot posts out unless `include_bots` is true, and WOJ Bombs
+  (FODS's feed: trades, signings, G-League bids and wins) is a bot. A search alone with the default setting misses
+  the feed.
+- A new channel Kyle joins is added here on his word.
+
 ## How the talk is parsed (`@fa/planner` `nba/league-talk.ts`, subpath `nba-league-talk`; rules, not fits)
 - **The window** is 30 days (Kyle). Older messages stay stored for chats.
 - **A post's kind comes from its conversation**: a channel named `trade…` is the trade block; `finaliz…` or
