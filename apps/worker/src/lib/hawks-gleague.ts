@@ -115,8 +115,8 @@ export function candidatesFrom(fa: FreeAgentsSnapshot | undefined, read: Gleague
   return out;
 }
 
-/** The Hawks' G-League unit from My Team (and FODS's G-League page for the budget, when newer). */
-export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefined, read: GleagueFaSnapshot | undefined): GleagueRoster | undefined {
+/** The Hawks' G-League unit from My Team (and FODS's G-League page for the budget, when newer); `readAt`: when My Team was read. */
+export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefined, read: GleagueFaSnapshot | undefined, readAt?: Date): GleagueRoster | undefined {
   const page = myTeam?.page as
     | { capacity?: Record<string, { used: number; max: number }>; gLeagueBudget?: number; units?: Array<{ unit: string; contracts?: Array<{ id: string; name: string; tags?: string[] }> }> }
     | undefined;
@@ -127,7 +127,7 @@ export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefine
     .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: c.tags ?? [], unit: u.unit as "g-league" | "two-way" })));
   const budget = read?.page.budget?.budget ?? page.gLeagueBudget;
   if (budget === undefined) return undefined;
-  return { gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
+  return { ...(readAt ? { readAt: readAt.toISOString() } : {}), gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
 }
 
 /** The night's read of FODS's G-League page and the best targets' searches. Reads only. */
@@ -157,6 +157,37 @@ export async function readGleagueFa(db: Db, browser: FodsBrowser, deps: { now: D
 
 type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
+
+/** The two-way switches still open (proposed, waiting on Kyle, approved): each holds a two-way slot. */
+export async function openTwoWays(db: Db): Promise<Set<string>> {
+  const rows = await db
+    .select({ payload: actions.payload })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "two_way"), inArray(actions.status, ["proposed", "awaiting_approval", "alerted", "submitted"])));
+  return new Set(rows.map(playerOf));
+}
+
+/**
+ * 2029-30 values from the last week's free-agent lists, newest first: a player the Hawks signed drops off the next list,
+ * and his two-way switch is still ranked by his value.
+ */
+export async function knownValues(db: Db, now: Date): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, "hawks-free-agents"), gte(snapshots.fetchedAt, new Date(now.getTime() - 7 * 86_400_000))))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(10);
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const fa = r.payload as FreeAgentsSnapshot;
+    for (const p of [...(fa.lists?.stash ?? []), ...(fa.lists?.helpNow ?? [])]) {
+      const key = nameKey(p.name);
+      if (p.competeValue !== undefined && !out.has(key)) out.set(key, p.competeValue);
+    }
+  }
+  return out;
+}
 
 /** Players the plan leaves alone now: a row open, a recent failure, a recent refusal by Kyle. */
 export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
@@ -207,17 +238,28 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   const { now } = deps;
   const policy = deps.policy ?? gleaguePolicy();
   const read = (await latest<GleagueFaSnapshot>(db, GLEAGUE_READ_KIND))?.payload;
-  const myTeam = (await latest<{ page?: Record<string, unknown> }>(db, "fods-my-team"))?.payload;
-  const roster = rosterFrom(myTeam, read);
+  const myTeamRead = await latest<{ page?: Record<string, unknown> }>(db, "fods-my-team");
+  const roster = rosterFrom(myTeamRead?.payload, read, myTeamRead?.fetchedAt);
   if (!roster) return { skipped: "FODS's My Team has no G-League unit on record yet", recorded: [], pushed: 0 };
   if (read && !read.page.periodOpen) return { skipped: "G-League free agency is closed on FODS", recorded: [], pushed: 0 };
   const messages = deps.messages ?? (await storedMessages(db, new Date(now.getTime() - FEED_DAYS * 86_400_000))).flatMap((s) => s.messages).map((m) => ({ id: m.id, at: m.at, text: m.text, ...(m.channelName ? { channelName: m.channelName } : {}) }));
   const feedBoard = gleagueBoard(gleagueFeed(messages), now);
-  // FODS's live table is the word on the auctions it was read for; the feed carries what happened since.
-  const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live.filter((r) => !feedBoard.auctions.some((a) => a.key === nameKey(r.name) && Date.parse(a.high.at) > Date.parse(read.readAt)))) : feedBoard;
+  // FODS's live table is the word on the auctions it was read for; the feed carries what happened since (a bid or a
+  // signing posted after the read wins: withFodsAuctions).
+  const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live, HAWKS_FRANCHISE, { readAt: read.readAt, now }) : feedBoard;
   const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
-  const plan = planGleague({ roster, board, candidates: candidatesFrom(fa, read), policy, now, twoWayDeadline: twoWayDeadline(season), pending: await pendingPlayers(db, now) });
+  const plan = planGleague({
+    roster,
+    board,
+    candidates: candidatesFrom(fa, read),
+    policy,
+    now,
+    twoWayDeadline: twoWayDeadline(season),
+    pending: await pendingPlayers(db, now),
+    pendingTwoWays: await openTwoWays(db),
+    knownValues: await knownValues(db, now),
+  });
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
   const { settings } = await settingsInForce(db, HAWKS);
@@ -265,6 +307,26 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   return { plan, recorded, pushed };
 }
 
+/**
+ * Pushed already: the same id, or the same player and ending with a first bid within two minutes of it (FODS's page
+ * dates a round to the second, the bot's post to the millisecond: the Dec 7 2026 wins were pushed under the page's time).
+ */
+export function pushedBefore(done: ReadonlySet<string>, id: string): boolean {
+  if (done.has(id)) return true;
+  const parse = (x: string) => {
+    const first = x.indexOf(":");
+    const last = x.lastIndexOf(":");
+    return first < 0 || last <= first ? undefined : { key: x.slice(0, first), at: Date.parse(x.slice(first + 1, last)), status: x.slice(last + 1) };
+  };
+  const me = parse(id);
+  if (!me || Number.isNaN(me.at)) return false;
+  for (const d of done) {
+    const o = parse(d);
+    if (o && o.key === me.key && o.status === me.status && Math.abs(o.at - me.at) <= 120_000) return true;
+  }
+  return false;
+}
+
 /** A Hawks auction that ended (won, lost, or let go after an outbid): one push each, once. */
 async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<typeof gleagueBoard>, deps: GleagueRunDeps): Promise<number> {
   const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_PUSHED_KIND))?.payload.ids ?? []);
@@ -272,7 +334,7 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
   for (const s of plan.standing) {
     const a = board.auctions.find((x) => x.player === s.player);
     const id = `${nameKey(s.player)}:${a?.bids[0]?.at ?? ""}:${s.status}`;
-    if (done.has(id)) continue;
+    if (pushedBefore(done, id)) continue;
     if (s.status === "won") lines.push({ id, text: `Won ${s.player} for $${s.high.toLocaleString("en-US")}: he joins the G League unit.` });
     else if (s.status === "lost") lines.push({ id, text: `Lost ${s.player}: ${a?.winner?.team ?? "another team"} won him at $${s.high.toLocaleString("en-US")} (your bid $${(s.mine ?? 0).toLocaleString("en-US")}).` });
     else if (s.status === "outbid" && s.note?.startsWith("let go")) lines.push({ id, text: `Outbid on ${s.player} ($${s.high.toLocaleString("en-US")}); ${s.note}.` });
