@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 7, 2026, about 7:10 PM PST (Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 12:45 AM PST (Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -101,6 +101,12 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   lineups `auto`.
 
 ## Broken or waiting
+- **The nightly league map crashed Sun Dec 6 and Mon Dec 7, 11:39 PM PST** (`hawks-league`, TASK_PROCESS_OOM_KILLED;
+  last good run Sat Dec 5): the college watch list (PR #213) read four seasons of college box scores whole, about 1.4
+  GB a season, on the 1 GB machine. Since then no `hawks-league`, `hawks-free-agents` (the G-League swap's values),
+  finish odds, brainstorm or pickups plan has saved. **Fix:** Session 5x's PR reads only the 19 columns it uses (the
+  same list, checked on the four real files; it fits in a 128 MB heap). Live once merged and Deploy jobs has run; then one
+  `league-refresh` read request (scans-dispatch starts it within 15 minutes) or the 10:40 PM run saves the map again.
 - **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
   G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
   (its own commit), run by a PowerShell line Kyle pastes. ESPN starts at 2018-19, so the study learns from 2018-19 to

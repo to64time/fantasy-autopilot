@@ -8,6 +8,32 @@
 /** One college box-score row, as the sportsdataverse parquet gives it (numbers may come as strings). */
 export type CollegeBoxRow = Record<string, unknown>;
 
+/**
+ * Every column `collegeSeasons` reads (a test holds it to that): the nightly watch list reads only these from each
+ * season's file (`parquetColumnRows`), since the whole file as rows does not fit the 1 GB job (Dec 6-7 2026).
+ */
+export const COLLEGE_BOX_COLUMNS = [
+  "game_id",
+  "athlete_id",
+  "athlete_display_name",
+  "team_id",
+  "team_location",
+  "team_display_name",
+  "team_score",
+  "opponent_team_score",
+  "did_not_play",
+  "minutes",
+  "points",
+  "rebounds",
+  "assists",
+  "steals",
+  "blocks",
+  "turnovers",
+  "field_goals_attempted",
+  "three_point_field_goals_attempted",
+  "free_throws_attempted",
+] as const;
+
 export interface CollegeSeason {
   athleteId: string;
   name: string;
@@ -39,7 +65,7 @@ const num = (v: unknown): number => {
 const truthy = (v: unknown) => v === true || v === "true" || v === "TRUE";
 
 /** A season's lines from its box rows: a player-game counts when not "did not play" and minutes > 0. */
-export function collegeSeasons(rows: readonly CollegeBoxRow[], season: number): CollegeSeason[] {
+export function collegeSeasons(rows: Iterable<CollegeBoxRow>, season: number): CollegeSeason[] {
   const margin = new Map<string, Map<string, number>>();
   const by = new Map<string, CollegeSeason & { teams: Map<string, number> }>();
   const teamNames = new Map<string, string>();

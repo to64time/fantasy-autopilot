@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 5x (the nightly league map's crash) — Tue Dec 8, 2026, from about 12:24 AM PST: the PR on `claude/project-thread-11dmtj`
+- Reported by the G-League thread: `hawks-league` (started by `hawks-cap`) was OOM-killed two nights running, Sun Dec 6
+  and Mon Dec 7 at 11:39 PM PST, on small-2x (1 GB); the last good run was Sat Dec 5 (235 s). The watchdog alerted
+  Kyle both mornings.
+- Where it died, from the snapshots' save times: on Dec 5 the run saved ESPN's news 30 s in and the finish odds 13 s
+  later; on Dec 6 and 7 it saved ESPN's news and nothing after. The college watch list (PR #213, merged Dec 6) loads
+  at the start of the finish odds.
+- Reproduced: `parseParquet` on one season of sportsdataverse's college box scores (198,586 rows, 55 columns, every
+  value made a string) holds 1.4 GB; the four seasons the list reads, 3.4 GB.
+- Fix: `@fa/ingest` `parquetColumnRows` (only the named columns, raw values, rows built one at a time) and
+  `@fa/models` `COLLEGE_BOX_COLUMNS` (the 19 columns `collegeSeasons` reads; a test fails if it reads another);
+  `lib/hawks-prospects.ts` reads each season that way. On the four real files (2024-2027): the same seasons and the
+  same list byte for byte, 3.4 GB and 19 s down to about 330 MB and 1.5 s, and it runs in a 128 MB heap. The study
+  tool (`pnpm backtest:prospect`, run on a PC) keeps the whole read. Tests: 2 new; the affected packages pass (734)
+  and the typecheck passes.
+
 ## Session 5w (the FODS login and G-League drops from the cloud) — Mon Dec 7, 2026, from about 6:10 PM PST: PR #222 and the drop PR on `claude/project-thread-c1p88t`
 - Kyle: **"ok set up the priavte thing"** (the FODS login stored privately). It was already done: `FODS_USERNAME` /
   `FODS_PASSWORD` on Trigger.dev Production since Nov 21 (Actions → Trigger.dev runs, run 47968864992, names only; no

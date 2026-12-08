@@ -5,8 +5,8 @@
  * releases, CC BY; no Browserless unit): this season's file and the three before it, for each player's season count.
  */
 import { readFileSync } from "node:fs";
-import { SOURCES, fetchBytes, parseParquet } from "@fa/ingest";
-import { type CollegeSeason, type ProspectModel, collegeSeasons, numberSeasons, prospectScore, qualifiesWith } from "@fa/models";
+import { SOURCES, fetchBytes, parquetColumnRows } from "@fa/ingest";
+import { COLLEGE_BOX_COLUMNS, type CollegeSeason, type ProspectModel, collegeSeasons, numberSeasons, prospectScore, qualifiesWith } from "@fa/models";
 import type { WatchList, WatchRow } from "@fa/planner/nba-draft-board";
 import { repoFile } from "./env";
 
@@ -41,12 +41,21 @@ export function watchList(bySeason: ReadonlyMap<number, CollegeSeason[]>, season
   };
 }
 
-/** Fetches this season's file and the three before it, then builds the list. */
+/** One season's lines from its file, reading only the columns `collegeSeasons` uses (see `parquetColumnRows`). */
+export async function collegeSeasonsFromParquet(bytes: Uint8Array | ArrayBuffer, season: number): Promise<CollegeSeason[]> {
+  const read = await parquetColumnRows(bytes, COLLEGE_BOX_COLUMNS);
+  return collegeSeasons(read.rows(), season);
+}
+
+/**
+ * Fetches this season's file and the three before it, then builds the list. One season at a time, each only the
+ * columns it needs: the whole files as rows (about 1.4 GB a season) OOM-killed the nightly league sweep on its 1 GB
+ * machine on Dec 6 and Dec 7 2026, the nights after the watch list shipped.
+ */
 export async function refreshWatchList(season: number, model: ProspectModel = prospectModel()): Promise<WatchList> {
   const bySeason = new Map<number, CollegeSeason[]>();
   for (let s = season - 3; s <= season; s++) {
-    const rows = await parseParquet((await fetchBytes(SOURCES.sdvMbbPlayerBox.url({ season: s }))).bytes);
-    bySeason.set(s, collegeSeasons(rows, s));
+    bySeason.set(s, await collegeSeasonsFromParquet((await fetchBytes(SOURCES.sdvMbbPlayerBox.url({ season: s }))).bytes, s));
   }
   return watchList(bySeason, season, model);
 }
