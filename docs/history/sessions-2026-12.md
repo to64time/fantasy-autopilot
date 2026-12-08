@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6b (the baseball league's groundwork) — Tue Dec 8, 2026, from about 2:00 PM PST: PR #234 on `claude/project-thread-ursdc4`
+## Session 6c (the baseball league's groundwork) — Tue Dec 8, 2026, from about 2:00 PM PST: PR #234 on `claude/project-thread-ursdc4`
 - Kyle: "im going to add a baseball team very soon ... how can we get ready for that before we know the rules and the
   cba?", then "yes lets get to work"; "dynasty, same site as baseball, will have a differentt cba cause it baseball but
   kinda like the nba, and im taking over a team"; card: "Fantrax plus FODS, like Hawks". "should we wait to build any
@@ -26,6 +26,22 @@ entries as they were written.
   the "*" position, ratio / signed-sum categories, qualifiers, minors slots and usage limits; `@fa/scoring`
   category values, H2H results and roto points; the `mlb` sport in the database (migration 0019), the worker's
   registry and the site (no ladder for MLB). Nothing reads, acts or pushes for the league.
+
+## Session 6b (the baseball model, Phases 1-2) — Tue Dec 8, 2026, from about 2:30 PM PST: the PR on `claude/project-thread-gdpw9j`
+- Kyle's spec (thread "Build the baseball projection model"): a Python MLB + Triple-A projection and decision model,
+  built in phases, each with runnable code, a summary and the next decisions; start with Phase 1 (where the edge is)
+  and Phase 2 (data architecture). The write-up: https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV.
+- Built `mlb/` (Python, its own project): the terms-gated polite client (`policy.json`: MLB's bulk kinds wait for
+  Kyle), the player id crosswalk (12,742 people; Fantrax 9,081 of 9,936, 97.4% of those on an MLB org; 73 conflicts
+  recorded, none guessed), transactions with `known_at` from the announcement date, the DuckDB lake schema for every
+  phase, as-of roster state (93.1% / 94.8% / 91.6% agreement with MLB's dated 40-man rosters on May 1 / Jul 2 / Sep 1
+  2025; MLB's own dated rosters leak retroactive IL moves), the first call-up query.
+- Phase 1 evidence (`studies/pt_vs_rate.py`, 2022-25, a Marcel-style baseline): exact playing time would remove
+  61-71% of fantasy-points RMSE, exact rates (luck included) 13-21%. Playing time first.
+- Terms: FanGraphs' ToS §17 and Baseball Reference forbid scripts (never scraped; public projections come in as Kyle's
+  export); MLBAM's notice allows individual, non-commercial, non-bulk use, so the backfill and pitch-level kinds are
+  gated on his word.
+- Tests: 19 (pytest, no network). TS CI and Vercel skip `mlb/`.
 
 ## Session 6a (the 2027 offseason tools) — Tue Dec 8, 2026, from about 2:15 PM PST: PR #235 on `claude/project-thread-iz38vl`
 - Kyle: "lets do 1 and 3" (Dec 8, 2:14 PM PST; 3 = the 2027 offseason tools: qualifying offers, a free-agency plan for

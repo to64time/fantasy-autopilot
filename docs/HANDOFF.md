@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 3:45 PM PST (Session 6b: the baseball league's groundwork, PR #234; Session 6a: the 2027 offseason tools, PR #235 on `claude/project-thread-iz38vl`; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
+# Handoff — Tue Dec 8, 2026, about 4:30 PM PST (Session 6c: the baseball league's groundwork, PR #234; Session 6b: the baseball model's Phases 1-2, `mlb/` in Python, PR #237; Session 6a: the 2027 offseason tools, PR #235 on `claude/project-thread-iz38vl`; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,7 +13,7 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The baseball league's groundwork** (Session 6b, PR #234; nothing reads, acts or
+- **The baseball league's groundwork** (Session 6c, PR #234; nothing reads, acts or
   pushes for it; Set up database applies migration 0019, the `mlb` sport). Kyle: a new dynasty league, "Fantrax plus
   FODS, like Hawks", its own CBA "kinda like the nba", a team he is taking over; rules unknown. Built: the rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`: 50 questions in `leagues/templates/mlb-dynasty.intake.json`, each
@@ -166,6 +166,10 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **The baseball league**: merge the groundwork PR #234 (Set up database adds the `mlb` sport); then the league's
   name, its Fantrax link, the scoring and the CBA when he has them (`docs/LEAGUE-INTAKE.md` runbook). The bulk
   minor-league pull waits on his OK of MLB's terms.
+- **The baseball model** (Session 6b; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
+  review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
+  (`mlb/policy.json` stays `ask` until he says); the league's team count, a yearly rookie draft, and a FanGraphs export
+  each spring (doc comments). Phase 3 (playing time first) starts on his word.
 - **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
   (`front-office.json` `summer.charge: "compete"`).
 - **The daily GM session** (Session 5z): merge and deploy. After the merge the scheduled task is created (daily about
