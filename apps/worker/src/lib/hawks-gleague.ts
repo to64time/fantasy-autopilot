@@ -18,7 +18,7 @@
  *
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
-import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay } from "@fa/connector-fods";
+import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -45,6 +45,7 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AUTO_ACTOR, autoSubmit } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
+import { FODS_PAGE_KIND, scrubCapturedPage } from "./hawks-reads";
 import { storedMessages } from "./hawks-slack";
 
 export const HAWKS = "hawks";
@@ -53,7 +54,8 @@ export const GLEAGUE_PLAN_KIND = "hawks-gleague-plan";
 export const GLEAGUE_PUSHED_KIND = "hawks-gleague-pushed";
 export const GLEAGUE_ACTOR = "planner:gleague";
 export const GLEAGUE_EXECUTOR = "executor:fods-gleague";
-export const GLEAGUE_TYPES = ["gleague_bid", "two_way"] as const;
+/** The G-League rows: bids, two-way switches and drops (Kyle, Dec 7 2026; lib/hawks-gleague-drops.ts). */
+export const GLEAGUE_TYPES = ["gleague_bid", "two_way", "gleague_drop"] as const;
 /** The feed read back this far (an auction is a day; a signing post can come a day after). */
 export const FEED_DAYS = 21;
 /** Targets searched on FODS's page each night (one connection; each search is one page load). */
@@ -82,7 +84,9 @@ export function gleaguePolicy(read: () => { gLeague?: Partial<GleaguePolicy> } =
   if (p.openingBid % 1_000 || p.raiseStep % 1_000 || p.maxBid % 1_000 || p.mustHaveMaxBid % 1_000) throw new Error("front-office.json gLeague: bids are in $1,000 steps");
   if (!Array.isArray(p.mustHave) || p.mustHave.some((n) => typeof n !== "string")) throw new Error("front-office.json gLeague.mustHave must be a list of names");
   if (typeof p.autoRaise !== "boolean") throw new Error("front-office.json gLeague.autoRaise must be true or false");
-  return p;
+  // A player Kyle named for a drop is never bid on again (Dec 7 2026; lib/hawks-gleague-drops.ts).
+  const drops = ((read().gLeague as { drop?: Array<{ player?: unknown }> } | undefined)?.drop ?? []).map((d) => d.player).filter((n): n is string => typeof n === "string");
+  return drops.length ? { ...p, exclude: [...p.exclude, ...drops] } : p;
 }
 
 async function latest<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
@@ -386,7 +390,7 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;
     }
-    const type = a.type as "gleague_bid" | "two_way";
+    const type = a.type as (typeof GLEAGUE_TYPES)[number];
     if (await isPaused(db, HAWKS, type)) {
       skip("paused");
       continue;
@@ -427,6 +431,23 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await fail(r.reason, r.posted);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `A G-League bid on ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check FODS's G-League page.`, blocks: false });
         }
+      } else if (type === "gleague_drop") {
+        if (!p.fodsId) {
+          await fail("no FODS id for the player; nothing was posted");
+          continue;
+        }
+        const r = await waiveGleaguePlayer(browser, { playerId: p.fodsId, name: p.player });
+        // The pages after the post are kept whole (`fods-page`), so a later session sees what FODS answered.
+        for (const page of r.pages ?? []) {
+          await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: FODS_PAGE_KIND, periodKey: page.path, fetchedAt: now, payload: { path: page.path, status: page.status, html: scrubCapturedPage(page.html, undefined), actionId: a.id } }).catch(() => undefined);
+        }
+        if (r.outcome === "confirmed") {
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}` });
+          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+        } else {
+          await fail(r.reason, r.posted);
+          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS.`, blocks: false });
+        }
       } else {
         if (pacificDay(now) > twoWayDeadline(nbaSeasonOfDay(pacificDay(now)))) {
           await fail("the two-way deadline has passed; nothing was posted");
@@ -457,8 +478,8 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
 
 /** Kyle's push for each settled G-League row. */
 export function gleagueOutcomePush(r: GleagueExecuteResult, player: string): { title: string; body: string } | undefined {
-  if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
-  if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
+  if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : r.type === "gleague_drop" ? `Hawks G League: ${player} dropped` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
+  if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;
 }
 

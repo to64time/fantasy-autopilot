@@ -768,3 +768,18 @@ Kept verbatim so nothing of the old wording is lost.
   part that moves"** (withheld salary in matching): `cap.withheldMatching` in `leagues/hawks/ruleset.v1.json`, used by
   `@fa/rules` `checkTradeSalary`; provision `withheld-salary` encoded.
 
+
+**Dec 7** (Mon, about 6:10-6:45 PM PST; the project chat and a project thread: the FODS login and G-League drops)
+- **"can i give you the sign into front office i dont care if you have my password for it"**, then **"ok set up the
+  priavte thing"**: already in place since Nov 21. `FODS_USERNAME` / `FODS_PASSWORD` are on Trigger.dev Production
+  (names checked Dec 7, 6:12 PM PST, through Actions → Trigger.dev runs; no `FODS_COOKIE`), and every nightly FODS read
+  since then has signed in with them. The browser pane in the Claude app on his PC is separate: he signs in there
+  himself, because Claude never types a password into a sign-in page.
+- Asked "Should I build drops into the cloud system? ... each drop would still wait on your Approve": **"yes"**. The
+  cloud lets go a G-League signing Kyle names (`front-office.json` `gLeague.drop`, with his words) through FODS's
+  owner waive form, a request to the player's agent at $0 dead money. It is sent only after his Approve on the to-do
+  (`leagues.json` `gleague_drop: recommend`, `autopilot.json` `gleague_drop: approve`) and confirmed from a re-read.
+  Never a league-drafted player, a two-way or Peterson. Never the player page's "⚙ Force-drop", which FODS marks
+  "COMMISH". Chomche was waived the same evening by hand in the browser pane (another thread, Kyle signed in, the
+  owner's form; FODS processed it at once), so the list starts empty. Lives in
+  `docs/GLEAGUE.md` → Drops and `apps/worker` `lib/hawks-gleague-drops.ts`.

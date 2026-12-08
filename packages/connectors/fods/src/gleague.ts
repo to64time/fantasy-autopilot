@@ -15,7 +15,7 @@
  * force-drop and the G-League / main-roster switches. The write gate refuses all of them (`FORBIDDEN_WRITE_PATTERNS`).
  * Every write here is read before and re-read after: `confirmed` only when the re-read shows it.
  */
-import { type FodsBrowser, guarded, isSignInPage, LoginRequiredError } from "./browser";
+import { type FodsBrowser, ForbiddenWriteError, guarded, isSignInPage, LoginRequiredError } from "./browser";
 import { FODS_ORIGIN } from "./browser";
 
 export const GLEAGUE_FA_PATH = "/nba/gleague-fa";
@@ -279,4 +279,129 @@ export async function switchToTwoWay(raw: FodsBrowser, input: { playerId: string
   const after = await read().catch(() => undefined);
   if (after?.twoWay === true) return { outcome: "confirmed", posted: true, verifiedAt: new Date(), note: `the re-read shows ${input.name} on a two-way` };
   return { outcome: "failed", posted: true, reason: `the re-read does not show ${input.name} on a two-way (HTTP ${status})`, detail: after };
+}
+
+/**
+ * The owner's waive form (`/nba/waive?player=<uuid>`, read on Kyle's account by the cloud, Dec 7 2026, Ulrich Chomche):
+ * "WAIVING <name> · current team: <team>", then `POST /nba/waive` with `player_id`, one `dm_<season>` per contract year
+ * (the dead money; later years disabled until more stretch years are picked) and an optional `notes` to the agent. A
+ * G-League or two-way contract shows "No cap hit ... off the cap ... no dead money" and every year 0. The request goes to
+ * the player's agent, who approves or declines; nothing changes on the roster until then. The player page also offers
+ * the commissioner's "⚙ Force-drop" (`/nba/player/<id>/drop`): never used (the write gate refuses it).
+ */
+export function waiveUrl(playerId: string): string {
+  return `${FODS_ORIGIN}/nba/waive?player=${playerId}`;
+}
+export const WAIVE_URL = `${FODS_ORIGIN}/nba/waive`;
+/** The franchise name FODS shows for the Hawks. */
+export const HAWKS_FODS_NAME = "Atlanta Hawks";
+
+export interface WaivePage {
+  /** "WAIVING <name>". */
+  name?: string;
+  /** "current team: <team>". */
+  team?: string;
+  /** FODS's own note that the contract is off the cap with no dead money. */
+  offCap: boolean;
+  form?: {
+    playerId?: string;
+    /** The enabled dead-money fields (the ones a press sends) with their values; the contract years' labels. */
+    years: Array<{ name: string; value: number; label: string }>;
+  };
+  /** A line on the page about a waive already pending with the agent, if any. */
+  pending?: string;
+}
+
+const PENDING_WAIVE = /[^.<>]{0,120}(?:waive[^.<>]{0,80}(?:pending|awaiting|sent to)|(?:pending|awaiting)[^.<>]{0,80}(?:waive|agent))[^.<>]{0,120}/i;
+
+export function parseWaivePage(html: string): WaivePage {
+  const t = text(html);
+  const name = t.match(/WAIVING\s+(.+?)\s+(?:[A-Z]{1,2}(?:\/[A-Z]{1,2})?\s+)?·\s*current team:/)?.[1]?.trim();
+  const team = t.match(/current team:\s*(.+?)(?=\s+(?:WV\.|Dead Money|$))/)?.[1]?.trim();
+  const formHtml = html.match(/<form\b[^>]*action="\/nba\/waive"[^>]*>([\s\S]*?)<\/form>/i)?.[1];
+  let form: WaivePage["form"];
+  if (formHtml) {
+    const playerId = formHtml.match(/<input\b[^>]*name="player_id"[^>]*value="([0-9a-f-]{36})"/i)?.[1] ?? formHtml.match(/<input\b[^>]*value="([0-9a-f-]{36})"[^>]*name="player_id"/i)?.[1];
+    const years: Array<{ name: string; value: number; label: string }> = [];
+    for (const m of formHtml.matchAll(/<input\b([^>]*)>/gi)) {
+      const attrs = m[1]!;
+      const n = attrs.match(/name="(dm_\d{4})"/i)?.[1];
+      if (!n || /\bdisabled\b/i.test(attrs)) continue;
+      const v = Number(attrs.match(/value="([^"]*)"/i)?.[1] ?? "NaN");
+      const label = text(formHtml.match(new RegExp(`<label[^>]*for="${n}"[^>]*>([\\s\\S]*?)</label>`, "i"))?.[1] ?? "");
+      years.push({ name: n, value: v, label });
+    }
+    form = { ...(playerId ? { playerId } : {}), years };
+  }
+  const offCap = /No cap hit\.?[^.]*off the cap/i.test(t) && /no dead money/i.test(t);
+  const pending = formHtml ? undefined : t.match(PENDING_WAIVE)?.[0]?.trim();
+  return { ...(name ? { name } : {}), ...(team ? { team } : {}), offCap, ...(form ? { form } : {}), ...(pending ? { pending } : {}) };
+}
+
+/** FODS's own answer on a page after a post: its toasts (`showToast("...", "success")`), the function itself left out. */
+export function pageToasts(html: string): Array<{ message: string; type: string }> {
+  const out: Array<{ message: string; type: string }> = [];
+  for (const m of html.matchAll(/showToast\(\s*(["'`])((?:(?!\1)[^\\]|\\.){2,300})\1\s*(?:,\s*["'](\w+)["'])?\s*\)/g)) {
+    out.push({ message: m[2]!.replace(/\\(.)/g, "$1"), type: m[3] ?? "info" });
+  }
+  return out;
+}
+
+export type WaiveResult =
+  | { outcome: "confirmed"; posted: boolean; state: "gone" | "pending"; verifiedAt: Date; note: string; pages?: Array<{ path: string; status: number; html: string }> }
+  | { outcome: "failed"; posted: boolean; reason: string; detail?: unknown; pages?: Array<{ path: string; status: number; html: string }> };
+
+/**
+ * Let one of the Hawks' G-League signings go: FODS's owner waive form, sent to his agent with $0 dead money. Read the
+ * waive page first: nothing is posted unless it names him on the Hawks, FODS says the contract is off the cap with no
+ * dead money, the form is for his id and every year it would send is $0, and no waive is pending already. After the post
+ * his page and the waive page are read again: `confirmed` when he is off the Hawks (`gone`) or a re-read shows the
+ * request pending with his agent (`pending`); otherwise `failed` with `posted: true`, never sent again. The pages after
+ * the post come back in `pages`, so the first real waive shows what FODS answers.
+ */
+export async function waiveGleaguePlayer(raw: FodsBrowser, input: { playerId: string; name: string }): Promise<WaiveResult> {
+  const browser = guarded(raw, ["gleague-waive"]);
+  if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's waive form; nothing was posted" };
+  const read = async (url: string) => {
+    const p = await browser.get(url);
+    if (isSignInPage(p)) throw new LoginRequiredError(p.finalUrl);
+    if (p.status >= 400) throw new Error(`FODS answered HTTP ${p.status} for ${new URL(url).pathname}`);
+    return p;
+  };
+  const playerUrl = `${FODS_ORIGIN}/nba/player/${input.playerId}`;
+  const before = parseWaivePage((await read(waiveUrl(input.playerId))).html);
+  const same = (a?: string) => !!a && key(a) === key(input.name);
+  if (before.pending) return { outcome: "confirmed", posted: false, state: "pending", verifiedAt: new Date(), note: `a waive is already pending with his agent: "${before.pending}" (nothing posted)` };
+  if (!before.form) return { outcome: "failed", posted: false, reason: `no waive form on ${input.name}'s waive page; nothing was posted` };
+  if (!same(before.name)) return { outcome: "failed", posted: false, reason: `the waive page names ${before.name ?? "nobody"}, not ${input.name}; nothing was posted` };
+  if (before.team !== HAWKS_FODS_NAME) return { outcome: "failed", posted: false, reason: `FODS shows ${input.name} on ${before.team ?? "no team"}, not the Hawks; nothing was posted` };
+  if (before.form.playerId !== input.playerId) return { outcome: "failed", posted: false, reason: `the waive form is for ${before.form.playerId ?? "no player"}, not ${input.playerId}; nothing was posted` };
+  if (!before.offCap) return { outcome: "failed", posted: false, reason: `FODS does not show ${input.name}'s contract as off the cap with no dead money: a waive would cost money, which stays Kyle's own move; nothing was posted` };
+  if (!before.form.years.length || before.form.years.some((y) => y.value !== 0)) return { outcome: "failed", posted: false, reason: `the waive form would send dead money (${before.form.years.map((y) => `${y.name} ${y.value}`).join(", ") || "no years"}); nothing was posted` };
+  const fields: Record<string, string> = { player_id: input.playerId, notes: "" };
+  for (const y of before.form.years) fields[y.name] = "0";
+  let reply;
+  try {
+    reply = await browser.postForm(WAIVE_URL, fields, "urlencoded");
+  } catch (e) {
+    // The write gate refused it: nothing left.
+    if (e instanceof ForbiddenWriteError) throw e;
+    // It may have left: only the re-read speaks for it, never a second post.
+    reply = { html: "", finalUrl: WAIVE_URL, status: 0, fetchedAt: new Date(), error: (e as Error).message.slice(0, 200) };
+  }
+  const toasts = pageToasts(reply.html);
+  const pages: Array<{ path: string; status: number; html: string }> = [{ path: `after-waive:${new URL(reply.finalUrl, FODS_ORIGIN).pathname}`, status: reply.status, html: reply.html }];
+  const afterPlayer = await read(playerUrl).catch(() => undefined);
+  const afterWaive = await read(waiveUrl(input.playerId)).catch(() => undefined);
+  if (afterPlayer) pages.push({ path: `after-waive:/nba/player/${input.playerId}`, status: afterPlayer.status, html: afterPlayer.html });
+  if (afterWaive) pages.push({ path: `after-waive:/nba/waive?player=${input.playerId}`, status: afterWaive.status, html: afterWaive.html });
+  const said = toasts.map((x) => x.message).join(" / ");
+  if (afterPlayer && !parsePlayerForms(afterPlayer.html, input.playerId).ownPlayer) {
+    return { outcome: "confirmed", posted: true, state: "gone", verifiedAt: new Date(), note: `the re-read shows ${input.name} off the Hawks${said ? ` (FODS: "${said}")` : ""}`, pages };
+  }
+  const pendingNow = (afterWaive ? parseWaivePage(afterWaive.html).pending : undefined) ?? (afterPlayer ? text(afterPlayer.html).match(PENDING_WAIVE)?.[0]?.trim() : undefined);
+  if (pendingNow) return { outcome: "confirmed", posted: true, state: "pending", verifiedAt: new Date(), note: `the re-read shows the waive pending with his agent: "${pendingNow}"${said ? ` (FODS: "${said}")` : ""}`, pages };
+  const refused = toasts.find((x) => /error|danger|warning/i.test(x.type));
+  const reason = refused ? `FODS refused the waive: ${refused.message}` : `${said ? `FODS answered "${said}", but` : "No"} re-read shows ${input.name} off the Hawks or a waive pending (HTTP ${reply.status}); check My Team on FODS (nothing will be sent again)`;
+  return { outcome: "failed", posted: !refused, reason, detail: { status: reply.status, toasts }, pages };
 }

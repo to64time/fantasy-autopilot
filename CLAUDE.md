@@ -37,8 +37,11 @@ part for what you change). The session log: `docs/history/` (never required read
     password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
   - **The G League is the system's** (Kyle, Dec 6 2026: "pick up players and have a roaster", "so lets set it up where
     you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS and switches the players it wins to
-    two-way by Dec 31, through the ledger (`gleague_bid`, `two_way`), Approve for each new bid and switch (an outbid on
-    a bid already made is answered by itself up to the cap), FODS's own form sent from FODS's page in a Browserless
+    two-way by Dec 31, and lets go a G-League signing Kyle names (`front-office.json` `gLeague.drop`; Kyle, Dec 7 2026:
+    yes to cloud drops "each drop would still wait on your Approve": FODS's owner waive form, a request to the
+    player's agent at $0 dead money, never the commissioner's force-drop), through the ledger (`gleague_bid`,
+    `two_way`, `gleague_drop`), Approve for each new bid, switch and drop (an outbid on a bid already made is answered
+    by itself up to the cap), FODS's own form sent from FODS's page in a Browserless
     browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $5k a player, $25k only for a must-have, the full $100k,
     young players first, at least 8 of 10). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
     Dec 6 2026, over CBA Pg. 6).
@@ -48,10 +51,11 @@ part for what you change). The session log: `docs/history/` (never required read
     under apron #1), through the ledger (`fa_offer`), the autopilot's `fa_offer` tier (approve: Kyle's one tap per offer, Dec 6 2026), FODS's
     own form from FODS's page in a Browserless browser, and verify-by-re-read of My Offers. No drops or waive
     ideas (Kyle, Dec 7 2026: "drop the waiver part"): a full roster means no offer.
-  - **Every other move** (other signings, waivers, up/down moves, trades, renouncements, extensions) is
+  - **Every other move** (other signings, waivers other than a named G-League drop, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on
-    Fantrax; the FODS write gate, which also refuses the G-League page's Close Period, ✕ and Restore).
+    Fantrax; the FODS write gate, which also refuses the G-League page's Close Period, ✕ and Restore and the player
+    page's force-drop).
   - **The front office:** every Hawks question is answered through the charter's nine agents and the GM's decision
     format (`docs/HAWKS-FRONT-OFFICE.md`); Operations surfaces deadlines within 14 days at the start of a session
     (`pnpm hawks:deadlines`) and drafts WordPress / Slack posts, which Kyle posts himself. **Every DM to Kyle is read

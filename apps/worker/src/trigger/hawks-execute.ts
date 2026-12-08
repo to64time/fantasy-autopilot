@@ -260,13 +260,13 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     } catch (e) {
       logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
     }
-    // The approved G-League bids and two-way switches (Kyle, Dec 6 2026), on FODS in a Browserless browser opened for
-    // those two writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
+    // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
+    // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
     try {
       if ((await submittedGleague(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
         try {
-          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way"] })) });
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"] })) });
           logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
           for (const r of results) {

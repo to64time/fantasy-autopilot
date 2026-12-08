@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 6, 2026, about 9:20 PM PST (Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Mon Dec 7, 2026, about 7:10 PM PST (Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,17 @@ Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Ever
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **G-League drops from the cloud, on Kyle's Approve** (Session 5w; the drop PR on `claude/project-thread-c1p88t`, live
+  once merged, Set up database applies migration 0017 and seeds `gleague_drop: recommend`, and Deploy jobs runs;
+  `docs/GLEAGUE.md` → Drops). Kyle: "yes" to the cloud making drops. A name in `front-office.json` `gLeague.drop` (with
+  his words) becomes one row on his to-do. On Approve the cloud sends FODS's owner waive form ($0 dead money, G-League
+  signings only, never the commissioner's force-drop) with the stored FODS login, and confirms from a re-read. The
+  list is empty: Chomche was waived by hand in the browser pane on Dec 7 (the owner's form; FODS processed it at once).
+  The stored FODS login (`FODS_USERNAME` / `FODS_PASSWORD`) has been on Trigger.dev since Nov 21 (names checked Dec 7).
+  Kyle asked to "set up the private thing", and it was already there.
+- **A FODS page kept whole on request** (PR #222, merged and deployed Dec 7): a `fods-page` read request keeps one
+  allow-listed FODS page (`/nba/my-team`, `/nba/gleague-fa`, a player's page, his waive form) as a snapshot, read-only.
+  Insert a `read_requests` row (kind `fods-page`, target the path); `scans-dispatch` starts it within 15 minutes.
 - **The living dynasty plan** (Session 5r, PR #217; live once merged, Deploy jobs runs
   and Vercel builds; `docs/DYNASTY-PLAN.md`): the Plan tab: tank → build → consolidate → compete 2029-30, each season's
   strength against the 10th-best team, payroll and room (flat and +7%), the Bird-rights call per expiring deal, the

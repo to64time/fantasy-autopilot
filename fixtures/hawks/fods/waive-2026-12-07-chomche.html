@@ -1,0 +1,92 @@
+<!-- FODS's owner waive page for Ulrich Chomche (a G-League contract), read by the cloud on Kyle's account, Mon Dec 7 2026,
+     6:40 PM PST (`fods-page` read). The page's nav, styles and scripts are left out, and so are the inline style
+     attributes; the WV.A section and the form are as FODS served them. -->
+<!DOCTYPE html>
+<html lang="en"><head><title>Waive Ulrich Chomche - Front Office Dynasty Sports</title></head>
+<body>
+<a href="/nba/player/7f559d1d-0890-4042-8e28-d909b034f6ee" class="tc-btn tc-btn--ghost">‹ PLAYER</a>
+<div class="tc-section-header">
+    <span class="tc-section-header__id">WV.A</span>
+    <span class="tc-section-header__title">Player</span>
+    <span class="tc-section-header__rule"></span>
+</div>
+<div class="tc-panel">
+    <p>WAIVING</p>
+    <p>Ulrich Chomche</p>
+    <p>
+        F · current team: <strong>Atlanta Hawks</strong>
+    </p>
+</div>
+<form method="POST" action="/nba/waive" onsubmit="return confirm('Submit this waive request to Ulrich Chomche\'s agent? If the agent approves, the dead money below stays on your cap and he becomes a free agent.');">
+    <input type="hidden" name="player_id" value="7f559d1d-0890-4042-8e28-d909b034f6ee">
+
+    <div class="tc-section-header">
+        <span class="tc-section-header__id">WV.B</span>
+        <span class="tc-section-header__title">Dead Money by Year</span>
+        <span class="tc-section-header__rule"></span>
+    </div>
+
+    <div class="tc-panel">
+        <p>
+            <strong>No cap hit.</strong> This is a two-way / G-League contract, which is <strong>off the cap</strong> — it counts for nothing toward your team salary, apron level, or matching math. Releasing him therefore carries <strong>no dead money</strong>, so every year below is 0 and will stay 0 even if edited.
+        </p>
+        <p>
+            A waived contract is <strong>fully guaranteed</strong> — every remaining guaranteed year is pre-filled at 100% of its salary as dead money. <strong>Team-option years are not guaranteed</strong>, so they pre-fill at 0. You can <strong>stretch the dead money over up to 5 years</strong> — pick the number of years below and set the per-year figures. Only change a figure if you've <strong>negotiated a buyout</strong> with the agent; they see and approve whatever you submit.
+        </p>
+        <div>
+            <label for="wv-years">Dead-money years</label>
+            <select id="wv-years">
+                <option value="1" selected="">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="4">4 years</option><option value="5">5 years</option>
+            </select>
+        </div>
+        <div>
+            <div class="wv-year-row" data-idx="0">
+                <label for="dm_2026">
+                    2026–2027
+                    <span>(G-League Contract)</span>
+                </label>
+                <input id="dm_2026" name="dm_2026" type="number" min="0" step="100000" value="0">
+            </div>
+            <div class="wv-year-row" data-idx="1">
+                <label for="dm_2027">
+                    2027–2028
+                    <span>(G-League Contract)</span>
+                </label>
+                <input id="dm_2027" name="dm_2027" type="number" min="0" step="100000" value="0" disabled="">
+            </div>
+            <div class="wv-year-row" data-idx="2">
+                <label for="dm_2028">
+                    2028–2029
+                    <span>(stretch year)</span>
+                </label>
+                <input id="dm_2028" name="dm_2028" type="number" min="0" step="100000" value="0" disabled="">
+            </div>
+            <div class="wv-year-row" data-idx="3">
+                <label for="dm_2029">
+                    2029–2030
+                    <span>(stretch year)</span>
+                </label>
+                <input id="dm_2029" name="dm_2029" type="number" min="0" step="100000" value="0" disabled="">
+            </div>
+            <div class="wv-year-row" data-idx="4">
+                <label for="dm_2030">
+                    2030–2031
+                    <span>(stretch year)</span>
+                </label>
+                <input id="dm_2030" name="dm_2030" type="number" min="0" step="100000" value="0" disabled="">
+            </div>
+        </div>
+        <div>
+            <label for="wv-notes">Note to the agent (optional)</label>
+            <input id="wv-notes" name="notes" type="text" maxlength="240" placeholder="e.g. buyout agreed at half salary">
+        </div>
+    </div>
+
+    <button type="submit" class="tc-btn">
+        SUBMIT WAIVE TO AGENT ›
+    </button>
+    <p>
+        The request goes to Ulrich's agent to approve or decline. Nothing changes on your roster until they approve.
+    </p>
+</form>
+</body></html>
