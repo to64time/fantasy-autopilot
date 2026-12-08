@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 1:45 PM PST (Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
+# Handoff — Tue Dec 8, 2026, about 2:55 PM PST (Session 5z: the 2027 offseason tools, PR on `claude/project-thread-iz38vl`; Session 5y: the league admin desk, PR on `claude/project-thread-mni5ym`; Session 5x: the nightly league map OOM fix, PR on `claude/project-thread-11dmtj`; Session 5w: G-League drops from the cloud, PRs #222 and the drop PR; Session 5t: the pickups, "auto NBA waivers", PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve, PR on `claude/project-thread-v15khc`; 5m: ESPN G League history; 5l: the G League (PR #210) and the autopilot (PR #209), both merged)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -11,6 +11,16 @@ Mon 12:08 PM), and the ledger holds no `gleague_bid` or `two_way` row yet). Ever
 time and giving each conversation the GM's full read, then moves this line (CLAUDE.md → The front office; the query in `docs/SLACK-INTEL.md` → Every DM).
 
 ## Live now
+- **The 2027 offseason tools** (Session 5z, PR on `claude/project-thread-iz38vl`; live once merged, Deploy jobs runs
+  and Vercel builds; no migration; `docs/OFFSEASON-PLANNER.md`). Kyle: "lets do 1 and 3" (3: QOs, a free-agency plan
+  for the room, a fix to the free-agent grades). The flat grade (every free agent -5.39 a game on Dec 7: each season
+  priced at his worth, only the going rate's base left) is fixed: a free agent is a real contract (year 1 on next
+  season's value, max / min by tenure from the ruleset's new `cap.contracts`, four seasons at 5%, two from 38) with
+  "gains up to" for the agent talk and an RFA mark; the Hawks' 2027 picks are on next summer's roster (draft-board
+  values); the salary's charge is a switch (`front-office.json` `summer.charge`, default `compete`: free before
+  2029-30, on Kyle's card); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
+  the QO calendar (none due in 2027; Essengue, Zuby and three 2nd-rounders in 2029, Peterson in 2030); the 2027 picks
+  slotted by the draft board's lottery odds. Nothing on it is a move.
 - **The league admin desk** (Session 5y, PR on `claude/project-thread-mni5ym`; live once merged, Set up database
   applies migration 0018, Deploy jobs runs and Vercel builds; `docs/ADMIN-DESK.md`). Kyle: "start building the league
   admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
@@ -133,6 +143,9 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The 2027 offseason tools** (Session 5z): the card on how a signing's salary is charged ("Free until 2029-30"
+  recommended, "What the money buys", "As trades are today"); then merge and Deploy jobs. His pick goes in
+  `front-office.json` `summer.charge` and `docs/DECISIONS.md`.
 - **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
   Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
   draft he sends.

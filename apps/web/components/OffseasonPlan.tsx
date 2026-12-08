@@ -83,7 +83,29 @@ export function OffseasonPlan({ plan }: { plan: HawksOffseasonSnapshot }) {
             </table>
           </div>
         ) : <p className="empty" style={{ margin: "0 8px" }}>No {plan.season.slice(0, 4)} picks on the league map.</p>}
-        {plan.rookieScale ? <p className="notes" style={{ margin: "8px 8px 0" }}>The rookie scale: {plan.rookieScale.note} (CBA Pg. 11: the real scale at 120%). The slot is today&apos;s standings, worst first; the lottery is not modelled.</p> : null}
+        {plan.rookieScale ? <p className="notes" style={{ margin: "8px 8px 0" }}>The rookie scale: {plan.rookieScale.note} (CBA Pg. 11: the real scale at 120%). {plan.picks.some((p) => p.expectedSlot !== undefined) ? "The slot is the draft board's expected slot (the finish odds and the lottery, the Draft tab); a pick it lacks takes today's standings, worst first." : "The slot is today's standings, worst first; the lottery is not modelled."}</p> : null}
+      </section>
+
+      <section className="card tight" aria-labelledby="off-qo">
+        <h2 id="off-qo" className="eyebrow" style={{ margin: "0 8px 8px" }}>Qualifying offers · {plan.qualifyingOffers?.length ?? 0}</h2>
+        {plan.qualifyingOffers?.length ? (
+          <div className="scroll">
+            <table>
+              <thead><tr><th scope="col">Player</th><th scope="col">Due</th><th scope="col" className="r">QO</th><th scope="col" className="r">Worth then</th><th scope="col">Call</th><th scope="col" className="r">Match up to</th></tr></thead>
+              <tbody>{plan.qualifyingOffers.map((q) => (
+                <tr key={`${q.id}|${q.season}`}>
+                  <td>{q.name}{q.keeper ? <div className="muted" style={{ fontSize: 13 }}>keeper</div> : null}</td>
+                  <td className="num">summer {q.summer}<div className="muted" style={{ fontSize: 13 }}>for {q.season}</div></td>
+                  <td className="r num">{money(q.amount)}</td>
+                  <td className="r num">{q.worth !== undefined ? money(q.worth) : "—"}{q.value !== undefined ? <div className="muted" style={{ fontSize: 13 }}>{Math.round(q.value)} pts</div> : null}</td>
+                  <td><span className={`tag ${q.call === "qualify" ? "good" : "warn"}`}>{q.call === "qualify" ? "Make the QO" : "No QO"}</span><div className="muted" style={{ fontSize: 13, maxWidth: 320 }}>{q.why}</div></td>
+                  <td className="r num">{q.matchUpTo !== undefined ? money(q.matchUpTo) : "—"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <p className="empty" style={{ margin: "0 8px" }}>No qualifying offer on your deals in the window.</p>}
+        <p className="notes" style={{ margin: "8px 8px 0" }}>The QO is FODS&apos;s amount for that season (the rookie scale&apos;s, CBA Pg. 11), made by the date the league announces on Slack (Pg. 8); his agent may take it for one season. Making it keeps the right to match an offer sheet within 48 hours (Pg. 9), worth matching up to his worth at the going rate on that season&apos;s value, at most the max an RFA can get (25% of the soft cap). Worth then is a projection: the call is re-made every night.</p>
       </section>
 
       <section className="card tight" aria-labelledby="off-fa">

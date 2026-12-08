@@ -139,13 +139,14 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
   });
   // My picks from FODS (the Stepien lock is FODS's), else Fantrax's (also when FODS lists none: audit BUG-174).
   const ownPicks: ReadonlyArray<{ year: number; round: 1 | 2; from: string; tradeable?: boolean }> = myPicksOf(ctx.capRead?.payload.page.picks, mine.picks);
-  const myPicks: BrainstormAsset[] = ownPicks
-    .filter((p) => !("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false)
-    .map((p) => {
-      const from = teamOfCode.get(p.from);
-      const tl = from ? timelineOf.get(from) : undefined;
-      return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
-    });
+  const pickAsset = (p: { year: number; round: 1 | 2; from: string }): BrainstormAsset => {
+    const from = teamOfCode.get(p.from);
+    const tl = from ? timelineOf.get(from) : undefined;
+    return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
+  };
+  const myPicks: BrainstormAsset[] = ownPicks.filter((p) => !("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false).map(pickAsset);
+  // Every pick in the coming draft, a Stepien-locked one too: players by next summer (the summer plan's roster).
+  const draftees = ownPicks.filter((p) => p.year === mine.dynasty!.currentSeason).map(pickAsset);
   const talkOf = new Map((ctx.talk?.teams ?? []).map((t) => [t.teamId, t]));
   const needsOf = new Map(ctx.map.map((t) => [t.teamId, t.needs]));
   const teams: BrainstormTeam[] = ctx.values
@@ -178,7 +179,7 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
   const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
   const input: BrainstormInput = {
-    me: { name: mine.teamName, players: myPlayers, picks: myPicks },
+    me: { name: mine.teamName, players: myPlayers, picks: myPicks, draftees },
     teams,
     rules: ctx.rules,
     decay: ctx.decay,
