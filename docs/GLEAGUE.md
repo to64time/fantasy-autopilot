@@ -7,11 +7,20 @@ lets build it out where you can do it" and "so lets set it up where you run this
 - **Watches the market** from the FODS bot's posts, which the hourly Slack read already stores: bids and outbids in
   #gleaguebidding ("*Team* bid $N on *Player* (G-League FA) — high bid until ..."), results in #rostertransactions
   (signed to a G-League contract, converted to two-way, released, called up). `@fa/planner` `gleagueFeed`,
-  `gleagueBoard`. FODS's own Live Auctions table, read nightly, is the word where it is newer (`withFodsAuctions`).
+  `gleagueBoard`. FODS's own Live Auctions table, read nightly, is the word where it is newer (`withFodsAuctions`):
+  a bid or a signing the bot posts after the night's read wins over the page's row for that round.
+- **Knows the unit now** (`gleagueUnitNow`): FODS's My Team, read nightly, with the bot's posts since laid over it (a
+  win joins the unit and its money comes off the budget, a conversion moves a player to two-way, a call-up or a release
+  frees the spot). Fixed Dec 7 2026: the five wins of 5:37 PM waited for the next night's read, the page's old rows
+  still showed them "leading", and the Nunez outbid read as "closing", so the plan proposed nothing.
 - **Plans** (`planGleague`, hourly after the Slack read and after the nightly read): fill the G-League unit to 8 (`fillTo`) with
   the best free agents by projected 2029-30 value, answer an outbid once in $1,000 steps up to the cap ($5,000, or $25,000 for a name in `mustHave`: Kyle, Dec 6,
   "only if they are must have"), and switch the
-  players the Hawks win to two-way by Dec 31. Leading bids count against the spots and the money.
+  players the Hawks win to two-way by Dec 31 (best value first, one per two-way slot not used or held by a switch
+  waiting on Kyle). Leading bids count against the spots and the money; a switch to two-way frees its G-League spot.
+  New targets fill to `fillTo`; a raise on a player Kyle already approved a bid on needs only a real spot (FODS's 10),
+  and only his own rule-outs (`exclude`), the 82-game line and the cap stop it (the lists need not carry him: Juan
+  Nunez was Kyle's own pick).
 - **Asks** with one push and a row per move on the site's to-do (`gleague_bid`, `two_way`), Approve or Reject. At
   `auto` (only on Kyle's word) it submits them itself.
 - **Places** each approved move (`hawks-execute`, at once on Approve and every 15 minutes) in a Browserless browser

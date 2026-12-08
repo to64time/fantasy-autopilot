@@ -12,7 +12,7 @@ import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -140,5 +140,113 @@ describe("the G-League run", () => {
     } finally {
       await close();
     }
+  });
+});
+
+/**
+ * Mon Dec 7 2026, 5:42 PM PST, as stored then: My Team and FODS's page of Dec 6 (11:39 PM), the bot's posts since (the
+ * Lakers on Juan Nunez at 12:08 PM, five Hawks signings at 5:37 PM). The run proposed nothing that evening.
+ */
+describe("the run after the Dec 7 wins", () => {
+  const H = "Atlanta Hawks";
+  const m = (id: string, at: string, text: string, channelName = "gleaguebidding") => ({ id, at, text, channelName });
+  const bid = (id: string, at: string, team: string, amount: string, player: string) => m(id, at, `:money_with_wings: *${team}* bid ${amount} on *${player}* (G-League FA) — high bid until x`);
+  const signed = (id: string, player: string, amount: string) => m(id, "2026-12-08T01:37:10Z", `:pen: *${H}* signed *${player}* to a G-League contract (${amount})`, "rostertransactions");
+  const feed = [
+    bid("b1", "2026-12-07T01:33:26.592Z", H, "$2,000", "Kennedy Chandler"),
+    bid("b2", "2026-12-07T01:33:26.600Z", H, "$2,000", "Juan Nunez"),
+    bid("b3", "2026-12-07T01:33:26.625Z", H, "$2,000", "Trentyn Flowers"),
+    bid("b4", "2026-12-07T01:33:26.667Z", H, "$1,000", "Ulrich Chomche"),
+    bid("b5", "2026-12-07T01:34:34.855Z", H, "$1,000", "Lachlan Olbrich"),
+    bid("b6", "2026-12-07T01:34:34.895Z", H, "$1,000", "Tyler Smith"),
+    bid("b7", "2026-12-07T20:08:07.247Z", "Los Angeles Lakers", "$3,000", "Juan Nunez"),
+    signed("s1", "Kennedy Chandler", "$2,000"),
+    signed("s2", "Trentyn Flowers", "$2,000"),
+    signed("s3", "Ulrich Chomche", "$1,000"),
+    signed("s4", "Lachlan Olbrich", "$1,000"),
+    signed("s5", "Tyler Smith", "$1,000"),
+  ];
+  const row = (name: string, id: string, high: number, expires: string) => ({ id, pos: "G", name, high, leader: H, mine: true, expires });
+  const dec6Read = {
+    readAt: "2026-12-07T07:39:21.409Z",
+    page: {
+      periodOpen: true,
+      budget: { team: H, budget: 100_000, available: 91_000, committed: 9_000 },
+      live: [
+        row("Kennedy Chandler", "8b89f3a7-72bd-45f0-9c0c-54dfa431744f", 2_000, "2026-12-08T01:33:26Z"),
+        row("Juan Nunez", "b702eb53-ef96-42d7-936b-82ef47ede2b9", 2_000, "2026-12-08T01:33:26Z"),
+        row("Trentyn Flowers", "f52c3110-44e1-4e6a-9ca8-31345d4704d4", 2_000, "2026-12-08T01:33:26Z"),
+        row("Ulrich Chomche", "7f559d1d-0890-4042-8e28-d909b034f6ee", 1_000, "2026-12-08T01:33:26Z"),
+        row("Lachlan Olbrich", "48f3634e-ca20-4d47-9b8a-ed22c50876ce", 1_000, "2026-12-08T01:34:34Z"),
+        row("Tyler Smith", "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", 1_000, "2026-12-08T01:34:34Z"),
+      ],
+    },
+    searched: {},
+  };
+  const dec6Team = {
+    page: {
+      ...myTeam.page,
+      capacity: { "G-LEAGUE": { max: 10, used: 6 }, "TWO-WAY UNIT": { max: 3, used: 0 }, "15-MAN ROSTER": { max: 15, used: 12 } },
+      units: [
+        {
+          unit: "g-league",
+          contracts: [
+            ...myTeam.page.units[0]!.contracts,
+            { id: "906977fc-50a7-471f-aff5-a2787f0103c3", name: "Zuby Ejiofor", tags: ["UP/DOWN ELIG"] },
+            { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"] },
+          ],
+        },
+      ],
+    },
+  };
+  const dec5Lists = { lists: { stash: [pick("Kennedy Chandler", 459, 47), pick("Lachlan Olbrich", 357, 0), pick("Tyler Smith", 345, 0), pick("Adama Bal", 397, 0)], helpNow: [] } };
+  const NOW7 = new Date("2026-12-08T01:42:55Z");
+
+  it("puts the three best wins up for two-way on Kyle's to-do and places the Nunez raise by itself", async () => {
+    const h = await openMemoryDb();
+    try {
+      const { db } = h;
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { gleague_bid: "recommend", two_way: "recommend" } } as never });
+      await snap(db, "fods-my-team", "2026-12-07T07:39:18.632Z", dec6Team);
+      // The night's list after the wins no longer carries them: their values come from the week's earlier list.
+      await snap(db, "hawks-free-agents", "2026-12-06T07:39:26Z", dec5Lists);
+      await snap(db, "hawks-free-agents", "2026-12-08T01:00:00Z", { lists: { stash: [pick("Adama Bal", 397, 0)], helpNow: [] } });
+      await snap(db, GLEAGUE_READ_KIND, "2026-12-07T07:39:21.409Z", dec6Read);
+      // The 5:42 PM run pushed the five wins under the page's round time (to the second): not pushed again.
+      await snap(db, GLEAGUE_PUSHED_KIND, "2026-12-08T01:42:55Z", { ids: ["kennedychandler:2026-12-07T01:33:26.000Z:won", "trentynflowers:2026-12-07T01:33:26.000Z:won", "ulrichchomche:2026-12-07T01:33:26.000Z:won", "lachlanolbrich:2026-12-07T01:34:34.000Z:won", "tylersmith:2026-12-07T01:34:34.000Z:won"] });
+      const pushes: Array<{ title: string; body: string }> = [];
+      const started: string[] = [];
+      const deps = { now: NOW7, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async (id: string) => void started.push(id) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.twoWays.map((t) => t.player)).toEqual(["Kennedy Chandler", "Lachlan Olbrich", "Tyler Smith"]);
+      expect(r.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Juan Nunez", 4_000, "raise"]]);
+      const rows = await db.select().from(actions).where(eq(actions.leagueId, "hawks"));
+      expect(rows.filter((x) => x.type === "two_way").map((x) => [(x.payload as { player: string }).player, x.status])).toEqual([
+        ["Kennedy Chandler", "awaiting_approval"],
+        ["Lachlan Olbrich", "awaiting_approval"],
+        ["Tyler Smith", "awaiting_approval"],
+      ]);
+      const raise = rows.find((x) => x.type === "gleague_bid");
+      expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9" } });
+      expect(started).toEqual([raise!.id]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid and 3 two-way switches to approve"]);
+      // The next hour: nothing new, and no fourth switch (Flowers, Chomche) while three wait on Kyle.
+      const again = await planGleagueRun(db, { ...deps, now: new Date(NOW7.getTime() + 3_600_000) });
+      expect(again.plan?.twoWays).toEqual([]);
+      expect(again.plan?.bids).toEqual([]);
+      expect(await db.select().from(actions).where(eq(actions.leagueId, "hawks"))).toHaveLength(4);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("pushedBefore", () => {
+  it("matches the same ending of the same round to within two minutes, never another round or ending", () => {
+    const done = new Set(["kennedychandler:2026-12-07T01:33:26.000Z:won"]);
+    expect(pushedBefore(done, "kennedychandler:2026-12-07T01:33:26.592Z:won")).toBe(true);
+    expect(pushedBefore(done, "kennedychandler:2026-12-07T01:33:26.592Z:lost")).toBe(false);
+    expect(pushedBefore(done, "kennedychandler:2026-12-09T01:33:26.592Z:won")).toBe(false);
+    expect(pushedBefore(done, "juannunez:2026-12-07T01:33:26.600Z:won")).toBe(false);
   });
 });
