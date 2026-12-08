@@ -375,9 +375,9 @@ export interface GleaguePlan {
    * Kyle's fill target), the cap; `switching`: G-League players on their way to two-way (planned now or waiting on Kyle),
    * whose spots the count already frees.
    */
-  spots: { used: number; leading: number; open: number; max: number; switching?: number };
+  spots: { used: number; leading: number; open: number; max: number; switching?: number; waiting?: number };
   /** Budget: FODS's figure, spent this season, held by leading bids, the season limit, and what bids may still use. */
-  money: { budget: number; spent: number; leading: number; limit: number; spendable: number };
+  money: { budget: number; spent: number; leading: number; limit: number; spendable: number; waiting?: number };
   /** The Hawks' auctions: leading, outbid and let go, won. */
   standing: Array<{ player: string; status: "leading" | "outbid" | "won" | "lost"; high: number; mine?: number; closesAt: string; note?: string }>;
   notes: string[];
@@ -406,6 +406,12 @@ export interface GleaguePlanInput {
    * its way is never followed by a second one.
    */
   dropping?: ReadonlySet<string>;
+  /**
+   * Bids planned earlier and not on FODS yet (waiting on Kyle's Approve, or approved and not yet placed), name key to
+   * amount: each holds a spot (or, with the unit full, a swap) and its money like a leading bid, so the next hour never
+   * plans past them (Dec 8 2026: three swap bids were planned against the same weakest signing, one an hour).
+   */
+  pendingBids?: ReadonlyMap<string, number>;
 }
 
 /** League-drafted players and rookie deals (FODS's UP/DOWN ELIG), and Peterson: never dropped by the plan. */
@@ -542,15 +548,18 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const usedAfter = unit.gLeague.used - switching;
   const leadingAuctions = live.filter((a) => a.high.team === me && !onRoster.has(a.key));
   const leadingMoney = leadingAuctions.reduce((s, a) => s + a.high.amount, 0);
-  const spotsOpen = Math.max(0, Math.min(unit.gLeague.max, policy.fillTo) - usedAfter - leadingAuctions.length);
-  let hardSpots = Math.max(0, unit.gLeague.max - usedAfter - leadingAuctions.length);
+  const waiting = [...(input.pendingBids ?? new Map<string, number>()).entries()].filter(([k]) => !onRoster.has(k) && !leadingAuctions.some((a) => a.key === k));
+  const waitingMoney = waiting.reduce((s, [, amount]) => s + amount, 0);
+  const held = leadingAuctions.length + waiting.length;
+  const spotsOpen = Math.max(0, Math.min(unit.gLeague.max, policy.fillTo) - usedAfter - held);
+  let hardSpots = Math.max(0, unit.gLeague.max - usedAfter - held);
   let spots = spotsOpen;
   // FODS's budget is as of its read: the wins posted since come off it.
   const wonSince = unit.joined.reduce((s, j) => s + j.amount, 0);
   const spent = Math.max(0, policy.seasonBudget - unit.budget) + wonSince;
-  let spendable = Math.max(0, Math.min(unit.budget - wonSince, policy.seasonSpend - spent) - leadingMoney);
-  const money = { budget: unit.budget, spent, leading: leadingMoney, limit: policy.seasonSpend, spendable };
-  let openBids = live.filter((a) => a.status === "open" && a.high.team === me).length;
+  let spendable = Math.max(0, Math.min(unit.budget - wonSince, policy.seasonSpend - spent) - leadingMoney - waitingMoney);
+  const money = { budget: unit.budget, spent, leading: leadingMoney, limit: policy.seasonSpend, spendable, ...(waitingMoney ? { waiting: waitingMoney } : {}) };
+  let openBids = live.filter((a) => a.status === "open" && a.high.team === me).length + waiting.length;
   const bids: PlannedBid[] = [];
   const closes = new Date(now.getTime() + GLEAGUE_BID_WINDOW_MS).toISOString();
 
@@ -563,7 +572,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const swapPool = policy.autoSwap && !unranked.length ? swappable.sort((x, y) => scoreOf(nameKey(x.name))! - scoreOf(nameKey(y.name))!) : [];
   if (policy.autoSwap && unranked.length) notes.push(`Swaps wait for a value on ${unranked.join(", ")} (the next free-agent list has it).`);
   // Spots past FODS's cap the unit already owes (a win posted, a Hawks bid leading while full) come first.
-  let swapsUsed = Math.max(0, usedAfter + leadingAuctions.length - unit.gLeague.max);
+  let swapsUsed = Math.max(0, usedAfter + held - unit.gLeague.max);
   const swapTarget = (key: string): { against: GleagueRoster["players"][number]; need: number } | { refuse: string } => {
     const against = swapPool[swapsUsed];
     if (!against) return { refuse: policy.autoSwap ? "no G-League spot left, and no bid signing left to swap out" : "no G-League spot left" };
@@ -674,7 +683,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     bids,
     twoWays,
     ...(drops.length ? { drops } : {}),
-    spots: { used: unit.gLeague.used, leading: leadingAuctions.length, open: spotsOpen, max: unit.gLeague.max, ...(switching ? { switching } : {}) },
+    spots: { used: unit.gLeague.used, leading: leadingAuctions.length, open: spotsOpen, max: unit.gLeague.max, ...(switching ? { switching } : {}), ...(waiting.length ? { waiting: waiting.length } : {}) },
     money,
     standing,
     notes,
