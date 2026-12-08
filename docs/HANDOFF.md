@@ -101,12 +101,11 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   lineups `auto`.
 
 ## Broken or waiting
-- **The nightly league map crashed Sun Dec 6 and Mon Dec 7, 11:39 PM PST** (`hawks-league`, TASK_PROCESS_OOM_KILLED;
-  last good run Sat Dec 5): the college watch list (PR #213) read four seasons of college box scores whole, about 1.4
-  GB a season, on the 1 GB machine. Since then no `hawks-league`, `hawks-free-agents` (the G-League swap's values),
-  finish odds, brainstorm or pickups plan has saved. **Fix:** Session 5x's PR reads only the 19 columns it uses (the
-  same list, checked on the four real files; it fits in a 128 MB heap). Live once merged and Deploy jobs has run; then one
-  `league-refresh` read request (scans-dispatch starts it within 15 minutes) or the 10:40 PM run saves the map again.
+- **The nightly league map crashed Sun Dec 6 and Mon Dec 7, 11:39 PM PST** (`hawks-league`, TASK_PROCESS_OOM_KILLED):
+  the college watch list (PR #213) read four seasons of college box scores whole, about 1.4 GB a season, on the 1 GB
+  machine. **Fixed** by PR #226 (only the 19 columns it uses; the same list), merged and deployed Tue Dec 8, 7:15 AM
+  PST (Kyle's card). A `league-refresh` at 7:22-7:26 AM saved the map, the free agents (the G-League swap's values),
+  finish odds, brainstorm and deadline board again. Tonight's 10:40 PM run is the first nightly on it.
 - **The G League rating study's data** (Session 5m, on the G-League PR's branch): `pnpm gleague:history` pulls ESPN's
   G League seasons once, on Kyle's PC only (his pick, Dec 6), into `fixtures/ingest/nba/gleague-espn-player-seasons.csv`
   (its own commit), run by a PowerShell line Kyle pastes. ESPN starts at 2018-19, so the study learns from 2018-19 to
