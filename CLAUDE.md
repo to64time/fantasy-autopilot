@@ -39,8 +39,8 @@ part for what you change). The session log: `docs/history/` (never required read
     you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS and switches the players it wins to
     two-way by Dec 31, through the ledger (`gleague_bid`, `two_way`), Approve for each new bid and switch (an outbid on
     a bid already made is answered by itself up to the cap), FODS's own form sent from FODS's page in a Browserless
-    browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $5k a player, $25k only for a must-have, the full $100k,
-    young players first, at least 8 of 10). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
+    browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $15k a player, $25k for a must-have, the full $100k
+    each season (it resets), young players first, all 10 spots: Kyle, Dec 7 2026, "Up to $15k a player, fill all 10"). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
     Dec 6 2026, over CBA Pg. 6).
   - **Pickups** (Kyle, Dec 7 2026: "Auto NBA waivers: picks up and drops players within your rules, which while
     tanking means young upside, not wins"; `docs/PICKUPS.md`): a minimum-contract offer to a free agent's agency on

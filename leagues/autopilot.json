@@ -23,7 +23,7 @@
       },
       "tierNotes": {
         "set_lineup": "Kyle, Oct 24 2026: lineups auto.",
-        "gleague_bid": "Kyle, Dec 6 2026 (\"so lets set it up where you run this\"; docs/GLEAGUE.md): each new bid behind his Approve (leagues.json gleague_bid recommend).",
+        "gleague_bid": "Kyle, Dec 6 2026 (\"so lets set it up where you run this\"; docs/GLEAGUE.md): each new bid behind his Approve (leagues.json gleague_bid recommend). Limits from his card of Dec 7 2026, 6:46 PM PST (\"Up to $15k a player, fill all 10\", after the commissioner said the $100k resets each season): up to $15k a bid, the season's $100k with no monthly hold-back.",
         "trade_pitch": "Kyle, Dec 6 2026: \"i want you to send them but not say sent using claude\"; card \"One tap per pitch\": each pitch is sent as him (SLACK_SEND_TOKEN, no tag) after his Approve.",
         "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
         "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Memphis is the commissioner).",
@@ -34,8 +34,8 @@
         "trade_accept": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says."
       },
       "limits": {
-        "gleagueBidMax": 5000,
-        "gleagueMonthMax": 15000,
+        "gleagueBidMax": 15000,
+        "gleagueMonthMax": 100000,
         "gleagueBudget": 100000,
         "payrollCeiling": "apron1",
         "untouchable": [

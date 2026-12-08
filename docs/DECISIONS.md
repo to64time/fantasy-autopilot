@@ -391,7 +391,7 @@ session log (`docs/history/`) has the conversations.
   **"only if they are must have"**: `maxBid` $5,000 for anyone, `mustHaveMaxBid` $25,000 only for the names in
   `mustHave` (empty until he or the rating model names one), `seasonSpend` $100,000. **"do i get 100k cash each
   year?"**: the CBA says each team "starts with a $100k budget prior to the season"; carry-over of unspent money is a
-  question for Memphis, planned as not carrying over.
+  question for Memphis, planned as not carrying over. Replaced Dec 7 (Mon, 6:46 PM PST): $15,000 a player, fill all 10.
 - **"i want you to create a model to rate each player"**, then on the card **"Full backtested model first"**: no G
   League rating is shown or used until it beats age plus draft slot on past G League classes; the study's rules are
   committed before the run (`docs/GLEAGUE-RATING.md`).
@@ -768,3 +768,12 @@ Kept verbatim so nothing of the old wording is lost.
   part that moves"** (withheld salary in matching): `cap.withheldMatching` in `leagues/hawks/ruleset.v1.json`, used by
   `@fa/rules` `checkTradeSalary`; provision `withheld-salary` encoded.
 
+**Dec 7** (Mon, about 6:15-6:46 PM PST; a project thread: the G League after the first wins)
+- On the card (6:17 PM PST), **"Merge and deploy after CI"**: the plan fix (PR #221) that counts the night's wins
+  before My Team is read again, keeps a newer outbid open and switches winners to two-way; its first run raised Juan
+  Nunez to $4,000 by itself (inside the cap he set Dec 6) and put Chandler, Olbrich and Tyler Smith up for two-way.
+- After the commissioner's "reset": **"ok if we get to reset the 100k each year be more aggresse when bidding single we
+  started late"**, then on the card (6:46 PM PST) **"Up to $15k a player, fill all 10"**: `front-office.json`
+  `gLeague` `maxBid` $15,000 (replaces Dec 6's $5,000), `mustHaveMaxBid` $25,000 unchanged, `openingBid` and
+  `raiseStep` $2,000, `fillTo` 10 (replaces "at least 8"); `autopilot.json` `gleagueBidMax` $15,000 and
+  `gleagueMonthMax` $100,000 (the season's budget, no monthly hold-back). Every new bid still waits for his Approve.
