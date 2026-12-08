@@ -50,6 +50,27 @@ wait on your Approve". `lib/hawks-gleague-drops.ts`:
 - Never the player page's "⚙ Force-drop": its confirm says "COMMISH: instantly drop ... with NO dead money and NO
   agent approval", so it is the commissioner's tool, and the write gate refuses `/nba/player/<id>/drop`.
 
+## Swaps: the auto drop after a win (Kyle, Dec 7 2026)
+"if you find better players and win the bid auto drop the worst player. do not draft any rookies", "or people on
+rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `swapMargin` 0.1 (`@fa/planner`
+`planGleague`):
+- **Who can go:** only a G-League bid signing (Chandler, Flowers, Olbrich, Tyler Smith today). Never a league-drafted
+  player or a rookie deal (FODS's UP/DOWN ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson; `neverDropped`),
+  never a two-way, never a player with a G-League row open, never the one just won. Ranked by the 2029-30 value × youth
+  (the same score the targets use), weakest first.
+- **The values:** from the nightly free-agent build, which since Dec 7 keeps every valued free agent (`lists.values`;
+  a signing stays in Fantrax's pool, which knows nothing of FODS). While any signing who could go has no value, no
+  swap and no drop happens by itself: the plan says so, and the "auction settled" push asks Kyle to name a drop.
+- **A full unit bids only for a better player:** a new bid or a raise needs a score at least 10% over the weakest
+  signing still on the unit (each further bid against the next weakest; a leading bid holds one already). Its reason on
+  the to-do names who would go.
+- **After the win:** the first plan after the signing post finds the unit past 10 and records a `gleague_drop` row for
+  the weakest signing, `explanation.autoSwap` true, sent at once like an auto raise (the executor lets that one row
+  through `after-approval` without a tap while `autoSwap` is on; it checks My Team's last read again and never sends a
+  rookie deal). FODS's waive form and the re-read are the same as a named drop. A push says who was dropped and why.
+- **Never twice:** a drop in flight (a row open, or made since My Team's last read) is off the unit already
+  (`dropsInFlight` → `planGleague` `dropping`), so the next hour plans no second drop.
+
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
 one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget
