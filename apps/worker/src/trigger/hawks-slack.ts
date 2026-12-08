@@ -15,6 +15,7 @@ import { FEE_NOTICE, tradeFeeDues } from "../lib/hawks-fees";
 import { autoRefresh } from "../lib/hawks-refresh";
 import { MissingSlackTokenError, offerCloses, readSlack, slackReadFailed, slackSettings, talkRows } from "../lib/hawks-slack";
 import { draftCounterReplies } from "../lib/counter-replies";
+import { scanRulings } from "../lib/admin-desk";
 import { readFileSync } from "node:fs";
 import { requireRuleset } from "@fa/rules";
 import { repoFile } from "../lib/env";
@@ -77,6 +78,14 @@ export const hawksSlack = schedules.task({
         }
         if (counters) logger.info("hawks counters", { counters });
       }
+      // The league admin desk (Kyle, Dec 8 2026): the commissioner's new posts that touch an open rules question, as
+      // Possible rulings for his Confirm on the Admin tab, one push each. Never fails the read.
+      let desk = "";
+      if (r.talk && !r.backfill) {
+        const d = await scanRulings(db, { talk: r.talk, now: new Date(), notify: (p) => notifyHawks(db, { group: "intel", kind: "possible-ruling", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 3 * 86_400_000) }) });
+        desk = d.note;
+        if (desk) logger.info("hawks admin desk", { desk });
+      }
       // A trade in the site's feed (Kyle, Dec 3 2026: "Button + auto on trades", "2 a day", "Only if it touches my
       // offers"): the league read again in the day. Its own failure never fails the Slack read.
       let refresh = "";
@@ -111,7 +120,7 @@ export const hawksSlack = schedules.task({
       // The G-League roster (Kyle, Dec 6 2026): the bot's posts this read stored, the bids and two-way switches wanted on
       // his to-do. Its own failure never fails the Slack read.
       const gleague = await runGleaguePlan(db as Parameters<typeof planGleagueRun>[0], "hourly");
-      return { note: r.note, ...(refresh ? { refresh } : {}), ...(counters ? { counters } : {}), fees, gleague };
+      return { note: r.note, ...(refresh ? { refresh } : {}), ...(counters ? { counters } : {}), ...(desk ? { desk } : {}), fees, gleague };
     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);

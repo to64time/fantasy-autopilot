@@ -805,3 +805,12 @@ Kept verbatim so nothing of the old wording is lost.
   no Approve for that drop, like an auto raise. Never a league-drafted player or one on a rookie deal (FODS's UP/DOWN
   ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
   (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.
+
+**Dec 8** (Tue, about 1:17 PM PST; a project thread: the league admin desk)
+- After the design draft (https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd): **"start building the league admin
+  desk"**. Built as drafted: the Admin tab with the rulings, the open questions, Possible rulings from the
+  commissioner's posts behind Kyle's Confirm, fees, deadlines and applications; a confirmed ruling changes the rules
+  only in a PR. Ask Memphis ships as a draft he sends himself (`autopilot.json` `commish_question: kyle`); sending it
+  from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
+  `docs/ADMIN-DESK.md`.
+

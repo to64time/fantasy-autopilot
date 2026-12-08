@@ -58,6 +58,7 @@ export function actionLabel(type: string): string {
     two_way: "two-way switch",
     fa_offer: "free-agent offer",
     gleague_drop: "G League drop",
+    league_message: "message to the commissioner",
   };
   return labels[type] ?? type.replace(/_/g, " ");
 }
