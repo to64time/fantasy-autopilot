@@ -42,7 +42,8 @@
     "maxAge": 25,
     "maxOpenBids": 3,
     "minCompeteValue": 0,
-    "exclude": []
+    "exclude": [],
+    "drop": []
   },
   "gLeagueSource": "Kyle, Dec 6 2026: \"i dont want you to call anybody up i just want you to pick up players and have a roaster\", then \"so lets build it out where you can do it\" and \"so lets set it up where you run this\". The system bids in G-League free agency on FODS and switches the players it wins to two-way by Dec 31 (the commissioner's Jan 1 deadline, a day early for the time zone), each new bid and switch behind Kyle's Approve (`gleague_bid` / `two_way` at recommend in leagues.json) until he grants auto; an outbid on a bid he approved is answered by itself up to the cap (his scope pick, Dec 6: \"auto re-bids up to a per-player cap\"); never a call-up. \"having at least 8 would be nice\" (fillTo 8). \"the main thing is finding young players\" (youthWeight). Spending card, Dec 6 5:44 PM PST: \"Up to $25k each, full $100k\" (seasonSpend), narrowed the same evening: \"dont go to 25k just for no reason\", \"only if they are must have\" (maxBid $5k for anyone, mustHaveMaxBid $25k for the names in mustHave). G-League cash cannot be traded in this league (Kyle, Dec 6: \"you cant use cash as an assest\"), so nothing is kept back. The commissioner (#questions-or-commish-help, Dec 7 2026): the budget resets to $100k every season (no carryover), so Kyle, Dec 7 2026: \"ok if we get to reset the 100k each year be more aggresse when bidding single we started late\"; his card, Dec 7 6:46 PM PST: \"Up to $15k a player, fill all 10\" (maxBid $15k, mustHaveMaxBid $25k, openingBid and raiseStep $2k, fillTo 10). No two-way switches (Kyle, Dec 7 2026, 6:59 PM PST: \"none i want to cut someone instead i dont want to spend any salary cap money\"; twoWays 0): the winners stay on G-League contracts.",
   "pickups": {

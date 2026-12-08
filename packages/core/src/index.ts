@@ -40,6 +40,9 @@ export const ACTION_TYPES = [
   "two_way",
   // A minimum-contract offer to a free agent's agency on FODS (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md).
   "fa_offer",
+  // A G-League signing let go on FODS's owner waive form (Kyle, Dec 7 2026: yes to the cloud dropping G-League players,
+  // each on his Approve). Never the commissioner's force-drop.
+  "gleague_drop",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 

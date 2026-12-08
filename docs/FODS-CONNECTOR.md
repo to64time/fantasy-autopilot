@@ -139,3 +139,16 @@ makes `hawks-read` load that one page in the read-only cloud browser (the stored
 and keep it whole as a `fods-page` snapshot (period key = the path). Only `/nba/my-team`, `/nba/gleague-fa`,
 `/nba/player/<uuid>` and `/nba/waive?player=<uuid>` may be read. Hidden inputs and meta tags named like a csrf / token
 / nonce keep their names, not their values, and the stored login is cut. The note lists the page's form actions.
+
+## The owner's waive form, the G-League drop (Dec 7 2026)
+Read by the cloud's `fods-page` read on Kyle's account (Ulrich Chomche; fixture `waive-2026-12-07-chomche.html`).
+`/nba/waive?player=<uuid>` shows "WAIVING <name> · current team: <team>". It then shows the form `POST /nba/waive` with
+`player_id`, one `dm_<season>` per contract year (the dead money, pre-filled; later years `disabled` until more
+stretch years are picked in a select with no name) and an optional `notes` to the agent. A G-League or two-way
+contract says "No cap hit ... off the cap ... no dead money", and every year is 0. The page calls it a request to the
+player's agent, but Chomche's waive (by hand, Dec 7) went through at once: his page showed Free Agent. My Team's row links to it ("WAIVE / WAIVE & STRETCH"), and so does the player page
+("WAIVE — SUBMIT TO AGENT"). The player page's "⚙ Force-drop" (`/nba/player/<id>/drop`) confirms "COMMISH: instantly
+drop": the commissioner's, refused by the gate. Write kind `gleague-waive` (`^/nba/waive$`). `waiveGleaguePlayer`
+(`src/gleague.ts`) sends it only for an off-cap contract with $0 in every year sent and posts nothing otherwise. It
+confirms from a re-read (off the Hawks, or a waive pending) and returns the pages after the post. FODS answers with
+toasts (`showToast("...", "success")`), which `pageToasts` reads.

@@ -39,13 +39,17 @@ export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
  * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
  * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
  */
-export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer";
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive";
 export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
   lineup: /^\/nba\/lineup\/submit$/,
   "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
   "two-way": /^\/nba\/player\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/two-way$/,
   // A minimum-contract offer to a free agent's agency (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md).
   "fa-offer": /^\/nba\/offers\/submit$/,
+  // The owner's waive form: a request to the player's agent (Kyle, Dec 7 2026: the cloud drops G-League players on his
+  // Approve). The connector sends it only for an off-cap G-League contract with $0 dead money (`waiveGleaguePlayer`);
+  // the commissioner's force-drop (`/nba/player/<id>/drop`) stays refused below.
+  "gleague-waive": /^\/nba\/waive$/,
 };
 
 /**

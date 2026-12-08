@@ -19,6 +19,7 @@ const KIND_LABEL: Record<MoveKind, string> = {
   read_refresh: "Refresh after a league trade",
   gleague_bid: "G-League bid",
   two_way_convert: "Two-way conversion",
+  gleague_drop: "G-League drop (waive to his agent)",
   offer_decline: "Decline a losing offer",
   trade_pitch: "Send a trade pitch",
   trade_counter: "Send a counter",

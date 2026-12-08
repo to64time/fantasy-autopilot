@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 5w (the FODS login and G-League drops from the cloud) — Mon Dec 7, 2026, from about 6:10 PM PST: PR #222 and the drop PR on `claude/project-thread-c1p88t`
+- Kyle: **"ok set up the priavte thing"** (the FODS login stored privately). It was already done: `FODS_USERNAME` /
+  `FODS_PASSWORD` on Trigger.dev Production since Nov 21 (Actions → Trigger.dev runs, run 47968864992, names only; no
+  `FODS_COOKIE`), and every nightly `hawks-cap` read since then got in (latest Sun Dec 6, 11:39 PM PST) with no
+  sign-in exception. The Claude app's browser pane on his PC is a separate browser: he signs in there himself.
+- Kyle: **"yes"** to building G-League drops into the cloud, each on his Approve. FODS's owner waive form had never
+  been read, so PR #222 (merged 6:33 PM PST, Deploy jobs) added the read-only `fods-page` read. Three captures with the
+  stored login (6:40 PM PST): Chomche's waive page (`POST /nba/waive`: `player_id`, `dm_2026` = 0, `notes`; "No cap
+  hit ... no dead money"), his player page (its "⚙ Force-drop" confirms "COMMISH: instantly drop"), and My Team (the
+  row's "WAIVE / WAIVE & STRETCH" link).
+- Told the G-League thread, which was about to drop Chomche in the browser pane, not to use the force-drop. It used
+  the owner's form. FODS processed it at once (Free Agent, no agent step, G League 10/10, budget $93,000). The
+  coordinator asked that no cloud drop be run, so `gLeague.drop` starts empty.
+- Built: `gleague_drop` (migration 0017, `leagues.json` recommend, `autopilot.json` approve, site labels),
+  `@fa/connector-fods` `parseWaivePage` / `pageToasts` / `waiveGleaguePlayer` and write kind `gleague-waive`,
+  `apps/worker` `lib/hawks-gleague-drops.ts` (named drops become to-do rows, hourly) and the executor's drop branch
+  (keeps the pages after the post). Fixture `waive-2026-12-07-chomche.html`. Tests: 10 connector and 10 worker tests
+  are new; the affected packages pass (677) and the typecheck passes.
+
 ## Session 5v (the commissioner questions) — Sun Dec 6, 2026, from about 8:31 PM PST, to Mon Dec 7: PR #220 on `claude/project-thread-r706nv`
 - Kyle: a deep dive of the CBA before sending Memphis the 18 open questions. Read the repo's CBA (Oct 9), the live
   Drive CBA (revised Nov 20: G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1), the
