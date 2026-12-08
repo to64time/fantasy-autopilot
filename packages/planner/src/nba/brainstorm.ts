@@ -94,7 +94,11 @@ export interface TradeReaction {
 }
 
 export interface BrainstormInput {
-  me: { name: string; players: BrainstormAsset[]; picks: BrainstormAsset[] };
+  /**
+   * `draftees`: every one of my picks in the coming draft, tradeable or not, valued as the draft board expects (the
+   * summer plan's roster next summer; `summerUses` falls back to the coming draft's `picks`).
+   */
+  me: { name: string; players: BrainstormAsset[]; picks: BrainstormAsset[]; draftees?: BrainstormAsset[] };
   teams: BrainstormTeam[];
   rules: HawksTradeRules;
   /** Today's window (×decay a season), shown beside. */

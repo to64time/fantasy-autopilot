@@ -268,6 +268,23 @@ export const Cap = z.object({
    * apron #2 takes no salary back; an RFA who signed with another team goes only to that team (the Deni Avdija rule).
    */
   signAndTrade: cited(z.object({ receiverEndsBelowApron1: z.literal(true), senderOverApron2TakesNoSalary: z.literal(true), offerSheetTeamOnly: z.literal(true) })).optional(),
+  /**
+   * Contract limits (the league office tab and CBA Pg. 9-10): the max as a share of the soft cap and the minimum salary,
+   * each by NBA tenure (`minYears` and up, lowest first); the most seasons a free agent signs for without Bird rights
+   * (cap room, an RFA's offer sheet, the MLE: four), with raises of `raise` of year 1 each season after; a max with Bird
+   * rights up to `birdMaxSeasons` at `birdMaxRaise`; a player `age38.age` or older at most `age38.seasons`.
+   */
+  contracts: cited(
+    z.object({
+      maxShare: z.array(z.object({ minYears: z.number().int().min(0), share: z.number().positive().max(1) })).min(1),
+      minimum: z.array(z.object({ minYears: z.number().int().min(0), salary: z.number().positive() })).min(1),
+      seasons: z.number().int().min(1),
+      raise: z.number().min(0),
+      birdMaxSeasons: z.number().int().min(1),
+      birdMaxRaise: z.number().min(0),
+      age38: z.object({ age: z.number().int().positive(), seasons: z.number().int().min(1) }),
+    }),
+  ).optional(),
   /** The reversal (Pg. 6): within `hours` of both teams accepting, for these reasons. */
   reversal: cited(z.object({ hours: z.number().positive(), reasons: z.array(z.string().min(1)).min(1) })).optional(),
 });

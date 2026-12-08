@@ -820,6 +820,16 @@ Kept verbatim so nothing of the old wording is lost.
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
 
+**Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
+- **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
+  free-agency plan for the room and a fix to the free-agent grades (1, the daily GM session, is another thread).
+- How the summer plan charges a signing's salary: his card (3:00 PM), **"Free until 2029-30"**: salary in 2027-28 and
+  2028-29 costs nothing (room unused then is lost, and under the soft cap it costs no league fee), and from 2029-30
+  on it is charged at what the money buys at the going rate. Over "What the money buys" every season (nearly every
+  signing below 0: each benches someone) and "As trades are today" (the old flat grade). Lives in
+  `leagues/hawks/front-office.json` `summer.charge: "compete"` (`@fa/planner` `SummerCharge`;
+  `docs/OFFSEASON-PLANNER.md` → Summer 2027).
+
 **Dec 8** (Tue, about 2:14-2:17 PM PST; the project chat, then a project thread: the daily GM session)
 - On the next builds (1 the daily GM session, 2 moving tasks to auto, 3 the 2027 offseason tools): **"lets do 1 and
   3"**, 1 being "a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up
