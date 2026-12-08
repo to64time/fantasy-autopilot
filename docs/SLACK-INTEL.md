@@ -329,6 +329,14 @@ brought none. `@fa/planner` `nba/dm-reads.ts` (subpath `nba-dm-reads`; pure) and
   ```
   The talk is rebuilt at the hourly read; a DM after `talk_read` is read with the Slack connector (Kyle's DMs in the
   search, `after:` the day). Nothing is posted: a reply goes out only when Kyle says to send it (CLAUDE.md → Slack posts).
+- **The daily GM session** (Kyle, Dec 8 2026: "lets do 1 and 3", 1 being "a scheduled Claude run each day that reads
+  your DMs, handles replies and negotiations, and writes up rulings"; his cards "Morning, about 9:15 AM PT" and "One tap
+  each, sent as you"; `docs/GM-SESSION.md`): each morning a scheduled Claude session does this chat read by itself from
+  the later of "DMs read through" and the last session's `readThrough`, writes the GM's read of every conversation and
+  drafts at most 5 replies. The worker checks each draft (a 1:1 DM, the post still unanswered and under 72 h, his voice,
+  every player named; a trade reply graded and salary-checked, a counter that costs the other team more than 1 point a
+  game refused) and puts it on his to-do as a `trade_propose` row (`payload.gm`), behind his Approve; his tap sends it
+  as him, like a pitch. The GM desk on `/autopilot` shows the read; a chat after it starts from its `readThrough`.
 
 ## Trades in the feed (build B; Kyle, Dec 3 2026: "B: same-day refresh", "Button + auto on trades", "2 a day", "Only if it touches my offers")
 The league map, every roster and payroll, the buyers and the ideas are read once a night; on Dec 3 the rosters and

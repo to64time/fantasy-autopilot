@@ -820,7 +820,20 @@ Kept verbatim so nothing of the old wording is lost.
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 5z: realistic trade asks)
+**Dec 8** (Tue, about 2:14-2:17 PM PST; the project chat, then a project thread: the daily GM session)
+- On the next builds (1 the daily GM session, 2 moving tasks to auto, 3 the 2027 offseason tools): **"lets do 1 and
+  3"**, 1 being "a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up
+  rulings". Built as a claude.ai scheduled task on his Claude plan ($0) that follows `docs/GM-SESSION.md`, with the
+  Supabase connector only (no Slack connector: it reads the hourly read's stored talk and cannot post).
+- On how its DM replies go out, the card **"One tap each, sent as you"**: every reply it drafts waits for his Approve
+  on that message and is then sent from his own Slack, without the "Sent using @Claude" tag, like a pitch
+  (`dm_reply`, `trade_counter`, `trade_accept`, `offer_decline` at `approve` in `leagues/autopilot.json`). This adds
+  the GM session's replies to the posts CLAUDE.md allows. Lives in `apps/worker` `lib/gm-session.ts`.
+- On when it runs, the card **"Morning, about 9:15 AM PT"**: a fresh session each day about 9:15 AM PT, after the 9 AM
+  plan and inside the 9 AM-7 PM window of `hawks-execute`, which takes its output. The task is created only after the
+  PR merges (the runbook must be on main).
+
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6a: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
