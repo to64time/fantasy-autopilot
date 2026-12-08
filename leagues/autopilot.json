@@ -19,7 +19,7 @@
         "dpe_use": "shadow",
         "fee_payment": "kyle",
         "league_post": "kyle",
-        "commish_question": "kyle",
+        "commish_question": "approve",
         "call_up": "never",
         "commissioner_control": "never"
       },
@@ -35,7 +35,7 @@
         "offer_decline": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
         "trade_counter": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
         "trade_accept": "Kyle, Dec 6 2026 (autopilot brainstorm, \"Counter-offer autopilot: when someone counters a pitch, it drafts a short reply for your one tap\"; \"build them all\"): a reply to another owner's counter, drafted by the counter-offer autopilot (apps/worker lib/counter-replies.ts), sent as him after his Approve. Every reply waits for his tap whatever this tier says.",
-        "commish_question": "The league admin desk's \"Ask Memphis\" DM (Kyle, Dec 8 2026: \"start building the league admin desk\"; docs/ADMIN-DESK.md): kyle = the site drafts the DM on his to-do and he sends it himself. approve (Approve sends it from his Slack, as him, with SLACK_SEND_TOKEN) only on his word, with leagues.json hawks automation league_message: approve; CLAUDE.md then lists it beside the pitches."
+        "commish_question": "The league admin desk's \"Ask Memphis\" DM (Kyle, Dec 8 2026: \"start building the league admin desk\"; card \"Send on my Approve\": \"One tap sends it from your Slack as you, no Claude tag, like trade pitches\"; docs/ADMIN-DESK.md): the ticked questions as one short DM, sent from his Slack as him with SLACK_SEND_TOKEN only after his Approve on that message (leagues.json hawks automation league_message: approve)."
       },
       "limits": {
         "gleagueBidMax": 15000,

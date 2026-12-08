@@ -30,10 +30,10 @@ questions still open for him, fees owed, deadlines in the next 30 days and reque
 ## Ask Memphis
 - The Admin tab lists the open questions with boxes; **Ask Memphis** drafts one short numbered DM (`askMemphisText`,
   in the desk's order; one question: "Quick rules question: ...").
-- The autopilot's `commish_question` tier decides what happens (`leagues/autopilot.json`). As shipped it is **`kyle`**:
-  the DM goes on the to-do as a by-hand `league_message` row; Kyle sends it himself and taps Done. Nothing is sent.
-- `approve` only on Kyle's word, with `leagues.json` hawks `automation.league_message: approve` (else the site refuses
-  the Approve): the row waits for his Approve and `hawks-execute` sends it from his Slack as him with
+- The autopilot's `commish_question` tier decides what happens (`leagues/autopilot.json`). It shipped at `kyle` (a
+  by-hand to-do row he sends himself) and is **`approve`** since Kyle's card of Dec 8 2026, **"Send on my Approve"**,
+  with `leagues.json` hawks `automation.league_message: approve` (without it the site refuses the Approve): the row
+  waits for his Approve and `hawks-execute` sends it from his Slack as him with
   `SLACK_SEND_TOKEN` (`lib/pitch-send.ts` `SEND_TYPES`), re-read, once, never in quiet hours. The DM goes to his
   newest DM with the commissioner's team in the league talk; none, nothing is drafted for sending.
 

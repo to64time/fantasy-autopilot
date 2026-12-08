@@ -16,8 +16,8 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
   lottery draw / 3rd-worst tie, G-League salaries in matching), each with its source; his posts that touch an open
   question become Possible rulings (one push each) for Kyle's Confirm; fees, deadlines and the DPE line. Ask Memphis
-  drafts one short DM on the to-do that Kyle sends himself (`commish_question: kyle`); sending it on his Approve is
-  built but off until he says.
+  drafts one short DM, sent from his Slack as him on his Approve (his card "Send on my Approve", Dec 8; live once
+  this change is merged, Set up database writes `league_message: approve`, and Vercel builds).
 - **G-League drops from the cloud, on Kyle's Approve** (Session 5w; the drop PR on `claude/project-thread-c1p88t`, live
   once merged, Set up database applies migration 0017 and seeds `gleague_drop: recommend`, and Deploy jobs runs;
   `docs/GLEAGUE.md` → Drops). Kyle: "yes" to the cloud making drops. A name in `front-office.json` `gLeague.drop` (with
@@ -133,9 +133,6 @@ time and giving each conversation the GM's full read, then moves this line (CLAU
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The admin desk** (Session 5y): merge and deploy; and whether Ask Memphis may send the DM from his Slack on his
-  Approve (`commish_question: approve` + `leagues.json` `league_message: approve` + CLAUDE.md's Slack rule) or stay a
-  draft he sends.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
   its pushes stop with 5g's fix. Dead on the Trades page closes it, if that offer is gone.
 - **Ben Simmons' DPE** (flagged, **$2.695M**, one incoming expiring contract or a 1-year signing, until Jan 15): apply
