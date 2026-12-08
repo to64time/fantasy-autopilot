@@ -21,6 +21,7 @@ entries as they were written.
   export); MLBAM's notice allows individual, non-commercial, non-bulk use, so the backfill and pitch-level kinds are
   gated on his word.
 - Tests: 19 (pytest, no network). TS CI and Vercel skip `mlb/`.
+
 ## Session 5z (the daily GM session) — Tue Dec 8, 2026, from about 2:15 PM PST: the PR on `claude/project-thread-wadlse`
 - Kyle, on the coordinator's list of three builds: **"lets do 1 and 3"** (1 the daily GM session, 3 the 2027 offseason
   tools in their own thread). His cards: replies go out **"One tap each, sent as you"**; it runs **"Morning, about
