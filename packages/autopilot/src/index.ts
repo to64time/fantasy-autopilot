@@ -28,6 +28,7 @@ export const MOVE_KINDS = [
   "gleague_bid",
   "two_way_convert",
   "gleague_drop",
+  "commish_question",
   "offer_decline",
   "trade_pitch",
   "trade_counter",

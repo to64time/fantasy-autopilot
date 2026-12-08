@@ -1,0 +1,302 @@
+{
+  "season": "2026-27",
+  "note": "The league admin desk (Kyle, Dec 8 2026: \"start building the league admin desk\"; design https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd): the commissioner's rulings and the questions still open for him, each with its source. Read by @fa/planner nba/admin-desk.ts, the site's Admin tab and the hourly Slack read (a post by the commissioner whose words match an open question becomes a Possible ruling for Kyle's Confirm). A ruling is added here, with its source, only from a post Kyle confirmed or a chat that read the source; the rule it settles changes in leagues/hawks/ruleset.v1.json in the same PR. Never a guessed ruling.",
+  "commissioner": {
+    "team": "Memphis Grizzlies",
+    "author": "\\bcommish\\b|\\bcommissioner\\b",
+    "channels": ["questions-or-commish-help", "league-announcements", "payroll-updates", "gleaguebidding"]
+  },
+  "rulings": [
+    {
+      "id": "gleague-budget-reset",
+      "date": "2026-12-07",
+      "text": "The G-League budget resets to $100,000 each season: nothing carries over.",
+      "topic": "G League",
+      "settles": "gleague-budget-carryover",
+      "source": { "source": "slack-commish-answer-2026-12-07", "locator": "#questions-or-commish-help, Mon Dec 7 2026 6:05 AM PST, answer 1", "quote": "1) reset", "url": "https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009" }
+    },
+    {
+      "id": "gleague-rights-two-seasons",
+      "date": "2026-12-07",
+      "text": "A won G-League bid holds the player's rights for 2 seasons (the CBA's Pg. 4 example of 3 is out of date).",
+      "topic": "G League",
+      "settles": "gleague-rights-length",
+      "source": { "source": "slack-commish-answer-2026-12-07", "locator": "#questions-or-commish-help, Mon Dec 7 2026 6:05 AM PST, answer 2", "quote": "2) its 2 seasons - good catch on inconsistency; ill update cba", "url": "https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009" }
+    },
+    {
+      "id": "withheld-only-part-that-moves",
+      "date": "2026-12-07",
+      "text": "When salary is withheld in a trade, only the part that moves counts for salary matching.",
+      "topic": "Trades",
+      "settles": "withheld-salary",
+      "source": { "source": "slack-commish-answer-2026-12-07", "locator": "#questions-or-commish-help, Mon Dec 7 2026 6:05 AM PST, answer 3", "quote": "3) only part that moves", "url": "https://thedynastyassociation.slack.com/archives/C02DX2HGKBK/p1796652338899009" }
+    },
+    {
+      "id": "tax-per-tier",
+      "date": "2026-12-06",
+      "text": "The fee is each tier's rate on the part of payroll inside that tier, by the dollar (the league sheet's Fees match it to the cent for ten teams).",
+      "topic": "Fees",
+      "settles": "tax-method",
+      "source": { "source": "league-sheet-2026-12-06", "locator": "Franchise Financial Status tab, Fees column", "url": "https://docs.google.com/spreadsheets/d/1pRcznYV5wsdKDejrDL6XaMobxTAUoVcDj_RLhwskCsQ/edit" }
+    },
+    {
+      "id": "tpmle-two-years",
+      "date": "2026-12-06",
+      "text": "A taxpayer's mid-level runs up to 2 years with 5% raises: $6,064,000 in 2026-27.",
+      "topic": "Signings",
+      "settles": "tpmle-length",
+      "source": { "source": "league-sheet-2026-12-06", "locator": "League Office tab", "quote": "Tax Payers Mid-Level Exception (TPMLE) tax payer: up to 2 years, 5% variance", "url": "https://docs.google.com/spreadsheets/d/1pRcznYV5wsdKDejrDL6XaMobxTAUoVcDj_RLhwskCsQ/edit" }
+    },
+    {
+      "id": "apron-band-after-trade",
+      "date": "2026-12-06",
+      "text": "A team's apron band for a trade is judged on its payroll after the trade.",
+      "topic": "Trades",
+      "settles": "trade-band-basis",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 6 Trade Aggregation" }
+    },
+    {
+      "id": "gleague-contracts-off-payroll",
+      "date": "2026-11-29",
+      "text": "Standard contracts in the G-League unit are off payroll while down and are billed as a payroll increase when called up.",
+      "topic": "G League",
+      "settles": "g-league-salaries",
+      "source": { "source": "league-sheet-2026-12-06", "locator": "Team Salary = main roster + dead money (Hawks $202,578,270); #payroll-updates call-up bills Oct 21 to Nov 29" }
+    },
+    {
+      "id": "dead-money-each-season",
+      "date": "2026-11-30",
+      "text": "Dead money counts in each season it covers.",
+      "topic": "Cap",
+      "settles": "dead-money-seasons",
+      "source": { "source": "slack-waiver-answer-2026-11-30", "locator": "An assistant commissioner's answers to Kyle's waiver questions, Nov 30 2026" }
+    },
+    {
+      "id": "fee-per-move",
+      "date": "2026-12-04",
+      "text": "Fees are billed per move that raises payroll; pay within 48 hours or the trade can be reversed.",
+      "topic": "Fees",
+      "settles": "fee-48-hours",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 6 (B); the commissioner in Kyle's DM, Fri Dec 4 2026 5:30 PM PST", "quote": "its a pay by transaction system for us ... We bill per move essentially if it bumps your salary" }
+    },
+    {
+      "id": "two-ways-off-cap",
+      "date": "2026-11-25",
+      "text": "Two-way contracts never count against the cap in season; only a year-3 cap hold in the offseason.",
+      "topic": "G League",
+      "source": { "source": "slack-league-announcements", "locator": "#questions-or-commish-help, Nov 25 2026" }
+    },
+    {
+      "id": "two-way-82-games",
+      "date": "2026-11-16",
+      "text": "A G-League contract that passes 82 career NBA games loses two-way eligibility and is released at the offseason.",
+      "topic": "G League",
+      "source": { "source": "slack-league-announcements", "locator": "#questions-or-commish-help, Nov 16 2026" }
+    },
+    {
+      "id": "updown-no-cooldown",
+      "date": "2026-11-05",
+      "text": "No cooldown between up/down moves; only league-drafted players from the last two drafts go up and down, and two-way slots are filled by G-League free agents after winning them.",
+      "topic": "G League",
+      "settles": "updown-wording",
+      "source": { "source": "slack-league-announcements", "locator": "#questions-or-commish-help, Nov 5 2026" }
+    },
+    {
+      "id": "gleague-max-ten",
+      "date": "2026-09-30",
+      "text": "The G-League unit holds at most 10 players (Dallas was called illegal for going over 10).",
+      "topic": "G League",
+      "settles": "gleague-max",
+      "source": { "source": "slack-league-announcements", "locator": "Slack, Sep 30 2026 (the commissioner on Dallas: \"over 10\")" }
+    },
+    {
+      "id": "agent-beats-bid",
+      "date": "2026-10-25",
+      "text": "An agent's contact for a real NBA deal beats any G-League bid.",
+      "topic": "G League",
+      "source": { "source": "slack-league-announcements", "locator": "#questions-or-commish-help, Oct 25" }
+    }
+  ],
+  "questions": [
+    {
+      "id": "jan1-cutoff-time",
+      "question": "What time on Jan 1 do G-League free agency and two-way declarations close?",
+      "why": "Sets the last safe day for a new G-League bid (the plan uses Dec 28-30).",
+      "status": "open",
+      "words": "\\bjan(?:uary)?\\.? ?1(?:st)?\\b|\\b1/1\\b|\\bdeadline\\b[^.?!\\n]{0,40}\\b(?:g[- ]?league|two[- ]?way|bid)",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3 (two-ways announced by Jan 1); the Nov 20 CBA (G-League free agency closes Jan 1)" }
+    },
+    {
+      "id": "lottery-draw",
+      "question": "How many picks does the lottery draw, and how is a tie for the 3rd-worst record broken?",
+      "why": "Decides how much the bottom-3 finish is worth and where a tie lands.",
+      "provision": "lottery-draw",
+      "status": "open",
+      "words": "\\blottery\\b|\\bping ?pong\\b|\\btie ?break",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 10 Draft Lottery (the odds chart is sent before the lottery)" }
+    },
+    {
+      "id": "gleague-salary-matching",
+      "question": "Does a G-League standard contract's salary count for salary matching in a trade?",
+      "why": "The trade checker calls such trades unclear until it is known.",
+      "provision": "g-league-salaries",
+      "status": "open",
+      "words": "\\bg[- ]?league\\b[^.?!\\n]{0,60}\\b(?:match|salary|trade)|\\b(?:match|matching)\\b[^.?!\\n]{0,60}\\bg[- ]?league\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3 G-League Rosters; Pg. 5-6 Trades" }
+    },
+    {
+      "id": "two-ways-main-roster",
+      "question": "Do two-way contracts count toward the 15-man main roster?",
+      "why": "Pg. 2 says \"includes two-ways\"; FODS shows them outside the 15.",
+      "provision": "two-ways-main-roster",
+      "status": "settled",
+      "note": "Settled enough to play by (Dec 6 deep dive): FODS keeps two-ways in their own unit outside the 15; Kyle is making no two-way switches this season.",
+      "words": "\\btwo[- ]?ways?\\b[^.?!\\n]{0,40}\\b15\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 2 Rosters" }
+    },
+    {
+      "id": "ir-eligibility",
+      "question": "Which injury designations qualify a player for IR?",
+      "why": "The system never moves anyone onto IR until it is known.",
+      "provision": "ir-eligibility",
+      "status": "settled",
+      "note": "Fantrax's league rules govern IR (3-period lag), Oct 20 read.",
+      "words": "\\binjured reserve\\b|\\bIR\\b",
+      "source": { "source": "fantrax-rules", "locator": "League Rules Summary, IR" }
+    },
+    {
+      "id": "fee-48-hours",
+      "question": "When do the 48 hours to pay a fee increase start?",
+      "why": "Times the fee nudge.",
+      "status": "answered",
+      "answer": "fee-per-move",
+      "note": "The commissioner, Dec 4: \"No rush\". The nudge keeps counting from the trade's post.",
+      "words": "\\b48\\b|\\bpay(?:ment)?\\b[^.?!\\n]{0,30}\\bfee",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 6 (B)" }
+    },
+    {
+      "id": "buyouts",
+      "question": "How do buyouts and waive-and-stretch work?",
+      "why": "Two CBA pages read differently.",
+      "provision": "buyouts",
+      "status": "settled",
+      "note": "Kyle, Dec 6 2026: \"if the cba says it that is the answer\" (Pg. 10: stretch up to five years, evenly).",
+      "words": "\\bbuy[- ]?outs?\\b|\\bstretch",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 10" }
+    },
+    {
+      "id": "tpmle-length",
+      "question": "How long may a taxpayer's mid-level contract run?",
+      "why": "Pg. 8 and Pg. 9 read differently.",
+      "provision": "tpmle-length",
+      "status": "answered",
+      "answer": "tpmle-two-years",
+      "words": "\\bTPMLE\\b|\\bmid[- ]?level\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 8-9" }
+    },
+    {
+      "id": "tax-method",
+      "question": "Is the fee counted per tier by the dollar, or in whole-$1M steps?",
+      "why": "Prices every trade's fee.",
+      "provision": "tax-method",
+      "status": "answered",
+      "answer": "tax-per-tier",
+      "words": "\\b(?:luxury )?tax\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 1 Additional Salary Fees" }
+    },
+    {
+      "id": "trade-band-basis",
+      "question": "Is a team's apron band for a trade judged before or after the trade?",
+      "why": "Decides which matching rule applies.",
+      "provision": "trade-band-basis",
+      "status": "answered",
+      "answer": "apron-band-after-trade",
+      "words": "\\bapron\\b|\\b110 ?%|\\b125 ?%",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 5-6" }
+    },
+    {
+      "id": "withheld-salary",
+      "question": "When salary is withheld, which figure counts for matching?",
+      "why": "Changes every trade with retained salary.",
+      "provision": "withheld-salary",
+      "status": "answered",
+      "answer": "withheld-only-part-that-moves",
+      "words": "\\bwith(?:held|hold)\\b|\\bretain",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 5" }
+    },
+    {
+      "id": "gleague-budget-carryover",
+      "question": "Does unused G-League budget carry over to next season?",
+      "why": "Sets how much to spend this season.",
+      "status": "answered",
+      "answer": "gleague-budget-reset",
+      "words": "\\bbudget\\b|\\bcarry ?over\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3" }
+    },
+    {
+      "id": "gleague-rights-length",
+      "question": "Does a won G-League bid hold rights for 2 or 3 seasons?",
+      "why": "Pg. 3 and the Pg. 4 example disagree.",
+      "status": "answered",
+      "answer": "gleague-rights-two-seasons",
+      "words": "\\brights\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3-4" }
+    },
+    {
+      "id": "g-league-salaries",
+      "question": "Do G-League standard contracts count on payroll?",
+      "why": "Changes payroll and fees.",
+      "provision": "g-league-salaries",
+      "status": "answered",
+      "answer": "gleague-contracts-off-payroll",
+      "words": "\\bg[- ]?league\\b[^.?!\\n]{0,40}\\bpayroll\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3" }
+    },
+    {
+      "id": "dead-money-seasons",
+      "question": "Does dead money count in next season's totals?",
+      "why": "Changes next summer's room.",
+      "status": "answered",
+      "answer": "dead-money-each-season",
+      "words": "\\bdead (?:money|cap)\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 10" }
+    },
+    {
+      "id": "gleague-max",
+      "question": "Is the G League max 10 players or 15?",
+      "why": "The CBA says 10; a Sep 29 post said 15.",
+      "status": "answered",
+      "answer": "gleague-max-ten",
+      "words": "\\bg[- ]?league\\b[^.?!\\n]{0,40}\\b(?:10|15|max)\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 2-3" }
+    },
+    {
+      "id": "updown-wording",
+      "question": "Who may move up and down: players under two NBA years, or league draftees from the last two drafts?",
+      "why": "Pg. 3's two wordings differ.",
+      "status": "answered",
+      "answer": "updown-no-cooldown",
+      "words": "\\bup ?/ ?down\\b|\\bup and down\\b",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3" }
+    },
+    {
+      "id": "released-draftee",
+      "question": "Can a released league draftee be signed to the G League again?",
+      "why": "Low stakes for the Hawks this season.",
+      "status": "dropped",
+      "note": "Dropped as low stakes (Dec 6 deep dive).",
+      "words": "\\breleased\\b[^.?!\\n]{0,40}\\bdraft",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3" }
+    },
+    {
+      "id": "apron2-one-for-many",
+      "question": "Within apron 2, can one outgoing contract cover two incoming ones?",
+      "why": "Only matters for an apron-2 trade; the Hawks are under apron 1.",
+      "provision": "apron2-one-for-many",
+      "status": "dropped",
+      "note": "Dropped as low stakes (Dec 6 deep dive).",
+      "words": "\\bapron ?(?:2|two|#2)\\b|\\baggregat",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 6 Trade Aggregation" }
+    }
+  ]
+}

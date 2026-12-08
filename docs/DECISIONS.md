@@ -811,3 +811,11 @@ Kept verbatim so nothing of the old wording is lost.
   the whole 2026-27 season (no switch is proposed; the three he cancelled Dec 7 stay cancelled), and that a unit past
   FODS's 10 is brought back by cutting: the auto drop of the weakest G-League bid signing (`gLeague.autoSwap`), never a
   rookie or a rookie deal. Lives in `docs/GLEAGUE.md` → Swaps.
+
+**Dec 8** (Tue, about 1:17 PM PST; a project thread: the league admin desk)
+- After the design draft (https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd): **"start building the league admin
+  desk"**. Built as drafted: the Admin tab with the rulings, the open questions, Possible rulings from the
+  commissioner's posts behind Kyle's Confirm, fees, deadlines and applications; a confirmed ruling changes the rules
+  only in a PR. Ask Memphis ships as a draft he sends himself (`autopilot.json` `commish_question: kyle`); sending it
+  from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
+  `docs/ADMIN-DESK.md`.

@@ -43,6 +43,10 @@ export const ACTION_TYPES = [
   // A G-League signing let go on FODS's owner waive form (Kyle, Dec 7 2026: yes to the cloud dropping G-League players,
   // each on his Approve). Never the commissioner's force-drop.
   "gleague_drop",
+  // A DM to the commissioner from the league admin desk (Kyle, Dec 8 2026: "start building the league admin desk"):
+  // the open rules questions he ticked, drafted by "Ask Memphis"; sent as him only behind his Approve, and only once
+  // the autopilot's `commish_question` tier is `approve` (his word); otherwise a draft he sends himself.
+  "league_message",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 

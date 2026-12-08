@@ -169,6 +169,20 @@ export interface LeagueSettings {
    * or Used by Kyle on the Cap tab. Set by the worker (the flag) and the site; Set up database never touches them.
    */
   dpes?: DpeRecord[];
+  /**
+   * Kyle's Confirm or Not a ruling on a Possible ruling of the league admin desk (Kyle, Dec 8 2026; docs/ADMIN-DESK.md),
+   * by the commissioner's post id, the newest per post. Set on the Admin tab only; Set up database never touches them.
+   */
+  deskDecisions?: DeskDecisionRecord[];
+}
+
+/** One Confirm or Not a ruling on the Admin tab (`@fa/planner` `CandidateDecision`). */
+export interface DeskDecisionRecord {
+  /** The commissioner's post (`<channel>:<ts>`). */
+  postId: string;
+  status: "confirmed" | "rejected";
+  at: string;
+  by: string;
 }
 
 /** One Disabled Player Exception (`settings.dpes`): flagged, approved by the commissioner, or used. */

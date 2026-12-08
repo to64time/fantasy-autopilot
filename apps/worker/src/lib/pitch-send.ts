@@ -14,10 +14,15 @@ import { type Db, actions, history, isPaused, recordIntent, recordNote, transiti
 import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 const HAWKS = "hawks";
 const TYPE: ActionType = "trade_propose";
+/**
+ * The rows this executor sends: trade pitches and counter replies (`trade_propose`), and the admin desk's "Ask
+ * Memphis" DM (`league_message`, Dec 8 2026; only behind Approve, which needs its own Approve level and tier).
+ */
+export const SEND_TYPES = ["trade_propose", "league_message"] as const satisfies readonly ActionType[];
 const SENDING = "sending to Slack";
 const ACTOR = "executor:slack";
 /** The note on a row once its Approve push went out (the 9 AM run never pushes it again). */
@@ -40,10 +45,12 @@ export interface PitchPayload {
    */
   replyTo?: string;
   reply?: "accept" | "counter" | "decline";
+  /** An "Ask Memphis" DM (the league admin desk): the questions it asks, by `admin-desk.json` id. */
+  ask?: string[];
 }
 
 /** "Reply to Denver's counter" for a reply, "Trade pitch to Denver" for a pitch. */
-export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply">) => (p.reply ? `Reply to ${p.team}'s counter` : `Trade pitch to ${p.team}`);
+export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply" | "ask">) => (p.ask ? `Questions to the commissioner` : p.reply ? `Reply to ${p.team}'s counter` : `Trade pitch to ${p.team}`);
 
 /**
  * Where a pitch to a team goes: Kyle's newest DM conversation with that team's owner, as the league talk matched it,
@@ -78,6 +85,8 @@ export interface PitchSendResult {
   note: string;
   /** A reply to a counter, not a pitch (for the outcome push's title). */
   reply?: boolean;
+  /** An "Ask Memphis" DM (for the outcome push's title). */
+  ask?: boolean;
 }
 
 /**
@@ -89,13 +98,13 @@ export async function pushWaitingPitches(
   db: Db,
   deps: { notify: (p: { title: string; body: string; actionId: string; expiresAt?: Date }) => Promise<unknown>; arm?: (actionId: string, expiresAt: Date) => Promise<unknown>; now: Date; only?: "pitches" | "replies" },
 ): Promise<{ pushed: string[]; errors: string[] }> {
-  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), eq(actions.type, TYPE), eq(actions.status, "awaiting_approval")));
+  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "awaiting_approval")));
   const pushed: string[] = [];
   const errors: string[] = [];
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.text) continue;
-    if ((deps.only === "pitches" && payload.reply) || (deps.only === "replies" && !payload.reply)) continue;
+    if ((deps.only === "pitches" && (payload.reply || payload.ask)) || (deps.only === "replies" && !payload.reply)) continue;
     if (a.approvalExpiresAt && a.approvalExpiresAt < deps.now) {
       await transition(db, { actionId: a.id, from: "awaiting_approval", to: "expired", actor: "notifier", note: "not approved in time: not sent" });
       continue;
@@ -103,7 +112,7 @@ export async function pushWaitingPitches(
     if ((await history(db, a.id)).some((e) => e.note === PUSHED)) continue;
     try {
       if (a.approvalExpiresAt) await deps.arm?.(a.id, a.approvalExpiresAt);
-      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}) })}: approve to send`, body: `Approve sends this from your Slack, as you, to ${payload.team}'s owner:\n\n${payload.text}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
+      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}) })}: approve to send`, body: `Approve sends this from your Slack, as you, to ${payload.ask ? "the commissioner" : `${payload.team}'s owner`}:\n\n${payload.text}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);
     } catch (e) {
@@ -118,13 +127,13 @@ export async function pushWaitingPitches(
  * policy's quiet hours (11 PM-8 AM Pacific) an approved pitch waits for the next pass after they end.
  */
 export async function sendSubmittedPitches(db: Db, sender: SlackSender | undefined, now: Date, opts: { quietHoursPT?: readonly [number, number] } = {}): Promise<PitchSendResult[]> {
-  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), eq(actions.type, TYPE), eq(actions.status, "submitted")));
+  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "submitted")));
   const out: PitchSendResult[] = [];
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.to || !payload.text) continue;
-    const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note, ...(payload.reply ? { reply: true } : {}) });
-    if (await isPaused(db, HAWKS, TYPE)) {
+    const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note, ...(payload.reply ? { reply: true } : {}), ...(payload.ask ? { ask: true } : {}) });
+    if (await isPaused(db, HAWKS, a.type)) {
       done("skipped", "paused");
       continue;
     }

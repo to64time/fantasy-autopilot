@@ -7,6 +7,7 @@ import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExcep
 import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/brainstorm/actions";
 import { resumeAutopilot, stopAutopilot } from "@/app/autopilot/actions";
 import { saveDpe, saveHoldChoice } from "@/app/l/[league]/cap/actions";
+import { askMemphisAction, saveDeskDecision } from "@/app/l/[league]/admin/actions";
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
 import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, saveNotifications, savePreferences, unpauseMoves } from "@/app/l/[league]/settings/actions";
@@ -46,6 +47,8 @@ export const FORM_ACTIONS = {
   saveHoldChoice,
   stopAutopilot,
   resumeAutopilot,
+  saveDeskDecision,
+  askMemphisAction,
 } satisfies Record<string, FormAction>;
 
 export type FormActionName = keyof typeof FORM_ACTIONS;

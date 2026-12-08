@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 5y (the league admin desk) — Tue Dec 8, 2026, from about 1:17 PM PST: the PR on `claude/project-thread-mni5ym`
+- Kyle: "write a draft for the league admin desk" (Sun Dec 6, 8:29 PM PST): the design doc
+  https://claude.ai/artifact/CR8T6ZW8M6mxvbasXgcjSd, updated the same evening with the CBA deep dive (18 questions
+  down to 6, then 3 after the commissioner's Dec 7 answers). Tue Dec 8: **"start building the league admin desk"**.
+- Built (`docs/ADMIN-DESK.md`): `leagues/hawks/admin-desk.json` (14 rulings, 19 questions, every row with its source;
+  3 open), `@fa/planner` `nba/admin-desk.ts`, the hourly read's Possible rulings (`apps/worker` `lib/admin-desk.ts`,
+  one push each), Confirm / Not a ruling on the new Admin tab, fees, deadlines and the DPE line there, and Ask Memphis
+  (a `league_message` row, migration 0018; tier `commish_question: kyle`, so a draft Kyle sends himself). The send
+  path on Approve is built and tested but off until his word.
+- Tests: 16 new (planner 9, worker 4, web 3); the whole suite passes (2,364) and the typecheck passes.
+
 ## Session 5x (the nightly league map's crash) — Tue Dec 8, 2026, from about 12:24 AM PST: the PR on `claude/project-thread-11dmtj`
 - Reported by the G-League thread: `hawks-league` (started by `hawks-cap`) was OOM-killed two nights running, Sun Dec 6
   and Mon Dec 7 at 11:39 PM PST, on small-2x (1 GB); the last good run was Sat Dec 5 (235 s). The watchdog alerted

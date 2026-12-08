@@ -1137,3 +1137,19 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   twice). Booked by `daily-planner` for 6:00 PM Pacific each Sunday (`weeklyReportBooking`); no schedule, no site
   read, no Browserless unit. Started by hand from Trigger.dev → Tasks → weekly-report → Test.
 - `apps/web` `/report` (linked on Home): the newest report, every section's lines.
+
+### The league admin desk (Dec 8 2026; `docs/ADMIN-DESK.md`)
+- `leagues/hawks/admin-desk.json` (rulings and questions, each with its source) read by `@fa/planner`
+  `nba/admin-desk.ts` (subpath `nba-admin-desk`): `parseAdminDesk`, `rulingCandidates` (the commissioner's posts in his
+  channels or a DM that match an open question's `words`), `rulingCandidatePush`, `askMemphisText`, `deskBoard`,
+  `commissionerDm`.
+- `apps/worker` `lib/admin-desk.ts` `scanRulings`, run by `hawks-slack` after each read (not on a backfill): the
+  `admin-desk-candidates` snapshot (candidates + pushed ids, 200 kept), one push each for a post under 48 hours old, at
+  most 3 a read. Never fails the read.
+- `@fa/db` `recordDeskDecision` (league settings `deskDecisions`: Confirm / Not a ruling per post).
+- New action type `league_message` (migration 0018) and autopilot kind `commish_question` (tier `kyle`): the site's
+  Ask Memphis makes a by-hand row (alerted, the DM in its `todo`); on `approve` an awaiting-approval row that
+  `lib/pitch-send.ts` pushes and sends like a pitch (`SEND_TYPES`; the 9 AM pitches-only push leaves it out).
+- `apps/web` `/l/[league]/admin` (tab "Admin"), `lib/admin-desk.ts` (`adminView`, `askMemphis`), actions
+  `saveDeskDecision` and `askMemphisAction`.
+
