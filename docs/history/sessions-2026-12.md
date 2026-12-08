@@ -21,6 +21,11 @@ entries as they were written.
   same list byte for byte, 3.4 GB and 19 s down to about 330 MB and 1.5 s, and it runs in a 128 MB heap. The study
   tool (`pnpm backtest:prospect`, run on a PC) keeps the whole read. Tests: 2 new; the affected packages pass (734)
   and the typecheck passes.
+- Kyle, on the card (7:13 AM PST Tue): **"Merge and deploy after CI"**. PR #226 merged after CI passed, Deploy jobs
+  (run 48090946534) at 7:15 AM. A `league-refresh` request (7:16 AM; scans-dispatch started it 7:22 AM, done 7:26 AM)
+  saved `hawks-league`, `hawks-free-agents` (300 values: Chandler 459, Olbrich 357, Tyler Smith 345, Nunez and
+  Flowers 0), `hawks-finish-odds` (watch list: no college player has 15 games yet, the most 13), the brainstorm and
+  the deadline board.
 
 ## Session 5w (the FODS login and G-League drops from the cloud) — Mon Dec 7, 2026, from about 6:10 PM PST: PR #222 and the drop PR on `claude/project-thread-c1p88t`
 - Kyle: **"ok set up the priavte thing"** (the FODS login stored privately). It was already done: `FODS_USERNAME` /
