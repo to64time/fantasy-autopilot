@@ -29,7 +29,7 @@ lets build it out where you can do it" and "so lets set it up where you run this
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
-one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` 3, `seasonSpend` $100,000 (the budget
+one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget
 resets each season: the commissioner, Dec 7 2026), `maxAge` 25, `maxOpenBids` 3, `youthWeight` (young players first),
 `exclude` (names). From his card of Dec 7 2026, 6:46 PM PST: "Up to $15k a player, fill all 10", after "be more aggresse
 when bidding single we started late" (Dec 6's $5,000 cap and "at least 8" replaced). Change them only on his word, with

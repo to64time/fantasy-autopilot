@@ -777,3 +777,7 @@ Kept verbatim so nothing of the old wording is lost.
   `gLeague` `maxBid` $15,000 (replaces Dec 6's $5,000), `mustHaveMaxBid` $25,000 unchanged, `openingBid` and
   `raiseStep` $2,000, `fillTo` 10 (replaces "at least 8"); `autopilot.json` `gleagueBidMax` $15,000 and
   `gleagueMonthMax` $100,000 (the season's budget, no monthly hold-back). Every new bid still waits for his Approve.
+- About 6:56-6:59 PM PST he cancelled the three two-way switches on the site, then: **"none i want to cut someone
+  instead i dont want to spend any salary cap money"**: `front-office.json` `gLeague` `twoWays` 0, no switch is
+  proposed; the winners stay on G-League contracts (off the cap). Replaces Dec 6's "switches the players it wins to
+  two-way".

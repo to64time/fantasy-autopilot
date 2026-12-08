@@ -36,8 +36,8 @@ part for what you change). The session log: `docs/history/` (never required read
     a refused login, a CAPTCHA or a 2-step code stops the read and alerts him. FODS is the one site with a stored
     password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
   - **The G League is the system's** (Kyle, Dec 6 2026: "pick up players and have a roaster", "so lets set it up where
-    you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS and switches the players it wins to
-    two-way by Dec 31, through the ledger (`gleague_bid`, `two_way`), Approve for each new bid and switch (an outbid on
+    you run this"; `docs/GLEAGUE.md`): it bids in G-League free agency on FODS (and, only if Kyle asks again, switches winners to two-way
+    by Dec 31: none for now, Dec 7 2026, `twoWays` 0), through the ledger (`gleague_bid`, `two_way`), Approve for each new bid and switch (an outbid on
     a bid already made is answered by itself up to the cap), FODS's own form sent from FODS's page in a Browserless
     browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $15k a player, $25k for a must-have, the full $100k
     each season (it resets), young players first, all 10 spots: Kyle, Dec 7 2026, "Up to $15k a player, fill all 10"). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,
