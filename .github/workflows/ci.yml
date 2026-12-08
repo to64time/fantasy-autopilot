@@ -16,6 +16,7 @@ on:
     # apps/web/public/ (the manifest names the icons) and this file itself.
     paths-ignore:
       - "**/*.md"
+      - "mlb/**"
       - ".claude/**"
       - ".gitignore"
       - ".env.example"

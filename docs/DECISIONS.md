@@ -843,7 +843,7 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/hawks/front-office.json` `summer.charge: "compete"` (`@fa/planner` `SummerCharge`;
   `docs/OFFSEASON-PLANNER.md` → Summer 2027).
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6b: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6c: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other

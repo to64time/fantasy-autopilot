@@ -4,14 +4,14 @@
 #
 # The site is built only when something it is built from may have changed since the last deploy: a merge that changes
 # only markdown, docs/, .claude/, .github/, the worker (apps/worker, deployed to Trigger.dev by Deploy jobs), the PC
-# executor, or tests is skipped. Anything else builds (packages/, leagues/, fixtures/, the lockfile and apps/web are
+# executor, the Python MLB model (mlb/), or tests is skipped. Anything else builds (packages/, leagues/, fixtures/, the lockfile and apps/web are
 # read by the site). When in doubt it builds.
 #
 # A skipped build still counts as one of the Hobby plan's 100 deployments a day; it saves the build itself. Claude's
 # branches (claude/**) create no deployment at all (vercel.json git.deploymentEnabled).
 set -u
 
-SKIP='(\.md$)|(^docs/)|(^\.claude/)|(^\.github/)|(^apps/worker/)|(^apps/pc-executor/)|(/test/)|(^\.gitignore$)|(^\.env\.example$)|(^vitest\.config\.ts$)'
+SKIP='(\.md$)|(^docs/)|(^\.claude/)|(^\.github/)|(^apps/worker/)|(^apps/pc-executor/)|(^mlb/)|(/test/)|(^\.gitignore$)|(^\.env\.example$)|(^vitest\.config\.ts$)'
 
 prev="${VERCEL_GIT_PREVIOUS_SHA:-}"
 if [ -z "$prev" ]; then
