@@ -95,6 +95,11 @@ export interface FreeAgentLists {
   stash: FreeAgentPick[];
   /** Free agents valued. */
   considered: number;
+  /**
+   * Every free agent's projected compete-season value, not only the lists' top: the G-League plan ranks its
+   * own signings by it once they leave the lists (a signing stays in Fantrax's pool, which knows nothing of FODS).
+   */
+  values?: Array<{ name: string; age?: number; competeValue: number }>;
   /** League fee for each $1M added at the Hawks' payroll, and the room under the luxury tax line. */
   feePerMillion?: number;
   taxRoom?: number;
@@ -235,7 +240,8 @@ export function freeAgentLists(free: readonly FreeAgentInput[], state: HawksRost
   if (full) notes.push(`The main roster is full (${state.main.used} of ${state.main.max}): "Help now" counts each add in place of ${weakest?.name ?? "the weakest player"}.`);
   if (!state.cap) notes.push("FODS's cap figures are not read yet: the salary method and the league fee are not shown.");
   if (opts.starterLine === undefined) notes.push(`No ${opts.competeSeason - 1}-${String(opts.competeSeason).slice(2)} starter line yet: the stash list is by projected value alone.`);
-  return { helpNow, stash, considered: free.length, ...(fee.perMillion !== undefined ? { feePerMillion: fee.perMillion } : {}), ...(fee.taxRoom !== undefined ? { taxRoom: fee.taxRoom } : {}), notes };
+  const values = picks.filter((p) => p.competeValue !== undefined).map((p) => ({ name: p.name, ...(p.age !== undefined ? { age: p.age } : {}), competeValue: p.competeValue! }));
+  return { helpNow, stash, considered: free.length, values, ...(fee.perMillion !== undefined ? { feePerMillion: fee.perMillion } : {}), ...(fee.taxRoom !== undefined ? { taxRoom: fee.taxRoom } : {}), notes };
 }
 
 /** The drafted WordPress post for a free agent (Operations; Kyle edits it, makes the offer or the bid, and posts it). */

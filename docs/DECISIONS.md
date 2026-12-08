@@ -797,3 +797,11 @@ Kept verbatim so nothing of the old wording is lost.
   instead i dont want to spend any salary cap money"**: `front-office.json` `gLeague` `twoWays` 0, no switch is
   proposed; the winners stay on G-League contracts (off the cap). Replaces Dec 6's "switches the players it wins to
   two-way".
+- About 7:00 PM PST: **"if you find better players and win the bid auto drop the worst player. do not draft any
+  rookies does that make sense"**, then **"or people on rookie deals"**; on the card (7:01 PM PST), **"Yes, never drop
+  them"**. `front-office.json` `gLeague` `autoSwap` true, `swapMargin` 0.1: with the unit full, a new bid (or a raise)
+  goes only on a player at least 10% better (value × youth) than the weakest G-League bid signing, and once a win takes
+  the unit past FODS's 10 the weakest bid signing (never the one just won) is waived by itself on FODS's owner form:
+  no Approve for that drop, like an auto raise. Never a league-drafted player or one on a rookie deal (FODS's UP/DOWN
+  ELIG: Essengue, Ngoy, Lewis, Ishchenko, Ejiofor, Peterson). New bids still wait for his Approve; his named drops
+  (`gLeague.drop`) still wait for his tap. Lives in `docs/GLEAGUE.md` → Swaps.

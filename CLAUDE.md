@@ -41,7 +41,10 @@ part for what you change). The session log: `docs/history/` (never required read
     (`front-office.json` `gLeague.drop`; Kyle, Dec 7 2026: yes to cloud drops "each drop would still wait on your
     Approve": FODS's owner waive form, a request to the player's agent at $0 dead money, never the commissioner's
     force-drop), through the ledger (`gleague_bid`, `two_way`, `gleague_drop`), Approve for each new bid, switch and
-    drop (an outbid on a bid already made is answered by itself up to the cap), FODS's own form sent from FODS's page
+    named drop (an outbid on a bid already made is answered by itself up to the cap; with the unit full it bids only
+    on a player 10% better than the weakest bid signing, and after that win drops the weakest bid signing by itself:
+    Kyle, Dec 7 2026, "if you find better players and win the bid auto drop the worst player", never a rookie or a
+    rookie deal, his card "Yes, never drop them"; `gLeague.autoSwap`), FODS's own form sent from FODS's page
     in a Browserless browser, and verify-by-re-read. His rules: `front-office.json` `gLeague` (up to $15k a player,
     $25k for a must-have, the full $100k each season (it resets), young players first, all 10 spots: Kyle, Dec 7 2026,
     "Up to $15k a player, fill all 10"). **Never a call-up**; G-League cash is no trade asset in this league (Kyle,

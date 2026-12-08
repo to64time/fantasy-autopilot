@@ -310,3 +310,82 @@ describe("bidCap (Kyle, Dec 6: \"dont go to 25k just for no reason\", \"only if 
     expect(bidCap("Nick Smith", p)).toBe(5_000);
   });
 });
+
+describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto drop the worst player\", never a rookie deal)", () => {
+  const H = "Atlanta Hawks";
+  const POLICY = { ...DEFAULT_GLEAGUE_POLICY, fillTo: 10, twoWays: 0, openingBid: 2_000, raiseStep: 2_000, maxBid: 15_000, autoSwap: true };
+  /** My Team after Chomche's drop (Dec 7, 6:45 PM PST): 10 of 10, six league-drafted, four bid signings. */
+  const FULL = roster({
+    readAt: "2026-12-08T07:40:00.000Z",
+    gLeague: { used: 10, max: 10 },
+    budget: 93_000,
+    players: [
+      ...roster().players,
+      { id: "906977fc-50a7-471f-aff5-a2787f0103c3", name: "Zuby Ejiofor", tags: ["UP/DOWN ELIG"], unit: "g-league" },
+      { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"], unit: "g-league" },
+      { id: "8b89f3a7-72bd-45f0-9c0c-54dfa431744f", name: "Kennedy Chandler", tags: [], unit: "g-league" },
+      { id: "f52c3110-44e1-4e6a-9ca8-31345d4704d4", name: "Trentyn Flowers", tags: [], unit: "g-league" },
+      { id: "48f3634e-ca20-4d47-9b8a-ed22c50876ce", name: "Lachlan Olbrich", tags: [], unit: "g-league" },
+      { id: "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", name: "Tyler Smith", tags: [], unit: "g-league" },
+    ],
+  });
+  // Scores (value × youth): Chandler 482, T. Smith 397, Olbrich 393, Flowers 360 (the weakest); Ishchenko lowest of all.
+  const KNOWN = new Map(
+    (
+      [
+        ["Kennedy Chandler", 459, 24],
+        ["Lachlan Olbrich", 357, 23],
+        ["Tyler Smith", 345, 22],
+        ["Trentyn Flowers", 300, 21],
+        ["Juan Nunez", 280, 22],
+        ["Vsevolod Ishchenko", 50, 24],
+      ] as const
+    ).map(([n, value, age]) => [nameKey(n), { value, age }]),
+  );
+  const AT = new Date("2026-12-08T17:00:00Z"); // Tue Dec 8, 9 AM PST
+  const TARGETS = [c("Adama Bal", 397, { fodsId: "bal" }), c("Nearly Enough", 350, { fodsId: "ne" })];
+
+  it("with the unit full, bids only on a player 10% better than the weakest signing, and names who would go", () => {
+    const p = plan({ roster: FULL, candidates: TARGETS, policy: POLICY, now: AT, knownValues: KNOWN });
+    expect(p.bids.map((b) => [b.player, b.kind, b.amount, b.swapFor])).toEqual([["Adama Bal", "open", 2_000, "Trentyn Flowers"]]);
+    expect(p.bids[0]?.why).toMatch(/if he is won, Trentyn Flowers \(the weakest signing/);
+    expect(p.drops).toBeUndefined();
+  });
+
+  it("without autoSwap a full unit gets no bid", () => {
+    expect(plan({ roster: FULL, candidates: TARGETS, policy: { ...POLICY, autoSwap: false }, now: AT, knownValues: KNOWN }).bids).toEqual([]);
+  });
+
+  const WON = gleagueFeed([
+    msg("n1", "2026-12-08T02:42:00Z", `:money_with_wings: *${H}* bid $4,000 on *Juan Nunez* (G-League FA) — high bid until x`),
+    msg("n2", "2026-12-09T02:45:00Z", `:pen: *${H}* signed *Juan Nunez* to a G-League contract ($4,000)`, "rostertransactions"),
+  ]);
+  const AFTER = new Date("2026-12-09T03:42:00Z"); // Tue Dec 8, 7:42 PM PST
+
+  it("after a win takes the unit to 11, drops the weakest bid signing by itself: never the one just won, never a rookie deal", () => {
+    const p = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN });
+    expect(p.drops?.map((d) => [d.player, d.fodsId])).toEqual([["Trentyn Flowers", "f52c3110-44e1-4e6a-9ca8-31345d4704d4"]]);
+    expect(p.spots).toMatchObject({ used: 11, max: 10 });
+    const push = gleaguePlanPush(p);
+    expect(push?.title).toMatch(/dropping Trentyn Flowers/);
+    expect(push?.body).toMatch(/goes to FODS by itself/);
+  });
+
+  it("a drop on its way is never followed by a second one", () => {
+    const p = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, dropping: new Set([nameKey("Trentyn Flowers")]) });
+    expect(p.drops).toBeUndefined();
+    expect(p.spots).toMatchObject({ used: 10, max: 10 });
+    // The next swap bid weighs against the next weakest (Olbrich, 393): Bal (437) still clears 10%.
+    expect(p.bids.map((b) => [b.player, b.swapFor])).toEqual([["Adama Bal", "Lachlan Olbrich"]]);
+  });
+
+  it("waits for a value on every signing before it drops or swaps anyone", () => {
+    const known = new Map(KNOWN);
+    known.delete(nameKey("Trentyn Flowers"));
+    const p = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: known });
+    expect(p.drops).toBeUndefined();
+    expect(p.bids).toEqual([]);
+    expect(p.notes.join(" ")).toMatch(/Swaps wait for a value on Trentyn Flowers/);
+    expect(p.notes.join(" ")).toMatch(/11 of 10 and 1 more drop cannot be chosen by itself/);
+  });
+});

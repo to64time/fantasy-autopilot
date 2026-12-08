@@ -11,7 +11,7 @@ import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actions, history, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
 
 type Db = Awaited<ReturnType<typeof openMemoryDb>>["db"];
@@ -181,6 +181,130 @@ describe("an approved drop on FODS", () => {
       await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
       expect(r).toMatchObject({ outcome: "failed", note: expect.stringMatching(/nothing was posted/) });
+      expect(b.posts).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players and win the bid auto drop the worst player\")", () => {
+  const H = "Atlanta Hawks";
+  const root = join(import.meta.dirname, "..", "..", "..");
+  const waive = readFileSync(join(root, "fixtures/hawks/fods/waive-2026-12-07-chomche.html"), "utf8");
+  const playerUrl = `https://frontofficedynastysports.com/nba/player/${CHOMCHE}`;
+  const NGOY = "586f57e9-96f6-4e47-8bd1-810e05981887";
+  const POLICY = { ...DEFAULT_GLEAGUE_POLICY, fillTo: 10, twoWays: 0, openingBid: 2_000, raiseStep: 2_000, maxBid: 15_000, autoSwap: true };
+  const contract = (id: string, name: string, tags: string[] = []) => ({ id, name, tags });
+  /** A full unit: six league-drafted players and four bid signings, Chomche the weakest of those. */
+  const full = {
+    page: {
+      gLeagueBudget: 93_000,
+      capacity: { "G-LEAGUE": { max: 10, used: 10 }, "TWO-WAY UNIT": { max: 3, used: 0 } },
+      units: [
+        {
+          unit: "g-league",
+          contracts: [
+            contract(NGOY, "Narcisse Ngoy", ["UP/DOWN ELIG"]),
+            contract("292f0729-4140-445b-a9d2-a2cd792aae9c", "Noa Essengue", ["UP/DOWN ELIG"]),
+            contract("e77545f2-2a88-41e9-b83a-ba03b89aebbc", "Malique Lewis", ["UP/DOWN ELIG"]),
+            contract("9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7", "Vsevolod Ishchenko", ["UP/DOWN ELIG"]),
+            contract("906977fc-50a7-471f-aff5-a2787f0103c3", "Zuby Ejiofor", ["UP/DOWN ELIG"]),
+            contract("5182e738-ccff-47b3-b09d-7d7a8534f836", "Darryn Peterson", ["UP/DOWN ELIG"]),
+            contract("8b89f3a7-72bd-45f0-9c0c-54dfa431744f", "Kennedy Chandler"),
+            contract("48f3634e-ca20-4d47-9b8a-ed22c50876ce", "Lachlan Olbrich"),
+            contract("0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", "Tyler Smith"),
+            contract(CHOMCHE, "Ulrich Chomche"),
+          ],
+        },
+      ],
+    },
+  };
+  // The night's list carries every valued free agent (`values`), the signings included; Ishchenko's is the lowest.
+  const lists = {
+    lists: {
+      stash: [],
+      helpNow: [],
+      values: [
+        { name: "Kennedy Chandler", age: 24, competeValue: 459 },
+        { name: "Lachlan Olbrich", age: 23, competeValue: 357 },
+        { name: "Tyler Smith", age: 22, competeValue: 345 },
+        { name: "Ulrich Chomche", age: 20, competeValue: 100 },
+        { name: "Vsevolod Ishchenko", age: 24, competeValue: 20 },
+      ],
+    },
+  };
+  const feed = [
+    { id: "n1", at: "2026-12-08T02:42:00Z", text: `:money_with_wings: *${H}* bid $4,000 on *Juan Nunez* (G-League FA) — high bid until x`, channelName: "gleaguebidding" },
+    { id: "n2", at: "2026-12-09T02:45:00Z", text: `:pen: *${H}* signed *Juan Nunez* to a G-League contract ($4,000)`, channelName: "rostertransactions" },
+  ];
+  const AFTER = new Date("2026-12-09T03:42:00Z"); // Tue Dec 8, 7:42 PM PST
+
+  async function won() {
+    const h = await openMemoryDb();
+    await h.db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { gleague_bid: "recommend", two_way: "recommend", gleague_drop: "recommend" } } as never });
+    // Read before the wall clock (a row's updatedAt is the database's own time): a drop made since counts as in flight.
+    await snap(h.db, "fods-my-team", "2026-12-07T07:40:00Z", full);
+    await snap(h.db, "hawks-free-agents", "2026-12-08T07:39:00Z", lists);
+    return h;
+  }
+
+  it("drops the weakest bid signing by itself after the win (never the one won, never a rookie deal), and never twice", async () => {
+    const { db, close } = await won();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const started: string[] = [];
+      const deps = { now: AFTER, policy: POLICY, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async (id: string) => void started.push(id) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.drops?.map((d) => [d.player, d.fodsId])).toEqual([["Ulrich Chomche", CHOMCHE]]);
+      const [row] = await drops(db);
+      expect(row).toMatchObject({ status: "submitted", payload: { player: "Ulrich Chomche", fodsId: CHOMCHE }, explanation: expect.objectContaining({ autoSwap: true }) });
+      expect(started).toEqual([row!.id]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: dropping Ulrich Chomche after a win", "Hawks G League: 1 auction settled"]);
+      expect(pushes[1]?.body).toBe("• Won Juan Nunez for $4,000: he joins the G League unit.");
+      // The next hour, the drop still on its way: no second one.
+      const again = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 3_600_000) });
+      expect(again.plan?.drops).toBeUndefined();
+      expect(await drops(db)).toHaveLength(1);
+      // It goes to FODS without Kyle's tap, and is confirmed from the re-read.
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><body>YOU OWN THIS TEAM</body></html>" }, (_u, _f, pages) => {
+        pages.set(playerUrl, "<html><body>FREE AGENT</body></html>");
+        return '<script>showToast("Player waived", "success");</script>';
+      });
+      const [done] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
+      expect(done).toMatchObject({ actionId: row!.id, type: "gleague_drop", outcome: "confirmed", posted: true });
+      // Made after My Team's read: still off the unit until the next one, so the hour after asks for nothing.
+      const later = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 2 * 3_600_000) });
+      expect(later.plan?.drops).toBeUndefined();
+      expect(later.plan?.spots).toMatchObject({ used: 10, max: 10 });
+    } finally {
+      await close();
+    }
+  });
+
+  it("with autoSwap turned off, the drop it already made waits: nothing is posted without Kyle's Approve", async () => {
+    const { db, close } = await won();
+    try {
+      await planGleagueRun(db, { now: AFTER, policy: POLICY, messages: feed, notify: async () => undefined });
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><body>YOU OWN THIS TEAM</body></html>" });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: { ...POLICY, autoSwap: false } });
+      expect(r).toMatchObject({ outcome: "failed", note: expect.stringMatching(/needs Kyle's own Approve; nothing was posted/) });
+      expect(b.posts).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("never sends an automatic drop of a league-drafted player, whatever the row says", async () => {
+    const { db, close } = await won();
+    try {
+      const [a] = await db
+        .insert(actions)
+        .values({ id: "x1", leagueId: "hawks", type: DROP_TYPE, status: "submitted", idempotencyKey: "x1", periodKey: "2026-12-08", payload: { player: "Narcisse Ngoy", fodsId: NGOY }, explanation: { autoSwap: true }, actor: "policy:auto" } as never)
+        .returning();
+      const b = new RecordedBrowser({});
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
+      expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal.*never dropped by itself; nothing was posted/) });
       expect(b.posts).toEqual([]);
     } finally {
       await close();
