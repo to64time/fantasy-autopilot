@@ -12,3 +12,4 @@ export * from "./odds";
 export * from "./snapshot";
 export * from "./freshness";
 export * from "./nba";
+export * from "./mlb";

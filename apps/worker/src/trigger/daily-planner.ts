@@ -14,7 +14,7 @@ import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNba
 import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
-import { env } from "../lib/env";
+import { env, mlbSeasonAt } from "../lib/env";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
@@ -60,7 +60,7 @@ export const dailyPlanner = schedules.task({
       }
       for (const league of leagueList) {
         try {
-          const season = league.sport === "nba" ? env.nbaSeason(now) : env.season(now);
+          const season = league.sport === "nba" ? env.nbaSeason(now) : league.sport === "mlb" ? mlbSeasonAt(now) : env.season(now);
           const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
           if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
         } catch (e) {

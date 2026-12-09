@@ -1,0 +1,4 @@
+/** MLB sources for the baseball dynasty league (docs/MLB-DATA-SOURCES.md): the Lahman database for history. */
+export * from "./rdata";
+export * from "./lines";
+export * from "./lahman";

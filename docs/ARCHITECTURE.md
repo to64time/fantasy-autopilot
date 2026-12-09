@@ -135,7 +135,9 @@ When a change alters what a section below says, update the section in the same c
   `SlackUserClient` over Kyle's own **user token** with read scopes only (`SLACK_USER_TOKEN`): `searchSince` (one
   `search.messages` `after:<day>` read, paged by 100, newest first so the page cap drops only the oldest (`truncated`, audit BUG-045; a truncated read pushes nothing), de-duplicated; the one message read, since Slack's
   2025 limits make `conversations.history` unusable), `conversations` and `users` (the directories), a 429 waited out
-  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts.
+  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts. Since Dec 9 2026 it also
+  reads the baseball league's workspace with a second token: `whoami` (`auth.test`: the token's user and workspace),
+  `pins` (`pins.list`, scope `pins:read`), each conversation's `topic` / `purpose`, each user's `isAdmin` / `isOwner`.
 - `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
   (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
   on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
@@ -508,7 +510,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `SUMMER_MIN_SALARY`, up to `SUMMER_MAX_FIRSTS` picks from the year after this season's draft, Stepien-checked, their
   side even or better; since Dec 5 2026 a fourth kind, **sign-and-trade**, `signAndTradesOf`: each hold signed at the
   re-sign price and sent to the team giving the most picks while coming out even, among teams that take him into their
-  room next summer and end below apron #1 on this season's lines; `SummerUse.newSalary` / `partners`), `nba/summer-plan.ts`
+  room next summer and end below apron #1 on this season's lines; `SummerUse.newSalary` / `partners`; since Dec 8 2026
+free agents and re-signs priced as real contracts on the ruleset's `cap.contracts` (`contractFor`: year 1 at the going
+rate on next season's value, max / min by tenure, four seasons at 5%, two from 38; `SummerUse.contract`, `most`,
+`restricted`), my coming draft's picks on my roster (`me.draftees`), the salary's charge (`SummerCharge`:
+`compete` default / `surplus` / `rate`; front-office.json `summer.charge`) and the free-agency plan (`fill`, re-graded
+as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.ts` since Dec 8 also the QO calendar
+(`qualifyingOfferCalendar`, `qualifyingOffers`), the class's RFAs (`restricted`) and the draft board's picks
+(`OffseasonInput.board`), `nba/summer-plan.ts`
   (`summerPlan`: the holds with Kyle's switches (Keep / Renounce / Sign-and-trade; `SummerHoldRow.signAndTrade`, tonight's
   best partner whatever the switch), the steps with payroll and room after each (a `sign-and-trade` step after renounce),
   `renounceDraft`), `nba/summer-dates.ts` (`summerDateOf`, `summerDatePushes`, `summerYear`); the
@@ -856,6 +865,20 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
+- `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; the Phase 1-2
+  doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV; `mlb/README.md`). Its own project (`pyproject.toml`, uv, a
+  `.venv`), outside pnpm, TS CI (`paths-ignore`) and Vercel (`ignore-build.sh`). `sources.py`: every source with its
+  terms quote and the date read; `check_allowed` refuses FanGraphs and Baseball Reference (terms forbid scripts) and
+  MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
+  word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
+  log with each body's SHA-256. `statsapi.py` / `savant.py`: per-level summaries, transactions by month, rosters on a
+  date, schedules with lineups and probables. `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
+  role), conflicts recorded never picked, name matches only when unique in the organization (Fantrax 97.4% of players
+  on an MLB org). `transactions.py`: each move classified, `known_at` from the announcement date (never the
+  `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
+  / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
+  ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
+  and scoring stay in TypeScript.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
@@ -1178,3 +1201,44 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   snapshot (`GmSessionRecord`, period key the Pacific day).
 - `@fa/autopilot`: new message kind `dm_reply` (tier `approve`). `apps/web` `/autopilot#gm` (`components/GmDesk.tsx`):
   the newest session's reads, drafts and their checks, the week's other runs.
+
+### Baseball groundwork (Dec 8 2026; `docs/LEAGUE-INTAKE.md`, `docs/MLB-DATA-SOURCES.md`)
+- `@fa/core` `Sport` and the database's `sport` enum (migration 0019) gain `mlb`; `@fa/rules` `Ruleset.sport` too. MLB
+  rulesets take effect by date (the loader's "by date, not week" check now covers every sport but the NFL).
+- `@fa/rules` schema: points rules may apply to `"*"` (`ANY_POSITION`: any player whose line has the stat; the loader's
+  conflict check treats it as overlapping every position); `Category.ratioOf` takes stat sums and a `scale`;
+  `Category.sumOf` (signed sums: net steals) and `Category.qualifier` (an innings minimum: `lose` or `void`); `Roster.minors`
+  (slot `MIN`, reserved; `isEligible` reads `RosterPlayer.minorsEligible`; `rosterCapacity` counts it); `Ruleset.limits`
+  (`UsageLimit`: innings caps, starts per week, games per position; each cites its source). Existing rulesets are
+  unchanged (`limits` defaults to `[]`).
+- `@fa/rules` `intake.ts`: `LeagueIntake` (fields with question, why, kind, required, status, answer, source),
+  `checkIntake` (sources listed, answers shaped, quotes found word for word in each source's `textPath` text by
+  `quoteMatch`: exact, `spacing` for a PDF's split words, or missing), `promoteIntake` (the draft ruleset once nothing
+  required is unknown; doubts → `disputed` provisions, open questions → `ask-commissioner`). `tools/league-intake.ts`.
+- `@fa/scoring`: `scorePoints` honours `"*"`; category leagues get `addStatLines`, `categoryValue`, `compareCategories`
+  (head-to-head, qualifiers) and `rotoPoints` (ranks, shared ties, the unqualified last). `scoreStatLine` still refuses a
+  category league.
+- `@fa/ingest` `src/mlb`: `readRData` (R serialization, XDR v2/v3), the canonical MLB season line (`lines.ts`: b_* / p_*
+  keys, `mlbSeasonAge`, `withDerivedMlbStats`), `lahmanSeasonLines` / `lahmanPeople`; `SOURCES` `lahmanRData`,
+  `chadwickRegister`, `mlbStatsApi`. `@fa/backtest` `loadLahman` (files + `xz`); `tools/mlb-history.ts`.
+- `apps/worker`: `JobLeague.sport` includes `mlb`; `mlbSeasonAt` (from November, the next season) dates an MLB
+  league's inbox season (`@fa/db` `noticeSeasonStart("mlb", s)` = Nov 1 of s − 1). No job runs for an MLB league: the
+  planner books only `nba` (Hawks) and `nfl` leagues. `apps/web` `ladderTypes` / `pauseTypes`: none for `mlb`.
+
+### The baseball league's Slack (Dec 9 2026; `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16)
+- `@fa/planner` `mlb/league-slack.ts` (subpath `mlb-league-slack`; pure, fixed rules): `digestBaseballSlack` (channels
+  with topic, purpose and counts; `commissionersOf`: `slack.json`, else admins and owners, else a name with
+  "commish"; links by kind with `fantraxLeagueIdOf`; posts tagged `dm`, `about-me`, `ruling`, `deadline`, `new-owner`,
+  `announcement`, `rules-doc`, `platform-link` (a link only on its first sighting, `linkKey`); pins), `pushable` (never
+  Kyle's own or a bot's), `baseballPushFor` / `baseballPushes` (`MAX_BASEBALL_PUSHES` 4, in `TAG_ORDER`),
+  `firstReadPush` (the backfill's one summary).
+- `apps/worker` `lib/baseball-slack.ts` `readBaseballSlack`: `whoami` checked against `leagues/baseball/slack.json`
+  `workspace` / `notWorkspaces` (`WrongWorkspaceError` before anything is read); `searchSince` from the newest stored
+  message minus 2 days (90 days the first time); pins once a Pacific day (a `missing_scope` skips them, one channel's
+  refusal skips that channel); de-duplication over 120 days; snapshots `baseball-slack-messages`, `baseball-slack-digest`,
+  `baseball-slack-pushed` with no league; pushes only posts under 24 hours old, none on a truncated read, a failed push
+  retried next read. `baseballSlackFailed`: a refused or wrong-workspace token is a non-blocking
+  `baseball-slack-login-required` exception (league null) and one push; no token is not an error.
+- `apps/worker` `trigger/baseball-slack.ts` (task `baseball-slack`, micro, 180 s, no retry, no schedule): started by
+  `hawks-slack` when `SLACK_BASEBALL_USER_TOKEN` is set (`env.slackBaseballToken`), idempotency key per UTC hour; its
+  pushes go through `push()` (group `intel`, kind `baseball-slack`, league null, notice id per post).

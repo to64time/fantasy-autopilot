@@ -6,6 +6,82 @@ entries as they were written.
 
 ---
 
+## Session 6d (the baseball league's Slack read) — Wed Dec 9, 2026, from about 12:35 PM PST: the PR on `claude/project-thread-6zxzik`
+- Kyle: "im in the slack for the baseball league just dont have my team yet"; "yes" to reading it now; "ok it says im
+  signed in"; "take over my cpmuter and do that please".
+- Read in his browser pane first (the baseball workspace, "AAA"): the commissioner is Justin (Memphis Redbirds), who
+  runs a family of leagues (MLB, AAA, AA, High A, Low A) named after real minor-league clubs. The 2026 payouts went
+  through Fantrax; the league is moving "completely" to FODS (his post of Dec 8, 12:27 PM; one owner asked "No
+  fantrax?"). The one opening left is the Gwinnett Stripers (Nov 20: "Just need to fill Gwinnett."); the offseason and
+  the draft start once the openings are filled; the draft lottery covers the first 6 picks; 40-man additions;
+  real-life extensions accepted in Slack; pitcher SP/RP tags in #pitching-tag-changes. No rules document or CBA in the
+  90 days Slack shows. Kyle's DM to Justin (Dec 8, 5:11 PM: taking over on FODS, the fees) was answered Dec 9, 12:57 PM: "I’ll get you
+  added right now." The intake gained 6 answers and 4 commissioner questions from these posts
+  (`leagues/baseball/sources/slack-2026-12-09.txt`, 10 of 10 quotes found word for word).
+- The Slack app "Baseball league reader" (user scopes `search:read`, `channels:read`, `groups:read`, `im:read`,
+  `mpim:read`, `users:read`, `pins:read`) created and installed in the baseball workspace from his browser; the
+  Trigger.dev form for `SLACK_BASEBALL_USER_TOKEN` was left open for his paste.
+- Built: `@fa/connector-slack` `whoami` / `pins`, topics, admins; `@fa/planner` `mlb/league-slack.ts` (the digest and
+  pushes by fixed rules); the worker's `baseball-slack` task, started by `hawks-slack` (no new schedule), refusing a
+  token from the wrong workspace; `leagues/baseball/slack.json`. Tests: the connector 14, the planner 8, the worker 5.
+  The Hawks' read and its tests are unchanged.
+
+## Session 6c (the baseball league's groundwork) — Tue Dec 8, 2026, from about 2:00 PM PST: PR #234 on `claude/project-thread-ursdc4`
+- Kyle: "im going to add a baseball team very soon ... how can we get ready for that before we know the rules and the
+  cba?", then "yes lets get to work"; "dynasty, same site as baseball, will have a differentt cba cause it baseball but
+  kinda like the nba, and im taking over a team"; card: "Fantrax plus FODS, like Hawks". "should we wait to build any
+  models until we know the rules" → "do a deep dive on that part then. take your time".
+- Data (fc46a2e): a pure-TypeScript R data reader (`packages/ingest/src/mlb/rdata.ts`), the Lahman database's tables
+  read from the R package's files on GitHub (1871-2025, v14.0), canonical MLB season lines (`b_*` / `p_*`),
+  `pnpm mlb:history`. Checked: 2025's batting HR (5,650) equals the teams' total. statsapi.mlb.com, Retrosheet and
+  the Lahman site were blocked in this session's environment; Kyle switched the project to `fantasy-autopilot` (open
+  internet) for later threads. MLB's terms allow "individual, non-commercial, non-bulk use" only: the bulk
+  minor-league pull waits on Kyle.
+- Split (2:30 PM): the thread "Build the baseball projection model" owns projections, valuation and decisions (the
+  Marcel work started here went to it as a patch in the project files); this thread kept the plumbing.
+- Built: `@fa/rules` `intake.ts` (questions, answers with quotes checked word for word, "spacing" matches for PDF
+  text, doubts and open questions as `disputed` / `ask-commissioner` provisions, promotion to a draft ruleset; on the
+  Hawks' ruleset and CBA text 30 of 31 quotes are found, the one miss a paraphrase), the MLB template (50 fields),
+  `leagues/baseball/intake.json` (4 answered from Kyle's words), `pnpm league:intake`; the rules schema's MLB sport,
+  the "*" position, ratio / signed-sum categories, qualifiers, minors slots and usage limits; `@fa/scoring`
+  category values, H2H results and roto points; the `mlb` sport in the database (migration 0019), the worker's
+  registry and the site (no ladder for MLB). Nothing reads, acts or pushes for the league.
+
+## Session 6b (the baseball model, Phases 1-2) — Tue Dec 8, 2026, from about 2:30 PM PST: the PR on `claude/project-thread-gdpw9j`
+- Kyle's spec (thread "Build the baseball projection model"): a Python MLB + Triple-A projection and decision model,
+  built in phases, each with runnable code, a summary and the next decisions; start with Phase 1 (where the edge is)
+  and Phase 2 (data architecture). The write-up: https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV.
+- Built `mlb/` (Python, its own project): the terms-gated polite client (`policy.json`: MLB's bulk kinds wait for
+  Kyle), the player id crosswalk (12,742 people; Fantrax 9,081 of 9,936, 97.4% of those on an MLB org; 73 conflicts
+  recorded, none guessed), transactions with `known_at` from the announcement date, the DuckDB lake schema for every
+  phase, as-of roster state (93.1% / 94.8% / 91.6% agreement with MLB's dated 40-man rosters on May 1 / Jul 2 / Sep 1
+  2025; MLB's own dated rosters leak retroactive IL moves), the first call-up query.
+- Phase 1 evidence (`studies/pt_vs_rate.py`, 2022-25, a Marcel-style baseline): exact playing time would remove
+  61-71% of fantasy-points RMSE, exact rates (luck included) 13-21%. Playing time first.
+- Terms: FanGraphs' ToS §17 and Baseball Reference forbid scripts (never scraped; public projections come in as Kyle's
+  export); MLBAM's notice allows individual, non-commercial, non-bulk use, so the backfill and pitch-level kinds are
+  gated on his word.
+- Tests: 19 (pytest, no network). TS CI and Vercel skip `mlb/`.
+
+## Session 6a (the 2027 offseason tools) — Tue Dec 8, 2026, from about 2:15 PM PST: PR #235 on `claude/project-thread-iz38vl`
+- Kyle: "lets do 1 and 3" (Dec 8, 2:14 PM PST; 3 = the 2027 offseason tools: qualifying offers, a free-agency plan for
+  the room, a fix to the free-agent grades; 1, the daily GM session, is another thread).
+- Why every free agent graded the same (-5.57 on Dec 6, -5.39 on Dec 7): `freeAgentsOf` priced each season at his
+  worth at the going rate that season, so his points and his salary cancelled and only the rate's base
+  ($5.47M / $12,236 a point) was left. Re-signs (`resignView`) had the same flaw.
+- Read: the live CBA (Nov 20) Pg. 8-10 and the league sheet's League Office tab (re-read Dec 8: minimums $1,357,763 /
+  $1,770,540 / $2,449,421 by 0 / 1 / 2+ years; max 25% / 30% / 35% by 0-6 / 7-9 / 10+; Bird max 5 years at 8%, less
+  than max 4 at 5%; MLE 4 at 5%; 38+ two years). Encoded as `cap.contracts` (provision `contract-limits`).
+- Built: free agents and re-signs as real contracts (`contractFor`), "gains up to" (`most`), RFAs marked (from the
+  offseason plan's new `restricted`), my coming draft's picks on my summer roster (`me.draftees`, the draft board's
+  values), the salary's charge (`SummerCharge`; default `compete`, a card to Kyle), the free-agency plan (`fill`, Cap
+  tab step 4 follows it), the QO calendar (`qualifyingOfferCalendar`, a Cap tab table), the 2027 picks slotted by the
+  draft board. The first card recommended "What the money buys"; withdrawn minutes later and re-posted recommending
+  "Free until 2029-30" after the fixture showed that under it even good players at market grade below 0 (each signing
+  benches someone), so the plan would sign almost nobody with $109M of room that does not carry over.
+- The Hawks' QOs (Dec 8 cards): none due in summer 2027 (every expiring deal is a cap hold); Essengue ($12.26M),
+  Zuby Ejiofor, Ngoy, Lewis, Ishchenko ($3.5M each) in summer 2029, Peterson ($25.7M) in 2030.
+- Tests: 18 new (planner 14, worker 4); the whole suite passes (2,384) and the typecheck passes.
 ## Session 5z (the daily GM session) — Tue Dec 8, 2026, from about 2:15 PM PST: the PR on `claude/project-thread-wadlse`
 - Kyle, on the coordinator's list of three builds: **"lets do 1 and 3"** (1 the daily GM session, 3 the 2027 offseason
   tools in their own thread). His cards: replies go out **"One tap each, sent as you"**; it runs **"Morning, about

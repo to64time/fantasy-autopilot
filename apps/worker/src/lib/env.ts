@@ -39,6 +39,15 @@ export function nbaSeasonAt(now: Date): number {
 }
 
 /**
+ * The MLB season (the year it is played) a moment falls in, by its Pacific date: from November on, the winter belongs
+ * to the next season (a dynasty baseball league's offseason moves start after the World Series). Dec 8 2026 → 2027.
+ */
+export function mlbSeasonAt(now: Date): number {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  return y! + (m! >= 11 ? 1 : 0);
+}
+
+/**
  * The NFL season (its start year: 2026 = 2026-27) a moment falls in, by its Pacific date: from March on (the NFL's league
  * year), that year's; January and February belong to the season that began the September before.
  */
@@ -103,6 +112,11 @@ export const env = {
   vapid: (): { publicKey: string; privateKey: string; subject: string } | undefined => vapidKeysFrom(process.env, "https://fantasy-autopilot-nine.vercel.app"),
   /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
   slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
+  /**
+   * Kyle's user token for the baseball league's own workspace ("AAA"), from a second read-only app, "Baseball league
+   * reader" (docs/SETUP.md §16; Kyle, Dec 9 2026). Never the Hawks' token: the read refuses a token of another workspace.
+   */
+  slackBaseballToken: () => process.env.SLACK_BASEBALL_USER_TOKEN || undefined,
   /** The send token (docs/SETUP.md §15): a second Slack app, chat:write + im:write + im:history only; pitches Kyle approved. */
   slackSendToken: () => process.env.SLACK_SEND_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",

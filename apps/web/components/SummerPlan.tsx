@@ -17,7 +17,7 @@ const sal = (u: SummerUse) => u.salaryBySeason.map((s, i) => ({ s, i })).filter(
  * each cap hold (his switch, saved at once; the sign-and-trade since Dec 5: "Checker + summer plan"), the summer's steps in order with the payroll and the room after each, the WordPress post
  * for each renouncement, and tonight's grades of every use of the room. Nothing here is a move.
  */
-export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded = true }: { view: { plan: Plan; stale: boolean }; uses: SummerUse[]; league: string; gradedAt?: Date; signAndTradesGraded?: boolean }) {
+export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded = true, notes = [] }: { view: { plan: Plan; stale: boolean }; uses: SummerUse[]; league: string; gradedAt?: Date; signAndTradesGraded?: boolean; notes?: string[] }) {
   const { plan, stale } = view;
   const graded = [...uses].sort((a, b) => b.me - a.me).slice(0, 12);
   const takenKeys = new Set(plan.taken.map((u) => u.key));
@@ -108,7 +108,12 @@ export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded =
                       {u.name} <span className="muted">{KIND[u.kind]}{u.teamName ? ` · ${u.teamName}` : ""}</span>
                       {u.picks.length ? <div className="muted" style={{ fontSize: 13 }}>with {u.picks.map((p) => p.name).join(", ")}</div> : null}
                     </td>
-                    <td className="num" style={{ fontSize: 13 }}>{sal(u) || "—"}<div className="muted">through {u.through}</div></td>
+                    <td className="num" style={{ fontSize: 13 }}>
+                      {sal(u) || "—"}<div className="muted">through {u.through}</div>
+                      {u.kind === "free-agent" || (u.kind === "re-sign" && u.contract) ? <div className="muted">{u.most !== undefined ? `gains up to ${money(u.most)} in year 1` : "no gain even at the minimum"}</div> : null}
+                      {u.contract?.capped ? <div className="muted">{u.contract.capped === "max" ? "held to his max" : "at his minimum"}</div> : null}
+                      {u.restricted ? <span className="tag warn">RFA · QO {money(u.restricted.qo)}</span> : null}
+                    </td>
                     <td className={`r num ${u.me > 0 ? "good" : "bad"}`}>{g2(u.me)}</td>
                     <td className="r num">{g2(u.gross)}</td>
                     <td className="r num">{g2(-u.cost)}</td>
@@ -120,7 +125,8 @@ export function SummerPlan({ view, uses, league, gradedAt, signAndTradesGraded =
             </table>
           </div>
         ) : <p className="empty">No graded uses yet: they come with the nightly league map.</p>}
-        <p className="notes" style={{ margin: "8px 8px 0" }}>Graded as trades are: your values over the window after salary at the going rate, best first. A contract taken for picks runs through 2028-29 at most (your call of Dec 5), so 2029-30, the compete season, keeps its room; the other team must come out even or better by its own timeline. Them: their side, in the same units. Nothing here is a move: every trade and signing is yours to make and post on WordPress.</p>
+        {notes.length ? <ul className="notes" style={{ margin: "8px 8px 0", paddingLeft: 18 }}>{notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
+        <p className="notes" style={{ margin: "8px 8px 0" }}>Your values over the window after salary, best first. A free agent is a real contract: year 1 at his worth at the going rate, then the same deal each season with its raises, so a riser comes cheap later and a decliner dear; &quot;gains up to&quot; is the most year 1 that still gains, for the agent talk. A contract taken for picks runs through 2028-29 at most (your call of Dec 5), so 2029-30, the compete season, keeps its room; the other team must come out even or better by its own timeline. Them: their side, in the same units. Nothing here is a move: every trade and signing is yours to make and post on WordPress.</p>
       </section>
     </>
   );

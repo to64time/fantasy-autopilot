@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 2:45 PM PST (Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
+# Handoff — Wed Dec 9, 2026, about 1:15 PM PST (Session 6d: the baseball league's Slack read, PR on `claude/project-thread-6zxzik`; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged, first run Wed Dec 9; Session 5y: the league admin desk, PR #231 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,10 +13,41 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The daily GM session** (Session 5z, PR on `claude/project-thread-wadlse`; live once merged, Deploy jobs runs,
-  Vercel builds the site, and the scheduled task is created; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
+- **The baseball league's Slack, read hourly** (Session 6d, PR on `claude/project-thread-6zxzik`; live once merged
+  and Deploy jobs runs; no migration; `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16). Kyle: "im
+  in the slack for the baseball league just dont have my team yet", then "yes" and "take over my cpmuter and do that".
+  The league's own workspace (AAA, commissioner Justin of the Memphis Redbirds) is read by the `baseball-slack` task,
+  started by each hourly `hawks-slack` run, with its own read-only token `SLACK_BASEBALL_USER_TOKEN` (the "Baseball
+  league reader" Slack app, created and installed from Kyle's browser pane Dec 9; Kyle pastes the token into
+  Trigger.dev himself). The first read sends one summary push; then each new DM, post about him or Gwinnett (his
+  likely team: the league's one opening), ruling, deadline or owner change is one push. Nothing posts; the Hawks'
+  read and the claude.ai Slack connector are unchanged. What the browser read showed on Dec 9: the league is moving
+  "completely" to FODS (the commissioner, Dec 8), points scoring by the look of the posts, the offseason and draft start once the openings are
+  filled, a 6-pick draft lottery; no rules document in the last 90 days.
+- **The baseball league's groundwork** (Session 6c, PR #234 merged Dec 8, Set up database done; nothing acts for it). Kyle: a new dynasty league, "Fantrax plus
+  FODS, like Hawks", its own CBA "kinda like the nba", a team he is taking over; rules unknown. Built: the rules intake
+  (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`: 50 questions in `leagues/templates/mlb-dynasty.intake.json`, each
+  answer with a quote checked word for word against its source, doubts become commissioner questions, promoted to a
+  draft ruleset); `leagues/baseball/intake.json` (4 of 50 answered, 11 required still open); sport-neutral rules and
+  scoring (MLB sport, "any player" points rules, ERA/WHIP-style ratio categories, net steals, innings minimums,
+  minors slots, innings/starts limits, H2H and roto category results); the free MLB history (`pnpm mlb:history`, the
+  Lahman database 1871-2025, `docs/MLB-DATA-SOURCES.md`). The projections are the thread "Build the baseball
+  projection model".
+- **The 2027 offseason tools** (Session 6a, PR #235 on `claude/project-thread-iz38vl`; live once merged, Deploy jobs runs
+  and Vercel builds; no migration; `docs/OFFSEASON-PLANNER.md`). Kyle: "lets do 1 and 3" (3: QOs, a free-agency plan
+  for the room, a fix to the free-agent grades). The flat grade (every free agent -5.39 a game on Dec 7: each season
+  priced at his worth, only the going rate's base left) is fixed: a free agent is a real contract (year 1 on next
+  season's value, max / min by tenure from the ruleset's new `cap.contracts`, four seasons at 5%, two from 38) with
+  "gains up to" for the agent talk and an RFA mark; the Hawks' 2027 picks are on next summer's roster (draft-board
+  values); the salary's charge is Kyle's pick (`front-office.json` `summer.charge: "compete"`, his card Dec 8: "Free
+  until 2029-30"); the free-agency plan fills the room best first, re-graded as it fills (Cap tab step 4);
+  the QO calendar (none due in 2027; Essengue, Zuby and three 2nd-rounders in 2029, Peterson in 2030); the 2027 picks
+  slotted by the draft board's lottery odds. Nothing on it is a move.
+- **The daily GM session** (Session 5z, PR #233 merged Tue Dec 8 about 3:01 PM on Kyle's card "Merge, deploy, start
+  the task"; Deploy jobs and Vercel succeeded; scheduled task "Hawks daily GM session" `trig_01K1QV29NyPmfByBYkssDMxg`,
+  daily 9:15 AM PT, first run Wed Dec 9; `docs/GM-SESSION.md`). Kyle: "lets do 1 and 3"; his
   cards "One tap each, sent as you" and "Morning, about 9:15 AM PT". Each morning a scheduled Claude session (his
-  plan, $0; Supabase connector only) reads the stored DMs and channels, writes the GM's read of each conversation,
+  plan, $0; it uses only the Supabase connector) reads the stored DMs and channels, writes the GM's read of each conversation,
   drafts at most 5 replies and finds rulings, and submits them in one statement; `hawks-execute` takes it within 15
   minutes: each reply checked, trade replies graded (a counter costing the other team more than 1 point a game is
   refused), then a row on his to-do behind Approve, sent as him like a pitch. Rulings become Possible rulings on the
@@ -143,9 +174,20 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The daily GM session** (Session 5z): merge and deploy. After the merge the scheduled task is created (daily about
-  9:15 AM PT, a fresh session, the `fantasy-autopilot` environment, the Supabase connector only); its first run is
-  the next morning.
+- **The baseball league**: paste `SLACK_BASEBALL_USER_TOKEN` into Trigger.dev (the form was left open for him),
+  merge the Slack-read PR and Deploy jobs; say whether Gwinnett is his team (`leagues/baseball/slack.json` `myTeam`);
+  the commissioner answered his Dec 8 DM on Dec 9, 12:57 PM: "I’ll get you added right now." (no team or fees named
+  yet); the CBA or rules when he has them. `leagues/baseball/intake.json`: 6 answered, 4 for the commissioner
+  (platform, Gwinnett, the draft, the fees), quotes from `sources/slack-2026-12-09.txt`;
+  (`docs/LEAGUE-INTAKE.md` runbook). The intake says Fantrax for lineups (his card, Dec 8); Slack says the league is
+  moving fully to FODS: his word settles it. The bulk
+  minor-league pull waits on his OK of MLB's terms.
+- **The baseball model** (Session 6b; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
+  review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
+  (`mlb/policy.json` stays `ask` until he says); the league's team count, a yearly rookie draft, and a FanGraphs export
+  each spring (doc comments). Phase 3 (playing time first) starts on his word.
+- **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
+  (`front-office.json` `summer.charge: "compete"`).
 - **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,
   `leagues.json` `league_message: approve`, CLAUDE.md's Slack rule) waits for CI, his merge card and Set up database.
 - **The Memphis row** (the Nov 24 Kuzma-for-Fox offer) stays open because the fee chat is the same DM (no 7 quiet days);
@@ -163,9 +205,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-0. The GM session: after Kyle's merge, Deploy jobs and the scheduled task; then watch its first morning (the
-   `gm-session` snapshot, the read request's status, every refused draft's reasons on `/autopilot#gm`) and fix what
-   it shows (`docs/GM-SESSION.md` → Unverified until the first run).
+0. The baseball Slack read: after the merge, Deploy jobs and the token, check the first `baseball-slack` run (the
+   `baseball-slack-messages` snapshot's `identity.teamId` is `T04N19DPL3U`, the summary push arrived), then fill
+   `leagues/baseball/intake.json` from the `baseball-slack-digest` (quotes word for word). The GM session's first
+   morning (Wed Dec 9) ran clean; its readThrough fix is PR #236 (merged).
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then

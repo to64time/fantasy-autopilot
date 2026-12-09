@@ -27,6 +27,7 @@ import { armWakeup } from "../lib/wake";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
+import { BASEBALL_SLACK_TASK, type baseballSlack } from "./baseball-slack";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
 
@@ -35,6 +36,13 @@ export const hawksSlack = schedules.task({
   cron: { pattern: "0 6-23 * * *", timezone: "America/Los_Angeles" },
   retry: { maxAttempts: 1 },
   run: async () => {
+    // The baseball league's own workspace (Kyle, Dec 9 2026): read by its own task, started here once an hour when its
+    // token is set, so it needs no schedule of its own and its failures never touch this read.
+    if (env.slackBaseballToken()) {
+      await tasks
+        .trigger<typeof baseballSlack>(BASEBALL_SLACK_TASK, { reason: "hourly" }, { idempotencyKey: `baseball-slack-${new Date().toISOString().slice(0, 13)}` })
+        .catch((e: unknown) => logger.warn("baseball slack not started", { error: (e as Error).message }));
+    }
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const token = env.slackUserToken();

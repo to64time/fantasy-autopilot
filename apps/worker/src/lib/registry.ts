@@ -11,7 +11,7 @@ import { env } from "./env";
 
 export interface JobLeague {
   id: string;
-  sport: "nfl" | "nba";
+  sport: "nfl" | "nba" | "mlb";
   mode: LeagueMode;
   myTeam: number | null;
   rulesetPath: string;
@@ -23,7 +23,7 @@ export interface JobLeague {
   source: "database" | "file";
 }
 
-type FileLeague = RegistryFileEntry & { sport?: "nfl" | "nba" };
+type FileLeague = RegistryFileEntry & { sport?: "nfl" | "nba" | "mlb" };
 
 function fromFile(l: FileLeague): JobLeague {
   const r = parseRegistry(l, l.id);

@@ -161,6 +161,27 @@ const SOURCES_DEF = {
     url: ({ season }) => `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${season}/segments/0/leaguedefaults/3?view=kona_player_info`,
     terms: "ESPN public fantasy API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 2026) for his personal use; needs an ESPN league id for the league-scoped form", maxAgeMs: 36 * H, cadence: "daily",
   },
+  // MLB (the baseball dynasty league, docs/MLB-DATA-SOURCES.md). History: the Lahman database as the Lahman R package's
+  // data files ({table} = Batting, Pitching, People, Appearances, Teams; xz-compressed R data, read by `pnpm mlb:history`
+  // into data/raw/mlb). Seasons through last year; a new release each winter.
+  lahmanRData: {
+    id: "lahman", kind: "mlb-history", url: () => "https://raw.githubusercontent.com/cdalzell/Lahman/master/data/{table}.RData",
+    terms: "CC BY-SA 3.0 (the Lahman Baseball Database, Sean Lahman / SABR: \"This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 Unported License\"); the R package that ships it is GPL. Attribution kept in docs/MLB-DATA-SOURCES.md",
+    maxAgeMs: 400 * 24 * H, cadence: "once a year, after the winter release (Lahman 14.0 of Feb 11 2026: 1871-2025)",
+  },
+  // The Chadwick Bureau's register of people: the id crosswalk (Lahman/Baseball-Reference, MLBAM, Retrosheet, FanGraphs)
+  // and birth dates for minor leaguers ({part} = 0-9, a-f).
+  chadwickRegister: {
+    id: "chadwick", kind: "mlb-people", url: () => "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv",
+    terms: "Open Data Commons Attribution License 1.0 (Chadwick Baseball Bureau register, public extract)", maxAgeMs: 90 * 24 * H, cadence: "monthly",
+  },
+  // MLB's own Stats API: the current season (majors and minors) once the league is live. Not reachable from the built-in
+  // cloud setup (Dec 8 2026); the open-internet environment and Trigger.dev reach it.
+  mlbStatsApi: {
+    id: "mlb-statsapi", kind: "mlb-stats", url: ({ season }) => `https://statsapi.mlb.com/api/v1/stats?stats=season&season=${season}`,
+    terms: "MLB Advanced Media's notice on the API's data: \"Only individual, non-commercial, non-bulk use of the Materials is permitted\" (gdx.mlb.com/components/copyright.txt). Kyle's personal fantasy use, a few requests a day; a history pull of past minor-league seasons is bulk and waits for Kyle's word (docs/MLB-DATA-SOURCES.md)",
+    maxAgeMs: 36 * H, cadence: "daily in season",
+  },
 } satisfies Record<string, SourceSpec>;
 
 export type SourceKey = keyof typeof SOURCES_DEF;

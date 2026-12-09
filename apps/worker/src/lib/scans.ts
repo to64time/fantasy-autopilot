@@ -40,7 +40,7 @@ export async function dueLeagues(db: Db, now: Date, tz: string): Promise<DueLeag
 export interface LeagueScanDeps {
   now: Date;
   tz: string;
-  league: { id: string; name: string; sport: "nfl" | "nba"; teamNames: Record<string, string> };
+  league: { id: string; name: string; sport: "nfl" | "nba" | "mlb"; teamNames: Record<string, string> };
   /** A fresh plan for the current week; throws with the reason when it cannot be built (stale data, no week). */
   plan: () => Promise<Plan>;
   notify: (p: { title: string; body: string; path: string }) => Promise<void>;

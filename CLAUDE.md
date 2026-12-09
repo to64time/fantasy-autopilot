@@ -80,6 +80,16 @@ part for what you change). The session log: `docs/history/` (never required read
     deadline is Jan 15** (the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle: "Plan for Jan 15";
     provision `trade-deadline`; Kyle again Dec 6: "jan 15 is the trade deadline"). **Dec 31 is the last day to sign an
     extension** (Kyle, Dec 6 2026; Fantrax's Dec 31 is that, not a trade deadline).
+- **The baseball league** (Kyle, Dec 8 2026: "im going to add a baseball team very soon"): a dynasty league on
+  **Fantrax with FODS for contracts** ("Fantrax plus FODS, like Hawks"), its own CBA "kinda like the nba", a team he is
+  taking over. Rules unknown: `leagues/baseball/intake.json` holds what is known, `docs/LEAGUE-INTAKE.md` the runbook
+  for when the CBA arrives. Not registered: nothing acts for it yet. **Its Slack is read hourly, read only** (Kyle, Dec
+  9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
+  (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
+  by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or his team-to-be, rulings, deadlines and
+  owner changes (`docs/SLACK-INTEL.md` → The baseball league's workspace); nothing is ever posted there, and the
+  claude.ai Slack connector stays on The Dynasty Association. The projections are the thread
+  "Build the baseball projection model" (`docs/MLB-DATA-SOURCES.md`).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -139,8 +149,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   the site's Stop button (`/autopilot`, home) is a global pause (Kyle, Dec 6 2026: "run it yourself"; the plan
   https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). A kind moves up a tier only on Kyle's word.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
-  NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed).
-- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
+  NBA cap (`cap.ts`: bands, tax, trade salary matching; open points come back `unclear`, never guessed), the league
+  intake (`intake.ts`: a new league's rules as questions, quotes checked word for word, promoted to a draft ruleset).
+- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown; category leagues' totals,
+  head-to-head and roto.
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines.
 - `packages/players` — the NFL player id crosswalk (`fixtures/players/crosswalk-2026.csv`, built by
   `pnpm crosswalk:build` with the hand corrections in `crosswalk-overrides.csv` / `crosswalk-exclusions.csv`; never
@@ -151,12 +163,13 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   sealed cloud session.
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
-- `packages/connectors/slack` — the read-only Slack reader for the Hawks' league (Kyle's user token; nothing posts;
-  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch, counter reply or Ask Memphis DM as Kyle with `SLACK_SEND_TOKEN`, re-read).
+- `packages/connectors/slack` — the read-only Slack reader for the Hawks' league and the baseball league's workspace
+  (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch, counter reply or Ask Memphis DM as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
-  `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`).
+  `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`); `src/mlb` the MLB ones (the Lahman database, the canonical
+  MLB season line: `docs/MLB-DATA-SOURCES.md`).
 - `packages/models` — the NFL forecast v1.2 (`docs/MODEL.md`); `src/nba` the NBA projection v1.5 (`docs/NBA-MODEL.md`)
   and dynasty value (`docs/NBA-DYNASTY.md`).
 - `packages/decisions` — the NFL lineup optimizer, K/DEF streaming, trade grading and proposals, the simulated roster
@@ -165,7 +178,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -177,7 +190,12 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   links; every button posts to `/api/act/<name>`.
 - `apps/pc-executor` — the Yahoo executor on Kyle's PC (Playwright, a persistent profile): `login`, `export-session`,
   `read`, `run --loop`.
-- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
+- `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; `mlb/README.md`,
+  the Phase 1-2 doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV): a terms-gated polite client (`sources.py`,
+  `policy.json`: MLB's bulk kinds wait for Kyle's word), the player id crosswalk, a DuckDB lake where every row carries
+  `known_at` (point-in-time reads), studies. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
+  league rules and scoring stay in TypeScript. Its lake and cache live in `data/mlb/` (gitignored); TS CI and Vercel skip it.
+- `leagues/` — each league's ruleset (every rule cites its source), `templates/` (blank intakes: `mlb-dynasty`), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 
@@ -187,10 +205,14 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed) ·
   `pnpm nba:drafts` (the real NBA drafts from Wikipedia into `fixtures/ingest/nba/drafts-wikipedia.csv`, after each June
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
+  `pnpm league:intake [file] [--promote out]` (a league intake's progress, quotes and gaps; `docs/LEAGUE-INTAKE.md`) ·
+  `pnpm mlb:history` (the Lahman database into `data/raw/mlb/lahman`) ·
   `pnpm gm:check <output.json> [--day YYYY-MM-DD] [--sql <file>]` (the daily GM session's output checked by the same
   schema the worker uses, and its one submit statement written; `docs/GM-SESSION.md`) ·
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
+- MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
+  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups` and `.venv/bin/python -m pytest` (no network in tests).
 - **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck
   and tests on each pull request that touches code, a new push cancelling that PR's run in progress. A PR changing only
   markdown (HANDOFF, DECISIONS, history, docs) or the other files in its `paths-ignore` gets no run and no check: merge
@@ -217,8 +239,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   same-day refresh after a trade (build B: the salaries and the sweep again, at most two automatic a day plus the
   button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the rest is the room for Yahoo
   in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
-  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); `scans-dispatch` (every 15 min, micro) makes 8 of
-  the free plan's 10 schedules.
+  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11), and it starts the baseball workspace's read
+  (`baseball-slack`, `SLACK_BASEBALL_USER_TOKEN`, SETUP §16) with no schedule of its own; `scans-dispatch` (every 15
+  min, micro) makes 8 of the free plan's 10 schedules.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the
@@ -233,7 +256,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - Canonical NFL stat keys: `pass_yd pass_td pass_int pass_2pt rush_yd rush_td rush_2pt rec rec_yd rec_td rec_2pt ret_td
   fum_rec_td fum_lost fg_made_{0_19,20_29,30_39,40_49,50_59,60p} fg_missed_* pat_made pat_missed def_sack def_int
   def_fum_rec def_td def_safety def_block_kick def_st_td def_2pt_ret def_pts_allowed`. NBA stat keys: `min pts reb
-  oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta ft_miss pf plus_minus`.
+  oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta ft_miss pf plus_minus`. MLB stat keys
+  (`packages/ingest/src/mlb/lines.ts`): batting `b_*` (`b_pa b_ab b_h b_1b b_2b b_3b b_hr b_r b_rbi b_sb b_cs b_bb b_ibb
+  b_so b_hbp b_sh b_sf b_gidp`), pitching `p_*` (`p_g p_gs p_w p_l p_sv p_hld p_qs p_outs p_bf p_h p_er p_hr p_bb p_so
+  ...`), derived `b_tb b_xbh b_nsb p_ip`.
 - Tests next to each package in `test/`; property tests with fast-check for legality code.
 - **The handoff** (Kyle, Nov 19 2026: "One page + history"). Kyle starts new chats often, so at every milestone and at
   the end of each session:

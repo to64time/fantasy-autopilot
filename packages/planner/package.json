@@ -33,7 +33,8 @@
     "./nba-dynasty-plan": "./src/nba/dynasty-plan.ts",
     "./scans": "./src/scans.ts",
     "./weekly-report": "./src/weekly-report.ts",
-    "./nba-gm-session": "./src/nba/gm-session.ts"
+    "./nba-gm-session": "./src/nba/gm-session.ts",
+    "./mlb-league-slack": "./src/mlb/league-slack.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
