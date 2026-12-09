@@ -4,13 +4,13 @@
  */
 import { createHash } from "node:crypto";
 
-export type Sport = "nfl" | "nba";
+export type Sport = "nfl" | "nba" | "mlb";
 export type PlatformId = "yahoo" | "fods" | "fantrax" | "manual";
 
 /** A player's stat line for one game or scoring period, keyed by canonical stat names. */
 export type StatLine = Readonly<Record<string, number>>;
 
-/** NFL: a season + week. NBA: a season + calendar date (YYYY-MM-DD). */
+/** NFL: a season + week. NBA and MLB: a season + calendar date (YYYY-MM-DD). */
 export interface Period {
   season: number;
   week?: number;

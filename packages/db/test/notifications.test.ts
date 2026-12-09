@@ -223,6 +223,7 @@ describe("held pushes and the inbox", () => {
     ]);
     expect(noticeSeasonStart("nfl", 2026).toISOString()).toBe("2026-08-01T07:00:00.000Z");
     expect(noticeSeasonStart("nba", 2027).toISOString()).toBe("2026-08-01T07:00:00.000Z");
+    expect(noticeSeasonStart("mlb", 2027).toISOString()).toBe("2026-11-01T07:00:00.000Z");
     expect(await clearNoticesBefore(db, "hypeseason", noticeSeasonStart("nfl", 2026))).toBe(1);
     expect((await inboxNotices(db)).map((r) => r.id).sort()).toEqual(["hawks", "new"]);
   });

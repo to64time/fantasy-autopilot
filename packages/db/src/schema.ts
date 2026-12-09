@@ -24,7 +24,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-export const sportEnum = pgEnum("sport", ["nfl", "nba"]);
+export const sportEnum = pgEnum("sport", ["nfl", "nba", "mlb"]);
 export const platformEnum = pgEnum("platform", ["yahoo", "fods", "fantrax", "manual"]);
 export const actionTypeEnum = pgEnum("action_type", ACTION_TYPES);
 export const actionStatusEnum = pgEnum("action_status", ACTION_STATUSES);

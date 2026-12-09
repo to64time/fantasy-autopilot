@@ -2,9 +2,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { env, findRepoRoot, nflSeasonAt, repoFile } from "../src/lib/env";
+import { env, findRepoRoot, mlbSeasonAt, nflSeasonAt, repoFile } from "../src/lib/env";
 
 const root = resolve(new URL("../../../", import.meta.url).pathname);
+
+describe("the MLB season", () => {
+  it("is the year played, and from November the next one (Pacific dates)", () => {
+    expect(mlbSeasonAt(new Date("2026-12-08T22:00:00Z"))).toBe(2027);
+    expect(mlbSeasonAt(new Date("2026-10-31T20:00:00Z"))).toBe(2026);
+    expect(mlbSeasonAt(new Date("2026-11-01T06:30:00Z"))).toBe(2026); // Oct 31, 11:30 PM PDT
+    expect(mlbSeasonAt(new Date("2027-04-01T19:00:00Z"))).toBe(2027);
+  });
+});
 
 describe("repo root", () => {
   it("is found from the repo root, from apps/worker and from a deeper directory", () => {

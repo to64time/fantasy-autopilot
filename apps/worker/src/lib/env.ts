@@ -39,6 +39,15 @@ export function nbaSeasonAt(now: Date): number {
 }
 
 /**
+ * The MLB season (the year it is played) a moment falls in, by its Pacific date: from November on, the winter belongs
+ * to the next season (a dynasty baseball league's offseason moves start after the World Series). Dec 8 2026 → 2027.
+ */
+export function mlbSeasonAt(now: Date): number {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  return y! + (m! >= 11 ? 1 : 0);
+}
+
+/**
  * The NFL season (its start year: 2026 = 2026-27) a moment falls in, by its Pacific date: from March on (the NFL's league
  * year), that year's; January and February belong to the season that began the September before.
  */

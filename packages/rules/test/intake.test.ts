@@ -1,0 +1,157 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { LeagueIntake, checkIntake, loadRuleset, normalizeForQuote, promoteIntake, quoteFound, quoteMatch, requireRuleset, rosterCapacity, validateLineup, MINORS, type IntakeField } from "../src/index";
+
+const root = new URL("../../../", import.meta.url);
+const read = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
+const template = LeagueIntake.parse(read("leagues/templates/mlb-dynasty.intake.json"));
+const baseball = LeagueIntake.parse(read("leagues/baseball/intake.json"));
+const kyleText = readFileSync(new URL("leagues/baseball/sources/kyle-2026-12-08.txt", root), "utf8");
+
+describe("quotes", () => {
+  it("matches across curly quotes, dashes, case and line breaks", () => {
+    const text = "Players signed in the\noffseason may not be traded until November 15th — that’s final.";
+    expect(quoteFound("players signed in the offseason may not be traded until November 15th - that's final.", text)).toBe(true);
+    expect(normalizeForQuote("A  B\n\nC")).toBe("a b c");
+  });
+  it("takes an ellipsis as a cut and brackets as the reader's words, in order", () => {
+    const text = "The trade is reversed if (A) the roster is over the limit; (B) payment is late; (C) it is lopsided.";
+    expect(quoteFound("The trade is reversed if ... (C) it is lopsided.", text)).toBe(true);
+    expect(quoteFound("(C) it is lopsided ... The trade is reversed", text)).toBe(false);
+    expect(quoteFound("The trade [of players] is reversed if", text)).toBe(true);
+  });
+  it("forgives a PDF's split words but not changed words", () => {
+    const text = "seeded 1 -6. This DPE can be us ed as a trade exception";
+    expect(quoteMatch("seeded 1-6. This DPE can be used as a trade exception", text)).toBe("spacing");
+    expect(quoteMatch("This DPE may be used", text)).toBe("missing");
+  });
+  it("finds the Hawks ruleset's CBA quotes in the CBA's text (one paraphrase left)", () => {
+    const rs = requireRuleset(read("leagues/hawks/ruleset.v1.json"));
+    const cba = readFileSync(new URL("leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.txt", root), "utf8");
+    const quotes: string[] = [];
+    const walk = (x: unknown) => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === "object") {
+        const o = x as Record<string, unknown>;
+        if (o.source === "cba-2026-27" && typeof o.quote === "string") quotes.push(o.quote);
+        Object.values(o).forEach(walk);
+      }
+    };
+    walk(rs);
+    const missing = quotes.filter((q) => !quoteFound(q, cba));
+    expect(quotes.length).toBeGreaterThanOrEqual(30);
+    expect(missing).toEqual(["1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip"]);
+  });
+});
+
+describe("the MLB intake", () => {
+  it("the template is blank and clean", () => {
+    const r = checkIntake(template);
+    expect(r.ok).toBe(true);
+    expect(r.counts.unknown).toBe(template.fields.length);
+    expect(r.blocking.length).toBe(template.fields.filter((f) => f.required).length);
+    expect(promoteIntake(template).ruleset).toBeUndefined();
+  });
+
+  it("the baseball league's answers so far cite Kyle's words, found word for word", () => {
+    const r = checkIntake(baseball, new Map([["kyle-2026-12-08", kyleText]]));
+    expect(r.ok).toBe(true);
+    expect(r.issues).toEqual([]);
+    expect(r.quotes).toEqual({ checked: 4, found: 4, unchecked: 0 });
+    const answered = Object.fromEntries(baseball.fields.filter((f) => f.status === "answered").map((f) => [f.id, f.answer]));
+    expect(answered).toEqual({ "league.platform": "fantrax", "league.salarySite": "fods", "league.format": "dynasty", "league.takeover": true });
+    expect(baseball.fields.map((f) => f.id)).toEqual(template.fields.map((f) => f.id));
+  });
+
+  it("flags an answer without a source, a wrong shape, a misquote, an unlisted source", () => {
+    const bad = structuredClone(baseball);
+    const set = (id: string, patch: Partial<IntakeField>) => Object.assign(bad.fields.find((f) => f.id === id)!, patch);
+    set("roster.bench", { status: "answered", answer: 5 });
+    set("league.teams", { status: "answered", answer: "twelve", source: { source: "kyle-2026-12-08" } });
+    set("league.format", { source: { source: "kyle-2026-12-08", quote: "redraft every year" } });
+    set("waivers.type", { status: "answered", answer: "faab", source: { source: "cba" } });
+    const r = checkIntake(bad, new Map([["kyle-2026-12-08", kyleText]]));
+    expect(r.ok).toBe(false);
+    expect(r.issues.map((i) => `${i.code}:${i.field}`).sort()).toEqual(["answer-shape:league.teams", "no-source:roster.bench", "quote-not-found:league.format", "unknown-source:waivers.type"]);
+  });
+});
+
+/** A small league filled in by hand: what a session would write after reading a CBA. */
+function filled(): LeagueIntake {
+  const x = structuredClone(baseball);
+  x.sources.push({ id: "cba", title: "The league's CBA", kind: "cba", capturedAt: "2027-01-10", textPath: "leagues/baseball/cba/cba.txt" });
+  const cbaRef = (quote: string) => ({ source: "cba", locator: "Pg. 1", quote });
+  const answers: Record<string, [unknown, string]> = {
+    "league.season": [2027, "The 2027 season"],
+    "scoring.type": ["h2h-each-category", "Head-to-head, each category"],
+    "scoring.rules": [
+      {
+        kind: "categories",
+        format: "h2h-each-category",
+        categories: [
+          { id: "hr", stat: "b_hr", higherIsBetter: true, source: cbaRef("HR") },
+          { id: "nsb", stat: "nsb", higherIsBetter: true, sumOf: [{ stat: "b_sb", sign: 1 }, { stat: "b_cs", sign: -1 }], source: cbaRef("Net steals") },
+          { id: "era", stat: "era", higherIsBetter: false, ratioOf: { num: "p_er", den: "p_outs", scale: 27 }, qualifier: { stat: "p_outs", atLeast: 60, effect: "lose" }, source: cbaRef("ERA") },
+          { id: "whip", stat: "whip", higherIsBetter: false, ratioOf: { num: ["p_h", "p_bb"], den: "p_outs", scale: 3 }, source: cbaRef("WHIP") },
+        ],
+      },
+      "Head-to-head, each category",
+    ],
+    "roster.starters": [[{ slot: "C", count: 1, eligible: ["C"] }, { slot: "OF", count: 3, eligible: ["OF"] }, { slot: "UT", count: 1, eligible: ["C", "1B", "OF"] }, { slot: "P", count: 4, eligible: ["SP", "RP"] }], "Lineups: C, 3 OF, UT, 4 P"],
+    "roster.bench": [4, "4 bench"],
+    "roster.ir": [2, "2 IL"],
+    "roster.minors": [5, "5 minor league spots"],
+    "lineup.cadence": ["daily", "Daily lineups"],
+    "lineup.lock": ["player-game-start", "lock at game time"],
+    "waivers.type": ["faab", "FAAB of $100"],
+    "waivers.faabBudget": [100, "FAAB of $100"],
+    "trades.review": ["commissioner", "The commissioner reviews trades"],
+  };
+  for (const f of x.fields) {
+    const a = answers[f.id];
+    if (a) Object.assign(f, { status: "answered", answer: a[0], source: cbaRef(a[1]) });
+  }
+  Object.assign(x.fields.find((f) => f.id === "trades.deadline")!, { status: "doubt", answer: "2027-07-31", source: cbaRef("The trade deadline"), commissionerQuestion: "Is the deadline July 31 or the MLB deadline?" });
+  Object.assign(x.fields.find((f) => f.id === "contracts.release")!, { status: "ask-commissioner", commissionerQuestion: "What does a release cost?" });
+  return x;
+}
+const CBA_TEXT = "The 2027 season. Head-to-head, each category: HR, Net steals, ERA, WHIP. Lineups: C, 3 OF, UT, 4 P; 4 bench; 2 IL; 5 minor league spots. Daily lineups that lock at game time. FAAB of $100. The commissioner reviews trades. The trade deadline is the MLB deadline.";
+
+describe("promoting an intake", () => {
+  it("builds a valid draft ruleset; doubts and open questions become provisions", () => {
+    const res = promoteIntake(filled(), new Map([["kyle-2026-12-08", kyleText], ["cba", CBA_TEXT]]));
+    expect(res.missing).toEqual([]);
+    expect(res.ruleset).toBeDefined();
+    const rs = res.ruleset!;
+    expect(rs).toMatchObject({ leagueId: "baseball", sport: "mlb", platform: "fantrax", status: "draft", version: 1, effective: { season: 2027 } });
+    expect(rs.waivers).toMatchObject({ type: "faab", faab: { budget: 100, minBid: 0 } });
+    expect(rs.trades.deadline).toBe("2027-07-31");
+    expect(rs.roster.minors?.count).toBe(5);
+    expect(rosterCapacity(rs)).toBe(1 + 3 + 1 + 4 + 4 + 2 + 5);
+    expect(rs.provisions.map((p) => [p.id, p.status])).toEqual([
+      ["intake-trades-deadline", "disputed"],
+      ["intake-contracts-release", "ask-commissioner"],
+    ]);
+    expect(loadRuleset(rs).ok).toBe(true);
+    // A doubt's quote is checked like any answer's (it rests on the CBA's words even when the reading is unsure).
+    expect(res.issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("builds nothing while a required field is unknown", () => {
+    const x = filled();
+    Object.assign(x.fields.find((f) => f.id === "lineup.lock")!, { status: "unknown", answer: undefined, source: undefined });
+    const res = promoteIntake(x);
+    expect(res.ruleset).toBeUndefined();
+    expect(res.missing).toEqual(["lineup.lock"]);
+  });
+
+  it("a minor-league slot holds only players the site flags as eligible", () => {
+    const rs = promoteIntake(filled(), new Map([["kyle-2026-12-08", kyleText], ["cba", CBA_TEXT]])).ruleset!;
+    const roster = [
+      { id: "kid", positions: ["SS"], minorsEligible: true },
+      { id: "vet", positions: ["OF"] },
+    ];
+    const v = validateLineup(rs, roster, [{ slot: MINORS, playerId: "kid" }, { slot: MINORS, playerId: "vet" }]);
+    expect(v.filter((x) => x.code === "ineligible").map((x) => x.playerId)).toEqual(["vet"]);
+  });
+});

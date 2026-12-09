@@ -6,6 +6,8 @@ import type { Ruleset } from "./schema";
 
 export const BENCH = "BN";
 export const INJURED_RESERVE = "IR";
+/** Minor-league (prospect) slots of a dynasty baseball league (`roster.minors`). */
+export const MINORS = "MIN";
 
 export interface RosterPlayer {
   id: string;
@@ -15,6 +17,8 @@ export interface RosterPlayer {
   status?: string;
   /** True once the player's game has started (or the lineup period has locked). */
   locked?: boolean;
+  /** The platform says he may sit in a minor-league slot (the league's prospect rule), when the league has them. */
+  minorsEligible?: boolean;
 }
 
 export interface SlotAssignment {
@@ -52,11 +56,12 @@ export function slotSpecs(rs: Ruleset): Map<string, SlotSpec> {
   for (const s of rs.roster.starters) specs.set(s.slot, { count: s.count, eligible: s.eligible });
   if (rs.roster.bench > 0) specs.set(BENCH, { count: rs.roster.bench, eligible: null });
   if (rs.roster.ir.count > 0) specs.set(INJURED_RESERVE, { count: rs.roster.ir.count, eligible: null });
+  if (rs.roster.minors && rs.roster.minors.count > 0) specs.set(MINORS, { count: rs.roster.minors.count, eligible: null });
   return specs;
 }
 
 export function rosterCapacity(rs: Ruleset): number {
-  return rs.roster.starters.reduce((n, s) => n + s.count, 0) + rs.roster.bench + rs.roster.ir.count;
+  return rs.roster.starters.reduce((n, s) => n + s.count, 0) + rs.roster.bench + rs.roster.ir.count + (rs.roster.minors?.count ?? 0);
 }
 
 export function isEligible(rs: Ruleset, player: RosterPlayer, slot: string): boolean {
@@ -64,6 +69,7 @@ export function isEligible(rs: Ruleset, player: RosterPlayer, slot: string): boo
   if (slot === INJURED_RESERVE) {
     return rs.roster.ir.count > 0 && !!player.status && rs.roster.ir.eligibleStatuses.includes(player.status);
   }
+  if (slot === MINORS) return (rs.roster.minors?.count ?? 0) > 0 && player.minorsEligible === true;
   const spec = rs.roster.starters.find((s) => s.slot === slot);
   return !!spec && player.positions.some((p) => spec.eligible.includes(p));
 }
@@ -162,7 +168,7 @@ export function fillableFromBench(rs: Ruleset, byId: ReadonlyMap<string, RosterP
   for (let grew = true; grew; ) {
     grew = false;
     for (const a of movers) {
-      if (a.slot === BENCH || a.slot === INJURED_RESERVE || open.has(a.slot) || !eligible.has(a.slot)) continue;
+      if (a.slot === BENCH || a.slot === INJURED_RESERVE || a.slot === MINORS || open.has(a.slot) || !eligible.has(a.slot)) continue;
       if ([...open].some((to) => can(a.playerId, to))) {
         open.add(a.slot);
         grew = true;
