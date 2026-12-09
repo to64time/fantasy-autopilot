@@ -859,7 +859,7 @@ Kept verbatim so nothing of the old wording is lost.
 - About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
   MLB's Stats API.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6d: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6e: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
@@ -873,3 +873,15 @@ Kept verbatim so nothing of the old wording is lost.
   worth less than the weakest one a first bought here (`firstsLine`, `docs/TRADE-BRAINSTORM.md` → What the market pays).
   The deadline plan's asks were repriced the same day (no firsts). Kyle rejected the three 1st-laden pitches himself
   from Slack at 9:20 AM ("reject them all for now").
+
+**Dec 9** (Wed, about 12:34-12:52 PM PST; the project chat, then the thread "Read the baseball league's Slack")
+- Earlier (Dec 8, 9:07 PM): **"we can wait until im in the league"** for reading the baseball league's Slack. Dec 9:
+  **"im in the slack for the baseball league just dont have my team yet"**; on the offer to set up its read now, so
+  the rules, scoring and news are picked up before he has his team: **"yes"**. Lives in the `baseball-slack` task
+  (`apps/worker/src/lib/baseball-slack.ts`, `@fa/planner` `mlb/league-slack.ts`), `leagues/baseball/slack.json`,
+  `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16. Read only: nothing posts, reacts, DMs or joins a
+  channel there. The claude.ai Slack connector stays on The Dynasty Association.
+- 12:40 PM, after signing in to the baseball workspace in the browser pane: **"ok it says im signed in"**. The read-only
+  Slack app ("Baseball league reader") was created and installed from his browser; 12:52 PM: **"take over my cpmuter
+  and do that please"** for the token: everything around it was done for him, and the token's paste into Trigger.dev
+  stays his (Ctrl+V, Save), as CLAUDE.md says for every secret.

@@ -402,6 +402,37 @@ is posted. Detail: `docs/OFFSEASON-PLANNER.md` → Summer 2027 in order.
 - **The map's "Says" column** and the ideas' "they are shopping X" / "they want G" tags come from the same talk.
 - **Before the token**: the League tab says Slack is not read yet and where the token goes; everything else stands.
 
+## The baseball league's workspace (Kyle, Dec 9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes")
+A separate Slack workspace ("AAA", commissioner Justin of the Memphis Redbirds) from The Dynasty Association. Kyle is a
+member but has no team yet. Its read is **apart from the Hawks' in every way**: its own token, task, snapshots and
+pushes; the Hawks' read, DM reads, offers and the claude.ai Slack connector all stay on The Dynasty Association.
+- **Who reads**: the `baseball-slack` task (`apps/worker/src/trigger/baseball-slack.ts`, micro, 3 minutes at most) with
+  `SLACK_BASEBALL_USER_TOKEN` (the "Baseball league reader" app, read scopes plus `pins:read`; SETUP §16). It has **no
+  schedule**: each hourly `hawks-slack` run starts it (one per hour, an idempotency key on the hour) when the variable is
+  set, so the free plan's schedule count is unchanged. A Hawks read never waits on it or fails with it.
+- **Which workspace**: `auth.test` names the token's workspace first. A token for The Dynasty Association, or for any
+  workspace other than `leagues/baseball/slack.json` `workspace`, is refused before anything is read or stored.
+- **What it reads** (`apps/worker/src/lib/baseball-slack.ts`): the same `search.messages` `after:<day>` paging as the
+  Hawks' read (everything Kyle's token can see, public channels he has not joined included); `conversations.list` (each
+  channel's topic and purpose) and `users.list` (admins and owners); the pins of every channel once a Pacific day. The
+  first read backfills 90 days.
+- **Stored** (snapshots with no league, since the league is not registered): `baseball-slack-messages` (the new messages,
+  directories, pins, whose token), `baseball-slack-digest` (the read below, 120 days), `baseball-slack-pushed`.
+- **The read** (`@fa/planner` `mlb/league-slack.ts`, subpath `mlb-league-slack`; fixed rules, no model): the
+  commissioner(s) (`slack.json`, else the workspace's admins and owners), every link to Fantrax (with its league id), FODS
+  and documents (Google Docs and Sheets, Drive, PDFs), and the posts worth a look, tagged: a DM to Kyle; about him (a tag
+  of him, or his team's words: `myTeam`, for now Gwinnett, the league's one opening); a commissioner's ruling; a dated
+  deadline; a new owner or team changing hands; an announcement to the channel; a rules document; a platform link (only
+  the first time that link is seen). Kyle's own posts and bots' posts are read, never pushed.
+- **Pushes** (group `intel`, kind `baseball-slack`, no league): the backfill sends **one** summary ("Baseball Slack:
+  first read done": the channels, the commissioner, the Fantrax league id, the pins, documents linked, counts of what is
+  worth a look, the dated deadlines) and marks them all seen; after that, each new tagged post under 24 hours old is pushed once,
+  at most 4 a read, DMs and posts about him first. A push no channel took is tried again at the next read. A read cut
+  short by Slack's page cap pushes nothing that hour.
+- **Rules intake**: the digest is what a Claude session reads to fill `leagues/baseball/intake.json` (docs/LEAGUE-INTAKE.md),
+  quoting each post word for word; nothing fills it by itself.
+- **Never**: a post, a reaction, a DM, joining a channel. The token has no write scope.
+
 ## Unverified until the first real read
 - The `search.messages` paging block's name (`paging.pages` is read first, `pagination.page_count` second) and whether
   DMs come back with `channel.name` set: the first read's `slack-messages` snapshot shows both.
@@ -411,7 +442,7 @@ is posted. Detail: `docs/OFFSEASON-PLANNER.md` → Summer 2027 in order.
   were settled by Kyle (above).
 
 ## Sources
-- Slack Web API: `search.messages`, `conversations.list`, `users.list` (api.slack.com/methods); the May 29 2025 rate
+- Slack Web API: `search.messages`, `conversations.list`, `users.list`, `auth.test`, `pins.list` (api.slack.com/methods); the May 29 2025 rate
   limit change for non-Marketplace apps (api.slack.com/changelog).
 - The Dynasty Association's workspace as read through Kyle's connector on Oct 28 2026 (`fixtures/hawks/slack/
   tradeblock-2026-10-28.json`: the six `#tradeblock` posts then visible, emails removed, ids replaced).

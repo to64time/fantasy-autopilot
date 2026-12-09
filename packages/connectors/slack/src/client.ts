@@ -21,6 +21,9 @@ export interface SlackConversation {
   /** For a DM: the other person. */
   userId?: string;
   archived?: boolean;
+  /** A channel's topic and purpose as its members set them (a league's rules link often sits there). */
+  topic?: string;
+  purpose?: string;
 }
 
 export interface SlackUser {
@@ -32,6 +35,18 @@ export interface SlackUser {
   realName?: string;
   isBot: boolean;
   deleted: boolean;
+  /** The workspace's admins and owners (a league's commissioner usually made the workspace). */
+  isAdmin?: boolean;
+  isOwner?: boolean;
+}
+
+/** Whose token it is (`auth.test`): the user, the workspace and its address. */
+export interface SlackIdentity {
+  userId: string;
+  user?: string;
+  teamId: string;
+  team?: string;
+  url?: string;
 }
 
 export interface SlackMessage {
@@ -97,6 +112,10 @@ export interface SlackReader {
   searchSince(afterDay: string): Promise<SlackSearchResult>;
   conversations(): Promise<SlackConversation[]>;
   users(): Promise<SlackUser[]>;
+  /** Whose token it is (`auth.test`, no scope needed); a reader that cannot say leaves it out. */
+  whoami?(): Promise<SlackIdentity>;
+  /** The messages pinned in a channel (`pins.list`, scope `pins:read`); a reader without it leaves it out. */
+  pins?(channelId: string): Promise<SlackMessage[]>;
 }
 
 type Json = Record<string, unknown>;
@@ -253,7 +272,9 @@ export class SlackUserClient implements SlackReader {
         if (!id) return undefined;
         const name = str(c, "name");
         const user = str(c, "user");
-        return { id, ...(name ? { name } : {}), kind: conversationKind(c), ...(user ? { userId: user } : {}), ...(c.is_archived === true ? { archived: true } : {}) };
+        const topic = str((c.topic ?? {}) as Json, "value")?.trim();
+        const purpose = str((c.purpose ?? {}) as Json, "value")?.trim();
+        return { id, ...(name ? { name } : {}), kind: conversationKind(c), ...(user ? { userId: user } : {}), ...(c.is_archived === true ? { archived: true } : {}), ...(topic ? { topic } : {}), ...(purpose ? { purpose } : {}) };
       })
       .filter((c): c is SlackConversation => !!c);
   }
@@ -268,9 +289,41 @@ export class SlackUserClient implements SlackReader {
         const profile = (u.profile ?? {}) as Json;
         const realName = str(u, "real_name") ?? str(profile, "real_name");
         const display = str(profile, "display_name") || realName || handle;
-        return { id, handle, displayName: display, ...(realName ? { realName } : {}), isBot: u.is_bot === true || handle === "slackbot", deleted: u.deleted === true };
+        return {
+          id,
+          handle,
+          displayName: display,
+          ...(realName ? { realName } : {}),
+          isBot: u.is_bot === true || handle === "slackbot",
+          deleted: u.deleted === true,
+          ...(u.is_admin === true ? { isAdmin: true } : {}),
+          ...(u.is_owner === true || u.is_primary_owner === true ? { isOwner: true } : {}),
+        };
       })
       .filter((u): u is SlackUser => !!u);
+  }
+
+  async pins(channelId: string): Promise<SlackMessage[]> {
+    const data = await this.call("pins.list", { channel: channelId });
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    return items
+      .map((it) => {
+        const m = (it.message ?? undefined) as Json | undefined;
+        if (!m) return undefined;
+        return matchToMessage({ ...m, channel: { id: str(it, "channel") ?? channelId } });
+      })
+      .filter((m): m is SlackMessage => !!m);
+  }
+
+  async whoami(): Promise<SlackIdentity> {
+    const data = await this.call("auth.test", {});
+    const userId = str(data, "user_id");
+    const teamId = str(data, "team_id");
+    if (!userId || !teamId) throw new SlackApiError("auth.test", "no user or team in the answer");
+    const user = str(data, "user");
+    const team = str(data, "team");
+    const url = str(data, "url");
+    return { userId, teamId, ...(user ? { user } : {}), ...(team ? { team } : {}), ...(url ? { url } : {}) };
   }
 }
 
@@ -278,8 +331,17 @@ export class SlackUserClient implements SlackReader {
 export class RecordedSlack implements SlackReader {
   readonly searches: string[] = [];
   constructor(
-    private readonly data: { messages: SlackMessage[]; conversations?: SlackConversation[]; users?: SlackUser[]; fail?: Error },
+    private readonly data: { messages: SlackMessage[]; conversations?: SlackConversation[]; users?: SlackUser[]; identity?: SlackIdentity; pins?: Record<string, SlackMessage[]>; fail?: Error },
   ) {}
+  async pins(channelId: string): Promise<SlackMessage[]> {
+    if (this.data.fail) throw this.data.fail;
+    return this.data.pins?.[channelId] ?? [];
+  }
+  async whoami(): Promise<SlackIdentity> {
+    if (this.data.fail) throw this.data.fail;
+    if (!this.data.identity) throw new SlackApiError("auth.test", "no identity recorded");
+    return this.data.identity;
+  }
   async searchSince(afterDay: string): Promise<SlackSearchResult> {
     this.searches.push(afterDay);
     if (this.data.fail) throw this.data.fail;

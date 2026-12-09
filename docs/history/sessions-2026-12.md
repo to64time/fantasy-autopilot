@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 6d (the baseball league's Slack read) — Wed Dec 9, 2026, from about 12:35 PM PST: the PR on `claude/project-thread-6zxzik`
+- Kyle: "im in the slack for the baseball league just dont have my team yet"; "yes" to reading it now; "ok it says im
+  signed in"; "take over my cpmuter and do that please".
+- Read in his browser pane first (the baseball workspace, "AAA"): the commissioner is Justin (Memphis Redbirds), who
+  runs a family of leagues (MLB, AAA, AA, High A, Low A) named after real minor-league clubs. The 2026 payouts went
+  through Fantrax; the league is moving "completely" to FODS (his post of Dec 8, 12:27 PM; one owner asked "No
+  fantrax?"). The one opening left is the Gwinnett Stripers (Nov 20: "Just need to fill Gwinnett."); the offseason and
+  the draft start once the openings are filled; the draft lottery covers the first 6 picks; 40-man additions;
+  real-life extensions accepted in Slack; pitcher SP/RP tags in #pitching-tag-changes. No rules document or CBA in the
+  90 days Slack shows. Kyle's DM to Justin (Dec 8, 5:11 PM: taking over on FODS, the fees) was answered Dec 9, 12:57 PM: "I’ll get you
+  added right now." The intake gained 6 answers and 4 commissioner questions from these posts
+  (`leagues/baseball/sources/slack-2026-12-09.txt`, 10 of 10 quotes found word for word).
+- The Slack app "Baseball league reader" (user scopes `search:read`, `channels:read`, `groups:read`, `im:read`,
+  `mpim:read`, `users:read`, `pins:read`) created and installed in the baseball workspace from his browser; the
+  Trigger.dev form for `SLACK_BASEBALL_USER_TOKEN` was left open for his paste.
+- Built: `@fa/connector-slack` `whoami` / `pins`, topics, admins; `@fa/planner` `mlb/league-slack.ts` (the digest and
+  pushes by fixed rules); the worker's `baseball-slack` task, started by `hawks-slack` (no new schedule), refusing a
+  token from the wrong workspace; `leagues/baseball/slack.json`. Tests: the connector 14, the planner 8, the worker 5.
+  The Hawks' read and its tests are unchanged.
+
 ## Session 6c (the baseball league's groundwork) — Tue Dec 8, 2026, from about 2:00 PM PST: PR #234 on `claude/project-thread-ursdc4`
 - Kyle: "im going to add a baseball team very soon ... how can we get ready for that before we know the rules and the
   cba?", then "yes lets get to work"; "dynasty, same site as baseball, will have a differentt cba cause it baseball but
@@ -95,7 +115,7 @@ entries as they were written.
 
 ---
 
-## Session 6d (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+## Session 6e (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
 - Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
   and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
   the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for

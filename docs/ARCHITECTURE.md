@@ -135,7 +135,9 @@ When a change alters what a section below says, update the section in the same c
   `SlackUserClient` over Kyle's own **user token** with read scopes only (`SLACK_USER_TOKEN`): `searchSince` (one
   `search.messages` `after:<day>` read, paged by 100, newest first so the page cap drops only the oldest (`truncated`, audit BUG-045; a truncated read pushes nothing), de-duplicated; the one message read, since Slack's
   2025 limits make `conversations.history` unusable), `conversations` and `users` (the directories), a 429 waited out
-  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts.
+  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts. Since Dec 9 2026 it also
+  reads the baseball league's workspace with a second token: `whoami` (`auth.test`: the token's user and workspace),
+  `pins` (`pins.list`, scope `pins:read`), each conversation's `topic` / `purpose`, each user's `isAdmin` / `isOwner`.
 - `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
   (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
   on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
@@ -1119,7 +1121,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
-### Realistic asks (Dec 8 2026, Session 6d)
+### Realistic asks (Dec 8 2026, Session 6e)
 Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
 `parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
 bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
@@ -1236,3 +1238,21 @@ expected.
 - `apps/worker`: `JobLeague.sport` includes `mlb`; `mlbSeasonAt` (from November, the next season) dates an MLB
   league's inbox season (`@fa/db` `noticeSeasonStart("mlb", s)` = Nov 1 of s − 1). No job runs for an MLB league: the
   planner books only `nba` (Hawks) and `nfl` leagues. `apps/web` `ladderTypes` / `pauseTypes`: none for `mlb`.
+
+### The baseball league's Slack (Dec 9 2026; `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16)
+- `@fa/planner` `mlb/league-slack.ts` (subpath `mlb-league-slack`; pure, fixed rules): `digestBaseballSlack` (channels
+  with topic, purpose and counts; `commissionersOf`: `slack.json`, else admins and owners, else a name with
+  "commish"; links by kind with `fantraxLeagueIdOf`; posts tagged `dm`, `about-me`, `ruling`, `deadline`, `new-owner`,
+  `announcement`, `rules-doc`, `platform-link` (a link only on its first sighting, `linkKey`); pins), `pushable` (never
+  Kyle's own or a bot's), `baseballPushFor` / `baseballPushes` (`MAX_BASEBALL_PUSHES` 4, in `TAG_ORDER`),
+  `firstReadPush` (the backfill's one summary).
+- `apps/worker` `lib/baseball-slack.ts` `readBaseballSlack`: `whoami` checked against `leagues/baseball/slack.json`
+  `workspace` / `notWorkspaces` (`WrongWorkspaceError` before anything is read); `searchSince` from the newest stored
+  message minus 2 days (90 days the first time); pins once a Pacific day (a `missing_scope` skips them, one channel's
+  refusal skips that channel); de-duplication over 120 days; snapshots `baseball-slack-messages`, `baseball-slack-digest`,
+  `baseball-slack-pushed` with no league; pushes only posts under 24 hours old, none on a truncated read, a failed push
+  retried next read. `baseballSlackFailed`: a refused or wrong-workspace token is a non-blocking
+  `baseball-slack-login-required` exception (league null) and one push; no token is not an error.
+- `apps/worker` `trigger/baseball-slack.ts` (task `baseball-slack`, micro, 180 s, no retry, no schedule): started by
+  `hawks-slack` when `SLACK_BASEBALL_USER_TOKEN` is set (`env.slackBaseballToken`), idempotency key per UTC hour; its
+  pushes go through `push()` (group `intel`, kind `baseball-slack`, league null, notice id per post).

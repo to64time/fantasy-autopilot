@@ -83,7 +83,12 @@ part for what you change). The session log: `docs/history/` (never required read
 - **The baseball league** (Kyle, Dec 8 2026: "im going to add a baseball team very soon"): a dynasty league on
   **Fantrax with FODS for contracts** ("Fantrax plus FODS, like Hawks"), its own CBA "kinda like the nba", a team he is
   taking over. Rules unknown: `leagues/baseball/intake.json` holds what is known, `docs/LEAGUE-INTAKE.md` the runbook
-  for when the CBA arrives. Not registered: nothing reads, acts or pushes for it yet. The projections are the thread
+  for when the CBA arrives. Not registered: nothing acts for it yet. **Its Slack is read hourly, read only** (Kyle, Dec
+  9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
+  (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
+  by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or his team-to-be, rulings, deadlines and
+  owner changes (`docs/SLACK-INTEL.md` → The baseball league's workspace); nothing is ever posted there, and the
+  claude.ai Slack connector stays on The Dynasty Association. The projections are the thread
   "Build the baseball projection model" (`docs/MLB-DATA-SOURCES.md`).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
@@ -158,8 +163,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   sealed cloud session.
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
-- `packages/connectors/slack` — the read-only Slack reader for the Hawks' league (Kyle's user token; nothing posts;
-  `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
+- `packages/connectors/slack` — the read-only Slack reader for the Hawks' league and the baseball league's workspace
+  (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
@@ -173,7 +178,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -234,8 +239,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   same-day refresh after a trade (build B: the salaries and the sweep again, at most two automatic a day plus the
   button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the rest is the room for Yahoo
   in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
-  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); `scans-dispatch` (every 15 min, micro) makes 8 of
-  the free plan's 10 schedules.
+  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11), and it starts the baseball workspace's read
+  (`baseball-slack`, `SLACK_BASEBALL_USER_TOKEN`, SETUP §16) with no schedule of its own; `scans-dispatch` (every 15
+  min, micro) makes 8 of the free plan's 10 schedules.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the
