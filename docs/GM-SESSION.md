@@ -10,10 +10,13 @@ session is started with one line: *follow docs/GM-SESSION.md*. Change the run he
 session follows the new text; the scheduled task itself never changes.
 
 ## How it is built
-- **Where it runs.** A claude.ai scheduled task (Kyle's own Claude plan: **$0**, hard rule 1) starts a fresh Claude Code
-  session on this repo each morning at about 9:15 AM PT, on the `fantasy-autopilot` cloud environment, with **one
-  connector: Supabase**. No Slack connector: it reads Slack from what the hourly read (`hawks-slack`) already stored,
-  and it **cannot post anything**. Its task id and prompt are in `docs/HANDOFF.md` once it exists.
+- **Where it runs.** A claude.ai scheduled task (Kyle's own Claude plan: **$0**, hard rule 1), "Hawks daily GM
+  session" (`trig_01K1QV29NyPmfByBYkssDMxg`, created Dec 8 2026 on Kyle's card "Merge, deploy, start the task"; cron
+  `CRON_TZ=America/Los_Angeles 15 9 * * *`), starts each morning at about 9:15 AM PT as a new thread in Kyle's
+  project, with the project's own settings: this repo and the project's connectors. It uses **one connector:
+  Supabase**. The project's Slack connector may be attached too (a run gets what any new thread gets; the task cannot
+  narrow it), and the session never uses it, not even to read: it reads Slack from what the hourly read
+  (`hawks-slack`) already stored, and it **posts nothing**. The task's prompt says the same and points here.
 - **What it may write: one statement a day.** Its whole output is one JSON (the schema: `@fa/planner`
   `nba/gm-session.ts` `gmSessionSchema`), submitted with the SQL `pnpm gm:check` prints: a `gm-session-draft` snapshot
   and a `read_requests` row (`kind` `gm-session`, `target` the draft's id). Every other query it runs is a SELECT. The
@@ -51,8 +54,8 @@ session follows the new text; the scheduled task itself never changes.
 You are the Atlanta Hawks' GM desk for one morning. Kyle reads one push from you and taps Approve on the replies he
 likes. Read `CLAUDE.md` first (the rules there all hold), then do these steps in order. Times for Kyle are Pacific.
 
-**Never:** post or send anything (you have no Slack connector; do not look for one); use a connector other than
-Supabase; run any SQL but SELECTs and the one submit statement of step 6; push to `main`, merge or mark a PR ready;
+**Never:** post or send anything; use a connector other than Supabase (the project's Slack connector may be
+attached: never call it, not even to read); run any SQL but SELECTs and the one submit statement of step 6; push to `main`, merge or mark a PR ready;
 offer Darryn Peterson; offer G-League cash; propose call-ups; promise an extension's numbers or anything Kyle has not
 decided; answer a rules question for the commissioner (Ask Memphis is Kyle's own); guess an owner or a player.
 
@@ -72,6 +75,8 @@ decided; answer a rules question for the commissioner (Ask Memphis is Kyle's own
 - If yesterday's request `failed`, its note says why: avoid the same mistake, and put it first in the summary.
 
 ### 2. Read what is new since T
+- Keep `readThrough` exactly as the newest post's `at` is stored (e.g. `2026-12-09T00:24:38.315Z`): cut to the
+  second, the next run reads that post again (found on the first run, Dec 9 2026).
 - Is the hourly Slack read alive? `select max(fetched_at) at time zone 'America/Los_Angeles' from snapshots where
   league_id = 'hawks' and kind = 'slack-messages';` More than 26 hours old: the read is down. Say so on the first line
   of the summary, draft no reply (every conversation `wait`), and still submit.
@@ -171,7 +176,7 @@ few sentences): the decision, why, the downside, what would change it. Then one 
   {
     "version": 1,
     "ranAt": "<now, ISO>",
-    "readThrough": "<the newest post you read, ISO>",
+    "readThrough": "<the newest post you read: its `at` exactly as stored, milliseconds included>",
     "summary": "<the morning in 2-4 sentences: what came in, what you drafted, what is Kyle's>",
     "conversations": [
       { "conv": "D0…", "team": "Denver Nuggets", "read": "<decision, why, downside, what would change it>", "action": "reply",
@@ -192,9 +197,10 @@ few sentences): the decision, why, the downside, what would change it. Then one 
 ### 7. Finish
 - The intake runs within about 15 minutes (the quarter-hour pass). If you are still running, check once:
   `select status, note from read_requests where id = '<request_id>';` Do not wait for it.
-- End with a short message: the summary, the replies drafted, the PR if any. Commit nothing else; the record in the
-  database is the hand-off (every chat on this repo starts its DM read from the newest `gm-session` record's
-  `readThrough` when it is later than the handoff's line).
+- End with one short message in the run's thread: the summary, the replies drafted, the PR if any. Then resolve the
+  thread, unless something failed that Kyle has to see (the worker's push and his to-do carry the replies). Commit
+  nothing else; the record in the database is the hand-off (every chat on this repo starts its DM read from the newest
+  `gm-session` record's `readThrough` when it is later than the handoff's line).
 
 ## Unverified until the first run
 - That a claude.ai scheduled task's session can use the Supabase connector without a prompt (the repo's
