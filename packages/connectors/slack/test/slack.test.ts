@@ -122,6 +122,26 @@ describe("SlackUserClient", () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("keeps a channel's topic and purpose, the admins and owners, and says whose token it is", async () => {
+    const { fetchFn } = fakeFetch((url) => {
+      if (url.pathname === "/api/conversations.list") return { body: { ok: true, channels: [{ id: "C1", name: "rules", topic: { value: " CBA: https://docs.google.com/d/x " }, purpose: { value: "" } }] } };
+      if (url.pathname === "/api/pins.list") {
+        expect(url.searchParams.get("channel")).toBe("C1");
+        return { body: { ok: true, items: [{ type: "message", channel: "C1", message: { ts: "1700000000.000100", user: "U1", text: "Rules: <https://docs.google.com/document/d/abc|CBA>", permalink: "https://x.slack.com/archives/C1/p1700000000000100" } }, { type: "file" }] } };
+      }
+      if (url.pathname === "/api/auth.test") return { body: { ok: true, user_id: "UKYLE", user: "kyle", team_id: "TBASE", team: "Baseball Dynasty", url: "https://baseball.slack.com/" } };
+      return { body: { ok: true, members: [{ id: "U1", name: "commish", is_admin: true, profile: { display_name: "Commish" } }, { id: "U2", name: "founder", is_primary_owner: true, profile: {} }] } };
+    });
+    const c = new SlackUserClient("xoxp-test", { fetchFn, sleep: async () => undefined });
+    expect(await c.conversations()).toEqual([{ id: "C1", name: "rules", kind: "channel", topic: "CBA: https://docs.google.com/d/x" }]);
+    expect(await c.users()).toEqual([
+      { id: "U1", handle: "commish", displayName: "Commish", isBot: false, deleted: false, isAdmin: true },
+      { id: "U2", handle: "founder", displayName: "founder", isBot: false, deleted: false, isOwner: true },
+    ]);
+    expect(await c.pins("C1")).toEqual([{ id: "C1:1700000000.000100", channelId: "C1", userId: "U1", ts: "1700000000.000100", at: "2023-11-14T22:13:20.000Z", text: "Rules: <https://docs.google.com/document/d/abc|CBA>", permalink: "https://x.slack.com/archives/C1/p1700000000000100" }]);
+    expect(await c.whoami()).toEqual({ userId: "UKYLE", user: "kyle", teamId: "TBASE", team: "Baseball Dynasty", url: "https://baseball.slack.com/" });
+  });
+
   it("helpers: a match without a channel or ts is dropped; kinds; the thread root", () => {
     expect(matchToMessage({ text: "x" })).toBeUndefined();
     expect(conversationKind({ id: "G123" })).toBe("private");

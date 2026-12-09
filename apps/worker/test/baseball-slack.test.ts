@@ -1,0 +1,149 @@
+/**
+ * The baseball league's Slack in the worker on an in-memory database and recorded answers (Kyle, Dec 9 2026): the first
+ * read backfills and sends one summary, a later read pushes each new post worth a look once, a quiet read pushes nothing,
+ * the Hawks' token or another workspace's is refused before anything is stored, and a refused token is one non-blocking
+ * exception and one push, closed by the next good read. Nothing here ever touches the Hawks' rows.
+ */
+import { describe, expect, it } from "vitest";
+import { RecordedSlack, SlackAuthError, type SlackMessage } from "@fa/connector-slack";
+import { exceptions, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import type { BaseballPush } from "@fa/planner/mlb-league-slack";
+import { and, eq, isNull } from "drizzle-orm";
+import {
+  BASEBALL_SLACK_DIGEST_KIND,
+  BASEBALL_SLACK_EXCEPTION,
+  BASEBALL_SLACK_MESSAGES_KIND,
+  type BaseballMessagesSnapshot,
+  MissingBaseballTokenError,
+  WrongWorkspaceError,
+  baseballSlackConfig,
+  baseballSlackFailed,
+  readBaseballSlack,
+} from "../src/lib/baseball-slack";
+
+const identity = { userId: "UKYLE", teamId: "TAAA", team: "AAA", url: "https://aaa.slack.com/" };
+const config = { workspace: "TAAA", notWorkspaces: ["THAWKS"], commissioners: [], myTeam: ["Gwinnett"], notOwners: [] };
+const users = [
+  { id: "UJUSTIN", handle: "justin", displayName: "Memphis Redbirds (Justin)", isBot: false, deleted: false, isOwner: true },
+  { id: "UKYLE", handle: "kyle", displayName: "Kyle", isBot: false, deleted: false },
+  { id: "UNATE", handle: "nate", displayName: "WooSox (Nathan)", isBot: false, deleted: false },
+];
+const conversations = [
+  { id: "CGEN", name: "general", kind: "channel" as const },
+  { id: "CANN", name: "league-announcements", kind: "channel" as const },
+  { id: "DJUSTIN", kind: "dm" as const, userId: "UJUSTIN" },
+];
+const msg = (channelId: string, userId: string, at: string, text: string): SlackMessage => {
+  const ts = `${Date.parse(at) / 1000}.000100`;
+  return { id: `${channelId}:${ts}`, channelId, userId, ts, at, text };
+};
+const old = [
+  msg("CANN", "UJUSTIN", "2026-11-04T21:29:00Z", "<!channel> Still looking to fill the vacancies in this league. once I do, you can expect the offseason to begin (draft also)."),
+  msg("CGEN", "UJUSTIN", "2026-11-21T03:16:00Z", "Just need to fill Gwinnett."),
+  msg("CGEN", "UJUSTIN", "2026-12-08T20:27:00Z", "New site completely"),
+];
+const pins = { CANN: [msg("CANN", "UJUSTIN", "2025-10-17T14:57:00Z", "The 2025 FYPD is now live: <https://docs.google.com/spreadsheets/d/FYPD/edit>")] };
+
+async function setup() {
+  const h = await openMemoryDb();
+  const pushes: BaseballPush[] = [];
+  return { ...h, pushes, notify: async (p: BaseballPush) => void pushes.push(p) };
+}
+const rows = async (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], kind: string) => db.select({ payload: snapshots.payload, leagueId: snapshots.leagueId }).from(snapshots).where(eq(snapshots.kind, kind));
+
+describe("the baseball Slack read", () => {
+  it("backfills with one summary push, then pushes each new post worth a look once", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const slack1 = new RecordedSlack({ messages: old, conversations, users, identity, pins });
+    const r1 = await readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: slack1, notify, config });
+    expect(slack1.searches).toEqual(["2026-09-10"]); // 90 days back, Pacific
+    expect(r1.backfill).toBe(true);
+    expect(r1.fresh).toBe(3);
+    expect(r1.pushed).toEqual([]);
+    expect(pushes.map((p) => p.title)).toEqual(["Baseball Slack: first read done"]);
+    expect(pushes[0]!.body).toContain("AAA: 3 messages since 2026-09-10");
+    expect(pushes[0]!.body).toContain("Pinned:");
+    const stored = await rows(db, BASEBALL_SLACK_MESSAGES_KIND);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.leagueId).toBeNull();
+    expect(stored[0]!.payload as BaseballMessagesSnapshot).toMatchObject({ since: "2026-09-10", count: 3, backfill: true, identity });
+    expect((stored[0]!.payload as BaseballMessagesSnapshot).pins).toHaveLength(1);
+    expect(await rows(db, BASEBALL_SLACK_DIGEST_KIND)).toHaveLength(1);
+
+    // An hour later: the commissioner's DM and a post naming Gwinnett are new.
+    const fresh = [
+      msg("DJUSTIN", "UJUSTIN", "2026-12-09T21:30:00Z", "Welcome! Fees are $150, pay by Dec 20. Gwinnett is yours once paid."),
+      msg("CGEN", "UNATE", "2026-12-09T21:40:00Z", "Who's the new Gwinnett guy?"),
+      msg("CGEN", "UNATE", "2026-12-09T21:41:00Z", "lol"),
+    ];
+    const slack2 = new RecordedSlack({ messages: [...old, ...fresh], conversations, users, identity, pins });
+    const r2 = await readBaseballSlack(db, { now: new Date("2026-12-09T22:00:00Z"), client: slack2, notify, config });
+    expect(slack2.searches).toEqual(["2026-12-06"]); // two days before the newest message seen
+    expect(r2.fresh).toBe(3);
+    expect(r2.pushed).toEqual([fresh[0]!.id, fresh[1]!.id]);
+    expect(pushes.slice(1).map((p) => p.title)).toEqual(["Baseball: DM (Memphis Redbirds (Justin))", "Baseball: About you (WooSox (Nathan) in #general)"]);
+    expect(r2.note).toMatch(/3 new; .* 2 pushed$/);
+    // Same day: the pins are not read again.
+    expect((await rows(db, BASEBALL_SLACK_MESSAGES_KIND)).filter((r) => (r.payload as BaseballMessagesSnapshot).pins)).toHaveLength(1);
+
+    // A quiet hour: nothing new, nothing pushed again.
+    const r3 = await readBaseballSlack(db, { now: new Date("2026-12-09T23:00:00Z"), client: slack2, notify, config });
+    expect(r3.fresh).toBe(0);
+    expect(r3.pushed).toEqual([]);
+    expect(pushes).toHaveLength(3);
+    await close();
+  });
+
+  it("a push that failed is tried at the next read", async () => {
+    const { db, close, pushes, notify } = await setup();
+    await readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: new RecordedSlack({ messages: old, conversations, users, identity }), notify, config });
+    const dm = msg("DJUSTIN", "UJUSTIN", "2026-12-09T21:30:00Z", "Can you pay the fee by Friday?");
+    let fail = true;
+    const flaky = async (p: BaseballPush) => {
+      if (fail) throw new Error("slack: down");
+      pushes.push(p);
+    };
+    const r1 = await readBaseballSlack(db, { now: new Date("2026-12-09T22:00:00Z"), client: new RecordedSlack({ messages: [...old, dm], conversations, users, identity }), notify: flaky, config });
+    expect(r1.pushed).toEqual([]);
+    expect(r1.note).toMatch(/a push failed \(slack: down\)/);
+    fail = false;
+    const r2 = await readBaseballSlack(db, { now: new Date("2026-12-09T23:00:00Z"), client: new RecordedSlack({ messages: [...old, dm], conversations, users, identity }), notify: flaky, config });
+    expect(r2.pushed).toEqual([dm.id]);
+    await close();
+  });
+
+  it("refuses the Hawks' token, or any other workspace's, before anything is stored", async () => {
+    const { db, close, notify } = await setup();
+    const hawks = new RecordedSlack({ messages: old, conversations, users, identity: { userId: "UK2", teamId: "THAWKS", team: "The Dynasty Association" } });
+    await expect(readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: hawks, notify, config })).rejects.toBeInstanceOf(WrongWorkspaceError);
+    const other = new RecordedSlack({ messages: old, conversations, users, identity: { userId: "UK3", teamId: "TOTHER" } });
+    await expect(readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: other, notify, config })).rejects.toThrow(/not the baseball league's workspace/);
+    expect(hawks.searches).toEqual([]);
+    expect(await rows(db, BASEBALL_SLACK_MESSAGES_KIND)).toHaveLength(0);
+    await close();
+  });
+
+  it("a refused token is one exception and one push; no token at all is neither; the next good read closes it", async () => {
+    const { db, close, notify } = await setup();
+    const told: string[] = [];
+    const tell = async (title: string) => void told.push(title);
+    expect(await baseballSlackFailed(db, new MissingBaseballTokenError(), { notify: tell })).toMatchObject({ kind: "missing", raised: false });
+    expect(await baseballSlackFailed(db, new Error("timeout"), { notify: tell })).toMatchObject({ kind: "other", raised: false });
+    expect(await baseballSlackFailed(db, new SlackAuthError("token_revoked"), { notify: tell })).toMatchObject({ kind: "auth", raised: true });
+    expect(await baseballSlackFailed(db, new SlackAuthError("token_revoked"), { notify: tell })).toMatchObject({ kind: "auth", raised: false });
+    expect(told).toEqual(["Baseball Slack: the read stopped"]);
+    const open = () => db.select().from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_SLACK_EXCEPTION), eq(exceptions.status, "open")));
+    expect(await open()).toHaveLength(1);
+    await readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: new RecordedSlack({ messages: old, conversations, users, identity }), notify, config });
+    expect(await open()).toHaveLength(0);
+    await close();
+  });
+
+  it("reads its config from the repo, and an unreadable one is empty", () => {
+    const c = baseballSlackConfig();
+    expect(c.workspace).toBe("T04N19DPL3U");
+    expect(c.notWorkspaces).toContain("T022S1CA466");
+    expect(baseballSlackConfig(() => "not json")).toEqual({});
+  });
+});

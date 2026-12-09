@@ -396,3 +396,23 @@ account with a second Slack app, so the reading token (`SLACK_USER_TOKEN`, §11)
    The value never goes in a chat, a commit or a log.
 Until it is set, approved pitches wait (the `hawks-execute` pass logs "SLACK_SEND_TOKEN is not set"). To stop sending,
 delete the variable, tap Stop on the home page, or uninstall the app.
+
+## 16. The baseball league's Slack (read only; Dec 9 2026)
+Kyle's baseball league (the "AAA" league, commissioner Justin) talks in a **separate Slack workspace** from The Dynasty
+Association. Kyle, Dec 9 2026: "yes" to reading it before he gets his team, "take over my cpmuter and do that please".
+The `baseball-slack` task reads it every hour with a **second read-only user token**; the Hawks' read (§11) and the
+claude.ai Slack connector stay on The Dynasty Association.
+1. api.slack.com/apps → **Create New App** → From scratch, name `Baseball league reader`, the **baseball** workspace
+   (AAA, the one Kyle joined from the league's email invite; its team id is `workspace` in `leagues/baseball/slack.json`).
+2. **OAuth & Permissions** → **User Token Scopes**: `search:read`, `channels:read`, `groups:read`, `im:read`,
+   `mpim:read`, `users:read`, `pins:read`. No bot scopes, nothing with `write` or `history`: the token cannot post.
+3. **Install to Workspace** → Allow. Copy the **User OAuth Token** (`xoxp-…`) with Slack's Copy button at that moment.
+4. Trigger.dev → the project → Production → Environment Variables → **`SLACK_BASEBALL_USER_TOKEN`**, Secret, paste
+   with Ctrl+V, Save. The value never goes in a chat, a commit or a log.
+5. **Deploy jobs** (Actions) so the task exists. It has **no schedule of its own** (the free plan's 10 are nearly
+   used): each hourly `hawks-slack` run starts it once that hour when the variable is set. The first read backfills
+   90 days and sends **one** summary push; after that each new post worth a look is pushed once (`docs/SLACK-INTEL.md`
+   → The baseball league's workspace).
+A token from the wrong workspace (the Hawks' one, or any team id other than `workspace`) is refused before anything is
+stored: a non-blocking `baseball-slack-login-required` exception plus one push, like a revoked token. To stop the read,
+delete the variable or uninstall the app.

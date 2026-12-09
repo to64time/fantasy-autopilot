@@ -1,0 +1,12 @@
+{
+  "note": "The baseball league's own Slack workspace, read hourly with SLACK_BASEBALL_USER_TOKEN (the \"Baseball league reader\" app, user scopes only; docs/SETUP.md §16; Kyle, Dec 9 2026: \"im in the slack for the baseball league just dont have my team yet\", then \"yes\" to its read). Read only: nothing is posted. Read by apps/worker/src/lib/baseball-slack.ts.",
+  "workspace": "T04N19DPL3U",
+  "workspaceNote": "AAA (aaa-4p84349.slack.com), seen in Kyle's browser Dec 9 2026. A token for any other workspace is refused.",
+  "notWorkspaces": ["T022S1CA466"],
+  "notWorkspacesNote": "The Dynasty Association (the Hawks' league): its read is the Hawks' own, with SLACK_USER_TOKEN.",
+  "commissioners": ["U04MYB8NMLM"],
+  "commissionersNote": "Memphis Redbirds (Justin): he runs the league in the workspace (the payouts, the draft lottery, the vacancies; Sep-Dec 2026 posts read Dec 9 2026). Change on Kyle's word.",
+  "myTeam": ["Gwinnett", "Stripers"],
+  "myTeamNote": "Not Kyle's team yet: Gwinnett Stripers is the league's one opening left (the commissioner, Nov 20 2026: \"Just need to fill Gwinnett.\"), so a post naming it is pushed as about him. Replace with his team's words once it is his (or empty it if he gets another).",
+  "notOwners": []
+}
