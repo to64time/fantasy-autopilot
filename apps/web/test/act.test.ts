@@ -153,6 +153,9 @@ describe("the ladder and pause forms", () => {
     expect(levelOptions("auto")).toEqual(["off", "observe", "recommend", "auto"]);
     expect(ladderTypes("nba")).toEqual(["set_lineup"]);
     expect(ladderTypes("nfl")).not.toContain("trade_propose");
+    // An MLB league has no automated move yet: nothing on its ladder, nothing to pause one by one.
+    expect(ladderTypes("mlb")).toEqual([]);
+    expect(pauseTypes("mlb")).toEqual([]);
     expect(pauseTypes("nfl")).toContain("trade_propose");
     const inForce = { set_lineup: "auto", add: "observe" };
     expect(parseLadderForm(form([["level-set_lineup", "auto"], ["level-add", "observe"], ["level-drop", "off"]]), inForce, ladderTypes("nfl"))).toEqual({});

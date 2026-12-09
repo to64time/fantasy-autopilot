@@ -1119,7 +1119,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
-### Realistic asks (Dec 8 2026, Session 6c)
+### Realistic asks (Dec 8 2026, Session 6d)
 Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
 `parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
 bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
@@ -1213,3 +1213,26 @@ expected.
   snapshot (`GmSessionRecord`, period key the Pacific day).
 - `@fa/autopilot`: new message kind `dm_reply` (tier `approve`). `apps/web` `/autopilot#gm` (`components/GmDesk.tsx`):
   the newest session's reads, drafts and their checks, the week's other runs.
+
+### Baseball groundwork (Dec 8 2026; `docs/LEAGUE-INTAKE.md`, `docs/MLB-DATA-SOURCES.md`)
+- `@fa/core` `Sport` and the database's `sport` enum (migration 0019) gain `mlb`; `@fa/rules` `Ruleset.sport` too. MLB
+  rulesets take effect by date (the loader's "by date, not week" check now covers every sport but the NFL).
+- `@fa/rules` schema: points rules may apply to `"*"` (`ANY_POSITION`: any player whose line has the stat; the loader's
+  conflict check treats it as overlapping every position); `Category.ratioOf` takes stat sums and a `scale`;
+  `Category.sumOf` (signed sums: net steals) and `Category.qualifier` (an innings minimum: `lose` or `void`); `Roster.minors`
+  (slot `MIN`, reserved; `isEligible` reads `RosterPlayer.minorsEligible`; `rosterCapacity` counts it); `Ruleset.limits`
+  (`UsageLimit`: innings caps, starts per week, games per position; each cites its source). Existing rulesets are
+  unchanged (`limits` defaults to `[]`).
+- `@fa/rules` `intake.ts`: `LeagueIntake` (fields with question, why, kind, required, status, answer, source),
+  `checkIntake` (sources listed, answers shaped, quotes found word for word in each source's `textPath` text by
+  `quoteMatch`: exact, `spacing` for a PDF's split words, or missing), `promoteIntake` (the draft ruleset once nothing
+  required is unknown; doubts → `disputed` provisions, open questions → `ask-commissioner`). `tools/league-intake.ts`.
+- `@fa/scoring`: `scorePoints` honours `"*"`; category leagues get `addStatLines`, `categoryValue`, `compareCategories`
+  (head-to-head, qualifiers) and `rotoPoints` (ranks, shared ties, the unqualified last). `scoreStatLine` still refuses a
+  category league.
+- `@fa/ingest` `src/mlb`: `readRData` (R serialization, XDR v2/v3), the canonical MLB season line (`lines.ts`: b_* / p_*
+  keys, `mlbSeasonAge`, `withDerivedMlbStats`), `lahmanSeasonLines` / `lahmanPeople`; `SOURCES` `lahmanRData`,
+  `chadwickRegister`, `mlbStatsApi`. `@fa/backtest` `loadLahman` (files + `xz`); `tools/mlb-history.ts`.
+- `apps/worker`: `JobLeague.sport` includes `mlb`; `mlbSeasonAt` (from November, the next season) dates an MLB
+  league's inbox season (`@fa/db` `noticeSeasonStart("mlb", s)` = Nov 1 of s − 1). No job runs for an MLB league: the
+  planner books only `nba` (Hawks) and `nfl` leagues. `apps/web` `ladderTypes` / `pauseTypes`: none for `mlb`.

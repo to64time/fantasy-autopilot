@@ -134,6 +134,13 @@
       "when": 1796764928345,
       "tag": "0018_steady_moondragon",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796769707299,
+      "tag": "0019_burly_molecule_man",
+      "breakpoints": true
     }
   ]
 }

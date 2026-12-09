@@ -820,6 +820,16 @@ Kept verbatim so nothing of the old wording is lost.
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
 
+**Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
+- **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
+  free-agency plan for the room and a fix to the free-agent grades (1, the daily GM session, is another thread).
+- How the summer plan charges a signing's salary: his card (3:00 PM), **"Free until 2029-30"**: salary in 2027-28 and
+  2028-29 costs nothing (room unused then is lost, and under the soft cap it costs no league fee), and from 2029-30
+  on it is charged at what the money buys at the going rate. Over "What the money buys" every season (nearly every
+  signing below 0: each benches someone) and "As trades are today" (the old flat grade). Lives in
+  `leagues/hawks/front-office.json` `summer.charge: "compete"` (`@fa/planner` `SummerCharge`;
+  `docs/OFFSEASON-PLANNER.md` → Summer 2027).
+
 **Dec 8** (Tue, about 2:14-2:17 PM PST; the project chat, then a project thread: the daily GM session)
 - On the next builds (1 the daily GM session, 2 moving tasks to auto, 3 the 2027 offseason tools): **"lets do 1 and
   3"**, 1 being "a scheduled Claude run each day that reads your DMs, handles replies and negotiations, and writes up
@@ -833,17 +843,23 @@ Kept verbatim so nothing of the old wording is lost.
   plan and inside the 9 AM-7 PM window of `hawks-execute`, which takes its output. The task is created only after the
   PR merges (the runbook must be on main).
 
-**Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
-- **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
-  free-agency plan for the room and a fix to the free-agent grades (1, the daily GM session, is another thread).
-- How the summer plan charges a signing's salary: his card (3:00 PM), **"Free until 2029-30"**: salary in 2027-28 and
-  2028-29 costs nothing (room unused then is lost, and under the soft cap it costs no league fee), and from 2029-30
-  on it is charged at what the money buys at the going rate. Over "What the money buys" every season (nearly every
-  signing below 0: each benches someone) and "As trades are today" (the old flat grade). Lives in
-  `leagues/hawks/front-office.json` `summer.charge: "compete"` (`@fa/planner` `SummerCharge`;
-  `docs/OFFSEASON-PLANNER.md` → Summer 2027).
+**Dec 8** (Tue, from about 2:15 PM PST; the project chat and the thread "Get ready for the baseball league")
+- 2:15 PM: **"im going to add a baseball team very soon so that will be a brand new league. how can we get ready for
+  that before we know the rules and the cba?"**; 2:16 PM, on the coordinator's plan (sport-neutral core, MLB data and
+  projections, a rules intake, the questions to find out early): **"yes lets get to work"**.
+- 2:18 PM: **"dynasty, same site as baseball, will have a differentt cba cause it baseball but kinda like the nba, and
+  im taking over a team"**; on the card (2:20 PM), **"Fantrax plus FODS, like Hawks"**. Lives in
+  `leagues/baseball/intake.json` (with his words in `leagues/baseball/sources/kyle-2026-12-08.txt`) and
+  `docs/LEAGUE-INTAKE.md`. The league is not registered; nothing acts in it.
+- 2:17-2:18 PM: **"should we wait to build any models until we know the rules"**, then **"do a deep dive on that part
+  then. take your time"**: the rules-independent stat projections (per stat, age curves, prospects) now, the
+  scoring-dependent values once the scoring is known. The projection work moved to its own thread ("Build the baseball
+  projection model", Kyle's spec of 2:29 PM); this thread's MLB data layer is its starting point
+  (`docs/MLB-DATA-SOURCES.md`).
+- About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
+  MLB's Stats API.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6c: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6d: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
@@ -857,4 +873,3 @@ Kept verbatim so nothing of the old wording is lost.
   worth less than the weakest one a first bought here (`firstsLine`, `docs/TRADE-BRAINSTORM.md` → What the market pays).
   The deadline plan's asks were repriced the same day (no firsts). Kyle rejected the three 1st-laden pitches himself
   from Slack at 9:20 AM ("reject them all for now").
-

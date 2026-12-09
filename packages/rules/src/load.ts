@@ -4,7 +4,7 @@
  */
 import type { Period } from "@fa/core";
 import { z } from "zod";
-import { Ruleset, type SourceRef } from "./schema";
+import { ANY_POSITION, Ruleset, type SourceRef } from "./schema";
 
 export type IssueSeverity = "error" | "warning";
 
@@ -44,7 +44,7 @@ export function requireRuleset(input: unknown): Ruleset {
 }
 
 function overlaps(a: readonly string[], b: readonly string[]): boolean {
-  return a.some((x) => b.includes(x));
+  return a.includes(ANY_POSITION) || b.includes(ANY_POSITION) || a.some((x) => b.includes(x));
 }
 
 export function checkRuleset(rs: Ruleset): RulesetIssue[] {
@@ -109,8 +109,20 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
       }
     }
   } else {
-    for (const c of rs.scoring.categories) refs.push([c.id, c.source]);
+    for (const c of rs.scoring.categories) {
+      refs.push([c.id, c.source]);
+      if (c.ratioOf && c.sumOf) {
+        issues.push({ severity: "error", code: "category-kind", message: `Category ${c.id} is both a ratio and a sum; it is one or the other.`, ids: [c.id] });
+      }
+    }
     ids.push(...rs.scoring.categories.map((c) => c.id));
+  }
+  if (rs.roster.minors) refs.push(["roster.minors", rs.roster.minors.source]);
+  for (const l of rs.limits) {
+    refs.push([l.id, l.source]);
+    ids.push(l.id);
+    if (l.max === undefined && l.min === undefined) issues.push({ severity: "error", code: "limit-empty", message: `Limit ${l.id} sets neither a maximum nor a minimum.`, ids: [l.id] });
+    if (l.scope === "slots" && !l.slots?.length) issues.push({ severity: "error", code: "limit-slots", message: `Limit ${l.id} applies to slots but names none.`, ids: [l.id] });
   }
 
   for (const p of rs.provisions) {
@@ -173,7 +185,7 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
   }
 
   const slotNames = rs.roster.starters.map((s) => s.slot);
-  for (const reserved of ["BN", "IR"]) {
+  for (const reserved of ["BN", "IR", "MIN"]) {
     if (slotNames.includes(reserved)) {
       issues.push({ severity: "error", code: "reserved-slot", message: `"${reserved}" is reserved; set bench and IR counts instead.` });
     }
@@ -193,8 +205,8 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
   if (rs.sport === "nfl" && rs.effective.fromDate !== undefined) {
     issues.push({ severity: "error", code: "effective-kind", message: "NFL rulesets take effect by week, not date." });
   }
-  if (rs.sport === "nba" && rs.effective.fromWeek !== undefined) {
-    issues.push({ severity: "error", code: "effective-kind", message: "NBA rulesets take effect by date, not week." });
+  if (rs.sport !== "nfl" && rs.effective.fromWeek !== undefined) {
+    issues.push({ severity: "error", code: "effective-kind", message: `${rs.sport.toUpperCase()} rulesets take effect by date, not week.` });
   }
   return issues;
 }
