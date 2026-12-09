@@ -75,6 +75,8 @@ decided; answer a rules question for the commissioner (Ask Memphis is Kyle's own
 - If yesterday's request `failed`, its note says why: avoid the same mistake, and put it first in the summary.
 
 ### 2. Read what is new since T
+- Keep `readThrough` exactly as the newest post's `at` is stored (e.g. `2026-12-09T00:24:38.315Z`): cut to the
+  second, the next run reads that post again (found on the first run, Dec 9 2026).
 - Is the hourly Slack read alive? `select max(fetched_at) at time zone 'America/Los_Angeles' from snapshots where
   league_id = 'hawks' and kind = 'slack-messages';` More than 26 hours old: the read is down. Say so on the first line
   of the summary, draft no reply (every conversation `wait`), and still submit.
@@ -174,7 +176,7 @@ few sentences): the decision, why, the downside, what would change it. Then one 
   {
     "version": 1,
     "ranAt": "<now, ISO>",
-    "readThrough": "<the newest post you read, ISO>",
+    "readThrough": "<the newest post you read: its `at` exactly as stored, milliseconds included>",
     "summary": "<the morning in 2-4 sentences: what came in, what you drafted, what is Kyle's>",
     "conversations": [
       { "conv": "D0…", "team": "Denver Nuggets", "read": "<decision, why, downside, what would change it>", "action": "reply",
