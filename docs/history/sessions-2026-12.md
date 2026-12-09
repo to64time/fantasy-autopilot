@@ -15,7 +15,9 @@ entries as they were written.
   fantrax?"). The one opening left is the Gwinnett Stripers (Nov 20: "Just need to fill Gwinnett."); the offseason and
   the draft start once the openings are filled; the draft lottery covers the first 6 picks; 40-man additions;
   real-life extensions accepted in Slack; pitcher SP/RP tags in #pitching-tag-changes. No rules document or CBA in the
-  90 days Slack shows. Kyle's DM to Justin (Dec 8, 5:11 PM: taking over on FODS, the fees) has no answer yet.
+  90 days Slack shows. Kyle's DM to Justin (Dec 8, 5:11 PM: taking over on FODS, the fees) was answered Dec 9, 12:57 PM: "I’ll get you
+  added right now." The intake gained 6 answers and 4 commissioner questions from these posts
+  (`leagues/baseball/sources/slack-2026-12-09.txt`, 10 of 10 quotes found word for word).
 - The Slack app "Baseball league reader" (user scopes `search:read`, `channels:read`, `groups:read`, `im:read`,
   `mpim:read`, `users:read`, `pins:read`) created and installed in the baseball workspace from his browser; the
   Trigger.dev form for `SLACK_BASEBALL_USER_TOKEN` was left open for his paste.

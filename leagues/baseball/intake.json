@@ -12,6 +12,14 @@
       "capturedAt": "2026-12-08",
       "note": "Chat, 2:18 PM PST: \"dynasty, same site as baseball, will have a differentt cba cause it baseball but kinda like the nba, and im taking over a team\" (\"same site as baseball\" read as the basketball league's sites). Card, 2:20 PM PST: \"Fantrax plus FODS, like Hawks\".",
       "textPath": "leagues/baseball/sources/kyle-2026-12-08.txt"
+    },
+    {
+      "id": "slack-2026-12-09",
+      "title": "The league's Slack workspace (AAA), read in Kyle's browser pane, Dec 9 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-09",
+      "note": "The commissioner's and owners' posts in #league-announcements, #general and #trade-block (the last 90 days Slack's free plan shows), and Kyle's DM with the commissioner. Read only; the hourly baseball-slack read stores the same posts from now on (docs/SLACK-INTEL.md -> The baseball league's workspace).",
+      "textPath": "leagues/baseball/sources/slack-2026-12-09.txt"
     }
   ],
   "fields": [
@@ -22,7 +30,13 @@
       "why": "Names the league on the site, in pushes and in the weekly report.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "AAA (one of the commissioner's family of leagues: MLB, AAA, AA, High A; teams named for real Triple-A clubs)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "AAA: TBD, AAA Championship is currently Worcester (BOS) vs Oklahoma City (LAD)",
+        "locator": "#league-announcements, Sep 22, Memphis Redbirds (Justin), 2:45 PM"
+      }
     },
     {
       "id": "league.platform",
@@ -31,19 +45,21 @@
       "why": "Picks the connector that reads rosters and saves lineups (ruleset platform).",
       "kind": "enum",
       "required": true,
-      "status": "answered",
+      "status": "doubt",
       "options": [
         "fantrax",
         "fods",
         "yahoo",
         "manual"
       ],
-      "answer": "fantrax",
+      "answer": "fods",
       "source": {
-        "source": "kyle-2026-12-08",
-        "quote": "Fantrax plus FODS, like Hawks",
-        "locator": "card in the thread, 2:20 PM PST"
-      }
+        "source": "slack-2026-12-09",
+        "quote": "New site completely",
+        "locator": "#general, Dec 8, Memphis Redbirds (Justin), 12:27 PM, answering \"Are we using fantrax or moving to the new site completely?\""
+      },
+      "commissionerQuestion": "For 2027, do lineups, rosters and matchups run on FODS only, with Fantrax dropped?",
+      "note": "Kyle's card of Dec 8 (\"Fantrax plus FODS, like Hawks\") said Fantrax for lineups; the commissioner's post of Dec 8 says the league moves to the new site (FODS) completely, and an owner's \"No fantrax?\" agrees with that reading. Kyle's word or the commissioner's settles it."
     },
     {
       "id": "league.salarySite",
@@ -136,7 +152,13 @@
       "why": "The admin desk sends rules questions to the commissioner (drafted for Kyle to send).",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Justin, owner of the Memphis Redbirds; rules questions by Slack DM in the AAA workspace",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "@channel Still looking to fill the vacancies in this league. once I do, you can expect the offseason to begin (draft also).",
+        "locator": "#league-announcements, Nov 4, Memphis Redbirds (Justin), 1:29 PM"
+      }
     },
     {
       "id": "league.season",
@@ -163,7 +185,13 @@
       "why": "The league reads (trade talk, rulings, DMs) come from there; the Hawks' are Slack.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Slack workspace AAA (aaa-4p84349.slack.com): #general, #league-announcements, #trade-block, and DMs",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "Kyle's sidebar channels: general, league-announcements, trade-block.",
+        "locator": "the workspace's sidebar, Dec 9"
+      }
     },
     {
       "id": "scoring.type",
@@ -503,7 +531,14 @@
       "why": "The draft board and the picks' value.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "doubt",
+      "answer": "A draft in the offseason, which starts once the league's vacancies are filled (no date, rounds or eligibility posted)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "once I do, you can expect the offseason to begin (draft also).",
+        "locator": "#league-announcements, Nov 4, Memphis Redbirds (Justin), 1:29 PM"
+      },
+      "commissionerQuestion": "When is the draft, how many rounds, and who is eligible?"
     },
     {
       "id": "draft.order",
@@ -530,7 +565,15 @@
       "why": "Whose roster, contracts and picks to read first.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "doubt",
+      "answer": "Gwinnett Stripers (the one opening left on Nov 20; a 2026 division winner)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "Just need to fill Gwinnett.",
+        "locator": "#general, Nov 20, Memphis Redbirds (Justin), 7:16 PM"
+      },
+      "commissionerQuestion": "Is Gwinnett the team I'm taking over?",
+      "note": "Not confirmed: Kyle asked the commissioner on Dec 8 how to take over \"the team on FODS\"; the answer (Dec 9, 12:57 PM) was \"I’ll get you added right now.\" without naming a team. Gwinnett was paid $146.00 as a 2026 division winner."
     },
     {
       "id": "takeover.terms",
@@ -539,7 +582,14 @@
       "why": "The first to-dos after the handover.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "doubt",
+      "answer": "Not stated yet: Kyle asked the commissioner on Dec 8 how to take over on FODS and what fees he owes; the answer so far is that he is being added",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "I’ll get you added right now.",
+        "locator": "DM with Memphis Redbirds (Justin), Dec 9, 12:57 PM"
+      },
+      "commissionerQuestion": "What league fees do I owe, and is there a deadline to set the roster after the takeover?"
     }
   ],
   "provisions": []

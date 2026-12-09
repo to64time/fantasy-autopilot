@@ -176,7 +176,9 @@ Once the daily GM session runs (below), start from the later of this time and th
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **The baseball league**: paste `SLACK_BASEBALL_USER_TOKEN` into Trigger.dev (the form was left open for him),
   merge the Slack-read PR and Deploy jobs; say whether Gwinnett is his team (`leagues/baseball/slack.json` `myTeam`);
-  the commissioner's answer to his Dec 8 DM (how to take over on FODS, the fees); the CBA or rules when he has them
+  the commissioner answered his Dec 8 DM on Dec 9, 12:57 PM: "I’ll get you added right now." (no team or fees named
+  yet); the CBA or rules when he has them. `leagues/baseball/intake.json`: 6 answered, 4 for the commissioner
+  (platform, Gwinnett, the draft, the fees), quotes from `sources/slack-2026-12-09.txt`;
   (`docs/LEAGUE-INTAKE.md` runbook). The intake says Fantrax for lineups (his card, Dec 8); Slack says the league is
   moving fully to FODS: his word settles it. The bulk
   minor-league pull waits on his OK of MLB's terms.
