@@ -1,4 +1,4 @@
-# Handoff — Tue Dec 8, 2026, about 4:30 PM PST (Session 6c: the baseball league's groundwork, PR #234; Session 6b: the baseball model's Phases 1-2, `mlb/` in Python, PR #237; Session 6a: the 2027 offseason tools, PR #235 on `claude/project-thread-iz38vl`; Session 5z: the daily GM session, PR on `claude/project-thread-wadlse`; Session 5y: the league admin desk, PR #231 merged; Session 5x: the nightly league map OOM fix, PR #226 merged; Session 5w: G-League drops from the cloud; Session 5t: the pickups, PR #218; Session 5s: the counter-offer autopilot, PR #215; 5r: the living dynasty plan, PR #217; 5q: the weekly GM report, PR #214; 5p: the Jan 15 deadline plan, PR #216; 5o: the rookie draft board, PR #213; 5n: trade pitches sent as Kyle after his Approve; 5l: the G League (PR #210) and the autopilot (PR #209), all merged)
+# Handoff — Wed Dec 9, 2026, about 1:15 PM PST (Session 6d: the baseball league's Slack read, PR on `claude/project-thread-6zxzik`; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged, first run Wed Dec 9; Session 5y: the league admin desk, PR #231 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,8 +13,18 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The baseball league's groundwork** (Session 6c, PR #234; nothing reads, acts or
-  pushes for it; Set up database applies migration 0019, the `mlb` sport). Kyle: a new dynasty league, "Fantrax plus
+- **The baseball league's Slack, read hourly** (Session 6d, PR on `claude/project-thread-6zxzik`; live once merged
+  and Deploy jobs runs; no migration; `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16). Kyle: "im
+  in the slack for the baseball league just dont have my team yet", then "yes" and "take over my cpmuter and do that".
+  The league's own workspace (AAA, commissioner Justin of the Memphis Redbirds) is read by the `baseball-slack` task,
+  started by each hourly `hawks-slack` run, with its own read-only token `SLACK_BASEBALL_USER_TOKEN` (the "Baseball
+  league reader" Slack app, created and installed from Kyle's browser pane Dec 9; Kyle pastes the token into
+  Trigger.dev himself). The first read sends one summary push; then each new DM, post about him or Gwinnett (his
+  likely team: the league's one opening), ruling, deadline or owner change is one push. Nothing posts; the Hawks'
+  read and the claude.ai Slack connector are unchanged. What the browser read showed on Dec 9: the league is moving
+  "completely" to FODS (the commissioner, Dec 8), points scoring by the look of the posts, the offseason and draft start once the openings are
+  filled, a 6-pick draft lottery; no rules document in the last 90 days.
+- **The baseball league's groundwork** (Session 6c, PR #234 merged Dec 8, Set up database done; nothing acts for it). Kyle: a new dynasty league, "Fantrax plus
   FODS, like Hawks", its own CBA "kinda like the nba", a team he is taking over; rules unknown. Built: the rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`: 50 questions in `leagues/templates/mlb-dynasty.intake.json`, each
   answer with a quote checked word for word against its source, doubts become commissioner questions, promoted to a
@@ -164,8 +174,11 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The baseball league**: merge the groundwork PR #234 (Set up database adds the `mlb` sport); then the league's
-  name, its Fantrax link, the scoring and the CBA when he has them (`docs/LEAGUE-INTAKE.md` runbook). The bulk
+- **The baseball league**: paste `SLACK_BASEBALL_USER_TOKEN` into Trigger.dev (the form was left open for him),
+  merge the Slack-read PR and Deploy jobs; say whether Gwinnett is his team (`leagues/baseball/slack.json` `myTeam`);
+  the commissioner's answer to his Dec 8 DM (how to take over on FODS, the fees); the CBA or rules when he has them
+  (`docs/LEAGUE-INTAKE.md` runbook). The intake says Fantrax for lineups (his card, Dec 8); Slack says the league is
+  moving fully to FODS: his word settles it. The bulk
   minor-league pull waits on his OK of MLB's terms.
 - **The baseball model** (Session 6b; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
   review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
@@ -190,9 +203,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-0. The GM session: watch its first morning, Wed Dec 9 (its thread, the `gm-session` snapshot, the read request's
-   status, every refused draft's reasons on `/autopilot#gm`) and fix what it shows (`docs/GM-SESSION.md` → Unverified
-   until the first run).
+0. The baseball Slack read: after the merge, Deploy jobs and the token, check the first `baseball-slack` run (the
+   `baseball-slack-messages` snapshot's `identity.teamId` is `T04N19DPL3U`, the summary push arrived), then fill
+   `leagues/baseball/intake.json` from the `baseball-slack-digest` (quotes word for word). The GM session's first
+   morning (Wed Dec 9) ran clean; its readThrough fix is PR #236 (merged).
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
