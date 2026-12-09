@@ -7,6 +7,8 @@ const read = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
 const template = LeagueIntake.parse(read("leagues/templates/mlb-dynasty.intake.json"));
 const baseball = LeagueIntake.parse(read("leagues/baseball/intake.json"));
 const kyleText = readFileSync(new URL("leagues/baseball/sources/kyle-2026-12-08.txt", root), "utf8");
+const slackText = readFileSync(new URL("leagues/baseball/sources/slack-2026-12-09.txt", root), "utf8");
+const texts = (...more: Array<[string, string]>) => new Map<string, string>([["kyle-2026-12-08", kyleText], ["slack-2026-12-09", slackText], ...more]);
 
 describe("quotes", () => {
   it("matches across curly quotes, dashes, case and line breaks", () => {
@@ -53,13 +55,17 @@ describe("the MLB intake", () => {
     expect(promoteIntake(template).ruleset).toBeUndefined();
   });
 
-  it("the baseball league's answers so far cite Kyle's words, found word for word", () => {
-    const r = checkIntake(baseball, new Map([["kyle-2026-12-08", kyleText]]));
+  it("the baseball league's answers so far cite Kyle's words and the league's Slack, found word for word", () => {
+    const r = checkIntake(baseball, texts());
     expect(r.ok).toBe(true);
     expect(r.issues).toEqual([]);
-    expect(r.quotes).toEqual({ checked: 4, found: 4, unchecked: 0 });
+    expect(r.quotes).toEqual({ checked: 10, found: 10, unchecked: 0 });
     const answered = Object.fromEntries(baseball.fields.filter((f) => f.status === "answered").map((f) => [f.id, f.answer]));
-    expect(answered).toEqual({ "league.platform": "fantrax", "league.salarySite": "fods", "league.format": "dynasty", "league.takeover": true });
+    expect(Object.keys(answered).sort()).toEqual(["league.commissioner", "league.communication", "league.format", "league.name", "league.salarySite", "league.takeover"]);
+    expect(answered).toMatchObject({ "league.salarySite": "fods", "league.format": "dynasty", "league.takeover": true });
+    // Kyle's card said Fantrax; the commissioner's "New site completely" (Dec 8) says FODS: a doubt, never a guess.
+    expect(baseball.fields.find((f) => f.id === "league.platform")).toMatchObject({ status: "doubt", answer: "fods" });
+    expect(r.forCommissioner.map((q) => q.id).sort()).toEqual(["draft.rookieDraft", "league.platform", "takeover.team", "takeover.terms"]);
     expect(baseball.fields.map((f) => f.id)).toEqual(template.fields.map((f) => f.id));
   });
 
@@ -70,7 +76,7 @@ describe("the MLB intake", () => {
     set("league.teams", { status: "answered", answer: "twelve", source: { source: "kyle-2026-12-08" } });
     set("league.format", { source: { source: "kyle-2026-12-08", quote: "redraft every year" } });
     set("waivers.type", { status: "answered", answer: "faab", source: { source: "cba" } });
-    const r = checkIntake(bad, new Map([["kyle-2026-12-08", kyleText]]));
+    const r = checkIntake(bad, texts());
     expect(r.ok).toBe(false);
     expect(r.issues.map((i) => `${i.code}:${i.field}`).sort()).toEqual(["answer-shape:league.teams", "no-source:roster.bench", "quote-not-found:league.format", "unknown-source:waivers.type"]);
   });
@@ -119,18 +125,24 @@ const CBA_TEXT = "The 2027 season. Head-to-head, each category: HR, Net steals, 
 
 describe("promoting an intake", () => {
   it("builds a valid draft ruleset; doubts and open questions become provisions", () => {
-    const res = promoteIntake(filled(), new Map([["kyle-2026-12-08", kyleText], ["cba", CBA_TEXT]]));
+    const res = promoteIntake(filled(), texts(["cba", CBA_TEXT]));
     expect(res.missing).toEqual([]);
     expect(res.ruleset).toBeDefined();
     const rs = res.ruleset!;
-    expect(rs).toMatchObject({ leagueId: "baseball", sport: "mlb", platform: "fantrax", status: "draft", version: 1, effective: { season: 2027 } });
+    // The platform is a doubt (FODS on the commissioner's word, Fantrax on Kyle's card): the draft takes the doubt's answer
+    // and carries the doubt as a disputed provision until Kyle or the commissioner settles it.
+    expect(rs).toMatchObject({ leagueId: "baseball", sport: "mlb", platform: "fods", status: "draft", version: 1, effective: { season: 2027 } });
     expect(rs.waivers).toMatchObject({ type: "faab", faab: { budget: 100, minBid: 0 } });
     expect(rs.trades.deadline).toBe("2027-07-31");
     expect(rs.roster.minors?.count).toBe(5);
     expect(rosterCapacity(rs)).toBe(1 + 3 + 1 + 4 + 4 + 2 + 5);
     expect(rs.provisions.map((p) => [p.id, p.status])).toEqual([
+      ["intake-league-platform", "disputed"],
       ["intake-trades-deadline", "disputed"],
       ["intake-contracts-release", "ask-commissioner"],
+      ["intake-draft-rookieDraft", "disputed"],
+      ["intake-takeover-team", "disputed"],
+      ["intake-takeover-terms", "disputed"],
     ]);
     expect(loadRuleset(rs).ok).toBe(true);
     // A doubt's quote is checked like any answer's (it rests on the CBA's words even when the reading is unsure).
@@ -146,7 +158,7 @@ describe("promoting an intake", () => {
   });
 
   it("a minor-league slot holds only players the site flags as eligible", () => {
-    const rs = promoteIntake(filled(), new Map([["kyle-2026-12-08", kyleText], ["cba", CBA_TEXT]])).ruleset!;
+    const rs = promoteIntake(filled(), texts(["cba", CBA_TEXT])).ruleset!;
     const roster = [
       { id: "kid", positions: ["SS"], minorsEligible: true },
       { id: "vet", positions: ["OF"] },
