@@ -54,7 +54,11 @@
           23,
           8
         ],
-        "autoMovesPerDay": 3
+        "autoMovesPerDay": 3,
+        "tankGuard": {
+          "bottomThreeDrop": 0.02,
+          "winsAdded": 1
+        }
       }
     },
     "hypeseason": {

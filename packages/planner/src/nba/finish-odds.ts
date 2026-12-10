@@ -145,6 +145,40 @@ export interface FinishInput {
   sims?: number;
   seed?: number;
   alignment?: Alignment;
+  /**
+   * One game to split the runs on (the tank tracker's game of the day, docs/TANK-TRACKER.md): that period pairs the two
+   * teams with each other and the rest at random, and the result says the watched team's finish if it wins and if it
+   * loses. Left out, the runs draw exactly as before.
+   */
+  watch?: FinishWatch;
+}
+
+/** A game the runs are split on: `teamId` against `opponentId` in the period at index `period` (0 = the first left). */
+export interface FinishWatch {
+  teamId: string;
+  opponentId: string;
+  period?: number;
+}
+
+/** The watched team's finish in the runs it won that game, and in those it lost. */
+export interface WatchSide {
+  runs: number;
+  expectedWins: number;
+  pBottomThree: number;
+  pThreeBalls: number;
+  pFirstPick: number;
+  /** The opponent's bottom-3 chance in the same runs (a rival for the 3 worst loses ground when it loses to you). */
+  opponentBottomThree: number;
+}
+
+export interface WatchResult {
+  teamId: string;
+  opponentId: string;
+  period: number;
+  /** The share of runs the watched team won that game (the simulation's own, from tonight's μ). */
+  pWin: number;
+  ifWin: WatchSide;
+  ifLoss: WatchSide;
 }
 
 export interface FinishOdds {
@@ -200,6 +234,8 @@ export interface FinishResult {
   periodsLeft: number;
   schedule: "fantrax" | "random-pairings";
   teams: FinishOdds[];
+  /** With `watch`: the watched team's finish split on that game. */
+  watch?: WatchResult;
 }
 
 /** Ball counts for the 16 lottery teams of one finished regular season and play-in. */
@@ -239,7 +275,15 @@ export function simulateFinish(input: FinishInput): FinishResult {
   }
 
   const score = (mu: number, f: number): number => Math.max(0, mu * f * (1 + input.c * gaussian(rnd)));
+  // The watched game (the tank tracker): both teams must be in the season, and the period must be one left.
+  const wa = input.watch ? index.get(input.watch.teamId) : undefined;
+  const wb = input.watch ? index.get(input.watch.opponentId) : undefined;
+  const wp = input.watch?.period ?? 0;
+  const watching = wa !== undefined && wb !== undefined && wa !== wb && wp >= 0 && wp < periods;
+  const side = () => ({ runs: 0, wins: 0, bottom: 0, three: 0, first: 0, oppBottom: 0 });
+  const split = { win: side(), loss: side() };
   for (let s = 0; s < sims; s++) {
+    let watchedWon = false;
     const f = teams.map(() => Math.max(0.2, 1 + input.tau * gaussian(rnd)));
     const wins = teams.map((t) => t.wins);
     const losses = teams.map((t) => t.losses);
@@ -248,7 +292,16 @@ export function simulateFinish(input: FinishInput): FinishResult {
       let pairs: Array<readonly [number, number]>;
       const given = input.pairings?.[p];
       if (given) pairs = given.map(([a, b]) => [index.get(a) ?? -1, index.get(b) ?? -1] as const).filter(([a, b]) => a >= 0 && b >= 0);
-      else {
+      else if (watching && p === wp) {
+        // The watched pair, then the others at random among themselves.
+        const order = ids.map((_, i) => i).filter((i) => i !== wa && i !== wb);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(rnd() * (i + 1));
+          [order[i], order[j]] = [order[j]!, order[i]!];
+        }
+        pairs = [[wa!, wb!]];
+        for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i]!, order[i + 1]!]);
+      } else {
         const order = ids.map((_, i) => i);
         for (let i = order.length - 1; i > 0; i--) {
           const j = Math.floor(rnd() * (i + 1));
@@ -262,13 +315,15 @@ export function simulateFinish(input: FinishInput): FinishResult {
         const sb = score(teams[b]!.mu[p] ?? 0, f[b]!);
         pf[a]! += sa;
         pf[b]! += sb;
-        if (sa > sb || (sa === sb && rnd() < 0.5)) {
+        const aWon = sa > sb || (sa === sb && rnd() < 0.5);
+        if (aWon) {
           wins[a]! += 1;
           losses[b]! += 1;
         } else {
           wins[b]! += 1;
           losses[a]! += 1;
         }
+        if (watching && p === wp && (a === wa || b === wa)) watchedWon = a === wa ? aWon : !aWon;
       }
     }
     const byId = new Map<string, RaceTeam>(teams.map((t, i) => [t.teamId, { teamId: t.teamId, name: t.name, wins: wins[i]!, losses: losses[i]!, ties: t.ties, pointsFor: pf[i]! }]));
@@ -302,6 +357,17 @@ export function simulateFinish(input: FinishInput): FinishResult {
     const entries = lotteryEntries(confRows, sevenEightLosers, rnd, lineTie);
     const totalBalls = entries.reduce((x, e) => x + e.balls, 0);
     const order = drawLottery(entries, rnd);
+    if (watching) {
+      const w = watchedWon ? split.win : split.loss;
+      const mine = entries.find((e) => e.teamId === ids[wa!]);
+      const theirs = entries.find((e) => e.teamId === ids[wb!]);
+      w.runs += 1;
+      w.wins += wins[wa!]!;
+      if (mine?.relegated) w.bottom += 1;
+      else if (mine?.balls === 3) w.three += 1;
+      w.first += mine && totalBalls > 0 ? mine.balls / totalBalls : 0;
+      if (theirs?.relegated) w.oppBottom += 1;
+    }
     for (let i = 0; i < n; i++) {
       acc[i]!.wins += wins[i]!;
       acc[i]!.losses += losses[i]!;
@@ -376,7 +442,16 @@ export function simulateFinish(input: FinishInput): FinishResult {
       firstDistIfThreeBalls: a.r1Three.map((x) => (a.three ? x / a.three : 0)),
     };
   });
-  return { model: FINISH_MODEL, sims, seed, c: input.c, tau: input.tau, periodsLeft: periods, schedule: input.pairings ? "fantrax" : "random-pairings", teams: out };
+  const sideOf = (x: ReturnType<typeof side>): WatchSide => ({
+    runs: x.runs,
+    expectedWins: x.runs ? x.wins / x.runs : 0,
+    pBottomThree: x.runs ? x.bottom / x.runs : 0,
+    pThreeBalls: x.runs ? x.three / x.runs : 0,
+    pFirstPick: x.runs ? x.first / x.runs : 0,
+    opponentBottomThree: x.runs ? x.oppBottom / x.runs : 0,
+  });
+  const watch: WatchResult | undefined = watching ? { teamId: ids[wa!]!, opponentId: ids[wb!]!, period: wp, pWin: split.win.runs / sims, ifWin: sideOf(split.win), ifLoss: sideOf(split.loss) } : undefined;
+  return { model: FINISH_MODEL, sims, seed, c: input.c, tau: input.tau, periodsLeft: periods, schedule: input.pairings ? "fantrax" : "random-pairings", teams: out, ...(watch ? { watch } : {}) };
 }
 
 /** The fit `fixtures/models/nba-finish-v1.json` (study FO-1b): the spread, the season term and each team's habit totals. */
@@ -513,6 +588,11 @@ export interface FinishInputs {
   playing: Record<string, string[]>;
   /** Each team's μ per period left (M × its ratio), as tonight's run used it. */
   mu: Record<string, number[]>;
+  /**
+   * Players off a team's main roster (the G-League unit, Fantrax's "minors"), each projected as if he were on it: what
+   * a call-up would add (the tank tracker, docs/TANK-TRACKER.md). The Hawks' own only; never in μ.
+   */
+  stash?: Record<string, FinishPlayer[]>;
 }
 
 export interface FinishTrade {
@@ -678,7 +758,12 @@ export function lotteryAlertLines(view: TradeLotteryView, ctx: { theirShort: str
  * without a trade is played once, every team's μ rebuilt from tonight's rosters the same way a trade's are, and each
  * trade then plays only its own season, on the same seed and runs (so every difference is the trade's).
  */
-export function finishReplayer(input: { inputs: FinishInputs; ruleset: Ruleset; c: number; tau: number; sims?: number; seed?: number; alignment?: Alignment }): { before: FinishResult; after: (trade: FinishTrade) => FinishResult } {
+export function finishReplayer(input: { inputs: FinishInputs; ruleset: Ruleset; c: number; tau: number; sims?: number; seed?: number; alignment?: Alignment }): {
+  before: FinishResult;
+  after: (trade: FinishTrade) => FinishResult;
+  /** The season with some teams' rosters replaced (a call-up, a pickup), on the same draws; every other team as tonight. */
+  withRosters: (rosters: Readonly<Record<string, readonly FinishPlayer[]>>) => FinishResult;
+} {
   const { inputs } = input;
   const playing = new Map(Object.entries(inputs.playing).map(([d, teams]) => [d, new Set(teams)]));
   const playingOn = (d: string): ReadonlySet<string> => playing.get(d) ?? new Set();
@@ -697,6 +782,11 @@ export function finishReplayer(input: { inputs: FinishInputs; ruleset: Ruleset; 
       if (!trade.aGives.some((id) => set.has(id)) && !trade.bGives.some((id) => set.has(id))) return before; // picks only
       const after = rostersAfterTrade(inputs.rosters, trade);
       return simulateFinish({ teams: teamsWith({ ...base, [trade.a]: muOf(trade.a, after[trade.a] ?? []), [trade.b]: muOf(trade.b, after[trade.b] ?? []) }), ...common });
+    },
+    withRosters: (rosters) => {
+      const ids = Object.keys(rosters);
+      if (!ids.length) return before;
+      return simulateFinish({ teams: teamsWith({ ...base, ...Object.fromEntries(ids.map((id) => [id, muOf(id, rosters[id]!)])) }), ...common });
     },
   };
 }

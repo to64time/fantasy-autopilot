@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 6e (the tank tracker) — Thu Dec 10, 2026, from about 1:35 PM PST: the PR on `claude/project-thread-cmi4bw`
+- Kyle: "ok lets start with 1", the first of the project chat's ideas: "Tank tracker. Shows live standings against the
+  bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or trade
+  hurts the tank." His standing calls: a bottom-3 finish (Dec 6), lineups stay the best (Dec 6), Peterson stays down.
+- Production, Dec 10's finish odds (7:39 AM run): Hawks 13-33, bottom 3 97.5%, about 15.6 wins; Charlotte 6-40 (99%),
+  Cleveland 7-39 (92%), Oklahoma City and Brooklyn 13-33 (6%, 2%); 36 periods left; the Hawks' μ about 55 a period
+  against Charlotte's 79 and Cleveland's 85. The G-League players (Peterson, Ejiofor, Essengue) carried no projection
+  in the finish inputs, so a call-up could not be priced: they are now projected as reserves into `inputs.stash`.
+- Built: `@fa/planner` `nba/tank.ts` (the line with ties broken by projected wins, the magic number, the race with
+  strength, the costs, the alerts, the day's game), `simulateFinish`'s `watch` and `finishReplayer().withRosters`;
+  the worker's `refreshTank` after each finish build (one push a night at most, date-keyed), the tank cost on pitches
+  (hurting ideas last), deadline targets, counters, pickups and the autopilot's guard (`limits.tankGuard`: 1 win or 2
+  points lifts a move to Approve; never the lineup), the day's game in the lineup run and push; the Tank tab and the
+  to-do's tank line; the weekly report's line. Tests: planner 16 new, worker 6 new, autopilot 4, site 1, the trade
+  agent and the weekly report 1 each. No migration, no new source, no Browserless unit.
+
 ## Session 6d (the baseball league's Slack read) — Wed Dec 9, 2026, from about 12:35 PM PST: the PR on `claude/project-thread-6zxzik`
 - Kyle: "im in the slack for the baseball league just dont have my team yet"; "yes" to reading it now; "ok it says im
   signed in"; "take over my cpmuter and do that please".

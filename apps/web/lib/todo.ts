@@ -46,7 +46,7 @@ export interface TodoInput {
 
 const FAILED_WINDOW_MS = 48 * 3_600_000;
 
-type Explanation = { summary?: string; todo?: string; moves?: Array<{ name: string; from: string; to: string }>; expected?: number | { gainThisWeek?: number }; currentExpected?: number } | null;
+type Explanation = { summary?: string; todo?: string; moves?: Array<{ name: string; from: string; to: string }>; expected?: number | { gainThisWeek?: number }; currentExpected?: number; tank?: { hurts?: boolean; line?: string } } | null;
 
 /** One line saying what the move does, from its explanation; the type and period when it has none. */
 export function moveTitle(a: { type: string; periodKey: string; explanation: unknown }): string {
@@ -56,9 +56,18 @@ export function moveTitle(a: { type: string; periodKey: string; explanation: unk
   return `${actionLabel(a.type)[0]!.toUpperCase()}${actionLabel(a.type).slice(1)} for ${periodLabel(a.periodKey) || a.periodKey}`;
 }
 
-/** The projected gain the plan recorded, when it did: "+2.3 pts this week" / "+4.1 pts today". */
+/**
+ * The projected gain the plan recorded, when it did: "+2.3 pts this week" / "+4.1 pts today". A Hawks move that would
+ * change the tank says so first (the tank tracker, docs/TANK-TRACKER.md): "Hurts the tank: +1.2 wins, bottom 3 97% → 90%."
+ */
 export function moveGain(a: { explanation: unknown }): string | undefined {
   const ex = a.explanation as Explanation;
+  const tank = typeof ex?.tank?.line === "string" && !ex.tank.line.startsWith("Tank: about the same") ? ex.tank.line : undefined;
+  const pts = movePoints(ex);
+  return [tank, pts].filter(Boolean).join(" · ") || undefined;
+}
+
+function movePoints(ex: Explanation): string | undefined {
   if (typeof ex?.expected === "number" && typeof ex.currentExpected === "number") return `${signed(ex.expected - ex.currentExpected)} pts projected`;
   if (ex?.expected && typeof ex.expected === "object" && typeof ex.expected.gainThisWeek === "number") return `${signed(ex.expected.gainThisWeek)} pts this week`;
   return undefined;

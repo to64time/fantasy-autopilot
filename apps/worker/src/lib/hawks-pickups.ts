@@ -27,6 +27,9 @@ import { AUTO_ACTOR, autoSubmit } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
+import { latestFinish, pickupTankCost } from "./hawks-tank";
+import { type TankCost, tankGuardFacts } from "@fa/planner/nba-tank";
+import type { Ruleset } from "@fa/rules";
 
 export const HAWKS = "hawks";
 export const PICKUP_POOL_KIND = "fods-fa-pool";
@@ -174,6 +177,8 @@ export interface PickupRunDeps {
   /** The autopilot's policy (tests); else leagues/autopilot.json. */
   autopilot?: Policy;
   cap?: Cap;
+  /** The Hawks' ruleset, for each offer's tank cost (the tank tracker); without it the offers carry none. */
+  ruleset?: Ruleset;
 }
 
 export interface PickupRunResult {
@@ -211,11 +216,26 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const { settings } = await settingsInForce(db, HAWKS);
   const recorded: string[] = [];
   const asked: PickupPlan["offers"] = [];
+  // Each offer's tank cost (Kyle, Dec 10 2026, the tank tracker): the player on the Hawks' bench, played out on the
+  // newest finish odds. Pickups never take a would-be starter while tanking; this says what even a bench player adds.
+  const finish = deps.ruleset && plan.offers.length ? await latestFinish(db).catch(() => undefined) : undefined;
+  const tankOf = new Map<string, TankCost>();
   for (const o of plan.offers) {
+    const p = [...(fa?.lists.stash ?? []), ...(fa?.lists.helpNow ?? [])].find((x) => nameKey(x.name) === nameKey(o.player));
+    if (!finish || !deps.ruleset || !p) continue;
+    try {
+      const c = pickupTankCost({ finish, ruleset: deps.ruleset, player: { name: p.name, positions: p.positions, ...(p.nbaTeam ? { nbaTeam: p.nbaTeam } : {}), perGame: p.perGame, ros: p.ros } });
+      if (c) tankOf.set(o.player, c);
+    } catch (e) {
+      deps.warn?.("pickups: tank cost failed", { player: o.player, error: (e as Error).message });
+    }
+  }
+  for (const o of plan.offers) {
+    const tank = tankOf.get(o.player);
     const v = await decideAndRecord(
       db,
-      { leagueId: HAWKS, kind: "fa_offer", subject: `Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, payrollAfter: o.payrollAfterMax, ceiling: roster.apron1, legal: "legal" },
-      { source: "pickups", actionType: "fa_offer", facts: o, policy: ap, warn: deps.warn },
+      { leagueId: HAWKS, kind: "fa_offer", subject: `Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, payrollAfter: o.payrollAfterMax, ceiling: roster.apron1, legal: "legal", ...(tank ? { tank: tankGuardFacts(tank) } : {}) },
+      { source: "pickups", actionType: "fa_offer", facts: tank ? { ...o, tank } : o, policy: ap, warn: deps.warn },
     );
     verdicts.push({ player: o.player, outcome: v.outcome });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") continue;
@@ -226,7 +246,7 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       type: "fa_offer",
       payload: { player: o.player, fodsId: o.fodsId, years: o.years, finalYearOption: o.finalYearOption, maxSalary: o.maxSalary },
       actor: PICKUP_ACTOR,
-      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.`, todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
+      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
       approvalExpiresAt: expiresAt,
     });
     recorded.push(r.action.id);
@@ -246,7 +266,9 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
 
   let pushed = 0;
   const done = new Set((await latest<{ ids: string[] }>(db, PICKUP_PUSHED_KIND))?.payload.ids ?? []);
-  const shown = pickupPlanPush({ ...plan, offers: asked }, asked.length > 0);
+  const planPush = pickupPlanPush({ ...plan, offers: asked }, asked.length > 0);
+  const tankLines = asked.map((o) => (tankOf.get(o.player) ? `${o.player}: ${tankOf.get(o.player)!.line}` : undefined)).filter((l): l is string => !!l);
+  const shown = planPush && tankLines.length ? { ...planPush, body: `${planPush.body}\n${tankLines.join("\n")}` } : planPush;
   const statusLines = offerStatusLines(pool.payload.offers, done);
   const ids = statusLines.map((l) => l.id);
   try {

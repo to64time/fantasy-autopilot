@@ -34,6 +34,7 @@ import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantr
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
+import { latestFinish, tankGameFor } from "../lib/hawks-tank";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { pushWaitingPitches } from "../lib/pitch-send";
@@ -281,6 +282,16 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         day.matchupNote = opponentProblem ?? (first instanceof TeamRosterUnsupportedError ? "Fantrax answered another team for the opponent's roster, and no read of that team from the last three days is on record (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(first as Error)?.message ?? "unknown error"}`);
         logger.warn("hawks matchup skipped", { opponentIds: opponents.map((o) => o.id), note: day.matchupNote });
       }
+      // The game for the tank (Kyle, Dec 10 2026, the tank tracker): last night's finish odds split on this matchup's
+      // result, one line in the plan's text when it matters. Words only; a failure costs nothing.
+      if (day.matchup) {
+        try {
+          const g = tankGameFor(await latestFinish(db), { date, opponentTeamId: day.matchup.opponentTeamId, opponentName: day.matchup.opponentName, ...(day.matchup.period !== undefined ? { period: day.matchup.period } : {}), pWin: day.matchup.pWin }, frontOfficeConfig().tank?.alerts.rivalMin);
+          if (g) day.tankGame = g;
+        } catch (e) {
+          logger.warn("tank game skipped", { error: (e as Error).message });
+        }
+      }
       day.text = describeHawksPlan(day);
     }
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
@@ -496,6 +507,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     matchup: day.matchup,
     ...(day.moreMatchups?.length ? { moreMatchups: day.moreMatchups } : {}),
     matchupNote: day.matchupNote,
+    ...(day.tankGame ? { tankGame: day.tankGame } : {}),
     lockCheck: day.lockCheck,
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,

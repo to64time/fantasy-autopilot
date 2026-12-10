@@ -175,9 +175,11 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
  */
 export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], reason: string): Promise<{ note: string; recorded?: number; pushed?: number }> {
   try {
-    const cap = hawksConfig().ruleset.cap;
+    const ruleset = hawksConfig().ruleset;
+    const cap = ruleset.cap;
     const r = await planPickupRun(db, {
       now: new Date(),
+      ruleset,
       ...(cap ? { cap } : {}),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-pickups", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
       start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),

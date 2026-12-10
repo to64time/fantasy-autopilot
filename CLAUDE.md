@@ -146,6 +146,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
 - `packages/autopilot` — the autopilot's policy engine: `leagues/autopilot.json` gives each move kind a tier (shadow,
   auto, veto, approve, kyle, never), `decide` checks the limits in code; verdicts journaled in `autopilot_decisions`;
+  a move that hurts the tank (`limits.tankGuard`, Dec 10 2026) is lifted to Approve;
   the site's Stop button (`/autopilot`, home) is a global pause (Kyle, Dec 6 2026: "run it yourself"; the plan
   https://claude.ai/artifact/1FfiTC67CH219TpozDf6WS). A kind moves up a tier only on Kyle's word.
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
@@ -178,7 +179,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
