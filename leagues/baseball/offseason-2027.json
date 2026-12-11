@@ -287,5 +287,65 @@
       "Albuquerque Isotopes",
       "Sacramento River Cats"
     ]
+  },
+  "trades": {
+    "note": "Inputs of the trade finder (fa-mlb trades, mlb/src/fa_mlb/trades.py; docs/BASEBALL-TRADES.md). Rules quote the CBA; the realism settings are the finder's own, set because Kyle has said the system's trade asks are \"way too much\" (the Hawks, Dec 6 and Dec 8 2026).",
+    "rules": {
+      "source": "aaa-cba, Trades",
+      "tradable": "Players, ISBP money, and Competitive Balance Round Picks (stipulations apply).",
+      "cover": "Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.",
+      "coverMax": 0.5,
+      "coverOpenQuestion": "Does a covered share hold for every remaining year of the contract, or only the current season? The finder assumes every year (a question for Justin).",
+      "picks": "Regular draft picks CANNOT be traded (Except for the startup draft).",
+      "isbp": "No team can acquire more than 60% of the ISBP allotment via trade",
+      "fypd": "Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection"
+    },
+    "directions": [
+      {
+        "team": "Syracuse Mets",
+        "direction": "rebuild",
+        "source": "leagues/baseball/sources/slack-2026-12-09.txt (#trade-block, Nov 26 2026, Syracuse Mets (Will))",
+        "quote": "The Syracuse rebuild is underway."
+      }
+    ],
+    "available": [
+      {
+        "team": "Syracuse Mets",
+        "players": [
+          "Shota Imanaga",
+          "Xander Bogaerts",
+          "Bryan Reynolds",
+          "Jordan Beck",
+          "Endy Rodriguez",
+          "Christian Encarnacion-Strand",
+          "Ryan McMahon"
+        ],
+        "source": "leagues/baseball/sources/slack-2026-12-09.txt (#trade-block, Nov 26 2026, Syracuse Mets (Will))",
+        "quote": "Imanaga, Bogaerts, Bryan Reynolds, Jordan Beck, Endy Rodriguez, Encarnacion-Strand, Ryan McMahon all available."
+      }
+    ],
+    "realism": {
+      "note": "A partner says yes only if the deal helps it by both of its readings (contract surplus and its own lineup, weighted its own way) and by a margin; these are the finder's settings, not league rules.",
+      "partnerPremium": 0.1,
+      "partnerPremiumNote": "The partner must gain at least 10% of the surplus it gives up (and at least $1M): GMs want to win a trade.",
+      "depthDiscount": 0.6,
+      "depthDiscountNote": "In the partner's surplus reading, each player it receives after the most valuable counts at 60%: two good players for one star costs it a roster spot.",
+      "consolidation": 0.6,
+      "consolidationNote": "When Gwinnett asks for the best player in the deal, the best player it sends must be worth at least 60% of him on the neutral reading (no two-quarters-for-a-dollar asks).",
+      "rebuildAge": 30,
+      "rebuildAgeFactor": 0.5,
+      "rebuildAgeNote": "A rebuilding team counts a player aged 30 or more at half: Lehigh Valley's and Omaha's block notes say \"ONLY want very good or top prospects near MLB\", and Syracuse's Slack post points at prospects.",
+      "maxPerGive": 2,
+      "maxPerPartner": 2,
+      "lopsided": 10000000,
+      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged."
+    }
+  },
+  "budget": {
+    "chosen": "restructure, up to $20M over",
+    "overMax": 20000000,
+    "restructure": true,
+    "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the Cole restructure."
   }
 }

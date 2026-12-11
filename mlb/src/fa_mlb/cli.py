@@ -131,6 +131,29 @@ def cmd_offseason(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def cmd_trades(client: PoliteClient, args) -> None:
+    """Gwinnett's trade finder: fair gets, salary moves, Woodruff and the bad contracts, young talent
+    (docs/BASEBALL-TRADES.md). Starts from the offseason plan Kyle picked (its signings and budget)."""
+    from . import idmaps, lines as L, offseason as O, project as P, report, trades as T
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
+    inputs = O.load_inputs()
+    signed, left, plan = ([], None, None) if args.today else T.plan_in_force(run, inputs, O.build(run, inputs))
+    res = T.find(run, inputs, signed=signed, budget_2027=left)
+    res["plan"] = plan
+    paths = T.write(run, res, args.out)
+    pk = res["package"]
+    print(f"{args.variant}: {len(res['all_ideas'])} fair gets ({len(res['ideas'])} listed), {len(res['moves'])} salary "
+          f"moves; together {len(pk['deals'])} deals, {pk['dpar'][0]:+.1f} lineup points in {s}, "
+          f"${pk['dsal'][0] / 1e6:+.2f}M of {s} salary")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -159,10 +182,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-offseason/")
+    p = sub.add_parser("trades")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed"], default="rule")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--today", action="store_true", help="Gwinnett as it stands, without the offseason plan's signings")
+    p.add_argument("--out", default="/mnt/project-files/mlb-trades/")
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values, "offseason": cmd_offseason}[args.cmd](
+     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades}[args.cmd](
         client, args)
 
 

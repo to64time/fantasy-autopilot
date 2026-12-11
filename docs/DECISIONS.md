@@ -923,3 +923,8 @@ Kept verbatim so nothing of the old wording is lost.
 - His card (8:11 PM PST), "Pick Gwinnett's direction for 2027": **"Compete for the NL East"** (the recommended option,
   over retool and full rebuild). `leagues/baseball/offseason-2027.json` `direction.chosen` = compete; the planner,
   trade finder and draft board aim at it, and show retool and rebuild only for comparison.
+- His card (8:32 PM PST), "Go over the luxury tax line in 2027 to win the NL East?": **"Up to $20M over if needed"**
+  (the recommended option, over "Stay under the line"). The plan in force is the Cole restructure ($18M of 2027 moved
+  to 2028) plus up to $20M over the $244M line, accepting the second-offense tax, the $1M ISBP cut and a third straight
+  season over in 2028. `leagues/baseball/offseason-2027.json` `budget`; the offseason planner's "restructure, up to
+  $20M over" plan and the trade finder work inside it.
