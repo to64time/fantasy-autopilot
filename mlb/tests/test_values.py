@@ -38,6 +38,25 @@ def test_qs_rate_needs_length_and_falls_with_era():
     assert qs_rate(4.5, 3.0) == pytest.approx(0.5 * qs_rate(6.0, 3.0))
 
 
+def test_exact_quality_starts_from_day_lines(monkeypatch):
+    from datetime import date
+
+    from fa_mlb import qs as Q, statsapi
+    days = {
+        date(2025, 4, 1): [{"player": {"id": 1}, "stat": {"gamesStarted": 1, "inningsPitched": "6.0", "earnedRuns": 3}},
+                           {"player": {"id": 2}, "stat": {"gamesStarted": 1, "inningsPitched": "5.2", "earnedRuns": 0}},
+                           {"player": {"id": 3}, "stat": {"gamesStarted": 0, "inningsPitched": "1.0", "earnedRuns": 0}}],
+        date(2025, 4, 2): [{"player": {"id": 1}, "stat": {"gamesStarted": 1, "inningsPitched": "7.1", "earnedRuns": 4}},
+                           {"player": {"id": 2}, "stat": {"gamesStarted": 2, "inningsPitched": "12.0", "earnedRuns": 2}}],
+    }
+    monkeypatch.setattr(statsapi, "day_stats", lambda client, group, sport, d: days.get(d, []))
+    out = Q.exact_counts(None, 2025, start="2025-04-01", end="2025-04-02")
+    assert out[1] == {"gs": 2, "qs": 1, "outs": 40, "er": 7, "dh_days": 0}
+    assert out[2]["gs"] == 1 and out[2]["qs"] == 0 and out[2]["dh_days"] == 1  # 17 outs; a doubleheader is left out
+    assert 3 not in out
+    assert Q._outs("6.2") == 20 and Q._outs("0.1") == 1 and Q._outs(None) == 0
+
+
 # --- projection pieces ---------------------------------------------------------------------------------------------
 
 def test_regression_target_blends_by_mlb_share():

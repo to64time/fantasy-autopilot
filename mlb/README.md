@@ -2,9 +2,11 @@
 
 Kyle's spec (Dec 8 2026) asks for a Python model of MLB and Triple-A, end to end, built in phases. The write-up of
 Phase 1 (where the edge is) and Phase 2 (data) is the Claude doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV.
-This folder is the code. League rules and scoring stay in TypeScript (`@fa/rules`, `@fa/scoring`); this package's
+Phase 4, player values for the AAA league (Kyle, Dec 10 2026: "lets start with 2"), is the doc
+https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738. This folder is the code. League rules stay in TypeScript (`@fa/rules`, `@fa/scoring`); this package's
 outputs use the canonical MLB stat keys of `packages/ingest/src/mlb/lines.ts` (`b_*` batting, `p_*` pitching), so
-they score without a mapping.
+they score without a mapping. `scoring.py` scores them in Python from the same ruleset file;
+`fixtures/mlb/scoring-golden.json` is checked on both sides so the two cannot drift.
 
 ## Run
 
@@ -17,7 +19,11 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb txns --start 2024-01-01 --end 2025-12-31
 .venv/bin/fa-mlb asof --at 2025-07-02T13:00:00-04:00 --team 113
 .venv/bin/fa-mlb callups --season 2025
+.venv/bin/fa-mlb values                           # player values: tables in /mnt/project-files/mlb-valuation/
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
+.venv/bin/python studies/backtest_v0.py           # projection v0/v0b vs last season and a 3-year average
+.venv/bin/python studies/qs_v1.py                 # quality-start model v1 vs v0 (exact counts, ~400 day requests)
+.venv/bin/python studies/fods_points_check.py     # the ruleset against FODS's 2026 point totals
 .venv/bin/python -m pytest
 ```
 
@@ -29,7 +35,12 @@ it rebuilds from the cache or the sources.
 - **Terms first** (CLAUDE.md hard rule 5). `sources.py` lists every source with its terms quote and the date it was
   read. `check_allowed` refuses any source whose terms forbid scripts (FanGraphs §17, Baseball Reference) and the
   bulk kinds of MLB's data (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `policy.json` says `allowed`,
-  which needs Kyle's word. Public projections come in as his export, never a scraper.
+  which needs Kyle's word. He gave it Dec 10 2026 ("Pitch-level history too, private"): both are `allowed`.
+  Public projections come in as his export, never a scraper.
+- **League data stays out of git**: FODS's rosters and the value tables live in `/mnt/project-files/mlb-valuation/`
+  (`FA_MLB_ROSTERS` points at another roster file).
+- **Studies are pre-registered**: a study that picks a model writes its rules in `studies/PREREG-*.md` and commits
+  them before it runs; results go to `studies/results/`.
 - **Polite**: an honest client name, a pause between requests per host (1-5 s), a disk cache (closed historical windows
   never refetched), retries only on 429 / 5xx / dropped connections, one line per request in
   `data/mlb/raw/fetch_log.jsonl` with the body's SHA-256.
@@ -53,7 +64,16 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/crosswalk.py`, `idmaps.py` | The crosswalk rules and its loaders (Chadwick, SFBB, Stats API people, Fantrax) |
 | `src/fa_mlb/transactions.py` | Classify moves, parse retroactive dates, `known_at`, the roster state a move leaves |
 | `src/fa_mlb/schema.sql`, `lake.py`, `pit.py` | The DuckDB lake (every table's grain, including later phases'), loaders, as-of reads |
+| `src/fa_mlb/lines.py` | Stats API season lines per level as `b_*` / `p_*` / `f_*` counts (fielding, catching, pickoffs, inherited runners) |
+| `src/fa_mlb/scoring.py` | The league's points ruleset in Python; readings `rule` and `observed` |
+| `src/fa_mlb/qs.py` | Quality starts: the QS share model (v1 in use) and exact counts from day-by-day lines |
+| `src/fa_mlb/project.py` | Projection v0b: Marcel-style rates for every scored stat, Triple-A by MLE factors, playing time |
+| `src/fa_mlb/fods.py` | FODS rosters and contracts, the FODS-to-MLBAM linker |
+| `src/fa_mlb/value.py` | Replacement by slot, PAR, $ per PAR, contract surplus, the compete / retool / rebuild weights |
+| `src/fa_mlb/report.py` | `fa-mlb values`: the league, Gwinnett and free-agent tables and a summary |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
+| `studies/backtest_v0.py`, `qs_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
+| `studies/fods_points_check.py` | Descriptive: the ruleset's points against FODS's 2026 totals |
 | `tests/` | pytest, no network |
 
 ## Measured (Dec 8 2026)
@@ -63,3 +83,12 @@ it rebuilds from the cache or the sources.
   93.1% / 94.8% / 91.6% of entries on May 1 / Jul 2 / Sep 1 2025 (all 30 clubs).
 - Error decomposition (2022-25, Marcel-style): exact playing time would remove 61-71% of fantasy-points RMSE; exact
   rates, luck included, 13-21%.
+
+## Measured (Dec 10-11 2026, player values)
+
+- Projection backtest (2025-26, 2,880 player-seasons, QS left out): RMSE v0b 90.0, v0 91.1, last season 96.0, 3-year
+  average 98.5; top 450: v0 113.2, v0b 116.1, last season 149.7, 3-year 170.0.
+- Quality starts (exact): 35.9% of 4,629 starts in 2025; v1 2026 RMSE 3.36 a pitcher against v0's 3.42 (+0.48 bias).
+- FODS's 2026 totals match the ruleset with no assist / double-play / triple-play points and an intentional walk at
+  0.5 (median gap 0.0 over 456 hitters; the scoring page's way, -9.8).
+- Values: $178K a point above replacement (slope over 257 market contracts); FODS link 3,349 of 3,392.

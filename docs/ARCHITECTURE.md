@@ -878,7 +878,17 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
   / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
   ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
-  and scoring stay in TypeScript.
+  stay in TypeScript. **Player values** (Session 6g, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
+  `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
+  `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
+  (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
+  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time); `qs.py` quality starts (v1, fit on
+  exact 2025 counts from `statsapi.day_stats`); `fods.py` FODS rosters (from the project files, never git) and the
+  FODS-to-MLBAM linker; `value.py` replacement by slot (scarcest first, 10 left over, utility never below a position),
+  PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
+  contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
+  value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
+  by pre-registered studies (`mlb/studies/PREREG-*.md`).
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)

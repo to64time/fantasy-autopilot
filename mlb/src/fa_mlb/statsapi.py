@@ -53,6 +53,21 @@ def date_range_stats(client: PoliteClient, group: str, sport_id: int, start: dat
     return f.json()["stats"][0]["splits"]
 
 
+def day_stats(client: PoliteClient, group: str, sport_id: int, day: date) -> list[dict]:
+    """Every player's regular-season line for one day: per-game numbers (a doubleheader is the two games summed).
+    A bulk kind under MLBAM's wording ("backfill"), allowed by Kyle's data card of Dec 10 2026 (policy.json)."""
+    f = client.get(
+        SOURCE,
+        "backfill",
+        f"{BASE}/stats",
+        {"stats": "byDateRange", "group": group, "sportId": sport_id, "startDate": day.isoformat(),
+         "endDate": day.isoformat(), "gameType": "R", "playerPool": "ALL", "limit": 10000},
+        max_age=_open(day),
+    )
+    data = f.json().get("stats") or []
+    return data[0]["splits"] if data else []
+
+
 def players(client: PoliteClient, sport_id: int, season: int) -> list[dict]:
     """Everyone who appeared at a level in a season: id, name, birth date, bats/throws, position, debut date."""
     f = client.get(SOURCE, "summary", f"{BASE}/sports/{sport_id}/players", {"season": season},

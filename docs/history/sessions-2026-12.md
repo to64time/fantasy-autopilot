@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 6g (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: the PR on `claude/project-thread-gdpw9j`
+- Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
+  turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
+  compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
+- Built in `mlb/src/fa_mlb/`: `lines.py` (Stats API season lines with fielding, catching, pickoffs, inherited
+  runners), `scoring.py` (the league's ruleset, two readings), `fods.py` (FODS rosters from the project files, a
+  linker: org, nickname, position tag, middle initials, debut tiebreak, same-org and league-wide near-spellings; 3,349
+  of 3,392), `qs.py` (quality starts: v0 from FODS-implied counts, v1 from exact day-by-day counts), `project.py`
+  (Marcel-style v0/v0b with Triple-A translated by MLE factors), `value.py` (replacement by slot, PAR, $ per PAR by
+  slope, contract surplus with the CBA's release floor, arbitration as a share of value, directions), `report.py` and
+  `fa-mlb values`. Tests: `tests/test_values.py` (19), `fixtures/mlb/scoring-golden.json` checked by pytest and
+  `packages/scoring/test/baseball-golden.test.ts`.
+- Studies, rules committed before each ran: `studies/PREREG-projection-v0.md` (2025-26, 2,880 player-seasons: v0b RMSE
+  90.0, v0 91.1, last season 96.0, 3-year 98.5; v0b used, though worse on the top 450 and low on Triple-A players who
+  reach MLB); `studies/PREREG-qs-v1.md` (QS refit on 4,629 exact 2025 starts, 2026 RMSE 3.36 vs 3.42, v1 used, about
+  0.5 a pitcher high). `studies/fods_points_check.py`: FODS's 2026 totals match its scoring page only without assist
+  and double-play points and with an intentional walk at 0.5.
+- Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
+  never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
+  list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
 ## Session 6f (Kyle's baseball team, the deep dive, the AAA rules intake) — Thu Dec 10, 2026, from about 5:15 PM PST: the PR on `claude/project-thread-ursdc4`
 - Kyle: "i have my baseball team now" (the Gwinnett Stripers, FODS roster `1db017ca-548e-4e3c-a419-863e4981d64d`),
   "please do a deeep dive on everything in this league", "make sure its the baseball one"; the baseball FODS login is

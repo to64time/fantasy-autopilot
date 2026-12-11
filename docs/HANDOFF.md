@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 10, 2026, about 7:15 PM PST (Session 6f: Kyle's baseball team and the league's rules, PR on `claude/project-thread-ursdc4`; Session 6e: the tank tracker, PR on `claude/project-thread-cmi4bw`; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 10, 2026, about 8:00 PM PST (Session 6g: baseball player values, PR on `claude/project-thread-gdpw9j`; Session 6f: Kyle's baseball team and the league's rules, PR on `claude/project-thread-ursdc4`; Session 6e: the tank tracker, PR on `claude/project-thread-cmi4bw`; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -47,6 +47,18 @@ Once the daily GM session runs (below), start from the later of this time and th
   required rule in, 83 of 83 quotes found; `leagues/baseball/ruleset.v1.json` is its draft ruleset (status `draft`,
   6 provisions for Justin: the 2027 dates, the intentional walk, the lineup lock, the fees). Reading FODS's baseball
   pages took Kyle's PC browser (the cloud container blocks the site); cloud `fods-page` reads allow `/nba` paths only.
+- **Baseball player values** (Session 6g, PR on `claude/project-thread-gdpw9j`; Python `mlb/` only, nothing to
+  deploy; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738). Kyle (Dec 10): "lets start with 2", player values
+  under FODS's scoring and contracts. `cd mlb && .venv/bin/fa-mlb values` projects 2027 for every MLB and Triple-A
+  player (`project.py`, v0b by a pre-registered backtest: it beats last season's points and a 3-year average), scores
+  it with the league's ruleset (`scoring.py`; `fixtures/mlb/scoring-golden.json` keeps it equal to `@fa/scoring`),
+  links FODS's rosters to MLB ids (`fods.py`, 3,349 of 3,392), prices points above replacement ($178K a point) and
+  each contract's surplus for compete / retool / rebuild (`value.py`), and writes the tables to
+  `/mnt/project-files/mlb-valuation/values-2027-{rule,observed}-*` (league data stays out of git). Quality starts are
+  counted exactly from MLB's day-by-day lines (QS v1, pre-registered). Gwinnett: 12th of 30 for 2027 (17th without
+  Muncy and Diaz), 26th-27th on future surplus; nine contracts cost about $128-151M of surplus (Woodruff the worst).
+  Two scoring readings: FODS's scoring page ("rule") and what its 2026 totals do ("observed": no assist or double-play
+  points, an intentional walk worth 0.5), a question for Justin.
 - **The baseball league's groundwork** (Session 6c, PR #234 merged Dec 8, Set up database done). The rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`, `leagues/templates/mlb-dynasty.intake.json`), sport-neutral rules
   and scoring for MLB, the free MLB history (`pnpm mlb:history`, `docs/MLB-DATA-SOURCES.md`). The projections are the
@@ -198,12 +210,12 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **The baseball league**: pick Gwinnett's direction for 2027 (the deep dive's question: compete for the NL East, or
   retool); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
-  once the intentional-walk and lineup-lock doubts are settled. The bulk minor-league pull waits on his OK of MLB's
-  terms.
-- **The baseball model** (Session 6b; `mlb/README.md`, the doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV):
-  review Phases 1-2 and merge; whether MLB's bulk history (Stats API backfill, Savant pitch-level) may be pulled
-  (`mlb/policy.json` stays `ask` until he says); the league's team count, a yearly rookie draft, and a FanGraphs export
-  each spring (doc comments). Phase 3 (playing time first) starts on his word.
+  once the intentional-walk and lineup-lock doubts are settled; ask Justin whether 2027 scores assists, double plays
+  and intentional walks as FODS's page says or as its 2026 totals do (Session 6g's doc).
+- **The baseball model** (Sessions 6b, 6g; `mlb/README.md`): merge Session 6g's PR (player values); his answers in
+  the values doc (2027 direction; what to build next: playing time, a prospect model, a trade finder, or the
+  pitch-level pull). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
+  pull since 2015 takes several nights, so it needs his PC or a nightly scheduled session, not a cloud thread.
 - **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
   (`front-office.json` `summer.charge: "compete"`).
 - **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,
