@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 10, 2026, about 7:30 PM PST (Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Fri Dec 11, 2026, about 8:30 PM PST (Session 6h: no CI on pull requests, the branch `claude/focused-galileo-dslnah`; Thu Dec 10, about 7:30 PM PST: Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,12 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **No CI on pull requests** (Session 6h, Dec 11; in force once the branch `claude/focused-galileo-dslnah` is on
+  main). GitHub's email: 90% of December's 2,000 Actions minutes used by Dec 11, about 1,400 of them CI (134 runs at
+  about 11 minutes). Kyle: "how can i make it so i dont run out". Each session now runs `pnpm check` in its own
+  container before its PR is merged; the CI workflow runs only by hand; "after CI" below means after the session's
+  own `pnpm check`. About 200 minutes are left until Jan 1, for Deploy jobs (about 2-3 minutes each) and Set up
+  database: until this is on main, every push to a ready PR still costs about 11 minutes.
 - **The baseball GM desk** (Session 6g, PR on `claude/project-thread-ursdc4`; live once merged, Deploy jobs runs and
   Vercel builds; no migration, no new secret; `docs/BASEBALL-DESK.md`). Kyle: "and start on 1 if you can do both"
   (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
