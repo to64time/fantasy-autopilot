@@ -1,0 +1,96 @@
+FODS (frontofficedynastysports.com), the baseball side, AAA league only, read in Kyle's signed-in browser pane on
+Thu Dec 10 2026 (PST). Read only (page GETs; no form, button or commissioner page used). Each block is the page's text
+as FODS shows it, cut to the part the intake cites; line breaks added between table rows.
+
+== /baseball/stats/hitting: Scoring Reference (hitting) ==
+Hit For The Cycle +15.0
+Home Runs +4.0
+Triples +3.0
+Doubles +2.0
+Triple Plays Fielded +2.0
+Assists by Outfielders +1.0
+Hit By Pitches +1.0
+RBI +1.0
+Runs +1.0
+Singles +1.0
+Stolen Bases +1.0
+Walks +1.0
+Intentional Walks +0.5
+Sacrifice Flies +0.5
+Double Plays Fielded +0.2
+Assists +0.2
+Hits 0.0
+Passed Balls -0.5
+Picked Off -0.5
+Strikeouts -0.5
+Caught Stealing -1.0
+Errors -1.0
+Grounded Into Double Plays -1.0
+
+== /baseball/stats/pitching: Scoring Reference (pitching) ==
+Perfect Games +10.0
+No-Hitters +8.0
+Quality Starts +7.0
+Complete Games +6.0
+Shutouts +6.0
+Saves +2.0
+Games Started +1.0
+Holds +1.0
+Inherited Runners Stranded +1.0
+Innings Pitched +1.0
+Pickoffs +1.0
+Strikeouts +1.0
+Hit By Pitch -0.5
+Walks -0.5
+Wild Pitches -0.5
+Balks -1.0
+Earned Runs -1.0
+Home Runs Allowed -1.0
+Blown Saves -2.0
+
+== /baseball (home, Kyle's view) ==
+Welcome back, to64time! Your Front Office at a glance. My Managed Teams Gwinnett Stripers Owner: to64time League: AAA
+
+== /baseball/roster/1db017ca-548e-4e3c-a419-863e4981d64d (header) ==
+Gwinnett Stripers Owner: to64time | ISBP Balance: $4,232,699 | MiLB Balance: $277,600
+26-Man 25/26 40-Man 40/40 SP on 26-Man 6/6 Minors 80 Restructures 0/1 Extensions 3/2
+
+== /baseball/lineup (header and slot columns) ==
+Lineup Gwinnett Stripers · AAA ‹ PREV Thu Dec 10, 2026 NEXT › Locked at first pitch · Players in MINORS / IR are surfaced for context but can't be moved here
+Player Pos MLB Slot
+Cronenworth, Jake 1B,2B,3B SD 1B 2B 3B UT BENCH
+Martinez, Nick SP,RP (N/A) SP RP BENCH
+
+== /activity league filter (league ids) ==
+33333333-3333-3333-3333-333333333333=AA
+22222222-2222-2222-2222-222222222222=AAA
+44444444-4444-4444-4444-444444444444=High A
+11111111-1111-1111-1111-111111111111=MLB
+
+== /baseball/calendar?league_id=22222222-2222-2222-2222-222222222222 ==
+League Calendar — AAA · 2026
+Sun, Feb 15 IFA Window Opens passed
+Wed, Mar 25 Extension Deadline passed
+Thu, Mar 26 Opening Day passed
+Wed, Jul 15 Trade Deadline passed
+
+== /bid-calculator ==
+Bid points = (Years x AAV x Multiplier) / 1,000,000.
+1 Year (2.0x multiplier) 2 Years (1.8x multiplier) 3 Years (1.6x multiplier) 4 Years (1.4x multiplier) 5 Years (1.2x multiplier)
+Minimum $760,000
+Minimum bid: 1.0 bid point
+
+== /league/irl-financials (AAA, 2026) ==
+IRL Financials: AAA (2026)
+Luxury Tax Threshold: $241,000,000 • Rates shown: 1st-time offender
+7 Gwinnett Stripers to64time $256,391,119 $96.40 $11.54 $107.94
+* All dollar amounts under Buy-In, Luxury Tax, and Total IRL are real-life USD.
+
+== /baseball/standings?league_id=22222222-2222-2222-2222-222222222222 (divisions) ==
+American League East: Durham Bulls, Worcester Red Sox, Norfolk Tides, Buffalo Bisons, Scranton-Wilkes Barre RailRiders
+American League Central: Columbus Clippers, Omaha Storm Chasers, St. Paul Saints, Toledo Mud Hens, Charlotte Knights
+American League West: Round Rock Express, Salt Lake Bees, Sugar Land Space Cowboys, Las Vegas Aviators, Tacoma Rainiers
+National League East: Lehigh Valley IronPigs, Syracuse Mets, Jacksonville Jumbo Shrimp, Gwinnett Stripers, Rochester Red Wings
+National League Central: Louisville Bats, Memphis Red Birds, Indianapolis Indians, Nashville Sounds, Iowa Cubs
+National League West: El Paso Chihuahuas, Reno Aces, Oklahoma City 89ers, Albuquerque Isotopes, Sacramento River Cats
+Ties in the standings are broken by head-to-head record among the tied teams, then total fantasy points scored (PF), then the commissioner's order.

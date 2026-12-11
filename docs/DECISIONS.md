@@ -879,3 +879,17 @@ Kept verbatim so nothing of the old wording is lost.
   `apps/worker/src/lib/hawks-tank.ts`, the Tank tab, `leagues/hawks/front-office.json` `tank`, and the autopilot's
   guard `leagues/autopilot.json` hawks `limits.tankGuard`; `docs/TANK-TRACKER.md`. The guard's levels (1 win, 2 points
   of bottom-3 chance) and the push thresholds are the build's picks, not his words: each change goes in those files.
+
+**Dec 10** (Thu, about 5:15-5:35 PM PST; the project chat, then the thread "Get ready for the baseball league")
+- **"i have my baseball team now"**, with his FODS roster link (`/baseball/roster/1db017ca-548e-4e3c-a419-863e4981d64d`):
+  the **Gwinnett Stripers** in the Moneyball Dynasty AAA league. Settles the intake's `takeover.team` and
+  `leagues/baseball/slack.json` `myTeam`. With the commissioner's "New site completely" (Dec 8), the league runs on
+  FODS only; his card of Dec 8 ("Fantrax plus FODS, like Hawks") is replaced by that (`league.platform` = fods).
+- **"please do a deeep dive on everything in this league"**, then **"so when you do the deep dive make sure its the
+  baseball one"**: the AAA league's pages under FODS's `/baseball/` only, never the NBA league. The deep dive is a Claude
+  Doc: https://claude.ai/artifact/BWujruNryhW7NMMenmdCxV.
+- **"also just so you know the baseball log in is the same as the basketball. same site just differernt part"**: a
+  cloud read of FODS's baseball pages reuses the stored `FODS_USERNAME` / `FODS_PASSWORD` (Nov 21's override covers
+  this login); no new secret.
+- **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
+  browser pane after he typed his own sign-in (Claude types no password).

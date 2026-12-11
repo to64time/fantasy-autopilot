@@ -80,13 +80,18 @@ part for what you change). The session log: `docs/history/` (never required read
     deadline is Jan 15** (the commissioner's announcement of Dec 1 2026, as the CBA says; Kyle: "Plan for Jan 15";
     provision `trade-deadline`; Kyle again Dec 6: "jan 15 is the trade deadline"). **Dec 31 is the last day to sign an
     extension** (Kyle, Dec 6 2026; Fantrax's Dec 31 is that, not a trade deadline).
-- **The baseball league** (Kyle, Dec 8 2026: "im going to add a baseball team very soon"): a dynasty league on
-  **Fantrax with FODS for contracts** ("Fantrax plus FODS, like Hawks"), its own CBA "kinda like the nba", a team he is
-  taking over. Rules unknown: `leagues/baseball/intake.json` holds what is known, `docs/LEAGUE-INTAKE.md` the runbook
-  for when the CBA arrives. Not registered: nothing acts for it yet. **Its Slack is read hourly, read only** (Kyle, Dec
+- **The baseball league** (Kyle, Dec 8 2026: "im going to add a baseball team very soon"; Dec 10: "i have my baseball
+  team now"): the **Gwinnett Stripers** in the Moneyball Dynasty **AAA** league, a 30-team dynasty run **on FODS only**
+  (the commissioner, Dec 8: "New site completely"; FODS's `/baseball/` pages, AAA league_id
+  `22222222-2222-2222-2222-222222222222`, never the NBA side for it: Kyle, Dec 10, "make sure its the baseball one";
+  the same FODS login as basketball's). Head-to-head points, daily lineups, real MLB contracts with a luxury tax and no
+  cap; the AAA CBA in `leagues/baseball/cba/aaa-cba.txt`, FODS's pages in `leagues/baseball/sources/`, the answers in
+  `leagues/baseball/intake.json` and the draft ruleset `leagues/baseball/ruleset.v1.json` (status draft until Kyle
+  accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. Not registered: nothing acts for it
+  yet. **Its Slack is read hourly, read only** (Kyle, Dec
   9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
   (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
-  by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or his team-to-be, rulings, deadlines and
+  by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or Gwinnett, rulings, deadlines and
   owner changes (`docs/SLACK-INTEL.md` → The baseball league's workspace); nothing is ever posted there, and the
   claude.ai Slack connector stays on The Dynasty Association. The projections are the thread
   "Build the baseball projection model" (`docs/MLB-DATA-SOURCES.md`).
