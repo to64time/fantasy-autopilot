@@ -87,8 +87,10 @@ part for what you change). The session log: `docs/history/` (never required read
   the same FODS login as basketball's). Head-to-head points, daily lineups, real MLB contracts with a luxury tax and no
   cap; the AAA CBA in `leagues/baseball/cba/aaa-cba.txt`, FODS's pages in `leagues/baseball/sources/`, the answers in
   `leagues/baseball/intake.json` and the draft ruleset `leagues/baseball/ruleset.v1.json` (status draft until Kyle
-  accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. Not registered: nothing acts for it
-  yet. **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
+  accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. **Registered as `gwinnett`** (Dec 11 2026; sport mlb, platform fods,
+  `leagues/leagues.json`, tiers in `leagues/autopilot.json` `gwinnett`) so its autopilots keep their moves in the ledger:
+  the offseason bids, tenders and the restructure (Kyle, Dec 11: "Offseason autopilot", each on his Approve), the
+  trade pitches (each on his Approve), lineups and pickups (his card Dec 11: "Lineups auto, pickups on Approve"). **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
   `docs/BASEBALL-DESK.md`): the `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads
   Gwinnett's roster, the AAA transaction log, bids, waivers, trade block, calendar and offseason pages (all 30 rosters
   on Mondays) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
@@ -224,13 +226,26 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
   `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason | trades | prospects` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`; `prospects`: the draft and prospect board, tables in `/mnt/project-files/mlb-prospects/`) and `.venv/bin/python -m pytest` (no network in tests).
-- **CI** (`.github/workflows/ci.yml`; Kyle, Dec 11 2026: "how can i make it so i dont run out", after CI used about
-  1,400 of December's 2,000 free Actions minutes in 11 days, 134 runs at about 11 minutes each): **no CI on pull
-  requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck and the
+- **CI** (`.github/workflows/ci.yml`; Kyle, Dec 10 2026, 8:20 PM PST: "how can i make it so i dont run out", after CI
+  used about 1,400 of December's 2,000 free Actions minutes in 10 days, 134 runs at about 11 minutes each): **no CI on
+  pull requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck and the
   full test suite) in its own container, which costs no Actions minutes, and says in the PR that it passed; a PR
   changing only markdown needs no run. Never start the CI workflow from a session: Actions → CI → Run workflow is
-  Kyle's, by hand. The month's minutes are for Deploy jobs, Set up database and Trigger.dev runs (about 100 a month).
-  A PR no longer needs to open as a draft (that rule, Nov 30 2026, was for CI's minutes).
+  Kyle's, by hand. A PR no longer needs to open as a draft (that rule, Nov 30 2026, was for CI's minutes).
+- **Actions minutes** (Kyle, Dec 11 2026: "we need to come up with a plan that makes this stop"): the free plan's 2,000
+  a month are for his whole GitHub account. Nothing the teams rely on runs on Actions (every scheduled job is
+  Trigger.dev, the site is Vercel, the daily GM session a claude.ai scheduled task): Actions only puts the jobs live
+  (Deploy jobs, about 2 minutes), applies migrations (Set up database, under 1), lists Trigger.dev runs (under 1) and
+  runs CI by hand (about 14). `pnpm actions:minutes [--month YYYY-MM]` counts this repo's month as GitHub bills it
+  (each job rounded up to a whole minute; it reads with `gh`, which costs nothing). **Start Deploy jobs only when a
+  merge changed what the jobs run** (`apps/worker`, `packages/`, `leagues/`, `fixtures/`, `package.json`,
+  `pnpm-lock.yaml`), never for a merge of only markdown, `docs/`, `apps/web`, `mlb/`, tests or `.github/`; **once
+  after a batch** (several PRs merging within the hour: one run after the last merge, never two for one commit).
+  Before starting Deploy jobs or Set up database, run `pnpm actions:minutes`: past 1,600 for this repo in the month,
+  ask Kyle first (deploy now, wait for the 1st, or deploy from his PC: `pnpm run deploy` in `apps/worker`, SETUP §2,
+  which uses no Actions minutes). Kyle sets a $0 Actions budget himself (his card, Dec 11 2026: "Yes, I'll set the $0
+  budget"; never a session). If GitHub refuses a run for the account's spending limit, say so in one line and
+  offer the PC deploy; the automations are not affected.
 - **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
   `claude/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
   preview link on a PR: check a change on the live site after the merge. A merge to `main` builds the site only when

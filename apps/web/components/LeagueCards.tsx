@@ -98,11 +98,25 @@ async function HawksCard({ l, waiting }: { l: RegisteredLeague; waiting: number 
   );
 }
 
+/**
+ * The baseball team (Gwinnett Stripers, AAA on FODS; registered Dec 11 2026 for its autopilots). Its desk, plan and
+ * moves live on the Baseball page; this card says what waits on Kyle and links there.
+ */
+function BaseballCard({ l, waiting }: { l: RegisteredLeague; waiting: number }) {
+  const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, "dynasty · H2H points"].join(" · ");
+  return (
+    <a className="leaguecard" href="/baseball" style={{ borderTop: `6px solid ${teamColor(l.id)}` }}>
+      <Head l={l} waiting={waiting} sub={sub} />
+      <div className="section ink2">The morning desk, the offseason plan and the moves waiting on you.</div>
+    </a>
+  );
+}
+
 /** One card per league, the to-do count on each. */
 export function LeagueCards({ leagues, waiting }: { leagues: RegisteredLeague[]; waiting: ReadonlyMap<string, number> }) {
   return (
     <div className="cards">
-      {leagues.map((l) => (l.sport === "nba" ? <HawksCard key={l.id} l={l} waiting={waiting.get(l.id) ?? 0} /> : <NflCard key={l.id} l={l} waiting={waiting.get(l.id) ?? 0} />))}
+      {leagues.map((l) => (l.sport === "nba" ? <HawksCard key={l.id} l={l} waiting={waiting.get(l.id) ?? 0} /> : l.sport === "mlb" ? <BaseballCard key={l.id} l={l} waiting={waiting.get(l.id) ?? 0} /> : <NflCard key={l.id} l={l} waiting={waiting.get(l.id) ?? 0} />))}
     </div>
   );
 }

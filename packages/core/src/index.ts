@@ -47,6 +47,14 @@ export const ACTION_TYPES = [
   // the open rules questions he ticked, drafted by "Ask Memphis"; sent as him only behind his Approve, and only once
   // the autopilot's `commish_question` tier is `approve` (his word); otherwise a draft he sends himself.
   "league_message",
+  // The baseball league (Gwinnett Stripers, AAA on FODS; Kyle, Dec 11 2026, his pick "Offseason autopilot": place the
+  // planned bids and tenders on FODS, each one on his Approve). A bid on FODS's free-agent auction (/baseball/bid); a
+  // team-control or arbitration decision (accept or non-tender); a contract restructure (/baseball/restructure).
+  "fa_bid",
+  "tender",
+  "restructure",
+  // Gwinnett's roster moves on FODS (the lineups thread): option, activate, IL, DFA (/baseball/roster/move/*).
+  "roster_move",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 

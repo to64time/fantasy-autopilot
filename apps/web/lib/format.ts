@@ -59,6 +59,10 @@ export function actionLabel(type: string): string {
     fa_offer: "free-agent offer",
     gleague_drop: "G League drop",
     league_message: "message to the commissioner",
+    fa_bid: "free-agent bid",
+    tender: "tender decision",
+    restructure: "contract restructure",
+    roster_move: "roster move",
   };
   return labels[type] ?? type.replace(/_/g, " ");
 }
