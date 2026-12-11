@@ -878,7 +878,7 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
   / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
   ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
-  stay in TypeScript. **Player values** (Session 6i, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
+  stay in TypeScript. **Player values** (Session 6j, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
@@ -888,19 +888,19 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6j, Dec 11 2026;
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
   `fa-mlb offseason` tender calls, free agents (market bid, Gwinnett's AAV to top it, walk-away, life-like lengths),
   the greedy signing plan by direction x market (1.0 / 0.6) x budget (under the line / the restructure / up to $20M
   over), QOs, extension break-evens, every legal restructure, releases under both readings of the current season, the
-  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`. **The trade finder** (Session 6j; `docs/BASEBALL-TRADES.md`):
+  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`. **The trade finder** (Session 6k; `docs/BASEBALL-TRADES.md`):
   `trades.py` / `fa-mlb trades` reads each deal by Gwinnett's lineup (compete, on the roster after the offseason plan
   in force) and by the partner's own surplus and lineup readings (its direction from what it said or its strength),
   with realism rules from `offseason-2027.json` `trades`; fair gets, salary moves, bad contracts against a release,
   young talent, the package of deals that fit together and its savings spent again through the signing plan
-  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`. **The draft and prospect board** (Session 6j;
+  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`. **The draft and prospect board** (Session 6k;
   `docs/BASEBALL-DRAFT.md`): `prospects.py` / `fa-mlb prospects` values a prospect as the next nine MLB seasons above
   the minimum (0.9 a year, 2027 replacement and price, expected quality starts), from his minor-league line by the
   binned model M1 (level x age against the level x points rate against the level, chosen by

@@ -6,25 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
-- Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
-  "is project is using all my mins", then "we need to come up with a plan that makes this stop".
-- Every December run's jobs from GitHub's API, each rounded up to a whole minute: 1,495 (GitHub's own figure, to the
-  minute). CI on pull requests 1,387 (132 billed runs, about 10 minutes each); Deploy jobs 95 (44 runs: a typecheck of
-  about 40 seconds and Trigger.dev's deploy of about 45; 42 of the 44 had a change to the jobs since the deploy
-  before, one dispatched twice within 5 seconds); Set up database 9; Trigger.dev runs 4. No run at all since PR #244
-  merged (Thu Dec 10, 8:32 PM PST). No workflow has a schedule. November: 2,023 for this repo (CI 1,974).
-- Built: `pnpm actions:minutes` (`tools/actions-minutes.ts`, `tools/lib/actions-minutes.ts`, tests in
-  `packages/backtest/test/tool-actions-minutes.test.ts`; 1,496 for December, a re-run's first attempt counted);
-  Deploy jobs typechecks only the root project (the site's 12-15 seconds left to Vercel's build) and stops at 10
-  minutes; Set up database and Trigger.dev runs at 5; CLAUDE.md → Commands → Actions minutes (deploy only when the
-  jobs changed, once per batch, check the month first, ask Kyle past 1,600). Session 6h's dates corrected to Thu Dec
-  10 PM (they were written as Fri Dec 11).
-- Asked Kyle on a card whether to set a $0 Actions budget (his own click in GitHub's billing, never a session's).
-
----
-
-## Session 6j (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
+## Session 6k (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
 - Kyle: "start with 3 then work your way down. do deep dives on each one of these" (3 offseason and contract planner,
   4 trade finder, 5 draft and prospect board). His cards: "Compete for the NL East" (8:11 PM) and "Up to $20M over if
   needed" (8:32 PM).
@@ -38,7 +20,7 @@ entries as they were written.
   free agents. Docs: WgaCAeeDx8rKFRBygCn61o, K4zw1gooGHJKQFPMLASQ6T, AcsoD6ySsLvGj4nnSywipN (claude.ai/artifact/...).
 - mlb tests 72 passed. No TypeScript change of its own (the branch carries PR #242's and #244's).
 
-## Session 6i (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
+## Session 6j (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
 - Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
   turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
   compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
@@ -58,6 +40,24 @@ entries as they were written.
 - Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
   never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
   list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
+## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
+- Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
+  "is project is using all my mins", then "we need to come up with a plan that makes this stop".
+- Every December run's jobs from GitHub's API, each rounded up to a whole minute: 1,495 (GitHub's own figure, to the
+  minute). CI on pull requests 1,387 (132 billed runs, about 10 minutes each); Deploy jobs 95 (44 runs: a typecheck of
+  about 40 seconds and Trigger.dev's deploy of about 45; 42 of the 44 had a change to the jobs since the deploy
+  before, one dispatched twice within 5 seconds); Set up database 9; Trigger.dev runs 4. No run at all since PR #244
+  merged (Thu Dec 10, 8:32 PM PST). No workflow has a schedule. November: 2,023 for this repo (CI 1,974).
+- Built: `pnpm actions:minutes` (`tools/actions-minutes.ts`, `tools/lib/actions-minutes.ts`, tests in
+  `packages/backtest/test/tool-actions-minutes.test.ts`; 1,496 for December, a re-run's first attempt counted);
+  Deploy jobs typechecks only the root project (the site's 12-15 seconds left to Vercel's build) and stops at 10
+  minutes; Set up database and Trigger.dev runs at 5; CLAUDE.md → Commands → Actions minutes (deploy only when the
+  jobs changed, once per batch, check the month first, ask Kyle past 1,600). Session 6h's dates corrected to Thu Dec
+  10 PM (they were written as Fri Dec 11).
+- Asked Kyle on a card whether to set a $0 Actions budget (his own click in GitHub's billing, never a session's).
 
 ---
 
