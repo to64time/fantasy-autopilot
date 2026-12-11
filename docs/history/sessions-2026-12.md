@@ -6,6 +6,20 @@ entries as they were written.
 
 ---
 
+## Session 6j (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
+- Kyle: "start with 3 then work your way down. do deep dives on each one of these" (3 offseason and contract planner,
+  4 trade finder, 5 draft and prospect board). His cards: "Compete for the NL East" (8:11 PM) and "Up to $20M over if
+  needed" (8:32 PM).
+- Offseason (`offseason.py`, `league.py`, `money.py`, `fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`): tenders, the
+  free-agent market and the signing plan by direction x budget, QOs, extensions, Cole's restructure, releases, money.
+- Trades (`trades.py`, `fa-mlb trades`, `docs/BASEBALL-TRADES.md`): deals read by Gwinnett's lineup and the partner's
+  surplus and lineup, realism rules after Kyle's "way too much"; the three-deal package and its re-spend.
+- Draft board (`prospects.py`, `fa-mlb prospects`, `docs/BASEBALL-DRAFT.md`): PREREG-prospects-v1 + addendum
+  (quality starts in the outcome) committed before the run; M1 chosen (hitters 0.403 vs 0.349, pitchers 0.299 vs
+  0.270); draft curve from 9,777 signed 2008-2016 picks; the 2026 class, the FYPD knapsack per slot, farms, MiLB
+  free agents. Docs: WgaCAeeDx8rKFRBygCn61o, K4zw1gooGHJKQFPMLASQ6T, AcsoD6ySsLvGj4nnSywipN (claude.ai/artifact/...).
+- mlb tests 72 passed. No TypeScript change of its own (the branch carries PR #242's and #244's).
+
 ## Session 6i (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
 - Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
   turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for

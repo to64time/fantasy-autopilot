@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 10, 2026, about 10:15 PM PST (Session 6i: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6h: no CI on pull requests, PR #244 merged; Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 10, 2026, about 11:00 PM PST (Session 6j: Gwinnett's offseason planner, trade finder and draft board, PR #243 on `claude/project-thread-kqznrw`; Session 6i: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6h: no CI on pull requests, PR #244 merged; Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -76,6 +76,19 @@ Once the daily GM session runs (below), start from the later of this time and th
   Muncy and Diaz), 26th-27th on future surplus; nine contracts cost about $128-151M of surplus (Woodruff the worst).
   Two scoring readings: FODS's scoring page ("rule") and what its 2026 totals do ("observed": no assist or double-play
   points, an intentional walk worth 0.5), a question for Justin.
+- **Gwinnett's offseason planner, trade finder and draft board** (Session 6j, PR #243 on `claude/project-thread-kqznrw`,
+  based on PR #242's branch; Python `mlb/` only, nothing to deploy). Kyle: "start with 3 then work your way down. do
+  deep dives on each one of these"; his cards "Compete for the NL East" and "Up to $20M over if needed" (Dec 10).
+  `fa-mlb offseason` (`docs/BASEBALL-OFFSEASON.md`, doc https://claude.ai/artifact/WgaCAeeDx8rKFRBygCn61o): room
+  $26.6M, $20.6M after 7 tenders; the plan in force = Cole's restructure + up to $20M over (Arozarena, Newcomb, Happ,
+  Bednar, Ward; 1st in the NL East). `fa-mlb trades` (`docs/BASEBALL-TRADES.md`, doc
+  https://claude.ai/artifact/K4zw1gooGHJKQFPMLASQ6T): Rasmussen from Durham, Winker + Sogard to Memphis, Peterson
+  (50%) + Blanco to Nashville save $39.5M of 2027, re-spent to 4th in the league; no fair Woodruff trade.
+  `fa-mlb prospects` (`docs/BASEBALL-DRAFT.md`, doc https://claude.ai/artifact/AcsoD6ySsLvGj4nnSywipN): prospect
+  values by a pre-registered study (the minor-league line model M1 beat level and age: Spearman +0.054 / +0.029),
+  the 2008-2016 draft curve, the 2026 class (next FYPD) with Gwinnett's six picks inside the bonus pool for slots
+  19-30 (about $39M at slot 25), the farm ($113M, 28th of 30), MiLB free agents. Tables in
+  `/mnt/project-files/mlb-{offseason,trades,prospects}/`.
 - **The baseball league's groundwork** (Session 6c, PR #234 merged Dec 8, Set up database done). The rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`, `leagues/templates/mlb-dynasty.intake.json`), sport-neutral rules
   and scoring for MLB, the free MLB history (`pnpm mlb:history`, `docs/MLB-DATA-SOURCES.md`). The projections are the
@@ -225,14 +238,16 @@ Once the daily GM session runs (below), start from the later of this time and th
   are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
 - **The baseball GM desk** (Session 6g): merge the PR, then Deploy jobs and Vercel. The hour (after 8 AM PT), the
   Monday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
-- **The baseball league**: pick Gwinnett's direction for 2027 (the deep dive's question: compete for the NL East, or
-  retool); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
+- **The baseball league**: direction decided (compete for the NL East; up to $20M over the tax line: his cards Dec
+  10); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
   once the intentional-walk and lineup-lock doubts are settled; ask Justin whether 2027 scores assists, double plays
   and intentional walks as FODS's page says or as its 2026 totals do (Session 6i's values doc).
-- **The baseball model** (Sessions 6b, 6i; `mlb/README.md`): merge PR #242 (player values); his answers in
-  the values doc (2027 direction; what to build next: playing time, a prospect model, a trade finder, or the
-  pitch-level pull). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
+- **The baseball model** (Sessions 6b, 6i, 6j; `mlb/README.md`): merge PR #242 (player values), then PR #243 (offseason,
+  trades, draft board; `pnpm check` before the merge); his answers in the three Session 6j docs (Díaz/Muncy at a
+  premium, length caps; Woodruff wait or release, keep the Peterson trade; the playoff finish that sets the FYPD slot,
+  Walton and Essenburg in trades) and the questions for Justin in them (FYPD date, slot, pool, snake; release and
+  restructure rules). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
   pull since 2015 takes several nights, so it needs his PC or a nightly scheduled session, not a cloud thread.
 - **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
   (`front-office.json` `summer.charge: "compete"`).

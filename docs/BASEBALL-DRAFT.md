@@ -38,8 +38,8 @@ within three years), V from the season after the draft, by pick bucket and schoo
 | Share with any value | 71% | 73% | 58% | 34% | 44% | 31% | 29% | 21% | 19% | 12% |
 
 The board reads this curve made non-increasing (pool-adjacent violators) and joined in log(pick), so pick 85 is not
-worth more than pick 55 by noise; the raw curve is in `draft-curve-2008-2016.csv`. **College beats high school after
-the first round**: at pick 85, $7.7M against $2.7M.
+worth more than pick 55 by noise; the raw curve is in `draft-curve-2008-2016.csv`. **From pick 51 to 150 college beats
+high school** by 1.7 to 3 times (picks 76-100: $7.6M against $2.4M); around pick 25 the two are even.
 
 ## The 2026 class (the next FYPD)
 None of the 2026 draft is on a FODS roster yet (57 of the 2025 draft's top 60 are), so the next FYPD is the 2026
