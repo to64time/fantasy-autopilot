@@ -1,45 +1,23 @@
 name: CI
 
-# Typecheck and tests on every pull request that touches code (Kyle, Nov 22 2026: November's 2,000 free Actions minutes
-# all went here). Not on the push to main after a merge: the PR's run already tested the merge with main, and nothing
-# waits on a main run (Deploy jobs, Set up database and Trigger.dev runs are started by hand; no status badge). Run it by
-# hand on any branch, main included: Actions → CI → Run workflow.
-# Draft pull requests run nothing (Kyle, Nov 30 2026: "CI only when PR is ready"): a session opens its PR as a draft while
-# it works and marks it ready when done; CI runs then, and on each push after it.
+# Typecheck and tests, started by hand only: Actions → CI → Run workflow, on any branch, main included.
+# Never on a pull request or a push (Kyle, Dec 11 2026: "how can i make it so i dont run out"): by Dec 11 CI had used
+# about 1,400 of the month's 2,000 free Actions minutes (134 runs at about 11 minutes each; the tests alone take 14),
+# and Deploy jobs needs what is left. Each session runs `pnpm check` in its own container before its PR is merged,
+# which costs no Actions minutes. Earlier: Nov 22 2026 (no run on the push to main), Nov 30 2026 (no run on a draft).
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    # Files no typecheck or test reads: a PR changing only these runs nothing. main has no branch protection, so a
-    # skipped run leaves no check waiting; if "check" is ever made a required status check, a PR changing only these
-    # would wait for it forever, so swap this list for a job that reports success on such a PR. Not ignored: JSON or
-    # anything else under docs/ (a test reads docs/backtest/ledger.json), leagues/ (the CBA is a rule's source),
-    # apps/web/public/ (the manifest names the icons) and this file itself.
-    paths-ignore:
-      - "**/*.md"
-      - "mlb/**"
-      - ".claude/**"
-      - ".gitignore"
-      - ".env.example"
-      - ".github/workflows/deploy-jobs.yml"
-      - ".github/workflows/setup-db.yml"
-      - ".github/workflows/trigger-runs.yml"
-      - "apps/web/vercel.json"
-      - "apps/web/ignore-build.sh"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels that pull request's run still in progress. A run by hand has a group of its own
-# (its run id), so nothing cancels it, on main or anywhere else.
+# Each run has a group of its own (its run id), so nothing cancels it.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   check:
-    # A draft's run is skipped before a runner starts, so it costs no minutes.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

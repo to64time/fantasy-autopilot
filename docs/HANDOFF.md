@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 10, 2026, about 7:40 PM PST (Session 6h: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 10, 2026, about 10:15 PM PST (Session 6i: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6h: no CI on pull requests, PR #244 merged; Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,12 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **No CI on pull requests** (Session 6h, Dec 11; in force once the branch `claude/focused-galileo-dslnah` is on
+  main). GitHub's email: 90% of December's 2,000 Actions minutes used by Dec 11, about 1,400 of them CI (134 runs at
+  about 11 minutes). Kyle: "how can i make it so i dont run out". Each session now runs `pnpm check` in its own
+  container before its PR is merged; the CI workflow runs only by hand; "after CI" below means after the session's
+  own `pnpm check`. About 200 minutes are left until Jan 1, for Deploy jobs (about 2-3 minutes each) and Set up
+  database: until this is on main, every push to a ready PR still costs about 11 minutes.
 - **The baseball GM desk** (Session 6g, PR on `claude/project-thread-ursdc4`; live once merged, Deploy jobs runs and
   Vercel builds; no migration, no new secret; `docs/BASEBALL-DESK.md`). Kyle: "and start on 1 if you can do both"
   (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
@@ -58,7 +64,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   6 provisions for Justin: the 2027 dates, the intentional walk, the lineup lock, the fees). Reading FODS's baseball
   pages took Kyle's PC browser (the cloud container blocks the site); since Session 6g the cloud's `fods-page` read and
   the desk take `/baseball/...` paths.
-- **Baseball player values** (Session 6h, PR #242 on `claude/project-thread-gdpw9j`; Python `mlb/` only, nothing to
+- **Baseball player values** (Session 6i, PR #242 on `claude/project-thread-gdpw9j`; Python `mlb/` only, nothing to
   deploy; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738). Kyle (Dec 10): "lets start with 2", player values
   under FODS's scoring and contracts. `cd mlb && .venv/bin/fa-mlb values` projects 2027 for every MLB and Triple-A
   player (`project.py`, v0b by a pre-registered backtest: it beats last season's points and a 3-year average), scores
@@ -223,8 +229,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   retool); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
   once the intentional-walk and lineup-lock doubts are settled; ask Justin whether 2027 scores assists, double plays
-  and intentional walks as FODS's page says or as its 2026 totals do (Session 6h's values doc).
-- **The baseball model** (Sessions 6b, 6h; `mlb/README.md`): merge PR #242 (player values); his answers in
+  and intentional walks as FODS's page says or as its 2026 totals do (Session 6i's values doc).
+- **The baseball model** (Sessions 6b, 6i; `mlb/README.md`): merge PR #242 (player values); his answers in
   the values doc (2027 direction; what to build next: playing time, a prospect model, a trade finder, or the
   pitch-level pull). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
   pull since 2015 takes several nights, so it needs his PC or a nightly scheduled session, not a cloud thread.
