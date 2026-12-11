@@ -1,0 +1,117 @@
+{
+  "_about": "Season lines scored under leagues/baseball/ruleset.v1.json (the 'rule' reading). @fa/scoring (packages/scoring/test/baseball-golden.test.ts) and mlb/src/fa_mlb/scoring.py (mlb/tests/test_values.py) must both give these totals, so the two cannot drift apart. Stats the ruleset does not score (b_sh, p_h, p_w, p_l, p_ibb, p_ir) are in the lines on purpose: both sides must ignore them.",
+  "ruleset": "leagues/baseball/ruleset.v1.json",
+  "position": "*",
+  "lines": [
+    {
+      "name": "hitter, full season",
+      "stats": {
+        "b_1b": 110,
+        "b_2b": 30,
+        "b_3b": 3,
+        "b_hr": 28,
+        "b_r": 95,
+        "b_rbi": 88,
+        "b_bb": 62,
+        "b_ibb": 4,
+        "b_hbp": 6,
+        "b_so": 140,
+        "b_sb": 18,
+        "b_cs": 5,
+        "b_gidp": 11,
+        "b_sf": 5,
+        "b_sh": 1,
+        "b_po": 1,
+        "f_a": 280,
+        "f_ofa": 0,
+        "f_e": 12,
+        "f_dp": 60,
+        "f_tp": 0,
+        "f_pb": 0
+      },
+      "points": 534.0
+    },
+    {
+      "name": "catcher",
+      "stats": {
+        "b_1b": 60,
+        "b_2b": 18,
+        "b_hr": 15,
+        "b_r": 50,
+        "b_rbi": 55,
+        "b_bb": 35,
+        "b_ibb": 1,
+        "b_so": 110,
+        "b_gidp": 14,
+        "f_a": 45,
+        "f_e": 6,
+        "f_dp": 4,
+        "f_pb": 7
+      },
+      "points": 227.8
+    },
+    {
+      "name": "outfielder, hit for the cycle",
+      "stats": {
+        "b_1b": 95,
+        "b_2b": 25,
+        "b_3b": 6,
+        "b_hr": 20,
+        "b_r": 80,
+        "b_rbi": 70,
+        "b_bb": 45,
+        "b_so": 130,
+        "b_sb": 30,
+        "b_cs": 7,
+        "b_cyc": 1,
+        "f_a": 8,
+        "f_ofa": 8,
+        "f_e": 3,
+        "f_dp": 2
+      },
+      "points": 418.0
+    },
+    {
+      "name": "starter",
+      "stats": {
+        "p_gs": 31,
+        "p_ip": 185.3333333333,
+        "p_so": 205,
+        "p_bb": 48,
+        "p_ibb": 2,
+        "p_hbp": 7,
+        "p_h": 160,
+        "p_er": 68,
+        "p_hr": 22,
+        "p_w": 13,
+        "p_l": 8,
+        "p_qs": 19,
+        "p_cg": 1,
+        "p_sho": 1,
+        "p_wp": 6,
+        "p_bk": 1,
+        "p_pko": 2
+      },
+      "points": 446.833333
+    },
+    {
+      "name": "closer",
+      "stats": {
+        "p_ip": 64.6666666667,
+        "p_so": 82,
+        "p_bb": 20,
+        "p_h": 45,
+        "p_er": 18,
+        "p_hr": 5,
+        "p_sv": 34,
+        "p_hld": 3,
+        "p_bs": 5,
+        "p_ir": 12,
+        "p_irs": 8,
+        "p_w": 4,
+        "p_l": 3
+      },
+      "points": 182.666667
+    }
+  ]
+}

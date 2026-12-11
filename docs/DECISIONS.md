@@ -893,3 +893,14 @@ Kept verbatim so nothing of the old wording is lost.
   this login); no new secret.
 - **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
   browser pane after he typed his own sign-in (Claude types no password).
+
+**Dec 10** (Thu, about 6:39 PM and 7:09 PM PST; the project chat, then the thread "Build the baseball projection model")
+- **"ok whats a list of things we an do in baseball"**, then **"lets start with 2"**: "Player values for this league.
+  The projection model turned into rankings and dollar values under FODS's scoring and contracts." No 2027 direction
+  is picked yet, so the values are computed for compete, retool and rebuild alike (`mlb/src/fa_mlb/value.py`
+  `DIRECTIONS`; `fa-mlb values`).
+- The data card of Dec 8 ("Pull MLB's free data in bulk for your personal model?"): **"Pitch-level history too,
+  private"** (not the recommended "Summaries only, polite pace"): a one-time pull of every MLB and Triple-A pitch
+  since 2015 over a few nights, then daily, kept private, accepting that it is bulk in MLBAM's wording and that an IP
+  block is the risk. `mlb/policy.json` `mlb_backfill` and `savant_pitch_level` = `allowed`; the polite client's pace
+  stays (1 request a second, backoff, cache).

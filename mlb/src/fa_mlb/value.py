@@ -32,6 +32,7 @@ TEAMS = 30
 HIT_SLOTS = [("C", 1), ("SS", 1), ("2B", 1), ("3B", 1), ("1B", 1), ("OF", 3), ("UT", 1)]
 SP_PER_TEAM, RP_PER_TEAM = 6, 4
 YEARS = [2027, 2028, 2029, 2030, 2031]
+REPL_N = 10  # players left over after the starters whose average rate is replacement level
 MIN_SALARY = {2026: 760_000, 2027: 780_000}
 ARB_SHARE = {"ARB1": 0.30, "ARB2": 0.45, "ARB3": 0.60, "ARB4": 0.70, "ARB": 0.45}
 FULL = {"H": 150.0, "SP": 30.0, "RP": 62.0}
@@ -65,6 +66,7 @@ class Season:
     g: float = 0.0  # hitter games
     gs: float = 0.0
     apps: float = 0.0
+    start_eq: float = 0.0  # starts plus relief outings counted by their outs as fractions of a start
     par: float = 0.0
     slot: str | None = None
     value: float = 0.0  # $ (contract dollars)
@@ -85,6 +87,7 @@ class PlayerValue:
     seasons: list[Season] = field(default_factory=list)
     dynasty: dict[str, float] = field(default_factory=dict)  # direction -> weighted surplus
     talent: dict[str, float] = field(default_factory=dict)  # direction -> weighted value, salary ignored
+    maybe_rostered: bool = False  # not linked, but a FODS player carries his name: not shown as a free agent
 
     @property
     def y1(self) -> Season:
@@ -159,7 +162,10 @@ class Replacement:
 
 
 def replacement(players: list[PlayerValue], teams: int = TEAMS) -> Replacement:
-    """Fill every team's starting slots, scarcest first, by 2027 points; replacement = the next five left over."""
+    """Fill every team's starting slots, scarcest first, by 2027 points; replacement = the next REPL_N left over.
+
+    The utility slot takes any hitter, so its replacement is never below a position's: anyone a team could pick up
+    for a position it could also play at utility."""
     hitters = sorted([p for p in players if p.y1.pts_h > 0 and p.y1.g > 0], key=lambda p: -p.y1.pts_h)
     used: set[int] = set()
     rate, cut = {}, {}
@@ -168,7 +174,7 @@ def replacement(players: list[PlayerValue], teams: int = TEAMS) -> Replacement:
         if kind == "H":
             tot, opp = sum(p.y1.pts_h for p in group), sum(p.y1.g for p in group)
         elif kind == "SP":
-            tot, opp = sum(p.y1.pts_p for p in group), sum(p.y1.gs for p in group)
+            tot, opp = sum(p.y1.pts_p for p in group), sum(p.y1.start_eq for p in group)
         else:
             tot, opp = sum(p.y1.pts_p for p in group), sum(p.y1.apps + p.y1.gs for p in group)
         return tot / opp if opp else 0.0
@@ -179,16 +185,17 @@ def replacement(players: list[PlayerValue], teams: int = TEAMS) -> Replacement:
         for p in el[:need]:
             used.add(id(p))
     for slot, _ in HIT_SLOTS:
-        left = [p for p in hitters if id(p) not in used and slot in p.elig][:5]
+        left = [p for p in hitters if id(p) not in used and slot in p.elig][:REPL_N]
         rate[slot], cut[slot] = rate_of(left, "H"), [p.name for p in left]
+    rate["UT"] = max(rate[s] for s, _ in HIT_SLOTS)
     def share(p):
         return p.proj.start_share if p.proj else 0.0
     sps = sorted([p for p in players if share(p) >= 0.5 and p.y1.gs > 0], key=lambda p: -p.y1.pts_p)
-    left = sps[SP_PER_TEAM * teams: SP_PER_TEAM * teams + 5]
+    left = sps[SP_PER_TEAM * teams: SP_PER_TEAM * teams + REPL_N]
     rate["SP"], cut["SP"] = rate_of(left, "SP"), [p.name for p in left]
     rps = sorted([p for p in players if share(p) < 0.5 and p.y1.apps + p.y1.gs > 0 and p.y1.pts_p > 0],
                  key=lambda p: -p.y1.pts_p)
-    left = rps[RP_PER_TEAM * teams: RP_PER_TEAM * teams + 5]
+    left = rps[RP_PER_TEAM * teams: RP_PER_TEAM * teams + REPL_N]
     rate["RP"], cut["RP"] = rate_of(left, "RP"), [p.name for p in left]
     return Replacement(rate, cut)
 
@@ -206,7 +213,8 @@ def par_of(s: Season, elig: set[str], repl: Replacement, start_share: float = 0.
                     best, slot = v, sl
     pit, ps = 0.0, None
     if s.gs > 0 and start_share >= 0.5:
-        pit, ps = s.gs * (s.pts_p / s.gs - repl.rate["SP"]), ("SP" if "SP" in elig else "RP(starts)")
+        n = s.start_eq or s.gs  # a swingman's relief points are not credited to his starts
+        pit, ps = n * (s.pts_p / n - repl.rate["SP"]), ("SP" if "SP" in elig else "RP(starts)")
     elif s.apps + s.gs > 0:
         n = s.apps + s.gs
         pit, ps = n * (s.pts_p / n - repl.rate["RP"]), ("RP" if "RP" in elig or "SP" not in elig else "SP(relief)")
@@ -240,7 +248,8 @@ def _player(pr: Projection, fp: FodsPlayer | None, rs: Ruleset, years: list[int]
     for y in years:
         h, p = season_lines(pr, y)
         g, gs, apps = _opps(h, p, pr.pa_per_g)
-        pv.seasons.append(Season(y, rs.score(h) if h else 0.0, rs.score(p) if p else 0.0, g, gs, apps))
+        eq = gs + apps * RELIEF_OUTS / (3 * pr.ip_per_gs) if pr.ip_per_gs else gs
+        pv.seasons.append(Season(y, rs.score(h) if h else 0.0, rs.score(p) if p else 0.0, g, gs, apps, eq))
     return pv
 
 

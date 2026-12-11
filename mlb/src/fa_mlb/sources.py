@@ -168,8 +168,9 @@ class PolicyError(RuntimeError):
 
 
 DEFAULT_POLICY = {
-    # Kyle's card (Dec 8 2026), "Pull MLB's free data in bulk for your personal model?"; until he answers,
-    # only summaries and daily pulls run. "allowed" turns on the gated kinds below.
+    # Kyle's card (Dec 8 2026), "Pull MLB's free data in bulk for your personal model?". He answered Dec 10 2026
+    # ("Pitch-level history too, private"): policy.json allows both. These defaults stay "ask" so that a checkout
+    # without policy.json runs nothing bulk.
     "mlb_backfill": "ask",
     "savant_pitch_level": "ask",
 }

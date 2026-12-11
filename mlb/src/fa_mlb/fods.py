@@ -12,6 +12,7 @@ never guessed (FODS has two Max Muncys).
 from __future__ import annotations
 
 import json
+import re
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,15 +94,38 @@ NICKNAMES = {
 
 
 def _keys(name: str) -> tuple[str, str]:
-    """(exact key, nickname-folded key) for a name: '(SP)' style tags dropped."""
-    import re
-
+    """(exact key, nickname-folded key) for a name: '(SP)' style tags and middle initials dropped."""
     from .crosswalk import normalize_name
     n = normalize_name(re.sub(r"\(.*?\)", "", name))
     parts = n.split()
+    if len(parts) > 2:
+        parts = [parts[0]] + [p for p in parts[1:-1] if len(p) > 1] + [parts[-1]]
+    n = " ".join(parts)
     if parts:
         parts[0] = NICKNAMES.get(parts[0], parts[0])
     return n, " ".join(parts)
+
+
+def _tag(name: str) -> str | None:
+    """FODS's disambiguation tag, 'Luis Garcia (2B)' -> '2B'."""
+    m = re.search(r"\(([A-Z0-9]{1,3})\)", name)
+    return m.group(1) if m else None
+
+
+def _pos_ok(tag: str | None, p: Person) -> bool:
+    if not tag or not p.position:
+        return True
+    if tag in ("SP", "RP", "P"):
+        return p.is_pitcher or p.two_way
+    return not p.is_pitcher or p.two_way  # a hitter's tag: positions move (Luis Garcia (2B) plays 1B now)
+
+
+def _similar(a: str, b: str) -> bool:
+    """Near-identical full names with the same surname start: one or two letters apart."""
+    from difflib import SequenceMatcher
+    if not a or not b or a.split()[-1][:3] != b.split()[-1][:3]:
+        return False
+    return SequenceMatcher(None, a, b).ratio() >= 0.85
 
 
 def link_mlbam(players: list[FodsPlayer], people: list[Person]) -> Crosswalk:
@@ -109,8 +133,9 @@ def link_mlbam(players: list[FodsPlayer], people: list[Person]) -> Crosswalk:
 
     Candidates are people of the player's role (a pitcher on FODS matches pitchers, two-way players match both).
     Order: exact name within his MLB organization; exact name among everyone of his role; then the same two with
-    first names folded (Jake = Jacob, Louie = Louis). The first step with exactly one candidate links; two or more
-    is a conflict and stops; an id another FODS player already holds is a conflict too."""
+    first names folded (Jake = Jacob, Louie = Louis); a tag in the name ('Luis Garcia (2B)') must match the person's
+    position. Last, a near-identical name in his organization whatever the role. The first step with exactly one
+    candidate links; two or more is a conflict and stops; an id another FODS player already holds is a conflict too."""
     from .crosswalk import Edge
     cw = Crosswalk(edges=[], conflicts=[], unmatched=[])
     exact: dict[str, list[Person]] = {}
@@ -119,18 +144,41 @@ def link_mlbam(players: list[FodsPlayer], people: list[Person]) -> Crosswalk:
         e, f = _keys(p.full_name)
         exact.setdefault(e, []).append(p)
         folded.setdefault(f, []).append(p)
+    from difflib import SequenceMatcher
+    people_by_last: dict[str, list[Person]] = {}
+    for p in people:
+        k = _keys(p.full_name)[0]
+        if k:
+            people_by_last.setdefault(k.split()[-1][:3], []).append(p)
+    by_org: dict[str, list[Person]] = {}
+    for p in people:
+        if p.org:
+            by_org.setdefault(p.org, []).append(p)
     taken: dict[int, str] = {}
     for fp in players:
         e, f = _keys(fp.name)
         pitcher = fp.is_pitcher
+        mixed = fp.is_hitter and any(x in PITCHER_POS for x in fp.positions)  # 'SS,RP': FODS lists both
+
         def role_ok(p: Person) -> bool:
-            return p.two_way or p.is_pitcher == pitcher or (not pitcher and fp.is_hitter and not p.is_pitcher)
+            return mixed or p.two_way or p.is_pitcher == pitcher or (not pitcher and fp.is_hitter and not p.is_pitcher)
         steps = []
+        ptag = _tag(fp.name)
         for table, key, tag in ((exact, e, "name"), (folded, f, "nickname")):
-            cands = [p for p in table.get(key, []) if role_ok(p)]
+            cands = [p for p in table.get(key, []) if role_ok(p) and _pos_ok(ptag, p)]
             if fp.mlb_team:
                 steps.append(([p for p in cands if p.org == fp.mlb_team], f"{tag}+org"))
             steps.append((cands, f"{tag}+role"))
+        if fp.mlb_team:
+            # Last: FODS's spelling or its position is off (Wyler for Wilyer, O'Neil for O'Neill, a pitcher listed
+            # at 1B). Same organization, any role, a near-identical name, and only one such person.
+            near = [p for p in by_org.get(fp.mlb_team, [])
+                    if _similar(e, _keys(p.full_name)[0]) or _similar(f, _keys(p.full_name)[1])]
+            steps.append((near, "fuzzy+org"))
+        # A spelling FODS got one letter wrong, anywhere in the league (Wyler for Wilyer, after a trade).
+        steps.append(([p for p in people_by_last.get(e.split()[-1][:3] if e else "", [])
+                       if role_ok(p) and SequenceMatcher(None, e, _keys(p.full_name)[0]).ratio() >= 0.93],
+                      "fuzzy+role"))
         done = False
         for cands, method in steps:
             uniq = {p.mlbam_id: p for p in cands}
@@ -146,8 +194,19 @@ def link_mlbam(players: list[FodsPlayer], people: list[Person]) -> Crosswalk:
                     fp.mlbam_id = pid
                 done = True
                 break
-            if len(uniq) > 1 and method.endswith("+org"):
+            if len(uniq) > 1 and (method.endswith("+org") or method.startswith("fuzzy")):
                 continue  # two in one org: try nothing looser that could pick the wrong one
+            if len(uniq) > 1 and fp.status in ("active_26", "40man_minors"):
+                # On a 40-man roster: if only one of the namesakes has reached the majors, it is him.
+                up = {pid: p for pid, p in uniq.items() if p.mlb_debut}
+                if len(up) == 1 and fp.status == "active_26" or len(up) == 1 and fp.fpts_2026:
+                    (pid, _), = up.items()
+                    if pid not in taken:
+                        cw.edges.append(Edge("fods", fp.fods_id, "both", pid, (method + "+debut",)))
+                        taken[pid] = fp.fods_id
+                        fp.mlbam_id = pid
+                        done = True
+                        break
             if len(uniq) > 1:
                 cw.conflicts.append({"source": "fods", "source_id": fp.fods_id, "name": fp.name,
                                      "candidates": {pid: [method] for pid in uniq},

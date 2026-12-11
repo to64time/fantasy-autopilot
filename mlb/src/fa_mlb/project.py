@@ -101,14 +101,34 @@ class Context:
     mle_hit: dict[str, float]
     mle_pit: dict[str, float]
     ipgs_avg: float
+    # The Triple-A averages translated to MLB terms (each AAA rate times its MLE factor): what an average Triple-A
+    # player would do in MLB. Used as the regression target for the Triple-A part of a player's record when
+    # `level_target` is on (v0b, studies/PREREG-projection-v0.md).
+    hit_avg_aaa: dict[str, float] = field(default_factory=dict)
+    pit_avg_aaa: dict[str, float] = field(default_factory=dict)
+    level_target: bool = False
 
 
 def _ratio(num: dict[str, float], den: float, keys) -> dict[str, float]:
     return {k: (num.get(k, 0.0) / den if den else 0.0) for k in keys}
 
 
-def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: int) -> Context:
+def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: int,
+                  level_target: bool = False) -> Context:
     seasons = [season - 3, season - 2, season - 1]
+    ah_tot, a_pa, ap_tot, a_outs = defaultdict(float), 0.0, defaultdict(float), 0.0
+    for s in seasons:
+        for ln in lines.get((s, "AAA"), {}).values():
+            if ln.bat.get("b_pa", 0) > 0 and not ln.pit.get("p_outs"):
+                b = _hit_counts(ln)
+                for k in HIT_RATES:
+                    ah_tot[k] += b.get(k, 0.0)
+                a_pa += ln.pa
+            if ln.outs > 0:
+                pc = _pit_counts(ln)
+                for k in PIT_RATES:
+                    ap_tot[k] += pc.get(k, 0.0)
+                a_outs += ln.outs
     hit_tot, pa_tot = defaultdict(float), 0.0
     pos_tot, pos_pa = defaultdict(lambda: defaultdict(float)), defaultdict(float)
     pit_tot, outs_tot = defaultdict(float), 0.0
@@ -151,6 +171,9 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
         start_avg=_ratio(st_tot, gs_tot, START_RATES),
         mle_hit=mle_hit, mle_pit=mle_pit,
         ipgs_avg=(st_outs / gs_tot / 3) if gs_tot else 5.2,
+        hit_avg_aaa={k: v * mle_hit.get(k, 1.0) for k, v in _ratio(ah_tot, a_pa, HIT_RATES).items()},
+        pit_avg_aaa={k: v * mle_pit.get(k, 1.0) for k, v in _ratio(ap_tot, a_outs, PIT_RATES).items()},
+        level_target=level_target,
     )
 
 
@@ -181,6 +204,15 @@ def mle_factors(lines, seasons, min_pa=60, min_outs=45) -> tuple[dict[str, float
     return fh, fp
 
 
+def _target(mlb: dict[str, float], aaa: dict[str, float], mlb_share: float, on: bool) -> dict[str, float]:
+    """Regression target: the MLB average (v0), or with `on` the MLB average for the MLB share of the player's
+    weighted playing time and the translated Triple-A average for the rest (v0b)."""
+    if not on or not aaa:
+        return mlb
+    m = max(0.0, min(1.0, mlb_share))
+    return {k: m * mlb[k] + (1 - m) * aaa.get(k, mlb[k]) for k in mlb}
+
+
 def project_player(pid: int, history: list[SeasonLine], person: Person | None, ctx: Context) -> Projection | None:
     T = ctx.season
     hist = [h for h in history if T - 3 <= h.season < T]
@@ -190,7 +222,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     pr = Projection(pid, person.name if person else str(pid), T, age)
 
     # Hitting.
-    num, den = defaultdict(float), 0.0
+    num, den, den_mlb = defaultdict(float), 0.0, 0.0
     fnum, fden = defaultdict(float), 0.0
     pa_by_season = defaultdict(float)
     g_by_season = defaultdict(float)
@@ -205,6 +237,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
             v = b.get(k, 0.0) * (ctx.mle_hit.get(k, 1.0) if h.level == "AAA" else 1.0)
             num[k] += wy * lam * v
         den += wy * lam * h.pa
+        if h.level == "MLB":
+            den_mlb += wy * h.pa
         for k in FLD_RATES:
             fnum[k] += wy * lam * b.get(k, 0.0)
         fden += wy * lam * h.pa
@@ -224,7 +258,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     if is_hitter and den > 0:
         pr.pos_games = pos_last
         pr.main_pos = main_position(pos_last)
-        reg = {k: (num[k] + HIT_REG * ctx.hit_avg[k]) / (den + HIT_REG) * age_mult(age, k) for k in HIT_RATES}
+        tgt = _target(ctx.hit_avg, ctx.hit_avg_aaa, den_mlb / den, ctx.level_target)
+        reg = {k: (num[k] + HIT_REG * tgt[k]) / (den + HIT_REG) * age_mult(age, k) for k in HIT_RATES}
         favg = ctx.pos_fld_avg.get(pr.main_pos or "", {k: 0.0 for k in FLD_RATES})
         for k in FLD_RATES:
             reg[k] = (fnum[k] + FLD_REG * favg.get(k, 0.0)) / (fden + FLD_REG)
@@ -236,7 +271,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         pr.hitter = hitter_line(reg, pa)
 
     # Pitching.
-    pnum, pden = defaultdict(float), 0.0
+    pnum, pden, pden_mlb = defaultdict(float), 0.0, 0.0
     rnum, rden = defaultdict(float), 0.0
     snum, sden = defaultdict(float), 0.0
     w_outs_start, w_outs = 0.0, 0.0
@@ -251,6 +286,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
             v = p.get(k, 0.0) * (ctx.mle_pit.get(k, 1.0) if h.level == "AAA" else 1.0)
             pnum[k] += wy * lam * v
         pden += wy * lam * h.outs
+        if h.level == "MLB":
+            pden_mlb += wy * h.outs
         apps = max(0.0, p.get("p_g", 0) - p.get("p_gs", 0))
         if apps > 0:
             for k in REL_RATES:
@@ -267,7 +304,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         if h.level == "MLB":
             ip_by_season[h.season] += h.outs / 3
     if pden > 0 and (not is_hitter or pitched_outs >= 60):
-        rates = {k: (pnum[k] + PIT_REG * ctx.pit_avg[k]) / (pden + PIT_REG) * age_mult(age, k) for k in PIT_RATES}
+        tgt = _target(ctx.pit_avg, ctx.pit_avg_aaa, pden_mlb / pden, ctx.level_target)
+        rates = {k: (pnum[k] + PIT_REG * tgt[k]) / (pden + PIT_REG) * age_mult(age, k) for k in PIT_RATES}
         for k in REL_RATES:
             rates[k] = (rnum[k] + REL_REG * ctx.rel_avg[k]) / (rden + REL_REG)
         for k in START_RATES:
@@ -309,8 +347,14 @@ def pitcher_line(rates: dict[str, float], outs: float, start_share: float, ipgs:
     return p
 
 
-def project_all(lines, people: dict[int, Person], season: int) -> dict[int, Projection]:
-    ctx = build_context(lines, season)
+# v0b (the blended regression target) is the projection the values use: the pre-registered backtest's decision rule
+# (studies/PREREG-projection-v0.md; results in studies/results/backtest-v0-2026-12-11.json, pooled RMSE 90.0 vs 91.1).
+LEVEL_TARGET = True
+
+
+def project_all(lines, people: dict[int, Person], season: int,
+                level_target: bool = LEVEL_TARGET) -> dict[int, Projection]:
+    ctx = build_context(lines, season, level_target)
     hist: dict[int, list[SeasonLine]] = defaultdict(list)
     for (s, _lvl), ls in lines.items():
         if season - 3 <= s < season:

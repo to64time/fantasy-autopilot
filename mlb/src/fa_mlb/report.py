@@ -43,6 +43,11 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
         p.y1.par = V.par_of(p.y1, p.elig, repl, p.proj.start_share if p.proj else 0.0)[0]
     price = V.price_per_par(pl, season)
     V.price(pl, repl, price["per_par"], years)
+    # A FODS player left unlinked (two namesakes, a misspelling) must not show up as a free agent under his MLB id.
+    unlinked = {fods._keys(p.name)[1] for p in fp if not p.mlbam_id}
+    for p in pl:
+        if p.fods is None and p.name and fods._keys(p.name)[1] in unlinked:
+            p.maybe_rostered = True
     link = {"fods_players": len(fp), "linked": sum(1 for p in fp if p.mlbam_id), "conflicts": cw.conflicts,
             "unmatched": cw.unmatched, "rosters_read": meta.get("read_at_pt")}
     return Run(variant, season, pl, repl, price, link, teams)
@@ -68,7 +73,7 @@ def rows(run: Run) -> list[dict]:
             "name": p.name,
             "fantasy_team": p.fods.team if p.fods else "",
             "mlb_team": (p.fods.mlb_team if p.fods else "") or "",
-            "roster_status": p.fods.status if p.fods else "unrostered",
+            "roster_status": p.fods.status if p.fods else ("name-on-fods" if p.maybe_rostered else "unrostered"),
             "age": "" if p.age is None else int(p.age),
             "role": p.role,
             "eligible": ",".join(sorted(p.elig)),

@@ -71,6 +71,8 @@ class Person:
     org: str | None  # parent MLB club abbreviation (a minor leaguer's org), None if unaffiliated
     is_pitcher: bool
     two_way: bool = False
+    position: str | None = None  # primary position abbreviation (2B, SP, TWP...), when known
+    mlb_debut: str | None = None
 
 
 @dataclass
