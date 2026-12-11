@@ -1295,3 +1295,33 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   submit, accept, drop or extension path); `captureLeague` stores a baseball capture with no league (the Hawks'
   otherwise).
 - `apps/web` `app/baseball/page.tsx`: the newest `baseball-desk` snapshot ("Gwinnett desk"), linked from home.
+
+### Gwinnett's lineups and pickups (Dec 11 2026; `docs/BASEBALL-LINEUPS.md`)
+- `@fa/connector-fods` `baseball-lineup.ts`: `parseBaseballLineupPage` (FODS's `/baseball/lineup` form: team, date,
+  each row's `slot[<uuid>]` select, eligible slots, locked rows after first pitch, MINORS rows unmovable, the caps from
+  the page's footnote), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
+  re-reads the page: confirmed only when each wanted slot reads back; a locked or ineligible slot is refused before the
+  POST); `baseball-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
+  40man,il,activate}`, IL with `duration` 10/15/60, confirmed by the roster page's re-read); `baseball-players.ts`
+  `parsePlayerDatabase`, `findBaseballFreeAgent` (full name, then last name; found, owned, ambiguous). Write kinds
+  `baseball-lineup`, `baseball-roster-move` (write gate: DFA, waive, restricted, trade-block, update-info and
+  position-swap refused); `remote-browser.ts` posts JSON only for a named write.
+- `@fa/ingest` `mlb/schedule.ts` (MLB Stats API schedule with probables and posted orders: `parseMlbSchedule` by
+  `officialDate`, `teamDays`, `firstPitchOf`), `mlb/transactions.ts` (`parseMlbRosterEvents`: IL placed, transferred,
+  activated, optioned, called up, DFA, released; trades left out), both under `SOURCES.mlbStatsApi`'s terms.
+- `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
+  appearance), `readDayRates`, `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
+  probable, an RP by appearance rate), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
+  caps; FODS's `BENCH` is the rules' `BN`), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
+  (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
+  the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a
+  call-up; an activation options someone first).
+- `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
+  `gwinnettMorningBooking` (booked by `daily-planner`), `gwinnettFollowUps` (2-hour slates, 40 min ahead),
+  `runGwinnettLineup` (MLB first, so a later slate whose plan matches the saved one opens no browser; `set_lineup` through
+  `decideAndRecord` at `auto`, `autoSubmit`, `setBaseballLineup`, snapshot `gwinnett-lineup`; the morning run proposes
+  `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver
+  claim `alerted`), `executeGwinnettSubmitted` (run by `hawks-execute`: an approved `roster_move`'s steps in order, a
+  partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
+  `gwinnett-lineup-failed`.
+- `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.

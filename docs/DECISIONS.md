@@ -930,3 +930,10 @@ Kept verbatim so nothing of the old wording is lost.
   pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
   PST); he sets it himself, a session never changes billing. Lives in
   `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.
+
+**Dec 11** (Fri, 8:19 AM PST; the thread "Build Gwinnett lineups and pickups autopilot", after "all of them if you can" in the project chat at 8:10 AM)
+- On a card, "How should Gwinnett's daily lineups and pickups run once the 2027 season starts?": **"Lineups auto,
+  pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and the push lists what changed;
+  every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's opening day (Mar 24 2027). Lives in
+  `leagues/leagues.json` and `leagues/autopilot.json` (`gwinnett`: `set_lineup` auto; `fa_bid`, `waiver_claim`,
+  `roster_move` on Approve), `leagues/baseball/lineups.json` and `docs/BASEBALL-LINEUPS.md`.
