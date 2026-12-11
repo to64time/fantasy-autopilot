@@ -72,7 +72,7 @@ describe("the baseball desk run", () => {
     expect(b.closed).toBe(1);
     // No rosters stored yet: the first morning reads all 30 (here only two are recorded; the rest are noted as missed).
     expect(b.asked.filter((u) => u.includes("/baseball/roster/"))).toHaveLength(30);
-    expect(r.desk.first).toBe(true);
+    expect(r.desk!.first).toBe(true);
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.title).toBe("Gwinnett Stripers desk is on");
     expect(pushes[0]!.body).toContain("26-man 25/26 · 40-man 40/40 (full)");
@@ -104,14 +104,14 @@ describe("the baseball desk run", () => {
     const b = new Browser(next);
     const r = await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => b, notify, config });
     expect(b.asked.filter((u) => u.includes("/baseball/roster/"))).toHaveLength(1); // a Saturday: Gwinnett's only
-    expect(r.desk.matters).toEqual([
+    expect(r.desk!.matters).toEqual([
       "Your roster: Pedro Pages's contract: 2027 TC → $780K",
       "Trade: Reno Aces traded Clay Holmes to Durham Bulls",
       "Team control on FODS: The 2026 TC salary is $780,000. Non-tenders still work.",
     ]);
     expect(pushes.at(-1)!.title).toBe("Gwinnett Stripers desk, Sat, Dec 12");
     const quiet = await runBaseballDesk(db, { now: new Date("2026-12-13T16:30:00Z"), openFods: () => new Browser(next), notify, config });
-    expect(quiet.desk.matters).toEqual([]);
+    expect(quiet.desk!.matters).toEqual([]);
     expect(quiet.pushed).toBe(false);
     expect(pushes).toHaveLength(2);
     await close();
@@ -139,6 +139,25 @@ describe("the baseball desk run", () => {
     await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => new Browser(pages()), notify, config, rosters: false });
     const open = await db.select().from(exceptions).where(and(eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
     expect(open).toEqual([]);
+    await close();
+  });
+
+  it("reads once a Pacific day: a second start that day opens no browser unless forced", async () => {
+    const { db, close, pushes, notify } = await setup();
+    await runBaseballDesk(db, { now: new Date("2026-12-11T16:30:00Z"), openFods: () => new Browser(pages()), notify, config });
+    let opened = 0;
+    const again = await runBaseballDesk(db, { now: new Date("2026-12-12T07:30:00Z"), openFods: () => (opened++, new Browser(pages())), notify, config }); // 11:30 PM PST, the same day
+    expect(opened).toBe(0);
+    expect(again.desk).toBeUndefined();
+    expect(again.note).toBe("already read today (2026-12-11); nothing read");
+    expect(pushes).toHaveLength(1);
+    expect(await latest(db, BASEBALL_DESK_READ_KIND)).toHaveLength(1);
+    const forced = await runBaseballDesk(db, { now: new Date("2026-12-11T18:00:00Z"), openFods: () => (opened++, new Browser(pages())), notify, config, force: true });
+    expect(opened).toBe(1);
+    expect(forced.desk!.first).toBe(false);
+    const nextDay = await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => (opened++, new Browser(pages())), notify, config });
+    expect(opened).toBe(2);
+    expect(nextDay.desk).toBeDefined();
     await close();
   });
 

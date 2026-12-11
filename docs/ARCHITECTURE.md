@@ -1287,8 +1287,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
   kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts).
 - `apps/worker` `trigger/baseball-desk.ts` (task `baseball-desk`, the Hawks' executor concurrency slot, 1 attempt, 600
-  s, no schedule): started by `hawks-slack` with the key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN` is
-  set; `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
+  s, no schedule): started by `hawks-slack` with the global key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN`
+  is set (and `runBaseballDesk` stops with no browser when that date's read is stored, unless `force`); `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
 - `apps/worker` `lib/hawks-reads.ts`: the `fods-page` read also takes `/baseball/(roster|player)/<uuid>` and the
   baseball side's read pages (`/baseball`, `/baseball/<page>` from `BASEBALL_READ_PAGES`: the desk's and the deep
   dive's, with only league_id, year, transaction_type, team_id, sort, season, page or position in the query; never a

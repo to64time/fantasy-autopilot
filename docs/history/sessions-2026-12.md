@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 6j (the baseball desk read once a day) — Fri Dec 11, 2026, from about 8:12 AM PST: the branch `claude/project-thread-ursdc4`
+- Found by the weekly-report and Gwinnett offseason threads: the desk (PR #241) read FODS every hour, not once a day.
+  Supabase: 5 `baseball-desk-read` snapshots for Dec 10 (7:42 to 11:44 PM PST), about 1,200 Browserless units a
+  month at that pace. Cause: `hawks-slack` passed `deskStartKey(...)` as a plain string, which Trigger.dev scopes to
+  the parent run, so each hourly run had a new key.
+- Fixed: `idempotencyKeys.create(key, { scope: "global" })`, as daily-planner does, and `runBaseballDesk` stops with no
+  browser when today's read is stored (`force` reads again by hand). One test added; `pnpm check` passed in the
+  container (no CI on PRs since Session 6h).
+
+---
+
 ## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
 - Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
   "is project is using all my mins", then "we need to come up with a plan that makes this stop".

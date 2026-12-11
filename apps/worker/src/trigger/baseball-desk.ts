@@ -20,7 +20,7 @@ export const baseballDesk = task({
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
   maxDuration: 600,
-  run: async (payload: { reason?: string; rosters?: boolean } | undefined) => {
+  run: async (payload: { reason?: string; rosters?: boolean; force?: boolean } | undefined) => {
     const { db, close } = openPostgres(env.databaseUrl());
     const notify = (p: { title: string; body: string }) =>
       push(
@@ -30,8 +30,8 @@ export const baseballDesk = task({
         { warn: (m, d) => logger.warn(m, d) },
       ).then(() => undefined);
     try {
-      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods(), notify, ...(payload?.rosters ? { rosters: true } : {}) });
-      logger.info("baseball desk", { reason: payload?.reason, note: r.note, matters: r.desk.matters });
+      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods(), notify, ...(payload?.rosters ? { rosters: true } : {}), ...(payload?.force ? { force: true } : {}) });
+      logger.info("baseball desk", { reason: payload?.reason, note: r.note, matters: r.desk?.matters });
       return { note: r.note };
     } catch (e) {
       const f = await baseballDeskFailed(db, e, { notify });

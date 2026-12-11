@@ -6,7 +6,7 @@
  * Kyle). Reads only: nothing is posted. A trade in the site's feed starts a same-day refresh of the league map (build B,
  * Dec 3 2026; lib/hawks-refresh.ts `autoRefresh`: at most 2 a day, in `hawks-read`'s Browserless slot).
  */
-import { logger, schedules, tasks } from "@trigger.dev/sdk";
+import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { SlackUserClient } from "@fa/connector-slack";
 import { openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
@@ -46,11 +46,14 @@ export const hawksSlack = schedules.task({
         .catch((e: unknown) => logger.warn("baseball slack not started", { error: (e as Error).message }));
     }
     // The baseball GM desk (Kyle, Dec 10 2026: "and start on 1"): once a Pacific day, started by the first run at or after
-    // its hour (leagues/baseball/desk.json readAfterHour), in its own task so its FODS read never touches this one.
+    // its hour (leagues/baseball/desk.json readAfterHour), in its own task so its FODS read never touches this one. The
+    // key is global: a plain string is scoped to this hourly run, so every hour started a read (Dec 10-11 2026). The run
+    // itself also stops when today's read is stored (runBaseballDesk).
     try {
       const key = deskStartKey(new Date(), baseballDeskConfig());
       if (key && process.env.BROWSERLESS_TOKEN) {
-        await tasks.trigger<typeof baseballDesk>(BASEBALL_DESK_TASK, { reason: "morning" }, { idempotencyKey: key }).catch((e: unknown) => logger.warn("baseball desk not started", { error: (e as Error).message }));
+        const idempotencyKey = await idempotencyKeys.create(key, { scope: "global" });
+        await tasks.trigger<typeof baseballDesk>(BASEBALL_DESK_TASK, { reason: "morning" }, { idempotencyKey }).catch((e: unknown) => logger.warn("baseball desk not started", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.warn("baseball desk not started", { error: (e as Error).message });
