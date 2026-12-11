@@ -859,7 +859,7 @@ Kept verbatim so nothing of the old wording is lost.
 - About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
   MLB's Stats API.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6e: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6g: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
@@ -885,3 +885,26 @@ Kept verbatim so nothing of the old wording is lost.
   Slack app ("Baseball league reader") was created and installed from his browser; 12:52 PM: **"take over my cpmuter
   and do that please"** for the token: everything around it was done for him, and the token's paste into Trigger.dev
   stays his (Ctrl+V, Save), as CLAUDE.md says for every secret.
+
+**Dec 10** (Thu, about 1:35 PM PST; the project chat, then the thread "Build the Hawks tank tracker")
+- **"ok lets start with 1"**, picking the first of the project chat's ideas: "Tank tracker. Shows live standings
+  against the bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or
+  trade hurts the tank." Built on his targets of Dec 6 (a bottom-3 finish; "Keep best lineups on auto": the tracker
+  never changes a lineup, it says what the day's game is worth). Lives in `@fa/planner` `nba/tank.ts`,
+  `apps/worker/src/lib/hawks-tank.ts`, the Tank tab, `leagues/hawks/front-office.json` `tank`, and the autopilot's
+  guard `leagues/autopilot.json` hawks `limits.tankGuard`; `docs/TANK-TRACKER.md`. The guard's levels (1 win, 2 points
+  of bottom-3 chance) and the push thresholds are the build's picks, not his words: each change goes in those files.
+
+**Dec 10** (Thu, about 5:15-5:35 PM PST; the project chat, then the thread "Get ready for the baseball league")
+- **"i have my baseball team now"**, with his FODS roster link (`/baseball/roster/1db017ca-548e-4e3c-a419-863e4981d64d`):
+  the **Gwinnett Stripers** in the Moneyball Dynasty AAA league. Settles the intake's `takeover.team` and
+  `leagues/baseball/slack.json` `myTeam`. With the commissioner's "New site completely" (Dec 8), the league runs on
+  FODS only; his card of Dec 8 ("Fantrax plus FODS, like Hawks") is replaced by that (`league.platform` = fods).
+- **"please do a deeep dive on everything in this league"**, then **"so when you do the deep dive make sure its the
+  baseball one"**: the AAA league's pages under FODS's `/baseball/` only, never the NBA league. The deep dive is a Claude
+  Doc: https://claude.ai/artifact/BWujruNryhW7NMMenmdCxV.
+- **"also just so you know the baseball log in is the same as the basketball. same site just differernt part"**: a
+  cloud read of FODS's baseball pages reuses the stored `FODS_USERNAME` / `FODS_PASSWORD` (Nov 21's override covers
+  this login); no new secret.
+- **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
+  browser pane after he typed his own sign-in (Claude types no password).

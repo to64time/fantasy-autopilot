@@ -92,6 +92,19 @@ export async function snapshotsOf<T>(leagueId: string, kind: string, limit: numb
   return rows.map((r) => r.payload as T);
 }
 
+/**
+ * The moves on the table that carry a tank cost (the tank tracker, Dec 10 2026): waiting for Kyle, by hand, or approved
+ * and not yet made. Newest first.
+ */
+export async function openTankMoves(leagueId: string): Promise<Array<{ id: string; leagueId: string; type: string; periodKey: string; status: string; explanation: unknown; createdAt: Date }>> {
+  return db()
+    .select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, periodKey: actions.periodKey, status: actions.status, explanation: actions.explanation, createdAt: actions.createdAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), inArray(actions.status, ["awaiting_approval", "alerted", "submitted"]), sql`${actions.explanation} -> 'tank' is not null`))
+    .orderBy(desc(actions.createdAt))
+    .limit(20);
+}
+
 /** A guard only: the needs-you query is not capped in practice (audit BUG-039). */
 const NEEDS_YOU_LIMIT = 1000;
 const FYI_LIMIT = 50;

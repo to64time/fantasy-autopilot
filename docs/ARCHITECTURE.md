@@ -1121,7 +1121,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `@fa/core` action types `gleague_bid`, `two_way` (migration 0015). `@fa/rules` `cap.gLeagueCashTradeable` (false for
   the Hawks: any cash in a trade is illegal); the Trades page lost its cash fields.
 
-### Realistic asks (Dec 8 2026, Session 6e)
+### Realistic asks (Dec 8 2026, Session 6g)
 Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
 `parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
 bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
@@ -1158,6 +1158,27 @@ expected.
   `decideAndRecord` takes an optional policy (tests).
 - `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
   `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
+
+### The tank tracker (Dec 10 2026; `docs/TANK-TRACKER.md`)
+- `@fa/planner` `nba/tank.ts` (`./nba-tank`), pure: `tankLine` (rank from the bottom, the team to stay below, the
+  cushion in games and projected wins, the magic number), `tankCost` / `tankCostOfView` / `rosterAddCost` (a move's
+  wins, bottom-3 and #1-pick chances before → after on the same draws; "hurts" over the guard), `buildTank` (the
+  `hawks-tank` snapshot: the line, the race with strength (μ against the league average) and the week's change, the
+  trend, the call-ups' costs, tonight's hurting ideas, the alerts), `tankAlerts` / `tankPush` (date-keyed, one push),
+  `tankGame` (the day's game split on its result), `parseTankConfig`.
+- `nba/finish-odds.ts`: `FinishInput.watch` fixes one pairing in one period and splits every run on it
+  (`FinishResult.watch`; without a watch the draws are unchanged); `finishReplayer().withRosters`;
+  `FinishInputs.stash` (the Hawks' G-League players, projected; never in μ).
+- `apps/worker` `lib/hawks-tank.ts`: `refreshTank` after every finish-odds build (`hawks-league`; the push through
+  `SweepDeps.tankNotify`, `hawks-read`'s `tankPushTo`), `tankHistory` (the trend's fields only), `tradeTankCost`,
+  `pickupTankCost`, `tankGameFor` (in `hawks-daily`, `HawksDayPlan.tankGame`, a line in the lineup push when it matters).
+  `lib/hawks.ts` `stashProjections` (the minors players projected as reserves). `trade-agent.ts` pitches ideas that
+  hurt the tank last and carries the cost (`Pitch.tank`, the row's `explanation.tank`, the push); `hawks-league.ts`
+  `deadlineTankCosts`; `counter-replies.ts` and `hawks-pickups.ts` attach the cost to the row, the push and `Move.tank`.
+- `@fa/autopilot`: `limits.tankGuard`, `Move.tank`; `decide` lifts a move over the guard to Approve with "hurts the
+  tank: …" (`TANK_EXEMPT`: the lineup and reads).
+- `apps/web`: `/l/[league]/tank`; `lib/data.ts` `openTankMoves`; `lib/todo.ts` `moveGain` leads with the tank line.
+  The weekly report's Hawks section adds the line and the hurting call-ups.
 
 ### The weekly GM report (Dec 6 2026, Session 5q)
 - `@fa/planner` `weekly-report.ts` (`./weekly-report`): pure `buildWeeklyReport` from what the jobs stored, sections in

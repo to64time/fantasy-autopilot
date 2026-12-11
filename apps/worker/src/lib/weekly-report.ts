@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { type Db, type LeagueRegistry, type LeagueSettings, actions, autopilotDecisions, globalStop, leagues, snapshots } from "@fa/db";
 import { type HawksCalendar, parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { FinishOdds, FinishPick } from "@fa/planner/nba-finish-odds";
+import { TANK_KIND, type TankSnapshot } from "@fa/planner/nba-tank";
 import type { GleaguePlan } from "@fa/planner";
 import { type OfferThread, type SentOffer, offerRows } from "@fa/planner/nba-open-offers";
 import type { TradeOffer } from "@fa/planner/nba-trade-offers";
@@ -73,6 +74,7 @@ export async function gatherWeeklyReport(db: Db, now: Date, warn: (m: string, d?
     const talk = await part("league talk", () => fields<{ offers: TradeOffer[] | null; sent: SentOffer[] | null; offerThreads: OfferThread[] | null }>(db, HAWKS, "hawks-league-talk", ["offers", "sent", "offerThreads"]));
     const closes = ((hawksRow.settings ?? {}) as LeagueSettings).offerCloses ?? [];
     const offers = talk ? offerRows({ threads: talk.payload.offerThreads ?? [], offers: talk.payload.offers ?? [], sent: talk.payload.sent ?? [], closes, now }) : undefined;
+    const tank = (await part("tank tracker", () => fields<Pick<TankSnapshot, "date" | "line" | "callUps">>(db, HAWKS, TANK_KIND, ["date", "line", "callUps"])))?.payload;
     const gleague = (await part("g-league plan", () => fields<GleaguePlan>(db, HAWKS, "hawks-gleague-plan", ["date", "bids", "twoWays", "spots", "money", "standing", "notes"])))?.payload;
     const myTeam = await part("fods my team", () => fields<{ page: { capacity?: Record<string, { used: number; max: number }> } | null }>(db, HAWKS, "fods-my-team", ["page"]));
     const calendar = hawksCalendar();
@@ -87,6 +89,7 @@ export async function gatherWeeklyReport(db: Db, now: Date, warn: (m: string, d?
       ...(tw ? { twoWay: { used: tw.used, max: tw.max } } : {}),
       twoWayBy: twoWayDeadline(season),
       ...(calendar ? { calendar } : {}),
+      ...(tank?.line ? { tank: { date: tank.date, line: tank.line, callUps: tank.callUps ?? [] } } : {}),
     };
   }
 

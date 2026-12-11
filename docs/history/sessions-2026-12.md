@@ -6,6 +6,43 @@ entries as they were written.
 
 ---
 
+## Session 6f (Kyle's baseball team, the deep dive, the AAA rules intake) — Thu Dec 10, 2026, from about 5:15 PM PST: the PR on `claude/project-thread-ursdc4`
+- Kyle: "i have my baseball team now" (the Gwinnett Stripers, FODS roster `1db017ca-548e-4e3c-a419-863e4981d64d`),
+  "please do a deeep dive on everything in this league", "make sure its the baseball one"; the baseball FODS login is
+  his basketball one. He signed in to FODS himself in his PC's browser pane (the sign-in card was refused by auto
+  mode); the cloud container cannot reach frontofficedynastysports.com or docs.google.com.
+- Read (GETs only, AAA league only): all 30 rosters with contracts to 2040, league and real-money financials, the
+  standings' divisions, the trade block, the AAA transaction log, the bid history, the scoring reference, the
+  calendar, QOs, team control, arbitration, trophy room; the AAA CBA through the Google Drive connector; the Slack
+  history from the hourly read's snapshots.
+- Findings (the doc https://claude.ai/artifact/BWujruNryhW7NMMenmdCxV): Gwinnett ranks 14th of 30 (8th of 15 in the NL)
+  on 2026 points of its best 19; $217.4M committed for 2027, $26.6M under the $244M line; Woodruff, Semien, Cole,
+  Peterson and Cortes are the long money; Diaz, Dubon, Muncy, Legumina and Guerrero are free agents; 26 team control or
+  arbitration calls; the farm is thin; Jacksonville is the NL East rival. FODS shows minus $18M for Cole in 2029 and
+  "Extensions 3/2"; two Max Muncys' points look swapped.
+- Built: `leagues/baseball/cba/aaa-cba.txt` (the CBA's words), `leagues/baseball/sources/fods-2026-12-10.txt`, the
+  intake filled (38 of 50 answered, 4 doubts, 2 for the commissioner, 83 of 83 quotes found, nothing required open),
+  the draft ruleset `leagues/baseball/ruleset.v1.json` from `--promote`, `slack.json` `myTeam` confirmed; the Dec 9
+  intake kept as `fixtures/rules/baseball-intake-2026-12-09.json` for the hand-filled tests.
+
+---
+
+## Session 6e (the tank tracker) — Thu Dec 10, 2026, from about 1:35 PM PST: the PR on `claude/project-thread-cmi4bw`
+- Kyle: "ok lets start with 1", the first of the project chat's ideas: "Tank tracker. Shows live standings against the
+  bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or trade
+  hurts the tank." His standing calls: a bottom-3 finish (Dec 6), lineups stay the best (Dec 6), Peterson stays down.
+- Production, Dec 10's finish odds (7:39 AM run): Hawks 13-33, bottom 3 97.5%, about 15.6 wins; Charlotte 6-40 (99%),
+  Cleveland 7-39 (92%), Oklahoma City and Brooklyn 13-33 (6%, 2%); 36 periods left; the Hawks' μ about 55 a period
+  against Charlotte's 79 and Cleveland's 85. The G-League players (Peterson, Ejiofor, Essengue) carried no projection
+  in the finish inputs, so a call-up could not be priced: they are now projected as reserves into `inputs.stash`.
+- Built: `@fa/planner` `nba/tank.ts` (the line with ties broken by projected wins, the magic number, the race with
+  strength, the costs, the alerts, the day's game), `simulateFinish`'s `watch` and `finishReplayer().withRosters`;
+  the worker's `refreshTank` after each finish build (one push a night at most, date-keyed), the tank cost on pitches
+  (hurting ideas last), deadline targets, counters, pickups and the autopilot's guard (`limits.tankGuard`: 1 win or 2
+  points lifts a move to Approve; never the lineup), the day's game in the lineup run and push; the Tank tab and the
+  to-do's tank line; the weekly report's line. Tests: planner 16 new, worker 6 new, autopilot 4, site 1, the trade
+  agent and the weekly report 1 each. No migration, no new source, no Browserless unit.
+
 ## Session 6d (the baseball league's Slack read) — Wed Dec 9, 2026, from about 12:35 PM PST: the PR on `claude/project-thread-6zxzik`
 - Kyle: "im in the slack for the baseball league just dont have my team yet"; "yes" to reading it now; "ok it says im
   signed in"; "take over my cpmuter and do that please".
@@ -115,7 +152,7 @@ entries as they were written.
 
 ---
 
-## Session 6e (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+## Session 6g (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
 - Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
   and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
   the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for

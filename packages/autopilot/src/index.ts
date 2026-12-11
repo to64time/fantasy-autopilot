@@ -69,6 +69,12 @@ const limitsSchema = z
     quietHoursPT: z.tuple([hour, hour]).optional(),
     autoMovesPerDay: z.number().int().nonnegative().optional(),
     addDropsPerWeek: z.number().int().nonnegative().optional(),
+    /**
+     * The tank guard (Kyle, Dec 10 2026, the tank tracker; docs/TANK-TRACKER.md): a move that costs at least this much
+     * bottom-3 chance (0.02 = 2 points) or adds this many expected wins never goes by itself: it waits for Approve, and
+     * the journal says why. Lineups are left out (Kyle, Dec 6 2026: "Keep best lineups on auto").
+     */
+    tankGuard: z.object({ bottomThreeDrop: z.number().nonnegative(), winsAdded: z.number().nonnegative() }).strict().optional(),
   })
   .strict();
 export type Limits = z.infer<typeof limitsSchema>;
@@ -84,6 +90,14 @@ export const HARD_NEVER: ReadonlySet<MoveKind> = new Set(["call_up", "commission
 export const MESSAGE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "offer_decline", "trade_accept", "dm_reply"]);
 /** Kinds where a player leaves the team: the untouchable list and the value floor apply. */
 export const TRADE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade_counter", "trade_accept"]);
+
+/** Kinds the tank guard leaves alone: the lineup (Kyle, Dec 6 2026: "Keep best lineups on auto") and the reads. */
+export const TANK_EXEMPT: ReadonlySet<MoveKind> = new Set(["set_lineup", "late_swap", "read_refresh"]);
+
+/** Whether a move's tank effect is over the guard. */
+export function hurtsTank(t: { winsAdded: number; bottomThreeDrop: number }, guard: { winsAdded: number; bottomThreeDrop: number }): boolean {
+  return t.bottomThreeDrop >= guard.bottomThreeDrop - 1e-9 || t.winsAdded >= guard.winsAdded - 1e-9;
+}
 
 /** Parse a policy file; throws with every problem named, so a bad edit never loads half a policy. */
 export function loadPolicy(input: unknown): Policy {
@@ -123,6 +137,8 @@ export interface Move {
   counterparty?: string;
   /** The CBA validators' verdict, when the move has one: unclear or illegal never acts. */
   legal?: "legal" | "illegal" | "unclear";
+  /** The move's effect on the tank (`@fa/planner/nba-tank` tankGuardFacts): wins it adds, bottom-3 chance it costs. */
+  tank?: { winsAdded: number; bottomThreeDrop: number; line?: string };
 }
 
 /** What the caller read before asking. */
@@ -239,6 +255,13 @@ export function decide(policy: Policy, move: Move, state: State): Verdict {
   }
   if (move.payrollAfter !== undefined && move.ceiling !== undefined && move.payrollAfter > move.ceiling) lift("approve", `payroll after it passes ${limits.payrollCeiling ?? "the ceiling"}`);
   if (move.payrollAfter !== undefined && move.ceiling === undefined && limits.payrollCeiling) lift("approve", `payroll ceiling ${limits.payrollCeiling} not known for this move`);
+  if (move.tank && limits.tankGuard && !TANK_EXEMPT.has(move.kind) && hurtsTank(move.tank, limits.tankGuard)) {
+    const why = `hurts the tank: ${move.tank.line ?? `+${move.tank.winsAdded.toFixed(1)} wins, bottom 3 -${Math.round(100 * move.tank.bottomThreeDrop)} points`}`;
+    const was = tier;
+    lift("approve", why);
+    // Already at Approve or above: the journal still says it, and the push carries the same line.
+    if (tier === was) reasons.push(why);
+  }
 
   if (MESSAGE_KINDS.has(move.kind)) {
     if (limits.quietHoursPT && inQuietHours(pacificHour(state.now), limits.quietHoursPT)) {

@@ -19,6 +19,9 @@ import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import type { HawksLeagueSnapshot } from "./hawks-league";
 import { inquiryInput } from "./hawks-inquiries";
 import { type PitchPayload, PITCH_PUSHED, recordPitch } from "./pitch-send";
+import { latestFinish, tradeTankCost } from "./hawks-tank";
+import { type TankCost, tankGuardFacts } from "@fa/planner/nba-tank";
+import type { FinishSnapshot } from "@fa/planner/nba-finish-odds";
 
 const HAWKS = "hawks";
 /** A counter read more than this long after it was posted gets no draft: it is old news, answered or not. */
@@ -77,13 +80,15 @@ const clip = (t: string, n = 280) => {
 };
 
 /** The push for one draft: their words, what Kyle offered, why this reply, and the exact message Approve sends. */
-export function counterPush(d: CounterDue, draft: CounterDraft, teams: ReadonlyArray<{ name: string }> = []): { title: string; body: string } {
+export function counterPush(d: CounterDue, draft: CounterDraft, teams: ReadonlyArray<{ name: string }> = [], tank?: TankCost): { title: string; body: string } {
   const team = teamShortName(d.row.thread.teamName, teams);
   const lines = [`${team} countered your offer (${offerTime(d.offer.at)}): "${clip(d.offer.text)}"`];
   if (d.pitched) lines.push(`You offered: ${offerSummary(d.pitched)}.`);
   lines.push(...draft.why);
   const v = draft.reply === "accept" ? draft.theirs : draft.ours;
-  if (v && v.mePerGameToday > 0.5) lines.push(`It makes you better this season (${v.mePerGameToday.toFixed(2)}/g): you're playing for a bottom-3 finish.`);
+  // The tank tracker's line when the trade was played out on the finish odds (Kyle, Dec 10 2026); else the old rule of thumb.
+  if (tank && draft.reply !== "decline") lines.push(tank.line);
+  else if (v && v.mePerGameToday > 0.5) lines.push(`It makes you better this season (${v.mePerGameToday.toFixed(2)}/g): you're playing for a bottom-3 finish.`);
   if (/\bcash\b/i.test(d.offer.text)) lines.push("They mention cash: G-League cash is no trade asset in this league (your Dec 6 call), so the draft leaves it out.");
   lines.push("", "Approve sends this from your Slack, as you:", `"${draft.message}"`, "", "Reject sends nothing; you can answer yourself any time.");
   const what = draft.reply === "accept" ? "accept" : draft.reply === "counter" ? "counter" : "decline";
@@ -131,6 +136,7 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
   const floor = limits.tradeValueFloor ?? 0;
   const drafted: string[] = [];
   const notes: string[] = [];
+  let finish: FinishSnapshot | undefined;
   for (const d of todo) {
     const team = d.row.thread.teamName;
     try {
@@ -142,6 +148,16 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
       }
       const v = draft.reply === "accept" ? draft.theirs : draft.ours;
       const verdict = v?.salary.verdict;
+      // Its tank cost (the tank tracker): the trade the reply proposes or accepts, played out on the newest finish odds.
+      let tank: TankCost | undefined;
+      if (draft.reply !== "decline") {
+        finish ??= await latestFinish(db).catch(() => undefined);
+        try {
+          tank = tradeTankCost({ finish, ruleset: deps.ruleset, teamId: d.row.thread.teamId, give: draft.give, get: draft.get });
+        } catch (e) {
+          deps.warn?.("counter reply: tank cost failed", { team, error: (e as Error).message });
+        }
+      }
       const move: Move = {
         leagueId: HAWKS,
         kind: KIND[draft.reply],
@@ -149,9 +165,10 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
         counterparty: team,
         outgoing: draft.giveNames,
         ...(v ? { valueDelta: gainOf(v) } : {}),
+        ...(tank ? { tank: tankGuardFacts(tank) } : {}),
         ...(draft.reply !== "decline" ? { legal: verdict === "legal" ? ("legal" as const) : verdict === "illegal" ? ("illegal" as const) : ("unclear" as const) } : {}),
       };
-      const facts = { replyTo: d.offer.id, reply: draft.reply, message: draft.message, give: draft.giveNames, get: draft.getNames, why: draft.why, theirs: d.offer.text, ...(v ? { mePerGame: v.mePerGame, themPerGame: v.themPerGame } : {}) };
+      const facts = { replyTo: d.offer.id, reply: draft.reply, message: draft.message, give: draft.giveNames, get: draft.getNames, why: draft.why, theirs: d.offer.text, ...(v ? { mePerGame: v.mePerGame, themPerGame: v.themPerGame } : {}), ...(tank ? { tank } : {}) };
       const verdictOf = await decideAndRecord(db, move, { source: "counter-autopilot", actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
       if (verdictOf.outcome !== "ask" && verdictOf.outcome !== "wait" && verdictOf.outcome !== "veto" && verdictOf.outcome !== "act") {
         notes.push(`${team}: ${verdictOf.outcome} (${verdictOf.reasons.at(-1) ?? verdictOf.tier})`);
@@ -159,10 +176,10 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
       }
       const payload: PitchPayload = { channel: "slack-dm", to: d.to, teamId: d.row.thread.teamId, team, text: draft.message, ideaKey: `reply:${d.offer.id}`, give: draft.giveNames, get: draft.getNames, replyTo: d.offer.id, reply: draft.reply };
       // Every reply waits for Kyle's tap, whatever the tier says ("for your one tap"): `act` and `veto` are asked too.
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: draft.why.join(" ") });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}) });
       if (verdictOf.journalId) await recordDecisionResult(db, verdictOf.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) continue;
-      const push = counterPush(d, draft, deps.teams);
+      const push = counterPush(d, draft, deps.teams, tank);
       const expiresAt = rec.action.approvalExpiresAt ?? new Date(deps.now.getTime() + 24 * 3_600_000);
       try {
         await deps.arm?.(rec.action.id, expiresAt);

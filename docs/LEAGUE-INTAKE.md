@@ -14,10 +14,12 @@ cites; when nothing required is unknown, it becomes the draft ruleset Kyle accep
 - `leagues/templates/mlb-dynasty.intake.json`: the blank intake for a dynasty baseball league (50 questions in 9
   sections: League, Scoring, Roster, Lineups, Transactions, Contracts & cap, Draft, Calendar, Takeover; 12 required for
   a ruleset). Another sport gets its own template the same way.
-- `leagues/baseball/intake.json`: Kyle's league. Answered so far: the site (Fantrax), the contracts site (FODS),
-  dynasty, a takeover, each citing his words in `leagues/baseball/sources/kyle-2026-12-08.txt` (quotes checked). The
-  id `baseball` is a working name: rename the folder to the team's name before the league is registered (nothing reads
-  it yet).
+- `leagues/baseball/intake.json`: Kyle's league, the Gwinnett Stripers in the Moneyball Dynasty AAA league (Dec 10
+  2026): 38 of 50 answered, 4 doubts and 2 open questions for the commissioner, every required field answered, 83 of
+  83 quotes found in `leagues/baseball/cba/aaa-cba.txt` (the AAA CBA), `sources/fods-2026-12-10.txt` (FODS's
+  scoring, lineup, ids, calendar), `sources/slack-2026-12-09.txt` and `sources/kyle-2026-12-08.txt`. Its draft
+  ruleset is `leagues/baseball/ruleset.v1.json` (`--promote`; the tests check the two stay in step). The Dec 9 intake
+  is kept as `fixtures/rules/baseball-intake-2026-12-09.json` for the tests that fill an intake by hand.
 - `@fa/rules` `intake.ts`: the format (`LeagueIntake`), `checkIntake`, `quoteMatch`, `promoteIntake`.
 - `tools/league-intake.ts`: `pnpm league:intake [file] [--promote out] [--json]`, and
   `pnpm league:intake --ruleset <ruleset> --text <source id>=<text file>` to check an existing ruleset's quotes.

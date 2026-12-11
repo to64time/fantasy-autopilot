@@ -42,6 +42,17 @@ describe("the trade agent's pitches", () => {
     const p = pickPitches([idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4, { me: -0.1 }), idea("c", "phx", "ach", 3)], new Set(["a"]));
     expect(p.map((x) => x.ideaKey)).toEqual(["c"]);
   });
+  it("pitches an idea that hurts the tank last, with its cost on the pitch (the tank tracker)", () => {
+    const view = (wins: [number, number], b3: [number, number]) => ({ sims: 2000, teams: [{ teamId: "atl", name: "Atlanta Hawks", me: true, wins, playoffs: [0, 0] as [number, number], playIn: [0, 0] as [number, number], threeBalls: [0, 0] as [number, number], bottomThree: b3, firstPick: [0.05, 0.05] as [number, number] }], picks: [] });
+    const buys = { ...idea("a", "den", "kuz", 5), lottery: view([15.6, 17.2], [0.975, 0.86]) } as BrainstormIdea;
+    const sells = { ...idea("b", "min", "ach", 2), lottery: view([15.6, 15.1], [0.975, 0.98]) } as BrainstormIdea;
+    const p = pickPitches([buys, sells, idea("c", "phx", "x", 1)], new Set(), 2);
+    expect(p.map((x) => x.ideaKey)).toEqual(["b", "c"]);
+    expect(p[0]!.tank?.hurts).toBe(false);
+    const all = pickPitches([buys, sells], new Set(), 3);
+    expect(all.map((x) => x.ideaKey)).toEqual(["b", "a"]); // still pitched when the night has room, on Kyle's Approve
+    expect(all[1]!.tank?.line).toBe("Hurts the tank: +1.6 wins, bottom 3 98% → 86%.");
+  });
   it("writes the DM short and to the point", () => {
     expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of Kyle Kuzma's salary?");
   });
