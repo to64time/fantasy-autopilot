@@ -3,7 +3,7 @@
   "leagueId": "baseball",
   "sport": "mlb",
   "template": false,
-  "note": "Kyle's dynasty baseball league (Dec 8 2026: a team he is taking over, \"very soon\"). Filled from what Kyle has said so far; the rest waits for the league's CBA, rulebook and Fantrax settings (docs/LEAGUE-INTAKE.md). The id is a working name: rename the folder to the team's name before the league is registered (nothing reads it yet).",
+  "note": "Kyle's dynasty baseball team: the Gwinnett Stripers in the Moneyball Dynasty AAA league, on FODS only (confirmed on FODS Dec 10 2026). Filled from the league's AAA CBA (leagues/baseball/cba/aaa-cba.txt), FODS's AAA pages and the league's Slack (docs/LEAGUE-INTAKE.md). The id is a working name: rename the folder to the team's name before the league is registered (nothing reads it yet).",
   "sources": [
     {
       "id": "kyle-2026-12-08",
@@ -20,6 +20,22 @@
       "capturedAt": "2026-12-09",
       "note": "The commissioner's and owners' posts in #league-announcements, #general and #trade-block (the last 90 days Slack's free plan shows), and Kyle's DM with the commissioner. Read only; the hourly baseball-slack read stores the same posts from now on (docs/SLACK-INTEL.md -> The baseball league's workspace).",
       "textPath": "leagues/baseball/sources/slack-2026-12-09.txt"
+    },
+    {
+      "id": "aaa-cba",
+      "title": "Moneyball Dynasty - AAA CBA (Google Doc, headed as updated in the 2024-2025 offseason)",
+      "kind": "cba",
+      "capturedAt": "2026-12-10",
+      "note": "Google Doc 1MFhVEh8_o3HHkygCh7FVF-YxtfXpXqzx6p47JbxlV84, linked from FODS's league pages; read through the Google Drive connector. Where it says Fantrax or Proboards, the league now uses FODS (the commissioner, Dec 8 2026).",
+      "textPath": "leagues/baseball/cba/aaa-cba.txt"
+    },
+    {
+      "id": "fods-2026-12-10",
+      "title": "FODS's AAA league pages (baseball side), read in Kyle's signed-in browser pane, Dec 10 2026",
+      "kind": "platform-settings",
+      "capturedAt": "2026-12-10",
+      "note": "Scoring reference, lineup page, Kyle's roster header, league ids, calendar, bid calculator, money page, divisions. Page GETs only.",
+      "textPath": "leagues/baseball/sources/fods-2026-12-10.txt"
     }
   ],
   "fields": [
@@ -31,11 +47,11 @@
       "kind": "text",
       "required": false,
       "status": "answered",
-      "answer": "AAA (one of the commissioner's family of leagues: MLB, AAA, AA, High A; teams named for real Triple-A clubs)",
+      "answer": "Moneyball Dynasty AAA (one of the commissioner's family of leagues on FODS: MLB, AAA, AA, High A; teams named after real AAA clubs)",
       "source": {
-        "source": "slack-2026-12-09",
-        "quote": "AAA: TBD, AAA Championship is currently Worcester (BOS) vs Oklahoma City (LAD)",
-        "locator": "#league-announcements, Sep 22, Memphis Redbirds (Justin), 2:45 PM"
+        "source": "aaa-cba",
+        "quote": "Welcome to the Moneyball Dynasty AAA league.",
+        "locator": "League Overview"
       }
     },
     {
@@ -45,7 +61,7 @@
       "why": "Picks the connector that reads rosters and saves lineups (ruleset platform).",
       "kind": "enum",
       "required": true,
-      "status": "doubt",
+      "status": "answered",
       "options": [
         "fantrax",
         "fods",
@@ -58,8 +74,7 @@
         "quote": "New site completely",
         "locator": "#general, Dec 8, Memphis Redbirds (Justin), 12:27 PM, answering \"Are we using fantrax or moving to the new site completely?\""
       },
-      "commissionerQuestion": "For 2027, do lineups, rosters and matchups run on FODS only, with Fantrax dropped?",
-      "note": "Kyle's card of Dec 8 (\"Fantrax plus FODS, like Hawks\") said Fantrax for lineups; the commissioner's post of Dec 8 says the league moves to the new site (FODS) completely, and an owner's \"No fantrax?\" agrees with that reading. Kyle's word or the commissioner's settles it."
+      "note": "FODS runs the lineups (/baseball/lineup), matchups, standings, waivers, free agency and trades for AAA (seen Dec 10 2026). Kyle's card of Dec 8 (\"Fantrax plus FODS, like Hawks\") came before the commissioner's post; the CBA's Fantrax and Proboards wording predates the move."
     },
     {
       "id": "league.salarySite",
@@ -90,7 +105,14 @@
       "why": "Every read and write names the league by it.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "22222222-2222-2222-2222-222222222222",
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "22222222-2222-2222-2222-222222222222=AAA",
+        "locator": "/activity league filter"
+      },
+      "note": "FODS's league_id for AAA; the baseball pages live under /baseball/."
     },
     {
       "id": "league.myTeamId",
@@ -99,7 +121,13 @@
       "why": "The system acts only on this team.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Gwinnett Stripers, FODS roster 1db017ca-548e-4e3c-a419-863e4981d64d",
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "My Managed Teams Gwinnett Stripers Owner: to64time League: AAA",
+        "locator": "/baseball home"
+      }
     },
     {
       "id": "league.teams",
@@ -108,7 +136,13 @@
       "why": "Sets replacement level, the draft order and the standings odds.",
       "kind": "integer",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 30,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "The league comprises 30 teams based on real life AAA franchises.",
+        "locator": "League Overview"
+      }
     },
     {
       "id": "league.format",
@@ -167,7 +201,14 @@
       "why": "Dates the ruleset (effective season).",
       "kind": "integer",
       "required": true,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 2027,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "2027: $244,000,000",
+        "locator": "Luxury Tax Line/Thresholds/Penalties"
+      },
+      "note": "Kyle takes over after the 2026 season was played, so 2027 is his first; the CBA already sets the 2027 tax line and minimum salary."
     },
     {
       "id": "league.firstDay",
@@ -176,7 +217,9 @@
       "why": "Rulesets for daily sports take effect by date.",
       "kind": "date",
       "required": false,
-      "status": "unknown"
+      "status": "ask-commissioner",
+      "commissionerQuestion": "When does the 2027 league year open (the offseason, the draft and free agency)?",
+      "note": "The commissioner (Nov 4 2026): the offseason and the draft begin once the vacancies are filled. FODS's calendar has no 2027 dates yet."
     },
     {
       "id": "league.communication",
@@ -200,13 +243,19 @@
       "why": "Points and categories need different values, lineups and trade math.",
       "kind": "enum",
       "required": true,
-      "status": "unknown",
+      "status": "answered",
       "options": [
         "points",
         "h2h-each-category",
         "h2h-most-categories",
         "rotisserie"
-      ]
+      ],
+      "answer": "points",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "We utilize a head to head points scoring system that we developed to make starting pitchers and hitters more equal in value.",
+        "locator": "Scoring Settings"
+      }
     },
     {
       "id": "scoring.rules",
@@ -215,7 +264,555 @@
       "why": "Exact scoring of every stat line (@fa/scoring); the projections turn into league value only through this.",
       "kind": "json:scoring",
       "required": true,
-      "status": "unknown"
+      "status": "doubt",
+      "answer": {
+        "kind": "points",
+        "decimals": 2,
+        "rules": [
+          {
+            "id": "single",
+            "stat": "b_1b",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Singles +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "double",
+            "stat": "b_2b",
+            "points": 2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Doubles +2.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "triple",
+            "stat": "b_3b",
+            "points": 3,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Triples +3.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "home-run",
+            "stat": "b_hr",
+            "points": 4,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Home Runs +4.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "run",
+            "stat": "b_r",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Runs +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "rbi",
+            "stat": "b_rbi",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "RBI +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "stolen-base",
+            "stat": "b_sb",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Stolen Bases +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "walk",
+            "stat": "b_bb",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Walks +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "intentional-walk",
+            "stat": "b_ibb",
+            "points": 0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Intentional Walks +0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "hit-by-pitch",
+            "stat": "b_hbp",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Hit By Pitches +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "sacrifice-fly",
+            "stat": "b_sf",
+            "points": 0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Sacrifice Flies +0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "strikeout",
+            "stat": "b_so",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Strikeouts -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "caught-stealing",
+            "stat": "b_cs",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Caught Stealing -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "gidp",
+            "stat": "b_gidp",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Grounded Into Double Plays -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "cycle",
+            "stat": "b_cyc",
+            "points": 15,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Hit For The Cycle +15.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "picked-off",
+            "stat": "b_po",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Picked Off -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "of-assist",
+            "stat": "f_ofa",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Assists by Outfielders +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "assist",
+            "stat": "f_a",
+            "points": 0.2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Assists +0.2",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "double-play-fielded",
+            "stat": "f_dp",
+            "points": 0.2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Double Plays Fielded +0.2",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "triple-play-fielded",
+            "stat": "f_tp",
+            "points": 2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Triple Plays Fielded +2.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "error",
+            "stat": "f_e",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Errors -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "passed-ball",
+            "stat": "f_pb",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Passed Balls -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "inning",
+            "stat": "p_ip",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Innings Pitched +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "pitcher-strikeout",
+            "stat": "p_so",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Strikeouts +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "quality-start",
+            "stat": "p_qs",
+            "points": 7,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Quality Starts +7.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "game-started",
+            "stat": "p_gs",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Games Started +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "complete-game",
+            "stat": "p_cg",
+            "points": 6,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Complete Games +6.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "shutout",
+            "stat": "p_sho",
+            "points": 6,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Shutouts +6.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "save",
+            "stat": "p_sv",
+            "points": 2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Saves +2.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "hold",
+            "stat": "p_hld",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Holds +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "inherited-runner-stranded",
+            "stat": "p_irs",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Inherited Runners Stranded +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "pickoff",
+            "stat": "p_pko",
+            "points": 1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Pickoffs +1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "no-hitter",
+            "stat": "p_nh",
+            "points": 8,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "No-Hitters +8.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "perfect-game",
+            "stat": "p_pg",
+            "points": 10,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Perfect Games +10.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "pitcher-hbp",
+            "stat": "p_hbp",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Hit By Pitch -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "pitcher-walk",
+            "stat": "p_bb",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Walks -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "wild-pitch",
+            "stat": "p_wp",
+            "points": -0.5,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Wild Pitches -0.5",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "balk",
+            "stat": "p_bk",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Balks -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "earned-run",
+            "stat": "p_er",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Earned Runs -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "home-run-allowed",
+            "stat": "p_hr",
+            "points": -1,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Home Runs Allowed -1.0",
+              "locator": "Scoring Reference"
+            }
+          },
+          {
+            "id": "blown-save",
+            "stat": "p_bs",
+            "points": -2,
+            "appliesTo": [
+              "*"
+            ],
+            "source": {
+              "source": "fods-2026-12-10",
+              "quote": "Blown Saves -2.0",
+              "locator": "Scoring Reference"
+            }
+          }
+        ],
+        "brackets": [],
+        "bonuses": []
+      },
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "Quality Starts +7.0",
+        "locator": "/baseball/stats/hitting and /baseball/stats/pitching, Scoring Reference"
+      },
+      "commissionerQuestion": "Is an intentional walk worth 1.5 points (a walk plus an intentional walk) or only 0.5?",
+      "note": "Every line of FODS's scoring reference (the CBA only says the scoring 'can be seen on Fantrax'; the league is on FODS now). Hits score 0 (singles, doubles, triples and homers score instead), so no rule for b_h. b_bb counts intentional walks too, so as written an intentional walk scores 1.5: the doubt. Keys no current source fills yet (they score 0 until one does): b_cyc, b_po, f_ofa, f_a, f_dp, f_tp, f_e, f_pb, p_irs, p_pko, p_nh, p_pg, p_bs; p_qs and p_hld need a source that has them (lines.ts)."
     },
     {
       "id": "scoring.matchupPeriod",
@@ -224,7 +821,13 @@
       "why": "Sets how lineups and two-start pitchers are planned.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Two days on weekdays (Monday-Tuesday, Wednesday-Thursday), one day each on Friday, Saturday and Sunday, with weekend doubleheaders; 162 games",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Matchups are two days long during the week (Monday/Tuesday and Wednesday/Thursday due to travel) and one day long on weekends.",
+        "locator": "Regular Season Schedule"
+      }
     },
     {
       "id": "scoring.tiebreakers",
@@ -233,7 +836,13 @@
       "why": "Standings and playoff odds.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "A tied matchup: bench points, then batting average, then OBP, then a coin toss. Standings: head to head, then fantasy points scored, then a coin flip (FODS: head to head, points scored, then the commissioner's order)",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Matchup Tiebreaker 1. Bench Points 2. Batting average 3. OBP 4. Coin toss",
+        "locator": "Matchup Tiebreaker; Playoffs → Tie-breakers"
+      }
     },
     {
       "id": "roster.starters",
@@ -242,7 +851,84 @@
       "why": "Lineup legality (@fa/rules validateLineup) and the optimizer.",
       "kind": "json:starters",
       "required": true,
-      "status": "unknown"
+      "status": "answered",
+      "answer": [
+        {
+          "slot": "C",
+          "count": 1,
+          "eligible": [
+            "C"
+          ]
+        },
+        {
+          "slot": "1B",
+          "count": 1,
+          "eligible": [
+            "1B"
+          ]
+        },
+        {
+          "slot": "2B",
+          "count": 1,
+          "eligible": [
+            "2B"
+          ]
+        },
+        {
+          "slot": "SS",
+          "count": 1,
+          "eligible": [
+            "SS"
+          ]
+        },
+        {
+          "slot": "3B",
+          "count": 1,
+          "eligible": [
+            "3B"
+          ]
+        },
+        {
+          "slot": "OF",
+          "count": 3,
+          "eligible": [
+            "OF"
+          ]
+        },
+        {
+          "slot": "UT",
+          "count": 1,
+          "eligible": [
+            "C",
+            "1B",
+            "2B",
+            "3B",
+            "SS",
+            "OF",
+            "DH"
+          ]
+        },
+        {
+          "slot": "SP",
+          "count": 2,
+          "eligible": [
+            "SP"
+          ]
+        },
+        {
+          "slot": "RP",
+          "count": 4,
+          "eligible": [
+            "RP"
+          ]
+        }
+      ],
+      "source": {
+        "source": "aaa-cba",
+        "quote": "C 1B 2B SS 3B OF (3) Utility SP (2) RP (4) Total: 15",
+        "locator": "Starting Lineups"
+      },
+      "note": "Utility takes any hitter (FODS's lineup page offers UT to every hitter, e.g. Cronenworth 1B 2B 3B UT). A player with both SP and RP (Nick Martinez) may fill either."
     },
     {
       "id": "roster.bench",
@@ -251,7 +937,14 @@
       "why": "Roster capacity.",
       "kind": "integer",
       "required": true,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 11,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Maximum: 26 players (28 players from 30 days before the regular season ends thru playoffs)",
+        "locator": "Rosters"
+      },
+      "note": "26 active minus 15 starters (13 from 30 days before the season ends, when 28 are allowed)."
     },
     {
       "id": "roster.ir",
@@ -260,7 +953,14 @@
       "why": "Roster capacity and IL moves.",
       "kind": "integer",
       "required": true,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 99,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Injured List: Unlimited (does not count towards roster constraints)",
+        "locator": "Rosters"
+      },
+      "note": "Unlimited: 99 stands for no limit."
     },
     {
       "id": "roster.irStatuses",
@@ -269,7 +969,18 @@
       "why": "Who may be moved to IL.",
       "kind": "text-list",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": [
+        "IL10",
+        "IL15",
+        "IL60"
+      ],
+      "source": {
+        "source": "aaa-cba",
+        "quote": "10 Day Injured Lists: Hitters 15 Day Injured Lists: Pitchers",
+        "locator": "Injured Lists"
+      },
+      "note": "10-day for hitters, 15-day for pitchers, 60-day for either (60-day IL is off the 40-man)."
     },
     {
       "id": "roster.minors",
@@ -278,7 +989,14 @@
       "why": "Where prospects are stashed in a dynasty league.",
       "kind": "integer",
       "required": true,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 100,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "MiLB: no min, 100 max (not including those on 40 man)",
+        "locator": "Rosters"
+      },
+      "note": "Beyond the 40-man (whose players optioned to the minors don't count here). Gwinnett: 80 on Dec 10 2026."
     },
     {
       "id": "roster.minorsEligibility",
@@ -287,7 +1005,13 @@
       "why": "Which prospects can be stashed and when one must come up.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "A player with an option year left (3 to start, for team control and arbitration players), or one who clears waivers; a hitter stays down 10 days, a pitcher 15; a sixth send-down in a year needs waivers",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Have option years remaining (see options) OR;",
+        "locator": "Minors Player Eligibility"
+      }
     },
     {
       "id": "roster.maxSize",
@@ -296,7 +1020,13 @@
       "why": "Adds and trades that would overfill the roster are refused.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "26 active (28 from 30 days before the season ends through the playoffs), at least 20; at most 6 starting pitchers active; the 40-man roster; up to 100 more in the minors; the IL unlimited",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Starting Pitchers: MAXIMUM OF 6 ON ACTIVE ROSTER",
+        "locator": "Rosters"
+      }
     },
     {
       "id": "roster.positionEligibility",
@@ -314,11 +1044,18 @@
       "why": "When the lineup runs fire.",
       "kind": "enum",
       "required": true,
-      "status": "unknown",
+      "status": "answered",
       "options": [
         "daily",
         "weekly"
-      ]
+      ],
+      "answer": "daily",
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "Locked at first pitch",
+        "locator": "/baseball/lineup"
+      },
+      "note": "The lineup page is set day by day (Thu Dec 10, 2026, with PREV and NEXT); matchups are one or two days long."
     },
     {
       "id": "lineup.lock",
@@ -327,12 +1064,19 @@
       "why": "How late a lineup can change.",
       "kind": "enum",
       "required": true,
-      "status": "unknown",
+      "status": "doubt",
       "options": [
         "player-game-start",
         "first-game-of-period",
         "period-start"
-      ]
+      ],
+      "answer": "player-game-start",
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "Locked at first pitch",
+        "locator": "/baseball/lineup"
+      },
+      "commissionerQuestion": "Does each player lock at his own game's first pitch, or the whole lineup at the day's first pitch?"
     },
     {
       "id": "limits.usage",
@@ -350,13 +1094,20 @@
       "why": "Pickups and bids.",
       "kind": "enum",
       "required": true,
-      "status": "unknown",
+      "status": "answered",
       "options": [
         "faab",
         "rolling",
         "reverse-standings",
         "none"
-      ]
+      ],
+      "answer": "reverse-standings",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "If multiple teams claim a player, the team with the lower winning percentage receives the player.",
+        "locator": "Waivers (with intentions to release)"
+      },
+      "note": "This is waiver claims. Free agents are won in a points auction (waivers.freeAgency), not FAAB."
     },
     {
       "id": "waivers.faabBudget",
@@ -383,7 +1134,13 @@
       "why": "When a claim processes.",
       "kind": "integer",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": 2,
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Waivers last for 48 hours.",
+        "locator": "Waivers (with intentions to release)"
+      }
     },
     {
       "id": "waivers.freeAgency",
@@ -392,7 +1149,13 @@
       "why": "A pickup in a contract league is a contract; the Hawks' are offers on FODS.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "A points auction on FODS: points = years x salary x multiplier / 1,000,000 (1 year 2.0x, 2 years 1.8x, 3 years 1.6x, 4 years 1.4x, 5 years 1.2x); each new bid at least 1 point higher; won after 48 hours with no higher bid; at most 8 years; in-season deals 1 year only; the CBA opens with blind-bid rounds. Minor leaguers (<130 AB, <50 IP) and international players: flat dollar bids from leftover draft pool or the international pool, $1,000 minimum and steps, 24 hours",
+      "source": {
+        "source": "fods-2026-12-10",
+        "quote": "Bid points = (Years x AAV x Multiplier) / 1,000,000.",
+        "locator": "/bid-calculator"
+      }
     },
     {
       "id": "trades.deadline",
@@ -401,7 +1164,9 @@
       "why": "The deadline plan and trade agent stop there.",
       "kind": "date",
       "required": false,
-      "status": "unknown"
+      "status": "ask-commissioner",
+      "commissionerQuestion": "What is the 2027 trade deadline?",
+      "note": "CBA: about two months before the season ends, announced each league year. 2026's was Jul 15 (FODS calendar)."
     },
     {
       "id": "trades.review",
@@ -410,12 +1175,18 @@
       "why": "Whether an accepted trade is final.",
       "kind": "enum",
       "required": true,
-      "status": "unknown",
+      "status": "answered",
       "options": [
         "none",
         "commissioner",
         "league-vote"
-      ]
+      ],
+      "answer": "commissioner",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Trades have a 48 hour window to be reviewed by the commissioners office.",
+        "locator": "Trades"
+      }
     },
     {
       "id": "trades.picks",
@@ -424,7 +1195,13 @@
       "why": "Which picks the trade agent may offer.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Regular draft picks can never be traded. Competitive Balance Round A and B picks can, only by the team that first held them; international pool money too (at most 60% of a team's pool received by trade)",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Regular draft picks CANNOT be traded (Except for the startup draft).",
+        "locator": "Trades → What can be traded?"
+      }
     },
     {
       "id": "trades.salaryMatching",
@@ -433,7 +1210,13 @@
       "why": "Every trade idea is checked for legality before it is shown.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "No matching (no cap). A team may keep up to 50% of a traded player's salary; salary is paid per game (1/162), so only what is left moves. A trade that raises payroll must be paid for within 48 hours or it is reversed",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.",
+        "locator": "Trades → What can be traded?"
+      }
     },
     {
       "id": "contracts.capType",
@@ -442,7 +1225,7 @@
       "why": "Payroll limits decide which signings and trades are legal.",
       "kind": "enum",
       "required": false,
-      "status": "unknown",
+      "status": "answered",
       "options": [
         "none",
         "soft-cap",
@@ -450,7 +1233,12 @@
         "luxury-tax-only",
         "other"
       ],
-      "note": "Kyle, Dec 8 2026: \"will have a differentt cba cause it baseball but kinda like the nba\". Which kind of cap is unknown until the CBA is read."
+      "answer": "luxury-tax-only",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "There is no salary cap/floor.",
+        "locator": "Salary Cap/Floor"
+      }
     },
     {
       "id": "contracts.cap",
@@ -468,7 +1256,13 @@
       "why": "Payroll room and tax on every move.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "No cap or floor. Tax line 2026 $241M, 2027 $244M (a year behind MLB). Tax per $1M over, first season over: $0.75 (up to $20M over), $1.00 ($20-40M), $1.45 ($40-60M), $2.00 ($60M+); second and third straight seasons higher. Over the line: $1M off that season's international pool; $40M+ over: first draft pick 10 slots later. League minimum $760,000 (2026), $780,000 (2027)",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Our tax threshold will always be a year behind the real MLB, so we have advanced notice on future years.",
+        "locator": "Luxury Tax Line/Thresholds/Penalties"
+      }
     },
     {
       "id": "contracts.salaries",
@@ -477,7 +1271,13 @@
       "why": "Which salary feed the contract read uses.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Real MLB contracts (Spotrac's luxury tax salary) to start; then free-agent auctions, the league's team control salary, real-life arbitration salaries, and real-life extensions applied on request",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "(We use the Luxury Tax Salary on spotrac for initial contract data of players)",
+        "locator": "Luxury Tax Line/Thresholds/Penalties"
+      }
     },
     {
       "id": "contracts.lengths",
@@ -486,7 +1286,13 @@
       "why": "Re-sign, extend or let walk.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "At most 8 years. Team options: 1 on a 1-2 year deal, 2 on 3-4 years, 3 on 5 or more, each with a 30% buyout. In-season signings 1 year only",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "The maximum contract length is 8 years",
+        "locator": "MLB Unrestricted Free Agency (UFA)"
+      }
     },
     {
       "id": "contracts.rookieDeals",
@@ -495,7 +1301,13 @@
       "why": "Prospects' cost and when they become expensive.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Draft picks are signed for their real-life signing bonus out of a slot-based bonus pool. Team control covers the first 3 years of MLB service (2 for Super 2); arbitration years then match the real-life arbitration salary (accept or decline)",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "The signing bonus (based on real life dollar figures) is then taken from this pool.",
+        "locator": "First Year Player Draft"
+      }
     },
     {
       "id": "contracts.extensions",
@@ -504,7 +1316,13 @@
       "why": "The extension calls and their deadlines.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Up to 2 extensions each offseason (not team control or arbitration players), at 150% of the contract's highest year, adding up to 8 years. One restructure a year: move up to 50% of one year's salary to another year, once per contract, offseason only",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "Each offseason, teams are allowed to extend up to two contracts of any player (excluding team control/arbitration players) with at least one year remaining.",
+        "locator": "Contract Extensions"
+      }
     },
     {
       "id": "contracts.release",
@@ -513,7 +1331,13 @@
       "why": "Drops are priced before they are suggested.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "Waived to release: 75% of the current season and 50% of each future season stay as dead money (a claiming team takes the whole contract). DFA keeps the full salary on the payroll. A minor leaguer with no service time is just released",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "The current season is 75% guaranteed, while future seasons are only 50% guaranteed.",
+        "locator": "Waivers (with intentions to release)"
+      }
     },
     {
       "id": "contracts.fees",
@@ -522,7 +1346,15 @@
       "why": "Fee reminders and the cost of a trade.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "doubt",
+      "answer": "A real-money buy-in tied to payroll, billed at the league year's start and after free agency, trades and the draft; a payroll increase must be paid within 48 hours or the move is reversed; luxury tax on top. FODS's money page charges $0.40 per $1M of payroll (capped at $96.40 at the 2026 line): Gwinnett's 2026 total was $107.94 ($11.54 of it tax)",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "If your team’s salary increases at any point, you must pay the difference, or the transaction will be reversed.",
+        "locator": "Buy-in"
+      },
+      "commissionerQuestion": "Is the 2027 buy-in FODS's 40 cents per $1M of payroll, or the CBA's band table, and what do I owe on Gwinnett and when?",
+      "note": "The CBA's band table (2027: $11.25 + $17.00 + $8.50 a band ... + $15.00 to the line, about $111 at the line) does not match FODS's figures ($96.40 at the 2026 line)."
     },
     {
       "id": "draft.rookieDraft",
@@ -531,14 +1363,13 @@
       "why": "The draft board and the picks' value.",
       "kind": "text",
       "required": false,
-      "status": "doubt",
-      "answer": "A draft in the offseason, which starts once the league's vacancies are filled (no date, rounds or eligibility posted)",
+      "status": "answered",
+      "answer": "The First Year Player Draft, 6 rounds, of players selected and signed in that year's MLB draft; the 2026 draft waits until the vacancies are filled (commissioner, Nov 4 2026)",
       "source": {
-        "source": "slack-2026-12-09",
-        "quote": "once I do, you can expect the offseason to begin (draft also).",
-        "locator": "#league-announcements, Nov 4, Memphis Redbirds (Justin), 1:29 PM"
-      },
-      "commissionerQuestion": "When is the draft, how many rounds, and who is eligible?"
+        "source": "aaa-cba",
+        "quote": "The rookie draft is 6 rounds long.",
+        "locator": "First Year Player Draft"
+      }
     },
     {
       "id": "draft.order",
@@ -547,7 +1378,13 @@
       "why": "What a pick is worth and the tank math.",
       "kind": "text",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": "A lottery for the top 6 picks (16.5% for each of the three worst), each team paired with its real-life counterpart's finish; then by record; playoff teams pick 19-30 by playoff finish (champion 30th). $40M+ over the tax: first pick 10 slots later. Competitive Balance Round A: lottery of the 7 lowest payrolls (4 picks); Round B: teams that lost a qualifying-offer player",
+      "source": {
+        "source": "aaa-cba",
+        "quote": "The top 6 picks are determined with the lottery, with the rest being filled in by regular season record (playoff tie-breakers used to break ties).",
+        "locator": "First Year Player Draft"
+      }
     },
     {
       "id": "calendar.keyDates",
@@ -565,15 +1402,13 @@
       "why": "Whose roster, contracts and picks to read first.",
       "kind": "text",
       "required": false,
-      "status": "doubt",
-      "answer": "Gwinnett Stripers (the one opening left on Nov 20; a 2026 division winner)",
+      "status": "answered",
+      "answer": "Gwinnett Stripers (the Braves' AAA affiliate), NL East; FODS shows Kyle (to64time) as its owner",
       "source": {
-        "source": "slack-2026-12-09",
-        "quote": "Just need to fill Gwinnett.",
-        "locator": "#general, Nov 20, Memphis Redbirds (Justin), 7:16 PM"
-      },
-      "commissionerQuestion": "Is Gwinnett the team I'm taking over?",
-      "note": "Not confirmed: Kyle asked the commissioner on Dec 8 how to take over \"the team on FODS\"; the answer (Dec 9, 12:57 PM) was \"I’ll get you added right now.\" without naming a team. Gwinnett was paid $146.00 as a 2026 division winner."
+        "source": "fods-2026-12-10",
+        "quote": "My Managed Teams Gwinnett Stripers Owner: to64time League: AAA",
+        "locator": "/baseball home"
+      }
     },
     {
       "id": "takeover.terms",
