@@ -28,7 +28,8 @@ jobs:
     # Main's migrations and leagues.json only: "Run workflow" on another branch would apply that branch's (audit BUG-185).
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # A run takes under a minute; a hung one stops at 5 (Dec 11 2026, the Actions minutes plan).
+    timeout-minutes: 5
     steps:
       # The secret only in the steps that use it, never in the install's or the actions' environment (audit BUG-229).
       - name: Check the secret
