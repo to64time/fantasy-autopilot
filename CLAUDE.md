@@ -87,8 +87,10 @@ part for what you change). The session log: `docs/history/` (never required read
   the same FODS login as basketball's). Head-to-head points, daily lineups, real MLB contracts with a luxury tax and no
   cap; the AAA CBA in `leagues/baseball/cba/aaa-cba.txt`, FODS's pages in `leagues/baseball/sources/`, the answers in
   `leagues/baseball/intake.json` and the draft ruleset `leagues/baseball/ruleset.v1.json` (status draft until Kyle
-  accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. Not registered: nothing acts for it
-  yet. **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
+  accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. **Registered as `gwinnett`** (Dec 11 2026; sport mlb, platform fods,
+  `leagues/leagues.json`, tiers in `leagues/autopilot.json` `gwinnett`) so its autopilots keep their moves in the ledger:
+  the offseason bids, tenders and the restructure (Kyle, Dec 11: "Offseason autopilot", each on his Approve), the
+  trade pitches (each on his Approve), lineups and pickups (his card Dec 11: "Lineups auto, pickups on Approve"). **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
   `docs/BASEBALL-DESK.md`): the `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads
   Gwinnett's roster, the AAA transaction log, bids, waivers, trade block, calendar and offseason pages (all 30 rosters
   on Mondays) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
