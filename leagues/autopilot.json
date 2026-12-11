@@ -96,9 +96,9 @@
         "commissioner_control": "never"
       },
       "tierNotes": {
-        "offseason_bid": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\": the offseason planner's bids (plan in force: compete for the NL East, the Cole restructure, up to $20M over the 2027 tax line, his cards of Dec 10) are placed on FODS's free-agent auction, each one on his Approve; a raise after an outbid is a new bid on his Approve too, never above the plan's walk-away (docs/BASEBALL-OFFSEASON-AUTOPILOT.md).",
+        "offseason_bid": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\": the offseason planner's bids (plan in force: compete for the NL East, a restructure, up to $20M over the 2027 tax line, his cards of Dec 10; leagues/baseball/offseason-moves.json) are placed on FODS's free-agent auction, each one on his Approve; a raise after an outbid is a new bid on his Approve too, never above the plan's walk-away (docs/BASEBALL-OFFSEASON-AUTOPILOT.md).",
         "tender": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\": the planner's team-control and arbitration calls (accept or non-tender) sent on FODS, each one on his Approve.",
-        "restructure": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\" (the plan: move $18M of Cole's 2027 salary to 2028): sent on FODS's restructure form on his Approve. The CBA allows one a year and one per contract.",
+        "restructure": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\"; his card of Dec 11 2026, 8:41 AM PST: \"Woodruff: $14.5M, 2027 to 2031\" (Cole's contract already shows an earlier restructure): sent on FODS's restructure form on his Approve. The CBA allows one a year and one per contract, in the offseason only.",
         "trade_pitch": "Thread \"Build Gwinnett's trade agent\" (Dec 11 2026): each pitch is sent only after Kyle approves it.",
         "set_lineup": "Kyle's card in the thread \"Build Gwinnett lineups and pickups\" (Dec 11 2026, 8:19 AM PST): \"Lineups auto, pickups on Approve\" (\"Each game day the best lineup is saved on FODS by itself and the push lists what changed; every bid, claim, call-up or IL move waits for your one tap\").",
         "commissioner_control": "CLAUDE.md: commissioner-only controls are never used (Justin is the AAA commissioner).",
