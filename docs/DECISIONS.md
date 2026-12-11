@@ -894,6 +894,15 @@ Kept verbatim so nothing of the old wording is lost.
 - **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
   browser pane after he typed his own sign-in (Claude types no password).
 
+**Dec 10** (Thu, about 6:41 PM PST; the project chat, then the thread "Build the baseball GM desk")
+- **"and start on 1 if you can do both"**, picking the first of the project chat's baseball builds: "Baseball GM desk.
+  A morning read of your roster, the league's moves and the Slack, with pushes when something matters." Built read
+  only (FODS's `/baseball/` pages in the read-only cloud browser with the stored FODS login; nothing acts for the
+  league, nothing posts in its Slack). Lives in `@fa/connector-fods` `baseball.ts`, `@fa/planner` `mlb/desk.ts`,
+  `apps/worker/src/lib/baseball-desk.ts`, the site's Baseball page and `leagues/baseball/desk.json`;
+  `docs/BASEBALL-DESK.md`. The hour (after 8 AM PT), the Monday read of all 30 rosters and what counts as mattering
+  are the build's picks, not his words: each change goes in `desk.json` or `mlb/desk.ts`.
+
 **Dec 10** (Thu, about 6:39 PM and 7:09 PM PST; the project chat, then the thread "Build the baseball projection model")
 - **"ok whats a list of things we an do in baseball"**, then **"lets start with 2"**: "Player values for this league.
   The projection model turned into rankings and dollar values under FODS's scoring and contracts." No 2027 direction

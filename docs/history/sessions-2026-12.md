@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6g (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: the PR on `claude/project-thread-gdpw9j`
+## Session 6h (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
 - Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
   turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
   compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
@@ -26,6 +26,27 @@ entries as they were written.
 - Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
   never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
   list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
+## Session 6g (the baseball GM desk) — Thu Dec 10, 2026, from about 6:45 PM PST: the PR on `claude/project-thread-ursdc4`
+- Session 6f's PR #240 merged at 6:06 PM on Kyle's card "Merge after CI" (main `e4a9495`; data, docs and tests, no
+  deploy). Then, from the project chat's list of baseball builds, Kyle: "and start on 1 if you can do both" (1: "Baseball
+  GM desk. A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
+  player values stay with the thread "Build the baseball projection model".
+- For that thread, all 30 AAA rosters read from Kyle's PC browser pane (GETs only) into
+  `/mnt/project-files/mlb-valuation/` (`aaa-rosters-2026-12-10.json`, players and teams CSVs, a README): 3,392
+  players (706 on 26-man rosters, 367 on 40-man rosters in the minors, 2,319 other minor leaguers), 999 with 2026
+  points, contracts by year, 13 with blank contract cells. Not committed: the projection thread's input.
+- FODS's baseball pages captured from the pane as fixtures (`fixtures/baseball/fods/`, 17 pages, trimmed). What they
+  showed on Dec 10: every 2026 date passed, "No dates set for 2027 yet."; the MLB league already tendering 2027 team
+  control, AAA's last move Nov 27 PT; the draft room closed; no bids, nobody on waivers; 55 players from 19 teams on
+  the trade block.
+- Built: `@fa/connector-fods` `baseball.ts` (the page readers), `@fa/planner` `mlb/desk.ts` (what matters, the push,
+  the baseline over missed pages), the worker's `baseball-desk` task started by the first `hawks-slack` run after 8 AM
+  PT (all 30 rosters on Mondays), `leagues/baseball/desk.json`, the site's Baseball page; the `fods-page` read takes
+  `/baseball/...` paths, stored with no league. `docs/BASEBALL-DESK.md`. 20 new tests; the full suite and typecheck
+  pass. Live once merged and Deploy jobs runs (and Vercel builds the page); no migration.
 
 ---
 

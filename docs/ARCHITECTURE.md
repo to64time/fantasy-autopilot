@@ -878,7 +878,7 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
   / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
   ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
-  stay in TypeScript. **Player values** (Session 6g, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
+  stay in TypeScript. **Player values** (Session 6h, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
@@ -1273,3 +1273,35 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `trigger/baseball-slack.ts` (task `baseball-slack`, micro, 180 s, no retry, no schedule): started by
   `hawks-slack` when `SLACK_BASEBALL_USER_TOKEN` is set (`env.slackBaseballToken`), idempotency key per UTC hour; its
   pushes go through `push()` (group `intel`, kind `baseball-slack`, league null, notice id per post).
+
+### The baseball GM desk (Dec 10 2026; `docs/BASEBALL-DESK.md`)
+- `@fa/connector-fods` `baseball.ts` (FODS's `/baseball/` side; verified on the pages of Dec 10 2026 in
+  `fixtures/baseball/fods/`): `BASEBALL_LEAGUE_IDS` (MLB, AAA, AA, High A), `baseballUrls`, `baseballDollars`,
+  `contractCell` (a dollar figure, a word such as `TC` / `ARB1` / `UFA`, or null for "--"), `parseBaseballRoster`
+  (counts with max and note, financials by row and year, players by `data-player-id` with status, options and contract
+  by year, dead cap, the team id from Propose Trade), `parseBaseballActivity` (`activityTime`: FODS's log is UTC),
+  `parsePendingBids`, `parseWaivers`, `parseTradeBlock`, `parseBaseballCalendar`, `baseballPageState` (title, text,
+  `structuredText` lines and tables of an offseason page, forms, selects, dialogs, buttons and "Nh Mm left" countdowns
+  removed, so a page only changes when its state does).
+- `@fa/planner` `mlb/desk.ts` (subpath `mlb-desk`; pure, structural copies of the connector's types):
+  `buildBaseballDesk` (sections matters / team / moves / market / windows / calendar / slack / reads; what matters, in
+  order: counts over a limit (not extensions or restructures), Gwinnett's roster changes, moves naming Gwinnett, AAA
+  trades, NL East rivals' adds, new bids, new waivers, an offseason page's change (`stateChange`, compared by
+  `stateKey` with sorted cells: jsonb reorders keys), new calendar dates, a date 7 / 3 / 1 / 0 days away; push at most
+  6 lines; the first read one summary), `deskBaseline` (the last read, each missed page filled from the newest of the
+  last 7 that had it), `keptActivity` (60 days, at least 30 rows), `rostersDue` (Mondays, or 8 days without).
+- `apps/worker` `lib/baseball-desk.ts`: `baseballDeskConfig` (`leagues/baseball/desk.json`), `deskStartKey` (the
+  Pacific date from `readAfterHour`), `getBaseball` (only `/baseball` paths; a page answered off `/baseball` is
+  `NotBaseballPageError`), `readBaseballDesk` (a sign-in stop ends the read, another page failure goes to `missed`),
+  `runBaseballDesk` (snapshots `baseball-desk-read`, `baseball-league-rosters` on roster days, `baseball-desk`, all with
+  league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
+  kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts).
+- `apps/worker` `trigger/baseball-desk.ts` (task `baseball-desk`, the Hawks' executor concurrency slot, 1 attempt, 600
+  s, no schedule): started by `hawks-slack` with the key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN` is
+  set; `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
+- `apps/worker` `lib/hawks-reads.ts`: the `fods-page` read also takes `/baseball/(roster|player)/<uuid>` and the
+  baseball side's read pages (`/baseball`, `/baseball/<page>` from `BASEBALL_READ_PAGES`: the desk's and the deep
+  dive's, with only league_id, year, transaction_type, team_id, sort, season, page or position in the query; never a
+  submit, accept, drop or extension path); `captureLeague` stores a baseball capture with no league (the Hawks'
+  otherwise).
+- `apps/web` `app/baseball/page.tsx`: the newest `baseball-desk` snapshot ("Gwinnett desk"), linked from home.
