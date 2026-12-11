@@ -212,9 +212,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **A $0 Actions budget** (Session 6i, his card): GitHub → Settings → Billing → Budgets; a hard stop at 2,000 minutes
-  a month, so Actions never bills. Once hit, only deploys wait until the 1st (or go from his PC); the automations keep
-  running. Changed by Kyle himself, never by a session.
+- **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
+  himself in GitHub → Settings → Billing → Budgets and alerts (Actions, $0, "Stop usage when budget limit is reached"
+  ticked). Once hit, only deploys wait until the 1st (or go from his PC); the automations keep running. Never changed
+  by a session. Also: merge PR #245 on his word.
 - **The tank tracker** (Session 6e): the guard's levels (1 win, 2 points of bottom-3 chance) and the push thresholds
   are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
 - **The baseball GM desk** (Session 6g): merge the PR, then Deploy jobs and Vercel. The hour (after 8 AM PT), the

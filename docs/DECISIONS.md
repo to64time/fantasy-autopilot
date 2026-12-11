@@ -926,6 +926,7 @@ Kept verbatim so nothing of the old wording is lost.
   Trigger.dev, Vercel or claude.ai, none on Actions. Read as: keep CI off pull requests; Deploy jobs only when the
   jobs changed and once per batch of merges; a check of the month before each deploy (`pnpm actions:minutes`, Kyle
   asked past 1,600); a lighter deploy (the jobs' typecheck only) and shorter time limits. The plan is the session's
-  reading of his ask, not his words. Whether to set a $0 Actions budget in GitHub's billing (a hard stop at 2,000;
-  only deploys pause until the 1st, the automations keep running) is his to choose, asked on a card. Lives in
+  reading of his ask, not his words. The $0 Actions budget in GitHub's billing (a hard stop at 2,000; only deploys
+  pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
+  PST); he sets it himself, a session never changes billing. Lives in
   `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.

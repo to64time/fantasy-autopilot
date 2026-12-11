@@ -241,7 +241,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   after a batch** (several PRs merging within the hour: one run after the last merge, never two for one commit).
   Before starting Deploy jobs or Set up database, run `pnpm actions:minutes`: past 1,600 for this repo in the month,
   ask Kyle first (deploy now, wait for the 1st, or deploy from his PC: `pnpm run deploy` in `apps/worker`, SETUP §2,
-  which uses no Actions minutes). If GitHub refuses a run for the account's spending limit, say so in one line and
+  which uses no Actions minutes). Kyle sets a $0 Actions budget himself (his card, Dec 11 2026: "Yes, I'll set the $0
+  budget"; never a session). If GitHub refuses a run for the account's spending limit, say so in one line and
   offer the PC deploy; the automations are not affected.
 - **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
   `claude/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
