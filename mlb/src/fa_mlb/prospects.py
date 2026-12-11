@@ -392,6 +392,56 @@ class Curve:
         return self.buckets.get(b, {}).get("mean", 0.0)
 
 
+@dataclass
+class Smooth:
+    """The curve the board reads: each school type's bucket values made non-increasing (pool-adjacent violators,
+    weighted by picks) and joined by straight lines in log(pick) between bucket centres. The raw bucket means cross
+    by noise (picks 31-50 out of high school above 21-30); the raw curve stays in the tables."""
+    points: dict[str, list[tuple[float, float]]]  # kind -> [(log centre, value)]
+
+    def value(self, pick: int, kind: str) -> float:
+        pts = self.points.get(kind) or []
+        if not pts:
+            return 0.0
+        x = math.log(max(1, pick))
+        if x <= pts[0][0]:
+            return pts[0][1]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if x <= x1:
+                return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        return pts[-1][1]
+
+
+def pav_decreasing(values: list[float], weights: list[float]) -> list[float]:
+    """Weighted least-squares non-increasing fit (pool adjacent violators)."""
+    blocks: list[list[float]] = []  # [value, weight, count]
+    for v, w in zip(values, weights):
+        blocks.append([v, w, 1])
+        while len(blocks) > 1 and blocks[-2][0] < blocks[-1][0]:
+            v2, w2, c2 = blocks.pop()
+            v1, w1, c1 = blocks.pop()
+            blocks.append([(v1 * w1 + v2 * w2) / (w1 + w2), w1 + w2, c1 + c2])
+    out: list[float] = []
+    for v, _, c in blocks:
+        out.extend([v] * c)
+    return out
+
+
+def smooth(curve: "Curve", last: int = 1200) -> Smooth:
+    pts = {}
+    for kind in ("HS", "college"):
+        xs, vs, ws = [], [], []
+        for lo, hi in BUCKETS:
+            c = curve.cells.get((bucket(lo), kind))
+            if not c:
+                continue
+            xs.append(0.5 * (math.log(lo) + math.log(min(hi, last))))
+            vs.append(c["shrunk"])
+            ws.append(c["n"])
+        pts[kind] = list(zip(xs, pav_decreasing(vs, ws)))
+    return Smooth(pts)
+
+
 def draft_curve(picks: list[Pick], target: str = "v") -> Curve:
     """Mean V by pick bucket and school type over signed picks, shrunk to the bucket mean with 10 pseudo-picks."""
     by_b: dict[str, list[float]] = defaultdict(list)
@@ -536,3 +586,212 @@ def history_picks(client, years, vals, vals_noqs=None) -> list[Pick]:
                 p.v_noqs = future_value(vals_noqs.get(p.mlbam_id), y)
             out.append(p)
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The board: today's prospects, the 2026 class, Gwinnett's six picks
+
+
+@dataclass
+class Prospect:
+    mlbam_id: int
+    name: str
+    value: float  # expected V, $ (the next nine seasons above the minimum, 0.9 a year)
+    source: str  # "2026 line" | "2025 line" | "draft curve (2025 #12)"
+    row: Row | None = None
+    pick: Pick | None = None
+    curve_value: float | None = None  # for a recent draftee with a line: what his pick alone says
+    fods: object | None = None  # FodsPlayer
+    maybe_rostered: bool = False
+
+
+def current_prospects(h: History, usage, rs: Ruleset, cells: Cells, model: str, curve: "Curve | Smooth",
+                      recent: dict[int, list[Pick]], now: int = 2026) -> dict[int, Prospect]:
+    """Everyone under the MiLB line through `now`: valued from his `now` minor-league line, else the one before
+    (flagged), else, for a pick of the last three drafts, from his pick by the draft curve."""
+    out: dict[int, Prospect] = {}
+    picks = {p.mlbam_id: p for y in sorted(recent) for p in recent[y] if p.signed}
+    for t in (now, now - 1):
+        for r in season_rows(t, h.minors[t], h.birth, usage, rs):
+            if r.mlbam_id in out and out[r.mlbam_id].row.season != t:
+                continue  # a 2026 line wins over 2025
+            if past_threshold(usage.get(r.mlbam_id), now + 1):
+                continue
+            v = cells.predict(r, model)
+            cur = out.get(r.mlbam_id)
+            if cur is None or v > cur.value:  # a two-way player: his better half
+                pk = picks.get(r.mlbam_id)
+                out[r.mlbam_id] = Prospect(r.mlbam_id, h.names.get(r.mlbam_id, ""), v, f"{t} line", r, pk,
+                                           curve.value(pk.number, pk.kind) if pk else None)
+    for pid, pk in picks.items():
+        if pid in out or past_threshold(usage.get(pid), now + 1):
+            continue
+        cv = curve.value(pk.number, pk.kind)
+        out[pid] = Prospect(pid, pk.name, cv, f"draft curve ({pk.year} #{pk.number})", None, pk, cv)
+    return out
+
+
+def team_farms(prospects: list[Prospect]) -> list[dict]:
+    by: dict[str, list[float]] = defaultdict(list)
+    for p in prospects:
+        if p.fods is not None:
+            by[p.fods.team].append(p.value)
+    rows = []
+    for team, vs in by.items():
+        vs = sorted(vs, reverse=True)
+        rows.append({"team": team, "prospects": len(vs), "total_m": round(sum(vs) / 1e6, 1),
+                     "top5_m": round(sum(vs[:5]) / 1e6, 1), "best_m": round(vs[0] / 1e6, 1)})
+    rows.sort(key=lambda r: -r["total_m"])
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    return rows
+
+
+def name_tokens(name: str) -> tuple[str, str, set[str]]:
+    """(first initial, last name, every word) of a name, accents and suffixes dropped."""
+    import re
+    import unicodedata
+    n = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    n = re.sub(r"\(.*?\)|[.'`]", "", n)
+    toks = [t for t in re.split(r"[\s-]+", n) if t and t not in ("jr", "sr", "ii", "iii", "iv")]
+    return (toks[0][:1], toks[-1], set(toks)) if toks else ("", "", set())
+
+
+def same_person_maybe(name: str, unlinked: list[tuple[str, str, set[str]]]) -> bool:
+    """A FODS name left unlinked that could be him: same first initial and his last name among its words
+    (Leodalis De Vries for Leo De Vries, Joseph Parker for JoJo Parker). Kept off the free-agent list."""
+    ini, last, _ = name_tokens(name)
+    return bool(last) and any(i2 == ini and last in t2 for i2, _, t2 in unlinked)
+
+
+SLOTS = range(19, 31)  # a 2026 playoff team: the CBA slots playoff teams 19-30
+
+
+def build_board(client, run, now: int = 2026) -> dict:
+    """Everything the board needs, from the cache (or the Stats API the first time)."""
+    from . import fods as F, scoring, statsapi
+    rs = scoring.variant(scoring.load_ruleset(), "rule")
+    per_par = run.price["per_par"]
+    h = load_history(client, range(2008, now + 1), list(range(2010, 2017)) + [now - 1, now])
+    usage = mlb_usage(h.mlb)
+    vals = mlb_values({s: ls for s, ls in h.mlb.items() if s <= 2025}, Valuer(rs, run.repl, per_par))
+    hist = history_rows(h, usage, rs, range(2010, 2017), vals)
+    study = evaluate([r for r in hist if r.season < 2015], [r for r in hist if r.season >= 2015])
+    model = study["chosen"]
+    cells = Cells(hist)  # refit on every 2010-2016 row (addendum, reading 4)
+    picks = history_picks(client, range(2008, 2017), vals)
+    curve = draft_curve(picks)
+    sm = smooth(curve)
+    recent = {y: read_picks(statsapi.draft(client, y), y) for y in (now - 2, now - 1, now)}
+    pros = current_prospects(h, usage, rs, cells, model, sm, {y: recent[y] for y in (now - 2, now - 1)}, now)
+
+    by_mlbam = {p.fods.mlbam_id: p.fods for p in run.players if p.fods and p.fods.mlbam_id}
+    fods_players = [p.fods for p in run.players if p.fods]
+    unlinked = [name_tokens(fp.name) for fp in fods_players if not fp.mlbam_id]
+    for p in pros.values():
+        p.fods = by_mlbam.get(p.mlbam_id)
+        p.maybe_rostered = p.fods is None and same_person_maybe(p.name, unlinked)
+
+    cls = [p for p in recent[now] if p.signed]
+    value = {p.mlbam_id: sm.value(p.number, p.kind) for p in cls}
+    slot_values = {p.number: p.slot for p in recent[now] if p.slot}
+    plans = {}
+    for s in SLOTS:
+        overall = fantasy_picks(s)
+        plans[s] = plan_picks(cls, overall, pool_for(overall, slot_values), value)
+    rostered_2026 = [p for p in cls if p.mlbam_id in by_mlbam]
+    return {"study": study, "model": model, "curve": curve, "smooth": sm, "prospects": pros, "class": cls, "class_value": value,
+            "plans": plans, "slot_values": slot_values, "class_on_fods": len(rostered_2026), "names": h.names,
+            "per_par": per_par}
+
+
+def _m(x: float | None, d: int = 2) -> str:
+    return "" if x is None else f"{x / 1e6:.{d}f}"
+
+
+def prospect_rows(pros: list[Prospect]) -> list[dict]:
+    out = []
+    for i, p in enumerate(sorted(pros, key=lambda p: -p.value), 1):
+        r, fp = p.row, p.fods
+        out.append({
+            "rank": i, "name": p.name,
+            "fantasy_team": fp.team if fp else ("name-on-fods" if p.maybe_rostered else "unrostered"),
+            "fods_status": fp.status if fp else "", "mlb_org": (fp.mlb_team or "") if fp else "",
+            "level": r.level if r else "",
+            "age_2026": "" if not r else int(r.age + (2026 - r.season)), "role": r.role if r else (p.pick.pos if p.pick else ""),
+            "age_vs_level": "" if not r else round(r.age_rel, 1), "rate_vs_level": "" if not r else round(r.rate_rel, 2),
+            "pa_or_outs": "" if not r else int(r.pa_or_outs), "source": p.source, "value_m": _m(p.value),
+            "pick": f"{p.pick.year} #{p.pick.number}" if p.pick else "",
+            "pick_curve_m": _m(p.curve_value), "mlbam_id": p.mlbam_id, "fods_id": fp.fods_id if fp else "",
+        })
+    return out
+
+
+def write_board(b: dict, out_dir) -> dict:
+    import csv
+    import json
+    from pathlib import Path
+
+    from .fods import GWINNETT
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    paths = {}
+
+    def put(name, rows):
+        p = out / name
+        with p.open("w", newline="") as f:
+            if rows:
+                w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+                w.writeheader()
+                w.writerows(rows)
+        paths[name] = p
+
+    pros = list(b["prospects"].values())
+    allrows = prospect_rows(pros)
+    put("prospects-2026-league.csv", allrows)
+    put("prospects-2026-gwinnett.csv", [r for r in allrows if r["fantasy_team"] == GWINNETT])
+    cls_ids = {p.mlbam_id for p in b["class"]}
+    fa = [r for r in allrows if r["fantasy_team"] == "unrostered" and r["mlbam_id"] not in cls_ids]
+    put("milb-free-agents.csv", fa[:200])
+    farms = team_farms(pros)
+    put("farm-by-team.csv", farms)
+    curve = b["curve"]
+    put("draft-curve-2008-2016.csv", [
+        {"bucket": bk, "picks": curve.buckets.get(bk, {}).get("n", ""),
+         "mean_m": _m(curve.buckets.get(bk, {}).get("mean")),
+         "hit_rate": round(curve.buckets.get(bk, {}).get("hit", 0.0), 3),
+         **{f"{k}_{f}": (c.get(f) if f in ("n",) else (round(c[f], 3) if f == "hit" else _m(c[f])))
+            for k in ("HS", "college") for c in [curve.cells.get((bk, k), {})] for f in ("n", "shrunk", "hit")
+            if c}}
+        for bk in [bucket(lo) for lo, _ in BUCKETS]])
+    cls = sorted(b["class"], key=lambda p: p.number)
+    put("fypd-2026-class.csv", [
+        {"pick": p.number, "round": p.round, "name": p.name, "pos": p.pos, "kind": p.kind, "school": p.school,
+         "club": p.club or "", "pipeline_rank": p.rank or "", "slot_m": _m(p.slot), "bonus_m": _m(p.bonus),
+         "value_m": _m(b["class_value"][p.mlbam_id]),
+         "value_per_bonus": round(b["class_value"][p.mlbam_id] / p.bonus, 1) if p.bonus else "",
+         "mlbam_id": p.mlbam_id} for p in cls])
+    plan_rows = []
+    for s, pl in b["plans"].items():
+        for o, p in pl["picks"]:
+            plan_rows.append({"slot": s, "pool_m": _m(pl["pool"]), "overall": o, "round": (o - 1) // 30 + 1,
+                              "name": p.name, "real_pick": p.number, "pos": p.pos, "kind": p.kind,
+                              "bonus_m": _m(p.bonus), "value_m": _m(b["class_value"][p.mlbam_id]),
+                              "plan_value_m": _m(pl["value"], 1), "spent_m": _m(pl["spent"]),
+                              "left_m": _m(pl["pool"] - pl["spent"])})
+    put("fypd-2026-gwinnett-by-slot.csv", plan_rows)
+    gw = [r for r in farms if r["team"] == GWINNETT]
+    summary = {
+        "study": b["study"], "model_in_use": b["model"], "price_per_par": round(b["per_par"]),
+        "prospects_valued": len(pros), "rostered": sum(1 for p in pros if p.fods is not None),
+        "class_2026_signed": len(cls), "class_2026_on_fods": b["class_on_fods"],
+        "gwinnett_farm": gw[0] if gw else None, "farm_ranks": farms,
+        "plans": {s: {"pool_m": round(pl["pool"] / 1e6, 2), "value_m": round(pl["value"] / 1e6, 1),
+                      "spent_m": round(pl["spent"] / 1e6, 2),
+                      "picks": [f"{o}: {p.name} (#{p.number}, {p.kind}, ${p.bonus / 1e6:.2f}M)" for o, p in pl["picks"]]}
+                  for s, pl in b["plans"].items()},
+    }
+    p = out / "summary.json"
+    p.write_text(json.dumps(summary, indent=2, default=str))
+    paths["summary"] = p
+    return paths

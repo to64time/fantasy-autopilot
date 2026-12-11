@@ -157,6 +157,25 @@ def cmd_trades(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def cmd_prospects(client: PoliteClient, args) -> None:
+    """The draft and prospect board (docs/BASEBALL-DRAFT.md): today's prospects valued from their minor-league line
+    (studies/PREREG-prospects-v1.md), the 2026 class by the draft curve, Gwinnett's six picks inside the bonus pool."""
+    from . import idmaps, lines as L, project as P, prospects as X, report
+
+    s = 2027
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, "rule", args.rosters, projections=proj, people=people)
+    b = X.build_board(client, run)
+    paths = X.write_board(b, args.out)
+    st = b["study"]
+    print(f"model {b['model']} (Spearman M1-B1: hitters {st['m1_minus_b1']['H']:+.3f}, pitchers "
+          f"{st['m1_minus_b1']['P']:+.3f}); {len(b['prospects'])} prospects valued; {len(b['class'])} signed 2026 picks")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -185,6 +204,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-offseason/")
+    p = sub.add_parser("prospects")
+    p.add_argument("--rosters", default=None)
+    p.add_argument("--out", default="/mnt/project-files/mlb-prospects/")
     p = sub.add_parser("trades")
     p.add_argument("--season", type=int, default=2027)
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
@@ -194,7 +216,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades}[args.cmd](
+     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades, "prospects": cmd_prospects}[args.cmd](
         client, args)
 
 

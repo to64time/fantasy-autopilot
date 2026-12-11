@@ -146,3 +146,26 @@ def test_plan_picks_respects_pool_and_who_is_left():
     assert not X.plan_picks(cands, [25, 55], 1e6, value)["feasible"]
     assert X.fantasy_picks(25, 3) == [25, 55, 85]
     assert X.pool_for([25, 55], {25: 3e6, 55: 1.4e6}) == pytest.approx(4.4e6)
+
+
+def test_smooth_curve_is_monotone_and_interpolates():
+    ps = []
+    for n, k, v in [(3, "HS", 40e6), (8, "HS", 20e6), (25, "HS", 8e6), (40, "HS", 12e6), (60, "HS", 4e6)]:
+        ps += [X.Pick(2010, n, "1", n * 100 + i, "", "", "", k, True, None, None, None, None, v=v) for i in range(20)]
+    sm = X.smooth(X.draft_curve(ps))
+    vals = [sm.value(p, "HS") for p in (1, 3, 8, 15, 25, 40, 60, 2000)]
+    assert all(a >= b for a, b in zip(vals, vals[1:]))
+    # 21-30 and 31-50 cross (8 < 12), so they pool to one level.
+    assert sm.value(26, "HS") == pytest.approx(sm.value(39, "HS"))
+    assert sm.value(5, "college") == 0.0  # no college picks in the data
+    assert X.pav_decreasing([10, 12, 8, 9, 3], [1, 1, 1, 1, 1]) == [11, 11, 8.5, 8.5, 3]
+
+
+def test_unlinked_fods_namesakes_are_not_free_agents():
+    unl = [X.name_tokens(n) for n in ("Leodalis De Vries", "Joseph Parker", "Elmer Rodriguez-Cruz", "Luis Garcia (SP)")]
+    assert X.same_person_maybe("Leo De Vries", unl)
+    assert X.same_person_maybe("JoJo Parker", unl)
+    assert X.same_person_maybe("Elmer Rodríguez", unl)
+    assert X.same_person_maybe("Luis Garcia Jr.", unl)
+    assert not X.same_person_maybe("Aidan Miller", unl)
+    assert not X.same_person_maybe("Pedro Parker", unl)

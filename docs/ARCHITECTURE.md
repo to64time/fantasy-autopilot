@@ -900,7 +900,14 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   in force) and by the partner's own surplus and lineup readings (its direction from what it said or its strength),
   with realism rules from `offseason-2027.json` `trades`; fair gets, salary moves, bad contracts against a release,
   young talent, the package of deals that fit together and its savings spent again through the signing plan
-  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`.
+  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`. **The draft and prospect board** (Session 6j;
+  `docs/BASEBALL-DRAFT.md`): `prospects.py` / `fa-mlb prospects` values a prospect as the next nine MLB seasons above
+  the minimum (0.9 a year, 2027 replacement and price, expected quality starts), from his minor-league line by the
+  binned model M1 (level x age against the level x points rate against the level, chosen by
+  `studies/PREREG-prospects-v1.md`) or, for a recent pick with no line, by the 2008-2016 draft curve (bucket x high
+  school / college, made non-increasing); the 2026 class by the curve with each real bonus as its cost; Gwinnett's six
+  FYPD picks by a knapsack over the bonus pool for each slot 19-30; farms by team; MiLB free agents (no FODS roster,
+  unlinked FODS namesakes kept off); tables in `/mnt/project-files/mlb-prospects/`.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
