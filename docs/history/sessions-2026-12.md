@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## Session 6h (no CI on pull requests) — Fri Dec 11, 2026, from about 8:15 PM PST: the branch `claude/focused-galileo-dslnah`
+- Kyle sent GitHub's email (7:35 PM): 90% of the Actions minutes included for the account used. "i thought you fixed
+  this".
+- The runs since Dec 1, from GitHub's API (250 runs; minutes from each run's start and end, rounded up): CI 193 runs
+  (101 passed, 30 cancelled by a newer push, 3 failed, 59 drafts skipped at no cost), about 1,400 minutes; Deploy
+  jobs 44 runs, about 100; Set up database 9; Trigger.dev runs 4. A passing CI run's median is 11.5 minutes, the
+  longest 19; in one run of Dec 10 the tests took 14.5 minutes, the typecheck 44 seconds, the install 4 seconds. By
+  day: Dec 7 about 340 minutes, Dec 8 about 410. 40 branches; the two most expensive had 13 and 11 runs. So the
+  November cuts hold (no run on main, none on drafts, none on docs), and the cost is the number of ready pull
+  requests times a suite that has grown to 14 minutes. Other repositories on the account were not read (outside
+  this session's access).
+- Asked multiple choice; Kyle: "how can i make it so i dont run out". Built the first choice: `ci.yml` runs on
+  `workflow_dispatch` only; CLAUDE.md's CI rule now has each session run `pnpm check` before its PR is merged.
+  DECISIONS (Dec 11, with the notes on Nov 22 and Nov 30), the handoff.
+- Not done: nothing makes the suite faster; CI on changed packages only and a runner on his PC stay open.
+
+---
+
 ## Session 6g (the baseball GM desk) — Thu Dec 10, 2026, from about 6:45 PM PST: the PR on `claude/project-thread-ursdc4`
 - Session 6f's PR #240 merged at 6:06 PM on Kyle's card "Merge after CI" (main `e4a9495`; data, docs and tests, no
   deploy). Then, from the project chat's list of baseball builds, Kyle: "and start on 1 if you can do both" (1: "Baseball
@@ -173,7 +191,7 @@ entries as they were written.
 
 ---
 
-## Session 6h (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+## Session 6i (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
 - Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
   and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
   the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for
