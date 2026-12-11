@@ -24,8 +24,8 @@ const day = (over: Partial<TeamDay> = {}): TeamDay => ({ games: 1, firstPitch: "
 
 describe("day rates from the projection model's values", () => {
   it("turns a season into points per start or appearance and the share of games", () => {
-    expect(dayRateFromValues({ name: "Ketel Marte", role: "H", pts: "464.2", pa: "568", mlbam_id: "606466", fods_id: "e3a" })).toEqual({
-      name: "Ketel Marte", fodsId: "e3a", mlbam: 606466, hit: { perStart: 3.43, startRate: 0.835 },
+    expect(dayRateFromValues({ name: "Ketel Marte", role: "H", eligible: "2B,DH,UT", pts: "464.2", pa: "568", mlbam_id: "606466", fods_id: "e3a" })).toEqual({
+      name: "Ketel Marte", fodsId: "e3a", mlbam: 606466, role: "H", eligible: ["2B", "DH", "UT"], pts: 464.2, hit: { perStart: 3.43, startRate: 0.835 },
     });
     expect(dayRateFromValues({ name: "Logan Webb", role: "SP", slot: "SP", pts: "315.2", ip: "161.0", gs: "26.9" })?.sp).toEqual({ perStart: 11.72 });
     expect(dayRateFromValues({ name: "DL Hall", role: "RP", slot: "RP", pts: "105.0", ip: "59.5", gs: "4.4" })?.rp).toEqual({ perApp: 1.76, appRate: 0.367 });
@@ -51,7 +51,7 @@ describe("day rates from the projection model's values", () => {
   });
 
   it("covers Gwinnett's whole Lineup page", () => {
-    expect(ratesFile.columns).toEqual(["fodsId", "mlbam", "name", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"]);
+    expect(ratesFile.columns).toEqual(["fodsId", "mlbam", "name", "role", "eligible", "pts", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"]);
     expect(page.rows.filter((r) => !rates.byFods.has(r.id)).map((r) => r.name)).toEqual([]);
   });
 });

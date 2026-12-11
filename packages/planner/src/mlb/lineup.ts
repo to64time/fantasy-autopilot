@@ -49,6 +49,12 @@ export interface DayRate {
   fodsId?: string;
   mlbam?: number;
   name: string;
+  /** "H", "SP" or "RP" (the values file's role). */
+  role?: string;
+  /** The lineup slots the values file lists him at ("2B,DH,UT"), split. */
+  eligible?: string[];
+  /** Projected FODS points for the season. */
+  pts?: number;
   /** Hitting: points per start, and the share of his club's games he starts. */
   hit?: { perStart: number; startRate: number };
   /** Starting: points per start. */
@@ -67,7 +73,7 @@ export interface DayRatesFile {
   columns: readonly string[];
   rows: ReadonlyArray<readonly (string | number | null)[]>;
 }
-export const DAY_RATE_COLUMNS = ["fodsId", "mlbam", "name", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"] as const;
+export const DAY_RATE_COLUMNS = ["fodsId", "mlbam", "name", "role", "eligible", "pts", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"] as const;
 
 /** Plate appearances in a start (a regular's average, about 4.2: a lineup turns over 4-5 times). */
 export const PA_PER_START = 4.2;
@@ -83,6 +89,7 @@ export interface ValuesRow {
   name: string;
   role: string;
   slot?: string;
+  eligible?: string;
   pts: string | number;
   pa?: string | number;
   ip?: string | number;
@@ -106,25 +113,28 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
   const pts = num(row.pts);
   if (pts === undefined) return undefined;
+  const role = (row.role ?? "").toUpperCase();
+  const eligible = (row.eligible ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
   const base = {
     name: row.name,
     ...(row.fods_id ? { fodsId: row.fods_id } : {}),
     ...(num(row.mlbam_id) ? { mlbam: num(row.mlbam_id)! } : {}),
+    ...(eligible.length ? { eligible } : {}),
+    pts: r2(pts),
   };
-  const role = (row.role ?? "").toUpperCase();
   if (role === "H") {
     const pa = num(row.pa);
     if (!pa || pa <= 0) return undefined;
     const starts = pa / PA_PER_START;
-    return { ...base, hit: { perStart: r2(pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) } };
+    return { ...base, role: "H", hit: { perStart: r2(pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) } };
   }
   const gs = num(row.gs) ?? 0;
   const ip = num(row.ip) ?? 0;
   const slot = (row.slot ?? "").toUpperCase();
-  if ((role === "SP" || slot === "SP") && gs >= 1) return { ...base, sp: { perStart: r2(pts / gs) } };
+  if ((role === "SP" || slot === "SP") && gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
   if ((role === "RP" || slot === "RP") && ip > 0) {
     const apps = Math.max(1, ip / RELIEF_IP_PER_APP);
-    return { ...base, rp: { perApp: r2(pts / apps), appRate: r3(Math.min(0.6, apps / SEASON_GAMES)) } };
+    return { ...base, role: "RP", rp: { perApp: r2(pts / apps), appRate: r3(Math.min(0.6, apps / SEASON_GAMES)) } };
   }
   return undefined;
 }
@@ -134,7 +144,7 @@ export function dayRatesFile(rows: readonly ValuesRow[], meta: { version: string
   for (const row of rows) {
     const d = dayRateFromValues(row);
     if (!d || (!d.fodsId && !d.mlbam)) continue;
-    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null]);
+    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.role ?? null, d.eligible?.join(",") ?? null, d.pts ?? null, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null]);
   }
   out.sort((a, b) => String(a[2]).localeCompare(String(b[2])));
   return { ...meta, columns: DAY_RATE_COLUMNS, rows: out };
@@ -159,7 +169,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
     if (i < 0) throw new Error(`day rates: no ${name} column`);
     return i;
   };
-  const [iF, iM, iN, iH, iS, iSp, iRp, iA] = DAY_RATE_COLUMNS.map(col);
+  const [iF, iM, iN, iRole, iE, iP, iH, iS, iSp, iRp, iA] = DAY_RATE_COLUMNS.map(col);
   const byFods = new Map<string, DayRate>();
   const byMlbam = new Map<number, DayRate>();
   const names = new Map<string, DayRate[]>();
@@ -171,8 +181,14 @@ export function readDayRates(file: DayRatesFile): DayRates {
     const sp = num(row[iSp!]);
     const rp = num(row[iRp!]);
     const ar = num(row[iA!]);
+    const role = row[iRole!];
+    const elig = row[iE!];
+    const pts = num(row[iP!]);
     const d: DayRate = {
       name: String(row[iN!] ?? ""),
+      ...(typeof role === "string" && role ? { role } : {}),
+      ...(typeof elig === "string" && elig ? { eligible: elig.split(",") } : {}),
+      ...(pts !== undefined ? { pts } : {}),
       ...(typeof f === "string" && f ? { fodsId: f } : {}),
       ...(m ? { mlbam: m } : {}),
       ...(h !== undefined && sr !== undefined ? { hit: { perStart: h, startRate: sr } } : {}),

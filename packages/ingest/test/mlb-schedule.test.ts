@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { firstPitchOf, mlbScheduleUrl, mlbTeamId, parseMlbSchedule, playableGames, teamDays } from "../src";
+import { firstPitchOf, ilStates, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbRosterEvents, parseMlbSchedule, playableGames, teamDays } from "../src";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const json = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/schedule-2026-07-18.json"), "utf8"));
@@ -64,5 +64,39 @@ describe("MLB schedule (Stats API, Jul 18 2026)", () => {
     expect(url).toContain("date=2027-03-25");
     expect(url).toContain("hydrate=probablePitcher,lineups,team");
     expect(url.startsWith("https://statsapi.mlb.com/api/v1/schedule?sportId=1")).toBe(true);
+  });
+});
+
+describe("MLB roster moves (Stats API transactions, Jul 18 2026)", () => {
+  const tx = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/transactions-2026-07-18.json"), "utf8"));
+  const events = parseMlbRosterEvents(tx);
+  const of = (name: string) => events.filter((e) => e.name === name);
+
+  it("reads IL placements with the list's length, transfers, activations", () => {
+    expect(of("Aaron Judge")).toMatchObject([{ kind: "il-placed", days: 60, teamId: 147, mlbam: 592450 }]);
+    expect(of("Sal Frelick")).toMatchObject([{ kind: "il-placed", days: 10, teamId: 158 }]);
+    expect(of("Oneil Cruz")).toMatchObject([{ kind: "il-transferred", days: 60 }]);
+    expect(of("Tomoyuki Sugano")).toMatchObject([{ kind: "il-activated" }]);
+    // Off the bereavement list, or "activated" with no list named: not an IL move.
+    expect(of("Framber Valdez")).toEqual([]);
+    expect(of("Logan Allen").map((e) => e.kind)).toEqual(["called-up"]);
+  });
+
+  it("reads send-downs (the big-league club), call-ups, DFAs and releases; trades are left to FODS's roster", () => {
+    expect(of("Emiliano Teodo")).toMatchObject([{ kind: "optioned", teamId: 140 }]);
+    expect(of("Khristian Curtis")).toMatchObject([{ kind: "called-up", teamId: 134 }]);
+    expect(of("Joey Meneses")).toMatchObject([{ kind: "dfa" }]);
+    expect(of("Danny Coulombe")).toMatchObject([{ kind: "released" }]);
+    expect(of("Aaron Civale")).toEqual([]);
+    // Optioned and selected the same day: both kept, in MLB's order.
+    expect(of("Bradley Hanner").map((e) => e.kind).sort()).toEqual(["called-up", "optioned"]);
+  });
+
+  it("gives each player's latest IL state", () => {
+    const il = ilStates(events);
+    expect(il.get(592450)).toMatchObject({ on: true, days: 60 });
+    expect(il.get(of("Tomoyuki Sugano")[0]!.mlbam)).toMatchObject({ on: false });
+    expect(mlbTransactionsUrl("2027-04-01", "2027-04-02")).toBe("https://statsapi.mlb.com/api/v1/transactions?sportId=1&startDate=2027-04-01&endDate=2027-04-02");
+    expect(() => parseMlbRosterEvents({})).toThrow(/not an MLB transactions/);
   });
 });

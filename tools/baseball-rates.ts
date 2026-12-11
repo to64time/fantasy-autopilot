@@ -40,4 +40,4 @@ const file = dayRatesFile(rows, {
 const json = `{\n  "version": ${JSON.stringify(file.version)},\n  "season": ${file.season},\n  "source": ${JSON.stringify(file.source)},\n  "madeAt": ${JSON.stringify(file.madeAt)},\n  "columns": ${JSON.stringify(file.columns)},\n  "rows": [\n${file.rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`;
 writeFileSync(out, json);
 const n = (i: number) => file.rows.filter((r) => r[i] !== null).length;
-console.log(`${out}: ${file.rows.length} players (${n(3)} hitters, ${n(5)} starters, ${n(6)} relievers), ${(json.length / 1024).toFixed(0)} KB`);
+console.log(`${out}: ${file.rows.length} players (${n(6)} hitters, ${n(8)} starters, ${n(9)} relievers), ${(json.length / 1024).toFixed(0)} KB`);

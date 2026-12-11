@@ -37,7 +37,8 @@
     "./mlb-league-slack": "./src/mlb/league-slack.ts",
     "./nba-tank": "./src/nba/tank.ts",
     "./mlb-desk": "./src/mlb/desk.ts",
-    "./mlb-lineup": "./src/mlb/lineup.ts"
+    "./mlb-lineup": "./src/mlb/lineup.ts",
+    "./mlb-pickups": "./src/mlb/pickups.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
