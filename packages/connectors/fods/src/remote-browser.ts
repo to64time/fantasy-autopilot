@@ -381,8 +381,30 @@ export class BrowserFodsBrowser implements FodsBrowser {
     }
   }
 
-  async postJson(url: string): Promise<FetchedPage> {
-    throw new ReadOnlyFodsBrowserError(url);
+  /**
+   * A JSON write, the way FODS's own page sends it (the baseball roster page's `sendRequest`: an option, a call-up, the
+   * injured list), only for a write this browser was opened for, through the write gate, from inside FODS's page (the
+   * same path as `postForm`). Without named writes it refuses, as before: the NBA lineup kind can never be named here.
+   */
+  async postJson(url: string, body?: unknown): Promise<FetchedPage> {
+    const kinds = this.opts.writes ?? [];
+    if (!kinds.length) throw new ReadOnlyFodsBrowserError(url);
+    assertAllowedWrite(url, kinds);
+    if (!this.page?.evaluate) throw new ReadOnlyFodsBrowserError(url);
+    const at = new URL(this.page.url(), FODS_ORIGIN);
+    if (at.origin !== FODS_ORIGIN || SIGN_IN_PATH.test(at.pathname)) throw new ReadOnlyFodsBrowserError(`${url} (no signed-in FODS page open: read the page first)`);
+    if (this.now() - this.openedAt > (this.opts.budgetMs ?? FODS_CONNECTION_BUDGET_MS) || this.browser?.isConnected?.() === false) await this.get(at.toString());
+    const target = new URL(url, FODS_ORIGIN).toString();
+    const r = await this.page!.evaluate!(
+      async (a: { url: string; body: string }) => {
+        const res = await fetch(a.url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: a.body, redirect: "manual" });
+        // A redirect answering a JSON write is FODS's sign-in bounce (the page's own script says so): nothing was saved.
+        if (res.type === "opaqueredirect" || res.status === 0) return { status: 401, url: a.url, text: '{"error":"FODS asked for a sign-in (redirect)"}' };
+        return { status: res.status, url: res.url, text: await res.text() };
+      },
+      { url: target, body: JSON.stringify(body ?? {}) },
+    );
+    return { html: r.text, finalUrl: r.url || target, status: r.status, fetchedAt: new Date(this.now()) };
   }
 
   /**

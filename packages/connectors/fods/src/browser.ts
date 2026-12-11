@@ -39,8 +39,15 @@ export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
  * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
  * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
  */
-export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive";
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive" | "baseball-lineup" | "baseball-roster-move";
 export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
+  // Gwinnett's daily lineup on FODS's baseball side (Kyle, Dec 11 2026: "all of them if you can", the coordinator's list
+  // with "in-season lineups and pickups on autopilot"; docs/BASEBALL-LINEUPS.md): the Lineup page's own form, on
+  // Gwinnett's own team only (`setBaseballLineup`).
+  "baseball-lineup": /^\/baseball\/lineup\/submit$/,
+  // Gwinnett's roster moves that cost no money: send down on an option, call up from the 40-man, add to the 40-man, the
+  // injured list and back. DFA, outright, release, waive and the restricted list are never sent (refused below).
+  "baseball-roster-move": /^\/baseball\/roster\/move\/(option|26man|40man|il|activate)$/,
   lineup: /^\/nba\/lineup\/submit$/,
   "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
   "two-way": /^\/nba\/player\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/two-way$/,
@@ -69,6 +76,9 @@ export const FORBIDDEN_WRITE_PATTERNS: readonly RegExp[] = [
   // already made: the pickups send the offer form only (Dec 7 2026).
   /^\/nba\/fa\/[^/]+\/race\/(join|message)$/i,
   /^\/nba\/offers\/[^/]+\/(withdraw|accept|reject|counter|cancel|delete|finalize|implement)$/i,
+  // The baseball roster page's moves that cost money or touch the player record (Dec 11 2026): DFA / outright / release,
+  // the waive form, the restricted-list request, and the player-record edits Kyle's account is shown.
+  /^\/baseball\/roster\/move\/(dfa|waive|restricted|trade-block|update-info|position-swap)$/i,
 ];
 
 export class ForbiddenWriteError extends Error {
