@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waiver Wire - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<div class="content-container">
+<h2>Waiver Wire</h2>
+<div class="league-selector">
+<form action="/waivers" method="GET">
+<label>League:</label>
+<select name="league_id" onchange="this.form.submit()">
+<option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option>
+</select>
+</form>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Position</th>
+<th>MLB Team</th>
+<th>Expires</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr><td colspan="5">No players currently on waivers in this league.</td></tr>
+</tbody>
+</table>
+</div>
+</main>
+</body></html>

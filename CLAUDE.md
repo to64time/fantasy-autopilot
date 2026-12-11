@@ -88,7 +88,11 @@ part for what you change). The session log: `docs/history/` (never required read
   cap; the AAA CBA in `leagues/baseball/cba/aaa-cba.txt`, FODS's pages in `leagues/baseball/sources/`, the answers in
   `leagues/baseball/intake.json` and the draft ruleset `leagues/baseball/ruleset.v1.json` (status draft until Kyle
   accepts it; `docs/LEAGUE-INTAKE.md`). The CBA counts benching a star as tanking. Not registered: nothing acts for it
-  yet. **Its Slack is read hourly, read only** (Kyle, Dec
+  yet. **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
+  `docs/BASEBALL-DESK.md`): the `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads
+  Gwinnett's roster, the AAA transaction log, bids, waivers, trade block, calendar and offseason pages (all 30 rosters
+  on Mondays) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
+  something matters (`leagues/baseball/desk.json`), the site's Baseball page. **Its Slack is read hourly, read only** (Kyle, Dec
   9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
   (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
   by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or Gwinnett, rulings, deadlines and
@@ -172,7 +176,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/slack` — the read-only Slack reader for the Hawks' league and the baseball league's workspace
   (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
-  (`docs/FODS-CONNECTOR.md`).
+  (`docs/FODS-CONNECTOR.md`); `src/baseball.ts` the baseball side's page readers (roster, transaction log, bids,
+  waivers, trade block, calendar, offseason pages; `docs/BASEBALL-DESK.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
   `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`); `src/mlb` the MLB ones (the Lahman database, the canonical
   MLB season line: `docs/MLB-DATA-SOURCES.md`).
@@ -184,7 +189,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -243,8 +248,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380);
   ESPN's per-player news in the same sweep (Kyle's ~20 players in one connection) about 1-2 a night, ≈45 (≈425); a
   same-day refresh after a trade (build B: the salaries and the sweep again, at most two automatic a day plus the
-  button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the rest is the room for Yahoo
-  in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
+  button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the baseball GM desk
+  (`baseball-desk`, once a morning) about 2-3 a day and about 4 more on Mondays (all 30 rosters), ≈90 a month (≈590);
+  the rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
   with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11), and it starts the baseball workspace's read
   (`baseball-slack`, `SLACK_BASEBALL_USER_TOKEN`, SETUP §16) with no schedule of its own; `scans-dispatch` (every 15
   min, micro) makes 8 of the free plan's 10 schedules.
