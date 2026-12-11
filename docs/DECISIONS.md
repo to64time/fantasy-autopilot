@@ -860,7 +860,7 @@ Kept verbatim so nothing of the old wording is lost.
 - About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
   MLB's Stats API.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6i: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6j: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
@@ -919,7 +919,7 @@ Kept verbatim so nothing of the old wording is lost.
   `docs/BASEBALL-DESK.md`. The hour (after 8 AM PT), the Monday read of all 30 rosters and what counts as mattering
   are the build's picks, not his words: each change goes in `desk.json` or `mlb/desk.ts`.
 
-**Dec 11** (Fri, about 8:20 PM PST; the thread on GitHub's "90% of the Actions minutes" email)
+**Dec 10** (Thu, about 8:20 PM PST, written as Dec 11 at first; the thread on GitHub's "90% of the Actions minutes" email)
 - Actions minutes, after GitHub's email that 90% of December's 2,000 were used by Dec 11 ("i thought you fixed
   this"). What the runs showed: the November cuts work (59 draft runs skipped at no cost), but CI still ran 134 times
   at about 11 minutes each (the tests alone take 14 minutes; about 13 pull requests a day on Dec 7-8), about 1,400
@@ -931,3 +931,17 @@ Kept verbatim so nothing of the old wording is lost.
   CI on changed packages only stay open if he wants GitHub's check back. Replaces Nov 22's CI on each pull request
   and Nov 30's "CI only when PR is ready" (drafts are no longer needed). Lives in `.github/workflows/ci.yml` and
   CLAUDE.md → Commands → CI.
+
+**Dec 11** (Fri, about 7:43 AM PST; the thread "Cut GitHub Actions minutes")
+- With GitHub's usage page (1,806 of the account's 2,000 December minutes; this repo about 1,495, 80% of the account's
+  cost): "is project is using all my mins", then **"we need to come up with a plan that makes this stop"**. What the
+  runs showed: CI on pull requests was 1,388 of the repo's 1,496 minutes (93%); no CI run since PR #244 merged (Thu
+  Dec 10, 8:32 PM PST); the rest is Deploy jobs (95, 44 runs, about 2 minutes each, nearly all with a change to the
+  jobs), Set up database (9) and Trigger.dev runs (4). No workflow has a schedule: every automation runs on
+  Trigger.dev, Vercel or claude.ai, none on Actions. Read as: keep CI off pull requests; Deploy jobs only when the
+  jobs changed and once per batch of merges; a check of the month before each deploy (`pnpm actions:minutes`, Kyle
+  asked past 1,600); a lighter deploy (the jobs' typecheck only) and shorter time limits. The plan is the session's
+  reading of his ask, not his words. The $0 Actions budget in GitHub's billing (a hard stop at 2,000; only deploys
+  pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
+  PST); he sets it himself, a session never changes billing. Lives in
+  `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.

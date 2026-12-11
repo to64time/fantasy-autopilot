@@ -6,7 +6,25 @@ entries as they were written.
 
 ---
 
-## Session 6h (no CI on pull requests) — Fri Dec 11, 2026, from about 8:15 PM PST: the branch `claude/focused-galileo-dslnah`
+## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
+- Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
+  "is project is using all my mins", then "we need to come up with a plan that makes this stop".
+- Every December run's jobs from GitHub's API, each rounded up to a whole minute: 1,495 (GitHub's own figure, to the
+  minute). CI on pull requests 1,387 (132 billed runs, about 10 minutes each); Deploy jobs 95 (44 runs: a typecheck of
+  about 40 seconds and Trigger.dev's deploy of about 45; 42 of the 44 had a change to the jobs since the deploy
+  before, one dispatched twice within 5 seconds); Set up database 9; Trigger.dev runs 4. No run at all since PR #244
+  merged (Thu Dec 10, 8:32 PM PST). No workflow has a schedule. November: 2,023 for this repo (CI 1,974).
+- Built: `pnpm actions:minutes` (`tools/actions-minutes.ts`, `tools/lib/actions-minutes.ts`, tests in
+  `packages/backtest/test/tool-actions-minutes.test.ts`; 1,496 for December, a re-run's first attempt counted);
+  Deploy jobs typechecks only the root project (the site's 12-15 seconds left to Vercel's build) and stops at 10
+  minutes; Set up database and Trigger.dev runs at 5; CLAUDE.md → Commands → Actions minutes (deploy only when the
+  jobs changed, once per batch, check the month first, ask Kyle past 1,600). Session 6h's dates corrected to Thu Dec
+  10 PM (they were written as Fri Dec 11).
+- Asked Kyle on a card whether to set a $0 Actions budget (his own click in GitHub's billing, never a session's).
+
+---
+
+## Session 6h (no CI on pull requests) — Thu Dec 10, 2026, from about 8:15 PM PST (written as Fri Dec 11 at first): the branch `claude/focused-galileo-dslnah`
 - Kyle sent GitHub's email (7:35 PM): 90% of the Actions minutes included for the account used. "i thought you fixed
   this".
 - The runs since Dec 1, from GitHub's API (250 runs; minutes from each run's start and end, rounded up): CI 193 runs
@@ -191,7 +209,7 @@ entries as they were written.
 
 ---
 
-## Session 6i (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+## Session 6j (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
 - Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
   and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
   the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for
