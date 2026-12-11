@@ -1,0 +1,102 @@
+# The baseball GM desk (Gwinnett Stripers, AAA on FODS)
+
+Kyle, Dec 10 2026, picking the first of the project chat's builds: "and start on 1 if you can do both". Item 1 was
+"Baseball GM desk. A morning read of your roster, the league's moves and the Slack, with pushes when something
+matters." The desk **reads only**. Every move in the baseball league is Kyle's own, on FODS. Nothing is registered for
+the league, nothing acts for it, and nothing is posted in its Slack.
+
+## When it runs
+- The task `baseball-desk` has no schedule of its own, so the free plan's 10 schedules are unchanged. The first hourly
+  `hawks-slack` run at or after `readAfterHour` (8 AM Pacific, in `leagues/baseball/desk.json`) starts it. Its
+  idempotency key is `baseball-desk-<Pacific date>`, so it runs once a day. `hawks-slack` fires up to an hour after its
+  cron time, so the read lands between about 8 and 9:30 AM PT.
+- It starts only when `BROWSERLESS_TOKEN` is set. It takes the same concurrency slot as the Hawks' FODS reads
+  (`hawksExecutorLimit`), so only one Browserless browser is open at a time.
+- **Every Monday** (`rostersWeekday` 1), the read also covers all 30 AAA rosters. It does the same on any morning when
+  no rosters were read in the last 8 days, which includes the very first read. The rosters are stored as
+  `baseball-league-rosters` for the player values and a future trade finder. The thread "Build the baseball projection
+  model" uses them.
+
+## What it reads
+Only FODS's `/baseball/` pages, never the NBA side (Kyle, Dec 10: "make sure its the baseball one"). It uses the
+read-only cloud browser (`openFods()`): the stored FODS login, the same as basketball's, signs in, and every POST is
+refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 or more, and any page that lands off
+`/baseball`.
+
+| Page | URL (league_id = AAA) | Parser (`@fa/connector-fods` `baseball.ts`) |
+|---|---|---|
+| Gwinnett's roster | `/baseball/roster/<team id>` | `parseBaseballRoster`: counts, financials by year, players with contracts by year |
+| Transaction log | `/baseball/activity?league_id=` | `parseBaseballActivity`: times in UTC; only AAA rows are kept |
+| Pending free-agent bids | `/baseball/bids/pending?league_id=` | `parsePendingBids` |
+| Waivers | `/baseball/waivers?league_id=` | `parseWaivers` |
+| Trade block | `/baseball/trade-block?league_id=` | `parseTradeBlock`: team, player, contract, notes |
+| Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
+| Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5, FYPD lottery | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
+
+That is 14 pages a morning, plus 29 rosters on Mondays (Gwinnett's is read once). The pages captured on Dec 10 are
+the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).
+
+If one page fails, it is listed under "Not read" and the rest of the read stands. If FODS asks for a sign-in that the
+stored login cannot pass, the whole read stops (see "When it fails").
+
+## What counts as "matters" (the push)
+`@fa/planner` `mlb/desk.ts` `buildBaseballDesk` compares the morning's read with the last one. Where a page was
+missed, it compares with the newest read that had it (`deskBaseline`, which looks back over the last 7 reads). A
+missed page therefore neither hides the next morning's news nor brings old news back as new. These are the items, in
+this order:
+
+1. A count over its limit (26-man, 40-man, SP on the 26-man). Extensions and restructures are left out: FODS's
+   "Extensions 3/2" is shown on the Gwinnett section as a question for the commissioner, not pushed every morning.
+2. A change on Gwinnett's roster: a player in or out, moved, or with a changed contract.
+3. A move that names Gwinnett.
+4. An AAA trade.
+5. A division rival adding a player (NL East: Lehigh Valley, Syracuse, Jacksonville, Rochester).
+6. "and N other AAA moves", shown only when one of 3-5 is there.
+7. New pending free-agent bids.
+8. New players on waivers.
+9. A change on an offseason page: "<page> on FODS: <what is new>". For example, the draft room opening, QOs set, or
+   the commissioner setting TC salaries.
+10. New dates on the league calendar.
+11. A calendar date exactly 7, 3, 1 or 0 days away.
+
+The push comes only when something is on that list. It is titled "Gwinnett Stripers desk, <weekday>, <date>", shows at
+most 6 lines, and adds "and N more on the site" when there is more. It goes through `push()`: the Slack DM and the
+app, group `intel`, kind `baseball-desk`, no league.
+
+The first read sends one summary instead, titled "Gwinnett Stripers desk is on": the roster counts, 2027 payroll
+against the tax line, the last AAA move, the calendar, and "From now on: a push only when something changes that
+matters."
+
+The league's Slack posts are listed on the desk but never pushed again. The hourly `baseball-slack` read already
+pushes them.
+
+## Where to see it
+The site's **Baseball** page (`/baseball`, linked from home) shows the newest `baseball-desk` snapshot in these
+sections: What matters, Gwinnett, League moves, Market, Offseason windows, Calendar, Slack, Reads.
+
+## What it stores
+All of it goes in `snapshots` with `league_id` null:
+- `baseball-desk-read`: the morning's parsed read.
+- `baseball-desk`: what the page and push show.
+- `baseball-league-rosters`: Mondays only, `{readAt, leagueId, teams[]}`, each team a `parseBaseballRoster` result
+  with its `teamId`.
+
+Each kind's period key is the Pacific date. `pruneBaseballDesk` keeps 45 days, and always the newest of each kind.
+
+## When it fails
+- If nothing at all could be read, or FODS stopped the sign-in, the run raises one non-blocking exception
+  `baseball-desk-failed` (league null) and sends one push, "Baseball desk: the FODS read stopped". It does this once
+  while the problem lasts; the next good read closes the exception.
+- A refused stored login is the same login the Hawks' salary reads use, so their own exception will say the same thing.
+
+## Cost
+About 2-3 Browserless units a morning (14 pages in one or two connections, including the sign-in), plus about 4 more
+on Mondays for the rosters. That comes to about 90 a month out of the free plan's 1,000. No new service, no new
+secret, no migration.
+
+## What FODS's baseball side looked like (Dec 10 2026)
+- All 2026 dates have passed. The 2027 calendar says "No dates set for 2027 yet."
+- The MLB league is already making team-control tenders for 2027. AAA's last move was Nov 27 PT.
+- The draft room is closed. Bids and waivers are empty. The trade block lists 55 players from 19 teams.
+- Gwinnett: 26-man 25/26, 40-man 40/40 (full), SP 6/6, minors 80. FODS shows "Extensions 3/2", which is over its own
+  limit and a question for the commissioner. 2027 payroll is $217.4M, $26.6M under the $244M tax line.

@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 10, 2026, about 7:15 PM PST (Session 6f: Kyle's baseball team and the league's rules, PR on `claude/project-thread-ursdc4`; Session 6e: the tank tracker, PR on `claude/project-thread-cmi4bw`; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 10, 2026, about 7:30 PM PST (Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,8 +13,18 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The tank tracker** (Session 6e, PR on `claude/project-thread-cmi4bw`; live once merged, Deploy jobs runs and
-  Vercel builds; no migration; `docs/TANK-TRACKER.md`). Kyle: "ok lets start with 1" (the tank tracker). After each
+- **The baseball GM desk** (Session 6g, PR on `claude/project-thread-ursdc4`; live once merged, Deploy jobs runs and
+  Vercel builds; no migration, no new secret; `docs/BASEBALL-DESK.md`). Kyle: "and start on 1 if you can do both"
+  (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
+  `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads FODS's AAA pages in the
+  read-only cloud browser with the stored FODS login (`/baseball/` only): Gwinnett's roster, the transaction log,
+  bids, waivers, the trade block, the calendar, seven offseason pages; all 30 rosters on Mondays
+  (`baseball-league-rosters`, for the projection thread). One push when something matters (a roster change, a move
+  with Gwinnett, a trade, an NL East add, new bids or waivers, an offseason page changing, a date 7/3/1/0 days away);
+  the first read is one summary ("Gwinnett Stripers desk is on"). Site: the Baseball page. About 90 Browserless units
+  a month.
+- **The tank tracker** (Session 6e, PR #239 merged Dec 10, about 5:15 PM PST; Deploy jobs done; Vercel's git build
+  never started, so the production deployment was made by hand; no migration; `docs/TANK-TRACKER.md`). Kyle: "ok lets start with 1" (the tank tracker). After each
   finish-odds build (nightly sweep, same-day refresh) the `hawks-tank` snapshot: the line between the 3rd- and the
   4th-worst record (cushion in games and projected wins, magic number), the race (strength against the league average,
   the week's change), the trend, each G-League call-up's cost (projected now: `inputs.stash`), tonight's ideas that
@@ -35,8 +45,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   read and the claude.ai Slack connector are unchanged. What the browser read showed on Dec 9: the league is moving
   "completely" to FODS (the commissioner, Dec 8), points scoring by the look of the posts, the offseason and draft start once the openings are
   filled, a 6-pick draft lottery; no rules document in the last 90 days.
-- **Kyle's baseball team and the league's rules** (Session 6f, PR on `claude/project-thread-ursdc4`; data only, nothing
-  acts for the league yet). Kyle (Dec 10): "i have my baseball team now"; "please do a deeep dive on everything in this
+- **Kyle's baseball team and the league's rules** (Session 6f, PR #240 merged Dec 10, 6:06 PM PST; data only, nothing
+  acts for the league). Kyle (Dec 10): "i have my baseball team now"; "please do a deeep dive on everything in this
   league"; "make sure its the baseball one"; the baseball FODS login is the same as basketball's. His team: the
   **Gwinnett Stripers** in the Moneyball Dynasty **AAA** league, on **FODS only** (FODS roster
   `1db017ca-548e-4e3c-a419-863e4981d64d`, AAA league_id `22222222-2222-2222-2222-222222222222`). The deep dive (a Claude
@@ -46,7 +56,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   `leagues/baseball/sources/fods-2026-12-10.txt`; `leagues/baseball/intake.json` has 38 of 50 answered, every
   required rule in, 83 of 83 quotes found; `leagues/baseball/ruleset.v1.json` is its draft ruleset (status `draft`,
   6 provisions for Justin: the 2027 dates, the intentional walk, the lineup lock, the fees). Reading FODS's baseball
-  pages took Kyle's PC browser (the cloud container blocks the site); cloud `fods-page` reads allow `/nba` paths only.
+  pages took Kyle's PC browser (the cloud container blocks the site); since Session 6g the cloud's `fods-page` read and
+  the desk take `/baseball/...` paths.
 - **The baseball league's groundwork** (Session 6c, PR #234 merged Dec 8, Set up database done). The rules intake
   (`docs/LEAGUE-INTAKE.md`, `pnpm league:intake`, `leagues/templates/mlb-dynasty.intake.json`), sport-neutral rules
   and scoring for MLB, the free MLB history (`pnpm mlb:history`, `docs/MLB-DATA-SOURCES.md`). The projections are the
@@ -192,9 +203,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The tank tracker** (Session 6e): merge the PR, then Deploy jobs and Vercel. The guard's levels (1 win, 2 points
-  of bottom-3 chance) and the push thresholds are the build's picks (`leagues/autopilot.json`, `front-office.json`
-  `tank`): his word changes them.
+- **The tank tracker** (Session 6e): the guard's levels (1 win, 2 points of bottom-3 chance) and the push thresholds
+  are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
+- **The baseball GM desk** (Session 6g): merge the PR, then Deploy jobs and Vercel. The hour (after 8 AM PT), the
+  Monday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
 - **The baseball league**: pick Gwinnett's direction for 2027 (the deep dive's question: compete for the NL East, or
   retool); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
@@ -223,12 +235,12 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
-0. The tank tracker: after the merge and Deploy jobs, check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
+0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.
-0. The baseball league: merge Session 6f's PR (data and tests only, no deploy); then the morning GM desk and pushes for
-   Gwinnett, and FODS's baseball pages in the cloud with the stored FODS login (allow `/baseball/...` paths in the
-   `fods-page` read: a code change and Kyle's merge card).
+0. The baseball desk: after the merge and Deploy jobs, check the next morning's read (after 8 AM PT): the
+   `baseball-desk`, `baseball-desk-read` and `baseball-league-rosters` snapshots (league null), the "Gwinnett Stripers
+   desk is on" push, the Baseball page live; tell the thread "Build the baseball projection model" the rosters landed.
 1. Merge the G-League PR #210 after CI; Set up database (migrations 0014 autopilot, 0015 G League), `pnpm db:seed`,
    Deploy jobs, and check `/autopilot` live. Then the G-League rating model (Kyle: "Full backtested model first";
    rules pre-registered in `docs/GLEAGUE-RATING.md`): Kyle's PC chat pulls ESPN's G-League history to the branch, then
