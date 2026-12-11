@@ -46,6 +46,7 @@ import { cancelOpenLineups } from "./auto";
 import { type BrowserRead, type JsonBrowser, type JsonPage, connectBrowserless, readJsonInBrowser } from "./browserless";
 import { env, repoFile } from "./env";
 import { frontOfficeConfig, knownSeason } from "./hawks-contracts";
+import { type TankGame, tankGameMatters } from "@fa/planner/nba-tank";
 
 export interface HawksSources {
   /** The ruleset the plan runs under (set by `loadHawksSources` callers; the matchup helpers need it). */
@@ -267,6 +268,12 @@ export interface HawksDayPlan {
   /** The period's other head-to-head opponents (Fantrax pairs each team with two a period; audit BUG-154). */
   moreMatchups?: HawksMatchup[];
   matchupNote?: string;
+  /**
+   * The game for the tank (Kyle, Dec 10 2026, the tank tracker; docs/TANK-TRACKER.md): the Hawks' bottom-3 chance if
+   * they win this matchup and if they lose it, from last night's finish odds. Words only: the lineup stays the best one
+   * (Kyle, Dec 6 2026: "Keep best lineups on auto").
+   */
+  tankGame?: TankGame;
   /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
   lockCheck: HawksLockCheck;
   /** Human text for the alert and the ledger explanation. */
@@ -652,6 +659,39 @@ export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSo
   return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}), picks: roster.picks ?? [], ...(namesakes ? { namesakes } : {}) };
 }
 
+/**
+ * The G-League unit (Fantrax's "minors") projected as if called up, for the tank tracker's call-up costs (Kyle, Dec 10
+ * 2026; docs/TANK-TRACKER.md): the same id matching, injury report and rest-of-season projection as the main roster's
+ * (`hawksTeamValues`), each player as a bench player of the main roster. A player with no NBA team or no projection is
+ * left out (a call-up of his adds nothing the forecast can see).
+ */
+export function stashProjections(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> }): Array<{ id: string; name: string; positions: string[]; status: string; nbaTeam?: string; perGame: number; pPlay: number }> {
+  const { roster, sources, date } = input;
+  const minors = roster.players.filter((p) => p.status === "minors");
+  if (!minors.length) return [];
+  const ruleset = hawksRuleset(sources);
+  const resolved = resolveNbaIds(minors.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
+  const inputs: RosPlayerInput[] = [];
+  for (const p of minors) {
+    const m = resolved.get(p.scorerId)!;
+    if (!m.athleteId) continue;
+    const espn = sources.espnRosters.find((r) => r.athleteId === m.athleteId);
+    if (!espn?.team) continue;
+    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined);
+    // Projected as a main-roster player would be: the status is the forecast's, not the G-League unit's.
+    inputs.push(rosInput({ ...p, status: "reserve" }, m.athleteId, espn.team, report.injury, sources, date, input.fit));
+  }
+  if (!inputs.length) return [];
+  const ros = nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs });
+  const byId = new Map(minors.map((p) => [p.scorerId, p]));
+  return ros
+    .filter((r) => r.perGame > 0 && r.pPlay > 0 && r.team)
+    .map((r) => {
+      const p = byId.get(r.id)!;
+      return { id: r.id, name: r.name, positions: p.positions, status: "reserve", ...(r.team ? { nbaTeam: r.team } : {}), perGame: Math.round(r.perGame * 100) / 100, pPlay: Math.round(r.pPlay * 100) / 100 };
+    });
+}
+
 /** Pure: the day's plan from a roster and the sources. */
 export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
@@ -735,6 +775,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
     lines.push(`Matchup vs ${m.opponentName}, ${span}: P(win) ${(100 * m.pWin).toFixed(0)}% (${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected; my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)})${m.rosterNote ? `; ${m.rosterNote}` : ""}.`);
   }
   if (!p.matchup && p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
+  if (p.tankGame && tankGameMatters(p.tankGame)) lines.push(p.tankGame.line);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
   if (lock) lines.push(lock);

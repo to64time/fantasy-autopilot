@@ -19,6 +19,8 @@ export const PRUNE_KEEP_DAYS: Readonly<Record<string, number>> = {
   "hawks-league-contracts": 30,
   // The same-day refresh's trade list (build B), a row per change: three days of trades in each.
   "hawks-refresh": 7,
+  // The tank tracker (Dec 10 2026): rebuilt whole each night and refresh; the trend reads the finish odds, not these.
+  "hawks-tank": 30,
 };
 
 /** The site's tap trail (apps/web/lib/taps.ts, Dec 6 2026): one small row per button post, no league, kept 30 days. */

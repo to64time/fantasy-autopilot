@@ -18,6 +18,7 @@ import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { nbaSeasonOfDay } from "@fa/models";
+import { type TankConfig, parseTankConfig } from "@fa/planner/nba-tank";
 
 export const HAWKS = "hawks";
 export const CONTRACTS_ACTOR = "operations:contracts";
@@ -47,6 +48,8 @@ export interface FrontOffice {
   quotes?: ResignQuote[];
   /** The summer plan (docs/OFFSEASON-PLANNER.md → Summer 2027): how a signing's salary is charged (`SummerCharge`). */
   summer?: { charge?: SummerCharge };
+  /** The tank tracker (Kyle, Dec 10 2026; docs/TANK-TRACKER.md): the target and the push thresholds. */
+  tank?: TankConfig;
 }
 
 /** `summer` from front-office.json: only a known charge passes (a typo fails loudly, never a silent default). */
@@ -61,7 +64,7 @@ export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
   const trades = raw.trades ? parseTradeRules(raw.trades, raw.trades.weights?.length ?? 0) : undefined;
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}), ...(raw.gLeague ? { gLeague: raw.gLeague } : {}), ...(raw.pickups ? { pickups: raw.pickups } : {}), ...(raw.quotes ? { quotes: parseResignQuotes(raw.quotes) } : {}), ...(raw.summer !== undefined ? { summer: parseSummerConfig(raw.summer) } : {}) };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}), ...(raw.gLeague ? { gLeague: raw.gLeague } : {}), ...(raw.pickups ? { pickups: raw.pickups } : {}), ...(raw.quotes ? { quotes: parseResignQuotes(raw.quotes) } : {}), ...(raw.summer !== undefined ? { summer: parseSummerConfig(raw.summer) } : {}), ...(raw.tank !== undefined ? { tank: parseTankConfig(raw.tank) } : {}) };
 }
 
 /**

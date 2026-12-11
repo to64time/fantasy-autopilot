@@ -100,6 +100,17 @@ describe("buildWeeklyReport", () => {
     expect(section("hawks").lines.join("\n")).not.toContain("Clippers");
   });
 
+  it("adds the tank tracker's line and the call-ups that would cost the tank, only from the same night or later", () => {
+    const cost = { wins: [15.6, 17.0] as [number, number], bottomThree: [0.975, 0.88] as [number, number], firstPick: [0.05, 0.05] as [number, number], hurts: true, line: "Hurts the tank: +1.4 wins, bottom 3 98% → 88%." };
+    const tank = { date: "2026-12-05", line: { rank: { from: 3, to: 7, text: "tied 3rd-7th worst" }, status: "tied" as const, line: { teamId: "okc", name: "Oklahoma City Thunder", wins: 13, losses: 32, expectedWins: 21.7 }, cushion: 0, projectedCushion: 6.1, magic: 37, gamesLeft: 36 }, callUps: [{ id: "p", name: "Darryn Peterson", nbaTeam: "UTA", perGame: 31, pPlay: 0.9, cost }] };
+    const lines = buildWeeklyReport(base({ hawks: { ...base().hawks, tank } })).sections.find((s) => s.id === "hawks")!.lines.join("\n");
+    expect(lines).toContain("The line: level (0 games) against Oklahoma City Thunder (13-32), 6.1 projected wins of cushion; magic number 37.");
+    expect(lines).toContain("A call-up would cost the tank: Darryn Peterson (+1.4 wins, bottom 3 98% → 88%).");
+    const stale = buildWeeklyReport(base({ hawks: { ...base().hawks, tank: { ...tank, date: "2026-12-01" } } })).sections.find((s) => s.id === "hawks")!.lines.join("\n");
+    expect(stale).not.toContain("The line:");
+    expect(stale).not.toContain("A call-up");
+  });
+
   it("lists the open talks with whose move it is and the week's closes", () => {
     expect(section("trades").headline).toBe("Trades: 2 open; your move: Denver Nuggets.");
     expect(section("trades").lines.some((l) => l.startsWith("Closed this week: Minnesota Timberwolves, dead"))).toBe(true);

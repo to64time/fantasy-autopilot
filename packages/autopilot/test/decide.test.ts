@@ -97,6 +97,34 @@ describe("decide", () => {
   });
 });
 
+describe("the tank guard (the tank tracker, Dec 10 2026)", () => {
+  const guarded: Policy = loadPolicy({
+    version: 1,
+    leagues: { hawks: { tiers: { set_lineup: "auto", gleague_bid: "veto", trade_pitch: "approve" }, limits: { tankGuard: { bottomThreeDrop: 0.02, winsAdded: 1 } } } },
+  });
+  const hurts = { winsAdded: 1.3, bottomThreeDrop: 0.075, line: "Hurts the tank: +1.3 wins, bottom 3 98% → 90%." };
+  it("is in the policy file: 2 points of bottom-3 chance or one win", () => {
+    expect(loadPolicy(policyFile).leagues.hawks?.limits.tankGuard).toEqual({ bottomThreeDrop: 0.02, winsAdded: 1 });
+  });
+  it("lifts a move that hurts the tank to Approve, with the cost as the reason", () => {
+    const v = decide(guarded, { ...bid(1000), tank: hurts }, base);
+    expect(v.outcome).toBe("ask");
+    expect(v.tier).toBe("approve");
+    expect(v.reasons).toContain(`hurts the tank: ${hurts.line}`);
+    expect(decide(guarded, { ...bid(1000), tank: { winsAdded: 0.2, bottomThreeDrop: 0.005 } }, base).outcome).toBe("veto");
+    expect(decide(guarded, { ...bid(1000), tank: { winsAdded: 0, bottomThreeDrop: 0.02 } }, base).outcome).toBe("ask");
+  });
+  it("still says it on a move already at Approve, and never touches the lineup", () => {
+    const v = decide(guarded, pitch({ tank: hurts }), base);
+    expect(v.tier).toBe("approve");
+    expect(v.reasons).toContain(`hurts the tank: ${hurts.line}`);
+    expect(decide(guarded, { leagueId: "hawks", kind: "set_lineup", subject: "Lineup", tank: hurts }, base).outcome).toBe("act");
+  });
+  it("does nothing in a league without a guard", () => {
+    expect(decide(policy, { ...bid(1000), tank: hurts }, base).outcome).toBe("veto");
+  });
+});
+
 describe("helpers", () => {
   it("matches untouchables by full name or last name, ignoring accents and case", () => {
     expect(isUntouchable("Darryn Peterson", ["Peterson"])).toBe(true);

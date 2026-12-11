@@ -52,6 +52,12 @@ describe("the to-do list", () => {
     expect(moveGain(waiting)).toBe("+12.3 pts projected");
   });
 
+  it("puts a Hawks move's tank cost first, and leaves out a cost that is about the same (the tank tracker)", () => {
+    expect(moveGain({ explanation: { summary: "Pitch", tank: { hurts: true, line: "Hurts the tank: +1.3 wins, bottom 3 98% → 90%." } } })).toBe("Hurts the tank: +1.3 wins, bottom 3 98% → 90%.");
+    expect(moveGain({ explanation: { expected: 30, currentExpected: 28, tank: { hurts: false, line: "Helps the tank: -0.6 wins, bottom 3 95% → 97%." } } })).toBe("Helps the tank: -0.6 wins, bottom 3 95% → 97%. · +2.0 pts projected");
+    expect(moveGain({ explanation: { summary: "Offer", tank: { hurts: false, line: "Tank: about the same (+0.1 wins, bottom 3 98%)." } } })).toBeUndefined();
+  });
+
   it("a move waiting for Approve whose type left the ladder is a by-hand item; an approved one waiting to run can be cancelled (audit BUG-012, BUG-014)", () => {
     const reply = { ...base, id: "a7", type: "trade_respond", status: "awaiting_approval", explanation: { summary: "Reject Team 4's offer" } };
     const canRun = (_league: string, type: string) => type === "set_lineup";

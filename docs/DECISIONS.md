@@ -870,3 +870,12 @@ Kept verbatim so nothing of the old wording is lost.
   Slack app ("Baseball league reader") was created and installed from his browser; 12:52 PM: **"take over my cpmuter
   and do that please"** for the token: everything around it was done for him, and the token's paste into Trigger.dev
   stays his (Ctrl+V, Save), as CLAUDE.md says for every secret.
+
+**Dec 10** (Thu, about 1:35 PM PST; the project chat, then the thread "Build the Hawks tank tracker")
+- **"ok lets start with 1"**, picking the first of the project chat's ideas: "Tank tracker. Shows live standings
+  against the bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or
+  trade hurts the tank." Built on his targets of Dec 6 (a bottom-3 finish; "Keep best lineups on auto": the tracker
+  never changes a lineup, it says what the day's game is worth). Lives in `@fa/planner` `nba/tank.ts`,
+  `apps/worker/src/lib/hawks-tank.ts`, the Tank tab, `leagues/hawks/front-office.json` `tank`, and the autopilot's
+  guard `leagues/autopilot.json` hawks `limits.tankGuard`; `docs/TANK-TRACKER.md`. The guard's levels (1 win, 2 points
+  of bottom-3 chance) and the push thresholds are the build's picks, not his words: each change goes in those files.

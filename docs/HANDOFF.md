@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 9, 2026, about 1:15 PM PST (Session 6d: the baseball league's Slack read, PR on `claude/project-thread-6zxzik`; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged, first run Wed Dec 9; Session 5y: the league admin desk, PR #231 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 10, 2026, about 2:05 PM PST (Session 6e: the tank tracker, PR on `claude/project-thread-cmi4bw`; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,17 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The tank tracker** (Session 6e, PR on `claude/project-thread-cmi4bw`; live once merged, Deploy jobs runs and
+  Vercel builds; no migration; `docs/TANK-TRACKER.md`). Kyle: "ok lets start with 1" (the tank tracker). After each
+  finish-odds build (nightly sweep, same-day refresh) the `hawks-tank` snapshot: the line between the 3rd- and the
+  4th-worst record (cushion in games and projected wins, magic number), the race (strength against the league average,
+  the week's change), the trend, each G-League call-up's cost (projected now: `inputs.stash`), tonight's ideas that
+  hurt. One push a night at most (start, a drop of 5 points, a floor, out of the 3 worst by record, the Hawks
+  stronger, a rival weaker). Every move with a cost carries it: pitches (hurting ideas pitched last), deadline targets,
+  counters, pickups, the to-do; the autopilot lifts a move over the guard (1 win or 2 points) to Approve. The lineup
+  run splits the day's game (loss vs win) and adds a line to the push when it matters; lineups stay the best (Kyle,
+  Dec 6). Site: the Tank tab. Dec 10's numbers: 13-33, bottom 3 98%, tied 3rd-5th worst, Oklahoma City the line
+  (6.2 projected wins of cushion), magic number 37.
 - **The baseball league's Slack, read hourly** (Session 6d, PR on `claude/project-thread-6zxzik`; live once merged
   and Deploy jobs runs; no migration; `docs/SLACK-INTEL.md` → The baseball league's workspace, SETUP §16). Kyle: "im
   in the slack for the baseball league just dont have my team yet", then "yes" and "take over my cpmuter and do that".
@@ -174,6 +185,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The tank tracker** (Session 6e): merge the PR, then Deploy jobs and Vercel. The guard's levels (1 win, 2 points
+  of bottom-3 chance) and the push thresholds are the build's picks (`leagues/autopilot.json`, `front-office.json`
+  `tank`): his word changes them.
 - **The baseball league**: paste `SLACK_BASEBALL_USER_TOKEN` into Trigger.dev (the form was left open for him),
   merge the Slack-read PR and Deploy jobs; say whether Gwinnett is his team (`leagues/baseball/slack.json` `myTeam`);
   the commissioner answered his Dec 8 DM on Dec 9, 12:57 PM: "I’ll get you added right now." (no team or fees named
@@ -205,6 +219,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. The tank tracker: after the merge and Deploy jobs, check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
+   snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
+   live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.
 0. The baseball Slack read: after the merge, Deploy jobs and the token, check the first `baseball-slack` run (the
    `baseball-slack-messages` snapshot's `identity.teamId` is `T04N19DPL3U`, the summary push arrived), then fill
    `leagues/baseball/intake.json` from the `baseball-slack-digest` (quotes word for word). The GM session's first

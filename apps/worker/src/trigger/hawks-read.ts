@@ -31,6 +31,9 @@ import { requireRuleset } from "@fa/rules";
 import { repoFile } from "../lib/env";
 import { hawksExecutorLimit } from "./hawks-execute";
 
+/** The tank tracker's push (Kyle, Dec 10 2026; docs/TANK-TRACKER.md): opens the Tank tab. */
+const tankPushTo = (db: Db) => (p: { title: string; body: string }) => notifyHawks(db, { group: "intel", kind: "hawks-tank", title: p.title, body: p.body, mode: "info", path: "/l/hawks/tank", expiresAt: new Date(Date.now() + 2 * 86_400_000) });
+
 /** A trade that touches one of Kyle's open offers, after the read that covered it (build B, Dec 3 2026). */
 const tradePush = (db: Db) => (p: RefreshPush) => notifyHawks(db, { group: "intel", kind: "hawks-trade-refresh", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) });
 
@@ -45,7 +48,7 @@ function readDeps(db: Db): ReadDeps {
     refresh: {
       sweep: async (now) => {
         const season = env.nbaSeason();
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList });
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList, tankNotify: tankPushTo(db) });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
@@ -172,6 +175,8 @@ export const hawksLeague = task({
           fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
           notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
         },
+        // The tank tracker's alerts (Kyle, Dec 10 2026): one push a build at most, only when something moved the tank.
+        tankNotify: tankPushTo(db),
       });
       logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
       // The day's trades the sweep covers (build B): their Fantrax check, and a push for one that touches an open offer.

@@ -55,6 +55,8 @@ export function buildFinishOdds(input: {
   seed?: number;
   /** The rookie draft board's inputs (docs/DRAFT-BOARD.md): the slot curve and the rookie scale by slot. */
   board?: { slotValue: (n: number, y: number) => number; scale?: readonly number[]; watch?: WatchList };
+  /** The Hawks' G-League unit projected as if called up (`stashProjections`): the tank tracker's call-up costs. */
+  stash?: readonly FinishPlayer[];
 }): FinishSnapshot {
   const notes: string[] = [];
   const playing = new Map<string, Set<string>>();
@@ -142,6 +144,7 @@ export function buildFinishOdds(input: {
       periods: left.map((p) => ({ period: p.period, dates: p.dates })),
       playing: Object.fromEntries(left.flatMap((p) => p.dates).map((d) => [d, [...playingOn(d)].sort()])),
       mu: Object.fromEntries(teams.map((t) => [t.teamId, t.mu.map(round2)])),
+      ...(input.stash ? { stash: { [input.myTeamId]: input.stash.map((p) => ({ ...p, perGame: round2(p.perGame), pPlay: round2(p.pPlay) })) } } : {}),
     },
     ...(pending ? { pending } : {}),
     ...(board ? { board } : {}),
