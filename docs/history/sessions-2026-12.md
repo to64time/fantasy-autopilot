@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6h (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
+## Session 6i (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
 - Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
   turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
   compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
@@ -26,6 +26,24 @@ entries as they were written.
 - Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
   never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
   list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
+## Session 6h (no CI on pull requests) — Fri Dec 11, 2026, from about 8:15 PM PST: the branch `claude/focused-galileo-dslnah`
+- Kyle sent GitHub's email (7:35 PM): 90% of the Actions minutes included for the account used. "i thought you fixed
+  this".
+- The runs since Dec 1, from GitHub's API (250 runs; minutes from each run's start and end, rounded up): CI 193 runs
+  (101 passed, 30 cancelled by a newer push, 3 failed, 59 drafts skipped at no cost), about 1,400 minutes; Deploy
+  jobs 44 runs, about 100; Set up database 9; Trigger.dev runs 4. A passing CI run's median is 11.5 minutes, the
+  longest 19; in one run of Dec 10 the tests took 14.5 minutes, the typecheck 44 seconds, the install 4 seconds. By
+  day: Dec 7 about 340 minutes, Dec 8 about 410. 40 branches; the two most expensive had 13 and 11 runs. So the
+  November cuts hold (no run on main, none on drafts, none on docs), and the cost is the number of ready pull
+  requests times a suite that has grown to 14 minutes. Other repositories on the account were not read (outside
+  this session's access).
+- Asked multiple choice; Kyle: "how can i make it so i dont run out". Built the first choice: `ci.yml` runs on
+  `workflow_dispatch` only; CLAUDE.md's CI rule now has each session run `pnpm check` before its PR is merged.
+  DECISIONS (Dec 11, with the notes on Nov 22 and Nov 30), the handoff.
+- Not done: nothing makes the suite faster; CI on changed packages only and a runner on his PC stay open.
 
 ---
 

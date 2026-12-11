@@ -878,7 +878,7 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
   / `pit.py`: a DuckDB lake in `data/mlb/` (gitignored) whose every fact carries `known_at`; as-of roster state with
   ASOF JOIN and a leak check. Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`; league rules
-  stay in TypeScript. **Player values** (Session 6h, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
+  stay in TypeScript. **Player values** (Session 6i, Dec 10 2026; the doc https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738):
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by

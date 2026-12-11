@@ -204,7 +204,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; `mlb/README.md`,
   the Phase 1-2 doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV): a terms-gated polite client (`sources.py`,
   `policy.json`: MLB's bulk kinds allowed by Kyle's card of Dec 10 2026, "Pitch-level history too, private"), the player id crosswalk, a DuckDB lake where every row carries
-  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`), Gwinnett's offseason planner (`fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
+  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`), Gwinnett's offseason planner (`fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`) and trade finder (`fa-mlb trades`, `docs/BASEBALL-TRADES.md`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
   league rules and scoring stay in TypeScript. Its lake and cache live in `data/mlb/` (gitignored); TS CI and Vercel skip it.
 - `leagues/` — each league's ruleset (every rule cites its source), `templates/` (blank intakes: `mlb-dynasty`), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
@@ -223,14 +223,14 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
-  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`) and `.venv/bin/python -m pytest` (no network in tests).
-- **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck
-  and tests on each pull request that touches code, a new push cancelling that PR's run in progress. A PR changing only
-  markdown (HANDOFF, DECISIONS, history, docs) or the other files in its `paths-ignore` gets no run and no check: merge
-  it without waiting for one. Nothing runs on the push to main; Actions → CI → Run workflow runs it by hand.
-  **Open every PR as a draft and mark it ready when the work is done** (Kyle, Nov 30 2026: "CI only when PR is
-  ready"): a draft runs nothing, so a session's pushes while it works cost no minutes; CI runs once it is ready, and
-  again on each push after. Merge after that run passes.
+  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason | trades` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`) and `.venv/bin/python -m pytest` (no network in tests).
+- **CI** (`.github/workflows/ci.yml`; Kyle, Dec 11 2026: "how can i make it so i dont run out", after CI used about
+  1,400 of December's 2,000 free Actions minutes in 11 days, 134 runs at about 11 minutes each): **no CI on pull
+  requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck and the
+  full test suite) in its own container, which costs no Actions minutes, and says in the PR that it passed; a PR
+  changing only markdown needs no run. Never start the CI workflow from a session: Actions → CI → Run workflow is
+  Kyle's, by hand. The month's minutes are for Deploy jobs, Set up database and Trigger.dev runs (about 100 a month).
+  A PR no longer needs to open as a draft (that rule, Nov 30 2026, was for CI's minutes).
 - **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
   `claude/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
   preview link on a PR: check a change on the live site after the merge. A merge to `main` builds the site only when

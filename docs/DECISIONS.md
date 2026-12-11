@@ -600,6 +600,7 @@ Kept verbatim so nothing of the old wording is lost.
 - The deploy (about 6:32 PM PST), asked after #140 was found merged but not deployed (production still #137) and #141's
   CI was about to finish (multiple choice): **"Deploy after #141"**: one Deploy jobs run once #141 merged, putting #140
   and #141 live together (Deploy jobs run 62).
+- (CI on pull requests was replaced on Dec 11 2026 by no CI on pull requests at all: see that date.)
 - CI minutes (about 7:15 PM PST), after November's 2,000 free GitHub Actions minutes ran out, all on CI: **"cut this
   repo's GitHub Actions usage"**, in one PR: skip CI on docs-only changes (a passing status instead if `main` requires
   "check"; it does not: no branch protection); a concurrency group cancelling a PR's run on a new push, never a run on
@@ -679,7 +680,7 @@ Kept verbatim so nothing of the old wording is lost.
   not fixed items; `docs/ARCHITECTURE.md` → "The Nov 24 2026 audit's leftovers"). Two-ways toward the 15 is not
   decided by the system: a commissioner question (provision `two-ways-main-roster`). The PR for it: **"Open PR and merge"** (PR #153).
 - GitHub and Vercel usage (about 7:30 PM PST, after a review of November's usage; multiple choice): for Vercel
-  **"Stop Claude-branch previews"** and **"Skip builds when site unchanged"**; for CI **"CI only when PR is ready"**.
+  **"Stop Claude-branch previews"** and **"Skip builds when site unchanged"**; for CI **"CI only when PR is ready"**. (Replaced Dec 11 2026: no CI on pull requests; see that date.)
   Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
   docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
   `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.
@@ -928,3 +929,16 @@ Kept verbatim so nothing of the old wording is lost.
   to 2028) plus up to $20M over the $244M line, accepting the second-offense tax, the $1M ISBP cut and a third straight
   season over in 2028. `leagues/baseball/offseason-2027.json` `budget`; the offseason planner's "restructure, up to
   $20M over" plan and the trade finder work inside it.
+
+**Dec 11** (Fri, about 8:20 PM PST; the thread on GitHub's "90% of the Actions minutes" email)
+- Actions minutes, after GitHub's email that 90% of December's 2,000 were used by Dec 11 ("i thought you fixed
+  this"). What the runs showed: the November cuts work (59 draft runs skipped at no cost), but CI still ran 134 times
+  at about 11 minutes each (the tests alone take 14 minutes; about 13 pull requests a day on Dec 7-8), about 1,400
+  minutes; Deploy jobs about 100 (44 runs), Set up database and Trigger.dev runs about 13. Asked multiple choice
+  (sessions test and no PR CI; that for December only; CI tests only what changed; a runner on his PC), he answered
+  **"how can i make it so i dont run out"**. Read as the first choice, the only one that cannot run out: **no CI on
+  pull requests or pushes**; each session runs `pnpm check` in its own container before its PR is merged; the CI
+  workflow runs only when he starts it by hand. The reading is the session's, not his words: a runner on his PC or
+  CI on changed packages only stay open if he wants GitHub's check back. Replaces Nov 22's CI on each pull request
+  and Nov 30's "CI only when PR is ready" (drafts are no longer needed). Lives in `.github/workflows/ci.yml` and
+  CLAUDE.md → Commands → CI.
