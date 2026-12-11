@@ -374,8 +374,13 @@ def signing_plan(run: Run, inputs: dict, money: Money, direction: str, room_2027
 # --- 5. Qualifying offers ------------------------------------------------------------------------------------------
 
 def qualifying_offers(run: Run, inputs: dict) -> list[dict]:
+    """Each pending free agent: eligible or not, and whether a QO (a one-year bid at the QO amount that others must
+    top) is worth it. If nobody tops it he stays for one year at the QO, so the call compares the QO with what he adds
+    to Gwinnett's 2027 lineup, not his league value."""
     qo = inputs["qualifyingOffer"]
     amount = float(qo["amount"])
+    team = LG.roster(run.players, GWINNETT, 0)
+    base = LG.best_lineup(team, 0, run.repl).total
     rows = []
     for name in inputs["pendingFreeAgents"]:
         p = next((x for x in gwinnett(run) if x.name == name), None)
@@ -383,13 +388,16 @@ def qualifying_offers(run: Run, inputs: dict) -> list[dict]:
             continue
         el = qo["eligibility"].get(name, {})
         vals = values(p)
+        add = LG.adds(team, p, 0, run.repl, base) * run.price["per_par"] if p.proj else 0.0
         rows.append({
             "player": name, "age": int(p.age) if p.age else None, "value_2027_m": m(vals[0]),
+            "adds_to_gwinnett_2027_m": m(add),
             "eligible": el.get("eligible"), "why": el.get("why", ""),
             "qo_m": m(amount), "qo_points": round(amount * 2.0 / 1e6, 1),
-            "surplus_if_he_stays_m": m(vals[0] - amount),
+            "if_he_stays_m": m(add - amount),
             "call": ("Not eligible" if el.get("eligible") is False else
-                     "QO if allowed" if vals[0] - amount > 0 else "No QO (he would stay at more than he is worth)"),
+                     "QO if eligible" if add - amount > 0 else
+                     "No QO: if nobody tops it he stays at more than he adds"),
         })
     return rows
 
