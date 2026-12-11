@@ -6,6 +6,8 @@ name: Deploy jobs
 # rest) stay in Trigger.dev's environment variables. Re-run after a change to the jobs, the models or leagues.json.
 # Runs from main only (picked on another branch, the job is skipped), one deploy at a time, and deploys only code that
 # typechecks (audit BUG-185: CI no longer runs on main), after a check that the database has every migration.
+# About 2 Actions minutes a run: start it only when a merge changed what the jobs run, and once after a batch of merges
+# (CLAUDE.md → Commands → Actions minutes; Dec 11 2026).
 on:
   workflow_dispatch:
 
@@ -22,7 +24,8 @@ jobs:
     # Main's jobs only: "Run workflow" on another branch would deploy that branch to production (audit BUG-185).
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A run takes about 2 minutes; a hung one stops at 10 rather than spending 20 of the month's free minutes.
+    timeout-minutes: 10
     steps:
       # The secrets only in the steps that use them, never in the install's, the typecheck's or the actions' environment
       # (audit BUG-229).
@@ -41,8 +44,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Both projects, as CI checks them (audit BUG-185): a commit that does not typecheck is not deployed.
-      - run: pnpm typecheck
+      # The jobs' project (packages, apps/worker, tools; audit BUG-185): a commit that does not typecheck is not deployed.
+      # Not apps/web: the site is not part of this deploy, and Vercel's own build checks it (Dec 11 2026: about 15 of
+      # the run's 40 seconds of typecheck, the Actions minutes plan).
+      - run: pnpm exec tsc -p tsconfig.json
       # Never jobs on a schema older than the code (audit BUG-185, the open part, Dec 1 2026): a read-only check that
       # the database has every migration in the repo; when it is behind, run Set up database first. Skipped with a
       # warning when the DATABASE_URL secret is not there.
