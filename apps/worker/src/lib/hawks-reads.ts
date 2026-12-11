@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, type FodsWriteKind, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -48,7 +48,7 @@ export function fodsLogin(e: Record<string, string | undefined> = process.env): 
  * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE when there is one,
  * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only, unless `writes` names the G-League bid or the two-way switch (the executor, after Kyle's Approve).
  */
-export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<"gleague-bid" | "two-way" | "gleague-waive" | "fa-offer"> } = {}): BrowserFodsBrowser {
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<Exclude<FodsWriteKind, "lineup">> } = {}): BrowserFodsBrowser {
   const e = opts.env ?? process.env;
   const cookie = e.FODS_COOKIE?.trim() || undefined;
   const login = fodsLogin(e);
