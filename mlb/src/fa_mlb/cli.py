@@ -95,6 +95,24 @@ def cmd_callups(_client: PoliteClient, args) -> None:
     print(pit.first_callups(con, args.season).limit(args.limit))
 
 
+def cmd_values(client: PoliteClient, args) -> None:
+    """Player values for the AAA league: rankings and dollar values under FODS's scoring and contracts."""
+    from . import idmaps, lines as L, project as P, report
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    variants = ["rule", "observed"] if args.variant == "both" else [args.variant]
+    for v in variants:
+        run = report.compute(client, s, v, args.rosters, projections=proj, people=people)
+        paths = report.write(run, args.out)
+        print(f"{v}: {len(run.players)} players, ${run.price['per_par']:,.0f} a point above replacement, "
+              f"{run.link['linked']}/{run.link['fods_players']} FODS players linked")
+        for k, pth in paths.items():
+            print(f"  {k}: {pth}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -113,9 +131,15 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("callups")
     p.add_argument("--season", type=int, required=True)
     p.add_argument("--limit", type=int, default=40)
+    p = sub.add_parser("values")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed", "both"], default="both")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--out", default="/mnt/project-files/mlb-valuation/")
     args = ap.parse_args(argv)
     client = PoliteClient()
-    {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups}[args.cmd](
+    {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
+     "values": cmd_values}[args.cmd](
         client, args)
 
 

@@ -1,0 +1,124 @@
+"""Run the valuation end to end and write the tables: every player, Gwinnett, the free agents.
+
+`compute()` returns the players with their seasons priced, the replacement levels and the price of a point, for one
+scoring reading. `write()` puts the league table (CSV), Gwinnett's table and a JSON summary in a folder.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import fods, idmaps, lines as L, project as P, scoring, value as V
+from .http import PoliteClient
+
+
+@dataclass
+class Run:
+    variant: str
+    season: int
+    players: list[V.PlayerValue]
+    repl: V.Replacement
+    price: dict
+    link: dict
+    teams: list[dict]
+
+
+def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", rosters: str | None = None,
+            projections: dict | None = None, people=None) -> Run:
+    if projections is None:
+        data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
+        projections = P.project_all(data, ppl, season)
+    fp, teams, meta = fods.load_rosters(rosters)
+    if people is None:
+        people, _ = idmaps.stats_people(client, [season - 3, season - 2, season - 1])
+    cw = fods.link_mlbam(fp, people)
+    rs = scoring.variant(scoring.load_ruleset(), variant)
+    years = list(range(season, season + 5))
+    pl = V.build(projections, fp, rs, years)
+    repl = V.replacement(pl)
+    for p in pl:
+        p.y1.par = V.par_of(p.y1, p.elig, repl, p.proj.start_share if p.proj else 0.0)[0]
+    price = V.price_per_par(pl, season)
+    V.price(pl, repl, price["per_par"], years)
+    link = {"fods_players": len(fp), "linked": sum(1 for p in fp if p.mlbam_id), "conflicts": cw.conflicts,
+            "unmatched": cw.unmatched, "rosters_read": meta.get("read_at_pt")}
+    return Run(variant, season, pl, repl, price, link, teams)
+
+
+def _m(x: float | None) -> str:
+    return "" if x is None else f"{x / 1e6:.2f}"
+
+
+COLUMNS = ["rank", "name", "fantasy_team", "mlb_team", "roster_status", "age", "role", "eligible", "slot",
+           "pts", "par", "value_m", "salary_m", "status", "surplus_m", "dyn_compete_m", "dyn_retool_m",
+           "dyn_rebuild_m", "talent_retool_m", "pa", "ip", "gs", "qs", "contract", "mlbam_id", "fods_id"]
+
+
+def rows(run: Run) -> list[dict]:
+    out = []
+    ranked = sorted(run.players, key=lambda p: -(p.y1.value if p.proj else -1))
+    for i, p in enumerate(ranked, 1):
+        s = p.y1
+        pr = p.proj
+        out.append({
+            "rank": i if pr else "",
+            "name": p.name,
+            "fantasy_team": p.fods.team if p.fods else "",
+            "mlb_team": (p.fods.mlb_team if p.fods else "") or "",
+            "roster_status": p.fods.status if p.fods else "unrostered",
+            "age": "" if p.age is None else int(p.age),
+            "role": p.role,
+            "eligible": ",".join(sorted(p.elig)),
+            "slot": s.slot or "",
+            "pts": round(s.pts_h + s.pts_p, 1) if pr else "",
+            "par": round(s.par, 1) if pr else "",
+            "value_m": _m(s.value) if pr else "",
+            "salary_m": _m(s.salary),
+            "status": s.status if pr else (V.contract_year(p.fods, run.season)[0] if p.fods else ""),
+            "surplus_m": _m(s.surplus) if pr else "",
+            "dyn_compete_m": _m(p.dynasty.get("compete")) if pr else "",
+            "dyn_retool_m": _m(p.dynasty.get("retool")) if pr else "",
+            "dyn_rebuild_m": _m(p.dynasty.get("rebuild")) if pr else "",
+            "talent_retool_m": _m(p.talent.get("retool")) if pr else "",
+            "pa": round(pr.hitter.get("b_pa", 0)) if pr and pr.hitter else "",
+            "ip": round(pr.pitcher.get("p_ip", 0), 1) if pr and pr.pitcher else "",
+            "gs": round(pr.pitcher.get("p_gs", 0), 1) if pr and pr.pitcher else "",
+            "qs": round(pr.pitcher.get("p_qs", 0), 1) if pr and pr.pitcher else "",
+            "contract": " ".join(f"{y}:{_m(v) if isinstance(v, float) else v}" for y, v in sorted(p.fods.contract.items())
+                                 if y >= run.season) if p.fods else "",
+            "mlbam_id": p.mlbam_id or "",
+            "fods_id": p.fods.fods_id if p.fods else "",
+        })
+    return out
+
+
+def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    rs = rows(run)
+    paths = {}
+    tag = f"{run.season}-{run.variant}"
+    for name, sel in (("league", rs), ("gwinnett", [r for r in rs if r["fantasy_team"] == fods.GWINNETT]),
+                      ("free-agents", [r for r in rs if r["roster_status"] == "unrostered" and r["rank"]][:300])):
+        p = out / f"values-{tag}-{name}.csv"
+        with p.open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNS)
+            w.writeheader()
+            w.writerows(sel)
+        paths[name] = p
+    summary = {
+        "season": run.season, "variant": run.variant,
+        "replacement_points_per_opportunity": {k: round(v, 3) for k, v in run.repl.rate.items()},
+        "replacement_players": run.repl.cut,
+        "price_per_par": round(run.price["per_par"]), "price_ratio_of_sums": round(run.price["ratio"]),
+        "market_contracts": run.price["n"],
+        "link": {k: (len(v) if isinstance(v, list) else v) for k, v in run.link.items()},
+        "directions": V.DIRECTIONS, "arb_share": V.ARB_SHARE,
+    }
+    p = out / f"values-{tag}-summary.json"
+    p.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    paths["summary"] = p
+    return paths

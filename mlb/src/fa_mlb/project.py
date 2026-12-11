@@ -1,0 +1,324 @@
+"""Projection v0: a Marcel-style projection of every stat the AAA league scores, for MLB and Triple-A players.
+
+This is the floor the Phase 3 engine has to beat, built so the valuation layer has numbers today:
+
+- Rates per opportunity (hitters per plate appearance, pitchers per out, relievers' saves, holds, blown saves and
+  inherited runners per relief appearance), weighted over the last three seasons (hitters 5/4/3, pitchers 3/2/1),
+  regressed to the MLB average with a fixed amount of it (hitters 1,200 PA; pitchers 300 outs; relief items 30
+  appearances; fielding to the average of the player's main position, 600 PA).
+- Triple-A lines enter translated to MLB terms (each stat times the MLB/AAA ratio of players who played both levels
+  in a season, from seasons before the one projected) and at 60% of their weight.
+- Age: +0.6% a year under 29 and -0.3% a year over it on the good stats, the inverse on the bad ones.
+- Playing time: Marcel's (PA = 0.5 PA last year + 0.1 the year before + 200; outs = 3 x (0.5 IP + 0.1 IP + 25, or 60
+  for a starter)). Phase 1 measured that playing time is most of the error, so this is the weakest part on purpose:
+  Phase 3 replaces it.
+- Quality starts from `qs.py`.
+
+Point in time: a projection for season T reads only seasons T-3..T-1 (and MLE factors from seasons before T).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from . import qs as QS
+from .lines import Person, SeasonLine, season_age
+
+HIT_RATES = ["b_1b", "b_2b", "b_3b", "b_hr", "b_bbni", "b_ibb", "b_hbp", "b_so", "b_sf", "b_sh", "b_gidp", "b_sb",
+             "b_cs", "b_r", "b_rbi"]
+FLD_RATES = ["f_a", "f_ofa", "f_e", "f_dp", "f_tp", "f_pb"]
+PIT_RATES = ["p_so", "p_bbni", "p_ibb", "p_hbp", "p_hr", "p_er", "p_h", "p_wp", "p_bk", "p_pko"]
+REL_RATES = ["p_sv", "p_hld", "p_bs", "p_ir", "p_irs"]
+START_RATES = ["p_cg", "p_sho"]
+
+BAD = {"b_so", "b_gidp", "b_cs", "p_bbni", "p_ibb", "p_hbp", "p_hr", "p_er", "p_h", "p_wp", "p_bk"}
+NO_AGE = set(FLD_RATES) | {"b_ibb", "b_sh", "b_sf", "p_pko"} | set(REL_RATES) | set(START_RATES)
+
+HIT_W, PIT_W = (5, 4, 3), (3, 2, 1)
+HIT_REG, PIT_REG, REL_REG, FLD_REG = 1200.0, 300.0, 30.0, 600.0
+AAA_WEIGHT = 0.6
+RELIEF_OUTS = 3.3  # outs in an average relief appearance
+FIELD_POS = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF")
+
+
+@dataclass
+class Projection:
+    mlbam_id: int
+    name: str
+    season: int
+    age: float | None
+    hitter: dict[str, float] = field(default_factory=dict)  # projected counts (b_*, f_*)
+    pitcher: dict[str, float] = field(default_factory=dict)  # projected counts (p_*)
+    hit_rates: dict[str, float] = field(default_factory=dict)  # per PA
+    pit_rates: dict[str, float] = field(default_factory=dict)  # per out / per relief app / per start
+    main_pos: str | None = None
+    pos_games: dict[str, int] = field(default_factory=dict)  # fielding games by position, last season with any
+    role: str = "H"  # H, SP, RP, TWP
+    ip_per_gs: float = 0.0
+    era: float = 0.0
+    start_share: float = 0.0  # share of outs pitched in starts
+    pa_per_g: float = 4.0
+
+
+def _hit_counts(ln: SeasonLine) -> dict[str, float]:
+    b = dict(ln.bat)
+    b["b_bbni"] = b.get("b_bb", 0) - b.get("b_ibb", 0)
+    for k in FLD_RATES:
+        b[k] = ln.fld.get(k, 0.0)
+    return b
+
+
+def _pit_counts(ln: SeasonLine) -> dict[str, float]:
+    p = dict(ln.pit)
+    p["p_bbni"] = p.get("p_bb", 0) - p.get("p_ibb", 0)
+    return p
+
+
+def age_mult(age: float | None, stat: str) -> float:
+    if age is None or stat in NO_AGE:
+        return 1.0
+    m = 1 + 0.006 * (29 - age) if age < 29 else 1 - 0.003 * (age - 29)
+    return 1 / m if stat in BAD else m
+
+
+def main_position(pos_games: dict[str, int]) -> str | None:
+    f = {p: g for p, g in pos_games.items() if p in FIELD_POS and g > 0}
+    if f:
+        return max(f, key=f.get)
+    return "DH" if pos_games.get("DH") else None
+
+
+@dataclass
+class Context:
+    """What a projection for `season` may know: league averages and MLE factors from earlier seasons only."""
+    season: int
+    hit_avg: dict[str, float]
+    pos_fld_avg: dict[str, dict[str, float]]
+    pit_avg: dict[str, float]
+    rel_avg: dict[str, float]
+    start_avg: dict[str, float]
+    mle_hit: dict[str, float]
+    mle_pit: dict[str, float]
+    ipgs_avg: float
+
+
+def _ratio(num: dict[str, float], den: float, keys) -> dict[str, float]:
+    return {k: (num.get(k, 0.0) / den if den else 0.0) for k in keys}
+
+
+def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: int) -> Context:
+    seasons = [season - 3, season - 2, season - 1]
+    hit_tot, pa_tot = defaultdict(float), 0.0
+    pos_tot, pos_pa = defaultdict(lambda: defaultdict(float)), defaultdict(float)
+    pit_tot, outs_tot = defaultdict(float), 0.0
+    rel_tot, rel_apps = defaultdict(float), 0.0
+    st_tot, gs_tot, st_outs = defaultdict(float), 0.0, 0.0
+    for s in seasons:
+        for ln in lines.get((s, "MLB"), {}).values():
+            if ln.bat.get("b_pa", 0) > 0 and not ln.pit.get("p_outs"):
+                b = _hit_counts(ln)
+                for k in HIT_RATES:
+                    hit_tot[k] += b.get(k, 0.0)
+                pa_tot += ln.pa
+                mp = main_position(ln.pos_games)
+                if mp:
+                    for k in FLD_RATES:
+                        pos_tot[mp][k] += b.get(k, 0.0)
+                    pos_pa[mp] += ln.pa
+            if ln.outs > 0:
+                p = _pit_counts(ln)
+                for k in PIT_RATES:
+                    pit_tot[k] += p.get(k, 0.0)
+                outs_tot += ln.outs
+                apps = p.get("p_g", 0) - p.get("p_gs", 0)
+                if apps > 0:
+                    for k in REL_RATES:
+                        rel_tot[k] += p.get(k, 0.0)
+                    rel_apps += apps
+                if p.get("p_gs", 0) > 0:
+                    for k in START_RATES:
+                        st_tot[k] += p.get(k, 0.0)
+                    gs_tot += p["p_gs"]
+                    st_outs += max(0.0, ln.outs - max(0.0, apps) * RELIEF_OUTS)
+    mle_hit, mle_pit = mle_factors(lines, [s for s in seasons])
+    return Context(
+        season=season,
+        hit_avg=_ratio(hit_tot, pa_tot, HIT_RATES),
+        pos_fld_avg={pos: _ratio(t, pos_pa[pos], FLD_RATES) for pos, t in pos_tot.items()},
+        pit_avg=_ratio(pit_tot, outs_tot, PIT_RATES),
+        rel_avg=_ratio(rel_tot, rel_apps, REL_RATES),
+        start_avg=_ratio(st_tot, gs_tot, START_RATES),
+        mle_hit=mle_hit, mle_pit=mle_pit,
+        ipgs_avg=(st_outs / gs_tot / 3) if gs_tot else 5.2,
+    )
+
+
+def mle_factors(lines, seasons, min_pa=60, min_outs=45) -> tuple[dict[str, float], dict[str, float]]:
+    """MLB rate / AAA rate per stat, over players with both levels in one season, weighted by the smaller sample."""
+    hn, hd = defaultdict(float), defaultdict(float)
+    pn, pd = defaultdict(float), defaultdict(float)
+    for s in seasons:
+        mlb, aaa = lines.get((s, "MLB"), {}), lines.get((s, "AAA"), {})
+        for pid, a in aaa.items():
+            m = mlb.get(pid)
+            if not m:
+                continue
+            if a.pa >= min_pa and m.pa >= min_pa and not m.pit.get("p_outs"):
+                w = 2 / (1 / a.pa + 1 / m.pa)
+                ab, mb = _hit_counts(a), _hit_counts(m)
+                for k in HIT_RATES:
+                    hn[k] += w * mb.get(k, 0) / m.pa
+                    hd[k] += w * ab.get(k, 0) / a.pa
+            if a.outs >= min_outs and m.outs >= min_outs:
+                w = 2 / (1 / a.outs + 1 / m.outs)
+                ap, mp = _pit_counts(a), _pit_counts(m)
+                for k in PIT_RATES:
+                    pn[k] += w * mp.get(k, 0) / m.outs
+                    pd[k] += w * ap.get(k, 0) / a.outs
+    fh = {k: (hn[k] / hd[k] if hd[k] > 0 else 1.0) for k in HIT_RATES}
+    fp = {k: (pn[k] / pd[k] if pd[k] > 0 else 1.0) for k in PIT_RATES}
+    return fh, fp
+
+
+def project_player(pid: int, history: list[SeasonLine], person: Person | None, ctx: Context) -> Projection | None:
+    T = ctx.season
+    hist = [h for h in history if T - 3 <= h.season < T]
+    if not hist:
+        return None
+    age = season_age(person.birth_date if person else None, T)
+    pr = Projection(pid, person.name if person else str(pid), T, age)
+
+    # Hitting.
+    num, den = defaultdict(float), 0.0
+    fnum, fden = defaultdict(float), 0.0
+    pa_by_season = defaultdict(float)
+    g_by_season = defaultdict(float)
+    pos_last: dict[str, int] = {}
+    for h in hist:
+        if h.pa <= 0:
+            continue
+        wy = HIT_W[T - 1 - h.season]
+        lam = 1.0 if h.level == "MLB" else AAA_WEIGHT
+        b = _hit_counts(h)
+        for k in HIT_RATES:
+            v = b.get(k, 0.0) * (ctx.mle_hit.get(k, 1.0) if h.level == "AAA" else 1.0)
+            num[k] += wy * lam * v
+        den += wy * lam * h.pa
+        for k in FLD_RATES:
+            fnum[k] += wy * lam * b.get(k, 0.0)
+        fden += wy * lam * h.pa
+        if h.level == "MLB":
+            pa_by_season[h.season] += h.pa
+            g_by_season[h.season] += h.bat.get("b_g", 0)
+    with_pos = [h for h in hist if h.pos_games]
+    if with_pos:
+        last = max(h.season for h in with_pos)
+        for h in with_pos:
+            if h.season == last:
+                for p, g in h.pos_games.items():
+                    pos_last[p] = pos_last.get(p, 0) + g
+    pitched_outs = sum(h.outs for h in hist)
+    batted_pa = sum(h.pa for h in hist)
+    is_hitter = batted_pa >= 50 and batted_pa * 2 > pitched_outs / 3 or batted_pa >= 300
+    if is_hitter and den > 0:
+        pr.pos_games = pos_last
+        pr.main_pos = main_position(pos_last)
+        reg = {k: (num[k] + HIT_REG * ctx.hit_avg[k]) / (den + HIT_REG) * age_mult(age, k) for k in HIT_RATES}
+        favg = ctx.pos_fld_avg.get(pr.main_pos or "", {k: 0.0 for k in FLD_RATES})
+        for k in FLD_RATES:
+            reg[k] = (fnum[k] + FLD_REG * favg.get(k, 0.0)) / (fden + FLD_REG)
+        pa = 0.5 * pa_by_season.get(T - 1, 0) + 0.1 * pa_by_season.get(T - 2, 0) + 200
+        g_seen = sum(g_by_season.values())
+        pa_g = (sum(pa_by_season.values()) / g_seen) if g_seen >= 20 else 3.9
+        pr.pa_per_g = min(4.6, max(3.0, pa_g))
+        pr.hit_rates = reg
+        pr.hitter = hitter_line(reg, pa)
+
+    # Pitching.
+    pnum, pden = defaultdict(float), 0.0
+    rnum, rden = defaultdict(float), 0.0
+    snum, sden = defaultdict(float), 0.0
+    w_outs_start, w_outs = 0.0, 0.0
+    ip_by_season = defaultdict(float)
+    for h in hist:
+        if h.outs <= 0:
+            continue
+        wy = PIT_W[T - 1 - h.season]
+        lam = 1.0 if h.level == "MLB" else AAA_WEIGHT
+        p = _pit_counts(h)
+        for k in PIT_RATES:
+            v = p.get(k, 0.0) * (ctx.mle_pit.get(k, 1.0) if h.level == "AAA" else 1.0)
+            pnum[k] += wy * lam * v
+        pden += wy * lam * h.outs
+        apps = max(0.0, p.get("p_g", 0) - p.get("p_gs", 0))
+        if apps > 0:
+            for k in REL_RATES:
+                rnum[k] += wy * lam * p.get(k, 0.0)
+            rden += wy * lam * apps
+        gs = p.get("p_gs", 0)
+        start_outs = max(0.0, h.outs - apps * RELIEF_OUTS) if gs else 0.0
+        if gs:
+            for k in START_RATES:
+                snum[k] += wy * lam * p.get(k, 0.0)
+            sden += wy * lam * gs
+        w_outs_start += wy * lam * start_outs
+        w_outs += wy * lam * h.outs
+        if h.level == "MLB":
+            ip_by_season[h.season] += h.outs / 3
+    if pden > 0 and (not is_hitter or pitched_outs >= 60):
+        rates = {k: (pnum[k] + PIT_REG * ctx.pit_avg[k]) / (pden + PIT_REG) * age_mult(age, k) for k in PIT_RATES}
+        for k in REL_RATES:
+            rates[k] = (rnum[k] + REL_REG * ctx.rel_avg[k]) / (rden + REL_REG)
+        for k in START_RATES:
+            rates[k] = (snum[k] + 10 * ctx.start_avg.get(k, 0.0)) / (sden + 10)
+        share = w_outs_start / w_outs if w_outs else 0.0
+        starter = share >= 0.5
+        ipgs = ((w_outs_start / 3) + 10 * ctx.ipgs_avg) / (sden + 10) if sden else ctx.ipgs_avg
+        outs = 3 * (0.5 * ip_by_season.get(T - 1, 0) + 0.1 * ip_by_season.get(T - 2, 0) + (60 if starter else 25))
+        pr.pit_rates = rates
+        pr.start_share = share
+        pr.ip_per_gs = ipgs
+        pr.era = 27 * rates["p_er"]
+        pr.pitcher = pitcher_line(rates, outs, share, ipgs)
+        pr.role = ("TWP" if pr.hitter else ("SP" if starter else "RP"))
+    elif not pr.hitter:
+        return None
+    return pr
+
+
+def hitter_line(rates: dict[str, float], pa: float) -> dict[str, float]:
+    b = {k: rates[k] * pa for k in rates}
+    b["b_pa"] = pa
+    b["b_bb"] = b.get("b_bbni", 0) + b.get("b_ibb", 0)
+    return b
+
+
+def pitcher_line(rates: dict[str, float], outs: float, start_share: float, ipgs: float) -> dict[str, float]:
+    p = {k: rates[k] * outs for k in PIT_RATES}
+    start_outs = outs * start_share
+    gs = start_outs / (3 * ipgs) if ipgs > 0 and start_outs > 0 else 0.0
+    apps = (outs - start_outs) / RELIEF_OUTS
+    for k in REL_RATES:
+        p[k] = rates[k] * apps
+    for k in START_RATES:
+        p[k] = rates[k] * gs
+    p["p_outs"], p["p_ip"], p["p_gs"], p["p_g"] = outs, outs / 3, gs, gs + apps
+    p["p_bb"] = p["p_bbni"] + p["p_ibb"]
+    p["p_qs"] = gs * QS.qs_rate(ipgs, 27 * rates["p_er"])
+    return p
+
+
+def project_all(lines, people: dict[int, Person], season: int) -> dict[int, Projection]:
+    ctx = build_context(lines, season)
+    hist: dict[int, list[SeasonLine]] = defaultdict(list)
+    for (s, _lvl), ls in lines.items():
+        if season - 3 <= s < season:
+            for pid, ln in ls.items():
+                hist[pid].append(ln)
+    out = {}
+    for pid, h in hist.items():
+        pr = project_player(pid, h, people.get(pid), ctx)
+        if pr:
+            out[pid] = pr
+    return out
