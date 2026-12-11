@@ -75,6 +75,13 @@ def players(client: PoliteClient, sport_id: int, season: int) -> list[dict]:
     return f.json()["people"]
 
 
+def draft(client: PoliteClient, year: int) -> list[dict]:
+    """Every pick of a year's Rule 4 draft: pickNumber, pickRound, person (id, birth date, position), school (with its
+    class from about 2015 on), Pipeline rank, slot value and signing bonus once signed. One request a year."""
+    f = client.get(SOURCE, "summary", f"{BASE}/draft/{year}", {}, max_age=_open(date(year, 11, 30)))
+    return [p for r in (f.json().get("drafts") or {}).get("rounds", []) for p in r.get("picks", [])]
+
+
 def teams(client: PoliteClient, sport_ids: tuple[int, ...], season: int) -> list[dict]:
     f = client.get(SOURCE, "summary", f"{BASE}/teams",
                    {"sportIds": ",".join(map(str, sport_ids)), "season": season},
