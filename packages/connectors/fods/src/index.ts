@@ -18,3 +18,4 @@ export * from "./fa-offer";
 export * from "./baseball";
 export * from "./baseball-lineup";
 export * from "./baseball-moves";
+export * from "./baseball-players";
