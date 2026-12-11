@@ -589,8 +589,8 @@ def diversify(ideas: list[Idea], rz: Realism, limit: int = 40) -> list[Idea]:
 
 
 def package(f: Finder, ideas: list[Idea], max_deals: int = 3) -> dict:
-    """A set of deals that can all happen: no player twice, one deal per partner, the combined effect on Gwinnett's
-    lineup re-read exactly (deals interact: two outfielders do not both start)."""
+    """A set of deals that can all happen (gets and salary moves, best first): no player twice, one deal per partner,
+    the combined effect on Gwinnett's lineup re-read exactly (deals interact: two outfielders do not both start)."""
     chosen: list[Idea] = []
     used: set[int] = set()
     base = 0.0
@@ -627,6 +627,34 @@ def plan_in_force(run: Run, inputs: dict, b: dict) -> tuple[list[tuple[V.PlayerV
                           "payroll_2027_m": m(sc.payroll[run.season]), "budget_left_2027_m": m(left)}
 
 
+def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
+    """The package's 2027 savings spent again in free agency: the offseason planner's greedy plan for the chosen
+    direction, on Gwinnett's roster after the trades, with the plan's budget plus what the trades save."""
+    from . import offseason as O
+
+    d = inputs.get("direction", {}).get("chosen", "compete")
+    label = inputs.get("budget", {}).get("chosen", "under the line")
+    over = next(o for lab, _, o in O.BUDGETS if lab == label)
+    use_rs = next(r for lab, r, _ in O.BUDGETS if lab == label)
+    rs = b["best_restructure"] if use_rs else None
+    budget = b["room_after_tenders"] + over + (rs["room_2027_m"] * 1e6 if rs else 0.0)
+    gives = {id(p) for c in pk["deals"] for p in c.gives}
+    gets = [p for c in pk["deals"] for p in c.gets]
+    roster = [p for p in LG.roster(run.players, GWINNETT, 0) if id(p) not in gives] + gets
+    saved = -pk["dsal"][0]
+    spots = b["spots"] + len(gives) - len(gets)
+    ss = O.signing_plan(run, inputs, b["money"], d, budget + saved, spots, 1.0, base=roster)
+    par = LG.best_lineup(roster + [s.fa.player for s in ss], 0, run.repl).total
+    strength = LG.strength(run.players, run.repl, 0)
+    plan_sc = next(s for s in b["scenarios"] if s.direction == d and s.factor == 1.0 and s.budget == label)
+    payroll = plan_sc.payroll[run.season] + pk["dsal"][0] + sum(s.bid.aav for s in ss) - sum(
+        s.bid.aav for s in plan_sc.signings)
+    return {"saved_2027_m": m(saved), "budget_m": m(budget + saved),
+            "signings": [f"{s.fa.player.name} {s.bid.years}y ${s.bid.aav / 1e6:.1f}M" for s in ss],
+            "par_2027": round(par, 1), "rank": ranks(par, strength, inputs), "payroll_2027_m": m(payroll),
+            "over_line_m": m(payroll - b["money"].line(run.season))}
+
+
 def find(run: Run, inputs: dict | None = None, block: list[BlockEntry] | None = None, max_targets: int = 80,
          signed: list[tuple[V.PlayerValue, int]] | None = None, budget_2027: float | None = None) -> dict:
     inputs = inputs or load_inputs()
@@ -634,8 +662,8 @@ def find(run: Run, inputs: dict | None = None, block: list[BlockEntry] | None = 
     ideas = f.get_ideas(max_targets)
     listed = diversify(ideas, f.rz)
     strength = LG.strength(run.players, run.repl, 0)
-    pk = package(f, listed)
     moves = f.moves()
+    pk = package(f, sorted(listed + moves, key=lambda i: -i.score))
     return {"finder": f, "teams": f.teams, "block": f.block, "gw": f.gw, "all_ideas": ideas, "ideas": listed,
             "moves": moves, "bad": f.bad_contracts(), "young": f.young(), "sell": f.sellable(), "package": pk,
             "strength": strength, "rank_before": ranks(f.gw.par[0], strength, inputs),
@@ -722,6 +750,7 @@ def write(run: Run, res: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, P
                     "gain_compete_m": m(pk["gain"]), "par_2027_after": round(pk["par_2027"], 1),
                     "salary_change_m": [m(v) for v in pk["dsal"]], "rank_after": res["rank_after"]},
         "ideas": len(res["ideas"]), "ideas_before_diversity": len(res["all_ideas"]), "moves": len(res["moves"]),
+        "respend": res.get("respend"),
         "core": sorted(f.core.values()),
         "note": "Ideas only: nothing is proposed or posted. League data stays out of git.",
     }

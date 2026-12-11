@@ -895,7 +895,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `fa-mlb offseason` tender calls, free agents (market bid, Gwinnett's AAV to top it, walk-away, life-like lengths),
   the greedy signing plan by direction x market (1.0 / 0.6) x budget (under the line / the restructure / up to $20M
   over), QOs, extension break-evens, every legal restructure, releases under both readings of the current season, the
-  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`.
+  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`. **The trade finder** (Session 6j; `docs/BASEBALL-TRADES.md`):
+  `trades.py` / `fa-mlb trades` reads each deal by Gwinnett's lineup (compete, on the roster after the offseason plan
+  in force) and by the partner's own surplus and lineup readings (its direction from what it said or its strength),
+  with realism rules from `offseason-2027.json` `trades`; fair gets, salary moves, bad contracts against a release,
+  young talent, the package of deals that fit together and its savings spent again through the signing plan
+  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)

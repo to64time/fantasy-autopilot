@@ -142,9 +142,12 @@ def cmd_trades(client: PoliteClient, args) -> None:
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
     inputs = O.load_inputs()
-    signed, left, plan = ([], None, None) if args.today else T.plan_in_force(run, inputs, O.build(run, inputs))
+    b = None if args.today else O.build(run, inputs)
+    signed, left, plan = ([], None, None) if b is None else T.plan_in_force(run, inputs, b)
     res = T.find(run, inputs, signed=signed, budget_2027=left)
     res["plan"] = plan
+    if b is not None:
+        res["respend"] = T.respend(run, inputs, b, res["package"])
     paths = T.write(run, res, args.out)
     pk = res["package"]
     print(f"{args.variant}: {len(res['all_ideas'])} fair gets ({len(res['ideas'])} listed), {len(res['moves'])} salary "

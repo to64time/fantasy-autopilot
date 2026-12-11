@@ -342,10 +342,12 @@ class Signing:
 
 
 def signing_plan(run: Run, inputs: dict, money: Money, direction: str, room_2027: float, spots: int,
-                 factor: float = 1.0, max_signings: int = 8) -> list[Signing]:
+                 factor: float = 1.0, max_signings: int = 8,
+                 base: list[V.PlayerValue] | None = None) -> list[Signing]:
     """Greedy on the 2027 room: the best score per dollar of 2027 AAV first (life-like lengths only), re-priced against
-    Gwinnett's lineup after each signing (a second outfielder adds less once the first one starts)."""
-    team = list(LG.roster(run.players, GWINNETT, 0))
+    Gwinnett's lineup after each signing (a second outfielder adds less once the first one starts). `base`: Gwinnett's
+    2027 roster if not as it stands (after trades)."""
+    team = list(base) if base is not None else list(LG.roster(run.players, GWINNETT, 0))
     plan: list[Signing] = []
     taken: set[int] = set()
     for _ in range(max_signings):
