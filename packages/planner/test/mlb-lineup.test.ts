@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseBaseballLineupPage } from "@fa/connector-fods";
+import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
+import { loadRuleset } from "@fa/rules";
+import {
+  dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
+  type DayRatesFile, type LineupPage, type LineupPageRow,
+} from "../src/mlb/lineup";
+
+const ROOT = resolve(import.meta.dirname, "../../..");
+const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
+const page = parseBaseballLineupPage(read("fixtures/baseball/fods/lineup-2026-12-11.html")) as LineupPage;
+const ratesFile = JSON.parse(read("leagues/baseball/day-rates-2027.json")) as DayRatesFile;
+const rates = readDayRates(ratesFile);
+const loaded = loadRuleset(JSON.parse(read("leagues/baseball/ruleset.v1.json")));
+const ruleset = loaded.ruleset!;
+// A real game day: Jul 18 2026 (a split doubleheader, a postponed game, every probable and batting order posted).
+const clubs = teamDays(playableGames(parseMlbSchedule(JSON.parse(read("fixtures/baseball/mlb/schedule-2026-07-18.json")), "2026-07-18")));
+
+const row = (name: string) => page.rows.find((r) => r.name === name)!;
+const day = (over: Partial<TeamDay> = {}): TeamDay => ({ games: 1, firstPitch: "2027-04-01T23:05:00Z", probables: [], lineup: new Set(), lineupsPosted: false, postedGames: 0, opponents: [1], home: [true], ...over });
+
+describe("day rates from the projection model's values", () => {
+  it("turns a season into points per start or appearance and the share of games", () => {
+    expect(dayRateFromValues({ name: "Ketel Marte", role: "H", pts: "464.2", pa: "568", mlbam_id: "606466", fods_id: "e3a" })).toEqual({
+      name: "Ketel Marte", fodsId: "e3a", mlbam: 606466, hit: { perStart: 3.43, startRate: 0.835 },
+    });
+    expect(dayRateFromValues({ name: "Logan Webb", role: "SP", slot: "SP", pts: "315.2", ip: "161.0", gs: "26.9" })?.sp).toEqual({ perStart: 11.72 });
+    expect(dayRateFromValues({ name: "DL Hall", role: "RP", slot: "RP", pts: "105.0", ip: "59.5", gs: "4.4" })?.rp).toEqual({ perApp: 1.76, appRate: 0.367 });
+    expect(dayRateFromValues({ name: "No Time", role: "P", pts: "0", ip: "" })).toBeUndefined();
+    expect(dayRateFromValues({ name: "No PA", role: "H", pts: "12", pa: "" })).toBeUndefined();
+  });
+
+  it("writes and reads the compact file; a name held by two players is not a key", () => {
+    const file = dayRatesFile(
+      [
+        { name: "Yunior Marte", role: "SP", slot: "SP", pts: "100", gs: "10", mlbam_id: "1" },
+        { name: "Yunior Marte", role: "RP", slot: "RP", pts: "50", ip: "40", mlbam_id: "2" },
+        { name: "José Ramírez", role: "H", pts: "500", pa: "650", mlbam_id: "3", fods_id: "f3" },
+        { name: "Nobody", role: "H", pts: "50", pa: "100" },
+      ],
+      { version: "t", season: 2027, source: "test", madeAt: "2026-12-11" },
+    );
+    expect(file.rows).toHaveLength(3);
+    const r = readDayRates(file);
+    expect(r.byName.has(nameKey("Yunior Marte"))).toBe(false);
+    expect(r.byName.get("jose ramirez")?.fodsId).toBe("f3");
+    expect(r.byMlbam.get(2)?.rp?.perApp).toBe(1.25);
+  });
+
+  it("covers Gwinnett's whole Lineup page", () => {
+    expect(ratesFile.columns).toEqual(["fodsId", "mlbam", "name", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"]);
+    expect(page.rows.filter((r) => !rates.byFods.has(r.id)).map((r) => r.name)).toEqual([]);
+  });
+});
+
+describe("a player's day", () => {
+  const marte = rates.byFods.get(row("Ketel Marte").id)!;
+  const webb = rates.byFods.get(row("Logan Webb").id)!;
+  const hall = rates.byFods.get(row("DL Hall").id)!;
+
+  it("a hitter: the posted lineup decides; before it, his share of starts", () => {
+    expect(projectPlayerDay(row("Ketel Marte"), marte, undefined).value).toBe(0);
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day()).value).toBeCloseTo(3.43 * 0.835, 2);
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ lineup: new Set([606466]), lineupsPosted: true, postedGames: 1 }))).toMatchObject({ value: 3.43, why: "in the posted lineup" });
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ lineup: new Set([1]), lineupsPosted: true, postedGames: 1 }))).toMatchObject({ value: 0, why: "not in the posted lineup" });
+    // A doubleheader with one order posted: the posted start, and his share of the second game.
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ games: 2, lineup: new Set([606466]), postedGames: 1 })).value).toBeCloseTo(3.43 * 1.835, 1);
+  });
+
+  it("a starter scores only on a day he starts; unannounced, a fifth of a start", () => {
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }))).toMatchObject({ value: 11.72, why: "probable starter" });
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [1] }))).toMatchObject({ value: 0, why: "not starting today" });
+    expect(projectPlayerDay(row("Logan Webb"), webb, day()).value).toBeCloseTo(11.72 * 0.2, 2);
+  });
+
+  it("a reliever: points per appearance times his share; a missing projection falls back", () => {
+    expect(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value).toBeCloseTo(1.76 * 0.367, 2);
+    expect(projectPlayerDay(row("DL Hall"), undefined, day({ probables: [1] }))).toMatchObject({ fallback: true });
+  });
+});
+
+describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", () => {
+  const plan = planBaseballLineup({ page, ruleset, rates, clubs });
+  const slotOf = (name: string) => plan.lineup.find((a) => a.id === row(name).id)?.slot;
+
+  it("starts the probable starter, the posted hitters and the bullpen; leaves the minors alone", () => {
+    expect(slotOf("Logan Webb")).toBe("SP"); // SF's probable
+    expect(slotOf("David Peterson")).toBe("BENCH"); // not NYM's starter today
+    expect(slotOf("Ketel Marte")).toBe("2B");
+    expect(slotOf("Marcus Semien")).toBe("BENCH"); // not in Texas's posted order
+    expect(plan.lineup.filter((a) => a.slot === "RP")).toHaveLength(4);
+    expect(plan.lineup.filter((a) => a.slot === "OF")).toHaveLength(3);
+    expect(plan.lineup.some((a) => a.id === row("Brandon Woodruff").id)).toBe(false); // MINORS: never moved
+    expect(plan.total).toBe(35.8);
+    expect(plan.current).toBe(0);
+  });
+
+  it("uses the smaller SP count (FODS 1, the CBA 2) and says so", () => {
+    expect(plan.caps.SP).toBe(1);
+    expect(plan.lineup.filter((a) => a.slot === "SP")).toHaveLength(1);
+    expect(plan.notes.join(" ")).toMatch(/FODS's page allows 1 SP, the CBA 2/);
+  });
+
+  it("always fills a slot: the catcher whose club was rained out still starts when no catcher plays", () => {
+    expect(slotOf("Max Muncy")).toBe("C"); // LAD postponed, Stephenson not in Cincinnati's order: 0 either way
+  });
+
+  it("keeps a row past first pitch where it is", () => {
+    const locked: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => (r.name === "Marcus Semien" ? { ...r, slot: "2B", locked: true } : r)) };
+    const p = planBaseballLineup({ page: locked, ruleset, rates, clubs });
+    expect(p.lineup.find((a) => a.id === row("Marcus Semien").id)?.slot).toBe("2B");
+    expect(p.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).not.toBe("2B");
+  });
+
+  it("starts both probables when the page allows two", () => {
+    const two: LineupPage = { ...page, caps: { ...page.caps, SP: 2 } };
+    const sf = clubs.get(137)!;
+    const nym = clubs.get(121)!;
+    const both = new Map(clubs);
+    both.set(121, { ...nym, probables: [...nym.probables, 656849] }); // David Peterson's MLBAM id
+    const p = planBaseballLineup({ page: two, ruleset, rates, clubs: both, mlbamByFods: new Map([[row("David Peterson").id, 656849]]) });
+    expect(sf.probables).toContain(657277);
+    expect(p.lineup.filter((a) => a.slot === "SP").map((a) => page.rows.find((r) => r.id === a.id)!.name).sort()).toEqual(["David Peterson", "Logan Webb"]);
+    expect(p.notes.join(" ")).not.toMatch(/allows 1 SP/);
+  });
+
+  it("the save sends every row: the plan's slots and the rest as the page has them", () => {
+    const save = lineupToSave(page, plan);
+    expect(Object.keys(save)).toHaveLength(page.rows.length);
+    expect(save[row("Brandon Woodruff").id]).toBe("MINORS");
+    expect(save[row("Logan Webb").id]).toBe("SP");
+  });
+
+  it("the push lists what changed and the projection", () => {
+    const push = lineupPushText(plan, { saved: true });
+    expect(push.title).toBe(`Gwinnett lineup saved: ${plan.changes.length} changes`);
+    expect(push.body).toContain("In SP: Logan Webb (probable starter)");
+    expect(push.body.split("\n").length).toBeLessThanOrEqual(10);
+    expect(push.body).toMatch(/Projected 35\.8 pts \(\+35\.8\)$/);
+    const none = lineupPushText({ ...plan, changes: [] }, { saved: true });
+    expect(none.title).toBe("Gwinnett lineup: no changes");
+  });
+});
