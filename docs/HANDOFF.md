@@ -1,4 +1,4 @@
-# Handoff — Fri Dec 11, 2026, about 8:30 AM PST (Session 6i: the Actions minutes plan, the branch `claude/project-thread-9t3r86`; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Fri Dec 11, 2026, about 8:45 AM PST (Session 6k: the weekly Gwinnett report, the branch `claude/project-thread-51k1cx`; Session 6i: the Actions minutes plan, the branch `claude/project-thread-9t3r86`; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,14 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The weekly Gwinnett report** (Session 6k, the PR on `claude/project-thread-51k1cx`; live once merged and Deploy
+  jobs runs, Vercel builds the page; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
+  can". Sundays 6 PM PT (`baseball-report`, booked by `daily-planner`): the NL East race by the model's projected lineup
+  strength on that morning's 30 rosters (the desk's roster day is Sunday now), money against the 2027 tax line and his
+  $20M-over ceiling in real dollars, the farm, the open moves (ledger, bids, windows, dates, DMs) and the league's
+  week; one push and `/baseball/report`. The values come from `fixtures/models/mlb-values-2027.json` (`pnpm mlb:values`
+  from the model's tables; rerun when they change). On the Dec 10 rosters: 2nd in the NL East, 276 behind Jacksonville
+  (967 vs 1,243); 8th in the NL, 191 short of a playoff spot; $26.6M under the line; farm $113M, 28th.
 - **GitHub Actions minutes** (Session 6i, Dec 11; `docs/DECISIONS.md` Dec 11; CLAUDE.md → Commands → Actions
   minutes). No CI on pull requests since PR #244 merged Thu Dec 10, 8:32 PM PST (Session 6h; Kyle: "how can i make it
   so i dont run out"): no CI run since. December so far, this repo (`pnpm actions:minutes`): 1,496 minutes, CI 1,388,
@@ -212,6 +220,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The weekly Gwinnett report** (Session 6k): merge the PR, then Deploy jobs (once with the batch). Sunday 6 PM, the
+  sections and the Sunday roster read are the build's picks: his word changes them (`leagues/baseball/report.json`).
 - **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
   himself in GitHub → Settings → Billing → Budgets and alerts (Actions, $0, "Stop usage when budget limit is reached"
   ticked). Once hit, only deploys wait until the 1st (or go from his PC); the automations keep running. Never changed
@@ -248,6 +258,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. The Gwinnett report: after the merge and Deploy jobs, check Sunday's first run (6 PM PT): the morning's
+   `baseball-league-rosters` (a Sunday read needs the desk's hourly-run fix shipped first), the `baseball-weekly-report`
+   snapshot, the push and `/baseball/report`. Rerun `pnpm mlb:values` when the model's PRs (#242, #243) change their tables.
 0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.

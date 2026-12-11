@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 6k (the weekly Gwinnett report) — Fri Dec 11, 2026, from about 8:11 AM PST: the branch `claude/project-thread-51k1cx`
+- Kyle, on the project chat's list of Gwinnett builds: "all of them if you can". This thread: a Sunday report for
+  Gwinnett on the NL East race (Jacksonville the main threat), money against the 2027 tax line (up to $20M over is his
+  call), the farm and prospects, and the open moves, delivered like the Hawks' weekly GM report with a push. Three
+  other threads build the offseason autopilot, the trade agent and the lineups autopilot at the same time.
+- Found while reading: the GM desk ran every hour from 7:42 PM PST on Dec 10, not once a day (`hawks-slack` gave
+  Trigger.dev a plain string key, which v4 scopes to the parent run), about 40 Browserless units a day once it ran a
+  full day. Told the coordinator; the desk thread ships the one-line fix (`idempotencyKeys.create(..., { scope: "global" })`)
+  in its own PR.
+- The race needs a team strength the jobs can compute every week from the rosters. A TypeScript copy of the offseason
+  planner's `best_lineup` (Hungarian assignment over the model's PAR) on the Dec 10 rosters matched the planner's 30
+  team totals within 0.3 PAR (Gwinnett 967.3, 18th; Jacksonville 1,243.4, 9th) and its farm (Gwinnett $113.21M, 28th).
+  The model's tables (values v0b of PR #242, the prospect board of PR #243, both open) become
+  `fixtures/models/mlb-values-2027.json` (`pnpm mlb:values`): 2,397 rostered players by FODS id, 1,078 free agents and
+  unrostered prospects by name (5 shared names left out), 3,392 rostered ids known.
+- Built: `mlb/strength.ts`, `mlb/weekly-report.ts`, `lib/baseball-report.ts`, the `baseball-report` task booked
+  Sundays 6 PM by `daily-planner`, `/baseball/report`, `leagues/baseball/report.json`; the desk reads all 30 rosters on
+  Sundays now. On the real Dec 10 rosters: "NL East: 2nd, 276 behind Jacksonville Jumbo Shrimp (967 vs 1,243)"; 191 short
+  of the last NL playoff spot (Nashville); money $26.6M under the line, $46.6M to the ceiling, $86.95 at this payroll,
+  $122.60 at the ceiling; farm $113M, 28th.
+
+---
+
 ## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
 - Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
   "is project is using all my mins", then "we need to come up with a plan that makes this stop".

@@ -930,3 +930,12 @@ Kept verbatim so nothing of the old wording is lost.
   pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
   PST); he sets it himself, a session never changes billing. Lives in
   `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.
+
+**Dec 11** (Fri, about 8:10 AM PST; the project chat, then the thread "Build the weekly Gwinnett report")
+- **"all of them if you can"**, on the project chat's list of Gwinnett builds (the offseason autopilot, the trade
+  agent, the lineups and pickups autopilot, and a weekly Sunday report). The report: the NL East race (projected
+  lineup strength in the offseason), money against the 2027 tax line and his ceiling (his Dec 10 card, up to $20M over),
+  the farm and the open moves, one push Sundays at 6 PM PT and `/baseball/report`, from stored reads only. The hour,
+  the sections and the desk's roster day moving from Monday to Sunday (so the report sees that morning's rosters) are
+  the build's picks, not his words. Lives in `@fa/planner` `mlb/strength.ts` and `mlb/weekly-report.ts`,
+  `apps/worker/src/lib/baseball-report.ts`, `leagues/baseball/report.json`; `docs/BASEBALL-REPORT.md`.
