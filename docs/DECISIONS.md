@@ -913,3 +913,13 @@ Kept verbatim so nothing of the old wording is lost.
   since 2015 over a few nights, then daily, kept private, accepting that it is bulk in MLBAM's wording and that an IP
   block is the risk. `mlb/policy.json` `mlb_backfill` and `savant_pitch_level` = `allowed`; the polite client's pace
   stays (1 request a second, backoff, cache).
+
+**Dec 10** (Thu, about 7:50-8:11 PM PST; the project chat, then the thread "Plan Gwinnett's 2027 offseason")
+- **"start with 3 then work your way down. do deep dives on each one of these"**, on the project chat's list: 3 =
+  "Offseason and contract planner. Who to keep, extend or cut, and how to use the $26.6M of room.", 4 = "Trade
+  finder. Moves Woodruff's contract and the vets for fair asks, and finds young talent.", 5 = "Draft and prospect
+  board. For the 6-round rookie draft and the thin farm." Built in that order, each a deep dive with a write-up
+  (`docs/BASEBALL-OFFSEASON.md`, `mlb/src/fa_mlb/offseason.py`, `fa-mlb offseason`).
+- His card (8:11 PM PST), "Pick Gwinnett's direction for 2027": **"Compete for the NL East"** (the recommended option,
+  over retool and full rebuild). `leagues/baseball/offseason-2027.json` `direction.chosen` = compete; the planner,
+  trade finder and draft board aim at it, and show retool and rebuild only for comparison.

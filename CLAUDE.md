@@ -204,7 +204,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; `mlb/README.md`,
   the Phase 1-2 doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV): a terms-gated polite client (`sources.py`,
   `policy.json`: MLB's bulk kinds allowed by Kyle's card of Dec 10 2026, "Pitch-level history too, private"), the player id crosswalk, a DuckDB lake where every row carries
-  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
+  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`), Gwinnett's offseason planner (`fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
   league rules and scoring stay in TypeScript. Its lake and cache live in `data/mlb/` (gitignored); TS CI and Vercel skip it.
 - `leagues/` — each league's ruleset (every rule cites its source), `templates/` (blank intakes: `mlb-dynasty`), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
@@ -223,7 +223,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
-  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`) and `.venv/bin/python -m pytest` (no network in tests).
+  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`) and `.venv/bin/python -m pytest` (no network in tests).
 - **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck
   and tests on each pull request that touches code, a new push cancelling that PR's run in progress. A PR changing only
   markdown (HANDOFF, DECISIONS, history, docs) or the other files in its `paths-ignore` gets no run and no check: merge

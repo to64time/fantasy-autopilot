@@ -888,7 +888,14 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`).
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6i, Dec 11 2026;
+  `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
+  9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
+  and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
+  `fa-mlb offseason` tender calls, free agents (market bid, Gwinnett's AAV to top it, walk-away, life-like lengths),
+  the greedy signing plan by direction x market (1.0 / 0.6) x budget (under the line / the restructure / up to $20M
+  over), QOs, extension break-evens, every legal restructure, releases under both readings of the current season, the
+  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)

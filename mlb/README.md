@@ -20,6 +20,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb asof --at 2025-07-02T13:00:00-04:00 --team 113
 .venv/bin/fa-mlb callups --season 2025
 .venv/bin/fa-mlb values                           # player values: tables in /mnt/project-files/mlb-valuation/
+.venv/bin/fa-mlb offseason                        # Gwinnett's 2027 offseason plan: tables in /mnt/project-files/mlb-offseason/
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
 .venv/bin/python studies/backtest_v0.py           # projection v0/v0b vs last season and a 3-year average
 .venv/bin/python studies/qs_v1.py                 # quality-start model v1 vs v0 (exact counts, ~400 day requests)
@@ -71,6 +72,9 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/fods.py` | FODS rosters and contracts, the FODS-to-MLBAM linker |
 | `src/fa_mlb/value.py` | Replacement by slot, PAR, $ per PAR, contract surplus, the compete / retool / rebuild weights |
 | `src/fa_mlb/report.py` | `fa-mlb values`: the league, Gwinnett and free-agent tables and a summary |
+| `src/fa_mlb/league.py` | Each team's best daily lineup (exact assignment), what a player adds, the 30 teams' strength |
+| `src/fa_mlb/money.py` | The AAA league's money: buy-in, luxury tax by band and offense, room (`leagues/baseball/offseason-2027.json`) |
+| `src/fa_mlb/offseason.py` | `fa-mlb offseason`: tenders, free agents and the plan, QOs, extensions, the restructure, releases, money (`docs/BASEBALL-OFFSEASON.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
 | `studies/backtest_v0.py`, `qs_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
 | `studies/fods_points_check.py` | Descriptive: the ruleset's points against FODS's 2026 totals |

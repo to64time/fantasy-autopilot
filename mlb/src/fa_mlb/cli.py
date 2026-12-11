@@ -113,6 +113,24 @@ def cmd_values(client: PoliteClient, args) -> None:
             print(f"  {k}: {pth}")
 
 
+def cmd_offseason(client: PoliteClient, args) -> None:
+    """Gwinnett's 2027 offseason and contract planner: tenders, free agents, the plan, QOs, extensions, the
+    restructure, releases, money (docs/BASEBALL-OFFSEASON.md)."""
+    from . import idmaps, lines as L, offseason as O, project as P, report
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
+    b = O.build(run)
+    paths = O.write(run, b, args.out)
+    print(f"{args.variant}: room ${b['room_fods'] / 1e6:.2f}M on FODS, ${b['room_after_tenders'] / 1e6:.2f}M after "
+          f"${b['kept_cost'] / 1e6:.2f}M of tenders; {b['spots']} 40-man spots open")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -136,10 +154,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed", "both"], default="both")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-valuation/")
+    p = sub.add_parser("offseason")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed"], default="rule")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--out", default="/mnt/project-files/mlb-offseason/")
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values}[args.cmd](
+     "values": cmd_values, "offseason": cmd_offseason}[args.cmd](
         client, args)
 
 
