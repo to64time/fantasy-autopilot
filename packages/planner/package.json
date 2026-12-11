@@ -35,7 +35,8 @@
     "./weekly-report": "./src/weekly-report.ts",
     "./nba-gm-session": "./src/nba/gm-session.ts",
     "./mlb-league-slack": "./src/mlb/league-slack.ts",
-    "./nba-tank": "./src/nba/tank.ts"
+    "./nba-tank": "./src/nba/tank.ts",
+    "./mlb-desk": "./src/mlb/desk.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

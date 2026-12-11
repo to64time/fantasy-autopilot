@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, FODS_PAGE_KIND, MissingFodsCookieError, capTablePages, fodsCapturePath, scrubCapturedPage, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, FODS_PAGE_KIND, captureLeague, MissingFodsCookieError, capTablePages, fodsCapturePath, scrubCapturedPage, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -421,6 +421,17 @@ describe("a FODS page kept whole (Dec 7 2026, for the G-League drop)", () => {
     expect((await runReadRequest(db, request.id, deps())).status).toBe("failed");
     expect(await db.select().from(snapshots).where(eq(snapshots.kind, FODS_PAGE_KIND))).toEqual([]);
     await close();
+  });
+
+  it("reads the baseball side's read pages too, saved with no league (Kyle's Gwinnett Stripers, Dec 10 2026)", () => {
+    const team = "1db017ca-548e-4e3c-a419-863e4981d64d";
+    for (const ok of ["/baseball", `/baseball/roster/${team}`, `/baseball/player/${id}`, "/baseball/activity?league_id=22222222-2222-2222-2222-222222222222&transaction_type=", "/baseball/calendar?league_id=22222222-2222-2222-2222-222222222222&year=2027", "/baseball/team-control"]) {
+      expect(fodsCapturePath(ok)).toBe(ok);
+      expect(captureLeague(ok)).toBeUndefined();
+    }
+    expect(captureLeague("/nba/my-team")).toBe("hawks");
+    // A query the read pages do not take, a write path, the NBA side's pages by the baseball door: refused.
+    for (const bad of ["/baseball/team-control?accept=1", `/baseball/roster/${team}/drop`, "/baseball/extension/submit", "/baseball/trades/new", "/baseball/../nba/my-team", "/baseballx"]) expect(() => fodsCapturePath(bad)).toThrow(/not a FODS page/);
   });
 
   it("cuts only values whose name says token, never the form's own fields", () => {

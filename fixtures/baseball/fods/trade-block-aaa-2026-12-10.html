@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Block - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<h2>Trade Block</h2>
+<form method="GET" action="/trade-block" class="filter-bar">
+<select name="league_id" onchange="this.form.submit()">
+<option value="">All Leagues</option>
+<option value="33333333-3333-3333-3333-333333333333">AA</option>
+<option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option>
+<option value="44444444-4444-4444-4444-444444444444">High A</option>
+<option value="11111111-1111-1111-1111-111111111111">MLB</option>
+<option value="55555555-5555-5555-5555-555555555555">NBA</option>
+<option value="66666666-6666-6666-6666-666666666666">NFL</option>
+</select>
+</form>
+<div class="trade-block-team">
+<div class="team-header">
+<h3><span class="team-name-colored">Albuquerque Isotopes</span></h3>
+<a href="/trades/new?team_id=fb8f1cfa-cf41-4255-b2b1-cf13b990e698" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/e0f73a89-da1b-48a5-86b2-d283ccca433c">Dominic Smith</a></td>
+<td>1B,DH</td>
+<td>ATL</td>
+<td>$1,000,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell">throw me a solid prospect</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3><span class="team-name-colored">Buffalo Bisons</span></h3>
+<a href="/trades/new?team_id=f2faca5f-5d78-4a53-bc2a-410e7b6f469e" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/c43c2f14-ff4f-4afd-a4ca-cdd8772d5493">Mackenzie Gore</a></td>
+<td>SP</td>
+<td>WSH</td>
+<td>$3,780,000</td>
+<td>$ARB3</td>
+<td>$ARB 4</td>
+<td class="notes-cell">Prospects</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Columbus Clippers</h3>
+<a href="/trades/new?team_id=ea1a86f4-5626-4207-9ddd-46e6687ea77e" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/7fa54c3e-c619-4c50-a967-24af5637ca2f">Adrian Morejon</a></td>
+<td>RP</td>
+<td>SD</td>
+<td>$12,000,000</td>
+<td>$12,000,000</td>
+<td>$12,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/273220b3-5f17-476d-b9d8-45e2acfd6ee6">Andres Munoz</a></td>
+<td>RP</td>
+<td>SEA</td>
+<td>$6,000,000</td>
+<td>$8,000,000</td>
+<td>$10,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/2d503479-1ef2-47ae-a32d-f3f31f9bda05">Daulton Varsho</a></td>
+<td>OF</td>
+<td>TOR</td>
+<td>$10,750,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/5b11c7ba-499e-49f4-8325-ad9437d31451">Josh Hader</a></td>
+<td>RP</td>
+<td>HOU</td>
+<td>$19,000,000</td>
+<td>$19,000,000</td>
+<td>$19,000,000</td>
+<td class="notes-cell">prospects / position player</td>
+</tr>
+<tr>
+<td><a href="/player/d9626a81-22b9-419c-92a1-f79975553cab">Moises Ballesteros</a></td>
+<td>C,1B,DH</td>
+<td>CHC</td>
+<td>$570,000</td>
+<td>$TC</td>
+<td>$ARB1</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/01b0820c-2187-460e-8503-cd42c2e30ca2">Nico Hoerner</a></td>
+<td>2B,SS</td>
+<td>CHC</td>
+<td>$8,750,000</td>
+<td>$22,883,663</td>
+<td>$22,883,663</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/5372fbdf-324d-4956-b9ad-b9ca4654f1bd">Royce Lewis</a></td>
+<td>1B,3B</td>
+<td>MIN</td>
+<td>$2,850,000</td>
+<td>$ARB 3</td>
+<td>$ARB 4</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Durham Bulls</h3>
+<a href="/trades/new?team_id=2a0cf61e-53b3-4a94-a9c6-fbdc4888db03" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/1e0b0355-6146-4689-8fa6-c91585f34b13">Julio Rodriguez</a></td>
+<td>OF</td>
+<td>SEA</td>
+<td>$15,697,500</td>
+<td>$17,441,667</td>
+<td>$17,441,667</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Gwinnett Stripers</h3>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/e5a0aeb7-8bb3-4016-9043-1f2062b514de">Gerrit Cole</a></td>
+<td>SP</td>
+<td>NYY</td>
+<td>$27,000,000</td>
+<td>$36,000,000</td>
+<td>$36,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/1c18dbb1-5223-4775-a58d-369f22c2bc1b">Yandy Diaz</a></td>
+<td>1B,DH</td>
+<td>TB</td>
+<td>$6,000,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Las Vegas Aviators</h3>
+<a href="/trades/new?team_id=0d5f3091-29f0-4b17-aa32-a03fbe52d8dd" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/9b053304-96a4-43a6-bd3c-f8828d9e035c">Freddy Fermin</a></td>
+<td>C</td>
+<td>KC</td>
+<td>$760,000</td>
+<td>$ARB1</td>
+<td>$ARB2</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/3a712403-b13f-42a8-8e4a-b592eac320cf">Matt Strahm</a></td>
+<td>RP</td>
+<td>KC</td>
+<td>$8,000,000</td>
+<td>$8,000,000</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/aac80279-6838-4189-a65d-84be3a23dcac">Mike Yastrzemski</a></td>
+<td>OF</td>
+<td>ATL</td>
+<td>$11,000,000</td>
+<td>$11,000,000</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/25a3cfe6-6e7c-46fc-9380-f40be7a09339">Patrick Bailey</a></td>
+<td>C</td>
+<td>SF</td>
+<td>$760,000</td>
+<td>$ARB1</td>
+<td>$ARB2</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Lehigh Valley IronPigs</h3>
+<a href="/trades/new?team_id=137e4a46-3994-4089-ab0a-a7aae775359f" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/28d92da2-990c-4b5c-a98c-f7af92e7e97f">Freddy Peralta</a></td>
+<td>SP</td>
+<td>MIL</td>
+<td>$8,000,000</td>
+<td>$20,087,108</td>
+<td>$20,087,108</td>
+<td class="notes-cell">Am going rebuild. ONLY want very good or top prospects near MLB</td>
+</tr>
+<tr>
+<td><a href="/player/928c62df-95b4-44ca-a16e-8e11ac7cbeef">Michael Busch</a></td>
+<td>1B</td>
+<td>CHC</td>
+<td>$760,000</td>
+<td>$ARB1</td>
+<td>$ARB2</td>
+<td class="notes-cell">Am going rebuild. ONLY want very good or top prospects near MLB</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Louisville Bats</h3>
+<a href="/trades/new?team_id=ff41618f-aa6a-4813-9051-85252196c988" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/32d84b89-aa7e-43ea-89d4-2ccaa6739aa9">Justin Wrobleski</a></td>
+<td>SP</td>
+<td>LAD</td>
+<td>$760,000</td>
+<td>$TC</td>
+<td>$TC</td>
+<td class="notes-cell">still available looking for SP specs</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Memphis Red Birds</h3>
+<a href="/trades/new?team_id=7d6f02e1-ac5e-41ab-bee6-116a2936b573" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/53188bd3-5ac2-4226-a186-27777741eba1">Mitch Keller</a></td>
+<td>SP</td>
+<td>PIT</td>
+<td>$15,400,000</td>
+<td>$15,400,000</td>
+<td>$15,400,000</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Oklahoma City 89ers</h3>
+<a href="/trades/new?team_id=da37fcc7-6597-4d51-9db5-eb1301148bdc" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/2624a531-e8a4-4b2c-a1c8-92ddffe9f22c">Jake McCarthy</a></td>
+<td>OF</td>
+<td>ARI</td>
+<td>$1,143,750</td>
+<td>$ARB 2</td>
+<td>$ARB 3</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Omaha Storm Chasers</h3>
+<a href="/trades/new?team_id=126f63b9-4864-4a5d-871e-030a81217595" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/d7a457c8-6afe-436c-baee-a0a69afb1ca7">Bobby Witt Jr.</a></td>
+<td>SS</td>
+<td>KC</td>
+<td>$11,813,637</td>
+<td>$26,252,525</td>
+<td>$26,252,525</td>
+<td class="notes-cell">Am going rebuild. ONLY want very good or top prospects near MLB</td>
+</tr>
+<tr>
+<td><a href="/player/01f27fc1-c559-4246-a64a-c073f16eb7bc">Mark Leiter Jr.</a></td>
+<td>RP</td>
+<td>ATH</td>
+<td>$2,850,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/73c6a742-ce36-48ab-a96e-89612a47813e">Teoscar Hernandez</a></td>
+<td>OF</td>
+<td>LAD</td>
+<td>$35,250,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Reno Aces</h3>
+<a href="/trades/new?team_id=f45d45fc-ac79-4599-ad70-40673484991c" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/948100ff-5527-4b6f-9f67-f6f9d2fc3184">Ernie Clement</a></td>
+<td>2B,3B,SS</td>
+<td>TOR</td>
+<td>$22,200,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/f61c6188-8b25-4b16-81c1-5cacb90fc295">Kyle Stowers</a></td>
+<td>1B,OF,DH</td>
+<td>BAL</td>
+<td>$760,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Round Rock Express</h3>
+<a href="/trades/new?team_id=923e81ac-d996-4cfd-9306-6c802db53efd" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/d01cba3a-0d8b-4731-b3dc-5119f977cdd0">A.J. Minter</a></td>
+<td>RP</td>
+<td>NYM</td>
+<td>$--</td>
+<td>$--</td>
+<td>$--</td>
+<td class="notes-cell">throw me a solid prospect</td>
+</tr>
+<tr>
+<td><a href="/player/9a9e9dee-0b10-4dff-a910-3b06dbcbf937">A.J. Puk</a></td>
+<td>RP</td>
+<td>ARI</td>
+<td>$3,100,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell">cheap</td>
+</tr>
+<tr>
+<td><a href="/player/dfd0a698-4665-4078-9bf2-acad112fcac7">Alex Bregman</a></td>
+<td>3B,DH</td>
+<td>HOU</td>
+<td>$30,000,000</td>
+<td>$30,000,000</td>
+<td>$30,000,000</td>
+<td class="notes-cell">looking for a solid return</td>
+</tr>
+<tr>
+<td><a href="/player/21d73e3a-495a-45e8-8c30-43e5ea4fe1af">Brandon Lowe</a></td>
+<td>2B</td>
+<td>TB</td>
+<td>$5,250,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/bd75679c-0a01-47e9-aedd-105b0779e9f8">Elias Diaz</a></td>
+<td>C</td>
+<td>(N/A)</td>
+<td>$--</td>
+<td>$--</td>
+<td>$--</td>
+<td class="notes-cell">cheap</td>
+</tr>
+<tr>
+<td><a href="/player/3575f70c-ce0d-451a-838f-efc6738aece3">Hunter Greene</a></td>
+<td>SP</td>
+<td>CIN</td>
+<td>$8,833,333</td>
+<td>$8,833,333</td>
+<td>$8,833,333</td>
+<td class="notes-cell">if someone wants to make a big boy offer i'll listen</td>
+</tr>
+<tr>
+<td><a href="/player/66bf66fb-a212-4487-adb4-2096daabe189">Jakob Junis</a></td>
+<td>RP</td>
+<td>(N/A)</td>
+<td>$4,000,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell">cheap</td>
+</tr>
+<tr>
+<td><a href="/player/565ebbee-5819-48f5-b186-ecea2f6b511f">Jeff Hoffman</a></td>
+<td>RP</td>
+<td>TOR</td>
+<td>$15,000,000</td>
+<td>$15,000,000</td>
+<td>$15,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/55ad5b29-5f9c-4d96-8483-40452044fb30">Jhoan Duran</a></td>
+<td>RP</td>
+<td>MIN</td>
+<td>$3,750,000</td>
+<td>$ARB 3</td>
+<td>$UFA</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/3ead6197-e691-4f17-be42-c8012ba803c5">John King</a></td>
+<td>RP</td>
+<td>(N/A)</td>
+<td>$760,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell">cheap</td>
+</tr>
+<tr>
+<td><a href="/player/44e82d12-23ce-4761-8bf2-720fb464235c">Paul Goldschmidt</a></td>
+<td>1B,DH</td>
+<td>(N/A)</td>
+<td>$2,750,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/082792a3-5966-4c61-bcb0-cae6be87a639">Seth Lugo</a></td>
+<td>SP</td>
+<td>KC</td>
+<td>$7,500,000</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/d3dccc3b-6525-408b-8891-1d0a8ee24e98">Taylor Rogers</a></td>
+<td>RP</td>
+<td>(N/A)</td>
+<td>$5,000,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell">cheap</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Sacramento River Cats</h3>
+<a href="/trades/new?team_id=f11229f9-73bd-48a3-ae42-8bcd8fc38f77" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/c0743fd4-fd2e-46b9-901a-59b619937630">Cody Bellinger</a></td>
+<td>1B,OF</td>
+<td>CHC</td>
+<td>$13,333,334</td>
+<td>$29,230,706</td>
+<td>$29,230,706</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/89b57cca-e019-40a6-ab5b-9ae6e8210b8f">Gleyber Torres</a></td>
+<td>2B,DH</td>
+<td>DET</td>
+<td>$21,300,000</td>
+<td>$21,300,000</td>
+<td>$21,300,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/d31d49b8-4f14-4394-a805-3d2fc10c9414">Yu Darvish</a></td>
+<td>SP</td>
+<td>SD</td>
+<td>$18,000,000</td>
+<td>$18,000,000</td>
+<td>$9,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Sugar Land Space Cowboys</h3>
+<a href="/trades/new?team_id=a83140af-17d9-4419-8354-0588598a262a" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/e72305c7-fde9-438a-8ac3-a9db8721f266">Christian Walker</a></td>
+<td>1B</td>
+<td>HOU</td>
+<td>$16,000,000</td>
+<td>$32,000,000</td>
+<td>$48,000,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/c499b0c0-2e93-465b-baaf-d1f47cd9059d">Lucas Sims</a></td>
+<td>RP</td>
+<td>CIN</td>
+<td>$4,275,000</td>
+<td>$4,275,000</td>
+<td>$4,275,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/538b8fb2-63bd-49a0-958d-1024293f571c">Nathan Eovaldi</a></td>
+<td>SP</td>
+<td>TEX</td>
+<td>$25,200,000</td>
+<td>$25,200,000</td>
+<td>$25,200,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/fad0ca8f-37bb-43d7-9dd6-6e5a8360e378">Nick Allen</a></td>
+<td>2B,3B,SS</td>
+<td>OAK</td>
+<td>$1,400,000</td>
+<td>$ARB 2</td>
+<td>$ARB 3</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/f1eb4569-b929-441f-9f8d-bf453127bdff">Steven Matz</a></td>
+<td>RP</td>
+<td>TB</td>
+<td>$6,500,000</td>
+<td>$6,500,000</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/961fa29e-3a39-4403-8c29-7670e6cde546">Trevor Story</a></td>
+<td>SS</td>
+<td>BOS</td>
+<td>$23,333,333</td>
+<td>$23,333,333</td>
+<td>$UFA</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/3ba7f8ca-0c39-464a-845f-4e955a83a338">Tyler Mahle</a></td>
+<td>SP</td>
+<td>SF</td>
+<td>$20,700,000</td>
+<td>$20,700,000</td>
+<td>$20,700,000</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/0d8f3ccb-dc67-42ff-89dc-315dcd8a0c65">Willi Castro</a></td>
+<td>1B,2B,3B,SS,OF</td>
+<td>MIN</td>
+<td>$9,600,000</td>
+<td>$9,600,000</td>
+<td>$9,600,000</td>
+<td class="notes-cell">Looking for specs</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Syracuse Mets</h3>
+<a href="/trades/new?team_id=6f1e452f-e3c7-4720-ac7b-cae507e8e982" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/b131dc43-47c0-4e6f-aa54-35dbb560f2b2">Colin Rea</a></td>
+<td>SP</td>
+<td>CHC</td>
+<td>$2,000,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+<tr>
+<td><a href="/player/3fdadc91-cc66-4a32-be09-74b29e8acbff">Martin Perez</a></td>
+<td>SP</td>
+<td>(N/A)</td>
+<td>$1,000,000</td>
+<td>--</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Tacoma Rainiers</h3>
+<a href="/trades/new?team_id=19b67844-8107-4065-a295-b1ee85e8be58" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/0304a283-c377-4cba-b96c-3cc7a7c8e5e7">Max Meyer</a></td>
+<td>SP</td>
+<td>MIA</td>
+<td>$760,000</td>
+<td>$ARB1</td>
+<td>$ARB2</td>
+<td class="notes-cell">Looking for MILB or recently called up talent. Not interested in multiple prospects that probably won't make the MLB </td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Toledo Mud Hens</h3>
+<a href="/trades/new?team_id=24dd56a5-51a9-4c0b-8194-35711529e987" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/cc8cbb60-07be-4948-82c5-7ddbdbf28b4f">Zack Gelof</a></td>
+<td>2B</td>
+<td>OAK</td>
+<td>$380,000</td>
+<td>$ARB 1</td>
+<td>$ARB 2</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="trade-block-team">
+<div class="team-header">
+<h3>Worcester Red Sox</h3>
+<a href="/trades/new?team_id=e1018305-1ce6-4975-8e26-c2bf8bdebab8" class="button button-small">Propose Trade</a>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Player</th>
+<th>Pos</th>
+<th>MLB Team</th>
+<th>2026</th>
+<th>2027</th>
+<th>2028</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/player/cebefe18-62ef-423c-ac87-06fa01013a2c">Jonah Heim</a></td>
+<td>C,1B,DH</td>
+<td>ATH</td>
+<td>$490,592</td>
+<td>$UFA</td>
+<td>--</td>
+<td class="notes-cell"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaction Log - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<div class="header-with-filter">
+<h2>Transaction Log</h2>
+<div class="filters">
+<form method="GET" action="/activity" id="activityFilterForm">
+<label for="league_id">League:</label>
+<select name="league_id" id="league_id" onchange="document.getElementById('activityFilterForm').submit()">
+<option value="">-- All Leagues --</option>
+<option value="33333333-3333-3333-3333-333333333333">AA</option>
+<option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option>
+<option value="44444444-4444-4444-4444-444444444444">High A</option>
+<option value="11111111-1111-1111-1111-111111111111">MLB</option>
+<option value="55555555-5555-5555-5555-555555555555">NBA</option>
+<option value="66666666-6666-6666-6666-666666666666">NFL</option>
+</select>
+<label for="transaction_type">Type:</label>
+<select name="transaction_type" id="transaction_type" onchange="document.getElementById('activityFilterForm').submit()">
+<option value="">-- All Types --</option>
+<option value="ADDED PLAYER">ADDED PLAYER</option>
+<option value="DROPPED PLAYER">DROPPED PLAYER</option>
+<option value="ROSTER MOVE">ROSTER MOVE</option>
+<option value="TRADE">TRADE</option>
+</select>
+</form>
+</div>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Date</th>
+<th>Type</th>
+<th>League</th>
+<th>Team</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nov 28, 2026 2:07 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Rochester Red Wings</strong></td>
+<td>
+Rochester Red Wings promoted Braden Montgomery to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Nov 28, 2026 2:07 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Rochester Red Wings</strong></td>
+<td>
+Rochester Red Wings promoted Walker Jenkins to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Nov 28, 2026 2:07 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Rochester Red Wings</strong></td>
+<td>
+Rochester Red Wings promoted Justin Crawford to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 22, 2026 5:53 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Chris submitted a real-life extension request for Cade Cavalli.
+</td>
+</tr>
+<tr>
+<td>Sep 19, 2026 3:41 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Worcester Red Sox</strong></td>
+<td>
+Worcester Red Sox activated Kris Bubic from IL
+</td>
+</tr>
+<tr>
+<td>Sep 19, 2026 3:41 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Worcester Red Sox</strong></td>
+<td>
+Worcester Red Sox optioned Elvis Alvarado to minors
+</td>
+</tr>
+<tr>
+<td>Sep 15, 2026 6:05 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express activated Jake Fraley from IL
+</td>
+</tr>
+<tr>
+<td>Sep 11, 2026 2:42 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Oklahoma City 89ers</strong></td>
+<td>
+Trey submitted a real-life extension request for Chase Burns.
+</td>
+</tr>
+<tr>
+<td>Sep 09, 2026 11:39 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express released Max Kepler (cleared waivers, dead cap applied)
+</td>
+</tr>
+<tr>
+<td>Sep 08, 2026 4:05 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Seth Lugo cleared waivers — Round Rock Express sent to the minors, kept on the 40-man (DFA)
+</td>
+</tr>
+<tr>
+<td>Sep 07, 2026 11:38 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express released Max Kepler (75%/50% dead cap on clear)
+</td>
+</tr>
+<tr>
+<td>Sep 07, 2026 1:26 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Ramon Urias cleared waivers — Reno Aces sent off the 40-man (Outright)
+</td>
+</tr>
+<tr>
+<td>Sep 07, 2026 1:24 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces released Jorge Mateo (cleared waivers, dead cap applied)
+</td>
+</tr>
+<tr>
+<td>Sep 07, 2026 1:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Tomoyuki Sugano cleared waivers — Reno Aces sent to the minors, kept on the 40-man (DFA)
+</td>
+</tr>
+<tr>
+<td>Sep 06, 2026 4:04 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express updated Jacob Webb (MLB team BOS → CHC)
+</td>
+</tr>
+<tr>
+<td>Sep 06, 2026 4:03 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express promoted Randy Dobnak to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 06, 2026 4:03 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express designated Seth Lugo for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 06, 2026 4:02 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express promoted Rece Hinds to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 06, 2026 12:22 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Sugar Land Space Cowboys</strong></td>
+<td>
+Luis Castillo cleared waivers — Sugar Land Space Cowboys sent to the minors, kept on the 40-man (DFA)
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:25 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces promoted Ryan Vilade to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:25 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces promoted Ryan Vilade to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:24 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces outrighted Ramon Urias
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:24 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces designated Ramon Urias for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:24 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces released Jorge Mateo (75%/50% dead cap on clear)
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:23 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces placed D.J. Herz on 60-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Clay Holmes from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Matthew Boyd from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Mickey Moniak from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Mick Abel from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces promoted Kevin Ginkel to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:19 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces designated Tomoyuki Sugano for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:19 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Jordan Lawlar from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:18 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces activated Josh H. Smith from IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:18 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces placed Griffin Jax on 15-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:18 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces optioned Simeon Woods-Richardson to minors
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:18 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces optioned Matt Waldron to minors
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:17 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces designated Jorge Mateo for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 05, 2026 1:17 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Reno Aces</strong></td>
+<td>
+Reno Aces placed Xavier Edwards on 10-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 04, 2026 3:35 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express optioned Slade Cecconi to minors
+</td>
+</tr>
+<tr>
+<td>Sep 04, 2026 3:35 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express activated Slade Cecconi from IL
+</td>
+</tr>
+<tr>
+<td>Sep 04, 2026 12:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Sugar Land Space Cowboys</strong></td>
+<td>
+Sugar Land Space Cowboys designated Luis Castillo for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 03, 2026 7:47 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Randy Dobnak cleared waivers — Round Rock Express sent to the minors, kept on the 40-man (DFA)
+</td>
+</tr>
+<tr>
+<td>Sep 03, 2026 5:16 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Oklahoma City 89ers</strong></td>
+<td>
+Oklahoma City 89ers activated Konnor Griffin from IL
+</td>
+</tr>
+<tr>
+<td>Sep 03, 2026 4:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Sugar Land Space Cowboys</strong></td>
+<td>
+Sugar Land Space Cowboys promoted Luis Castillo to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 02, 2026 4:14 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Sugar Land Space Cowboys</strong></td>
+<td>
+Sugar Land Space Cowboys placed Emerson Hancock on 15-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 02, 2026 1:32 PM</td>
+<td>
+<span class="txn-badge txn-added">Added Player</span>
+</td>
+<td>AAA</td>
+<td><strong>El Paso Chihuahuas</strong></td>
+<td>
+El Paso Chihuahuas signed Franco Willias as MiLB Free Agent ($10,000)
+</td>
+</tr>
+<tr>
+<td>Sep 02, 2026 3:25 AM</td>
+<td>
+<span class="txn-badge txn-added">Added Player</span>
+</td>
+<td>AAA</td>
+<td><strong>Louisville Bats</strong></td>
+<td>
+Louisville Bats signed Martires Polanco as MiLB Free Agent ($1,000)
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 11:46 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express released Tom Cosgrove (cleared waivers, dead cap applied)
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 8:57 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Gwinnett Stripers</strong></td>
+<td>
+Gwinnett Stripers promoted Luis Gil to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 8:57 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Gwinnett Stripers</strong></td>
+<td>
+Gwinnett Stripers placed Tyron Guerrero on 15-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 8:22 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Oklahoma City 89ers</strong></td>
+<td>
+Oklahoma City 89ers activated Hoby Milner from IL
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 7:48 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express activated Davis Martin from IL
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 7:47 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express designated Randy Dobnak for assignment
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 7:46 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Round Rock Express</strong></td>
+<td>
+Round Rock Express placed Peyton Gray on 15-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 1:23 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Oklahoma City 89ers</strong></td>
+<td>
+Oklahoma City 89ers placed Nick Kurtz on 60-Day IL
+</td>
+</tr>
+<tr>
+<td>Sep 01, 2026 1:22 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Oklahoma City 89ers</strong></td>
+<td>
+Oklahoma City 89ers placed Trevor McDonald on 60-Day IL
+</td>
+</tr>
+<tr>
+<td>Aug 31, 2026 2:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Toledo Mud Hens</strong></td>
+<td>
+Toledo Mud Hens optioned Michael Massey to minors
+</td>
+</tr>
+<tr>
+<td>Aug 31, 2026 2:19 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Toledo Mud Hens</strong></td>
+<td>
+Toledo Mud Hens promoted John Peck to 26-Man roster
+</td>
+</tr>
+<tr>
+<td>Aug 31, 2026 2:19 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Toledo Mud Hens</strong></td>
+<td>
+Toledo Mud Hens promoted John Peck to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Aug 31, 2026 8:11 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>AAA</td>
+<td><strong>Sugar Land Space Cowboys</strong></td>
+<td>
+Luis Castillo cleared waivers — Sugar Land Space Cowboys sent to the minors, kept on the 40-man (DFA)
+</td>
+</tr>
+</tbody>
+</table>
+</main>
+</body></html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pending Bids - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<h2>Pending Bids</h2>
+<form method="GET" action="/bids/pending" class="filter-bar">
+<select name="league_id" onchange="this.form.submit()">
+<option value="">All Leagues</option>
+<option value="33333333-3333-3333-3333-333333333333">AA</option>
+<option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option>
+<option value="44444444-4444-4444-4444-444444444444">High A</option>
+<option value="11111111-1111-1111-1111-111111111111">MLB</option>
+<option value="55555555-5555-5555-5555-555555555555">NBA</option>
+<option value="66666666-6666-6666-6666-666666666666">NFL</option>
+</select>
+</form>
+<div>
+<p>No pending bids found.</p>
+</div>
+</main>
+</body></html>

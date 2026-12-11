@@ -859,7 +859,7 @@ Kept verbatim so nothing of the old wording is lost.
 - About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
   MLB's Stats API.
 
-**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6g: realistic trade asks)
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6h: realistic trade asks)
 - "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
   Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
   version, even by our own model, which prices every first at its round's average and likes our vets more than other
@@ -908,3 +908,12 @@ Kept verbatim so nothing of the old wording is lost.
   this login); no new secret.
 - **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
   browser pane after he typed his own sign-in (Claude types no password).
+
+**Dec 10** (Thu, about 6:41 PM PST; the project chat, then the thread "Build the baseball GM desk")
+- **"and start on 1 if you can do both"**, picking the first of the project chat's baseball builds: "Baseball GM desk.
+  A morning read of your roster, the league's moves and the Slack, with pushes when something matters." Built read
+  only (FODS's `/baseball/` pages in the read-only cloud browser with the stored FODS login; nothing acts for the
+  league, nothing posts in its Slack). Lives in `@fa/connector-fods` `baseball.ts`, `@fa/planner` `mlb/desk.ts`,
+  `apps/worker/src/lib/baseball-desk.ts`, the site's Baseball page and `leagues/baseball/desk.json`;
+  `docs/BASEBALL-DESK.md`. The hour (after 8 AM PT), the Monday read of all 30 rosters and what counts as mattering
+  are the build's picks, not his words: each change goes in `desk.json` or `mlb/desk.ts`.
