@@ -91,7 +91,7 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 
 `leagues/baseball/lineups.json` (the config), `leagues/baseball/day-rates-2027.json` (the rates), `tools/baseball-rates.ts`,
 `packages/ingest/src/mlb/schedule.ts` and `transactions.ts` (MLB's Stats API, through Browserless like ESPN's),
-`packages/connectors/fods/src/baseball-lineup.ts`, `baseball-moves.ts`, `baseball-players.ts` (FODS's pages; write
+`packages/connectors/fods/src/baseball-lineup.ts`, `baseball-roster-moves.ts`, `baseball-players.ts` (FODS's pages; write
 gate kinds `baseball-lineup` and `baseball-roster-move`), `packages/planner/src/mlb/lineup.ts` and `pickups.ts`,
 `apps/worker/src/lib/gwinnett.ts`, `apps/worker/src/trigger/gwinnett-lineup.ts`, the site's
 `apps/web/components/GwinnettLineup.tsx`.

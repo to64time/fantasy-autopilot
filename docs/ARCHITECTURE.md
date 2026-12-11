@@ -1301,7 +1301,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   each row's `slot[<uuid>]` select, eligible slots, locked rows after first pitch, MINORS rows unmovable, the caps from
   the page's footnote), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
   re-reads the page: confirmed only when each wanted slot reads back; a locked or ineligible slot is refused before the
-  POST); `baseball-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
+  POST); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
   40man,il,activate}`, IL with `duration` 10/15/60, confirmed by the roster page's re-read); `baseball-players.ts`
   `parsePlayerDatabase`, `findBaseballFreeAgent` (full name, then last name; found, owned, ambiguous). Write kinds
   `baseball-lineup`, `baseball-roster-move` (write gate: DFA, waive, restricted, trade-block, update-info and

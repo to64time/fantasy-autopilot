@@ -179,7 +179,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`); `src/baseball.ts` the baseball side's page readers (roster, transaction log, bids,
-  waivers, trade block, calendar, offseason pages; `docs/BASEBALL-DESK.md`), `src/baseball-lineup.ts` / `baseball-moves.ts` the
+  waivers, trade block, calendar, offseason pages; `docs/BASEBALL-DESK.md`), `src/baseball-lineup.ts` / `baseball-roster-moves.ts` the
   baseball lineup save and roster moves (option, 26-man, 40-man, IL, activate; never DFA or waive), `baseball-players.ts` the
   Player Database search (`docs/BASEBALL-LINEUPS.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;

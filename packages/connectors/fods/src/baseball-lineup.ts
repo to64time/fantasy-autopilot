@@ -7,7 +7,7 @@
  * SS, OF, UT, SP, RP, BENCH, and MINORS for a player in the minors), posted urlencoded to `/baseball/lineup/submit`.
  * A row turns `locked` at its player's first pitch ("Players locked at first pitch cannot be moved until the next day").
  * Players in the minors or on the IL are shown "for context but can't be moved here": the writer never touches them
- * (an option, a call-up or the IL is a roster move, `baseball-moves.ts`). The page's footnote names the active
+ * (an option, a call-up or the IL is a roster move, `baseball-roster-moves.ts`). The page's footnote names the active
  * lineup ("1 C, 1 1B, 1 2B, 1 3B, 1 SS, 3 OF, 1 UT, 1 SP, 4 RP" on Dec 11 2026, where the CBA says SP (2)): the writer
  * keeps every slot within both the page's count and the ruleset's.
  *
