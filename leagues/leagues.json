@@ -488,6 +488,29 @@
         "declinedTrades": [],
         "pendingTrades": []
       }
+    },
+    {
+      "id": "gwinnett",
+      "sport": "mlb",
+      "platform": "fods",
+      "platformLeagueId": "22222222-2222-2222-2222-222222222222",
+      "platformTeamId": "1db017ca-548e-4e3c-a419-863e4981d64d",
+      "platformNote": "Kyle's baseball team, the Gwinnett Stripers in the Moneyball Dynasty AAA league, on FODS only (Kyle, Dec 10 2026: \"i have my baseball team now\"; \"make sure its the baseball one\"). platformLeagueId = FODS's AAA league_id, platformTeamId = Gwinnett's FODS roster id (leagues/baseball/desk.json). Registered Dec 11 2026 so the baseball autopilots (offseason moves, lineups and pickups, trade pitches) can keep their moves in the ledger.",
+      "myTeam": 0,
+      "rulesetPath": "leagues/baseball/ruleset.v1.json",
+      "fitPath": null,
+      "mode": "recommend",
+      "modeNote": "recommend = every move waits for Kyle's Approve (one tap) before the cloud makes it on FODS; nothing here is on auto. The ruleset is still a draft (status draft until Kyle accepts it): nothing reads it to act.",
+      "automation": {
+        "fa_bid": "recommend",
+        "tender": "recommend",
+        "restructure": "recommend",
+        "trade_propose": "approve",
+        "set_lineup": "auto",
+        "waiver_claim": "recommend",
+        "roster_move": "recommend"
+      },
+      "automationNote": "Kyle, Dec 11 2026, his pick \"Offseason autopilot\": place the planned bids and tenders on FODS for him, each one on his Approve (fa_bid, tender, restructure: recommend = the cloud executor sends an approved row and confirms it from a re-read; docs/BASEBALL-OFFSEASON-AUTOPILOT.md). trade_propose approve: the trade agent's pitches, each on his tap (thread \"Build Gwinnett's trade agent\"). Lineups and pickups, Kyle's card of Dec 11 2026, 8:19 AM PST: \"Lineups auto, pickups on Approve\" (set_lineup auto; waiver_claim, roster_move and the in-season fa_bid on his tap; thread \"Build Gwinnett lineups and pickups\"). The levels only let an executor run a row; each autopilot (leagues/autopilot.json gwinnett) decides what it proposes."
     }
   ]
 }

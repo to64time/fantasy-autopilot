@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import type { FodsCapPage } from "@fa/connector-fods";
 import type { TradeIdea } from "@fa/decisions";
@@ -64,6 +65,8 @@ export default async function TeamToday({ params }: { params: Promise<{ league: 
   const { league } = await params;
   const l = await leagueOr404(league);
   const items = await todo(l.id);
+  // The baseball team has no team page in the app yet: its moves and desk are on its league page and /baseball.
+  if (l.sport === "mlb") redirect(`/l/${l.id}`);
   return l.sport === "nba" ? <HawksTeam l={l} needs={items.needsYou} /> : <NflTeam l={l} needs={items.needsYou} />;
 }
 
