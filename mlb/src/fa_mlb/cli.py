@@ -6,6 +6,7 @@
   fa-mlb seed --date 2024-01-01      the 30 clubs' 40-man rosters on a date (the state transactions start from)
   fa-mlb asof --at 2025-07-02T13:00-04:00 [--team 113]   roster states as known at a moment
   fa-mlb callups --season 2025       first call-ups on record (the call-up model's targets)
+  fa-mlb offers                      the trade agent's offer sheet from the trade finder's tables
 """
 
 from __future__ import annotations
@@ -149,12 +150,28 @@ def cmd_trades(client: PoliteClient, args) -> None:
     if b is not None:
         res["respend"] = T.respend(run, inputs, b, res["package"])
     paths = T.write(run, res, args.out)
+    if args.offers:
+        from . import trade_offers as TO
+
+        paths["offers"] = TO.write(TO.from_result(res, run), args.offers)
     pk = res["package"]
     print(f"{args.variant}: {len(res['all_ideas'])} fair gets ({len(res['ideas'])} listed), {len(res['moves'])} salary "
           f"moves; together {len(pk['deals'])} deals, {pk['dpar'][0]:+.1f} lineup points in {s}, "
           f"${pk['dsal'][0] / 1e6:+.2f}M of {s} salary")
     for k, pth in paths.items():
         print(f"  {k}: {pth}")
+
+
+def cmd_offers(_client: PoliteClient, args) -> None:
+    """The trade agent's offer sheet (leagues/baseball/trade-offers.json) from the trade finder's saved tables and the
+    FODS rosters read, without a model run (docs/BASEBALL-TRADE-AGENT.md)."""
+    from . import fods, trade_offers as TO
+
+    rosters = fods.rosters_path(args.rosters)
+    sheet = TO.from_tables(args.trades, rosters, args.season, args.variant, args.as_of)
+    path = TO.write(sheet, args.out or TO.OFFERS_PATH)
+    by = {s: sum(1 for o in sheet["offers"] if o["source"] == s) for s in TO.SOURCES}
+    print(f"{len(sheet['offers'])} offers as of {sheet['asOf']} ({', '.join(f'{n} {s}' for s, n in by.items())}): {path}")
 
 
 def cmd_prospects(client: PoliteClient, args) -> None:
@@ -213,10 +230,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--today", action="store_true", help="Gwinnett as it stands, without the offseason plan's signings")
     p.add_argument("--out", default="/mnt/project-files/mlb-trades/")
+    p.add_argument("--offers", help="also write the trade agent's offer sheet here (leagues/baseball/trade-offers.json)")
+    p = sub.add_parser("offers")
+    p.add_argument("--trades", default="/mnt/project-files/mlb-trades/", help="the trade finder's tables")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed"], default="rule")
+    p.add_argument("--as-of", dest="as_of", help="the finder run's day (default: its summary's file date)")
+    p.add_argument("--out", default=None, help="default: leagues/baseball/trade-offers.json")
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades, "prospects": cmd_prospects}[args.cmd](
+     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades, "offers": cmd_offers,
+     "prospects": cmd_prospects}[args.cmd](
         client, args)
 
 
