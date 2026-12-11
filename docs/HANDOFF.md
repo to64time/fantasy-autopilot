@@ -1,4 +1,4 @@
-# Handoff — Fri Dec 11, 2026, about 8:20 AM PST (Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243 on `claude/project-thread-kqznrw`; Session 6j: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Fri Dec 11, 2026, about 9:00 AM PST (Session 6l: Gwinnett's trade agent, the PR on `claude/project-thread-emwaju`; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243 on `claude/project-thread-kqznrw`; Session 6j: baseball player values, PR #242 on `claude/project-thread-gdpw9j`; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,15 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **Gwinnett's trade agent** (Session 6l, the PR on `claude/project-thread-emwaju`, built on PR #243 and the
+  registration PR #247; live once those merge, Set up database seeds `gwinnett`, Deploy jobs runs once and Kyle pastes
+  the send token; no migration or schedule of its own; `docs/BASEBALL-TRADE-AGENT.md`). Kyle: "all of them if you
+  can" (item 2: "Sends fair offers from the trade finder to the right GMs and tracks their replies"), his card "Slack DM
+  as you". Each hour 9 AM-7 PM PT the hourly `baseball-slack` run picks at most two of the trade finder's fair offers
+  (`leagues/baseball/trade-offers.json`, 34 on Dec 11; both sides gain, never one-sided or a core player, one talk a
+  team, the players still on FODS) for their owner (`leagues/baseball/trade-agent.json`, 27 of 29), one Approve push
+  each; his tap sends it as a DM from him in the AAA Slack (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), re-read; the
+  answers are read hourly and pushed (yes, pass, counter, question); a yes is his to make on FODS. Site: `/baseball/trades`.
 - **GitHub Actions minutes** (Session 6i, Dec 11; `docs/DECISIONS.md` Dec 11; CLAUDE.md → Commands → Actions
   minutes). No CI on pull requests since PR #244 merged Thu Dec 10, 8:32 PM PST (Session 6h; Kyle: "how can i make it
   so i dont run out"): no CI run since. December so far, this repo (`pnpm actions:minutes`): 1,496 minutes, CI 1,388,
@@ -237,6 +246,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **Gwinnett's trade agent** (Session 6l): merge PRs #242, #243, #247 (then Set up database) and this one; the send-only
+  Slack app "Gwinnett pitches" in the AAA workspace, set up in his browser pane, and his one paste of its token into
+  Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`); who owns Rochester (Kev or Brandon?) and Sacramento.
 - **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
   himself in GitHub → Settings → Billing → Budgets and alerts (Actions, $0, "Stop usage when budget limit is reached"
   ticked). Once hit, only deploys wait until the 1st (or go from his PC); the automations keep running. Never changed
@@ -275,6 +287,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. Gwinnett's trade agent: after the merges, Set up database and Deploy jobs, check the first hour after 9 AM PT: a
+   `baseball-trade-agent` snapshot, one or two Approve pushes, `/baseball/trades` live; after his first tap, the DM in
+   the AAA Slack and the row `confirmed`; the next hour's `baseball-trade-talks`.
 0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.

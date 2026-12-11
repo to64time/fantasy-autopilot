@@ -22,6 +22,7 @@ export default async function Baseball() {
   return (
     <main className="wrap stack">
       <h1 className="disp" style={{ fontSize: 34 }}>Gwinnett desk</h1>
+      <p><a href="/baseball/trades">Trade talks</a></p>
       {!desk ? (
         <p className="empty">No read yet: the first one comes the next morning after 8 AM.</p>
       ) : (

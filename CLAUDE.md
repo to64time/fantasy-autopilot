@@ -98,8 +98,12 @@ part for what you change). The session log: `docs/history/` (never required read
   9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
   (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
   by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or Gwinnett, rulings, deadlines and
-  owner changes (`docs/SLACK-INTEL.md` → The baseball league's workspace); nothing is ever posted there, and the
-  claude.ai Slack connector stays on The Dynasty Association. The projections are the thread
+  owner changes (`docs/SLACK-INTEL.md` → The baseball league's workspace); nothing is ever posted there except
+  **Gwinnett's trade pitches** (Kyle, Dec 11 2026: "all of them if you can", the trade agent; his card "Slack DM as
+  you"; `docs/BASEBALL-TRADE-AGENT.md`): the trade finder's fair offers (`leagues/baseball/trade-offers.json`), each a
+  DM from Kyle to that team's owner (`leagues/baseball/trade-agent.json`) only after his Approve on that message, with a
+  send-only app's token `SLACK_BASEBALL_SEND_TOKEN` (SETUP §17), the answers pushed to him; a yes is his to make on FODS.
+  The claude.ai Slack connector stays on The Dynasty Association. The projections are the thread
   "Build the baseball projection model" (`docs/MLB-DATA-SOURCES.md`).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
@@ -176,7 +180,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fantrax` — the Fantrax client (allow-listed methods; writes only with `allowWrites`): rosters,
   lineups, matchup periods, standings, picks, the free-agent pool (`docs/fantrax-survey.md`).
 - `packages/connectors/slack` — the read-only Slack reader for the Hawks' league and the baseball league's workspace
-  (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, re-read).
+  (Kyle's user tokens; nothing posts; `docs/SLACK-INTEL.md`) and `SlackSender` (`sender.ts`: an approved pitch or counter reply as Kyle with `SLACK_SEND_TOKEN`, or a Gwinnett pitch with `SLACK_BASEBALL_SEND_TOKEN`, re-read).
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`); `src/baseball.ts` the baseball side's page readers (roster, transaction log, bids,
   waivers, trade block, calendar, offseason pages; `docs/BASEBALL-DESK.md`).
@@ -191,7 +195,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`), `src/mlb/trade-agent.ts` Gwinnett's trade agent (the day's picks, the answers read, the talks; `docs/BASEBALL-TRADE-AGENT.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -206,7 +210,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; `mlb/README.md`,
   the Phase 1-2 doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV): a terms-gated polite client (`sources.py`,
   `policy.json`: MLB's bulk kinds allowed by Kyle's card of Dec 10 2026, "Pitch-level history too, private"), the player id crosswalk, a DuckDB lake where every row carries
-  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`), Gwinnett's offseason planner (`fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`), trade finder (`fa-mlb trades`, `docs/BASEBALL-TRADES.md`) and draft and prospect board (`fa-mlb prospects`, `docs/BASEBALL-DRAFT.md`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
+  `known_at` (point-in-time reads), studies (pre-registered in `mlb/studies/PREREG-*.md`), the player values (`fa-mlb values`), Gwinnett's offseason planner (`fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`), trade finder (`fa-mlb trades`, `docs/BASEBALL-TRADES.md`; `fa-mlb offers` writes its offer sheet for the trade agent) and draft and prospect board (`fa-mlb prospects`, `docs/BASEBALL-DRAFT.md`). Outputs use the `b_*` / `p_*` keys of `packages/ingest/src/mlb/lines.ts`;
   league rules and scoring stay in TypeScript. Its lake and cache live in `data/mlb/` (gitignored); TS CI and Vercel skip it.
 - `leagues/` — each league's ruleset (every rule cites its source), `templates/` (blank intakes: `mlb-dynasty`), the Hawks' calendar, admin desk (`hawks/admin-desk.json`), front office, aliases, Slack
   owners and conference alignment; `leagues/leagues.json` seeds the registry.
@@ -225,7 +229,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
-  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason | trades | prospects` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`; `prospects`: the draft and prospect board, tables in `/mnt/project-files/mlb-prospects/`) and `.venv/bin/python -m pytest` (no network in tests).
+  `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | values | offseason | trades | offers | prospects` (`values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`; `offers`: the trade agent's offer sheet `leagues/baseball/trade-offers.json` from those tables; `prospects`: the draft and prospect board, tables in `/mnt/project-files/mlb-prospects/`) and `.venv/bin/python -m pytest` (no network in tests).
 - **CI** (`.github/workflows/ci.yml`; Kyle, Dec 10 2026, 8:20 PM PST: "how can i make it so i dont run out", after CI
   used about 1,400 of December's 2,000 free Actions minutes in 10 days, 134 runs at about 11 minutes each): **no CI on
   pull requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck and the

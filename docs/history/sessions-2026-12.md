@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
+- Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
+  finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).
+- The league id `gwinnett` agreed with the offseason autopilot thread, which made the registration (PR #247: the league
+  row, migration 0020, the tiers with `trade_pitch` approve, the ladder with `trade_propose` approve); this branch merges
+  it and PR #243's branch.
+- Built: `fa-mlb offers` (the offer sheet, 34 offers on Dec 11: 3 package, 1 listed get, 3 other gets, 27 salary moves;
+  every FODS id found; no Woodruff deal, as the finder found none fair); the owners file (27 teams matched by the AAA
+  Slack's names and FODS's owners; Rochester and Sacramento left for Kyle); `@fa/planner` `mlb/trade-agent.ts` (the
+  picks, the answers, the talks); `lib/baseball-trades.ts` (pick and push from the hourly Slack task, send from
+  `hawks-execute` with the AAA workspace's send token only, answers tracked in the Slack read); `pitch-send.ts` takes a
+  league; the site's `/baseball/trades`. Tests: 25 planner, 5 worker (PGlite), 6 Python; `pnpm check` passed.
+- Not done: the send-only Slack app (in Kyle's browser pane, his one token paste) and the merges.
+
+---
+
 ## Session 6k (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
 - Kyle: "start with 3 then work your way down. do deep dives on each one of these" (3 offseason and contract planner,
   4 trade finder, 5 draft and prospect board). His cards: "Compete for the NL East" (8:11 PM) and "Up to $20M over if

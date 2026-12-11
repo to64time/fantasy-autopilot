@@ -956,3 +956,16 @@ Kept verbatim so nothing of the old wording is lost.
   pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
   PST); he sets it himself, a session never changes billing. Lives in
   `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.
+
+**Dec 11** (Fri, about 8:10-8:21 AM PST; the project chat, then the thread "Build Gwinnett's trade agent")
+- **"all of them if you can"**, to the project chat's list, whose item 2 is "Trade agent. Sends fair offers from the
+  trade finder to the right GMs and tracks their replies." Built as `docs/BASEBALL-TRADE-AGENT.md`: the trade finder's
+  offer sheet (`fa-mlb offers`, `leagues/baseball/trade-offers.json`), two pitches a day at most, both sides gaining,
+  never one-sided or a core player, one talk a team, the answers read and pushed. The checks and their numbers
+  (`leagues/baseball/trade-agent.json`) are the build's picks, not his words.
+- His card (8:21 AM PST), "How should Gwinnett's trade offers reach the other GMs?": **"Slack DM as you"** (the
+  recommended option, over "FODS Propose Trade" and "DM first, FODS on a yes"): each pitch, on his Approve of that
+  message, is a DM from him in the AAA Slack with a new send-only app (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), his one
+  token paste; a yes is his to make on FODS himself. This is the one exception to "nothing is ever posted" in the
+  baseball workspace (CLAUDE.md, docs/SLACK-INTEL.md). Tier `gwinnett` `trade_pitch` approve; ladder
+  `trade_propose` approve (the registration, PR #247).

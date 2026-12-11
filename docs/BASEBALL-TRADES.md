@@ -19,6 +19,20 @@ out of git): `ideas` (listed gets), `all-ideas`, `moves` (salary trades, up to t
 `bad-contracts` (keep, release or the best trade for each), `young-talent`, `package` (the deals that fit together),
 `sellable`, `teams` (direction and why), `summary.json` (the plan, the package, the re-spend).
 
+## The offer sheet (for the trade agent)
+
+```bash
+cd mlb && .venv/bin/fa-mlb trades --offers ../leagues/baseball/trade-offers.json   # with the finder's run
+cd mlb && .venv/bin/fa-mlb offers --as-of 2026-12-11                              # or from the tables already written
+```
+
+`fa-mlb offers` (`mlb/src/fa_mlb/trade_offers.py`) writes `leagues/baseball/trade-offers.json`, the one file the trade
+agent reads (`docs/BASEBALL-TRADE-AGENT.md`): every fair offer in the order to pitch it (the package's deals, the
+listed gets, the other gets, then the salary moves), each with a stable key (`team:give>get`), the players with their
+FODS ids and the cover, both sides' gains, the neutral balance and any core player it sends. The worker cannot run
+Python, so the sheet is committed and reaches the jobs with the next Deploy jobs; the agent stops pitching once it is
+21 days old (`maxAgeDays`). Run it again after the trade finder changes or FODS's rosters do.
+
 ## Inputs
 
 `leagues/baseball/offseason-2027.json` → `trades`: the CBA's trade rules with quotes (cover up to 50%, regular picks

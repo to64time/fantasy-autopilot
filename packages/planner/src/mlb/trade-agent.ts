@@ -191,7 +191,7 @@ export interface PickInput {
   goneUsers?: ReadonlySet<string>;
 }
 
-export interface Pick {
+export interface PitchPick {
   offer: TradeSheetOffer;
   owner: TradeAgentOwner;
   text: string;
@@ -206,7 +206,7 @@ export interface Skip {
 }
 
 export interface PickResult {
-  picks: Pick[];
+  picks: PitchPick[];
   skipped: Skip[];
   /** Set when nothing could be pitched at all (a stale sheet, no roster read). */
   stop?: string;
@@ -264,7 +264,7 @@ export function pickPitches(input: PickInput): PickResult {
   for (const r of input.rows) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
   const madeToday = input.rows.filter((r) => r.day === input.today).length;
   let room = Math.max(0, c.pitchesPerDay - madeToday);
-  const picks: Pick[] = [];
+  const picks: PitchPick[] = [];
   const teamsNow = new Set<string>();
   const playersNow = new Set<string>();
 
@@ -495,4 +495,27 @@ export function talkPushes(talks: readonly Talk[], told: ReadonlySet<string>): T
 /** Every post a talk covers (theirs and Kyle's, after the pitch): the Slack read's generic DM push leaves them alone. */
 export function talkPostIds(talks: readonly Talk[]): Set<string> {
   return new Set(talks.flatMap((t) => t.replies.map((r) => r.id)));
+}
+
+/* ------------------------------------------------------------ the snapshots ------------------------------------------------------------ */
+
+/** Each pick run's result (picks, and why every other offer waits), for the site. */
+export const BASEBALL_TRADE_AGENT_KIND = "baseball-trade-agent";
+/** The talks (each sent pitch and its replies), for the site, the weekly report and the next picks. */
+export const BASEBALL_TRADE_TALKS_KIND = "baseball-trade-talks";
+
+export interface TalksSnapshot {
+  at: string;
+  talks: Talk[];
+  /** Reply posts already pushed to Kyle. */
+  told: string[];
+}
+
+export interface AgentSnapshot {
+  at: string;
+  sheetAsOf: string;
+  stop?: string;
+  /** Today's picks and what the autopilot said of each (`ask` = recorded and pushed for Kyle's Approve). */
+  picks: Array<{ key: string; team: string; line: string; text: string; to: string; outcome: string }>;
+  skipped: Skip[];
 }

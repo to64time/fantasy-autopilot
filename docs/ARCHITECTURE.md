@@ -1324,3 +1324,35 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   submit, accept, drop or extension path); `captureLeague` stores a baseball capture with no league (the Hawks'
   otherwise).
 - `apps/web` `app/baseball/page.tsx`: the newest `baseball-desk` snapshot ("Gwinnett desk"), linked from home.
+
+### Gwinnett's trade agent (Dec 11 2026; `docs/BASEBALL-TRADE-AGENT.md`, SETUP §17)
+- `mlb/src/fa_mlb/trade_offers.py` (`fa-mlb offers`, or `fa-mlb trades --offers PATH`): the trade finder's tables or
+  run → `leagues/baseball/trade-offers.json` (version 1; offers in pitching order: package, listed gets, other gets,
+  moves; each with a stable `key` from team, give (with `@50` for a 50% cover) and get, FODS ids by name from the
+  30-roster file, a namesake on one team left without one, both sides' gains, the neutral balance, `givesCore`).
+- `@fa/planner` `mlb/trade-agent.ts` (subpath `mlb-trade-agent`; pure, zod): `parseTradeSheet` (a key twice or a cover
+  over 50% refused), `parseTradeAgentConfig` (`leagues/baseball/trade-agent.json`: settings and `owners` by Slack user
+  id; one user on two teams refused), `pitchText` (one question; "for nothing back" for a move; the cover), `pickPitches`
+  (the checks in the doc's order, `pitchesPerDay` counting the rows made today, one team and distinct players per
+  pass; `stop` for an old sheet or no fresh Gwinnett read), `teamStates`, `readReply` (counter > pass > yes > question
+  > other, fixed words), `trackTalks` (a DM's messages after the pitch's ts; "mine" = not from the owner's user id;
+  pass closes, a FODS "Trade" row after the send naming a player closes as traded, `quietAfterDays` closes), `talkPushes`
+  (one per talk with new answers, titled by the newest that says something), `talkPostIds`, the snapshot kinds
+  `baseball-trade-agent` and `baseball-trade-talks` and their shapes.
+- `apps/worker` `lib/pitch-send.ts`: `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
+  (default `hawks`); `PitchPayload` gains `workspace`, `toUser`, `toName`; the send skips a row whose `workspace` is not
+  the sender's (`opts.workspace`), and says `opts.noSender` when there is no sender.
+- `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` (nothing before the `gwinnett` league row; picks only
+  in `PICK_HOURS` 9-19 Pacific; `decideAndRecord` kind `trade_pitch` with the counterparty's rows today and last send;
+  every pick recorded as `ask` (24 h) whatever the tier; the run's snapshot saved only when it changed in the day;
+  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack"), `sendBaseballPitches` (only when a row is submitted;
+  `auth.test` of `SLACK_BASEBALL_SEND_TOKEN` must name `slack.json` `workspace`, else nothing is sent),
+  `trackBaseballTalks` (sent pitches from confirmed rows' `platformRef`, the desk's transaction log; told post ids kept
+  in the talks snapshot; returns the post ids it covers), `notifyTradeAgent` (`composeAlert` with Approve / Reject or
+  info, path `/l/gwinnett/activity/<id>`, tag baseball). `lib/env.ts` `slackBaseballSendToken`.
+- `apps/worker` `lib/baseball-slack.ts` `readBaseballSlack` takes `talks` (the tracker; its post ids are left out of the
+  read's own DM push; a failure is a note). `trigger/baseball-slack.ts` passes it, then runs `planBaseballPitches`
+  (after a failed read too) with the wake token for `hawks-execute-now`; `trigger/hawks-execute.ts` runs
+  `sendBaseballPitches` after the Hawks' pitches, one outcome push each.
+- `apps/web` `app/baseball/trades/page.tsx`: the talks, today's picks, the offers that wait and why; linked from
+  `/baseball`.
