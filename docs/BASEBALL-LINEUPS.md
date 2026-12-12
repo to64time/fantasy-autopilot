@@ -1,0 +1,97 @@
+# Gwinnett's lineups, pickups and IL moves
+
+Kyle's card, Fri Dec 11 2026, 8:19 AM PST, on "How should Gwinnett's daily lineups and pickups run once the 2027
+season starts?": **"Lineups auto, pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and
+the push lists what changed; every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's 2027
+opening day (Mar 24); nothing runs before it. The ledger: `set_lineup` at `auto`, `fa_bid`, `waiver_claim` and
+`roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`).
+
+## The day
+
+| When (PT) | What | Browserless |
+| --- | --- | --- |
+| 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`) | none |
+| 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule and yesterday's and today's roster moves (one connection), FODS's Lineup page; saves the best lineup; IL moves; on Mondays the pickups; books the later runs | about 2 |
+| 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
+| every 15 min, 9 AM-7 PM, and on Approve | `hawks-execute` runs approved roster moves and any approved lineup left for today | about 1 per approved row |
+
+A slate is the games starting within two hours of the first one; the morning run looks at the clubs of Gwinnett's
+active players. About 3-4 units a game day, ~110 a month in season (CLAUDE.md → Commands → the Browserless budget).
+An off day (no regular-season game, the All-Star break) costs one short MLB read and opens no FODS browser.
+
+## The lineup (`@fa/planner/mlb-lineup`)
+
+Each player's expected FODS points today, from the projection model's 2027 values (`leagues/baseball/day-rates-2027.json`,
+made by `pnpm baseball:rates <values-league.csv> <values-free-agents.csv>` from the thread "Build the baseball
+projection model"'s files):
+
+- **Hitter**: points per start (season points over plate appearances / 4.2) × his starts today. A posted batting order
+  decides it (in = a start, out = none); before it is posted, his share of the club's games (starts / 162). A
+  doubleheader counts both games.
+- **Starting pitcher**: points per start when MLB lists him as a probable starter today; nothing otherwise (a starter
+  who does not pitch scores nothing); a fifth of a start when his club has not named its starter yet.
+- **Reliever**: points per appearance (innings / 1.0) × his share of the club's games.
+- **No game** (off day, postponed): 0. A player the rates file does not have gets a replacement-level line and the
+  plan says so.
+
+The lineup itself is `@fa/decisions` `optimizeLineup` (exact) over the slots FODS offers each player (its own
+eligibility) and the smaller of FODS's footnote and the CBA per slot. **FODS's Lineup page says 1 SP, the CBA 2
+SP** (a question for Justin): the lineup uses 1 until it is settled, and every plan says so. It always fills a slot
+when anyone can play it (Kyle's rule from the Hawks, Nov 24 2026). Rows past first pitch keep their slot; IL and
+minors rows are never moved. The save is FODS's own form (`/baseball/lineup/submit`), read before, confirmed only from
+the re-read (`@fa/connector-fods` `setBaseballLineup`). The CBA counts benching a star as tanking: the lineup only ever
+sits a player for a reason the push gives (no game, not in the posted order, not today's starter).
+
+The push after a save: "Gwinnett lineup saved: N changes", the biggest starts first ("In SP: Logan Webb (probable
+starter)"), then who sits and why, and the projected points. The site's **Lineup** tab under `/l/gwinnett` shows the
+newest run.
+
+## IL moves (`@fa/planner/mlb-pickups` `ilMoveIdeas`)
+
+MLB's transactions (`@fa/ingest` `parseMlbRosterEvents`) each morning:
+
+- **A Gwinnett active player on MLB's IL**: FODS's IL (10 days for a hitter, 15 for a pitcher, 60 for MLB's 60; the
+  7-day concussion list → 10) and the best call-up for his spot: a 40-man player in the minors who plays his position,
+  else one of his role; a player off the 40-man only when the 40-man has a spot (a 60-day IL move opens one).
+- **A Gwinnett player on FODS's IL whom MLB activated**: back on the 26-man, after optioning the least projected
+  optionable active player of his role when the 26-man is full. FODS warns that a refused activation leaves the whole
+  lineup scoring 0 until fixed, so an activation without both rooms is never tried: the push says what Kyle must clear.
+
+One `roster_move` row per event, its steps in order, one tap for all of them; the executor stops at the first step FODS
+refuses (and opens an exception when a step before it went through).
+
+## Pickups (`pickupIdeas`, Mondays)
+
+What a player adds to Gwinnett's projected points for the rest of the season, against the man he would replace: a
+hitter, the best season lineup with him less without him; a starter, his points less the fifth-best active starter's;
+a reliever, less the fourth-best active reliever's. Two ideas at most, each worth 15 points or more. Candidates: the
+rates file's players not on an AAA roster (the desk's Monday read of all 30, `baseball-league-rosters`) and the
+waiver wire (the desk's read). Each free agent is checked on FODS's Player Database first (the model's free-agent list
+is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); one that is not there is skipped.
+
+- **Free agent**: an `fa_bid` row for Kyle's Approve, a one-year bid at the league minimum ($780,000 in 2027: in-season
+  deals are one year, CBA "Free Agency"; 1.56 bid points), walking away at 2× (a gain of 40+) or 4× (80+), inside the
+  money Kyle allowed (up to $20M over the 2027 tax line). The offseason autopilot's bid writer sends it (payload
+  `{ player, fodsId, years: 1, aav, points, maxAav, source: "pickups" }`).
+- **Waiver claim**: told only (`alerted`): FODS's claim button has not been read yet, so Kyle claims him himself.
+- **Roster room**: a full 40-man (40/40 on Dec 10) means a release or DFA first, Kyle's own move (the write gate
+  refuses both); the push names the least projected 40-man player. A full 26-man: who goes down.
+
+## What is not done (yet)
+
+- **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and
+  a refreshed projection are the next step; until then rerun `pnpm baseball:rates` on the projection thread's newer
+  files and commit.
+- **Platoons and matchups** (left/right pitcher, park) are not in the day value.
+- **Waiver claims** need FODS's claim form captured once the wire has a player.
+- **The SP count** (1 or 2) waits on Justin.
+- **Two-way players** take the larger of their hitting and pitching value in one slot.
+
+## Files
+
+`leagues/baseball/lineups.json` (the config), `leagues/baseball/day-rates-2027.json` (the rates), `tools/baseball-rates.ts`,
+`packages/ingest/src/mlb/schedule.ts` and `transactions.ts` (MLB's Stats API, through Browserless like ESPN's),
+`packages/connectors/fods/src/baseball-lineup.ts`, `baseball-roster-moves.ts`, `baseball-players.ts` (FODS's pages; write
+gate kinds `baseball-lineup` and `baseball-roster-move`), `packages/planner/src/mlb/lineup.ts` and `pickups.ts`,
+`apps/worker/src/lib/gwinnett.ts`, `apps/worker/src/trigger/gwinnett-lineup.ts`, the site's
+`apps/web/components/GwinnettLineup.tsx`.

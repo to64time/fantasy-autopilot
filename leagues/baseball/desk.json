@@ -20,8 +20,8 @@
   "divisionNote": "FODS's /baseball/standings?league_id=… of Dec 10 2026 (leagues/baseball/sources/fods-2026-12-10.txt).",
   "readAfterHour": 8,
   "readAfterHourNote": "Pacific: the first hourly hawks-slack run at or after this hour starts the day's read (one a day).",
-  "rostersWeekday": 1,
-  "rostersWeekdayNote": "Monday (Pacific): that morning's read also reads all 30 rosters (about 4 more Browserless units), stored as baseball-league-rosters for the player values and the trade finder.",
+  "rostersWeekday": 0,
+  "rostersWeekdayNote": "Sunday (Pacific; Monday until Dec 11 2026, moved so the Sunday 6 PM Gwinnett report sees that morning's rosters): that morning's read also reads all 30 rosters (about 4 more Browserless units), stored as baseball-league-rosters for the player values, the trade finder and the weekly report.",
   "deadlineDays": 7,
   "windows": [
     {

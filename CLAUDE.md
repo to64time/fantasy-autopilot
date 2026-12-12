@@ -93,11 +93,13 @@ part for what you change). The session log: `docs/history/` (never required read
   `baseball-moves` task each morning after the desk's read, FODS's own bid and restructure forms sent by `hawks-execute`
   on his tap and confirmed from a re-read, the tenders as a list he sends; `leagues/baseball/offseason-moves.json`,
   `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`), the
-  trade pitches (each on his Approve), lineups and pickups (his card Dec 11: "Lineups auto, pickups on Approve"). **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
+  trade pitches (each on his Approve), lineups and pickups (his card Dec 11: "Lineups auto, pickups on Approve"). **Lineups save themselves in the 2027 regular season** (`docs/BASEBALL-LINEUPS.md`): `daily-planner` books the `gwinnett-lineup` run each morning (8:30 AM PT) and that run books one before each later slate; the best lineup from MLB's schedule (probables, posted orders) and the day rates (`leagues/baseball/day-rates-2027.json`, `pnpm baseball:rates`) is saved on FODS's own form and confirmed by re-read, a push lists what changed; IL moves (`roster_move`) and pickups (`fa_bid`; a waiver claim is only alerted) wait for his Approve, the executor makes the approved roster moves (`leagues/baseball/lineups.json`). **The GM desk reads it each morning, read only** (Kyle, Dec 10 2026: "and start on 1 if you can do both";
   `docs/BASEBALL-DESK.md`): the `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads
   Gwinnett's roster, the AAA transaction log, bids, waivers, trade block, calendar and offseason pages (all 30 rosters
-  on Mondays) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
-  something matters (`leagues/baseball/desk.json`), the site's Baseball page. **Its Slack is read hourly, read only** (Kyle, Dec
+  on Sundays, for the Sunday report) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
+  something matters (`leagues/baseball/desk.json`), the site's Baseball page. **A Sunday report** (Kyle, Dec 11 2026: "all of
+  them if you can"; `docs/BASEBALL-REPORT.md`): the NL East race, money against the 2027 tax line, the farm, the open moves, one
+  push at 6 PM PT and `/baseball/report`, from stored reads only. **Its Slack is read hourly, read only** (Kyle, Dec
   9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
   (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
   by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or Gwinnett, rulings, deadlines and
@@ -183,7 +185,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/connectors/fods` — the FODS connector: the lineup page and its write gate, the salary pages
   (`docs/FODS-CONNECTOR.md`); `src/baseball.ts` the baseball side's page readers (roster, transaction log, bids,
   waivers, trade block, calendar, offseason pages; `docs/BASEBALL-DESK.md`); `src/baseball-moves.ts` the bid and
-  restructure senders (read first, confirmed from a re-read; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`).
+  restructure senders (read first, confirmed from a re-read; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`), `src/baseball-lineup.ts` /
+  `baseball-roster-moves.ts` the baseball lineup save and roster moves (option, 26-man, 40-man, IL, activate; never DFA
+  or waive), `baseball-players.ts` the Player Database search (`docs/BASEBALL-LINEUPS.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
   `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`); `src/mlb` the MLB ones (the Lahman database, the canonical
   MLB season line: `docs/MLB-DATA-SOURCES.md`).
@@ -195,7 +199,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`), `src/mlb/offseason-moves.ts` Gwinnett's offseason moves (which bids, raises and the restructure are due; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`), `src/mlb/offseason-moves.ts` Gwinnett's offseason moves (which bids, raises and the restructure are due; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`); `src/mlb/lineup.ts` Gwinnett's daily lineup and `src/mlb/pickups.ts` its pickups and IL moves (`docs/BASEBALL-LINEUPS.md`); `src/mlb/weekly-report.ts` the Sunday Gwinnett report (`src/mlb/strength.ts` team strength and farms from the model's values, `fixtures/models/mlb-values-<season>.json` by `pnpm mlb:values`; task `baseball-report`, the site's `/baseball/report`; `docs/BASEBALL-REPORT.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -224,6 +228,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
   `pnpm league:intake [file] [--promote out]` (a league intake's progress, quotes and gaps; `docs/LEAGUE-INTAKE.md`) ·
   `pnpm mlb:history` (the Lahman database into `data/raw/mlb/lahman`) ·
+  `pnpm mlb:values` (the baseball model's values and prospect board into `fixtures/models/mlb-values-<season>.json` for the
+  jobs; rerun and commit when the model's tables change; `docs/BASEBALL-REPORT.md`) ·
   `pnpm gm:check <output.json> [--day YYYY-MM-DD] [--sql <file>]` (the daily GM session's output checked by the same
   schema the worker uses, and its one submit statement written; `docs/GM-SESSION.md`) ·
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
@@ -268,9 +274,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   ESPN's per-player news in the same sweep (Kyle's ~20 players in one connection) about 1-2 a night, ≈45 (≈425); a
   same-day refresh after a trade (build B: the salaries and the sweep again, at most two automatic a day plus the
   button) about 3-4 each, ≈60-80 a month at a few trades a week (≈500, 210 at the cap); the baseball GM desk
-  (`baseball-desk`, once a morning) about 2-3 a day and about 4 more on Mondays (all 30 rosters), ≈90 a month (≈590);
+  (`baseball-desk`, once a morning) about 2-3 a day and about 4 more on Sundays (all 30 rosters), ≈90 a month (≈590);
   Gwinnett's offseason moves (`baseball-moves`, once a morning until `activeUntil`, plus each approved send) about 1-2
   a day, ≈40-60 a month in the offseason (≈640);
+  Gwinnett's lineup runs in the season (Mar 24-Sep 26, after the offseason moves stop) about 1 a game day for the morning read and save plus about 1 for each later slate whose plan changed, and Monday's pickup check 2-4, ≈110 a month in season (≈700 in season, with the offseason moves' share gone);
   the rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
   with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11), and it starts the baseball workspace's read
   (`baseball-slack`, `SLACK_BASEBALL_USER_TOKEN`, SETUP §16) with no schedule of its own; `scans-dispatch` (every 15

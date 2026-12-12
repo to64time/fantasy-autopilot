@@ -1,6 +1,6 @@
 # Gwinnett's draft and prospect board (`fa-mlb prospects`)
 
-Kyle, Dec 10 2026: item 5, "Draft and prospect board. For the 6-round rookie draft and the thin farm." Session 6k.
+Kyle, Dec 10 2026: item 5, "Draft and prospect board. For the 6-round rookie draft and the thin farm." Session 6o.
 Code `mlb/src/fa_mlb/prospects.py`; study `mlb/studies/prospects_v1.py`, pre-registered in
 `mlb/studies/PREREG-prospects-v1.md` and its addendum (both committed before the first run), results in
 `mlb/studies/results/prospects-v1-2026-12-11.json`. Tables in `/mnt/project-files/mlb-prospects/` (league data stays

@@ -19,6 +19,7 @@ export default async function LeagueLayout({ children, params }: { children: Rea
   // The baseball team (Dec 11 2026): only the pages built for it; the NFL and Hawks pages do not apply.
   const tabs = l.sport === "mlb" ? [
     { href: base, label: "To-do" },
+    { href: `${base}/lineup`, label: "Lineup" },
     { href: "/baseball", label: "Desk" },
     { href: `${base}/activity`, label: "Activity" },
     { href: `${base}/settings`, label: "Settings" },
