@@ -904,6 +904,32 @@ Kept verbatim so nothing of the old wording is lost.
   `docs/BASEBALL-DESK.md`. The hour (after 8 AM PT), the Monday read of all 30 rosters and what counts as mattering
   are the build's picks, not his words: each change goes in `desk.json` or `mlb/desk.ts`.
 
+**Dec 10** (Thu, about 6:39 PM and 7:09 PM PST; the project chat, then the thread "Build the baseball projection model")
+- **"ok whats a list of things we an do in baseball"**, then **"lets start with 2"**: "Player values for this league.
+  The projection model turned into rankings and dollar values under FODS's scoring and contracts." No 2027 direction
+  is picked yet, so the values are computed for compete, retool and rebuild alike (`mlb/src/fa_mlb/value.py`
+  `DIRECTIONS`; `fa-mlb values`).
+- The data card of Dec 8 ("Pull MLB's free data in bulk for your personal model?"): **"Pitch-level history too,
+  private"** (not the recommended "Summaries only, polite pace"): a one-time pull of every MLB and Triple-A pitch
+  since 2015 over a few nights, then daily, kept private, accepting that it is bulk in MLBAM's wording and that an IP
+  block is the risk. `mlb/policy.json` `mlb_backfill` and `savant_pitch_level` = `allowed`; the polite client's pace
+  stays (1 request a second, backoff, cache).
+
+**Dec 10** (Thu, about 7:50-8:11 PM PST; the project chat, then the thread "Plan Gwinnett's 2027 offseason")
+- **"start with 3 then work your way down. do deep dives on each one of these"**, on the project chat's list: 3 =
+  "Offseason and contract planner. Who to keep, extend or cut, and how to use the $26.6M of room.", 4 = "Trade
+  finder. Moves Woodruff's contract and the vets for fair asks, and finds young talent.", 5 = "Draft and prospect
+  board. For the 6-round rookie draft and the thin farm." Built in that order, each a deep dive with a write-up
+  (`docs/BASEBALL-OFFSEASON.md`, `mlb/src/fa_mlb/offseason.py`, `fa-mlb offseason`).
+- His card (8:11 PM PST), "Pick Gwinnett's direction for 2027": **"Compete for the NL East"** (the recommended option,
+  over retool and full rebuild). `leagues/baseball/offseason-2027.json` `direction.chosen` = compete; the planner,
+  trade finder and draft board aim at it, and show retool and rebuild only for comparison.
+- His card (8:32 PM PST), "Go over the luxury tax line in 2027 to win the NL East?": **"Up to $20M over if needed"**
+  (the recommended option, over "Stay under the line"). The plan in force is the Cole restructure ($18M of 2027 moved
+  to 2028) plus up to $20M over the $244M line, accepting the second-offense tax, the $1M ISBP cut and a third straight
+  season over in 2028. `leagues/baseball/offseason-2027.json` `budget`; the offseason planner's "restructure, up to
+  $20M over" plan and the trade finder work inside it.
+
 **Dec 10** (Thu, about 8:20 PM PST, written as Dec 11 at first; the thread on GitHub's "90% of the Actions minutes" email)
 - Actions minutes, after GitHub's email that 90% of December's 2,000 were used by Dec 11 ("i thought you fixed
   this"). What the runs showed: the November cuts work (59 draft runs skipped at no cost), but CI still ran 134 times
@@ -945,3 +971,37 @@ Kept verbatim so nothing of the old wording is lost.
   2031"** (8:41 AM PST). Replaces the planner's Cole $18M 2027 → 2028 (Dec 10): Cole's FODS contract shows minus $18M
   in 2029, an earlier restructure, and the CBA says "Players' contracts can only be restructured one time". Still
   proposed for his Approve like every move. Lives in `leagues/baseball/offseason-moves.json` `restructure`.
+
+**Dec 11** (Fri, about 8:10-8:21 AM PST; the project chat, then the thread "Build Gwinnett's trade agent")
+- **"all of them if you can"**, to the project chat's list, whose item 2 is "Trade agent. Sends fair offers from the
+  trade finder to the right GMs and tracks their replies." Built as `docs/BASEBALL-TRADE-AGENT.md`: the trade finder's
+  offer sheet (`fa-mlb offers`, `leagues/baseball/trade-offers.json`), two pitches a day at most, both sides gaining,
+  never one-sided or a core player, one talk a team, the answers read and pushed. The checks and their numbers
+  (`leagues/baseball/trade-agent.json`) are the build's picks, not his words.
+- His card (8:21 AM PST), "How should Gwinnett's trade offers reach the other GMs?": **"Slack DM as you"** (the
+  recommended option, over "FODS Propose Trade" and "DM first, FODS on a yes"): each pitch, on his Approve of that
+  message, is a DM from him in the AAA Slack with a new send-only app (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), his one
+  token paste; a yes is his to make on FODS himself. This is the one exception to "nothing is ever posted" in the
+  baseball workspace (CLAUDE.md, docs/SLACK-INTEL.md). Tier `gwinnett` `trade_pitch` approve; ladder
+  `trade_propose` approve (the registration, PR #247).
+- **"merge it then go to basekball"** (9:12 PM PST, to the coordinator's offer to merge the weekly report and
+  trade agent PRs): PR #249 merged with PRs #242 and #243 under it (it was built on them); the jobs go live with the
+  baseball batch's one Deploy jobs run.
+
+**Dec 11** (Fri, 8:19 AM PST; the thread "Build Gwinnett lineups and pickups autopilot", after "all of them if you can" in the project chat at 8:10 AM)
+- On a card, "How should Gwinnett's daily lineups and pickups run once the 2027 season starts?": **"Lineups auto,
+  pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and the push lists what changed;
+  every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's opening day (Mar 24 2027). Lives in
+  `leagues/leagues.json` and `leagues/autopilot.json` (`gwinnett`: `set_lineup` auto; `fa_bid`, `waiver_claim`,
+  `roster_move` on Approve), `leagues/baseball/lineups.json` and `docs/BASEBALL-LINEUPS.md`.
+- On "Merge the Gwinnett lineups and pickups PR now?": **"Merge, deploy with the batch"** (9:11 PM PST). PR #250
+  merged; the jobs go live with the baseball batch's one Deploy jobs run.
+
+**Dec 11** (Fri, about 8:10 AM PST; the project chat, then the thread "Build the weekly Gwinnett report")
+- **"all of them if you can"**, on the project chat's list of Gwinnett builds (the offseason autopilot, the trade
+  agent, the lineups and pickups autopilot, and a weekly Sunday report). The report: the NL East race (projected
+  lineup strength in the offseason), money against the 2027 tax line and his ceiling (his Dec 10 card, up to $20M over),
+  the farm and the open moves, one push Sundays at 6 PM PT and `/baseball/report`, from stored reads only. The hour,
+  the sections and the desk's roster day moving from Monday to Sunday (so the report sees that morning's rosters) are
+  the build's picks, not his words. Lives in `@fa/planner` `mlb/strength.ts` and `mlb/weekly-report.ts`,
+  `apps/worker/src/lib/baseball-report.ts`, `leagues/baseball/report.json`; `docs/BASEBALL-REPORT.md`.

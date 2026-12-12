@@ -30,7 +30,10 @@ import { openFods } from "../lib/hawks-reads";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
+import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
+import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
+import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
 import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted, notifyGwinnett, startBaseballMovesIfDue, submittedBaseballMoves } from "../lib/baseball-moves";
 import type { baseballMoves } from "./baseball-moves";
 
@@ -284,6 +287,27 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     }
     // Approved free-agent offers (Kyle, Dec 7 2026: "Auto NBA waivers"): each sent on FODS in a Browserless browser
     // opened for the offer form only, confirmed from My Offers. Never fails the pass.
+    // Gwinnett (baseball): approved roster moves (IL, call-ups, activations) and any approved lineup left for today
+    // (lib/gwinnett.ts; Kyle's card Dec 11 2026, "Lineups auto, pickups on Approve").
+    try {
+      const rows = await submittedGwinnett(db);
+      if (rows.length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"] })) });
+          logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
+          for (const r of results) {
+            const p = gwinnettOutcomePush(r, subject.get(r.actionId) ?? "move made");
+            if (p) await notifyGwinnettLineup(db, { ...p, kind: "gwinnett-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("gwinnett execute failed; the rows stay approved", { error: (e as Error).message });
+    }
     try {
       if ((await submittedPickups(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
@@ -341,6 +365,19 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
+    }
+    // Gwinnett's approved pitches (the baseball trade agent; Kyle, Dec 11 2026, his card "Slack DM as you"): sent once
+    // from his AAA Slack with the baseball send token (lib/baseball-trades.ts). Never fails the pass.
+    try {
+      const quiet = autopilotPolicy().leagues[GWINNETT]?.limits.quietHoursPT;
+      const sent = await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) });
+      if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
+      for (const r of sent) {
+        if (r.outcome === "skipped") continue;
+        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.error("gwinnett trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

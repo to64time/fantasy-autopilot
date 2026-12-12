@@ -15,7 +15,8 @@ the league, nothing acts for it, and nothing is posted in its Slack.
   cron time, so the read lands between about 8 and 9:30 AM PT.
 - It starts only when `BROWSERLESS_TOKEN` is set. It takes the same concurrency slot as the Hawks' FODS reads
   (`hawksExecutorLimit`), so only one Browserless browser is open at a time.
-- **Every Monday** (`rostersWeekday` 1), the read also covers all 30 AAA rosters. It does the same on any morning when
+- **Every Sunday** (`rostersWeekday` 0; Monday until Dec 11 2026, moved so the Sunday 6 PM Gwinnett report,
+  `docs/BASEBALL-REPORT.md`, sees that morning's rosters), the read also covers all 30 AAA rosters. It does the same on any morning when
   no rosters were read in the last 8 days, which includes the very first read. The rosters are stored as
   `baseball-league-rosters` for the player values and a future trade finder. The thread "Build the baseball projection
   model" uses them.
@@ -36,7 +37,7 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 | Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
 | Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5, FYPD lottery | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
 
-That is 14 pages a morning, plus 29 rosters on Mondays (Gwinnett's is read once). The pages captured on Dec 10 are
+That is 14 pages a morning, plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
 the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).
 
 If one page fails, it is listed under "Not read" and the rest of the read stands. If FODS asks for a sign-in that the
@@ -81,7 +82,7 @@ sections: What matters, Gwinnett, League moves, Market, Offseason windows, Calen
 All of it goes in `snapshots` with `league_id` null:
 - `baseball-desk-read`: the morning's parsed read.
 - `baseball-desk`: what the page and push show.
-- `baseball-league-rosters`: Mondays only, `{readAt, leagueId, teams[]}`, each team a `parseBaseballRoster` result
+- `baseball-league-rosters`: Sundays only, `{readAt, leagueId, teams[]}`, each team a `parseBaseballRoster` result
   with its `teamId`.
 
 Each kind's period key is the Pacific date. `pruneBaseballDesk` keeps 45 days, and always the newest of each kind.
@@ -94,7 +95,7 @@ Each kind's period key is the Pacific date. `pruneBaseballDesk` keeps 45 days, a
 
 ## Cost
 About 2-3 Browserless units a morning (14 pages in one or two connections, including the sign-in), plus about 4 more
-on Mondays for the rosters. That comes to about 90 a month out of the free plan's 1,000. No new service, no new
+on Sundays for the rosters. That comes to about 90 a month out of the free plan's 1,000. No new service, no new
 secret, no migration.
 
 ## What FODS's baseball side looked like (Dec 10 2026)

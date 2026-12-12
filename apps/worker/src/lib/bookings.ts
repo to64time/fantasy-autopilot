@@ -260,3 +260,13 @@ export function weeklyReportBooking(now: Date, tz: string): { at: Date; reason: 
   const at = localInstant(today.date, WEEKLY_REPORT_TIME, tz);
   return at > now ? { at, reason: "Sunday GM report", idempotencyKey: `weekly-report|${today.date}` } : undefined;
 }
+
+/**
+ * The weekly Gwinnett report (Kyle, Dec 11 2026: "all of them if you can"; docs/BASEBALL-REPORT.md): one
+ * `baseball-report` run at the same Sunday 6:00 PM Pacific, after that morning's desk read of all 30 AAA rosters. Keyed
+ * by the day like the GM report; none on other days or once 6 PM has passed.
+ */
+export function baseballReportBooking(now: Date, tz: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
+  const report = weeklyReportBooking(now, tz);
+  return report ? { at: report.at, reason: "Sunday Gwinnett report", idempotencyKey: report.idempotencyKey.replace(/^weekly-report\|/, "baseball-report|") } : undefined;
+}

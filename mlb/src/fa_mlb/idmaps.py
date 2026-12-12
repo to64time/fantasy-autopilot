@@ -129,6 +129,8 @@ def stats_people(client: PoliteClient, seasons: list[int]) -> tuple[list[Person]
                     org=org.get(team_id),
                     is_pitcher=pos.get("code") == "1",
                     two_way=pos.get("abbreviation") == "TWP",
+                    position=pos.get("abbreviation"),
+                    mlb_debut=p.get("mlbDebutDate"),
                 )
                 ref[p["id"]] = (p["id"], p.get("fullName"), p.get("birthDate"),
                                 (p.get("batSide") or {}).get("code"), (p.get("pitchHand") or {}).get("code"),

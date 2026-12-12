@@ -1,0 +1,771 @@
+{
+  "prereg": [
+    "studies/PREREG-prospects-v1.md",
+    "studies/PREREG-prospects-v1-addendum.md"
+  ],
+  "price_per_par": 177858,
+  "replacement": {
+    "C": 1.715,
+    "SS": 1.9018,
+    "2B": 1.902,
+    "3B": 1.9815,
+    "1B": 1.8113,
+    "OF": 1.9721,
+    "UT": 1.9815,
+    "SP": 8.3445,
+    "RP": 1.8758
+  },
+  "q1": {
+    "reading": "with expected quality starts (addendum)",
+    "train": [
+      2010,
+      2014
+    ],
+    "test": [
+      2015,
+      2016
+    ],
+    "H": {
+      "n_test": 3092,
+      "n_train": 7854,
+      "share_with_value": 0.1452,
+      "B0": {
+        "spearman": 0.1013,
+        "top10_share": 0.1314,
+        "mae_m": 9.2406
+      },
+      "B1": {
+        "spearman": 0.3491,
+        "top10_share": 0.3653,
+        "mae_m": 8.5083
+      },
+      "M1": {
+        "spearman": 0.403,
+        "top10_share": 0.531,
+        "mae_m": 8.1053
+      }
+    },
+    "P": {
+      "n_test": 3406,
+      "n_train": 8379,
+      "share_with_value": 0.1618,
+      "B0": {
+        "spearman": 0.0664,
+        "top10_share": 0.1262,
+        "mae_m": 3.794
+      },
+      "B1": {
+        "spearman": 0.2703,
+        "top10_share": 0.3616,
+        "mae_m": 3.5134
+      },
+      "M1": {
+        "spearman": 0.2988,
+        "top10_share": 0.4475,
+        "mae_m": 3.4634
+      }
+    },
+    "m1_minus_b1": {
+      "H": 0.0539,
+      "P": 0.0285
+    },
+    "chosen": "M1"
+  },
+  "q1_first_reading_no_qs": {
+    "H": {
+      "n_test": 3092,
+      "n_train": 7854,
+      "share_with_value": 0.1452,
+      "B0": {
+        "spearman": 0.1013,
+        "top10_share": 0.1314,
+        "mae_m": 9.2406
+      },
+      "B1": {
+        "spearman": 0.3491,
+        "top10_share": 0.3653,
+        "mae_m": 8.5083
+      },
+      "M1": {
+        "spearman": 0.403,
+        "top10_share": 0.531,
+        "mae_m": 8.1053
+      }
+    },
+    "P": {
+      "n_test": 3406,
+      "n_train": 8379,
+      "share_with_value": 0.1483,
+      "B0": {
+        "spearman": 0.0702,
+        "top10_share": 0.116,
+        "mae_m": 1.6585
+      },
+      "B1": {
+        "spearman": 0.2432,
+        "top10_share": 0.3027,
+        "mae_m": 1.5651
+      },
+      "M1": {
+        "spearman": 0.2706,
+        "top10_share": 0.3575,
+        "mae_m": 1.5304
+      }
+    },
+    "m1_minus_b1": {
+      "H": 0.0539,
+      "P": 0.0274
+    },
+    "chosen": "M1"
+  },
+  "rows": {
+    "train": 16233,
+    "test": 6498,
+    "by_level": {
+      "H AAA": {
+        "n": 3342,
+        "mean_v_m": 6.117,
+        "share_with_value": 0.1388,
+        "share_over_10m": 0.0817
+      },
+      "H AA": {
+        "n": 2544,
+        "mean_v_m": 6.84,
+        "share_with_value": 0.1659,
+        "share_over_10m": 0.1006
+      },
+      "H A+": {
+        "n": 2501,
+        "mean_v_m": 4.345,
+        "share_with_value": 0.124,
+        "share_over_10m": 0.0684
+      },
+      "H A": {
+        "n": 2559,
+        "mean_v_m": 3.55,
+        "share_with_value": 0.1153,
+        "share_over_10m": 0.0625
+      },
+      "P AAA": {
+        "n": 3715,
+        "mean_v_m": 3.103,
+        "share_with_value": 0.1647,
+        "share_over_10m": 0.067
+      },
+      "P AA": {
+        "n": 2663,
+        "mean_v_m": 2.536,
+        "share_with_value": 0.1855,
+        "share_over_10m": 0.0642
+      },
+      "P A+": {
+        "n": 2663,
+        "mean_v_m": 1.524,
+        "share_with_value": 0.1235,
+        "share_over_10m": 0.0413
+      },
+      "P A": {
+        "n": 2744,
+        "mean_v_m": 1.444,
+        "share_with_value": 0.1195,
+        "share_over_10m": 0.0401
+      }
+    }
+  },
+  "q2": {
+    "picks": 12175,
+    "signed": 9777,
+    "by_year": {
+      "2008": {
+        "picks": 1505,
+        "signed": 1138
+      },
+      "2009": {
+        "picks": 1521,
+        "signed": 1153
+      },
+      "2010": {
+        "picks": 1525,
+        "signed": 1194
+      },
+      "2011": {
+        "picks": 1528,
+        "signed": 1190
+      },
+      "2012": {
+        "picks": 1237,
+        "signed": 1018
+      },
+      "2013": {
+        "picks": 1215,
+        "signed": 1008
+      },
+      "2014": {
+        "picks": 1214,
+        "signed": 1003
+      },
+      "2015": {
+        "picks": 1214,
+        "signed": 1054
+      },
+      "2016": {
+        "picks": 1216,
+        "signed": 1019
+      }
+    },
+    "curve": [
+      {
+        "bucket": "1-5",
+        "all_n": 45,
+        "all_mean": 50.512,
+        "all_hit": 0.711,
+        "HS": {
+          "n": 21,
+          "mean_m": 39.358,
+          "shrunk_m": 42.956,
+          "hit": 0.619
+        },
+        "college": {
+          "n": 24,
+          "mean_m": 60.272,
+          "shrunk_m": 57.402,
+          "hit": 0.792
+        }
+      },
+      {
+        "bucket": "6-10",
+        "all_n": 44,
+        "all_mean": 29.95,
+        "all_hit": 0.727,
+        "HS": {
+          "n": 17,
+          "mean_m": 21.828,
+          "shrunk_m": 24.836,
+          "hit": 0.647
+        },
+        "college": {
+          "n": 27,
+          "mean_m": 35.063,
+          "shrunk_m": 33.681,
+          "hit": 0.778
+        }
+      },
+      {
+        "bucket": "11-20",
+        "all_n": 90,
+        "all_mean": 20.661,
+        "all_hit": 0.578,
+        "HS": {
+          "n": 40,
+          "mean_m": 15.56,
+          "shrunk_m": 16.58,
+          "hit": 0.55
+        },
+        "college": {
+          "n": 50,
+          "mean_m": 24.743,
+          "shrunk_m": 24.063,
+          "hit": 0.6
+        }
+      },
+      {
+        "bucket": "21-30",
+        "all_n": 89,
+        "all_mean": 10.2,
+        "all_hit": 0.337,
+        "HS": {
+          "n": 46,
+          "mean_m": 9.565,
+          "shrunk_m": 9.679,
+          "hit": 0.304
+        },
+        "college": {
+          "n": 43,
+          "mean_m": 10.878,
+          "shrunk_m": 10.75,
+          "hit": 0.372
+        }
+      },
+      {
+        "bucket": "31-50",
+        "all_n": 179,
+        "all_mean": 10.159,
+        "all_hit": 0.436,
+        "HS": {
+          "n": 85,
+          "mean_m": 11.982,
+          "shrunk_m": 11.79,
+          "hit": 0.459
+        },
+        "college": {
+          "n": 94,
+          "mean_m": 8.51,
+          "shrunk_m": 8.668,
+          "hit": 0.415
+        }
+      },
+      {
+        "bucket": "51-75",
+        "all_n": 221,
+        "all_mean": 6.989,
+        "all_hit": 0.312,
+        "HS": {
+          "n": 117,
+          "mean_m": 5.117,
+          "shrunk_m": 5.264,
+          "hit": 0.282
+        },
+        "college": {
+          "n": 104,
+          "mean_m": 9.094,
+          "shrunk_m": 8.909,
+          "hit": 0.346
+        }
+      },
+      {
+        "bucket": "76-100",
+        "all_n": 222,
+        "all_mean": 5.453,
+        "all_hit": 0.288,
+        "HS": {
+          "n": 90,
+          "mean_m": 2.032,
+          "shrunk_m": 2.374,
+          "hit": 0.156
+        },
+        "college": {
+          "n": 132,
+          "mean_m": 7.786,
+          "shrunk_m": 7.621,
+          "hit": 0.379
+        }
+      },
+      {
+        "bucket": "101-150",
+        "all_n": 446,
+        "all_mean": 4.059,
+        "all_hit": 0.209,
+        "HS": {
+          "n": 147,
+          "mean_m": 2.464,
+          "shrunk_m": 2.565,
+          "hit": 0.17
+        },
+        "college": {
+          "n": 299,
+          "mean_m": 4.844,
+          "shrunk_m": 4.818,
+          "hit": 0.227
+        }
+      },
+      {
+        "bucket": "151-200",
+        "all_n": 439,
+        "all_mean": 2.585,
+        "all_hit": 0.187,
+        "HS": {
+          "n": 121,
+          "mean_m": 2.642,
+          "shrunk_m": 2.637,
+          "hit": 0.149
+        },
+        "college": {
+          "n": 318,
+          "mean_m": 2.563,
+          "shrunk_m": 2.564,
+          "hit": 0.201
+        }
+      },
+      {
+        "bucket": "201-300",
+        "all_n": 874,
+        "all_mean": 2.203,
+        "all_hit": 0.119,
+        "HS": {
+          "n": 187,
+          "mean_m": 0.884,
+          "shrunk_m": 0.951,
+          "hit": 0.118
+        },
+        "college": {
+          "n": 687,
+          "mean_m": 2.562,
+          "shrunk_m": 2.556,
+          "hit": 0.119
+        }
+      },
+      {
+        "bucket": "301+",
+        "all_n": 7128,
+        "all_mean": 0.622,
+        "all_hit": 0.055,
+        "HS": {
+          "n": 1526,
+          "mean_m": 1.249,
+          "shrunk_m": 1.245,
+          "hit": 0.104
+        },
+        "college": {
+          "n": 5602,
+          "mean_m": 0.451,
+          "shrunk_m": 0.451,
+          "hit": 0.041
+        }
+      }
+    ],
+    "curve_first_reading_no_qs": [
+      {
+        "bucket": "1-5",
+        "all_n": 45,
+        "all_mean": 41.003,
+        "all_hit": 0.711,
+        "HS": {
+          "n": 21,
+          "mean_m": 36.89,
+          "shrunk_m": 38.217,
+          "hit": 0.619
+        },
+        "college": {
+          "n": 24,
+          "mean_m": 44.603,
+          "shrunk_m": 43.544,
+          "hit": 0.792
+        }
+      },
+      {
+        "bucket": "6-10",
+        "all_n": 44,
+        "all_mean": 22.875,
+        "all_hit": 0.636,
+        "HS": {
+          "n": 17,
+          "mean_m": 17.987,
+          "shrunk_m": 19.797,
+          "hit": 0.471
+        },
+        "college": {
+          "n": 27,
+          "mean_m": 25.952,
+          "shrunk_m": 25.121,
+          "hit": 0.741
+        }
+      },
+      {
+        "bucket": "11-20",
+        "all_n": 90,
+        "all_mean": 16.275,
+        "all_hit": 0.522,
+        "HS": {
+          "n": 40,
+          "mean_m": 12.648,
+          "shrunk_m": 13.373,
+          "hit": 0.5
+        },
+        "college": {
+          "n": 50,
+          "mean_m": 19.177,
+          "shrunk_m": 18.694,
+          "hit": 0.54
+        }
+      },
+      {
+        "bucket": "21-30",
+        "all_n": 89,
+        "all_mean": 8.078,
+        "all_hit": 0.292,
+        "HS": {
+          "n": 46,
+          "mean_m": 8.606,
+          "shrunk_m": 8.512,
+          "hit": 0.304
+        },
+        "college": {
+          "n": 43,
+          "mean_m": 7.512,
+          "shrunk_m": 7.619,
+          "hit": 0.279
+        }
+      },
+      {
+        "bucket": "31-50",
+        "all_n": 179,
+        "all_mean": 7.273,
+        "all_hit": 0.408,
+        "HS": {
+          "n": 85,
+          "mean_m": 8.357,
+          "shrunk_m": 8.243,
+          "hit": 0.4
+        },
+        "college": {
+          "n": 94,
+          "mean_m": 6.293,
+          "shrunk_m": 6.387,
+          "hit": 0.415
+        }
+      },
+      {
+        "bucket": "51-75",
+        "all_n": 221,
+        "all_mean": 6.215,
+        "all_hit": 0.29,
+        "HS": {
+          "n": 117,
+          "mean_m": 4.453,
+          "shrunk_m": 4.591,
+          "hit": 0.265
+        },
+        "college": {
+          "n": 104,
+          "mean_m": 8.197,
+          "shrunk_m": 8.023,
+          "hit": 0.317
+        }
+      },
+      {
+        "bucket": "76-100",
+        "all_n": 222,
+        "all_mean": 4.644,
+        "all_hit": 0.261,
+        "HS": {
+          "n": 90,
+          "mean_m": 1.646,
+          "shrunk_m": 1.946,
+          "hit": 0.144
+        },
+        "college": {
+          "n": 132,
+          "mean_m": 6.688,
+          "shrunk_m": 6.544,
+          "hit": 0.341
+        }
+      },
+      {
+        "bucket": "101-150",
+        "all_n": 446,
+        "all_mean": 2.968,
+        "all_hit": 0.197,
+        "HS": {
+          "n": 147,
+          "mean_m": 2.022,
+          "shrunk_m": 2.082,
+          "hit": 0.163
+        },
+        "college": {
+          "n": 299,
+          "mean_m": 3.433,
+          "shrunk_m": 3.418,
+          "hit": 0.214
+        }
+      },
+      {
+        "bucket": "151-200",
+        "all_n": 439,
+        "all_mean": 2.213,
+        "all_hit": 0.18,
+        "HS": {
+          "n": 121,
+          "mean_m": 2.152,
+          "shrunk_m": 2.156,
+          "hit": 0.149
+        },
+        "college": {
+          "n": 318,
+          "mean_m": 2.237,
+          "shrunk_m": 2.236,
+          "hit": 0.192
+        }
+      },
+      {
+        "bucket": "201-300",
+        "all_n": 874,
+        "all_mean": 1.772,
+        "all_hit": 0.113,
+        "HS": {
+          "n": 187,
+          "mean_m": 0.392,
+          "shrunk_m": 0.462,
+          "hit": 0.107
+        },
+        "college": {
+          "n": 687,
+          "mean_m": 2.148,
+          "shrunk_m": 2.142,
+          "hit": 0.115
+        }
+      },
+      {
+        "bucket": "301+",
+        "all_n": 7128,
+        "all_mean": 0.478,
+        "all_hit": 0.049,
+        "HS": {
+          "n": 1526,
+          "mean_m": 0.942,
+          "shrunk_m": 0.939,
+          "hit": 0.09
+        },
+        "college": {
+          "n": 5602,
+          "mean_m": 0.351,
+          "shrunk_m": 0.351,
+          "hit": 0.038
+        }
+      }
+    ]
+  },
+  "check_best_test_rows": [
+    {
+      "name": "Francisco Lindor",
+      "season": 2015,
+      "level": "AAA",
+      "role": "H",
+      "age": 21.0,
+      "v_m": 302.84
+    },
+    {
+      "name": "Trea Turner",
+      "season": 2016,
+      "level": "AAA",
+      "role": "H",
+      "age": 23.0,
+      "v_m": 277.99
+    },
+    {
+      "name": "Trea Turner",
+      "season": 2015,
+      "level": "AAA",
+      "role": "H",
+      "age": 22.0,
+      "v_m": 260.7
+    },
+    {
+      "name": "Aaron Judge",
+      "season": 2016,
+      "level": "AAA",
+      "role": "H",
+      "age": 24.0,
+      "v_m": 251.98
+    },
+    {
+      "name": "Alex Bregman",
+      "season": 2016,
+      "level": "AA",
+      "role": "H",
+      "age": 22.0,
+      "v_m": 247.82
+    },
+    {
+      "name": "Corey Seager",
+      "season": 2015,
+      "level": "AAA",
+      "role": "H",
+      "age": 21.0,
+      "v_m": 225.68
+    },
+    {
+      "name": "Alex Bregman",
+      "season": 2015,
+      "level": "A+",
+      "role": "H",
+      "age": 21.0,
+      "v_m": 223.71
+    },
+    {
+      "name": "Matt Olson",
+      "season": 2016,
+      "level": "AAA",
+      "role": "H",
+      "age": 22.0,
+      "v_m": 219.22
+    },
+    {
+      "name": "Trevor Story",
+      "season": 2015,
+      "level": "AAA",
+      "role": "H",
+      "age": 22.0,
+      "v_m": 213.02
+    },
+    {
+      "name": "Ozzie Albies",
+      "season": 2016,
+      "level": "AAA",
+      "role": "H",
+      "age": 19.0,
+      "v_m": 211.08
+    }
+  ],
+  "check_best_picks": [
+    {
+      "name": "Alex Bregman",
+      "year": 2015,
+      "pick": 2,
+      "kind": "college",
+      "v_m": 223.71
+    },
+    {
+      "name": "Trea Turner",
+      "year": 2014,
+      "pick": 13,
+      "kind": "college",
+      "v_m": 221.3
+    },
+    {
+      "name": "Paul Goldschmidt",
+      "year": 2009,
+      "pick": 246,
+      "kind": "college",
+      "v_m": 213.97
+    },
+    {
+      "name": "Mike Trout",
+      "year": 2009,
+      "pick": 25,
+      "kind": "HS",
+      "v_m": 212.64
+    },
+    {
+      "name": "Chris Sale",
+      "year": 2010,
+      "pick": 13,
+      "kind": "college",
+      "v_m": 199.27
+    },
+    {
+      "name": "Pete Alonso",
+      "year": 2016,
+      "pick": 64,
+      "kind": "college",
+      "v_m": 180.45
+    },
+    {
+      "name": "Mookie Betts",
+      "year": 2011,
+      "pick": 172,
+      "kind": "HS",
+      "v_m": 176.9
+    },
+    {
+      "name": "Anthony Rendon",
+      "year": 2011,
+      "pick": 6,
+      "kind": "college",
+      "v_m": 175.64
+    },
+    {
+      "name": "Brian Dozier",
+      "year": 2009,
+      "pick": 252,
+      "kind": "college",
+      "v_m": 163.33
+    },
+    {
+      "name": "Kris Bryant",
+      "year": 2013,
+      "pick": 2,
+      "kind": "college",
+      "v_m": 161.6
+    }
+  ]
+}
