@@ -1295,3 +1295,37 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   submit, accept, drop or extension path); `captureLeague` stores a baseball capture with no league (the Hawks'
   otherwise).
 - `apps/web` `app/baseball/page.tsx`: the newest `baseball-desk` snapshot ("Gwinnett desk"), linked from home.
+
+### Gwinnett's offseason autopilot (Dec 11 2026; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`)
+- `@fa/rules` `baseball-bids.ts`: `BID_MULTIPLIERS` (1-5 years: 2.0 / 1.8 / 1.6 / 1.4 / 1.2), `bidPoints(years, aav)`
+  (years × AAV in millions × multiplier, to hundredths), `aavForPoints` (the AAV that reaches a point total, up to a
+  $10,000 step), `BID_STEP_POINTS` 1.
+- `@fa/connector-fods` `browser.ts`: write kinds `baseball-bid` (`/baseball/bid`) and `baseball-restructure`
+  (`/baseball/restructure`); `/baseball/extension` and `/baseball/real-life-extension` refused with the other forbidden
+  paths. `baseball-moves.ts` (verified on the pages in `fixtures/baseball/fods/moves/`): `parseBaseballPlayerPage`
+  (status, team, contract by year, the bid form, the spring-training invite, the current bid and its end, Bid History,
+  the restructure form), `parseBaseballFreeAgents`, `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
+  `findLeagueFreeAgent` (AAA's own pool or pending bids: uuids differ by league), `submitBaseballBid` (read first:
+  already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
+  re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
+  unless allowed, at most half, $10,000 steps; the multipart form; confirmed when the contract re-read moved by the
+  amount; FODS's `{error}` with the contract unchanged is a clean failure).
+- `@fa/planner` `mlb/offseason-moves.ts` (subpath `mlb-offseason-moves`; pure): `validateOffseasonMovesPlan`
+  (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
+  under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
+  the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
+  rows; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
+- `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
+  offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
+  (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
+  `decideAndRecord` kinds `offseason_bid` / `restructure`; `recordIntent` `fa_bid` (payload `{player, fodsId, years,
+  aav, points, maxAav, source: "offseason"}`) or `restructure`, awaiting approval for 30 h and armed for
+  `hawks-execute-now`, even at `auto`; one push; the tender list once a season, `baseball-moves-pushed`),
+  `executeBaseballSubmitted` (every submitted Gwinnett `fa_bid` (any source) and `restructure`: exceptions, pause,
+  level, auto-submitted, expiry and fresh-status checks, `bidPayloadProblem`, then the senders; a post the re-read does
+  not show raises a non-blocking `unverified-write`; a throw before FODS answered leaves the rest approved),
+  `baseballMoveOutcomePush`, `notifyGwinnett` (league `gwinnett`, tag baseball, `/l/gwinnett/activity/<id>`).
+  `lib/hawks-reads.ts` `openFods({ writes })` takes any write kind but the lineup.
+- `apps/worker` `trigger/baseball-moves.ts` (task `baseball-moves`, the Hawks' executor concurrency slot, 1 retry, 300
+  s, no schedule); `trigger/hawks-execute.ts`: each pass sends the approved rows in a browser opened for the two writes,
+  then starts the morning run when due.
