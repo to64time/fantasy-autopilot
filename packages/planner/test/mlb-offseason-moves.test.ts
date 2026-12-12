@@ -1,0 +1,138 @@
+/**
+ * Gwinnett's offseason autopilot: which moves are due, on the committed plan (leagues/baseball/offseason-moves.json) and
+ * FODS's numbers of Dec 10-11 2026 (2027 Total Payroll $217,373,067; Woodruff's and Cole's contracts as FODS shows them).
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, offseasonMovesPush, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
+
+const raw = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
+const plan = validateOffseasonMovesPlan(raw);
+const decided = (over: Partial<NonNullable<OffseasonMovesPlan["restructure"]>> = {}): OffseasonMovesPlan => ({ ...plan, restructure: { ...plan.restructure!, decided: true, ...over } });
+
+const NOW = new Date("2027-01-10T17:00:00Z");
+const PAYROLL = 217_373_067;
+const contracts = {
+  brandonwoodruff: { "2026": 20_000_000, "2027": 29_014_448, "2028": 29_014_448, "2029": 29_014_448, "2030": 29_014_448, "2031": 29_014_448 },
+  gerritcole: { "2026": 27_000_000, "2027": 36_000_000, "2028": 36_000_000, "2029": -18_000_000 },
+  dlhall: { "2026": 760_000, "2027": "TC" },
+};
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const found = (player: string, n: number, high?: MarketEntry["high"]): MarketEntry => ({ player, found: true, fodsId: id(n), ...(high ? { high } : {}) });
+const allFound = (): MarketEntry[] => plan.bids.map((b, i) => found(b.player, i + 1));
+const state = (over: Partial<OffseasonState> = {}): OffseasonState => ({ now: NOW, payroll: PAYROLL, contracts, restructuresLeft: 1, restructureRows: [], market: [], bids: [], ...over });
+const row = (player: string, status: string, aav: number, over: Partial<LedgerBid> = {}): LedgerBid => ({ player, status, aav, years: 5, points: 0, updatedAt: new Date(NOW.getTime() - 3_600_000), ...over });
+
+describe("the plan file", () => {
+  it("is the planner's plan in force: five primaries, two backups, Woodruff (Kyle's pick)", () => {
+    expect(plan.bids.filter((b) => b.role === "primary").map((b) => b.player)).toEqual(["Randy Arozarena", "Sean Newcomb", "Ian Happ", "David Bednar", "Taylor Ward"]);
+    expect(plan.bids.filter((b) => b.role === "backup").map((b) => b.player)).toEqual(["Ramon Laureano", "Jesus Luzardo"]);
+    expect(plan.budget.taxLine + plan.budget.overMax).toBe(264_000_000);
+    expect(plan.restructure).toMatchObject({ decided: true, player: "Brandon Woodruff", fromYear: 2027, toYear: 2031, amount: 14_500_000 });
+    expect(plan.tenders.tender.reduce((t, x) => t + x.expected, 0)).toBe(6_080_000);
+  });
+  it("refuses a walk-away under the bid, a sixth year and a doubled player", () => {
+    const bad = (bids: unknown) => () => validateOffseasonMovesPlan({ ...raw, bids });
+    expect(bad([{ ...raw.bids[0], walkAwayAav: 1_000_000 }])).toThrow(/walkAwayAav/);
+    expect(bad([{ ...raw.bids[0], years: 6 }])).toThrow(/1-5/);
+    expect(bad([raw.bids[0], raw.bids[0]])).toThrow(/twice/);
+  });
+});
+
+describe("planOffseasonMoves", () => {
+  it("before Kyle's pick: nobody is a free agent yet, the restructure waits, the tender window is shut", () => {
+    const o = planOffseasonMoves(decided({ decided: false }), state({ teamControlText: "Team Control AAA · 2026 The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work. No TC players on your team." }));
+    expect(o.bids).toEqual([]);
+    expect(o.restructure).toBeUndefined();
+    expect(o.waiting.find((w) => w.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", why: "not a free agent in AAA on FODS yet", holds: 18_270_000 });
+    expect(o.waiting.find((w) => w.player === "Ramon Laureano")?.why).toMatch(/backup/);
+    expect(o.waiting.find((w) => /restructure/.test(w.player))?.why).toMatch(/your pick/);
+    // With his pick (the plan file now), Woodruff's restructure is proposed today.
+    expect(planOffseasonMoves(plan, state()).restructure).toMatchObject({ player: "Brandon Woodruff", amount: 14_500_000 });
+    expect(o.tenders.open).toBe(false);
+    expect(o.payroll).toMatchObject({ fods: PAYROLL, tenders: 6_080_000 - 780_000 + 780_000 });
+    expect(offseasonMovesPush(o)).toBeUndefined();
+  });
+
+  it("free agency opens: bids in order while they fit under $264M; a primary that does not fit holds nothing, backups wait", () => {
+    const o = planOffseasonMoves(plan, state({ market: allFound() }));
+    // $217.37M + $6.08M tenders = $223.45M: Arozarena 241.72, Newcomb 250.43, Happ 265.05 (no), Bednar 257.13, Ward 267.10 (no).
+    expect(o.bids.map((b) => [b.player, b.aav, b.points])).toEqual([
+      ["Randy Arozarena", 18_270_000, 109.62],
+      ["Sean Newcomb", 8_710_000, 41.81],
+      ["David Bednar", 6_700_000, 40.2],
+    ]);
+    expect(o.bids.every((b) => b.kind === "open" && b.payrollAfter <= 264_000_000)).toBe(true);
+    expect(o.waiting.find((w) => w.player === "Ian Happ")?.why).toMatch(/over the \$264\.00M ceiling/);
+    expect(o.waiting.find((w) => w.player === "Ramon Laureano")?.why).toMatch(/backup/);
+    const push = offseasonMovesPush(o)!;
+    expect(push.title).toBe("Gwinnett: 4 offseason moves for your Approve");
+    expect(push.body).toMatch(/Restructure: Brandon Woodruff/);
+    expect(push.body).toMatch(/Bid: Randy Arozarena 5y \$18\.27M \(109\.6 pts; walk-away \$18\.86M\)/);
+  });
+
+  it("with the restructure done (FODS's payroll lower), all five primaries fit", () => {
+    const o = planOffseasonMoves(plan, state({ payroll: PAYROLL - 14_500_000, market: allFound() }));
+    expect(o.bids.map((b) => b.player)).toEqual(["Randy Arozarena", "Sean Newcomb", "Ian Happ", "David Bednar"]);
+    // 202.87 + 6.08 + 58.27 = 267.22: Ward still does not fit; the payroll after is 257.25.
+    expect(o.payroll.after).toBe(PAYROLL - 14_500_000 + 6_080_000 + 18_270_000 + 8_710_000 + 14_620_000 + 6_700_000);
+  });
+
+  it("opens a point over another team's bid, and lets him go past the walk-away", () => {
+    const market = [found("Randy Arozarena", 1, { team: "Durham Bulls", points: 110 })];
+    expect(planOffseasonMoves(plan, state({ market })).bids[0]).toMatchObject({ player: "Randy Arozarena", aav: 18_500_000, points: 111, kind: "open" });
+    const far = planOffseasonMoves(plan, state({ market: [found("Randy Arozarena", 1, { team: "Durham Bulls", points: 113.5 })] }));
+    expect(far.bids).toEqual([]);
+    expect(far.waiting[0]!.why).toMatch(/over your walk-away \$18\.86M: let go/);
+    // Lost: the first backup is asked now, into the room the other primaries leave ($217.37M + $6.08M + their $40.00M
+    // leaves no room for $4.37M; after the restructure's $14.5M it fits).
+    const lostOne = [found("Randy Arozarena", 1, { team: "Durham Bulls", points: 113.5 }), found("Ramon Laureano", 6)];
+    expect(planOffseasonMoves(plan, state({ market: lostOne })).waiting.find((w) => w.player === "Ramon Laureano")?.why).toMatch(/ceiling/);
+    expect(planOffseasonMoves(plan, state({ payroll: PAYROLL - 14_500_000, market: lostOne })).bids.map((b) => b.player)).toEqual(["Ramon Laureano"]);
+  });
+
+  it("raises after an outbid, never duplicates an open ask, and drops what Kyle turned down", () => {
+    const outbid = planOffseasonMoves(plan, state({ market: [found("Randy Arozarena", 1, { team: "Durham Bulls", points: 110.62 })], bids: [row("Randy Arozarena", "confirmed", 18_270_000)] }));
+    expect(outbid.bids[0]).toMatchObject({ kind: "raise", aav: 18_610_000, points: 111.66 });
+    const open = planOffseasonMoves(plan, state({ market: allFound(), bids: [row("Randy Arozarena", "awaiting_approval", 18_270_000, { points: 109.62 })] }));
+    expect(open.bids.map((b) => b.player)).not.toContain("Randy Arozarena");
+    expect(open.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ holds: 18_270_000 });
+    const no = planOffseasonMoves(plan, state({ market: allFound(), bids: [row("Sean Newcomb", "cancelled", 8_710_000, { byKyle: true })] }));
+    expect(no.bids.map((b) => b.player)).toEqual(["Randy Arozarena", "Ian Happ", "David Bednar"]);
+    expect(no.waiting.find((w) => w.player === "Sean Newcomb")?.why).toMatch(/turned a bid on him down/);
+  });
+
+  it("holds the high bid quietly, and never bids twice on a confirmed bid it cannot see", () => {
+    const mine = planOffseasonMoves(plan, state({ market: [found("Randy Arozarena", 1, { team: "Gwinnett Stripers", points: 109.62 })], bids: [row("Randy Arozarena", "confirmed", 18_270_000)] }));
+    expect(mine.bids).toEqual([]);
+    expect(mine.waiting[0]).toMatchObject({ holds: 18_270_000 });
+    const blind = planOffseasonMoves(plan, state({ market: [found("Randy Arozarena", 1)], bids: [row("Randy Arozarena", "confirmed", 18_270_000)] }));
+    expect(blind.bids).toEqual([]);
+    expect(blind.waiting[0]!.why).toMatch(/check his page/);
+  });
+
+  it("asks nothing without today's payroll", () => {
+    const o = planOffseasonMoves(plan, state({ payroll: undefined, market: allFound() }));
+    expect(o.bids).toEqual([]);
+    expect(o.waiting[0]!.why).toMatch(/payroll was not read/);
+  });
+
+  it("proposes the restructure Kyle picked, and refuses Cole's contract", () => {
+    const o = planOffseasonMoves(decided(), state());
+    expect(o.restructure).toMatchObject({ player: "Brandon Woodruff", fromYear: 2027, toYear: 2031, amount: 14_500_000, payrollAfter: PAYROLL + 6_080_000 - 14_500_000 });
+    expect(offseasonMovesPush(o)!.body).toMatch(/Restructure: Brandon Woodruff \$14\.50M from 2027 to 2031/);
+    const cole = planOffseasonMoves(decided({ player: "Gerrit Cole", fodsId: "e5a0aeb7-8bb3-4016-9043-1f2062b514de", toYear: 2028, amount: 18_000_000 }), state());
+    expect(cole.restructure).toBeUndefined();
+    expect(cole.waiting.find((w) => /restructure/.test(w.player))?.why).toMatch(/one per contract/);
+    expect(planOffseasonMoves(decided({ player: "Gerrit Cole", fodsId: "e5a0aeb7-8bb3-4016-9043-1f2062b514de", toYear: 2028, amount: 18_000_000, allowAfterEarlier: true }), state()).restructure).toBeDefined();
+    expect(planOffseasonMoves(decided(), state({ restructuresLeft: 0 })).restructure).toBeUndefined();
+    expect(planOffseasonMoves(decided(), state({ restructureRows: [{ status: "awaiting_approval", player: "Brandon Woodruff" }] })).restructure).toBeUndefined();
+    expect(planOffseasonMoves(decided({ amount: 14_510_000 }), state()).restructure).toBeUndefined();
+  });
+
+  it("sees the tender window open when FODS's team-control page lists his players", () => {
+    const o = planOffseasonMoves(plan, state({ teamControlText: "Team Control AAA · 2027 DL Hall TC Accept Non-tender Landen Roupp TC Accept Non-tender" }));
+    expect(o.tenders.open).toBe(true);
+    expect(o.tenders.lines[0]).toBe("Tender (7): Jackson Holliday, DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin, Ronel Blanco");
+  });
+});
