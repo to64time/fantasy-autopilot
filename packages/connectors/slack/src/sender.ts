@@ -9,7 +9,7 @@
  * message's ts to re-read it from Slack before anything is called sent (hard rule 3). A post that Slack refused is
  * never retried here; a post whose re-read fails is reported as `unverified`, never sent again blindly (hard rule 4).
  */
-import { AUTH_ERRORS, SLACK_TIMEOUT_MS, SlackApiError, SlackAuthError } from "./client";
+import { AUTH_ERRORS, SLACK_TIMEOUT_MS, SlackApiError, SlackAuthError, type SlackIdentity } from "./client";
 
 type Json = Record<string, unknown>;
 
@@ -62,6 +62,19 @@ export class SlackSender {
       throw new SlackApiError(method, code);
     }
     return data;
+  }
+
+  /**
+   * Whose token it is (`auth.test`, no scope needed): the user and the workspace. The baseball trade agent checks the
+   * workspace before every pass (Dec 11 2026), so a token for the wrong league never posts there.
+   */
+  async whoami(): Promise<SlackIdentity> {
+    const data = await this.call("auth.test", {});
+    const s = (k: string) => (typeof data[k] === "string" && data[k] ? (data[k] as string) : undefined);
+    const userId = s("user_id");
+    const teamId = s("team_id");
+    if (!userId || !teamId) throw new SlackApiError("auth.test", "no user or team in the answer");
+    return { userId, teamId, ...(s("user") ? { user: s("user")! } : {}), ...(s("team") ? { team: s("team")! } : {}), ...(s("url") ? { url: s("url")! } : {}) };
   }
 
   /**

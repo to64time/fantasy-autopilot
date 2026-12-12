@@ -1,0 +1,502 @@
+{
+  "rule": {
+    "variant": "rule",
+    "all": {
+      "n": 2880,
+      "v0": {
+        "rmse": 91.13,
+        "spearman": 0.681
+      },
+      "v0b": {
+        "rmse": 89.95,
+        "spearman": 0.686
+      },
+      "B1": {
+        "rmse": 96.0,
+        "spearman": 0.658
+      },
+      "B3": {
+        "rmse": 98.51,
+        "spearman": 0.634
+      },
+      "top450": {
+        "v0": {
+          "rmse": 113.2,
+          "spearman": 0.51
+        },
+        "v0b": {
+          "rmse": 116.11,
+          "spearman": 0.506
+        },
+        "B1": {
+          "rmse": 149.65,
+          "spearman": 0.472
+        },
+        "B3": {
+          "rmse": 170.04,
+          "spearman": 0.404
+        }
+      }
+    },
+    "hitters": {
+      "n": 1237,
+      "v0": {
+        "rmse": 119.28,
+        "spearman": 0.714
+      },
+      "v0b": {
+        "rmse": 117.73,
+        "spearman": 0.705
+      },
+      "B1": {
+        "rmse": 123.18,
+        "spearman": 0.681
+      },
+      "B3": {
+        "rmse": 129.06,
+        "spearman": 0.632
+      },
+      "top450": {
+        "v0": {
+          "rmse": 111.35,
+          "spearman": 0.494
+        },
+        "v0b": {
+          "rmse": 114.44,
+          "spearman": 0.491
+        },
+        "B1": {
+          "rmse": 150.79,
+          "spearman": 0.476
+        },
+        "B3": {
+          "rmse": 168.08,
+          "spearman": 0.425
+        }
+      }
+    },
+    "pitchers": {
+      "n": 1643,
+      "v0": {
+        "rmse": 62.02,
+        "spearman": 0.633
+      },
+      "v0b": {
+        "rmse": 61.21,
+        "spearman": 0.638
+      },
+      "B1": {
+        "rmse": 68.77,
+        "spearman": 0.585
+      },
+      "B3": {
+        "rmse": 66.85,
+        "spearman": 0.584
+      },
+      "top450": {
+        "v0": {
+          "rmse": 65.8,
+          "spearman": 0.5
+        },
+        "v0b": {
+          "rmse": 67.43,
+          "spearman": 0.495
+        },
+        "B1": {
+          "rmse": 93.67,
+          "spearman": 0.369
+        },
+        "B3": {
+          "rmse": 97.87,
+          "spearman": 0.355
+        }
+      }
+    },
+    "all_2025": {
+      "n": 1450,
+      "v0": {
+        "rmse": 90.24,
+        "spearman": 0.678
+      },
+      "v0b": {
+        "rmse": 88.93,
+        "spearman": 0.683
+      },
+      "B1": {
+        "rmse": 93.54,
+        "spearman": 0.654
+      },
+      "B3": {
+        "rmse": 95.31,
+        "spearman": 0.637
+      },
+      "top450": {
+        "v0": {
+          "rmse": 92.08,
+          "spearman": 0.679
+        },
+        "v0b": {
+          "rmse": 94.35,
+          "spearman": 0.673
+        },
+        "B1": {
+          "rmse": 125.67,
+          "spearman": 0.596
+        },
+        "B3": {
+          "rmse": 135.38,
+          "spearman": 0.555
+        }
+      }
+    },
+    "all_2026": {
+      "n": 1430,
+      "v0": {
+        "rmse": 92.03,
+        "spearman": 0.684
+      },
+      "v0b": {
+        "rmse": 90.97,
+        "spearman": 0.689
+      },
+      "B1": {
+        "rmse": 98.42,
+        "spearman": 0.662
+      },
+      "B3": {
+        "rmse": 101.64,
+        "spearman": 0.63
+      },
+      "top450": {
+        "v0": {
+          "rmse": 98.85,
+          "spearman": 0.645
+        },
+        "v0b": {
+          "rmse": 101.46,
+          "spearman": 0.635
+        },
+        "B1": {
+          "rmse": 136.89,
+          "spearman": 0.576
+        },
+        "B3": {
+          "rmse": 148.03,
+          "spearman": 0.512
+        }
+      }
+    },
+    "rates_hitters_per_pa": {
+      "had_mlb": {
+        "n": 819,
+        "actual_mean": 0.5966,
+        "v0": {
+          "rmse": 0.1076,
+          "mean": 0.6212
+        },
+        "v0b": {
+          "rmse": 0.1082,
+          "mean": 0.6105
+        },
+        "B3": {
+          "rmse": 0.143,
+          "mean": 0.6068
+        }
+      },
+      "aaa_only": {
+        "n": 52,
+        "actual_mean": 0.5667,
+        "v0": {
+          "rmse": 0.1125,
+          "mean": 0.5851
+        },
+        "v0b": {
+          "rmse": 0.1319,
+          "mean": 0.487
+        }
+      }
+    },
+    "rates_pitchers_per_out": {
+      "had_mlb": {
+        "n": 943,
+        "actual_mean": 0.5045,
+        "v0": {
+          "rmse": 0.134,
+          "mean": 0.4991
+        },
+        "v0b": {
+          "rmse": 0.1376,
+          "mean": 0.4893
+        },
+        "B3": {
+          "rmse": 0.2014,
+          "mean": 0.4955
+        }
+      },
+      "aaa_only": {
+        "n": 91,
+        "actual_mean": 0.4584,
+        "v0": {
+          "rmse": 0.1351,
+          "mean": 0.4476
+        },
+        "v0b": {
+          "rmse": 0.1634,
+          "mean": 0.3651
+        }
+      }
+    }
+  },
+  "observed": {
+    "variant": "observed",
+    "all": {
+      "n": 2880,
+      "v0": {
+        "rmse": 85.74,
+        "spearman": 0.676
+      },
+      "v0b": {
+        "rmse": 84.61,
+        "spearman": 0.681
+      },
+      "B1": {
+        "rmse": 90.76,
+        "spearman": 0.653
+      },
+      "B3": {
+        "rmse": 92.85,
+        "spearman": 0.628
+      },
+      "top450": {
+        "v0": {
+          "rmse": 105.76,
+          "spearman": 0.474
+        },
+        "v0b": {
+          "rmse": 108.52,
+          "spearman": 0.47
+        },
+        "B1": {
+          "rmse": 137.82,
+          "spearman": 0.44
+        },
+        "B3": {
+          "rmse": 156.92,
+          "spearman": 0.366
+        }
+      }
+    },
+    "hitters": {
+      "n": 1237,
+      "v0": {
+        "rmse": 109.58,
+        "spearman": 0.709
+      },
+      "v0b": {
+        "rmse": 108.13,
+        "spearman": 0.7
+      },
+      "B1": {
+        "rmse": 113.56,
+        "spearman": 0.68
+      },
+      "B3": {
+        "rmse": 118.89,
+        "spearman": 0.628
+      },
+      "top450": {
+        "v0": {
+          "rmse": 104.02,
+          "spearman": 0.5
+        },
+        "v0b": {
+          "rmse": 107.18,
+          "spearman": 0.497
+        },
+        "B1": {
+          "rmse": 140.55,
+          "spearman": 0.491
+        },
+        "B3": {
+          "rmse": 156.66,
+          "spearman": 0.411
+        }
+      }
+    },
+    "pitchers": {
+      "n": 1643,
+      "v0": {
+        "rmse": 62.02,
+        "spearman": 0.633
+      },
+      "v0b": {
+        "rmse": 61.21,
+        "spearman": 0.638
+      },
+      "B1": {
+        "rmse": 68.77,
+        "spearman": 0.585
+      },
+      "B3": {
+        "rmse": 66.85,
+        "spearman": 0.584
+      },
+      "top450": {
+        "v0": {
+          "rmse": 65.8,
+          "spearman": 0.5
+        },
+        "v0b": {
+          "rmse": 67.43,
+          "spearman": 0.495
+        },
+        "B1": {
+          "rmse": 93.67,
+          "spearman": 0.369
+        },
+        "B3": {
+          "rmse": 97.87,
+          "spearman": 0.355
+        }
+      }
+    },
+    "all_2025": {
+      "n": 1450,
+      "v0": {
+        "rmse": 84.91,
+        "spearman": 0.674
+      },
+      "v0b": {
+        "rmse": 83.67,
+        "spearman": 0.678
+      },
+      "B1": {
+        "rmse": 88.46,
+        "spearman": 0.648
+      },
+      "B3": {
+        "rmse": 89.81,
+        "spearman": 0.631
+      },
+      "top450": {
+        "v0": {
+          "rmse": 86.23,
+          "spearman": 0.672
+        },
+        "v0b": {
+          "rmse": 88.58,
+          "spearman": 0.665
+        },
+        "B1": {
+          "rmse": 117.79,
+          "spearman": 0.596
+        },
+        "B3": {
+          "rmse": 126.85,
+          "spearman": 0.544
+        }
+      }
+    },
+    "all_2026": {
+      "n": 1430,
+      "v0": {
+        "rmse": 86.58,
+        "spearman": 0.679
+      },
+      "v0b": {
+        "rmse": 85.56,
+        "spearman": 0.684
+      },
+      "B1": {
+        "rmse": 93.03,
+        "spearman": 0.657
+      },
+      "B3": {
+        "rmse": 95.83,
+        "spearman": 0.623
+      },
+      "top450": {
+        "v0": {
+          "rmse": 92.56,
+          "spearman": 0.63
+        },
+        "v0b": {
+          "rmse": 95.21,
+          "spearman": 0.62
+        },
+        "B1": {
+          "rmse": 127.66,
+          "spearman": 0.562
+        },
+        "B3": {
+          "rmse": 138.78,
+          "spearman": 0.493
+        }
+      }
+    },
+    "rates_hitters_per_pa": {
+      "had_mlb": {
+        "n": 819,
+        "actual_mean": 0.5414,
+        "v0": {
+          "rmse": 0.106,
+          "mean": 0.5618
+        },
+        "v0b": {
+          "rmse": 0.1073,
+          "mean": 0.5511
+        },
+        "B3": {
+          "rmse": 0.1425,
+          "mean": 0.5471
+        }
+      },
+      "aaa_only": {
+        "n": 52,
+        "actual_mean": 0.5168,
+        "v0": {
+          "rmse": 0.111,
+          "mean": 0.5335
+        },
+        "v0b": {
+          "rmse": 0.1318,
+          "mean": 0.4366
+        }
+      }
+    },
+    "rates_pitchers_per_out": {
+      "had_mlb": {
+        "n": 943,
+        "actual_mean": 0.5045,
+        "v0": {
+          "rmse": 0.134,
+          "mean": 0.4991
+        },
+        "v0b": {
+          "rmse": 0.1376,
+          "mean": 0.4893
+        },
+        "B3": {
+          "rmse": 0.2014,
+          "mean": 0.4955
+        }
+      },
+      "aaa_only": {
+        "n": 91,
+        "actual_mean": 0.4584,
+        "v0": {
+          "rmse": 0.1351,
+          "mean": 0.4476
+        },
+        "v0b": {
+          "rmse": 0.1634,
+          "mean": 0.3651
+        }
+      }
+    }
+  },
+  "decision": {
+    "projection_used": "v0b",
+    "beats_B3_pooled_rmse": true
+  }
+}

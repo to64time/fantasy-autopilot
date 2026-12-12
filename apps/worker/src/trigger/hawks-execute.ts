@@ -30,6 +30,7 @@ import { openFods } from "../lib/hawks-reads";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
+import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
 import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
@@ -364,6 +365,19 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
+    }
+    // Gwinnett's approved pitches (the baseball trade agent; Kyle, Dec 11 2026, his card "Slack DM as you"): sent once
+    // from his AAA Slack with the baseball send token (lib/baseball-trades.ts). Never fails the pass.
+    try {
+      const quiet = autopilotPolicy().leagues[GWINNETT]?.limits.quietHoursPT;
+      const sent = await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) });
+      if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
+      for (const r of sent) {
+        if (r.outcome === "skipped") continue;
+        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.error("gwinnett trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

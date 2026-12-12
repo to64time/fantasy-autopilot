@@ -6,6 +6,59 @@ entries as they were written.
 
 ---
 
+## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
+- Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
+  finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).
+- The league id `gwinnett` agreed with the offseason autopilot thread, which made the registration (PR #247: the league
+  row, migration 0020, the tiers with `trade_pitch` approve, the ladder with `trade_propose` approve); this branch merges
+  it and PR #243's branch.
+- Built: `fa-mlb offers` (the offer sheet, 34 offers on Dec 11: 3 package, 1 listed get, 3 other gets, 27 salary moves;
+  every FODS id found; no Woodruff deal, as the finder found none fair); the owners file (27 teams matched by the AAA
+  Slack's names and FODS's owners; Rochester and Sacramento left for Kyle); `@fa/planner` `mlb/trade-agent.ts` (the
+  picks, the answers, the talks); `lib/baseball-trades.ts` (pick and push from the hourly Slack task, send from
+  `hawks-execute` with the AAA workspace's send token only, answers tracked in the Slack read); `pitch-send.ts` takes a
+  league; the site's `/baseball/trades`. Tests: 25 planner, 5 worker (PGlite), 6 Python; `pnpm check` passed.
+- Not done: the send-only Slack app (in Kyle's browser pane, his one token paste) and the merges.
+
+---
+
+## Session 6k (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
+- Kyle: "start with 3 then work your way down. do deep dives on each one of these" (3 offseason and contract planner,
+  4 trade finder, 5 draft and prospect board). His cards: "Compete for the NL East" (8:11 PM) and "Up to $20M over if
+  needed" (8:32 PM).
+- Offseason (`offseason.py`, `league.py`, `money.py`, `fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`): tenders, the
+  free-agent market and the signing plan by direction x budget, QOs, extensions, Cole's restructure, releases, money.
+- Trades (`trades.py`, `fa-mlb trades`, `docs/BASEBALL-TRADES.md`): deals read by Gwinnett's lineup and the partner's
+  surplus and lineup, realism rules after Kyle's "way too much"; the three-deal package and its re-spend.
+- Draft board (`prospects.py`, `fa-mlb prospects`, `docs/BASEBALL-DRAFT.md`): PREREG-prospects-v1 + addendum
+  (quality starts in the outcome) committed before the run; M1 chosen (hitters 0.403 vs 0.349, pitchers 0.299 vs
+  0.270); draft curve from 9,777 signed 2008-2016 picks; the 2026 class, the FYPD knapsack per slot, farms, MiLB
+  free agents. Docs: WgaCAeeDx8rKFRBygCn61o, K4zw1gooGHJKQFPMLASQ6T, AcsoD6ySsLvGj4nnSywipN (claude.ai/artifact/...).
+- mlb tests 72 passed. No TypeScript change of its own (the branch carries PR #242's and #244's).
+
+## Session 6j (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
+- Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
+  turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
+  compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
+- Built in `mlb/src/fa_mlb/`: `lines.py` (Stats API season lines with fielding, catching, pickoffs, inherited
+  runners), `scoring.py` (the league's ruleset, two readings), `fods.py` (FODS rosters from the project files, a
+  linker: org, nickname, position tag, middle initials, debut tiebreak, same-org and league-wide near-spellings; 3,349
+  of 3,392), `qs.py` (quality starts: v0 from FODS-implied counts, v1 from exact day-by-day counts), `project.py`
+  (Marcel-style v0/v0b with Triple-A translated by MLE factors), `value.py` (replacement by slot, PAR, $ per PAR by
+  slope, contract surplus with the CBA's release floor, arbitration as a share of value, directions), `report.py` and
+  `fa-mlb values`. Tests: `tests/test_values.py` (19), `fixtures/mlb/scoring-golden.json` checked by pytest and
+  `packages/scoring/test/baseball-golden.test.ts`.
+- Studies, rules committed before each ran: `studies/PREREG-projection-v0.md` (2025-26, 2,880 player-seasons: v0b RMSE
+  90.0, v0 91.1, last season 96.0, 3-year 98.5; v0b used, though worse on the top 450 and low on Triple-A players who
+  reach MLB); `studies/PREREG-qs-v1.md` (QS refit on 4,629 exact 2025 starts, 2026 RMSE 3.36 vs 3.42, v1 used, about
+  0.5 a pitcher high). `studies/fods_points_check.py`: FODS's 2026 totals match its scoring page only without assist
+  and double-play points and with an intentional walk at 0.5.
+- Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
+  never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
+  list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
 ## Session 6k (the weekly Gwinnett report) — Fri Dec 11, 2026, from about 8:11 AM PST: PR #248 on `claude/project-thread-51k1cx`
 - Kyle, on the project chat's list of Gwinnett builds: "all of them if you can". This thread: a Sunday report for
   Gwinnett on the NL East race (Jacksonville the main threat), money against the 2027 tax line (up to $20M over is his
