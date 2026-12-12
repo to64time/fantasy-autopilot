@@ -6,6 +6,232 @@ entries as they were written.
 
 ---
 
+## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
+- Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
+  finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).
+- The league id `gwinnett` agreed with the offseason autopilot thread, which made the registration (PR #247: the league
+  row, migration 0020, the tiers with `trade_pitch` approve, the ladder with `trade_propose` approve); this branch merges
+  it and PR #243's branch.
+- Built: `fa-mlb offers` (the offer sheet, 34 offers on Dec 11: 3 package, 1 listed get, 3 other gets, 27 salary moves;
+  every FODS id found; no Woodruff deal, as the finder found none fair); the owners file (27 teams matched by the AAA
+  Slack's names and FODS's owners; Rochester and Sacramento left for Kyle); `@fa/planner` `mlb/trade-agent.ts` (the
+  picks, the answers, the talks); `lib/baseball-trades.ts` (pick and push from the hourly Slack task, send from
+  `hawks-execute` with the AAA workspace's send token only, answers tracked in the Slack read); `pitch-send.ts` takes a
+  league; the site's `/baseball/trades`. Tests: 25 planner, 5 worker (PGlite), 6 Python; `pnpm check` passed.
+- Not done: the send-only Slack app (in Kyle's browser pane, his one token paste) and the merges.
+
+---
+
+## Session 6k (Gwinnett's offseason planner, trade finder, draft board) — Thu Dec 10, 2026, from about 7:50 PM PST: PR #243 on `claude/project-thread-kqznrw`
+- Kyle: "start with 3 then work your way down. do deep dives on each one of these" (3 offseason and contract planner,
+  4 trade finder, 5 draft and prospect board). His cards: "Compete for the NL East" (8:11 PM) and "Up to $20M over if
+  needed" (8:32 PM).
+- Offseason (`offseason.py`, `league.py`, `money.py`, `fa-mlb offseason`, `docs/BASEBALL-OFFSEASON.md`): tenders, the
+  free-agent market and the signing plan by direction x budget, QOs, extensions, Cole's restructure, releases, money.
+- Trades (`trades.py`, `fa-mlb trades`, `docs/BASEBALL-TRADES.md`): deals read by Gwinnett's lineup and the partner's
+  surplus and lineup, realism rules after Kyle's "way too much"; the three-deal package and its re-spend.
+- Draft board (`prospects.py`, `fa-mlb prospects`, `docs/BASEBALL-DRAFT.md`): PREREG-prospects-v1 + addendum
+  (quality starts in the outcome) committed before the run; M1 chosen (hitters 0.403 vs 0.349, pitchers 0.299 vs
+  0.270); draft curve from 9,777 signed 2008-2016 picks; the 2026 class, the FYPD knapsack per slot, farms, MiLB
+  free agents. Docs: WgaCAeeDx8rKFRBygCn61o, K4zw1gooGHJKQFPMLASQ6T, AcsoD6ySsLvGj4nnSywipN (claude.ai/artifact/...).
+- mlb tests 72 passed. No TypeScript change of its own (the branch carries PR #242's and #244's).
+
+## Session 6j (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
+- Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
+  turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
+  compete, retool and rebuild. 7:09 PM: his data card, "Pitch-level history too, private" (`mlb/policy.json`).
+- Built in `mlb/src/fa_mlb/`: `lines.py` (Stats API season lines with fielding, catching, pickoffs, inherited
+  runners), `scoring.py` (the league's ruleset, two readings), `fods.py` (FODS rosters from the project files, a
+  linker: org, nickname, position tag, middle initials, debut tiebreak, same-org and league-wide near-spellings; 3,349
+  of 3,392), `qs.py` (quality starts: v0 from FODS-implied counts, v1 from exact day-by-day counts), `project.py`
+  (Marcel-style v0/v0b with Triple-A translated by MLE factors), `value.py` (replacement by slot, PAR, $ per PAR by
+  slope, contract surplus with the CBA's release floor, arbitration as a share of value, directions), `report.py` and
+  `fa-mlb values`. Tests: `tests/test_values.py` (19), `fixtures/mlb/scoring-golden.json` checked by pytest and
+  `packages/scoring/test/baseball-golden.test.ts`.
+- Studies, rules committed before each ran: `studies/PREREG-projection-v0.md` (2025-26, 2,880 player-seasons: v0b RMSE
+  90.0, v0 91.1, last season 96.0, 3-year 98.5; v0b used, though worse on the top 450 and low on Triple-A players who
+  reach MLB); `studies/PREREG-qs-v1.md` (QS refit on 4,629 exact 2025 starts, 2026 RMSE 3.36 vs 3.42, v1 used, about
+  0.5 a pitcher high). `studies/fods_points_check.py`: FODS's 2026 totals match its scoring page only without assist
+  and double-play points and with an intentional walk at 0.5.
+- Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
+  never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
+  list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
+
+## Session 6k (the weekly Gwinnett report) — Fri Dec 11, 2026, from about 8:11 AM PST: PR #248 on `claude/project-thread-51k1cx`
+- Kyle, on the project chat's list of Gwinnett builds: "all of them if you can". This thread: a Sunday report for
+  Gwinnett on the NL East race (Jacksonville the main threat), money against the 2027 tax line (up to $20M over is his
+  call), the farm and prospects, and the open moves, delivered like the Hawks' weekly GM report with a push. Three
+  other threads build the offseason autopilot, the trade agent and the lineups autopilot at the same time.
+- Found while reading: the GM desk ran every hour from 7:42 PM PST on Dec 10, not once a day (`hawks-slack` gave
+  Trigger.dev a plain string key, which v4 scopes to the parent run), about 40 Browserless units a day once it ran a
+  full day. Told the coordinator; the desk thread ships the one-line fix (`idempotencyKeys.create(..., { scope: "global" })`)
+  in its own PR.
+- The race needs a team strength the jobs can compute every week from the rosters. A TypeScript copy of the offseason
+  planner's `best_lineup` (Hungarian assignment over the model's PAR) on the Dec 10 rosters matched the planner's 30
+  team totals within 0.3 PAR (Gwinnett 967.3, 18th; Jacksonville 1,243.4, 9th) and its farm (Gwinnett $113.21M, 28th).
+  The model's tables (values v0b of PR #242, the prospect board of PR #243, both open) become
+  `fixtures/models/mlb-values-2027.json` (`pnpm mlb:values`): 2,397 rostered players by FODS id, 1,078 free agents and
+  unrostered prospects by name (5 shared names left out), 3,392 rostered ids known.
+- Built: `mlb/strength.ts`, `mlb/weekly-report.ts`, `lib/baseball-report.ts`, the `baseball-report` task booked
+  Sundays 6 PM by `daily-planner`, `/baseball/report`, `leagues/baseball/report.json`; the desk reads all 30 rosters on
+  Sundays now. On the real Dec 10 rosters: "NL East: 2nd, 276 behind Jacksonville Jumbo Shrimp (967 vs 1,243)"; 191 short
+  of the last NL playoff spot (Nashville); money $26.6M under the line, $46.6M to the ceiling, $86.95 at this payroll,
+  $122.60 at the ceiling; farm $113M, 28th.
+- Merged as PR #248 on Kyle's "merge it" (Dec 11, about 9:15 PM PST), after merging main into the branch (#247, #251, #250:
+  conflicts in docs and the planner's exports only). `pnpm check` passed again on the merged tree.
+
+---
+
+## Session 6n (Gwinnett's offseason autopilot) — Fri Dec 11, 2026, from about 8:08 AM PST: PR #247 merged, then the branch `claude/project-thread-s4tii7` again
+- Kyle, picking from the project chat's baseball autopilots: "lets start with 1" (the offseason autopilot: the
+  planner's bids and tenders, and the restructure, placed on FODS, each on his Approve). Built on PR #243 (the
+  offseason planner) and the desk (PR #241). Three threads ran side by side (this one, lineups and pickups, the trade
+  agent), so the shared groundwork went first as PR #247.
+- PR #247 (the groundwork, merged 8:42 AM PST on his card "Merge, set up database"): Gwinnett registered as
+  `gwinnett`, the action types `fa_bid`, `tender`, `restructure`, `roster_move` (migration 0020), the autopilot's
+  kinds and tiers, the site's baseball league pages. `pnpm check` passed (2,498 tests). Set up database ran (run
+  48828221790), checked by SQL: the league row and the four enum values are there. `pnpm actions:minutes` before it:
+  1,496 for the repo in December. Deploy jobs not run: one batch after the baseball autopilot PRs.
+- FODS's move forms, read in Kyle's browser pane (GET only, his own sign-in): the bid form (`POST /baseball/bid`,
+  `player_id`, `years` 1-5, `aav` from $760,000; the spring-training invite `st_invite=1` at 1 year $780,000; the
+  minor-league form `milb=1`), a pending bid's banner, countdown and Bid History, the pending bids, the free-agent
+  search (player uuids differ by league: Eduardo Rodriguez's MLB-league id is not in AAA's pool), My Bids, the
+  restructure form (multipart `/baseball/restructure`, JSON `{message}` or `{error}`, $10,000 steps), the team-control
+  page ("The commissioner hasn't set the 2026 TC salary yet": no form). Recorded in `fixtures/baseball/fods/moves/`.
+- The catch: Cole's FODS contract shows minus $18M in 2029 (an earlier move into 2026), and the CBA allows one
+  restructure per contract. Asked on a card; Kyle: "Woodruff: $14.5M, 2027 to 2031" (half of his 2027 $29,014,448
+  in $10,000 steps).
+- The second PR: the write gate allows `/baseball/bid` and `/baseball/restructure` (and refuses the extension pages);
+  `@fa/rules` bid points; `@fa/connector-fods` `baseball-moves.ts` (the parsers, `submitBaseballBid`,
+  `submitBaseballRestructure`, each reading first and confirming from a re-read); `@fa/planner/mlb-offseason-moves`
+  (the bids in order under the $264M ceiling, raises a point over the high bid up to the walk-away, backups, quiet
+  days, the restructure's checks, the tender notice); the plan `leagues/baseball/offseason-moves.json` (with
+  `activeUntil` 2027-03-23, the day before MLB's 2027 opener); the worker's `baseball-moves` task (once a morning
+  after the desk's read, started by `hawks-execute` with a global key) and the executor block in `hawks-execute`,
+  which sends every approved Gwinnett `fa_bid` (the pickups' too) and `restructure`. 41 new tests.
+- What the first morning will do: Woodruff's restructure for his Approve (one push); no bid until a target shows up
+  as a free agent in AAA's pool; the tender list as one push when FODS's team-control page lists his players.
+
+---
+
+## Session 6m (Gwinnett lineups and pickups) — Fri Dec 11, 2026, from about 8:15 AM PST: the branch `claude/project-thread-iydk2e`
+- Kyle, in the project chat: "all of them if you can" (the coordinator's list, with in-season lineups and pickups on
+  autopilot for the Gwinnett Stripers). His card at 8:19 AM: **"Lineups auto, pickups on Approve"**.
+- Read in his browser pane (GET only): FODS's baseball Lineup page (a plain form, `slot[<uuid>]`, rows lock at first
+  pitch; its footnote says 1 SP where the CBA says 2), the roster page's move buttons (JSON posts to
+  `/baseball/roster/move/{option,26man,40man,il,activate,dfa,waive}`; FODS warns a refused IL activation scores the
+  whole lineup 0), the Player Database, the bid form, per-game points.
+- Built on the shared groundwork (registry `gwinnett`, migration 0020, the tiers): the FODS connector's lineup save and
+  roster moves (write gate kinds `baseball-lineup`, `baseball-roster-move`; DFA, waive and the commissioner's moves
+  refused), the Player Database reader; MLB's schedule and transactions (`@fa/ingest` mlb); the day lineup and the
+  pickups and IL moves (`@fa/planner` mlb); the `gwinnett-lineup` task (8:30 AM PT, booked by `daily-planner`, plus up
+  to two runs before later slates), the executor's roster moves, the site's Lineup tab; the day rates from the
+  projection thread's 2027 values (`pnpm baseball:rates`). `docs/BASEBALL-LINEUPS.md`.
+- On Jul 18 2026's real games, the plan starts SF's probable (Webb), the posted hitters and four relievers: 35.8 pts
+  projected. Pickup ideas on the Dec 10 roster: a middle infielder over Nick Sogard (+57.6) and a reliever over Alex
+  Lange; FODS's own free-agent pool did not have either of the model's top two.
+- PR #250: `pnpm check` passed (2,561 tests). Renamed the roster-moves file to `baseball-roster-moves.ts` (PR #251 added
+  its own `baseball-moves.ts`); merged main after #251 (kept both sides). Kyle's card at 9:11 PM PST: "Merge, deploy
+  with the batch".
+
+---
+
+## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
+- Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
+  "is project is using all my mins", then "we need to come up with a plan that makes this stop".
+- Every December run's jobs from GitHub's API, each rounded up to a whole minute: 1,495 (GitHub's own figure, to the
+  minute). CI on pull requests 1,387 (132 billed runs, about 10 minutes each); Deploy jobs 95 (44 runs: a typecheck of
+  about 40 seconds and Trigger.dev's deploy of about 45; 42 of the 44 had a change to the jobs since the deploy
+  before, one dispatched twice within 5 seconds); Set up database 9; Trigger.dev runs 4. No run at all since PR #244
+  merged (Thu Dec 10, 8:32 PM PST). No workflow has a schedule. November: 2,023 for this repo (CI 1,974).
+- Built: `pnpm actions:minutes` (`tools/actions-minutes.ts`, `tools/lib/actions-minutes.ts`, tests in
+  `packages/backtest/test/tool-actions-minutes.test.ts`; 1,496 for December, a re-run's first attempt counted);
+  Deploy jobs typechecks only the root project (the site's 12-15 seconds left to Vercel's build) and stops at 10
+  minutes; Set up database and Trigger.dev runs at 5; CLAUDE.md → Commands → Actions minutes (deploy only when the
+  jobs changed, once per batch, check the month first, ask Kyle past 1,600). Session 6h's dates corrected to Thu Dec
+  10 PM (they were written as Fri Dec 11).
+- Asked Kyle on a card whether to set a $0 Actions budget (his own click in GitHub's billing, never a session's).
+
+---
+
+## Session 6h (no CI on pull requests) — Thu Dec 10, 2026, from about 8:15 PM PST (written as Fri Dec 11 at first): the branch `claude/focused-galileo-dslnah`
+- Kyle sent GitHub's email (7:35 PM): 90% of the Actions minutes included for the account used. "i thought you fixed
+  this".
+- The runs since Dec 1, from GitHub's API (250 runs; minutes from each run's start and end, rounded up): CI 193 runs
+  (101 passed, 30 cancelled by a newer push, 3 failed, 59 drafts skipped at no cost), about 1,400 minutes; Deploy
+  jobs 44 runs, about 100; Set up database 9; Trigger.dev runs 4. A passing CI run's median is 11.5 minutes, the
+  longest 19; in one run of Dec 10 the tests took 14.5 minutes, the typecheck 44 seconds, the install 4 seconds. By
+  day: Dec 7 about 340 minutes, Dec 8 about 410. 40 branches; the two most expensive had 13 and 11 runs. So the
+  November cuts hold (no run on main, none on drafts, none on docs), and the cost is the number of ready pull
+  requests times a suite that has grown to 14 minutes. Other repositories on the account were not read (outside
+  this session's access).
+- Asked multiple choice; Kyle: "how can i make it so i dont run out". Built the first choice: `ci.yml` runs on
+  `workflow_dispatch` only; CLAUDE.md's CI rule now has each session run `pnpm check` before its PR is merged.
+  DECISIONS (Dec 11, with the notes on Nov 22 and Nov 30), the handoff.
+- Not done: nothing makes the suite faster; CI on changed packages only and a runner on his PC stay open.
+
+---
+
+## Session 6g (the baseball GM desk) — Thu Dec 10, 2026, from about 6:45 PM PST: the PR on `claude/project-thread-ursdc4`
+- Session 6f's PR #240 merged at 6:06 PM on Kyle's card "Merge after CI" (main `e4a9495`; data, docs and tests, no
+  deploy). Then, from the project chat's list of baseball builds, Kyle: "and start on 1 if you can do both" (1: "Baseball
+  GM desk. A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
+  player values stay with the thread "Build the baseball projection model".
+- For that thread, all 30 AAA rosters read from Kyle's PC browser pane (GETs only) into
+  `/mnt/project-files/mlb-valuation/` (`aaa-rosters-2026-12-10.json`, players and teams CSVs, a README): 3,392
+  players (706 on 26-man rosters, 367 on 40-man rosters in the minors, 2,319 other minor leaguers), 999 with 2026
+  points, contracts by year, 13 with blank contract cells. Not committed: the projection thread's input.
+- FODS's baseball pages captured from the pane as fixtures (`fixtures/baseball/fods/`, 17 pages, trimmed). What they
+  showed on Dec 10: every 2026 date passed, "No dates set for 2027 yet."; the MLB league already tendering 2027 team
+  control, AAA's last move Nov 27 PT; the draft room closed; no bids, nobody on waivers; 55 players from 19 teams on
+  the trade block.
+- Built: `@fa/connector-fods` `baseball.ts` (the page readers), `@fa/planner` `mlb/desk.ts` (what matters, the push,
+  the baseline over missed pages), the worker's `baseball-desk` task started by the first `hawks-slack` run after 8 AM
+  PT (all 30 rosters on Mondays), `leagues/baseball/desk.json`, the site's Baseball page; the `fods-page` read takes
+  `/baseball/...` paths, stored with no league. `docs/BASEBALL-DESK.md`. 20 new tests; the full suite and typecheck
+  pass. Live once merged and Deploy jobs runs (and Vercel builds the page); no migration.
+
+---
+
+## Session 6f (Kyle's baseball team, the deep dive, the AAA rules intake) — Thu Dec 10, 2026, from about 5:15 PM PST: the PR on `claude/project-thread-ursdc4`
+- Kyle: "i have my baseball team now" (the Gwinnett Stripers, FODS roster `1db017ca-548e-4e3c-a419-863e4981d64d`),
+  "please do a deeep dive on everything in this league", "make sure its the baseball one"; the baseball FODS login is
+  his basketball one. He signed in to FODS himself in his PC's browser pane (the sign-in card was refused by auto
+  mode); the cloud container cannot reach frontofficedynastysports.com or docs.google.com.
+- Read (GETs only, AAA league only): all 30 rosters with contracts to 2040, league and real-money financials, the
+  standings' divisions, the trade block, the AAA transaction log, the bid history, the scoring reference, the
+  calendar, QOs, team control, arbitration, trophy room; the AAA CBA through the Google Drive connector; the Slack
+  history from the hourly read's snapshots.
+- Findings (the doc https://claude.ai/artifact/BWujruNryhW7NMMenmdCxV): Gwinnett ranks 14th of 30 (8th of 15 in the NL)
+  on 2026 points of its best 19; $217.4M committed for 2027, $26.6M under the $244M line; Woodruff, Semien, Cole,
+  Peterson and Cortes are the long money; Diaz, Dubon, Muncy, Legumina and Guerrero are free agents; 26 team control or
+  arbitration calls; the farm is thin; Jacksonville is the NL East rival. FODS shows minus $18M for Cole in 2029 and
+  "Extensions 3/2"; two Max Muncys' points look swapped.
+- Built: `leagues/baseball/cba/aaa-cba.txt` (the CBA's words), `leagues/baseball/sources/fods-2026-12-10.txt`, the
+  intake filled (38 of 50 answered, 4 doubts, 2 for the commissioner, 83 of 83 quotes found, nothing required open),
+  the draft ruleset `leagues/baseball/ruleset.v1.json` from `--promote`, `slack.json` `myTeam` confirmed; the Dec 9
+  intake kept as `fixtures/rules/baseball-intake-2026-12-09.json` for the hand-filled tests.
+
+---
+
+## Session 6e (the tank tracker) — Thu Dec 10, 2026, from about 1:35 PM PST: the PR on `claude/project-thread-cmi4bw`
+- Kyle: "ok lets start with 1", the first of the project chat's ideas: "Tank tracker. Shows live standings against the
+  bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or trade
+  hurts the tank." His standing calls: a bottom-3 finish (Dec 6), lineups stay the best (Dec 6), Peterson stays down.
+- Production, Dec 10's finish odds (7:39 AM run): Hawks 13-33, bottom 3 97.5%, about 15.6 wins; Charlotte 6-40 (99%),
+  Cleveland 7-39 (92%), Oklahoma City and Brooklyn 13-33 (6%, 2%); 36 periods left; the Hawks' μ about 55 a period
+  against Charlotte's 79 and Cleveland's 85. The G-League players (Peterson, Ejiofor, Essengue) carried no projection
+  in the finish inputs, so a call-up could not be priced: they are now projected as reserves into `inputs.stash`.
+- Built: `@fa/planner` `nba/tank.ts` (the line with ties broken by projected wins, the magic number, the race with
+  strength, the costs, the alerts, the day's game), `simulateFinish`'s `watch` and `finishReplayer().withRosters`;
+  the worker's `refreshTank` after each finish build (one push a night at most, date-keyed), the tank cost on pitches
+  (hurting ideas last), deadline targets, counters, pickups and the autopilot's guard (`limits.tankGuard`: 1 win or 2
+  points lifts a move to Approve; never the lineup), the day's game in the lineup run and push; the Tank tab and the
+  to-do's tank line; the weekly report's line. Tests: planner 16 new, worker 6 new, autopilot 4, site 1, the trade
+  agent and the weekly report 1 each. No migration, no new source, no Browserless unit.
+
 ## Session 6d (the baseball league's Slack read) — Wed Dec 9, 2026, from about 12:35 PM PST: the PR on `claude/project-thread-6zxzik`
 - Kyle: "im in the slack for the baseball league just dont have my team yet"; "yes" to reading it now; "ok it says im
   signed in"; "take over my cpmuter and do that please".

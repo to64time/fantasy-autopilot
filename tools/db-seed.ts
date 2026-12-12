@@ -44,7 +44,7 @@ try {
       .insert(leagues)
       .values({
         id: l.id,
-        name: l.id === "hypeseason" ? "HypeSeason" : l.id === "hawks" ? "Atlanta Hawks (The Dynasty Association)" : l.id,
+        name: l.id === "hypeseason" ? "HypeSeason" : l.id === "hawks" ? "Atlanta Hawks (The Dynasty Association)" : l.id === "gwinnett" ? "Gwinnett Stripers (Moneyball Dynasty AAA)" : l.id,
         sport: l.sport ?? "nfl",
         platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"),
         platformLeagueId: l.platformLeagueId ?? (l.id === "hypeseason" ? "751011" : null),

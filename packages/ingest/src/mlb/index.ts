@@ -2,3 +2,5 @@
 export * from "./rdata";
 export * from "./lines";
 export * from "./lahman";
+export * from "./schedule";
+export * from "./transactions";

@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseBaseballLineupPage } from "@fa/connector-fods";
+import { loadRuleset } from "@fa/rules";
+import { readDayRates, type DayRatesFile } from "../src/mlb/lineup";
+import { fodsIlDuration, ilMoveIdeas, oneYearBidPoints, pickupIdeas, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
+
+const ROOT = resolve(import.meta.dirname, "../../..");
+const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
+const page = parseBaseballLineupPage(read("fixtures/baseball/fods/lineup-2026-12-11.html"));
+const rates = readDayRates(JSON.parse(read("leagues/baseball/day-rates-2027.json")) as DayRatesFile);
+const ruleset = loadRuleset(JSON.parse(read("leagues/baseball/ruleset.v1.json"))).ruleset!;
+// Gwinnett's roster on Dec 10 2026: the Lineup page's 25 active players, its minors (these six on the 40-man).
+const FORTY = new Set(["Ronel Blanco", "Joe Musgrove", "Nestor Cortes", "Tyron Guerrero", "Brandon Woodruff", "Eric Wagaman"]);
+const roster: GwinnettPlayer[] = page.rows.map((r) => {
+  const rate = rates.byFods.get(r.id);
+  return { fodsId: r.id, name: r.name, status: r.minors ? (FORTY.has(r.name) ? "forty-minors" : "minors") : "active", ...(rate ? { rate } : {}), ...(rate?.mlbam ? { mlbam: rate.mlbam } : {}), optionable: true };
+});
+const free: PickupCandidate[] = [...rates.byMlbam.values()].filter((d) => !d.fodsId).map((d) => ({ name: d.name, mlbam: d.mlbam!, rate: d, source: "fa" as const }));
+const input = (over: Partial<PickupInput> = {}): PickupInput => ({
+  roster, candidates: free, ruleset,
+  counts: { active: 25, activeMax: 26, forty: 40, fortyMax: 40 },
+  money: { payrollM: 235, taxLineM: 244, overAllowedM: 20, minAav: 780_000 },
+  restOfSeason: 1, ...over,
+});
+const p = (name: string) => roster.find((x) => x.name === name)!;
+
+describe("pickups", () => {
+  it("finds the free agents who beat Gwinnett's weakest spots, best first, two at most", () => {
+    const ideas = pickupIdeas(input());
+    expect(ideas.map((i) => i.name)).toEqual(["Brayan Rocchio", "Luis Medina"]);
+    expect(ideas[0]).toMatchObject({ role: "H", gain: 57.6, replaces: { name: "Nick Sogard" }, bid: { years: 1, aav: 780_000, points: 1.56, maxAav: 1_560_000 } });
+    expect(ideas[0]!.why).toBe("H projected 361.5 pts for 2027: adds 57.6 pts to the best lineup (replaces Nick Sogard, 201.1)");
+    expect(ideas[1]).toMatchObject({ role: "RP", gain: 40.2, replaces: { name: "Alex Lange" } });
+  });
+
+  it("says what a full 40-man needs (Kyle's own release or DFA) and a full 26-man", () => {
+    const [idea] = pickupIdeas(input({ counts: { active: 26, activeMax: 26, forty: 40, fortyMax: 40 } }));
+    expect(idea!.needs).toEqual([
+      "A 40-man spot (40/40): release or DFA someone yourself, the least projected is Alex Lange",
+      "A 26-man spot (26/26): option Nick Sogard down",
+    ]);
+    expect(pickupIdeas(input({ counts: { active: 20, activeMax: 26, forty: 30, fortyMax: 40 } }))[0]!.needs).toEqual([]);
+  });
+
+  it("scales the gain to the season left and leaves out small gains, skipped and rostered players", () => {
+    expect(pickupIdeas(input({ restOfSeason: 0.5 }))[0]!.gain).toBe(28.8);
+    expect(pickupIdeas(input({ restOfSeason: 0.2 }))).toEqual([]);
+    expect(pickupIdeas(input({ skip: new Set(["677587"]) }))[0]!.name).toBe("Luis Medina");
+    const marte = rates.byFods.get(p("Ketel Marte").fodsId)!;
+    expect(pickupIdeas(input({ candidates: [{ name: "Ketel Marte", mlbam: marte.mlbam!, rate: marte, source: "fa" }] }))).toEqual([]);
+  });
+
+  it("stays inside the money Kyle allowed; a waiver claim is his own tap on FODS", () => {
+    expect(pickupIdeas(input({ money: { payrollM: 263.5, taxLineM: 244, overAllowedM: 20, minAav: 780_000 } }))).toEqual([]);
+    const rocchio = free.find((c) => c.name === "Brayan Rocchio")!;
+    const [claim] = pickupIdeas(input({ candidates: [{ ...rocchio, source: "waivers", salaryM: 3 }] }));
+    expect(claim!.bid).toBeUndefined();
+    expect(claim!.needs[0]).toMatch(/Claim him on FODS yourself/);
+    expect(pickupIdeas(input({ candidates: [{ ...rocchio, source: "waivers", salaryM: 40 }] }))).toEqual([]);
+  });
+
+  it("prices a one-year bid as FODS does", () => {
+    expect(oneYearBidPoints(780_000)).toBe(1.56);
+    expect(oneYearBidPoints(2_500_000)).toBe(5);
+  });
+});
+
+describe("IL moves", () => {
+  const counts = { active: 25, activeMax: 26, forty: 40, fortyMax: 40 };
+  const on = (days: number) => ({ on: true, days, date: "2027-05-02", description: "placed on the IL" });
+
+  it("an outfielder on MLB's 10-day IL: FODS's 10-day IL and the 40-man outfielder up", () => {
+    const ideas = ilMoveIdeas({ roster, counts, mlbIl: new Map([[p("Nathan Lukes").mlbam!, on(10)]]) });
+    expect(ideas).toHaveLength(1);
+    expect(ideas[0]!.steps).toEqual([
+      { move: "il", playerId: p("Nathan Lukes").fodsId, player: "Nathan Lukes", duration: 10 },
+      { move: "26man", playerId: p("Eric Wagaman").fodsId, player: "Eric Wagaman" },
+    ]);
+  });
+
+  it("a starter on the 15-day IL brings up the best 40-man starter; on the 60-day, a 40-man spot opens", () => {
+    const ideas = ilMoveIdeas({ roster, counts, mlbIl: new Map([[p("Logan Webb").mlbam!, on(15)]]) });
+    expect(ideas[0]!.steps.map((s) => [s.move, s.player, s.duration])).toEqual([
+      ["il", "Logan Webb", 15],
+      ["26man", "Brandon Woodruff", undefined],
+    ]);
+    const noForty = roster.map((x): GwinnettPlayer => (x.status === "forty-minors" ? { ...x, status: "minors" } : x));
+    const sixty = ilMoveIdeas({ roster: noForty, counts, mlbIl: new Map([[p("Logan Webb").mlbam!, on(60)]]) });
+    expect(sixty[0]!.steps.map((s) => s.move)).toEqual(["il", "40man"]);
+    const fifteen = ilMoveIdeas({ roster: noForty, counts, mlbIl: new Map([[p("Logan Webb").mlbam!, on(15)]]) });
+    expect(fifteen[0]!.steps.map((s) => s.move)).toEqual(["il"]);
+    expect(fifteen[0]!.needs[0]).toMatch(/Nobody in the minors fits/);
+  });
+
+  it("back from MLB's IL: option the weakest of his role first when the 26-man is full, never a blind activation", () => {
+    const onIl = roster.map((x): GwinnettPlayer => (x.name === "Brandon Woodruff" ? { ...x, status: "il" } : x));
+    const off = { on: false, date: "2027-06-01", description: "activated" };
+    const full = ilMoveIdeas({ roster: onIl, counts: { ...counts, active: 26 }, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    expect(full[0]!.steps.map((s) => [s.move, s.player])).toEqual([
+      ["option", "Luis Gil"],
+      ["activate", "Brandon Woodruff"],
+    ]);
+    const room = ilMoveIdeas({ roster: onIl, counts, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    expect(room[0]!.steps.map((s) => s.move)).toEqual(["activate"]);
+    const stuck = ilMoveIdeas({ roster: onIl.map((x) => ({ ...x, optionable: false })), counts: { ...counts, active: 26 }, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    expect(stuck[0]!.steps).toEqual([]);
+    expect(stuck[0]!.needs[0]).toMatch(/A 26-man spot/);
+  });
+
+  it("maps MLB's lists to FODS's lengths and skips open moves", () => {
+    expect(fodsIlDuration(7, "H")).toBe(10);
+    expect(fodsIlDuration(10, "SP")).toBe(15);
+    expect(fodsIlDuration(60, "RP")).toBe(60);
+    expect(ilMoveIdeas({ roster, counts, mlbIl: new Map([[p("Nathan Lukes").mlbam!, on(10)]]), skip: new Set([p("Nathan Lukes").fodsId]) })).toEqual([]);
+  });
+});

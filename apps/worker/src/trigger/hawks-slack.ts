@@ -28,6 +28,8 @@ import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
 import { BASEBALL_SLACK_TASK, type baseballSlack } from "./baseball-slack";
+import { BASEBALL_DESK_TASK, type baseballDesk } from "./baseball-desk";
+import { baseballDeskConfig, deskStartKey } from "../lib/baseball-desk";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
 
@@ -42,6 +44,16 @@ export const hawksSlack = schedules.task({
       await tasks
         .trigger<typeof baseballSlack>(BASEBALL_SLACK_TASK, { reason: "hourly" }, { idempotencyKey: `baseball-slack-${new Date().toISOString().slice(0, 13)}` })
         .catch((e: unknown) => logger.warn("baseball slack not started", { error: (e as Error).message }));
+    }
+    // The baseball GM desk (Kyle, Dec 10 2026: "and start on 1"): once a Pacific day, started by the first run at or after
+    // its hour (leagues/baseball/desk.json readAfterHour), in its own task so its FODS read never touches this one.
+    try {
+      const key = deskStartKey(new Date(), baseballDeskConfig());
+      if (key && process.env.BROWSERLESS_TOKEN) {
+        await tasks.trigger<typeof baseballDesk>(BASEBALL_DESK_TASK, { reason: "morning" }, { idempotencyKey: key }).catch((e: unknown) => logger.warn("baseball desk not started", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.warn("baseball desk not started", { error: (e as Error).message });
     }
     const { db, close } = openPostgres(env.databaseUrl());
     try {
@@ -175,9 +187,11 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
  */
 export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], reason: string): Promise<{ note: string; recorded?: number; pushed?: number }> {
   try {
-    const cap = hawksConfig().ruleset.cap;
+    const ruleset = hawksConfig().ruleset;
+    const cap = ruleset.cap;
     const r = await planPickupRun(db, {
       now: new Date(),
+      ruleset,
       ...(cap ? { cap } : {}),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-pickups", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
       start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),

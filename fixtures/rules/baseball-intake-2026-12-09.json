@@ -1,0 +1,596 @@
+{
+  "schema": "fantasy-autopilot/league-intake@1",
+  "leagueId": "baseball",
+  "sport": "mlb",
+  "template": false,
+  "note": "Kyle's dynasty baseball league (Dec 8 2026: a team he is taking over, \"very soon\"). Filled from what Kyle has said so far; the rest waits for the league's CBA, rulebook and Fantrax settings (docs/LEAGUE-INTAKE.md). The id is a working name: rename the folder to the team's name before the league is registered (nothing reads it yet).",
+  "sources": [
+    {
+      "id": "kyle-2026-12-08",
+      "title": "Kyle's answers in the project chat and the thread's card, Dec 8 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-08",
+      "note": "Chat, 2:18 PM PST: \"dynasty, same site as baseball, will have a differentt cba cause it baseball but kinda like the nba, and im taking over a team\" (\"same site as baseball\" read as the basketball league's sites). Card, 2:20 PM PST: \"Fantrax plus FODS, like Hawks\".",
+      "textPath": "leagues/baseball/sources/kyle-2026-12-08.txt"
+    },
+    {
+      "id": "slack-2026-12-09",
+      "title": "The league's Slack workspace (AAA), read in Kyle's browser pane, Dec 9 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-09",
+      "note": "The commissioner's and owners' posts in #league-announcements, #general and #trade-block (the last 90 days Slack's free plan shows), and Kyle's DM with the commissioner. Read only; the hourly baseball-slack read stores the same posts from now on (docs/SLACK-INTEL.md -> The baseball league's workspace).",
+      "textPath": "leagues/baseball/sources/slack-2026-12-09.txt"
+    }
+  ],
+  "fields": [
+    {
+      "id": "league.name",
+      "section": "League",
+      "question": "What is the league called?",
+      "why": "Names the league on the site, in pushes and in the weekly report.",
+      "kind": "text",
+      "required": false,
+      "status": "answered",
+      "answer": "AAA (one of the commissioner's family of leagues: MLB, AAA, AA, High A; teams named for real Triple-A clubs)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "AAA: TBD, AAA Championship is currently Worcester (BOS) vs Oklahoma City (LAD)",
+        "locator": "#league-announcements, Sep 22, Memphis Redbirds (Justin), 2:45 PM"
+      }
+    },
+    {
+      "id": "league.platform",
+      "section": "League",
+      "question": "Which site runs lineups, rosters and matchups?",
+      "why": "Picks the connector that reads rosters and saves lineups (ruleset platform).",
+      "kind": "enum",
+      "required": true,
+      "status": "doubt",
+      "options": [
+        "fantrax",
+        "fods",
+        "yahoo",
+        "manual"
+      ],
+      "answer": "fods",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "New site completely",
+        "locator": "#general, Dec 8, Memphis Redbirds (Justin), 12:27 PM, answering \"Are we using fantrax or moving to the new site completely?\""
+      },
+      "commissionerQuestion": "For 2027, do lineups, rosters and matchups run on FODS only, with Fantrax dropped?",
+      "note": "Kyle's card of Dec 8 (\"Fantrax plus FODS, like Hawks\") said Fantrax for lineups; the commissioner's post of Dec 8 says the league moves to the new site (FODS) completely, and an owner's \"No fantrax?\" agrees with that reading. Kyle's word or the commissioner's settles it."
+    },
+    {
+      "id": "league.salarySite",
+      "section": "League",
+      "question": "Where are contracts and salaries kept?",
+      "why": "Picks where the nightly contract read comes from (the Hawks read FODS).",
+      "kind": "enum",
+      "required": false,
+      "status": "answered",
+      "options": [
+        "fods",
+        "fantrax",
+        "spreadsheet",
+        "none",
+        "other"
+      ],
+      "answer": "fods",
+      "source": {
+        "source": "kyle-2026-12-08",
+        "quote": "Fantrax plus FODS, like Hawks",
+        "locator": "card in the thread, 2:20 PM PST"
+      }
+    },
+    {
+      "id": "league.platformLeagueId",
+      "section": "League",
+      "question": "What is the league's id on the site (from the league's URL)?",
+      "why": "Every read and write names the league by it.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "league.myTeamId",
+      "section": "League",
+      "question": "What is Kyle's team's id and name on the site?",
+      "why": "The system acts only on this team.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "league.teams",
+      "section": "League",
+      "question": "How many teams are in the league?",
+      "why": "Sets replacement level, the draft order and the standings odds.",
+      "kind": "integer",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "league.format",
+      "section": "League",
+      "question": "Is it a dynasty, keeper or redraft league?",
+      "why": "Dynasty means players are valued over several seasons, prospects included.",
+      "kind": "enum",
+      "required": false,
+      "status": "answered",
+      "options": [
+        "dynasty",
+        "keeper",
+        "redraft"
+      ],
+      "answer": "dynasty",
+      "source": {
+        "source": "kyle-2026-12-08",
+        "quote": "dynasty",
+        "locator": "project chat, 2:18 PM PST"
+      }
+    },
+    {
+      "id": "league.takeover",
+      "section": "League",
+      "question": "Is Kyle taking over an existing team?",
+      "why": "A takeover starts from someone else's roster, contracts and picks, so the first job is grading what he inherits.",
+      "kind": "boolean",
+      "required": false,
+      "status": "answered",
+      "answer": true,
+      "source": {
+        "source": "kyle-2026-12-08",
+        "quote": "im taking over a team",
+        "locator": "project chat, 2:18 PM PST"
+      }
+    },
+    {
+      "id": "league.commissioner",
+      "section": "League",
+      "question": "Who is the commissioner, and how is a rules question asked?",
+      "why": "The admin desk sends rules questions to the commissioner (drafted for Kyle to send).",
+      "kind": "text",
+      "required": false,
+      "status": "answered",
+      "answer": "Justin, owner of the Memphis Redbirds; rules questions by Slack DM in the AAA workspace",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "@channel Still looking to fill the vacancies in this league. once I do, you can expect the offseason to begin (draft also).",
+        "locator": "#league-announcements, Nov 4, Memphis Redbirds (Justin), 1:29 PM"
+      }
+    },
+    {
+      "id": "league.season",
+      "section": "League",
+      "question": "Which season do these rules first apply to (the year the MLB season is played)?",
+      "why": "Dates the ruleset (effective season).",
+      "kind": "integer",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "league.firstDay",
+      "section": "League",
+      "question": "From which date do these rules apply?",
+      "why": "Rulesets for daily sports take effect by date.",
+      "kind": "date",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "league.communication",
+      "section": "League",
+      "question": "Where does the league talk (Slack workspace and channels, Discord, group text)?",
+      "why": "The league reads (trade talk, rulings, DMs) come from there; the Hawks' are Slack.",
+      "kind": "text",
+      "required": false,
+      "status": "answered",
+      "answer": "Slack workspace AAA (aaa-4p84349.slack.com): #general, #league-announcements, #trade-block, and DMs",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "Kyle's sidebar channels: general, league-announcements, trade-block.",
+        "locator": "the workspace's sidebar, Dec 9"
+      }
+    },
+    {
+      "id": "scoring.type",
+      "section": "Scoring",
+      "question": "Is scoring points, head-to-head categories (each category counts), head-to-head most categories, or rotisserie?",
+      "why": "Points and categories need different values, lineups and trade math.",
+      "kind": "enum",
+      "required": true,
+      "status": "unknown",
+      "options": [
+        "points",
+        "h2h-each-category",
+        "h2h-most-categories",
+        "rotisserie"
+      ]
+    },
+    {
+      "id": "scoring.rules",
+      "section": "Scoring",
+      "question": "Every scoring rule: points per stat, or the list of categories (with ratio stats, net stats and any innings minimum), using the b_*/p_* stat keys.",
+      "why": "Exact scoring of every stat line (@fa/scoring); the projections turn into league value only through this.",
+      "kind": "json:scoring",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "scoring.matchupPeriod",
+      "section": "Scoring",
+      "question": "How long is a matchup period (a day, a week, longer weeks around the All-Star break)?",
+      "why": "Sets how lineups and two-start pitchers are planned.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "scoring.tiebreakers",
+      "section": "Scoring",
+      "question": "How are ties in a matchup and in the standings broken?",
+      "why": "Standings and playoff odds.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.starters",
+      "section": "Roster",
+      "question": "Every starting slot with how many and who may fill it (C, 1B, 2B, 3B, SS, OF, UT, SP, RP, P, CI, MI...).",
+      "why": "Lineup legality (@fa/rules validateLineup) and the optimizer.",
+      "kind": "json:starters",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.bench",
+      "section": "Roster",
+      "question": "How many bench spots?",
+      "why": "Roster capacity.",
+      "kind": "integer",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.ir",
+      "section": "Roster",
+      "question": "How many injured-list spots?",
+      "why": "Roster capacity and IL moves.",
+      "kind": "integer",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.irStatuses",
+      "section": "Roster",
+      "question": "Which injury statuses may go on the IL spots (IL10, IL15, IL60, DTD...)?",
+      "why": "Who may be moved to IL.",
+      "kind": "text-list",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.minors",
+      "section": "Roster",
+      "question": "How many minor-league spots (0 if none)?",
+      "why": "Where prospects are stashed in a dynasty league.",
+      "kind": "integer",
+      "required": true,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.minorsEligibility",
+      "section": "Roster",
+      "question": "Who may sit in a minor-league spot (rookie limits in at-bats, innings or days; service time)?",
+      "why": "Which prospects can be stashed and when one must come up.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.maxSize",
+      "section": "Roster",
+      "question": "What is the most players a roster may hold, and do minor-league spots count toward it?",
+      "why": "Adds and trades that would overfill the roster are refused.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "roster.positionEligibility",
+      "section": "Roster",
+      "question": "How does a player gain a position (games at it last season, games this season)?",
+      "why": "Who may play where; multi-position players are worth more.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "lineup.cadence",
+      "section": "Lineups",
+      "question": "Are lineups set daily or weekly?",
+      "why": "When the lineup runs fire.",
+      "kind": "enum",
+      "required": true,
+      "status": "unknown",
+      "options": [
+        "daily",
+        "weekly"
+      ]
+    },
+    {
+      "id": "lineup.lock",
+      "section": "Lineups",
+      "question": "When does a player lock: at his game's start, at the period's first game, or at the period start?",
+      "why": "How late a lineup can change.",
+      "kind": "enum",
+      "required": true,
+      "status": "unknown",
+      "options": [
+        "player-game-start",
+        "first-game-of-period",
+        "period-start"
+      ]
+    },
+    {
+      "id": "limits.usage",
+      "section": "Lineups",
+      "question": "Any caps or minimums: innings (season or week), games started per week, games per position, an innings minimum for ERA/WHIP?",
+      "why": "Streaming and two-start pitchers are planned inside the caps.",
+      "kind": "json:limits",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "waivers.type",
+      "section": "Transactions",
+      "question": "How are free agents claimed: FAAB bids, waiver priority (rolling or reverse standings), or first come?",
+      "why": "Pickups and bids.",
+      "kind": "enum",
+      "required": true,
+      "status": "unknown",
+      "options": [
+        "faab",
+        "rolling",
+        "reverse-standings",
+        "none"
+      ]
+    },
+    {
+      "id": "waivers.faabBudget",
+      "section": "Transactions",
+      "question": "If FAAB: the season's budget?",
+      "why": "Bid sizes.",
+      "kind": "number",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "waivers.faabMinBid",
+      "section": "Transactions",
+      "question": "If FAAB: the minimum bid?",
+      "why": "Bid sizes.",
+      "kind": "number",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "waivers.clearDays",
+      "section": "Transactions",
+      "question": "How many days does a dropped player sit on waivers?",
+      "why": "When a claim processes.",
+      "kind": "integer",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "waivers.freeAgency",
+      "section": "Transactions",
+      "question": "How do free agents sign contracts (an auction on FODS, a bid with years and salary, a minimum deal)?",
+      "why": "A pickup in a contract league is a contract; the Hawks' are offers on FODS.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "trades.deadline",
+      "section": "Transactions",
+      "question": "When is the trade deadline?",
+      "why": "The deadline plan and trade agent stop there.",
+      "kind": "date",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "trades.review",
+      "section": "Transactions",
+      "question": "Are trades reviewed (none, the commissioner, a league vote)?",
+      "why": "Whether an accepted trade is final.",
+      "kind": "enum",
+      "required": true,
+      "status": "unknown",
+      "options": [
+        "none",
+        "commissioner",
+        "league-vote"
+      ]
+    },
+    {
+      "id": "trades.picks",
+      "section": "Transactions",
+      "question": "How many years out may draft picks be traded, and is there a rule like Stepien's?",
+      "why": "Which picks the trade agent may offer.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "trades.salaryMatching",
+      "section": "Transactions",
+      "question": "Must trades match salaries (and how), or can a team take on any salary under the cap?",
+      "why": "Every trade idea is checked for legality before it is shown.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.capType",
+      "section": "Contracts & cap",
+      "question": "What kind of cap: none, a soft cap with a tax (like the NBA league), a hard cap, a luxury tax only, or something else?",
+      "why": "Payroll limits decide which signings and trades are legal.",
+      "kind": "enum",
+      "required": false,
+      "status": "unknown",
+      "options": [
+        "none",
+        "soft-cap",
+        "hard-cap",
+        "luxury-tax-only",
+        "other"
+      ],
+      "note": "Kyle, Dec 8 2026: \"will have a differentt cba cause it baseball but kinda like the nba\". Which kind of cap is unknown until the CBA is read."
+    },
+    {
+      "id": "contracts.cap",
+      "section": "Contracts & cap",
+      "question": "If the cap has the NBA league's shape (floor, cap, tax line, aprons, tax tiers, matching), its numbers; otherwise leave it and write the rules as provisions.",
+      "why": "The cap checks of @fa/rules cap.ts run on it.",
+      "kind": "json:cap",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.capNumbers",
+      "section": "Contracts & cap",
+      "question": "The cap's numbers this season, whatever its shape (cap, floor, tax lines, tax rates).",
+      "why": "Payroll room and tax on every move.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.salaries",
+      "section": "Contracts & cap",
+      "question": "Where do salaries come from: real MLB salaries, the league's own (an auction, a scale), or both?",
+      "why": "Which salary feed the contract read uses.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.lengths",
+      "section": "Contracts & cap",
+      "question": "Contract lengths: the most years, options, guaranteed or not?",
+      "why": "Re-sign, extend or let walk.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.rookieDeals",
+      "section": "Contracts & cap",
+      "question": "How are drafted and minor-league players paid, and for how long (a rookie scale, a minor-league contract)?",
+      "why": "Prospects' cost and when they become expensive.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.extensions",
+      "section": "Contracts & cap",
+      "question": "Can contracts be extended or renewed, when, and at what price (arbitration, a raise, an auction)?",
+      "why": "The extension calls and their deadlines.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.release",
+      "section": "Contracts & cap",
+      "question": "What does cutting a player cost (dead money, a buyout)?",
+      "why": "Drops are priced before they are suggested.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "contracts.fees",
+      "section": "Contracts & cap",
+      "question": "Are there league fees tied to payroll or moves (like the Hawks' fee increases)?",
+      "why": "Fee reminders and the cost of a trade.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "draft.rookieDraft",
+      "section": "Draft",
+      "question": "Is there a yearly draft (first-year players, prospects, free agents)? When, how many rounds, who is eligible?",
+      "why": "The draft board and the picks' value.",
+      "kind": "text",
+      "required": false,
+      "status": "doubt",
+      "answer": "A draft in the offseason, which starts once the league's vacancies are filled (no date, rounds or eligibility posted)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "once I do, you can expect the offseason to begin (draft also).",
+        "locator": "#league-announcements, Nov 4, Memphis Redbirds (Justin), 1:29 PM"
+      },
+      "commissionerQuestion": "When is the draft, how many rounds, and who is eligible?"
+    },
+    {
+      "id": "draft.order",
+      "section": "Draft",
+      "question": "How is the draft order set (reverse standings, a lottery)?",
+      "why": "What a pick is worth and the tank math.",
+      "kind": "text",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "calendar.keyDates",
+      "section": "Calendar",
+      "question": "The season's key dates as \"YYYY-MM-DD: what\" (keeper or contract deadlines, free agency, the draft, Opening Day lock, trade deadline, playoffs).",
+      "why": "The deadline reminders (like the Hawks' calendar).",
+      "kind": "text-list",
+      "required": false,
+      "status": "unknown"
+    },
+    {
+      "id": "takeover.team",
+      "section": "Takeover",
+      "question": "Which team is Kyle taking over (name, previous owner)?",
+      "why": "Whose roster, contracts and picks to read first.",
+      "kind": "text",
+      "required": false,
+      "status": "doubt",
+      "answer": "Gwinnett Stripers (the one opening left on Nov 20; a 2026 division winner)",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "Just need to fill Gwinnett.",
+        "locator": "#general, Nov 20, Memphis Redbirds (Justin), 7:16 PM"
+      },
+      "commissionerQuestion": "Is Gwinnett the team I'm taking over?",
+      "note": "Not confirmed: Kyle asked the commissioner on Dec 8 how to take over \"the team on FODS\"; the answer (Dec 9, 12:57 PM) was \"I’ll get you added right now.\" without naming a team. Gwinnett was paid $146.00 as a 2026 division winner."
+    },
+    {
+      "id": "takeover.terms",
+      "section": "Takeover",
+      "question": "Any terms of the takeover (fees owed, cap relief, a roster freeze, a deadline to set the roster)?",
+      "why": "The first to-dos after the handover.",
+      "kind": "text",
+      "required": false,
+      "status": "doubt",
+      "answer": "Not stated yet: Kyle asked the commissioner on Dec 8 how to take over on FODS and what fees he owes; the answer so far is that he is being added",
+      "source": {
+        "source": "slack-2026-12-09",
+        "quote": "I’ll get you added right now.",
+        "locator": "DM with Memphis Redbirds (Justin), Dec 9, 12:57 PM"
+      },
+      "commissionerQuestion": "What league fees do I owe, and is there a deadline to set the roster after the takeover?"
+    }
+  ],
+  "provisions": []
+}

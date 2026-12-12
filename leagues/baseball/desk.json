@@ -1,0 +1,179 @@
+{
+  "note": "The baseball GM desk (Kyle, Dec 10 2026: \"and start on 1\", a morning read of his roster, the league's moves and the Slack, with pushes when something matters; docs/BASEBALL-DESK.md). Read by apps/worker/src/lib/baseball-desk.ts each morning (started by the first hawks-slack run after 8 AM PT). Reads FODS's /baseball pages only, never the NBA side (Kyle, Dec 10: \"make sure its the baseball one\").",
+  "leagueId": "22222222-2222-2222-2222-222222222222",
+  "league": "AAA",
+  "myTeam": {
+    "id": "1db017ca-548e-4e3c-a419-863e4981d64d",
+    "name": "Gwinnett Stripers"
+  },
+  "myTeamNote": "FODS's /baseball home, Dec 10 2026: \"My Managed Teams Gwinnett Stripers Owner: to64time League: AAA\".",
+  "division": {
+    "name": "NL East",
+    "teams": [
+      "Lehigh Valley IronPigs",
+      "Syracuse Mets",
+      "Jacksonville Jumbo Shrimp",
+      "Gwinnett Stripers",
+      "Rochester Red Wings"
+    ]
+  },
+  "divisionNote": "FODS's /baseball/standings?league_id=… of Dec 10 2026 (leagues/baseball/sources/fods-2026-12-10.txt).",
+  "readAfterHour": 8,
+  "readAfterHourNote": "Pacific: the first hourly hawks-slack run at or after this hour starts the day's read (one a day).",
+  "rostersWeekday": 0,
+  "rostersWeekdayNote": "Sunday (Pacific; Monday until Dec 11 2026, moved so the Sunday 6 PM Gwinnett report sees that morning's rosters): that morning's read also reads all 30 rosters (about 4 more Browserless units), stored as baseball-league-rosters for the player values, the trade finder and the weekly report.",
+  "deadlineDays": 7,
+  "windows": [
+    {
+      "key": "team-control",
+      "label": "Team control"
+    },
+    {
+      "key": "team-options",
+      "label": "Team options"
+    },
+    {
+      "key": "qualifying-offers",
+      "label": "Qualifying offers"
+    },
+    {
+      "key": "arbitration",
+      "label": "Arbitration"
+    },
+    {
+      "key": "draft-room",
+      "label": "Draft room"
+    },
+    {
+      "key": "rule5",
+      "label": "Rule V draft"
+    },
+    {
+      "key": "lottery",
+      "label": "Draft lottery"
+    }
+  ],
+  "teams": [
+    {
+      "id": "fb8f1cfa-cf41-4255-b2b1-cf13b990e698",
+      "name": "Albuquerque Isotopes"
+    },
+    {
+      "id": "f2faca5f-5d78-4a53-bc2a-410e7b6f469e",
+      "name": "Buffalo Bisons"
+    },
+    {
+      "id": "f7a9dd99-4fd4-472c-ad97-d6675f908954",
+      "name": "Charlotte Knights"
+    },
+    {
+      "id": "ea1a86f4-5626-4207-9ddd-46e6687ea77e",
+      "name": "Columbus Clippers"
+    },
+    {
+      "id": "2a0cf61e-53b3-4a94-a9c6-fbdc4888db03",
+      "name": "Durham Bulls"
+    },
+    {
+      "id": "5a3da0b7-8fed-4529-841d-7ef1b4c07b9d",
+      "name": "El Paso Chihuahuas"
+    },
+    {
+      "id": "1db017ca-548e-4e3c-a419-863e4981d64d",
+      "name": "Gwinnett Stripers"
+    },
+    {
+      "id": "11f3f50e-4d9d-4357-99df-c03edf4cd47f",
+      "name": "Indianapolis Indians"
+    },
+    {
+      "id": "f50d459c-16a2-447c-8e9c-b35460cd5db1",
+      "name": "Iowa Cubs"
+    },
+    {
+      "id": "7de6872f-ffc4-4e0b-bfa9-bcc76eb3104e",
+      "name": "Jacksonville Jumbo Shrimp"
+    },
+    {
+      "id": "0d5f3091-29f0-4b17-aa32-a03fbe52d8dd",
+      "name": "Las Vegas Aviators"
+    },
+    {
+      "id": "137e4a46-3994-4089-ab0a-a7aae775359f",
+      "name": "Lehigh Valley IronPigs"
+    },
+    {
+      "id": "ff41618f-aa6a-4813-9051-85252196c988",
+      "name": "Louisville Bats"
+    },
+    {
+      "id": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
+      "name": "Memphis Red Birds"
+    },
+    {
+      "id": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "name": "Nashville Sounds"
+    },
+    {
+      "id": "70ead28d-5998-4a11-b68e-bd1e6815500a",
+      "name": "Norfolk Tides"
+    },
+    {
+      "id": "da37fcc7-6597-4d51-9db5-eb1301148bdc",
+      "name": "Oklahoma City 89ers"
+    },
+    {
+      "id": "126f63b9-4864-4a5d-871e-030a81217595",
+      "name": "Omaha Storm Chasers"
+    },
+    {
+      "id": "f45d45fc-ac79-4599-ad70-40673484991c",
+      "name": "Reno Aces"
+    },
+    {
+      "id": "4de4a4c7-cd5a-4128-9f9d-362005cb9dd6",
+      "name": "Rochester Red Wings"
+    },
+    {
+      "id": "923e81ac-d996-4cfd-9306-6c802db53efd",
+      "name": "Round Rock Express"
+    },
+    {
+      "id": "f11229f9-73bd-48a3-ae42-8bcd8fc38f77",
+      "name": "Sacramento River Cats"
+    },
+    {
+      "id": "4fd26c0f-4d65-4b40-87c2-dadb4f85ce0f",
+      "name": "Salt Lake Bees"
+    },
+    {
+      "id": "659d024a-ade5-4634-99ac-75e092f3ecd4",
+      "name": "Scranton-Wilkes Barre RailRiders"
+    },
+    {
+      "id": "16d86aa3-ebb2-40e9-8f7b-6eb37d153755",
+      "name": "St. Paul Saints"
+    },
+    {
+      "id": "a83140af-17d9-4419-8354-0588598a262a",
+      "name": "Sugar Land Space Cowboys"
+    },
+    {
+      "id": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
+      "name": "Syracuse Mets"
+    },
+    {
+      "id": "19b67844-8107-4065-a295-b1ee85e8be58",
+      "name": "Tacoma Rainiers"
+    },
+    {
+      "id": "24dd56a5-51a9-4c0b-8194-35711529e987",
+      "name": "Toledo Mud Hens"
+    },
+    {
+      "id": "e1018305-1ce6-4975-8e26-c2bf8bdebab8",
+      "name": "Worcester Red Sox"
+    }
+  ],
+  "teamsNote": "Every AAA team's FODS id, from the roster pages read Dec 10 2026."
+}

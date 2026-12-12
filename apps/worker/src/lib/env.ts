@@ -119,6 +119,11 @@ export const env = {
   slackBaseballToken: () => process.env.SLACK_BASEBALL_USER_TOKEN || undefined,
   /** The send token (docs/SETUP.md §15): a second Slack app, chat:write + im:write + im:history only; pitches Kyle approved. */
   slackSendToken: () => process.env.SLACK_SEND_TOKEN || undefined,
+  /**
+   * The baseball workspace's send token (docs/SETUP.md §17; Kyle, Dec 11 2026, his card "Slack DM as you"): a third
+   * Slack app in the AAA workspace, chat:write + im:write + im:history only; Gwinnett's trade pitches he approved.
+   */
+  slackBaseballSendToken: () => process.env.SLACK_BASEBALL_SEND_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",
   /**
    * The NFL season the jobs plan: `SEASON` when set (docs/SETUP.md sets 2026), else the date's (`nflSeasonAt`); an empty

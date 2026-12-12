@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaction Log - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<div class="header-with-filter">
+<h2>Transaction Log</h2>
+<div class="filters">
+<form method="GET" action="/activity" id="activityFilterForm">
+<label for="league_id">League:</label>
+<select name="league_id" id="league_id" onchange="document.getElementById('activityFilterForm').submit()">
+<option value="">-- All Leagues --</option>
+<option value="33333333-3333-3333-3333-333333333333">AA</option>
+<option value="22222222-2222-2222-2222-222222222222">AAA</option>
+<option value="44444444-4444-4444-4444-444444444444">High A</option>
+<option value="11111111-1111-1111-1111-111111111111">MLB</option>
+<option value="55555555-5555-5555-5555-555555555555">NBA</option>
+<option value="66666666-6666-6666-6666-666666666666">NFL</option>
+</select>
+<label for="transaction_type">Type:</label>
+<select name="transaction_type" id="transaction_type" onchange="document.getElementById('activityFilterForm').submit()">
+<option value="">-- All Types --</option>
+<option value="ADDED PLAYER">ADDED PLAYER</option>
+<option value="DROPPED PLAYER">DROPPED PLAYER</option>
+<option value="ROSTER MOVE">ROSTER MOVE</option>
+<option value="TRADE">TRADE</option>
+</select>
+</form>
+</div>
+</div>
+<table class="fantasy-table-base">
+<thead>
+<tr>
+<th>Date</th>
+<th>Type</th>
+<th>League</th>
+<th>Team</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dec 11, 2026 2:40 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Washington Nationals</span></strong></td>
+<td>
+Washington Nationals released Jose Urquidy (cleared waivers, dead cap applied)
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 2:04 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered Ismael Munguia.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 2:03 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+Atlanta Braves tendered T.J. White a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 2:02 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered William Lugo.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:59 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+Atlanta Braves tendered Jake Fox a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:57 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered Wilmer Flores.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:57 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered Luis Vazquez.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:57 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered Rodolfo Duran.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:57 AM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+The Atlanta Braves non-tendered Cooper Bowman.
+</td>
+</tr>
+<tr>
+<td>Dec 11, 2026 1:57 AM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Atlanta Braves</span></strong></td>
+<td>
+Atlanta Braves tendered Wilfredo Antunez a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:34 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies updated Bo Bichette (MLB team TOR → NYM)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:33 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies updated JJ Bleday (MLB team ATH → CIN)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:33 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies updated Alec Gamboa (MLB team (N/A) → BOS)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies released Pedro Catuy (75%/50% dead cap on clear)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:27 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies promoted Nolan Perry to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:27 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies promoted Yunior Marte to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:27 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies promoted Demetrio Crisantes to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:20 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Miami Marlins</span></strong></td>
+<td>
+The Miami Marlins non-tendered Jim Jarvis.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:20 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Miami Marlins</span></strong></td>
+<td>
+Miami Marlins tendered Jaden Hill a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:20 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Miami Marlins</span></strong></td>
+<td>
+The Miami Marlins non-tendered Tyler Callihan.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 9:03 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies promoted Quinn Priester to 40-Man roster
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 8:29 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+Cincinnati Reds tendered Hayden Harris a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 8:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+Cincinnati Reds tendered Joe Rock a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 8:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+Cincinnati Reds tendered Luis Peralta a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 8:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+Cincinnati Reds tendered Luis Guerrero a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 8:21 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+Cincinnati Reds tendered Jay Allen a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:37 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies updated John Klein (position P → RP; MLB team MIN → TOR)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies declined to make a qualifying offer to Miguel Andujar; he stays a free agent
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies declined to make a qualifying offer to Peter Fairbanks; he stays a free agent
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies made a qualifying offer to Ryan Jeffers (1 yr, $23,150,000). He enters free-agent bidding; unless another team outbids, he re-signs with Philadelphia Phillies on Jan 4
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies declined to make a qualifying offer to Mark Leiter Jr; he stays a free agent
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies declined to make a qualifying offer to PJ Poulin; he stays a free agent
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:34 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies declined to make a qualifying offer to Ryne Stanek; he stays a free agent
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:24 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Zach Cole Jr a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:23 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+The Philadelphia Phillies non-tendered Yordanny Monegro.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:23 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Tyler Uberstine a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:18 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Jeferson Quero a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:17 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Alejandro Osuna a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:17 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Quinn Priester a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:17 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Trevor McDonald a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:16 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Riley Martin a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:16 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+The Philadelphia Phillies non-tendered Chase Hampton.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:14 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+The Philadelphia Phillies non-tendered Andre Granillo.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:14 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Alec Gamboa a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:12 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Jose Fernandez a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:12 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Philadelphia Phillies</span></strong></td>
+<td>
+Philadelphia Phillies tendered Hunter Feduccia a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 7:04 PM</td>
+<td>
+<span class="txn-badge txn-dropped">Dropped Player</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Cincinnati Reds</span></strong></td>
+<td>
+The Cincinnati Reds non-tendered Cole Henry.
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Henry Baez a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Domingo Gonzalez a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Dylan Ray a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Kala'i Rosario a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Tyler Samaniego a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Paxton Schultz a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:30 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Carson Seymour a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:29 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Daniel Vazquez a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:28 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Brice Matthews a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:28 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Brandon Lockridge a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:28 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Kody Huff a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:28 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Cade Gibson a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+<tr>
+<td>Dec 10, 2026 3:28 PM</td>
+<td>
+<span class="txn-badge txn-roster">Roster Move</span>
+</td>
+<td>MLB</td>
+<td><strong><span class="team-name-colored">Toronto Blue Jays</span></strong></td>
+<td>
+Toronto Blue Jays tendered Christian Franklin a team-control contract for 2027 ($780,000)
+</td>
+</tr>
+</tbody>
+</table>
+</main>
+</body></html>

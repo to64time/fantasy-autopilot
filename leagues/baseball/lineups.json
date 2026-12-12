@@ -1,0 +1,12 @@
+{
+  "_doc": "Gwinnett's in-season autopilot (docs/BASEBALL-LINEUPS.md; Kyle's card Dec 11 2026, 8:19 AM PST: \"Lineups auto, pickups on Approve\"). regularSeason from MLB's Stats API /api/v1/seasons/2027 (read Dec 11 2026). The morning run is booked by daily-planner; it books the later slates' runs itself. Pickups on Mondays (weekday 1, Pacific). minAav = the 2027 league minimum (AAA CBA \"Free Agency\": $780,000); taxLineM = the 2027 luxury tax line when FODS's roster page does not show one; overAllowedM = Kyle's card of Dec 10 2026 (\"Up to $20M over if needed\").",
+  "season": 2027,
+  "regularSeason": { "start": "2027-03-24", "end": "2027-09-26" },
+  "morningPT": "08:30",
+  "leadMinutes": 40,
+  "followUps": 2,
+  "ratesPath": "leagues/baseball/day-rates-2027.json",
+  "rulesetPath": "leagues/baseball/ruleset.v1.json",
+  "pickups": { "weekday": 1, "maxIdeas": 2, "minGain": 15, "minAav": 780000, "taxLineM": 244, "overAllowedM": 20, "approvalHours": 48 },
+  "ilMoves": { "approvalHours": 24 }
+}

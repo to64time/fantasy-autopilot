@@ -15,6 +15,7 @@ import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-sla
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
 import { and, eq, inArray } from "drizzle-orm";
+import type { TankCost } from "@fa/planner/nba-tank";
 
 const HAWKS = "hawks";
 const TYPE: ActionType = "trade_propose";
@@ -52,6 +53,14 @@ export interface PitchPayload {
    * is the counter-offer autopilot's).
    */
   gm?: "dm_reply" | "trade_counter" | "trade_accept" | "offer_decline";
+  /**
+   * Gwinnett's pitches (the baseball trade agent, Dec 11 2026; lib/baseball-trades.ts): the Slack workspace the DM must
+   * go out in (the executor refuses a send token for any other), the owner's user id and name for the push and the
+   * reply tracker.
+   */
+  workspace?: string;
+  toUser?: string;
+  toName?: string;
 }
 
 /** "Reply to Denver's counter" for a reply, "Reply to Denver" for the GM session's, "Trade pitch to Denver" for a pitch. */
@@ -80,11 +89,11 @@ const shortText = (t: string, n: number) => {
 };
 
 /** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string }) {
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string }) {
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
   const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
-  const rec = await recordIntent(db, { leagueId: HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
+  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
   if (!rec.created) return rec;
   if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` });
   else if (p.outcome === "act") await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" });
@@ -109,9 +118,17 @@ export interface PitchSendResult {
  */
 export async function pushWaitingPitches(
   db: Db,
-  deps: { notify: (p: { title: string; body: string; actionId: string; expiresAt?: Date }) => Promise<unknown>; arm?: (actionId: string, expiresAt: Date) => Promise<unknown>; now: Date; only?: "pitches" | "replies" },
+  deps: {
+    notify: (p: { title: string; body: string; actionId: string; expiresAt?: Date }) => Promise<unknown>;
+    arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
+    now: Date;
+    only?: "pitches" | "replies";
+    /** The league whose rows are pushed (default the Hawks) and the Slack it goes from ("your AAA Slack"). */
+    leagueId?: string;
+    where?: string;
+  },
 ): Promise<{ pushed: string[]; errors: string[] }> {
-  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "awaiting_approval")));
+  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, deps.leagueId ?? HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "awaiting_approval")));
   const pushed: string[] = [];
   const errors: string[] = [];
   for (const a of rows) {
@@ -125,7 +142,9 @@ export async function pushWaitingPitches(
     if ((await history(db, a.id)).some((e) => e.note === PUSHED)) continue;
     try {
       if (a.approvalExpiresAt) await deps.arm?.(a.id, a.approvalExpiresAt);
-      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from your Slack, as you, to ${payload.ask ? "the commissioner" : `${payload.team}'s owner`}:\n\n${payload.text}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
+      // The tank tracker's line (Kyle, Dec 10 2026): a trade that would cost the bottom-3 finish says so before the tap.
+      const tank = (a.explanation as { tank?: TankCost } | null)?.tank;
+      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? "the commissioner" : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tank ? `\n\n${tank.line}` : ""}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);
     } catch (e) {
@@ -139,14 +158,28 @@ export async function pushWaitingPitches(
  * Send every approved pitch once. `sender` is undefined while `SLACK_SEND_TOKEN` is not set: the rows wait. Inside the
  * policy's quiet hours (11 PM-8 AM Pacific) an approved pitch waits for the next pass after they end.
  */
-export async function sendSubmittedPitches(db: Db, sender: SlackSender | undefined, now: Date, opts: { quietHoursPT?: readonly [number, number] } = {}): Promise<PitchSendResult[]> {
-  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "submitted")));
+export async function sendSubmittedPitches(
+  db: Db,
+  sender: SlackSender | undefined,
+  now: Date,
+  opts: {
+    quietHoursPT?: readonly [number, number];
+    /** The league whose rows are sent (default the Hawks). */
+    leagueId?: string;
+    /** Why `sender` is undefined, for the rows' notes (default: the Hawks' token is not set). */
+    noSender?: string;
+    /** The workspace the sender's token is for (the caller checked it): a row naming another is never sent with it. */
+    workspace?: string;
+  } = {},
+): Promise<PitchSendResult[]> {
+  const league = opts.leagueId ?? HAWKS;
+  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, league), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "submitted")));
   const out: PitchSendResult[] = [];
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.to || !payload.text) continue;
     const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note, ...(payload.reply || payload.gm ? { reply: true } : {}), ...(payload.ask ? { ask: true } : {}) });
-    if (await isPaused(db, HAWKS, a.type)) {
+    if (await isPaused(db, league, a.type)) {
       done("skipped", "paused");
       continue;
     }
@@ -165,8 +198,12 @@ export async function sendSubmittedPitches(db: Db, sender: SlackSender | undefin
       done("failed", note);
       continue;
     }
+    if (sender && payload.workspace && payload.workspace !== opts.workspace) {
+      done("skipped", `the send token is not for this row's Slack workspace (${payload.workspace}): not sent`);
+      continue;
+    }
     if (!sender) {
-      done("skipped", "SLACK_SEND_TOKEN is not set (docs/SETUP.md §15)");
+      done("skipped", opts.noSender ?? "SLACK_SEND_TOKEN is not set (docs/SETUP.md §15)");
       continue;
     }
     if (!(await recordNote(db, { actionId: a.id, status: "submitted", actor: ACTOR, note: SENDING }))) {

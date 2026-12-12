@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, type FodsWriteKind, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -48,7 +48,7 @@ export function fodsLogin(e: Record<string, string | undefined> = process.env): 
  * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE when there is one,
  * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only, unless `writes` names the G-League bid or the two-way switch (the executor, after Kyle's Approve).
  */
-export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<"gleague-bid" | "two-way" | "gleague-waive" | "fa-offer"> } = {}): BrowserFodsBrowser {
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<Exclude<FodsWriteKind, "lineup">> } = {}): BrowserFodsBrowser {
   const e = opts.env ?? process.env;
   const cookie = e.FODS_COOKIE?.trim() || undefined;
   const login = fodsLogin(e);
@@ -373,11 +373,26 @@ async function capRead(db: Db, deps: ReadDeps, now: () => Date): Promise<string>
 /**
  * The FODS pages a `fods-page` read may keep whole (Kyle, Dec 7 2026: the cloud drops G-League players, each on his
  * Approve; the owner's waive form had never been read): My Team, the G-League page, one player's page and his waive
- * form. GETs only, in the read-only browser (every POST refused), so a capture can never change anything on FODS.
+ * form; on the baseball side (Dec 10 2026) the AAA league's read pages, saved with no league. GETs only, in the read-only browser (every POST refused), so a capture can never change anything on FODS.
  */
 export const FODS_PAGE_KIND = "fods-page";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-export const FODS_CAPTURE_PATHS: readonly RegExp[] = [/^\/nba\/my-team$/, /^\/nba\/gleague-fa$/, new RegExp(`^/nba/player/${UUID}$`), new RegExp(`^/nba/waive\\?player=${UUID}$`)];
+/** The baseball side's read pages a capture may name (nothing there acts on a GET), and the query keys they take. */
+const BASEBALL_READ_PAGES = ["activity", "bids/pending", "bids/history", "waivers", "trade-block", "calendar", "standings", "team-control", "team-options", "qualifying-offers", "arbitration", "draft-room", "rule5-draft", "rule5/eligible", "fypd-lottery", "free-agents", "player-database", "lineup", "league/irl-financials", "prospects", "trophy-room", "matchups", "rotations", "stats/hitting", "stats/pitching", "past-standings", "past-brackets"];
+const BASEBALL_QUERY = "(league_id|year|transaction_type|team_id|sort|season|page|position)=[A-Za-z0-9_%.-]*";
+export const FODS_CAPTURE_PATHS: readonly RegExp[] = [
+  /^\/nba\/my-team$/,
+  /^\/nba\/gleague-fa$/,
+  new RegExp(`^/nba/player/${UUID}$`),
+  new RegExp(`^/nba/waive\\?player=${UUID}$`),
+  // The baseball side (Kyle, Dec 10 2026: his Gwinnett Stripers in the AAA league; docs/BASEBALL-DESK.md): a team's
+  // roster, a player, and the league's read pages, with a plain query (league, year, type, team) at most.
+  new RegExp(`^/baseball/(roster|player)/${UUID}$`),
+  new RegExp(`^/baseball(/(${BASEBALL_READ_PAGES.join("|")}))?(\\?${BASEBALL_QUERY}(&${BASEBALL_QUERY})*)?$`),
+];
+
+/** A captured page's league: the baseball side's have none (no league row yet), the NBA side's are the Hawks'. */
+export const captureLeague = (path: string): string | undefined => (path.startsWith("/baseball") ? undefined : HAWKS_LEAGUE);
 
 /** The FODS path a `fods-page` request names, or a refusal: only the pages listed above, on FODS's own origin. */
 export function fodsCapturePath(target: string | null | undefined): string {
@@ -409,7 +424,7 @@ async function capturePage(db: Db, deps: ReadDeps, target: string | null, now: (
     })();
     if (page.status >= 400) throw new Error(`FODS answered HTTP ${page.status} for ${path}`);
     const html = scrubCapturedPage(page.html, deps.login ?? fodsLogin());
-    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: FODS_PAGE_KIND, periodKey: path, fetchedAt: now(), payload: { path, finalPath, status: page.status, html } });
+    await saveSnapshot(db, { leagueId: captureLeague(path), source: "fods", kind: FODS_PAGE_KIND, periodKey: path, fetchedAt: now(), payload: { path, finalPath, status: page.status, html } });
     const forms = [...html.matchAll(/<form\b[^>]*\baction\s*=\s*["']([^"']*)["']/gi)].map((m) => m[1]!.replace(new RegExp(UUID, "g"), "<id>"));
     return `kept ${path} (HTTP ${page.status}${finalPath !== path ? `, ended at ${finalPath}` : ""}, ${Math.round(html.length / 1024)} KB; forms: ${forms.length ? [...new Set(forms)].join(", ") : "none"})`;
   } finally {

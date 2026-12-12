@@ -1,0 +1,238 @@
+/**
+ * Gwinnett's offseason moves on FODS: the bid and the restructure, read and written against Kyle's real pages of
+ * Dec 11 2026 (fixtures/baseball/fods/moves/, scripts and styles cut; nothing was posted when they were read).
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  BASEBALL_BID_URL,
+  BASEBALL_LEAGUE_IDS,
+  BASEBALL_RESTRUCTURE_URL,
+  FODS_ORIGIN,
+  ForbiddenWriteError,
+  RecordedBrowser,
+  aavForPoints,
+  assertAllowedWrite,
+  baseballFreeAgentsUrl,
+  baseballPendingBidsUrl,
+  baseballPlayerUrl,
+  bidPoints,
+  highBid,
+  parseBaseballFreeAgents,
+  parseBaseballMyBids,
+  parseBaseballPendingBids,
+  parseBaseballPlayerPage,
+  submitBaseballBid,
+  submitBaseballRestructure,
+} from "../src/index";
+
+const moves = (name: string) => readFileSync(new URL(`../../../../fixtures/baseball/fods/moves/${name}-2026-12-11.html`, import.meta.url), "utf8");
+const desk = (name: string) => readFileSync(new URL(`../../../../fixtures/baseball/fods/${name}-2026-12-10.html`, import.meta.url), "utf8");
+
+const AAA = BASEBALL_LEAGUE_IDS.AAA;
+const GWINNETT = "1db017ca-548e-4e3c-a419-863e4981d64d";
+const ABAD = "cf15ef45-d7ed-4a64-8180-4bc499f1abb8";
+const COLE = "e5a0aeb7-8bb3-4016-9043-1f2062b514de";
+const EMPTY_PENDING = desk("bids-pending");
+
+/** The free agent's page with a bid history (rows: team, points, years, aav, at). */
+function withHistory(html: string, rows: Array<[string, number, number, number, string]>): string {
+  const top = [...rows].sort((a, b) => b[1] - a[1])[0];
+  const banner = top
+    ? `<div class="bid-status-banner"><h3>Active Bid</h3><p><strong>Current Bid:</strong> $${Math.round(top[1])} by <strong><span class="team-name-colored">${top[0]}</span></strong></p><p><strong>Bid Expires:</strong> <span id="bid-countdown" data-end="2027-01-05T04:59:59Z"></span></p></div>`
+    : "";
+  const table = `<div class="bid-history-section"><details><summary><strong>Bid History (${rows.length} bids)</strong></summary><table class="fantasy-table-base"><thead><tr><th>Team</th><th>Bid Points</th><th>Years</th><th>AAV</th><th>Date</th></tr></thead><tbody>${rows
+    .map(([t, p, y, a, at]) => `<tr><td><span class="team-name-colored">${t}</span></td><td>${p.toFixed(2)}</td><td>${y}</td><td>$${a.toLocaleString("en-US")}</td><td>${at}</td></tr>`)
+    .join("")}</tbody></table></details></div>`;
+  return html.replace("<h3>Contract Details", `${banner}<h3>Contract Details`).replace('<div id="game-log-section"', `${table}<div id="game-log-section"`);
+}
+
+describe("baseball bid points", () => {
+  it("are FODS's calculator: years x AAV x the length's multiplier", () => {
+    expect(bidPoints(1, 23_150_000)).toBe(46.3);
+    expect(bidPoints(5, 18_270_000)).toBe(109.62);
+    expect(bidPoints(3, 8_710_000)).toBe(41.81);
+    expect(() => bidPoints(6, 1_000_000)).toThrow(/1-5/);
+  });
+  it("finds the smallest AAV, in $10,000 steps, that reaches a point total", () => {
+    expect(aavForPoints(1, 47.3)).toBe(23_650_000);
+    expect(bidPoints(5, aavForPoints(5, 110.62))).toBeGreaterThanOrEqual(110.62);
+    expect(aavForPoints(5, 110.62) % 10_000).toBe(0);
+  });
+});
+
+describe("the baseball player page", () => {
+  it("reads a free agent's bid form, leaving the MiLB signing aside", () => {
+    const p = parseBaseballPlayerPage(moves("player-free-agent"));
+    expect(p.name).toBe("Andelzon Abad");
+    expect(p.milb).toBe(true);
+    expect(p.status).toBe("Available");
+    expect(p.fantasyTeam).toBeUndefined();
+    expect(p.bidForm).toEqual({ playerId: ABAD, years: [1, 2, 3, 4, 5], minAav: 760_000 });
+    expect(p.stInvite).toBeUndefined();
+    expect(p.currentBid).toBeUndefined();
+    expect(p.bidHistory).toEqual([]);
+    expect(p.contract).toEqual({});
+  });
+  it("reads a pending bid: the header, the history and the spring-training invite", () => {
+    const p = parseBaseballPlayerPage(moves("player-pending-bid"));
+    expect(p.name).toBe("Eduardo Rodriguez");
+    expect(p.status).toBe("Pending Bid");
+    expect(p.currentBid).toEqual({ points: 46, team: "Houston Astros", endsAt: "2027-01-05T04:59:59Z" });
+    expect(p.bidHistory).toEqual([{ team: "Houston Astros", points: 46.3, years: 1, aav: 23_150_000, at: "2026-12-09T05:07:30" }]);
+    expect(p.stInvite).toEqual({ playerId: "2780dd0e-2470-4033-954f-e2bea770deb0", aav: 780_000 });
+    expect(p.contract).toEqual({ "2026": 24_000_000 });
+    expect(highBid(p)).toEqual({ points: 46.3, team: "Houston Astros", exact: true });
+  });
+  it("reads Kyle's own player: the contract and the restructure form", () => {
+    const p = parseBaseballPlayerPage(moves("player-restructure-cole"));
+    expect(p.name).toBe("Gerrit Cole");
+    expect(p.fantasyTeam).toBe("Gwinnett Stripers");
+    expect(p.contract).toEqual({ "2026": 27_000_000, "2027": 36_000_000, "2028": 36_000_000, "2029": -18_000_000 });
+    expect(p.restructure).toEqual({ playerId: COLE, teamId: GWINNETT, fromYears: [2026, 2027, 2028, 2029], toYears: [2026, 2027, 2028, 2029] });
+    expect(p.bidForm).toBeUndefined();
+  });
+});
+
+describe("the baseball lists", () => {
+  it("reads the free-agent search", () => {
+    const rows = parseBaseballFreeAgents(moves("free-agents-aaa-abad"));
+    expect(rows.map((r) => r.name)).toEqual(["Fernando Abad", "Dailoui Abad", "Andelzon Abad"]);
+    expect(rows[2]).toEqual({ id: ABAD, name: "Andelzon Abad", pos: "RP", mlbTeam: "(N/A)", status: "Available", milb: true });
+  });
+  it("reads the pending bids with each bid's end", () => {
+    const rows = parseBaseballPendingBids(moves("bids-pending-mlb"));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual({ playerId: "2780dd0e-2470-4033-954f-e2bea770deb0", name: "Eduardo Rodriguez", league: "MLB", highBidder: "Houston Astros", points: 46.3, years: 1, aav: 23_150_000, endsAt: "2027-01-05T04:59:59.000Z" });
+    expect(parseBaseballPendingBids(EMPTY_PENDING)).toEqual([]);
+  });
+  it("reads an empty My Bids, and a table when one shows", () => {
+    expect(parseBaseballMyBids(moves("my-bids-empty"))).toEqual({ open: [], outbid: [] });
+    const html = moves("my-bids-empty").replace(
+      /<h2>My Open Bids<\/h2>\s*<div[\s\S]*?<\/div>/,
+      `<h2>My Open Bids</h2><table><thead><tr><th>Player</th><th>Bid Points</th></tr></thead><tbody><tr><td><a href="/player/${ABAD}">Andelzon Abad</a></td><td>1.52</td></tr></tbody></table>`,
+    );
+    expect(parseBaseballMyBids(html).open).toEqual([{ playerId: ABAD, cells: { Player: "Andelzon Abad", "Bid Points": "1.52" } }]);
+  });
+});
+
+describe("the write gate for baseball", () => {
+  it("lets the bid and the restructure through only when named, and never an extension", () => {
+    expect(() => assertAllowedWrite(BASEBALL_BID_URL, ["baseball-bid"])).not.toThrow();
+    expect(() => assertAllowedWrite(BASEBALL_RESTRUCTURE_URL, ["baseball-restructure"])).not.toThrow();
+    expect(() => assertAllowedWrite(BASEBALL_BID_URL, ["lineup", "fa-offer"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(BASEBALL_RESTRUCTURE_URL, ["baseball-bid"])).toThrow(ForbiddenWriteError);
+    for (const p of ["/baseball/extension", "/baseball/extension/submit", "/baseball/real-life-extension", "/admin/player/x/delete"]) {
+      expect(() => assertAllowedWrite(`${FODS_ORIGIN}${p}`, ["baseball-bid", "baseball-restructure"])).toThrow(ForbiddenWriteError);
+    }
+  });
+});
+
+describe("submitBaseballBid", () => {
+  const input = { leagueId: AAA, teamName: "Gwinnett Stripers", player: "Andelzon Abad", years: 2, aav: 1_000_000 };
+  const pages = (player: string) => ({
+    [baseballFreeAgentsUrl(AAA, "Andelzon Abad")]: moves("free-agents-aaa-abad"),
+    [baseballPendingBidsUrl(AAA)]: EMPTY_PENDING,
+    [baseballPlayerUrl(ABAD)]: player,
+  });
+
+  it("finds him in AAA's pool, sends the form from his page and confirms from the Bid History", async () => {
+    const b = new RecordedBrowser(pages(moves("player-free-agent")), (_url, _body, p) => {
+      p.set(baseballPlayerUrl(ABAD), withHistory(moves("player-free-agent"), [["Gwinnett Stripers", 3.6, 2, 1_000_000, "2026-12-11T18:00:00"]]));
+    });
+    const r = await submitBaseballBid(b, input);
+    expect(b.posts).toEqual([{ url: BASEBALL_BID_URL, body: { player_id: ABAD, years: "2", aav: "1000000", encoding: "urlencoded" } }]);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, playerId: ABAD, points: 3.6, years: 2, aav: 1_000_000, high: true });
+  });
+
+  it("posts nothing for a player not in AAA's own market", async () => {
+    const b = new RecordedBrowser({ [baseballFreeAgentsUrl(AAA, "Randy Arozarena")]: moves("free-agents-aaa-abad"), [baseballPendingBidsUrl(AAA)]: EMPTY_PENDING });
+    const r = await submitBaseballBid(b, { ...input, player: "Randy Arozarena" });
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "failed", posted: false });
+    expect((r as { reason: string }).reason).toMatch(/not in this league's free-agent pool/);
+  });
+
+  it("posts nothing under another team's bid plus a point, and says what a raise needs", async () => {
+    const b = new RecordedBrowser(pages(withHistory(moves("player-free-agent"), [["Durham Bulls", 46.3, 1, 23_150_000, "2026-12-11T05:07:30"]])));
+    const r = await submitBaseballBid(b, { ...input, years: 1, aav: 23_500_000 });
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "failed", posted: false, outbid: { team: "Durham Bulls", points: 46.3, needed: 47.3 } });
+    const ok = new RecordedBrowser(pages(withHistory(moves("player-free-agent"), [["Durham Bulls", 46.3, 1, 23_150_000, "2026-12-11T05:07:30"]])));
+    await submitBaseballBid(ok, { ...input, years: 1, aav: aavForPoints(1, 47.3) });
+    expect(ok.posts).toHaveLength(1);
+  });
+
+  it("posts nothing when Kyle's team already holds a bid this high", async () => {
+    const b = new RecordedBrowser(pages(withHistory(moves("player-free-agent"), [["Gwinnett Stripers", 3.6, 2, 1_000_000, "2026-12-11T18:00:00"]])));
+    const r = await submitBaseballBid(b, input);
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: false, high: true });
+  });
+
+  it("refuses terms the form does not take", async () => {
+    const b = new RecordedBrowser(pages(moves("player-free-agent")));
+    expect(await submitBaseballBid(b, { ...input, aav: 700_000 })).toMatchObject({ outcome: "failed", posted: false });
+    expect(await submitBaseballBid(b, { ...input, years: 6 })).toMatchObject({ outcome: "failed", posted: false });
+    expect(await submitBaseballBid(b, { ...input, years: 1, aav: 780_000, stInvite: true })).toMatchObject({ outcome: "failed", posted: false });
+    expect(b.posts).toEqual([]);
+  });
+
+  it("is failed, posted, when the Bid History does not show it afterwards", async () => {
+    const b = new RecordedBrowser(pages(moves("player-free-agent")));
+    const r = await submitBaseballBid(b, input);
+    expect(b.posts).toHaveLength(1);
+    expect(r).toMatchObject({ outcome: "failed", posted: true });
+  });
+});
+
+describe("submitBaseballRestructure", () => {
+  const roster = desk("roster-gwinnett");
+  const coleInput = { teamId: GWINNETT, player: "Gerrit Cole", fodsId: COLE, fromYear: 2027, toYear: 2028, amount: 18_000_000 };
+  const cole = moves("player-restructure-cole");
+  const moved = (html: string, from: [string, string], to: [string, string]) => html.replace(`<td>${from[0]}</td>\n<td>${to[0]}</td>`, `<td>${from[1]}</td>\n<td>${to[1]}</td>`);
+  const pages = (player: string) => ({ [`${FODS_ORIGIN}/baseball/roster/${GWINNETT}`]: roster, [baseballPlayerUrl(COLE)]: player });
+
+  it("refuses Cole: his contract shows an earlier restructure, and the CBA allows one per contract", async () => {
+    const b = new RecordedBrowser(pages(cole));
+    const r = await submitBaseballRestructure(b, coleInput);
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "failed", posted: false });
+    expect((r as { reason: string }).reason).toMatch(/-18,000,000 in 2029.*one per contract/);
+  });
+
+  it("with the commissioner's word, sends the form and confirms the two years moved", async () => {
+    const b = new RecordedBrowser(pages(cole), (_url, _body, p) => {
+      p.set(baseballPlayerUrl(COLE), moved(cole, ["$36,000,000", "$18,000,000"], ["$36,000,000", "$54,000,000"]));
+      return JSON.stringify({ message: "Restructure processed" });
+    });
+    const r = await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true });
+    expect(b.posts).toEqual([{ url: BASEBALL_RESTRUCTURE_URL, body: { player_id: COLE, team_id: GWINNETT, from_year: "2027", to_year: "2028", amount: "18000000", encoding: "multipart" } }]);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, from: { year: 2027, before: 36_000_000, after: 18_000_000 }, to: { year: 2028, before: 36_000_000, after: 54_000_000 } });
+  });
+
+  it("refuses more than half the year, odd amounts and the same year", async () => {
+    const b = new RecordedBrowser(pages(cole));
+    for (const bad of [{ amount: 18_010_000 }, { amount: 1_234_567 }, { toYear: 2027 }]) {
+      expect(await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true, ...bad })).toMatchObject({ outcome: "failed", posted: false });
+    }
+    expect(b.posts).toEqual([]);
+  });
+
+  it("refuses when the team's restructure is used", async () => {
+    const used = roster.replace('<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value">0/1</span>', '<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value">1/1</span>');
+    expect(used).not.toBe(roster);
+    const b = new RecordedBrowser({ [`${FODS_ORIGIN}/baseball/roster/${GWINNETT}`]: used, [baseballPlayerUrl(COLE)]: cole });
+    const r = await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true });
+    expect(b.posts).toEqual([]);
+    expect((r as { reason: string }).reason).toMatch(/used its restructure/);
+  });
+
+  it("is a clean refusal when FODS says no and nothing moved", async () => {
+    const b = new RecordedBrowser(pages(cole), () => JSON.stringify({ error: "This contract has already been restructured" }));
+    const r = await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true });
+    expect(b.posts).toHaveLength(1);
+    expect(r).toMatchObject({ outcome: "failed", posted: false });
+    expect((r as { reason: string }).reason).toMatch(/already been restructured/);
+  });
+});

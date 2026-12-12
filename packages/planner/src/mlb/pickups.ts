@@ -1,0 +1,299 @@
+/**
+ * Gwinnett's pickups and IL moves (Kyle, Dec 11 2026, his card "Lineups auto, pickups on Approve": "every bid, claim,
+ * call-up or IL move waits for your one tap"; docs/BASEBALL-LINEUPS.md). Pure: the ideas, never a move. The worker
+ * records each as a ledger row for Kyle's Approve (`fa_bid` for a free agent, `roster_move` for an IL move and its
+ * call-up; a waiver claim is told, `alerted`, because FODS's claim button has not been seen yet).
+ *
+ * A pickup's worth is what he adds to Gwinnett's projected points for the rest of the season, against the man he would
+ * replace, from the projection model's 2027 values (`DayRate.pts`):
+ * - a hitter: the best season lineup (C, 1B, 2B, 3B, SS, 3 OF, UT, `@fa/decisions` `optimizeLineup` on season points)
+ *   with him, less the best without him;
+ * - a starter: his points less the fifth-best active starter's (a five-man rotation);
+ * - a reliever: his points less the fourth-best active reliever's (four RP slots a day).
+ * Fixed rules, not a forecast: a free agent is a one-year bid at the league minimum (in-season deals are one year, CBA
+ * "Free Agency"), walking away at 2 or 4 times it for a big gain, inside the money Kyle allowed (up to $20M over the
+ * 2027 tax line, his card Dec 10 2026). Two ideas at most at a time, each worth 15 points or more.
+ */
+import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
+import type { Ruleset } from "@fa/rules";
+import type { DayRate } from "./lineup";
+
+export type GwinnettStatus = "active" | "forty-minors" | "minors" | "il";
+
+export interface GwinnettPlayer {
+  fodsId: string;
+  name: string;
+  status: GwinnettStatus;
+  rate?: DayRate;
+  mlbam?: number;
+  /** He can still be optioned down (FODS's options column). */
+  optionable?: boolean;
+}
+
+export interface PickupCandidate {
+  name: string;
+  fodsId?: string;
+  mlbam?: number;
+  rate: DayRate;
+  source: "fa" | "waivers";
+  /** A waiver claim takes his contract as it is: this year's salary ($M). */
+  salaryM?: number;
+}
+
+export interface RosterCounts {
+  active: number;
+  activeMax: number;
+  forty: number;
+  fortyMax: number;
+}
+
+export interface PickupMoney {
+  /** This season's payroll as FODS counts it ($M). */
+  payrollM: number;
+  taxLineM: number;
+  /** How far over the line Kyle allowed ($M; 20 for 2027). */
+  overAllowedM: number;
+  /** The league minimum salary ($, 780,000 in 2027). */
+  minAav: number;
+}
+
+export interface PickupInput {
+  roster: readonly GwinnettPlayer[];
+  candidates: readonly PickupCandidate[];
+  ruleset: Ruleset;
+  counts: RosterCounts;
+  money: PickupMoney;
+  /** The share of the season still to play (1 on opening day). */
+  restOfSeason: number;
+  /** FODS ids, MLBAM ids or names already bid on or proposed: left out. */
+  skip?: ReadonlySet<string>;
+  maxIdeas?: number;
+  minGain?: number;
+}
+
+export interface PickupIdea {
+  name: string;
+  fodsId?: string;
+  mlbam?: number;
+  source: "fa" | "waivers";
+  role: string;
+  eligible: string[];
+  /** Rest-of-season FODS points he adds. */
+  gain: number;
+  pts: number;
+  replaces?: { name: string; fodsId: string; pts: number };
+  /** A free agent's bid: one year at the minimum, the walk-away for a raise when outbid. */
+  bid?: { years: 1; aav: number; points: number; maxAav: number };
+  /** What has to happen first, in Kyle's hands (a 40-man spot), or along with it. */
+  needs: string[];
+  why: string;
+}
+
+/** FODS's bid points for one year (CBA: years × AAV × 2.0 for a one-year deal, per $1M). */
+export function oneYearBidPoints(aav: number): number {
+  return Math.round(((aav * 2.0) / 1_000_000) * 100) / 100;
+}
+
+const HITTER_SLOTS = new Set(["C", "1B", "2B", "3B", "SS", "OF", "UT"]);
+export const PICKUP_MIN_GAIN = 15;
+export const PICKUP_MAX_IDEAS = 2;
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+function hitterLineupTotal(rs: Ruleset, players: readonly { id: string; eligible: string[]; pts: number }[]): { total: number; starters: Set<string> } {
+  const starters = rs.roster.starters.filter((s) => HITTER_SLOTS.has(s.slot));
+  const hrs: Ruleset = { ...rs, roster: { ...rs.roster, starters, bench: players.length, ir: { ...rs.roster.ir, count: 0 } } };
+  const valued: ValuedPlayer[] = players.map((p) => ({ id: p.id, positions: p.eligible, value: p.pts }));
+  const best = optimizeLineup(hrs, valued);
+  return { total: best.total, starters: new Set(best.starters.map((a) => a.playerId)) };
+}
+
+const roleOf = (r?: DayRate) => r?.role ?? (r?.hit ? "H" : r?.sp ? "SP" : r?.rp ? "RP" : "");
+
+/** The ideas worth Kyle's tap, best first. */
+export function pickupIdeas(input: PickupInput): PickupIdea[] {
+  const { roster, ruleset, counts, money } = input;
+  const rest = Math.max(0, Math.min(1, input.restOfSeason));
+  const minGain = input.minGain ?? PICKUP_MIN_GAIN;
+  const skip = input.skip ?? new Set<string>();
+  const active = roster.filter((p) => p.status === "active" && p.rate?.pts !== undefined);
+  const hitters = active.filter((p) => roleOf(p.rate) === "H").map((p) => ({ id: p.fodsId, name: p.name, eligible: p.rate!.eligible ?? ["UT"], pts: p.rate!.pts! }));
+  const base = hitterLineupTotal(ruleset, hitters);
+  const pitchers = (role: string) => active.filter((p) => roleOf(p.rate) === role).sort((a, b) => b.rate!.pts! - a.rate!.pts!);
+  const sps = pitchers("SP");
+  const rps = pitchers("RP");
+  const roomM = money.taxLineM + money.overAllowedM - money.payrollM;
+  const onRoster = new Set(roster.flatMap((p) => [p.fodsId, ...(p.mlbam ? [String(p.mlbam)] : [])]));
+
+  const ideas: PickupIdea[] = [];
+  for (const c of input.candidates) {
+    const keys = [c.fodsId, c.mlbam !== undefined ? String(c.mlbam) : undefined, c.name].filter((k): k is string => !!k);
+    if (keys.some((k) => skip.has(k) || onRoster.has(k))) continue;
+    const pts = c.rate.pts;
+    const role = roleOf(c.rate);
+    if (pts === undefined || !role) continue;
+    let gain = 0;
+    let replaces: PickupIdea["replaces"];
+    if (role === "H") {
+      const me = { id: "__candidate", name: c.name, eligible: c.rate.eligible ?? ["UT"], pts };
+      const withHim = hitterLineupTotal(ruleset, [...hitters, me]);
+      gain = withHim.total - base.total;
+      const out = hitters.filter((h) => !withHim.starters.has(h.id)).sort((a, b) => a.pts - b.pts)[0];
+      if (out) replaces = { name: out.name, fodsId: out.id, pts: out.pts };
+    } else {
+      const group = role === "SP" ? sps : rps;
+      const k = role === "SP" ? 5 : 4;
+      const kth = group[k - 1]?.rate?.pts ?? 0;
+      gain = pts - kth;
+      const weakest = group[group.length - 1];
+      if (weakest) replaces = { name: weakest.name, fodsId: weakest.fodsId, pts: weakest.rate!.pts! };
+    }
+    gain = r1(gain * rest);
+    if (gain < minGain) continue;
+
+    const needs: string[] = [];
+    let bid: PickupIdea["bid"];
+    if (c.source === "fa") {
+      const step = gain >= 80 ? 4 : gain >= 40 ? 2 : 1;
+      const aav = money.minAav;
+      const maxAav = Math.max(aav, Math.min(aav * step, Math.floor(roomM * 1_000_000)));
+      if (aav / 1_000_000 > roomM) continue;
+      bid = { years: 1, aav, points: oneYearBidPoints(aav), maxAav };
+    } else {
+      if ((c.salaryM ?? 0) > roomM) continue;
+      needs.push("Claim him on FODS yourself: the claim button has not been read yet");
+    }
+    if (counts.forty >= counts.fortyMax) {
+      const off = roster
+        .filter((p) => p.status !== "minors" && p.status !== "il" && p.rate?.pts !== undefined)
+        .sort((a, b) => a.rate!.pts! - b.rate!.pts!)[0];
+      needs.push(`A 40-man spot (${counts.forty}/${counts.fortyMax}): release or DFA someone yourself${off ? `, the least projected is ${off.name}` : ""}`);
+    }
+    if (counts.active >= counts.activeMax && replaces) {
+      const who = roster.find((p) => p.fodsId === replaces!.fodsId);
+      needs.push(`A 26-man spot (${counts.active}/${counts.activeMax}): ${who?.optionable ? `option ${replaces.name} down` : `${replaces.name} off the 26-man`}`);
+    }
+    const what = role === "H" ? `adds ${gain} pts to the best lineup` : `${gain} pts over the ${role === "SP" ? "fifth starter" : "fourth reliever"}`;
+    ideas.push({
+      name: c.name,
+      ...(c.fodsId ? { fodsId: c.fodsId } : {}),
+      ...(c.mlbam !== undefined ? { mlbam: c.mlbam } : {}),
+      source: c.source,
+      role,
+      eligible: c.rate.eligible ?? [],
+      gain,
+      pts,
+      ...(replaces ? { replaces } : {}),
+      ...(bid ? { bid } : {}),
+      needs,
+      why: `${role} projected ${r1(pts)} pts for 2027: ${what}${replaces ? ` (replaces ${replaces.name}, ${r1(replaces.pts)})` : ""}`,
+    });
+  }
+  return ideas.sort((a, b) => b.gain - a.gain).slice(0, input.maxIdeas ?? PICKUP_MAX_IDEAS);
+}
+
+/* ---------------------------------------------------------------- IL moves ---------------------------------------------------------------- */
+
+export type BaseballMoveName = "option" | "26man" | "40man" | "il" | "activate";
+
+export interface RosterMoveStep {
+  move: BaseballMoveName;
+  playerId: string;
+  player: string;
+  /** IL length in days (10 hitters, 15 pitchers, 60), for `il`. */
+  duration?: 10 | 15 | 60;
+}
+
+export interface IlMoveIdea {
+  /** What MLB did, and when. */
+  trigger: string;
+  /** The steps, in order: one tap runs them all, stopping at the first FODS refuses. */
+  steps: RosterMoveStep[];
+  why: string;
+  /** Something Kyle has to do first (no room to call anyone up). */
+  needs: string[];
+}
+
+export interface IlInput {
+  roster: readonly GwinnettPlayer[];
+  counts: RosterCounts;
+  /** MLB's latest IL state by MLBAM id (`@fa/ingest` `ilStates`). */
+  mlbIl: ReadonlyMap<number, { on: boolean; days?: number; date: string; description: string }>;
+  /** FODS ids already in an open IL move: left out. */
+  skip?: ReadonlySet<string>;
+}
+
+/** FODS's IL length for an MLB one: hitters 10, pitchers 15, 60 for 60 (the 7-day concussion list → 10). */
+export function fodsIlDuration(mlbDays: number | undefined, role: string): 10 | 15 | 60 {
+  if (mlbDays === 60) return 60;
+  return role === "H" ? 10 : 15;
+}
+
+function sameNeed(a?: DayRate, b?: DayRate): number {
+  const ra = roleOf(a);
+  const rb = roleOf(b);
+  if (ra !== rb) return 0;
+  if (ra !== "H") return 1;
+  const ea = new Set((a?.eligible ?? []).filter((x) => x !== "UT" && x !== "DH"));
+  return (b?.eligible ?? []).some((x) => ea.has(x)) ? 2 : 1;
+}
+
+/**
+ * A Gwinnett player MLB put on the IL: FODS's IL and the best call-up for his spot (a 40-man player in the minors who
+ * plays his position, else one who shares his role; a call-up of a player off the 40-man only when the 40-man has a spot,
+ * which a 60-day IL move makes). A Gwinnett player on FODS's IL whom MLB activated: back on, after optioning the least
+ * projected optionable active player of his role when the 26-man is full (FODS: a refused activation leaves the whole
+ * lineup scoring 0, so it is never tried without both rooms).
+ */
+export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
+  const { roster, counts, mlbIl } = input;
+  const skip = input.skip ?? new Set<string>();
+  const out: IlMoveIdea[] = [];
+  const used = new Set<string>();
+  for (const p of roster) {
+    if (skip.has(p.fodsId) || p.mlbam === undefined) continue;
+    const mlb = mlbIl.get(p.mlbam);
+    if (!mlb) continue;
+    const role = roleOf(p.rate) || "H";
+    if (mlb.on && p.status === "active") {
+      const duration = fodsIlDuration(mlb.days, role);
+      const steps: RosterMoveStep[] = [{ move: "il", playerId: p.fodsId, player: p.name, duration }];
+      const needs: string[] = [];
+      const fortyAfter = counts.forty - (duration === 60 ? 1 : 0);
+      const pick = (status: GwinnettStatus) =>
+        roster
+          .filter((q) => q.status === status && !used.has(q.fodsId) && q.rate?.pts !== undefined && sameNeed(p.rate, q.rate) > 0)
+          .sort((a, b) => sameNeed(p.rate, b.rate) - sameNeed(p.rate, a.rate) || b.rate!.pts! - a.rate!.pts!)[0];
+      const up = pick("forty-minors") ?? (fortyAfter < counts.fortyMax ? pick("minors") : undefined);
+      if (up) {
+        used.add(up.fodsId);
+        steps.push({ move: up.status === "forty-minors" ? "26man" : "40man", playerId: up.fodsId, player: up.name });
+      } else needs.push("Nobody in the minors fits his spot: a pickup may (the pickup list)");
+      out.push({
+        trigger: mlb.description,
+        steps,
+        needs,
+        why: `${p.name} is on MLB's ${mlb.days ?? ""}-day IL (${mlb.date}): FODS's ${duration}-day IL${up ? `, ${up.name} up (${Math.round(up.rate!.pts!)} pts projected)` : ""}`.replace("'s -day", "'s"),
+      });
+    } else if (!mlb.on && p.status === "il") {
+      const steps: RosterMoveStep[] = [];
+      const needs: string[] = [];
+      if (counts.forty >= counts.fortyMax && !roster.some((q) => q.fodsId === p.fodsId && q.status === "il")) needs.push("A 40-man spot");
+      if (counts.active >= counts.activeMax) {
+        const down = roster
+          .filter((q) => q.status === "active" && q.optionable && !used.has(q.fodsId) && roleOf(q.rate) === role && q.rate?.pts !== undefined)
+          .sort((a, b) => a.rate!.pts! - b.rate!.pts!)[0];
+        if (down) {
+          used.add(down.fodsId);
+          steps.push({ move: "option", playerId: down.fodsId, player: down.name });
+        } else needs.push(`A 26-man spot (${counts.active}/${counts.activeMax}): nobody of his role can be optioned, so make room yourself`);
+      }
+      if (needs.length) {
+        out.push({ trigger: mlb.description, steps: [], needs, why: `${p.name} is off MLB's IL (${mlb.date}): FODS's activation waits for room (a refused one scores the whole lineup 0)` });
+        continue;
+      }
+      steps.push({ move: "activate", playerId: p.fodsId, player: p.name });
+      out.push({ trigger: mlb.description, steps, needs, why: `${p.name} is off MLB's IL (${mlb.date}): back on the 26-man${steps.length > 1 ? `, ${steps[0]!.player} optioned down first` : ""}` });
+    }
+  }
+  return out;
+}

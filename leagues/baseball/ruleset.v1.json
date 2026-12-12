@@ -1,0 +1,766 @@
+{
+  "schema": "fantasy-autopilot/ruleset@1",
+  "leagueId": "gwinnett",
+  "version": 1,
+  "status": "draft",
+  "sport": "mlb",
+  "platform": "fods",
+  "effective": {
+    "season": 2027
+  },
+  "sources": [
+    {
+      "id": "kyle-2026-12-08",
+      "title": "Kyle's answers in the project chat and the thread's card, Dec 8 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-08",
+      "note": "Chat, 2:18 PM PST: \"dynasty, same site as baseball, will have a differentt cba cause it baseball but kinda like the nba, and im taking over a team\" (\"same site as baseball\" read as the basketball league's sites). Card, 2:20 PM PST: \"Fantrax plus FODS, like Hawks\"."
+    },
+    {
+      "id": "slack-2026-12-09",
+      "title": "The league's Slack workspace (AAA), read in Kyle's browser pane, Dec 9 2026",
+      "kind": "user-statement",
+      "capturedAt": "2026-12-09",
+      "note": "The commissioner's and owners' posts in #league-announcements, #general and #trade-block (the last 90 days Slack's free plan shows), and Kyle's DM with the commissioner. Read only; the hourly baseball-slack read stores the same posts from now on (docs/SLACK-INTEL.md -> The baseball league's workspace)."
+    },
+    {
+      "id": "aaa-cba",
+      "title": "Moneyball Dynasty - AAA CBA (Google Doc, headed as updated in the 2024-2025 offseason)",
+      "kind": "cba",
+      "capturedAt": "2026-12-10",
+      "note": "Google Doc 1MFhVEh8_o3HHkygCh7FVF-YxtfXpXqzx6p47JbxlV84, linked from FODS's league pages; read through the Google Drive connector. Where it says Fantrax or Proboards, the league now uses FODS (the commissioner, Dec 8 2026)."
+    },
+    {
+      "id": "fods-2026-12-10",
+      "title": "FODS's AAA league pages (baseball side), read in Kyle's signed-in browser pane, Dec 10 2026",
+      "kind": "platform-settings",
+      "capturedAt": "2026-12-10",
+      "note": "Scoring reference, lineup page, Kyle's roster header, league ids, calendar, bid calculator, money page, divisions. Page GETs only."
+    }
+  ],
+  "scoring": {
+    "kind": "points",
+    "decimals": 2,
+    "rules": [
+      {
+        "id": "single",
+        "stat": "b_1b",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Singles +1.0"
+        }
+      },
+      {
+        "id": "double",
+        "stat": "b_2b",
+        "points": 2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Doubles +2.0"
+        }
+      },
+      {
+        "id": "triple",
+        "stat": "b_3b",
+        "points": 3,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Triples +3.0"
+        }
+      },
+      {
+        "id": "home-run",
+        "stat": "b_hr",
+        "points": 4,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Home Runs +4.0"
+        }
+      },
+      {
+        "id": "run",
+        "stat": "b_r",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Runs +1.0"
+        }
+      },
+      {
+        "id": "rbi",
+        "stat": "b_rbi",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "RBI +1.0"
+        }
+      },
+      {
+        "id": "stolen-base",
+        "stat": "b_sb",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Stolen Bases +1.0"
+        }
+      },
+      {
+        "id": "walk",
+        "stat": "b_bb",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Walks +1.0"
+        }
+      },
+      {
+        "id": "intentional-walk",
+        "stat": "b_ibb",
+        "points": 0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Intentional Walks +0.5"
+        }
+      },
+      {
+        "id": "hit-by-pitch",
+        "stat": "b_hbp",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Hit By Pitches +1.0"
+        }
+      },
+      {
+        "id": "sacrifice-fly",
+        "stat": "b_sf",
+        "points": 0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Sacrifice Flies +0.5"
+        }
+      },
+      {
+        "id": "strikeout",
+        "stat": "b_so",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Strikeouts -0.5"
+        }
+      },
+      {
+        "id": "caught-stealing",
+        "stat": "b_cs",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Caught Stealing -1.0"
+        }
+      },
+      {
+        "id": "gidp",
+        "stat": "b_gidp",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Grounded Into Double Plays -1.0"
+        }
+      },
+      {
+        "id": "cycle",
+        "stat": "b_cyc",
+        "points": 15,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Hit For The Cycle +15.0"
+        }
+      },
+      {
+        "id": "picked-off",
+        "stat": "b_po",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Picked Off -0.5"
+        }
+      },
+      {
+        "id": "of-assist",
+        "stat": "f_ofa",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Assists by Outfielders +1.0"
+        }
+      },
+      {
+        "id": "assist",
+        "stat": "f_a",
+        "points": 0.2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Assists +0.2"
+        }
+      },
+      {
+        "id": "double-play-fielded",
+        "stat": "f_dp",
+        "points": 0.2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Double Plays Fielded +0.2"
+        }
+      },
+      {
+        "id": "triple-play-fielded",
+        "stat": "f_tp",
+        "points": 2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Triple Plays Fielded +2.0"
+        }
+      },
+      {
+        "id": "error",
+        "stat": "f_e",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Errors -1.0"
+        }
+      },
+      {
+        "id": "passed-ball",
+        "stat": "f_pb",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Passed Balls -0.5"
+        }
+      },
+      {
+        "id": "inning",
+        "stat": "p_ip",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Innings Pitched +1.0"
+        }
+      },
+      {
+        "id": "pitcher-strikeout",
+        "stat": "p_so",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Strikeouts +1.0"
+        }
+      },
+      {
+        "id": "quality-start",
+        "stat": "p_qs",
+        "points": 7,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Quality Starts +7.0"
+        }
+      },
+      {
+        "id": "game-started",
+        "stat": "p_gs",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Games Started +1.0"
+        }
+      },
+      {
+        "id": "complete-game",
+        "stat": "p_cg",
+        "points": 6,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Complete Games +6.0"
+        }
+      },
+      {
+        "id": "shutout",
+        "stat": "p_sho",
+        "points": 6,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Shutouts +6.0"
+        }
+      },
+      {
+        "id": "save",
+        "stat": "p_sv",
+        "points": 2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Saves +2.0"
+        }
+      },
+      {
+        "id": "hold",
+        "stat": "p_hld",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Holds +1.0"
+        }
+      },
+      {
+        "id": "inherited-runner-stranded",
+        "stat": "p_irs",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Inherited Runners Stranded +1.0"
+        }
+      },
+      {
+        "id": "pickoff",
+        "stat": "p_pko",
+        "points": 1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Pickoffs +1.0"
+        }
+      },
+      {
+        "id": "no-hitter",
+        "stat": "p_nh",
+        "points": 8,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "No-Hitters +8.0"
+        }
+      },
+      {
+        "id": "perfect-game",
+        "stat": "p_pg",
+        "points": 10,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Perfect Games +10.0"
+        }
+      },
+      {
+        "id": "pitcher-hbp",
+        "stat": "p_hbp",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Hit By Pitch -0.5"
+        }
+      },
+      {
+        "id": "pitcher-walk",
+        "stat": "p_bb",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Walks -0.5"
+        }
+      },
+      {
+        "id": "wild-pitch",
+        "stat": "p_wp",
+        "points": -0.5,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Wild Pitches -0.5"
+        }
+      },
+      {
+        "id": "balk",
+        "stat": "p_bk",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Balks -1.0"
+        }
+      },
+      {
+        "id": "earned-run",
+        "stat": "p_er",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Earned Runs -1.0"
+        }
+      },
+      {
+        "id": "home-run-allowed",
+        "stat": "p_hr",
+        "points": -1,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Home Runs Allowed -1.0"
+        }
+      },
+      {
+        "id": "blown-save",
+        "stat": "p_bs",
+        "points": -2,
+        "appliesTo": [
+          "*"
+        ],
+        "source": {
+          "source": "fods-2026-12-10",
+          "locator": "Scoring Reference",
+          "quote": "Blown Saves -2.0"
+        }
+      }
+    ],
+    "brackets": [],
+    "bonuses": []
+  },
+  "roster": {
+    "starters": [
+      {
+        "slot": "C",
+        "count": 1,
+        "eligible": [
+          "C"
+        ]
+      },
+      {
+        "slot": "1B",
+        "count": 1,
+        "eligible": [
+          "1B"
+        ]
+      },
+      {
+        "slot": "2B",
+        "count": 1,
+        "eligible": [
+          "2B"
+        ]
+      },
+      {
+        "slot": "SS",
+        "count": 1,
+        "eligible": [
+          "SS"
+        ]
+      },
+      {
+        "slot": "3B",
+        "count": 1,
+        "eligible": [
+          "3B"
+        ]
+      },
+      {
+        "slot": "OF",
+        "count": 3,
+        "eligible": [
+          "OF"
+        ]
+      },
+      {
+        "slot": "UT",
+        "count": 1,
+        "eligible": [
+          "C",
+          "1B",
+          "2B",
+          "3B",
+          "SS",
+          "OF",
+          "DH"
+        ]
+      },
+      {
+        "slot": "SP",
+        "count": 2,
+        "eligible": [
+          "SP"
+        ]
+      },
+      {
+        "slot": "RP",
+        "count": 4,
+        "eligible": [
+          "RP"
+        ]
+      }
+    ],
+    "bench": 11,
+    "ir": {
+      "count": 99,
+      "eligibleStatuses": [
+        "IL10",
+        "IL15",
+        "IL60"
+      ]
+    },
+    "minors": {
+      "count": 100,
+      "eligibility": "A player with an option year left (3 to start, for team control and arbitration players), or one who clears waivers; a hitter stays down 10 days, a pitcher 15; a sixth send-down in a year needs waivers",
+      "source": {
+        "source": "aaa-cba",
+        "locator": "Rosters",
+        "quote": "MiLB: no min, 100 max (not including those on 40 man)"
+      }
+    },
+    "source": {
+      "source": "aaa-cba",
+      "locator": "Starting Lineups",
+      "quote": "C 1B 2B SS 3B OF (3) Utility SP (2) RP (4) Total: 15"
+    }
+  },
+  "lineup": {
+    "cadence": "daily",
+    "lock": "player-game-start",
+    "source": {
+      "source": "fods-2026-12-10",
+      "locator": "/baseball/lineup",
+      "quote": "Locked at first pitch"
+    }
+  },
+  "waivers": {
+    "type": "reverse-standings",
+    "clearDays": 2,
+    "source": {
+      "source": "aaa-cba",
+      "locator": "Waivers (with intentions to release)",
+      "quote": "If multiple teams claim a player, the team with the lower winning percentage receives the player."
+    }
+  },
+  "trades": {
+    "deadline": null,
+    "review": "commissioner",
+    "source": {
+      "source": "aaa-cba",
+      "locator": "Trades",
+      "quote": "Trades have a 48 hour window to be reviewed by the commissioners office."
+    }
+  },
+  "limits": [],
+  "provisions": [
+    {
+      "id": "intake-league-firstDay",
+      "summary": "From which date do these rules apply? Ask: When does the 2027 league year open (the offseason, the draft and free agency)?",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "kyle-2026-12-08",
+        "note": "no document says; asked of the commissioner"
+      }
+    },
+    {
+      "id": "intake-scoring-rules",
+      "summary": "Every scoring rule: points per stat, or the list of categories (with ratio stats, net stats and any innings minimum), using the b_*/p_* stat keys. Best reading: {\"kind\":\"points\",\"decimals\":2,\"rules\":[{\"id\":\"single\",\"stat\":\"b_1b\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Singles +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"double\",\"stat\":\"b_2b\",\"points\":2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Doubles +2.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"triple\",\"stat\":\"b_3b\",\"points\":3,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Triples +3.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"home-run\",\"stat\":\"b_hr\",\"points\":4,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Home Runs +4.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"run\",\"stat\":\"b_r\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Runs +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"rbi\",\"stat\":\"b_rbi\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"RBI +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"stolen-base\",\"stat\":\"b_sb\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Stolen Bases +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"walk\",\"stat\":\"b_bb\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Walks +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"intentional-walk\",\"stat\":\"b_ibb\",\"points\":0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Intentional Walks +0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"hit-by-pitch\",\"stat\":\"b_hbp\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Hit By Pitches +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"sacrifice-fly\",\"stat\":\"b_sf\",\"points\":0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Sacrifice Flies +0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"strikeout\",\"stat\":\"b_so\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Strikeouts -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"caught-stealing\",\"stat\":\"b_cs\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Caught Stealing -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"gidp\",\"stat\":\"b_gidp\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Grounded Into Double Plays -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"cycle\",\"stat\":\"b_cyc\",\"points\":15,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Hit For The Cycle +15.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"picked-off\",\"stat\":\"b_po\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Picked Off -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"of-assist\",\"stat\":\"f_ofa\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Assists by Outfielders +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"assist\",\"stat\":\"f_a\",\"points\":0.2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Assists +0.2\",\"locator\":\"Scoring Reference\"}},{\"id\":\"double-play-fielded\",\"stat\":\"f_dp\",\"points\":0.2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Double Plays Fielded +0.2\",\"locator\":\"Scoring Reference\"}},{\"id\":\"triple-play-fielded\",\"stat\":\"f_tp\",\"points\":2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Triple Plays Fielded +2.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"error\",\"stat\":\"f_e\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Errors -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"passed-ball\",\"stat\":\"f_pb\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Passed Balls -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"inning\",\"stat\":\"p_ip\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Innings Pitched +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"pitcher-strikeout\",\"stat\":\"p_so\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Strikeouts +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"quality-start\",\"stat\":\"p_qs\",\"points\":7,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Quality Starts +7.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"game-started\",\"stat\":\"p_gs\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Games Started +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"complete-game\",\"stat\":\"p_cg\",\"points\":6,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Complete Games +6.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"shutout\",\"stat\":\"p_sho\",\"points\":6,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Shutouts +6.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"save\",\"stat\":\"p_sv\",\"points\":2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Saves +2.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"hold\",\"stat\":\"p_hld\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Holds +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"inherited-runner-stranded\",\"stat\":\"p_irs\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Inherited Runners Stranded +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"pickoff\",\"stat\":\"p_pko\",\"points\":1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Pickoffs +1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"no-hitter\",\"stat\":\"p_nh\",\"points\":8,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"No-Hitters +8.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"perfect-game\",\"stat\":\"p_pg\",\"points\":10,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Perfect Games +10.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"pitcher-hbp\",\"stat\":\"p_hbp\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Hit By Pitch -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"pitcher-walk\",\"stat\":\"p_bb\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Walks -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"wild-pitch\",\"stat\":\"p_wp\",\"points\":-0.5,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Wild Pitches -0.5\",\"locator\":\"Scoring Reference\"}},{\"id\":\"balk\",\"stat\":\"p_bk\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Balks -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"earned-run\",\"stat\":\"p_er\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Earned Runs -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"home-run-allowed\",\"stat\":\"p_hr\",\"points\":-1,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Home Runs Allowed -1.0\",\"locator\":\"Scoring Reference\"}},{\"id\":\"blown-save\",\"stat\":\"p_bs\",\"points\":-2,\"appliesTo\":[\"*\"],\"source\":{\"source\":\"fods-2026-12-10\",\"quote\":\"Blown Saves -2.0\",\"locator\":\"Scoring Reference\"}}],\"brackets\":[],\"bonuses\":[]}. Ask: Is an intentional walk worth 1.5 points (a walk plus an intentional walk) or only 0.5?",
+      "status": "disputed",
+      "source": {
+        "source": "fods-2026-12-10",
+        "locator": "/baseball/stats/hitting and /baseball/stats/pitching, Scoring Reference",
+        "quote": "Quality Starts +7.0"
+      }
+    },
+    {
+      "id": "intake-lineup-lock",
+      "summary": "When does a player lock: at his game's start, at the period's first game, or at the period start? Best reading: \"player-game-start\". Ask: Does each player lock at his own game's first pitch, or the whole lineup at the day's first pitch?",
+      "status": "disputed",
+      "source": {
+        "source": "fods-2026-12-10",
+        "locator": "/baseball/lineup",
+        "quote": "Locked at first pitch"
+      }
+    },
+    {
+      "id": "intake-trades-deadline",
+      "summary": "When is the trade deadline? Ask: What is the 2027 trade deadline?",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "kyle-2026-12-08",
+        "note": "no document says; asked of the commissioner"
+      }
+    },
+    {
+      "id": "intake-contracts-fees",
+      "summary": "Are there league fees tied to payroll or moves (like the Hawks' fee increases)? Best reading: \"A real-money buy-in tied to payroll, billed at the league year's start and after free agency, trades and the draft; a payroll increase must be paid within 48 hours or the move is reversed; luxury tax on top. FODS's money page charges $0.40 per $1M of payroll (capped at $96.40 at the 2026 line): Gwinnett's 2026 total was $107.94 ($11.54 of it tax)\". Ask: Is the 2027 buy-in FODS's 40 cents per $1M of payroll, or the CBA's band table, and what do I owe on Gwinnett and when?",
+      "status": "disputed",
+      "source": {
+        "source": "aaa-cba",
+        "locator": "Buy-in",
+        "quote": "If your team’s salary increases at any point, you must pay the difference, or the transaction will be reversed."
+      }
+    },
+    {
+      "id": "intake-takeover-terms",
+      "summary": "Any terms of the takeover (fees owed, cap relief, a roster freeze, a deadline to set the roster)? Best reading: \"Not stated yet: Kyle asked the commissioner on Dec 8 how to take over on FODS and what fees he owes; the answer so far is that he is being added\". Ask: What league fees do I owe, and is there a deadline to set the roster after the takeover?",
+      "status": "disputed",
+      "source": {
+        "source": "slack-2026-12-09",
+        "locator": "DM with Memphis Redbirds (Justin), Dec 9, 12:57 PM",
+        "quote": "I’ll get you added right now."
+      }
+    }
+  ]
+}

@@ -22,14 +22,18 @@ import { draftSlotValue } from "@fa/models";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
-import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
-import { type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, stashProjections, tradeWindow } from "./hawks";
+import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshDynastyPlan } from "./hawks-dynasty-plan";
 import { refreshOffseasonPlan } from "./hawks-offseason";
 import type { FinishSnapshot, TradeLotteryView } from "@fa/planner/nba-finish-odds";
 import { type IdeaTrade, ideaLotteries, refreshFinishOdds } from "./hawks-finish";
+import { refreshTank, tankIdeas, tradeTankCost } from "./hawks-tank";
+import type { TankCost } from "@fa/planner/nba-tank";
+import type { DeadlineBoardTarget } from "@fa/planner";
+import type { Ruleset } from "@fa/rules";
 import type { WatchList } from "@fa/planner/nba-draft-board";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND, offerCloses, slackConfig, talkRows } from "./hawks-slack";
@@ -302,6 +306,8 @@ export interface SweepDeps {
   /** The college watch list for a draft year (`refreshWatchList`). Left out, the board has none. */
   watchList?: (season: number) => Promise<WatchList>;
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
+  /** The tank tracker's push (Kyle, Dec 10 2026). Left out, its alerts are kept on the snapshot and not sent. */
+  tankNotify?: (p: { title: string; body: string }) => Promise<unknown>;
 }
 
 /** More rosters than this failing in one sweep, and the night's map is not saved (last night's stays the newest). */
@@ -395,7 +401,14 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           finishNote += `; watch list not read: ${(e as Error).message}`;
         }
       }
-      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule, board: { slotValue: (n, y) => draftSlotValue(dynastyFit, n, y), ...(watch ? { watch } : {}) } });
+      // The G-League unit projected as if called up (the tank tracker's call-up costs; a failure leaves them out).
+      let stash: ReturnType<typeof stashProjections> | undefined;
+      try {
+        stash = stashProjections({ roster: rosters.find((r) => r.teamId === myTeamId)!, sources, fit, date, crosswalk, aliases });
+      } catch (e) {
+        finishNote += `; call-up projections failed: ${(e as Error).message}`;
+      }
+      finish = await refreshFinishOdds(db, { ruleset, date, now: deps.now, myTeamId, standings, periods, values, schedule: sources.schedule, board: { slotValue: (n, y) => draftSlotValue(dynastyFit, n, y), ...(watch ? { watch } : {}) }, ...(stash ? { stash } : {}) });
       const me = finish.odds.find((o) => o.teamId === myTeamId);
       finishNote += `; finish odds (${finish.periodsLeft} periods left)${me ? `: top 6 ${(100 * me.pTop6).toFixed(0)}%, play-in ${(100 * me.pPlayIn).toFixed(0)}%, lottery ${(100 * me.pLottery).toFixed(0)}%` : ""}`;
     } catch (e) {
@@ -544,6 +557,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
   // The trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): the same reads, his trade rules and reactions.
   let brainstormNote: string;
+  let brainstormIdeas: BrainstormSnapshot["ideas"] | undefined;
   let summerNote = "no summer uses: no trade rules or no brainstorm input";
   try {
     const rules = frontOfficeConfig().trades;
@@ -584,6 +598,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       const versionOf = (i: (typeof snap.ideas)[number]) => i.versions.find((v) => v.label === "expected") ?? i.versions[0];
       const b = withLottery(snap.ideas, (i) => { const v = versionOf(i); return v ? { key: i.key, teamId: i.teamId, give: v.give, get: v.get } : undefined; });
       snap.ideas = b.items;
+      brainstormIdeas = snap.ideas;
       if (b.note) finishNote += `; brainstorm's lottery effect: ${b.note}`;
       await saveBrainstorm(db, snap, deps.now);
       brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
@@ -598,7 +613,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT });
           await saveDeadlineBoard(db, board, deps.now);
           const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
-          deadline = { due: board.due.map((t) => ({ player: by.get(t) ?? t.give[0]!, target: t })), players: new Set(board.players.filter((p) => p.status !== "sold").map((p) => nbaNameKey(p.name))) };
+          // Each due target's tank cost (the tank tracker): its players by name on tonight's rosters, played out.
+          const costs = deadlineTankCosts(board.due, { finish, ruleset, values, myTeamId });
+          deadline = { due: board.due.map((t) => ({ player: by.get(t) ?? t.give[0]!, target: t, ...(costs.get(t.key) ? { tank: costs.get(t.key)! } : {}) })), players: new Set(board.players.filter((p) => p.status !== "sold").map((p) => nbaNameKey(p.name))) };
           brainstormNote += `; deadline plan: ${board.daysLeft} days left, ${board.players.filter((p) => p.status === "sold").length} of ${board.players.length} sold, ${board.due.length} due`;
         } catch (e) {
           brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
@@ -667,6 +684,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     resign,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
+  // The tank tracker (Kyle, Dec 10 2026; docs/TANK-TRACKER.md): tonight's finish odds against the runs before, the
+  // call-ups and tonight's ideas; its alerts as one push. A failure never costs the sweep.
+  let tankNote = "";
+  if (finish) {
+    try {
+      const t = await refreshTank(db, { now: deps.now, ruleset, finish, ideas: tankIdeas({ league: ideas, ...(brainstormIdeas ? { brainstorm: brainstormIdeas } : {}) }), ...(deps.tankNotify ? { notify: deps.tankNotify } : {}) });
+      tankNote = `; ${t.note}`;
+    } catch (e) {
+      tankNote = `; tank failed: ${(e as Error).message}`;
+    }
+  }
   // The 2027 offseason plan from tonight's board and map (docs/OFFSEASON-PLANNER.md): the picks and standings are the map's.
   let offseasonNote = "";
   try {
@@ -682,6 +710,35 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote += `; dynasty plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}${tankNote}`;
   return { text, snapshot };
+}
+
+/**
+ * The deadline plan's due targets' tank costs (the tank tracker, Kyle, Dec 10 2026): each target's players found by name
+ * on tonight's rosters (mine for what I give, theirs for what I get; picks move no strength), played out on tonight's
+ * finish odds. A target with a name not on its roster tonight gets none.
+ */
+export function deadlineTankCosts(due: readonly DeadlineBoardTarget[], ctx: { finish: FinishSnapshot | undefined; ruleset: Ruleset; values: ReadonlyArray<Pick<HawksTeamValues, "teamId" | "players">>; myTeamId: string }): Map<string, TankCost> {
+  const out = new Map<string, TankCost>();
+  if (!ctx.finish?.inputs) return out;
+  const idsOf = (teamId: string, names: readonly string[]): string[] | undefined => {
+    const players = ctx.values.find((v) => v.teamId === teamId)?.players ?? [];
+    const ids: string[] = [];
+    for (const n of names) {
+      if (/\b(1st|2nd)\b/i.test(n) && /\b20\d\d\b/.test(n)) continue; // a pick
+      const hits = players.filter((p) => nbaNameKey(p.name) === nbaNameKey(n));
+      if (hits.length !== 1) return undefined;
+      ids.push(hits[0]!.id);
+    }
+    return ids;
+  };
+  for (const t of due) {
+    const give = idsOf(ctx.myTeamId, t.give);
+    const get = idsOf(t.teamId, t.get);
+    if (!give || !get) continue;
+    const c = tradeTankCost({ finish: ctx.finish, ruleset: ctx.ruleset, teamId: t.teamId, give, get });
+    if (c) out.set(t.key, c);
+  }
+  return out;
 }

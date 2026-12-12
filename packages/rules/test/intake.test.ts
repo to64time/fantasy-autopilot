@@ -6,9 +6,13 @@ const root = new URL("../../../", import.meta.url);
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
 const template = LeagueIntake.parse(read("leagues/templates/mlb-dynasty.intake.json"));
 const baseball = LeagueIntake.parse(read("leagues/baseball/intake.json"));
-const kyleText = readFileSync(new URL("leagues/baseball/sources/kyle-2026-12-08.txt", root), "utf8");
-const slackText = readFileSync(new URL("leagues/baseball/sources/slack-2026-12-09.txt", root), "utf8");
+/** The intake as it stood on Dec 9 2026 (Kyle's words and the league's Slack, before the CBA): the hand-filled tests start from it. */
+const before = LeagueIntake.parse(read("fixtures/rules/baseball-intake-2026-12-09.json"));
+const text = (p: string) => readFileSync(new URL(p, root), "utf8");
+const kyleText = text("leagues/baseball/sources/kyle-2026-12-08.txt");
+const slackText = text("leagues/baseball/sources/slack-2026-12-09.txt");
 const texts = (...more: Array<[string, string]>) => new Map<string, string>([["kyle-2026-12-08", kyleText], ["slack-2026-12-09", slackText], ...more]);
+const allTexts = () => texts(["aaa-cba", text("leagues/baseball/cba/aaa-cba.txt")], ["fods-2026-12-10", text("leagues/baseball/sources/fods-2026-12-10.txt")]);
 
 describe("quotes", () => {
   it("matches across curly quotes, dashes, case and line breaks", () => {
@@ -55,22 +59,46 @@ describe("the MLB intake", () => {
     expect(promoteIntake(template).ruleset).toBeUndefined();
   });
 
-  it("the baseball league's answers so far cite Kyle's words and the league's Slack, found word for word", () => {
-    const r = checkIntake(baseball, texts());
+  it("the baseball league's answers cite the AAA CBA, FODS's pages, Kyle's words and the Slack, found word for word", () => {
+    const r = checkIntake(baseball, allTexts());
     expect(r.ok).toBe(true);
     expect(r.issues).toEqual([]);
-    expect(r.quotes).toEqual({ checked: 10, found: 10, unchecked: 0 });
+    expect(r.quotes).toEqual({ checked: 83, found: 83, unchecked: 0 });
+    expect(r.blocking).toEqual([]);
     const answered = Object.fromEntries(baseball.fields.filter((f) => f.status === "answered").map((f) => [f.id, f.answer]));
-    expect(Object.keys(answered).sort()).toEqual(["league.commissioner", "league.communication", "league.format", "league.name", "league.salarySite", "league.takeover"]);
-    expect(answered).toMatchObject({ "league.salarySite": "fods", "league.format": "dynasty", "league.takeover": true });
-    // Kyle's card said Fantrax; the commissioner's "New site completely" (Dec 8) says FODS: a doubt, never a guess.
-    expect(baseball.fields.find((f) => f.id === "league.platform")).toMatchObject({ status: "doubt", answer: "fods" });
-    expect(r.forCommissioner.map((q) => q.id).sort()).toEqual(["draft.rookieDraft", "league.platform", "takeover.team", "takeover.terms"]);
+    expect(answered).toMatchObject({ "league.platform": "fods", "league.teams": 30, "league.season": 2027, "scoring.type": "points", "roster.bench": 11, "roster.minors": 100, "lineup.cadence": "daily", "trades.review": "commissioner", "contracts.capType": "luxury-tax-only" });
+    expect(answered["roster.starters"]).toHaveLength(9);
+    // The scoring is known line by line; the one doubt is whether an intentional walk also scores as a walk.
+    const scoring = baseball.fields.find((f) => f.id === "scoring.rules")!;
+    expect(scoring.status).toBe("doubt");
+    expect((scoring.answer as { rules: Array<{ stat: string; points: number }> }).rules.find((x) => x.stat === "p_qs")?.points).toBe(7);
+    expect(r.forCommissioner.map((q) => q.id).sort()).toEqual(["contracts.fees", "league.firstDay", "lineup.lock", "scoring.rules", "takeover.terms", "trades.deadline"]);
     expect(baseball.fields.map((f) => f.id)).toEqual(template.fields.map((f) => f.id));
   });
 
+  it("the Dec 9 intake (before the CBA) still checks clean", () => {
+    const r = checkIntake(before, texts());
+    expect(r.ok).toBe(true);
+    expect(r.quotes).toEqual({ checked: 10, found: 10, unchecked: 0 });
+  });
+
+  it("promotes to the draft ruleset kept in the repo, whose doubts are provisions", () => {
+    const res = promoteIntake(baseball, allTexts());
+    expect(res.missing).toEqual([]);
+    expect(res.ruleset).toEqual(requireRuleset(read("leagues/baseball/ruleset.v1.json")));
+    expect(loadRuleset(res.ruleset!).ok).toBe(true);
+    expect(res.ruleset!.provisions.map((p) => [p.id, p.status])).toEqual([
+      ["intake-league-firstDay", "ask-commissioner"],
+      ["intake-scoring-rules", "disputed"],
+      ["intake-lineup-lock", "disputed"],
+      ["intake-trades-deadline", "ask-commissioner"],
+      ["intake-contracts-fees", "disputed"],
+      ["intake-takeover-terms", "disputed"],
+    ]);
+  });
+
   it("flags an answer without a source, a wrong shape, a misquote, an unlisted source", () => {
-    const bad = structuredClone(baseball);
+    const bad = structuredClone(before);
     const set = (id: string, patch: Partial<IntakeField>) => Object.assign(bad.fields.find((f) => f.id === id)!, patch);
     set("roster.bench", { status: "answered", answer: 5 });
     set("league.teams", { status: "answered", answer: "twelve", source: { source: "kyle-2026-12-08" } });
@@ -84,7 +112,7 @@ describe("the MLB intake", () => {
 
 /** A small league filled in by hand: what a session would write after reading a CBA. */
 function filled(): LeagueIntake {
-  const x = structuredClone(baseball);
+  const x = structuredClone(before);
   x.sources.push({ id: "cba", title: "The league's CBA", kind: "cba", capturedAt: "2027-01-10", textPath: "leagues/baseball/cba/cba.txt" });
   const cbaRef = (quote: string) => ({ source: "cba", locator: "Pg. 1", quote });
   const answers: Record<string, [unknown, string]> = {

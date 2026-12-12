@@ -432,6 +432,11 @@ pushes; the Hawks' read, DM reads, offers and the claude.ai Slack connector all 
 - **Rules intake**: the digest is what a Claude session reads to fill `leagues/baseball/intake.json` (docs/LEAGUE-INTAKE.md),
   quoting each post word for word; nothing fills it by itself.
 - **Never**: a post, a reaction, a DM, joining a channel. The token has no write scope.
+- **Gwinnett's trade pitches** (Kyle, Dec 11 2026, his card "Slack DM as you"; `docs/BASEBALL-TRADE-AGENT.md`): the one
+  thing ever sent in this workspace. Each pitch he approves goes as a DM from him with a separate send-only app
+  (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), never with the read token. The hourly read hands every stored message to the
+  trade agent's tracker first (`readBaseballSlack` `talks`): an answer to a pitch is pushed as such ("Durham Bulls says
+  yes on your trade pitch") and the read's own DM push skips that post.
 
 ## Unverified until the first real read
 - The `search.messages` paging block's name (`paging.pages` is read first, `pagination.page_count` second) and whether

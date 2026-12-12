@@ -152,3 +152,24 @@ drop": the commissioner's, refused by the gate. Write kind `gleague-waive` (`^/n
 (`src/gleague.ts`) sends it only for an off-cap contract with $0 in every year sent and posts nothing otherwise. It
 confirms from a re-read (off the Hawks, or a waive pending) and returns the pages after the post. FODS answers with
 toasts (`showToast("...", "success")`), which `pageToasts` reads.
+
+## The baseball side, read only (Dec 10 2026)
+Kyle's baseball team (the Gwinnett Stripers, AAA) is on the same site under `/baseball/`, with the same login (Kyle,
+Dec 10 2026). `src/baseball.ts` reads its pages for the GM desk (`docs/BASEBALL-DESK.md`); it writes nothing, and the
+desk refuses any path outside `/baseball`. Leagues by `league_id`: MLB `1111…`, AAA `2222…`, AA `3333…`, High A `4444…`
+(`BASEBALL_LEAGUE_IDS`). What the pages look like:
+- **Roster** `/baseball/roster/<team uuid>`: the header's counts (`.roster-count-item`: "25/26", "Extensions 3/2"
+  with the names in a tooltip), ISBP and MiLB balances, a financials table by year (Total Payroll, Luxury Tax Limit,
+  Tax Space (+/-), Dead Cap), then one table per section (26-Man, 40-Man (Minors), Minors, IL, Restricted) whose rows
+  carry `data-player-id` and `data-milb`, and a contract cell per year: a dollar figure, `TC`, `ARB 1`-`ARB 4` (also as
+  `$ARB 4`), `UFA`, or `--`. The team's uuid is also in its Propose Trade link.
+- **Transaction log** `/baseball/activity?league_id=`: Date | Type | League | Team | Details, times in UTC ("Dec 11,
+  2026 2:40 AM"); without the league_id it lists all four leagues.
+- **Pending bids** `/baseball/bids/pending`, **waivers** `/baseball/waivers` (a single "none" row when empty),
+  **trade block** `/baseball/trade-block` (one `.trade-block-team` block per team, the player's contract and the
+  owner's notes), **calendar** `/baseball/calendar?league_id=&year=` (event, date, a "passed" / countdown column; "No
+  dates set for 2027 yet." on Dec 10).
+- **Offseason pages** (team control, team options, qualifying offers, arbitration, the draft room, the Rule 5 draft,
+  the FYPD lottery): mostly a state sentence ("The commissioner hasn't set …", "Draft Room is Closed") with forms
+  for the owner; `baseballPageState` keeps the words and tables without the forms, buttons and countdowns.
+- The cloud's `fods-page` read (a page kept whole) takes these paths too, stored with no league.

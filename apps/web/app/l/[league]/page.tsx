@@ -18,6 +18,17 @@ export default async function ThisWeek({ params, searchParams }: { params: Promi
       <TodoList needsYou={items.needsYou} fyi={items.fyi} emptyText={`Nothing is waiting on you in ${l.name}.`} back={`/l/${l.id}`} />
     </>
   );
+  if (l.sport === "mlb") {
+    return (
+      <>
+        {list}
+        <section className="card stack-sm">
+          <h2 className="eyebrow">The desk</h2>
+          <p>The morning read of Gwinnett, the AAA league and its Slack, and the offseason plan, are on the <a href="/baseball">Baseball page</a>.</p>
+        </section>
+      </>
+    );
+  }
   if (l.sport === "nba") {
     const hawks = await latestHawksPlan(l.id);
     return (

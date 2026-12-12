@@ -1,0 +1,468 @@
+Moneyball Dynasty - AAA CBA
+Google Doc 1MFhVEh8_o3HHkygCh7FVF-YxtfXpXqzx6p47JbxlV84 (linked from FODS's league pages), read through the Google Drive
+connector on Thu Dec 10 2026 (PST). The doc's own words, as plain text: bold and markdown escapes removed, tables kept
+as rows, struck-through words marked [struck through: ...].
+
+We Updates in the 2024-2025 Offseason
+
+League Overview
+
+Welcome to the Moneyball Dynasty AAA league. This league was founded in 2023, starting play during the 2024 season. The league comprises 30 teams based on real life AAA franchises. The league will consist of 2 leagues with 15 teams each (American league affiliates, National league affiliates) and each league will have 3 divisions of 5 teams each (East x2, Central x2, West x2) that mirror MLB’s league and divisional alignments.
+
+League Communication
+
+League communication will be based on the app Slack.
+
+Buy-in
+
+Each owner’s buy-in will differ, depending on their team salary. Entry fees will be collected via Fantrax Treasurer, which offers the league the flexibility to bill teams for individual transactions made throughout the season. Leaguesafe only utilizes this feature at the end of the league year.
+
+Each team will be billed on the first day of the league year, after acquiring players via free agency, after acquiring players via trade, and after the draft. If your team’s salary increases at any point, you must pay the difference, or the transaction will be reversed. Tax threshold rules also apply. See the salary and tax sections below for more details.
+
+Once a payment is made, it is non-refundable, barring unforeseen circumstances. Discuss these with the commissioner if situations arise. Once the regular season begins, payment is absolutely non-refundable.
+
+You will only be charged to increase your payroll. You will not be issued a refund for decreasing your payroll amount during the season.
+
+Payouts
+
+The initial prize pool will be set opening night, since the amount collected will be unknown.
+
+The orphan fund is a small transferable pot (from league year to league year) to help new owners take over orphan teams. This money is set aside to make the rosters more desirable with a discounted payroll entry fee. The dynasty pot is set aside for a team winning 2 championships in a three year period. The orphan fund and dynasty prize go hand-in-hand, meaning that sometimes we may have to pull money from the dynasty prize to help orphan teams get filled, and if we don’t have a lot of orphans to fill, we can transfer the left over fund money to the dynasty prize pool.
+
+Below, these are percentages that will be used to calculate the payouts:
+
+Division Winners: 24% of the pot, divided by 6 teams (4% each)
+
+League Champions: 30% of the pot, divided by 2 teams (15% each)
+
+Champion: 40% of the pot
+
+Remaining: 6%, transferred to orphan fund/dynasty prize.
+
+Commissioner Team
+
+Overall Commissioner: Dan (Tacoma)
+
+The overall commissioner is responsible for running the league as a whole. They are the final say on rules interpretations, disputes, and anything the rules may not cover initially. The commissioner is responsible for fees collection, replacing owners, updating rules, proboards, fantrax, and google docs.
+
+Assistant Commissioners: Will (Durham), Bradley (Jax), Jim (Norfolk), Trey (OKC), Nathan (Worchester)
+
+Assistant commissioners are relied on to enforce rules, answer questions, edit docs/fantrax rosters, etc. They are not expected to run the league fully, but act as a helping hand for the commissioner.
+
+Salary Cap/Floor
+
+There is no salary cap/floor.
+
+MiLB/Minors players do not count towards the salary cap.
+
+Luxury Tax Line/Thresholds/Penalties
+
+Our tax threshold will always be a year behind the real MLB, so we have advanced notice on future years. (We use the Luxury Tax Salary on spotrac for initial contract data of players)
+
+[struck through: 2024: $233,000,000]
+2025: $237,000,000
+2026: $241,000,000
+2027: $244,000,000
+
+Our league will follow the same luxury tax thresholds, with the following penalties:
+
+| Band | 2025 Payment | 2026 Payment | 2027 Payment |
+| $0 → League Min x 20 players | $10.00 | $10.50 | $11.25 |
+| League Min → $50M | $17.00 | $17.00 | $17.00 |
+| $50.001M → $70M | $8.50 | $8.50 | $8.50 |
+| $20m increments up until the tax line | $8.50 | $8.50 | $8.50 |
+| $210.001M → Tax Line | Tax Line (237M) $12.00 | Tax Line (240M) $13.50 | Tax Line (244M) $15.00 |
+
+| Team Spending | Dollar per million increment (First season Over) | Dollar per million increment (Second Season Over) Repeat Offender | Dollar per Million increment (Third Season Over) Repeat Offender |
+| $000,000,001 to $20,000,000 over the tax threshold | $0.75 per $1m spent. | $1.25 per $1m spent | $2.00 per $1m spent |
+| $20,000,001 to $40,000,000 over the tax threshold | $1.00 per $1m spent | $1.40 per $1m spent | $2.30 per $1m spent |
+| $40,000,001 to $60,000,000 over the tax threshold | $1.45 per $1m spent | $2.03 per $1m spent | $3.34 per $1m spent |
+| $60,000,001+ over the tax threshold | $2.00 per $1m spent | $2.75 per $1m spent | $4.15 per $1m spent |
+
+Repeat offenders are defined as any team that has paid a luxury tax fee for two consecutive seasons. If a team goes a full season without crossing the tax threshold, they are no longer considered a repeat offender.
+
+Rosters
+
+Maximum: 26 players (28 players from 30 days before the regular season ends thru playoffs)
+
+Minimum: 20 players
+
+Injured List: Unlimited (does not count towards roster constraints)
+
+MiLB: no min, 100 max (not including those on 40 man)
+
+Starting Pitchers: MAXIMUM OF 6 ON ACTIVE ROSTER
+
+40 Man Rosters
+Any player on your active roster, players that were DFA’d OFF the active roster, players on the 10-15 day Injured Lists, and players with option years used count towards a franchise's 40 Man Roster.
+
+Any player on the 60 day Injured List or Restricted List do NOT count towards a 40 Man Roster.
+
+To be eligible for the postseason; players must be on a franchise’s 40 Man Roster prior to the postseason eligibility deadline set by the Commissioner’s Office. This is typically 30 days prior to the end of the Regular Season.
+
+To remove a player from the 40 Man Roster: They must be DFA’d with the note in the transaction post that you want them removed from your team’s 40 Man.
+
+Injured Lists
+10 Day Injured Lists: Hitters
+15 Day Injured Lists: Pitchers
+
+60 Day Injured Lists: Players must remain on the IL for 60 calendar days. These can be retroactive to the date the player was placed on the 7/10/15 day ILs.
+
+Regular Season Schedule
+
+The league will utilize a 162 game schedule. Matchups are two days long during the week (Monday/Tuesday and Wednesday/Thursday due to travel) and one day long on weekends. Doubleheaders will be utilized during weekend series (Friday - Sunday) to allow for a full length playoffs.
+
+Playoffs
+
+We will follow the MLB playoff format. Each league will have six automatic qualifiers seeded 1-6. Divisional winners receive seeds 1-3, by record, and seeds 4-6 are wildcards (next three best teams not winning divisions) who compete in a 3 game series.
+
+Series Format:
+
+NL/AL WS: 3 games
+
+NL/AL DS: 5 games
+
+NL/AL CS: 7 games
+
+World Series: 7 games
+
+Tie-breakers:
+
+1. H2H
+
+2. Fantasy Points Scored
+
+3. Coin Flip
+
+Starting Lineups
+
+C
+
+1B
+
+2B
+
+SS
+
+3B
+
+OF (3)
+
+Utility
+
+SP (2)
+
+RP (4)
+
+Total: 15
+
+Minors Player Eligibility
+
+To be eligible for the minors, a player must be:
+
+1. Have option years remaining (see options) OR;
+
+2. Clear waivers
+
+Scoring Settings
+
+We utilize a head to head points scoring system that we developed to make starting pitchers and hitters more equal in value. These can be seen on Fantrax.
+
+Matchup Tiebreaker
+
+1. Bench Points
+
+2. Batting average
+
+3. OBP
+
+4. Coin toss
+
+MLB Unrestricted Free Agency (UFA)
+
+Each offseason, teams will be able to acquire players via free agency. The first 7 rounds of free agency will be proboards bidding with a deadline of 5pm EST. A provision added to make sure we don’t have bidding wars that last for multiple days, any team that places a bid from 12pm to 5pm on the deadline date will have the right to blind bid for the player. (Bid will be sent to another owner designated that is not in on the bidding) The blind bid MUST be at least 1 point higher than the highest proboard bid (highest proboard bidder can choose not to increase their bid). The maximum contract length is 8 years, however, teams are encouraged to keep contracts as life-like as possible (some shorter in length) for salary purposes and league longevity.
+
+Team’s may submit multiple offers, but the FINAL offer is the one that is used.
+
+After 5-7 rounds of blind bidding; Free Agency reverts back to open-style bidding on proboards.
+
+A valid bid consists of contract length (in years), yearly salary amount, team options (if any) and a total point value.
+
+League minimum contracts are as follows:
+
+2024: $720,000
+
+2025: $740,000
+
+2026: $760,000
+
+2027: $780,000
+
+Players are awarded on a point system basis. This is determined via the free agency calculator provided to the league.
+
+If a free agency signing puts a franchise over their respective payroll (buy in total) the franchise has 48 hours to pay the newly payroll fee to the league office, or the transaction will be reversed and the player will go back to free agency. A team has 24 hours to create roster space for any player signed or the auction becomes invalid and the player is released back to Free Agency.
+
+Teams must increase the point by 1 point for a new bid to be valid.
+
+Team options may be added to the back end of a contract offered with the following limitations:
+
+1 and 2 year contracts → maximum of 1 team option
+
+3 and 4 year contracts → maximum of 2 team options
+
+5+ year contracts → maximum of 3 team options
+
+EACH team option offered carries a 30% buyout.
+
+Auctions must go [struck through: 24 hours] 48 hours with no legal additional bids before a player is considered won.
+
+In-season free agency (first pitch of opening day to the playoffs) are only allowed to be one year deals.
+
+The commissioner will add all players won, so long as the teams financial status is also okay, by first pitch of all MLB games of that given day. If any player is won after that time, they will be added on the consecutive day.
+
+For Korean/Japanese/Cuban players they will follow the rules below AFTER they sign in real life with a MLB team.
+
+Korean Posting System
+
+We will follow the same rules as here: Korean Posting System | Glossary | MLB.com (https://www.mlb.com/glossary/transactions/korean-posting-system)
+
+Release fee gets charged as a dead money penalty for the current season.
+
+Japanese Posting System
+
+Rules: Japanese Posting System | Glossary | MLB.com (https://www.mlb.com/glossary/transactions/japanese-posting-system)
+
+Release fee gets charged as a dead money penalty for the current season.
+
+Cuban Professional Players
+International Free Agency -- Cuba (Professional) | Glossary | MLB.com (https://www.mlb.com/glossary/transactions/international-free-agency-cuba-professional)
+
+MiLB Free Agency
+
+Any signing bonus pool money left over from the FYPD can be used to sign prospects. This is one flat dollar amount you’re offering the prospect.
+
+MiLB Free Agency is for any player that meets the <130 at bats; <50 innings pitched threshold. No veterans or players over that threshold.
+
+To beat a previous bid, a new bid must increase the value by $1,000.
+
+Same rules apply as UFA free agency with a 24 hour auction window.
+
+Minimum bid: $1,000
+
+If a player receives a MLB offer AND a MiLB offer at the same time, the MLB offer takes precedence.
+
+International Players
+
+The IFA period will run from January 17th to the end of the Regular Season.
+
+Bidding follows the same rules as MiLB.
+
+Only players that are signed during the current real life IFA period are allowed to be signed here. No past players. Past players can be signed using leftover FYPD money in our MiLB bidding.
+
+Each team is awarded an International Signing Bonus Pool allotment from the league office. This money does NOT roll over from year to year. The money is awarded as follows:
+
+Competitive Balance Round B Teams*: $6,431,000
+Competitive Balance Round A Teams*: $5,899,600
+All others: $4,732,700
+
+*If a team receives a Round B and Round A selection, Round B takes precedence.
+
+Any team who signs a player that was extended a Qualifying Offer will have $500,000 deducted from their ISBP allotment for the following season.
+
+Teams that exceed the luxury tax will have $1,000,000 deducted from their ISBP allotment from the current season.
+
+Qualifying Offer
+
+Teams may extend a qualifying offer to a pending free agent that remained on their active roster from Opening day to the end of the regular season (excluding time spent on the Injured List). These amounts are based on real life dollar figures. This is essentially a one year deal offer.
+
+The player then goes into unrestricted free agency, with the first bid being the qualifying offers. Teams must beat that current bid to have a valid bid. UFA bidding rules apply.
+
+2024 Qualifying Offer: $19,650,000
+
+2025 Qualifying Offer: 21,050,000
+
+Teams who offer qualifying offers should also make bids on their player. If a player receives no bids, he essentially accepts the qualifying offer from the previous franchise.
+
+If a player receives multiple offers, the highest offer wins. This is why it’s imperative you make offers to your own players. There is no matching system.
+
+If a player that was offered a QO signs with a new team, the original team receives a Competitive Balance Round B pick in the upcoming FYPD.
+
+| Tax Status in Previous Season | 1st Signing (Draft Pick Forfeited) | 1st Signing (ISBP Money Forfeited) | 2nd Signing (Draft Pick Forfeited) | 2nd Signing (ISBP Money Forfeited) |
+| Non-Taxpayer | 2nd Highest | $500,000 | 3rd Highest | $500,000 |
+| Taxpayer | 2nd and 5th Highest | $1,000,000 | 3rd and 6th Highest | $0 |
+
+Team Control
+
+Denoted in green on the roster docs. Team control is defined as the first three years of a player's MLB service time (sometimes 2 depending on Super 2 status). These years are not fully guaranteed in the future. Once the league opens up its new league year, teams will have a period where they can decline to offer a team control salary to a player, thus releasing them (without penalty) and the player becomes a free agent. Once the team control salary is offered, the player can only be released via waivers with a partial cap hit penalty applied. If a player signs a contract extension in real life, these may be applied instead of the team control salary.
+
+Arbitration
+
+Denoted in pink on the roster docs. During a player’s arbitration years, we will match the player’s real life arbitration salary. Teams can either accept this new amount, or decline it. If they decline, the player then goes to free agency. If they accept, this is the salary figure that the player will play for for that given league year. If a player signs a long term contract during arbitration, you can apply for this contract instead of the one year arbitration figure. If you decline the long term contract, the player becomes a free agent.
+
+Non-Tendered Players
+If a player is non-tendered in real life you are still eligible to control the player through their control years. You can match the new contract a player signs in real life, or decline (like arbitration already is).
+If a player does not sign a new contract in real life, you can extend the player using the contract extension rules for 1 year @ the percentages below:
+
+Players with Option Years Remaining
+
+Players initially start off with three option years if they are in team control or arbitration years. These are tracked next to a player's name on the roster docs. Once you send a player down, an option year is used, which means that that player can be sent down as many times as you want for that given year. Once the new league year starts, a new option year must be used. No player can be sent down to the minors more than five times in a given calendar year. If a team wants to send a player down a sixth time, they MUST clear waivers.
+
+Once a player settles their final year of arbitration option years are no longer usable.
+
+If a team options a position player to the minors they must remain there for 10 calendar days before they are eligible to be called back up. Pitchers must remain in the minors for 15 calendar days.
+
+Exception: If the player is replacing a player put onto the IL as a corresponding move then they are eligible regardless of the date sent down.
+
+Designating a Player for Assignment (DFA)
+
+If you use all of a player’s option years, you may still send them to your minors. The player must clear waivers to be eligible to be sent down. You MUST state that you are placing a player on waivers for DFA purposes (the commissioner team is NOT responsible for interpreting your roster moves). Once they clear, they are allowed to be transferred to your minors. If you call them up, they must clear waivers again to be sent back down. If a player gets claimed, you may retract the player from waivers. If you do this, that player is not waiver eligible again for 30 calendar days. The waiver period is 48 hours.
+
+Designating a player for assignment only removes them from your active roster. Their contract still counts towards your payroll.
+
+This was added due to a loophole teams could use to bury bad contracts.
+
+Waivers (with intentions to release)
+
+Teams can waive (with intentions to release) players at any time. The current season is 75% guaranteed, while future seasons are only 50% guaranteed.
+
+Waivers last for 48 hours. If no team claims the player, the player is released and enters free agency. If a player is claimed, the claiming team assumes the full contract of the player. If multiple teams claim a player, the team with the lower winning percentage receives the player.
+
+Releasing Players in Minors
+
+ANY player with service time is released in accordance to the waiver rules listed above.
+
+ANY player with zero service time is just released.
+
+Null and Void Contracts
+
+You are able to completely void a contract if one of the following situations apply:
+1. Player dies while under contract.
+2. Player receives a prison sentence of 1 year or more under contract.
+
+You DO NOT get to void a contract if a player retires.
+
+Trades
+
+Trades will be posted on proboards, with each team providing acceptance and reasoning to the league. Owners are responsible for proposing and accepting trades on Fantrax. When accepting a trade, please post the full trade, not just the word “accept”. All aspects of a trade must be posted.
+
+Trades have a 48 hour window to be reviewed by the commissioners office. If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.
+
+Once a deal is posted on proboards and accepted on proboards, it is final.
+
+Once a deal is proposed on fantrax and accepted on fantrax, it is final.
+
+The reversal of trades happens if:
+1. The trade puts a team over the roster limits (teams must post corresponding moves in the trade thread)
+2. The trade puts a team over the salary cap/luxury tax and payment is not made within 48 hours.
+
+What can be traded?
+
+Players, ISBP money, and Competitive Balance Round Picks (stipulations apply).
+
+Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.
+
+Regular draft picks CANNOT be traded (Except for the startup draft). Once the MLB allows this, we will open the idea here.
+
+Teams may utilize a Player to be Named Later (PTBNL) so long as a list of exceptions and a TBD date are included in the trade. These must be decided prior to the end of the regular season.
+
+Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.
+
+ISBP money CAN be traded, under the following stipulations:
+
+No team can acquire more than 60% of the ISBP allotment via trade:
+
+-If you received $6,431,000 the most that can be acquired via trade is $3,858,600
+-If you received $5,899,600 the most that can be acquired via trade is $3,539,760
+-If you received $4,732,700 the most that can be acquired via trade is $2,839,620
+
+Trade values are considered BEFORE any penalties accrued for signing QO players or exceeding the luxury tax.
+
+Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection (i.e. a 2022 FYPD prospect cannot be traded before the completion of the 2022 real life world series). This time period is essentially three months.
+
+Players are paid on a PER GAME basis, which means that if you trade a player after games have been played, you are NOT trading their full salary, but only what remains to be paid.
+To calculate this, take their yearly salary for the current year and divide it by 162; then multiply that number by however many games we have played at the time of the trade.
+
+For example, Bryce Harper gets traded after game #53. His per game salary is $169,991. He has already been paid $9,009,497, therefore, his salary remaining to be paid by the new team is $18,528,965.
+
+Trade Deadline
+
+The trade deadline occurs roughly two months before our regular season ends. Dates will be announced at the beginning of each league year.
+
+2024 Deadline: To be decided
+
+First Year Player Draft
+
+Our FYPD will consist of any player that was SELECTED and SIGNED in that given year FYPD.
+
+The draft order is determined via the draft lottery. The top 6 picks are determined with the lottery, with the rest being filled in by regular season record (playoff tie-breakers used to break ties).
+
+The draft lottery percentages (#1 pick odds) are as follows:
+
+| Place | #1 Pick Odds | Place | #1 Pick Odds | Place | #1 Pick Odds |
+| 1 | 16.50% | 7 | 5.50% | 13 | 0.90% |
+| 2 | 16.50% | 8 | 3.90% | 14 | 0.76% |
+| 3 | 16.50% | 9 | 2.70% | 15 | 0.62% |
+| 4 | 13.25% | 10 | 1.80% | 16 | 0.48% |
+| 5 | 10.00% | 11 | 1.40% | 17 | 0.36% |
+| 6 | 7.50% | 12 | 1.10% | 18 | 0.23% |
+
+Each year, our teams will be paired with their real life affiliate counterparts to figure out the draft order. Wherever the real life team falls, that is where their fantasy counterpart drafts. This is done to remove the human element from the draft lottery process. Playoff teams are slotted 19-30 based on their finish in the playoffs (by regular season record). This means that the World Series runner-up will always pick #29, with the Champion picking #30.
+
+Example: In the Moneyball Dynasty league, Tampa Bay finishes the regular season with the worst record. In real life, Baltimore finishes with the worst record. Tampa Bay and Baltimore are now paired together, and wherever Baltimore finishes in real life is where Tampa Bay will pick.
+
+Once the draft order is set, teams are allotted a bonus pool of money (based on draft slot). This money must be used to make every pick in the draft. The signing bonus (based on real life dollar figures) is then taken from this pool. If you go over slot value for a player, be wary, you must go under slot somewhere else to make up the difference. Any draft selection that puts your bonus pool allotment in the negative will be reversed with the loss of the draft pick in question. It is the owner’s responsibility for adhering to this rule.
+
+The rookie draft is 6 rounds long.
+
+Competitive balance Round A/B picks:
+
+Round A:
+-The 7 lowest payrolls are entered into a lottery weighted by winning percentage.
+–Lowest Win Percentage (70 balls) → Highest Win Percentage (10 balls)
+—Teams tied by Win Percentage split the possible selections
+-4 selections are drawn; these teams receive CB Round A Selections in the upcoming FYPD.
+
+Round B:
+-Any team that loses a player that was extended a Qualifying Offer, ranked by WPerc.
+
+Any team that exceeds the luxury tax by $40,000,000+ has their first selection moved back 10 slots.
+
+Contract Extensions
+
+Each offseason, teams are allowed to extend up to two contracts of any player (excluding team control/arbitration players) with at least one year remaining. The contract value is 150% of the highest paid year (usually denoted in the player name comments). Contract extensions may add up to 8 years onto a player's current contract. Arbitration players are allowed to be extended once their final year of Arbitration has been decided.
+
+Contract extensions are only available in the offseason.
+
+Contract Restructures
+
+Each franchise gets one contract restructure per year. You can move up to 50% of a player's salary in a given year to another year as one lump sum movement. Players' contracts can only be restructured one time. Contract restructures are only available in the offseason.
+
+Tanking Offenses/Collusion
+
+Tanking is defined as purposely leaving fantasy points on your bench. If you leave a star player on your bench in lieu of a utility player, this will be considered tanking.
+
+Tanking is not defined as setting a bad lineup. Sometimes we make lineup decisions that don’t always work out the way we hope. Tanking is defined as blatantly disregarding the competitive nature of the league to better position your team for a higher draft slot. Usually this is committed during the lineup submitting phase.
+
+Due to the daily activity of the league, it will take multiple infractions for an owner to be removed. This policy keeps the integrity of the league, but also provides reasoning for “life happens” moments.
+
+The following will be enforced for tanking:
+
+1st, 2nd, and 3rd offense: Verbal warning
+
+4th, 5th, and 6th offense: Loss of $5m in salary cap (for each offense) for next calendar season
+
+7th offense: Loss of lowest pick in next year’s draft (if no pick is had, another $5m fine)
+
+8th offense: loss of highest pick in next year's draft (if no pick is had, a $15m fine).
+
+9th offense: Removal from league.
+
+Collusion is unacceptable. It is extremely detrimental to a league’s integrity, and will be dealt with swiftly. Collusion is grounds for immediate removal from the league.
+
+Other Policies
+
+If anything is not covered in the initial CBA, the commissioner reserves the right to act in the best interest of the league (with league input). An initial decision will be made and entered into the rulebooks immediately, followed by a revision in the offseason to deal with any other issues that may arise
+
+Rule Changes
+
+Rule changes must be approved by 70% of the league, and will be enacted for the following season.

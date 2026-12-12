@@ -600,6 +600,7 @@ Kept verbatim so nothing of the old wording is lost.
 - The deploy (about 6:32 PM PST), asked after #140 was found merged but not deployed (production still #137) and #141's
   CI was about to finish (multiple choice): **"Deploy after #141"**: one Deploy jobs run once #141 merged, putting #140
   and #141 live together (Deploy jobs run 62).
+- (CI on pull requests was replaced on Dec 11 2026 by no CI on pull requests at all: see that date.)
 - CI minutes (about 7:15 PM PST), after November's 2,000 free GitHub Actions minutes ran out, all on CI: **"cut this
   repo's GitHub Actions usage"**, in one PR: skip CI on docs-only changes (a passing status instead if `main` requires
   "check"; it does not: no branch protection); a concurrency group cancelling a PR's run on a new push, never a run on
@@ -679,7 +680,7 @@ Kept verbatim so nothing of the old wording is lost.
   not fixed items; `docs/ARCHITECTURE.md` → "The Nov 24 2026 audit's leftovers"). Two-ways toward the 15 is not
   decided by the system: a commissioner question (provision `two-ways-main-roster`). The PR for it: **"Open PR and merge"** (PR #153).
 - GitHub and Vercel usage (about 7:30 PM PST, after a review of November's usage; multiple choice): for Vercel
-  **"Stop Claude-branch previews"** and **"Skip builds when site unchanged"**; for CI **"CI only when PR is ready"**.
+  **"Stop Claude-branch previews"** and **"Skip builds when site unchanged"**; for CI **"CI only when PR is ready"**. (Replaced Dec 11 2026: no CI on pull requests; see that date.)
   Lives in `apps/web/vercel.json` (`claude/**` make no deployment), `apps/web/ignore-build.sh` (a merge changing only
   docs, the worker, the PC executor or tests builds no site), Vercel's "skip unaffected projects" setting, and
   `.github/workflows/ci.yml` (drafts run nothing; sessions open PRs as drafts). CLAUDE.md → Commands → CI and Vercel.
@@ -874,3 +875,137 @@ Kept verbatim so nothing of the old wording is lost.
   Slack app ("Baseball league reader") was created and installed from his browser; 12:52 PM: **"take over my cpmuter
   and do that please"** for the token: everything around it was done for him, and the token's paste into Trigger.dev
   stays his (Ctrl+V, Save), as CLAUDE.md says for every secret.
+
+**Dec 10** (Thu, about 1:35 PM PST; the project chat, then the thread "Build the Hawks tank tracker")
+- **"ok lets start with 1"**, picking the first of the project chat's ideas: "Tank tracker. Shows live standings
+  against the bottom 3, your lottery odds, and which of your moves would win you games. It warns you before a lineup or
+  trade hurts the tank." Built on his targets of Dec 6 (a bottom-3 finish; "Keep best lineups on auto": the tracker
+  never changes a lineup, it says what the day's game is worth). Lives in `@fa/planner` `nba/tank.ts`,
+  `apps/worker/src/lib/hawks-tank.ts`, the Tank tab, `leagues/hawks/front-office.json` `tank`, and the autopilot's
+  guard `leagues/autopilot.json` hawks `limits.tankGuard`; `docs/TANK-TRACKER.md`. The guard's levels (1 win, 2 points
+  of bottom-3 chance) and the push thresholds are the build's picks, not his words: each change goes in those files.
+
+**Dec 10** (Thu, about 5:15-5:35 PM PST; the project chat, then the thread "Get ready for the baseball league")
+- **"i have my baseball team now"**, with his FODS roster link (`/baseball/roster/1db017ca-548e-4e3c-a419-863e4981d64d`):
+  the **Gwinnett Stripers** in the Moneyball Dynasty AAA league. Settles the intake's `takeover.team` and
+  `leagues/baseball/slack.json` `myTeam`. With the commissioner's "New site completely" (Dec 8), the league runs on
+  FODS only; his card of Dec 8 ("Fantrax plus FODS, like Hawks") is replaced by that (`league.platform` = fods).
+- **"please do a deeep dive on everything in this league"**, then **"so when you do the deep dive make sure its the
+  baseball one"**: the AAA league's pages under FODS's `/baseball/` only, never the NBA league. The deep dive is a Claude
+  Doc: https://claude.ai/artifact/BWujruNryhW7NMMenmdCxV.
+- **"also just so you know the baseball log in is the same as the basketball. same site just differernt part"**: a
+  cloud read of FODS's baseball pages reuses the stored `FODS_USERNAME` / `FODS_PASSWORD` (Nov 21's override covers
+  this login); no new secret.
+- **"ok i signed in"** and **"take over my computer and do what you have to"**: the deep dive read FODS in his PC's
+  browser pane after he typed his own sign-in (Claude types no password).
+
+**Dec 10** (Thu, about 6:41 PM PST; the project chat, then the thread "Build the baseball GM desk")
+- **"and start on 1 if you can do both"**, picking the first of the project chat's baseball builds: "Baseball GM desk.
+  A morning read of your roster, the league's moves and the Slack, with pushes when something matters." Built read
+  only (FODS's `/baseball/` pages in the read-only cloud browser with the stored FODS login; nothing acts for the
+  league, nothing posts in its Slack). Lives in `@fa/connector-fods` `baseball.ts`, `@fa/planner` `mlb/desk.ts`,
+  `apps/worker/src/lib/baseball-desk.ts`, the site's Baseball page and `leagues/baseball/desk.json`;
+  `docs/BASEBALL-DESK.md`. The hour (after 8 AM PT), the Monday read of all 30 rosters and what counts as mattering
+  are the build's picks, not his words: each change goes in `desk.json` or `mlb/desk.ts`.
+
+**Dec 10** (Thu, about 6:39 PM and 7:09 PM PST; the project chat, then the thread "Build the baseball projection model")
+- **"ok whats a list of things we an do in baseball"**, then **"lets start with 2"**: "Player values for this league.
+  The projection model turned into rankings and dollar values under FODS's scoring and contracts." No 2027 direction
+  is picked yet, so the values are computed for compete, retool and rebuild alike (`mlb/src/fa_mlb/value.py`
+  `DIRECTIONS`; `fa-mlb values`).
+- The data card of Dec 8 ("Pull MLB's free data in bulk for your personal model?"): **"Pitch-level history too,
+  private"** (not the recommended "Summaries only, polite pace"): a one-time pull of every MLB and Triple-A pitch
+  since 2015 over a few nights, then daily, kept private, accepting that it is bulk in MLBAM's wording and that an IP
+  block is the risk. `mlb/policy.json` `mlb_backfill` and `savant_pitch_level` = `allowed`; the polite client's pace
+  stays (1 request a second, backoff, cache).
+
+**Dec 10** (Thu, about 7:50-8:11 PM PST; the project chat, then the thread "Plan Gwinnett's 2027 offseason")
+- **"start with 3 then work your way down. do deep dives on each one of these"**, on the project chat's list: 3 =
+  "Offseason and contract planner. Who to keep, extend or cut, and how to use the $26.6M of room.", 4 = "Trade
+  finder. Moves Woodruff's contract and the vets for fair asks, and finds young talent.", 5 = "Draft and prospect
+  board. For the 6-round rookie draft and the thin farm." Built in that order, each a deep dive with a write-up
+  (`docs/BASEBALL-OFFSEASON.md`, `mlb/src/fa_mlb/offseason.py`, `fa-mlb offseason`).
+- His card (8:11 PM PST), "Pick Gwinnett's direction for 2027": **"Compete for the NL East"** (the recommended option,
+  over retool and full rebuild). `leagues/baseball/offseason-2027.json` `direction.chosen` = compete; the planner,
+  trade finder and draft board aim at it, and show retool and rebuild only for comparison.
+- His card (8:32 PM PST), "Go over the luxury tax line in 2027 to win the NL East?": **"Up to $20M over if needed"**
+  (the recommended option, over "Stay under the line"). The plan in force is the Cole restructure ($18M of 2027 moved
+  to 2028) plus up to $20M over the $244M line, accepting the second-offense tax, the $1M ISBP cut and a third straight
+  season over in 2028. `leagues/baseball/offseason-2027.json` `budget`; the offseason planner's "restructure, up to
+  $20M over" plan and the trade finder work inside it.
+
+**Dec 10** (Thu, about 8:20 PM PST, written as Dec 11 at first; the thread on GitHub's "90% of the Actions minutes" email)
+- Actions minutes, after GitHub's email that 90% of December's 2,000 were used by Dec 11 ("i thought you fixed
+  this"). What the runs showed: the November cuts work (59 draft runs skipped at no cost), but CI still ran 134 times
+  at about 11 minutes each (the tests alone take 14 minutes; about 13 pull requests a day on Dec 7-8), about 1,400
+  minutes; Deploy jobs about 100 (44 runs), Set up database and Trigger.dev runs about 13. Asked multiple choice
+  (sessions test and no PR CI; that for December only; CI tests only what changed; a runner on his PC), he answered
+  **"how can i make it so i dont run out"**. Read as the first choice, the only one that cannot run out: **no CI on
+  pull requests or pushes**; each session runs `pnpm check` in its own container before its PR is merged; the CI
+  workflow runs only when he starts it by hand. The reading is the session's, not his words: a runner on his PC or
+  CI on changed packages only stay open if he wants GitHub's check back. Replaces Nov 22's CI on each pull request
+  and Nov 30's "CI only when PR is ready" (drafts are no longer needed). Lives in `.github/workflows/ci.yml` and
+  CLAUDE.md → Commands → CI.
+
+**Dec 11** (Fri, about 7:43 AM PST; the thread "Cut GitHub Actions minutes")
+- With GitHub's usage page (1,806 of the account's 2,000 December minutes; this repo about 1,495, 80% of the account's
+  cost): "is project is using all my mins", then **"we need to come up with a plan that makes this stop"**. What the
+  runs showed: CI on pull requests was 1,388 of the repo's 1,496 minutes (93%); no CI run since PR #244 merged (Thu
+  Dec 10, 8:32 PM PST); the rest is Deploy jobs (95, 44 runs, about 2 minutes each, nearly all with a change to the
+  jobs), Set up database (9) and Trigger.dev runs (4). No workflow has a schedule: every automation runs on
+  Trigger.dev, Vercel or claude.ai, none on Actions. Read as: keep CI off pull requests; Deploy jobs only when the
+  jobs changed and once per batch of merges; a check of the month before each deploy (`pnpm actions:minutes`, Kyle
+  asked past 1,600); a lighter deploy (the jobs' typecheck only) and shorter time limits. The plan is the session's
+  reading of his ask, not his words. The $0 Actions budget in GitHub's billing (a hard stop at 2,000; only deploys
+  pause until the 1st, the automations keep running), asked on a card: **"Yes, I'll set the $0 budget"** (8:04 AM
+  PST); he sets it himself, a session never changes billing. Lives in
+  `.github/workflows/`, `tools/actions-minutes.ts` and CLAUDE.md → Commands → Actions minutes.
+
+**Dec 11** (Fri, about 8:08-8:41 AM PST; the project chat, then the thread "Build Gwinnett's offseason autopilot")
+- Picking from the project chat's list of baseball autopilots: **"lets start with 1"**, item 1 being "Offseason
+  autopilot: place the planner's bids and tenders on FODS for you, each one only after your Approve". Read as: the
+  offseason planner's bids and raises, and the restructure, each sent on FODS by the cloud only after his Approve on
+  that row; the tenders as a list he sends himself until FODS's tender form has been seen. Lives in
+  `leagues/baseball/offseason-moves.json`, `leagues/autopilot.json` `gwinnett` (`offseason_bid`, `tender`,
+  `restructure` at approve), `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`.
+- On "Merge the Gwinnett groundwork PR and set up the database?": **"Merge, set up database"** (8:41 AM PST). PR #247
+  merged (Gwinnett registered as `gwinnett`, migration 0020's move types); Set up database ran; the jobs deploy once,
+  after the other baseball autopilot PRs.
+- On "Cole looks already restructured once. Which contract should the restructure use?": **"Woodruff: $14.5M, 2027 to
+  2031"** (8:41 AM PST). Replaces the planner's Cole $18M 2027 → 2028 (Dec 10): Cole's FODS contract shows minus $18M
+  in 2029, an earlier restructure, and the CBA says "Players' contracts can only be restructured one time". Still
+  proposed for his Approve like every move. Lives in `leagues/baseball/offseason-moves.json` `restructure`.
+
+**Dec 11** (Fri, about 8:10-8:21 AM PST; the project chat, then the thread "Build Gwinnett's trade agent")
+- **"all of them if you can"**, to the project chat's list, whose item 2 is "Trade agent. Sends fair offers from the
+  trade finder to the right GMs and tracks their replies." Built as `docs/BASEBALL-TRADE-AGENT.md`: the trade finder's
+  offer sheet (`fa-mlb offers`, `leagues/baseball/trade-offers.json`), two pitches a day at most, both sides gaining,
+  never one-sided or a core player, one talk a team, the answers read and pushed. The checks and their numbers
+  (`leagues/baseball/trade-agent.json`) are the build's picks, not his words.
+- His card (8:21 AM PST), "How should Gwinnett's trade offers reach the other GMs?": **"Slack DM as you"** (the
+  recommended option, over "FODS Propose Trade" and "DM first, FODS on a yes"): each pitch, on his Approve of that
+  message, is a DM from him in the AAA Slack with a new send-only app (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), his one
+  token paste; a yes is his to make on FODS himself. This is the one exception to "nothing is ever posted" in the
+  baseball workspace (CLAUDE.md, docs/SLACK-INTEL.md). Tier `gwinnett` `trade_pitch` approve; ladder
+  `trade_propose` approve (the registration, PR #247).
+- **"merge it then go to basekball"** (9:12 PM PST, to the coordinator's offer to merge the weekly report and
+  trade agent PRs): PR #249 merged with PRs #242 and #243 under it (it was built on them); the jobs go live with the
+  baseball batch's one Deploy jobs run.
+
+**Dec 11** (Fri, 8:19 AM PST; the thread "Build Gwinnett lineups and pickups autopilot", after "all of them if you can" in the project chat at 8:10 AM)
+- On a card, "How should Gwinnett's daily lineups and pickups run once the 2027 season starts?": **"Lineups auto,
+  pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and the push lists what changed;
+  every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's opening day (Mar 24 2027). Lives in
+  `leagues/leagues.json` and `leagues/autopilot.json` (`gwinnett`: `set_lineup` auto; `fa_bid`, `waiver_claim`,
+  `roster_move` on Approve), `leagues/baseball/lineups.json` and `docs/BASEBALL-LINEUPS.md`.
+- On "Merge the Gwinnett lineups and pickups PR now?": **"Merge, deploy with the batch"** (9:11 PM PST). PR #250
+  merged; the jobs go live with the baseball batch's one Deploy jobs run.
+
+**Dec 11** (Fri, about 8:10 AM PST; the project chat, then the thread "Build the weekly Gwinnett report")
+- **"all of them if you can"**, on the project chat's list of Gwinnett builds (the offseason autopilot, the trade
+  agent, the lineups and pickups autopilot, and a weekly Sunday report). The report: the NL East race (projected
+  lineup strength in the offseason), money against the 2027 tax line and his ceiling (his Dec 10 card, up to $20M over),
+  the farm and the open moves, one push Sundays at 6 PM PT and `/baseball/report`, from stored reads only. The hour,
+  the sections and the desk's roster day moving from Monday to Sunday (so the report sees that morning's rosters) are
+  the build's picks, not his words. Lives in `@fa/planner` `mlb/strength.ts` and `mlb/weekly-report.ts`,
+  `apps/worker/src/lib/baseball-report.ts`, `leagues/baseball/report.json`; `docs/BASEBALL-REPORT.md`.

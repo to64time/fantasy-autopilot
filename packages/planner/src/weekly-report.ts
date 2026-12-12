@@ -9,6 +9,7 @@
  * three worst draw 2 balls but pick no lower than 12th), so the tank section leads with that chance and its move over
  * the week, never with playoff odds.
  */
+import { type TankSnapshot, cushionText } from "./nba/tank";
 import { chance, type FinishOdds, type FinishPick } from "./nba/finish-odds";
 import { type HawksCalendar, upcomingDeadlines, whenText } from "./nba/calendar";
 import type { GleaguePlan } from "./nba/gleague";
@@ -70,6 +71,8 @@ export interface WeeklyReportInput {
     /** The two-way switch's last day (`twoWayDeadline`). */
     twoWayBy?: string;
     calendar?: HawksCalendar;
+    /** The tank tracker's newest build (docs/TANK-TRACKER.md): the line and the call-ups' costs. */
+    tank?: Pick<TankSnapshot, "date" | "line" | "callUps">;
   };
   nfl?: { leagueId: string; name: string; myTeam: number; teamNames?: Record<string, string>; plan?: ReportNflPlan; planAt?: Date };
   /** What waits on Kyle across the leagues (alerted, or awaiting approval and not expired). */
@@ -142,6 +145,11 @@ function hawksSection(h: NonNullable<WeeklyReportInput["hawks"]>): ReportSection
     `Projected ${ordinal(projected)}-worst at about ${Math.round(me.expectedWins)}-${Math.round(me.expectedLosses)}; #1 pick ${chance(me.pFirstPick)}.`,
     `The 3 worst now: ${bottom.slice(0, 3).map((o) => `${o.teamId === me.teamId ? "you" : o.name} ${record(o)}`).join(", ")}${rank.from > 3 ? `; you are ${gamesBehind(me, third)} the 3rd-worst line` : ""}.`,
   ];
+  // The tank tracker's line and the call-ups (Kyle, Dec 10 2026), when built from the same night or later.
+  const t = h.tank && h.tank.date >= f.date ? h.tank : undefined;
+  if (t?.line) lines.push(`The line: ${cushionText(t.line.cushion, "games")} against ${t.line.line.name} (${record(t.line.line)}), ${cushionText(t.line.projectedCushion, "projected wins")}; magic number ${t.line.magic}.`);
+  const hurting = (t?.callUps ?? []).filter((c) => c.cost.hurts);
+  if (hurting.length) lines.push(`A call-up would cost the tank: ${hurting.slice(0, 2).map((c) => `${c.name} (${c.cost.line.replace(/^Hurts the tank: /, "").replace(/\.$/, "")})`).join("; ")}.`);
   const others = (f.picks ?? []).filter((p) => (p.fromName ?? p.from) !== me.name && (p.pLottery ?? 0) > 0);
   if (others.length) lines.push(`Your other 2027 firsts: ${others.map((p) => `${p.fromName ?? p.from} (#1 ${chance(p.pFirstPick)})`).join(", ")}.`);
   return { id: "hawks", title: "Hawks: the tank", headline: `Hawks ${record(me)}, ${rank.text}; bottom 3 ${chance(me.pBottomThree)}${move}.`, lines };

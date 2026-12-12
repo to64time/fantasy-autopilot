@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arbitration - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<div id="mlb-ticker">
+<div id="mlb-ticker-track"></div>
+</div>
+<main>
+<h2>Arbitration Management (2026)</h2>
+<div class="team-selector">
+<form method="GET" action="/arbitration">
+<label>Select Team:</label>
+<select name="team_id" onchange="this.form.submit()">
+<option value="1db017ca-548e-4e3c-a419-863e4981d64d" selected="">Gwinnett Stripers</option>
+</select>
+</form>
+</div>
+<p>No arbitration-eligible players found for this team.</p>
+<dialog id="arbExtDialog" class="arb-ext-dialog">
+<form action="/baseball/extension/submit" method="POST" id="arbExtForm">
+<input type="hidden" name="player_id" id="arbExtPlayer">
+<input type="hidden" name="team_id" id="arbExtTeam">
+<input type="hidden" name="league_id" id="arbExtLeague">
+<h3>Real-life extension: <span id="arbExtName"></span></h3>
+<p class="arb-ext-note">Enter each season's salary exactly as shown in Spotrac's “Payroll Annual” column. Do not use AAV.</p>
+<label class="arb-ext-years">How many years was the real-life extension?
+<select name="years" id="arbExtYears" onchange="renderArbExtRows()" required="">
+<option value="">Choose…</option>
+<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+</select>
+</label>
+<div id="arbExtRows"></div>
+<p class="arb-ext-hint">Seasons start in 2026 (the league's current season); contracts run through 2040. Tick “Team option” for any season that is a club option.</p>
+<div class="arb-ext-actions">
+<button type="button" class="button button-secondary" onclick="document.getElementById('arbExtDialog').close()">Cancel</button>
+<button type="submit" class="button">Submit for Approval</button>
+</div>
+</form>
+</dialog>
+</main>
+</body></html>

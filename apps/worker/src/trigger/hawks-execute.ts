@@ -11,7 +11,7 @@
  * Of two approved lineups for one day only the newest approval runs (audit BUG-056). A stop it raises (sign-in, setup,
  * the ladder) is pushed when raised, and approved rows held by open exceptions get the held push once a day (BUG-005).
  */
-import { concurrencyLimit, logger, schedules, task, tasks } from "@trigger.dev/sdk";
+import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
@@ -30,7 +30,12 @@ import { openFods } from "../lib/hawks-reads";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
+import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
+import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
+import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
+import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted, notifyGwinnett, startBaseballMovesIfDue, submittedBaseballMoves } from "../lib/baseball-moves";
+import type { baseballMoves } from "./baseball-moves";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -282,6 +287,27 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     }
     // Approved free-agent offers (Kyle, Dec 7 2026: "Auto NBA waivers"): each sent on FODS in a Browserless browser
     // opened for the offer form only, confirmed from My Offers. Never fails the pass.
+    // Gwinnett (baseball): approved roster moves (IL, call-ups, activations) and any approved lineup left for today
+    // (lib/gwinnett.ts; Kyle's card Dec 11 2026, "Lineups auto, pickups on Approve").
+    try {
+      const rows = await submittedGwinnett(db);
+      if (rows.length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"] })) });
+          logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
+          for (const r of results) {
+            const p = gwinnettOutcomePush(r, subject.get(r.actionId) ?? "move made");
+            if (p) await notifyGwinnettLineup(db, { ...p, kind: "gwinnett-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("gwinnett execute failed; the rows stay approved", { error: (e as Error).message });
+    }
     try {
       if ((await submittedPickups(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
@@ -300,6 +326,32 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     } catch (e) {
       logger.error("hawks pickups execute failed; the rows stay approved", { error: (e as Error).message });
     }
+    // Gwinnett's approved bids and restructure (Kyle, Dec 11 2026: "Offseason autopilot", each on his Approve): on FODS's
+    // baseball pages in a Browserless browser opened for those two writes only, confirmed from the re-read. Never fails the pass.
+    try {
+      if ((await submittedBaseballMoves(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"] })) });
+          logger.info("gwinnett moves execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          for (const r of results) {
+            const p = baseballMoveOutcomePush(r);
+            if (p) await notifyGwinnett(db, { ...p, group: "outcome", kind: "baseball-moves-outcome", mode: "info", actionId: r.actionId, priority: 3 }, { warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("gwinnett moves execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // The morning's Gwinnett moves run, once today's desk read is in (its own task: the desk's read, then the market).
+    try {
+      const started = await startBaseballMovesIfDue(db, new Date(), async (key) => tasks.trigger<typeof baseballMoves>(BASEBALL_MOVES_TASK, { reason: "after the desk's read" }, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) }));
+      if (started) logger.info("started the gwinnett moves run", { key: started });
+    } catch (e) {
+      logger.warn("gwinnett moves run not started", { error: (e as Error).message });
+    }
     // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
     // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.
     try {
@@ -313,6 +365,19 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
+    }
+    // Gwinnett's approved pitches (the baseball trade agent; Kyle, Dec 11 2026, his card "Slack DM as you"): sent once
+    // from his AAA Slack with the baseball send token (lib/baseball-trades.ts). Never fails the pass.
+    try {
+      const quiet = autopilotPolicy().leagues[GWINNETT]?.limits.quietHoursPT;
+      const sent = await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) });
+      if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
+      for (const r of sent) {
+        if (r.outcome === "skipped") continue;
+        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
+      }
+    } catch (e) {
+      logger.error("gwinnett trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

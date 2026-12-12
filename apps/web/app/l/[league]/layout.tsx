@@ -16,12 +16,19 @@ export default async function LeagueLayout({ children, params }: { children: Rea
   const teams = Object.keys(l.registry?.teamNames ?? {}).length;
   const myTeam = l.registry?.myTeam;
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, myTeam ? `team ${myTeam}${teams ? ` of ${teams}` : ""}` : undefined, l.registry?.mode === "observe" ? "observe only" : undefined].filter(Boolean).join(" · ");
-  const tabs = [
+  // The baseball team (Dec 11 2026): only the pages built for it; the NFL and Hawks pages do not apply.
+  const tabs = l.sport === "mlb" ? [
+    { href: base, label: "To-do" },
+    { href: `${base}/lineup`, label: "Lineup" },
+    { href: "/baseball", label: "Desk" },
+    { href: `${base}/activity`, label: "Activity" },
+    { href: `${base}/settings`, label: "Settings" },
+  ] : [
     { href: base, label: "This week" },
     { href: `${base}/lineup`, label: "Lineup" },
     { href: `${base}/matchup`, label: "Matchup" },
     { href: `${base}/trades`, label: "Trades" },
-    ...(l.sport === "nba" ? [{ href: `${base}/cap`, label: "Cap" }, { href: `${base}/contracts`, label: "Contracts" }, { href: `${base}/league`, label: "League" }, { href: `${base}/odds`, label: "Odds" }, { href: `${base}/draft`, label: "Draft" }, { href: `${base}/plan`, label: "Plan" }, { href: `${base}/brainstorm`, label: "Brainstorm" }, { href: `${base}/deadline`, label: "Deadline" }, { href: `${base}/admin`, label: "Admin" }] : []),
+    ...(l.sport === "nba" ? [{ href: `${base}/cap`, label: "Cap" }, { href: `${base}/contracts`, label: "Contracts" }, { href: `${base}/league`, label: "League" }, { href: `${base}/odds`, label: "Odds" }, { href: `${base}/tank`, label: "Tank" }, { href: `${base}/draft`, label: "Draft" }, { href: `${base}/plan`, label: "Plan" }, { href: `${base}/brainstorm`, label: "Brainstorm" }, { href: `${base}/deadline`, label: "Deadline" }, { href: `${base}/admin`, label: "Admin" }] : []),
     { href: `${base}/scorecard`, label: "Scorecard" },
     { href: `${base}/activity`, label: "Activity" },
     { href: `${base}/settings`, label: "Settings" },
