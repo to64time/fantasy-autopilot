@@ -12,7 +12,7 @@ import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, RecordedBrowse
 import { actions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, bidPayloadProblem, executeBaseballSubmitted, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidPayloadProblem, executeBaseballSubmitted, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -177,6 +177,29 @@ describe("the executor", () => {
     const settled = await rows(db);
     expect(settled.every((a) => a.status === "confirmed")).toBe(true);
     expect(settled.find((a) => a.type === "fa_bid")!.platformRef).toMatch(/^fods:bid:0a0a0a0a-1111-4222-8333-444444444444:109\.62 @ /);
+  });
+
+  it("confirms Woodruff's restructure as a request when FODS takes it for the commissioner (Dec 12 2026), and pushes that", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    await approved(db);
+    const counted = roster.replace('<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value">0/1</span>', '<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value" title="Brandon Woodruff">1/1 <span class="info-hint" title="Brandon Woodruff">ⓘ</span></span>');
+    expect(counted).not.toBe(roster);
+    const fods = new RecordedBrowser({ [`${FODS_ORIGIN}/baseball/roster/${GWINNETT_ID}`]: roster, [baseballPlayerUrl(WOODRUFF)]: woodruff }, (url, _body, p) => {
+      if (url === BASEBALL_RESTRUCTURE_URL) p.set(`${FODS_ORIGIN}/baseball/roster/${GWINNETT_ID}`, counted);
+      return JSON.stringify({ message: "Restructure request submitted" });
+    });
+    const [r] = await executeBaseballSubmitted(db, { browser: () => fods, now: NOW });
+    expect(fods.posts).toHaveLength(1);
+    expect(r).toMatchObject({ type: "restructure", outcome: "confirmed", posted: true, request: true });
+    const row = (await rows(db))[0]!;
+    expect(row.status).toBe("confirmed");
+    expect(row.platformRef).toMatch(/^fods:restructure-request:78302628-f8b5-48d8-9fce-64e9f8199e8f:2027->2031 @ /);
+    expect(baseballMoveOutcomePush(r!)).toMatchObject({ title: "Gwinnett: restructure of Brandon Woodruff requested on FODS" });
+    // The next morning finds the counter used and the row confirmed: nothing proposed again.
+    const next = await runBaseballMoves(db, { now: new Date("2026-12-12T17:30:00Z"), force: true, openFods: () => market(), notify: async () => undefined });
+    expect(next.outcome?.restructure).toBeUndefined();
+    expect(await rows(db)).toHaveLength(1);
   });
 
   it("fails a row, posting nothing, when its price is over the plan's walk-away (the plan lowered since)", async () => {

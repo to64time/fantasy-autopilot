@@ -228,6 +228,32 @@ describe("submitBaseballRestructure", () => {
     expect((r as { reason: string }).reason).toMatch(/used its restructure/);
   });
 
+  // FODS's answer on Dec 12 2026 to Woodruff's restructure: the contract stayed, the counter read 1/1 with his name, and the
+  // log said "to64time submitted a restructure request for Brandon Woodruff" (the commissioner approves it).
+  const requested = (name: string) =>
+    roster.replace('<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value">0/1</span>', `<span class="roster-count-label">Restructures</span>\n<span class="roster-count-value" title="${name}">1/1 <span class="info-hint" title="${name}">ⓘ</span></span>`);
+
+  it("confirms a request FODS took for the commissioner, the contract not yet moved", async () => {
+    expect(requested("Gerrit Cole")).not.toBe(roster);
+    const b = new RecordedBrowser(pages(cole), (_url, _body, p) => {
+      p.set(`${FODS_ORIGIN}/baseball/roster/${GWINNETT}`, requested("Gerrit Cole"));
+      return JSON.stringify({ message: "Restructure request submitted" });
+    });
+    const r = await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true });
+    expect(b.posts).toHaveLength(1);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, request: true, from: { year: 2027, before: 36_000_000, after: 36_000_000 } });
+    expect((r as { note: string }).note).toMatch(/Restructures 1\/1, Gerrit Cole.*commissioner approves/);
+  });
+
+  it("never sends it again once FODS counts his request, and refuses when the count names someone else", async () => {
+    const mine = new RecordedBrowser({ [`${FODS_ORIGIN}/baseball/roster/${GWINNETT}`]: requested("Gerrit Cole"), [baseballPlayerUrl(COLE)]: cole });
+    expect(await submitBaseballRestructure(mine, { ...coleInput, allowAfterEarlier: true })).toMatchObject({ outcome: "confirmed", posted: false, request: true });
+    expect(mine.posts).toEqual([]);
+    const other = new RecordedBrowser({ [`${FODS_ORIGIN}/baseball/roster/${GWINNETT}`]: requested("Brandon Woodruff"), [baseballPlayerUrl(COLE)]: cole });
+    expect(await submitBaseballRestructure(other, { ...coleInput, allowAfterEarlier: true })).toMatchObject({ outcome: "failed", posted: false });
+    expect(other.posts).toEqual([]);
+  });
+
   it("is a clean refusal when FODS says no and nothing moved", async () => {
     const b = new RecordedBrowser(pages(cole), () => JSON.stringify({ error: "This contract has already been restructured" }));
     const r = await submitBaseballRestructure(b, { ...coleInput, allowAfterEarlier: true });

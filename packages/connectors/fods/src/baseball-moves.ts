@@ -478,13 +478,35 @@ export interface BaseballRestructureInput {
 }
 
 export type BaseballRestructureResult =
-  | { outcome: "confirmed"; posted: boolean; playerId: string; from: { year: number; before: number; after: number }; to: { year: number; before: number; after: number }; verifiedAt: Date; note: string }
+  | {
+      outcome: "confirmed";
+      posted: boolean;
+      playerId: string;
+      from: { year: number; before: number; after: number };
+      to: { year: number; before: number; after: number };
+      verifiedAt: Date;
+      note: string;
+      /**
+       * FODS took a restructure request that the commissioner approves (Dec 12 2026: the post left the contract as it was,
+       * the roster's count read "Restructures 1/1" naming the player and the log said "submitted a restructure request"):
+       * the request is confirmed, the contract moves when he approves it.
+       */
+      request?: boolean;
+    }
   | { outcome: "failed"; posted: boolean; playerId?: string; reason: string; detail?: unknown };
 
 const yearDollars = (c: Record<string, ContractCell>, y: number) => {
   const v = c[String(y)];
   return typeof v === "number" ? v : v === undefined || v === null ? 0 : undefined;
 };
+
+/** Whether the roster's restructure counter names this player (its hint lists the players restructured or requested). */
+export function restructureNames(counts: Record<string, { n: number; max?: number; note?: string }>, player: string): boolean {
+  const note = counts.Restructures?.note;
+  if (!note) return false;
+  const key = baseballNameKey(player);
+  return note.split(/[,;]/).some((x) => baseballNameKey(x) === key);
+}
 
 /** The restructure counter on the team's roster page ("Restructures 0/1"). */
 export function restructuresLeft(counts: Record<string, { n: number; max?: number }>): number | undefined {
@@ -509,7 +531,26 @@ export async function submitBaseballRestructure(raw: FodsBrowser, input: Basebal
   const roster = parseBaseballRoster(await read(browser, `${FODS_ORIGIN}/baseball/roster/${input.teamId}`, "the roster page"));
   const left = restructuresLeft(roster.counts);
   if (left === undefined) return no("the roster page shows no restructure count");
-  if (left <= 0) return no(`the team has used its restructure this season (${roster.counts.Restructures?.n}/${roster.counts.Restructures?.max})`);
+  const used = `Restructures ${roster.counts.Restructures?.n}/${roster.counts.Restructures?.max}`;
+  if (left <= 0) {
+    if (restructureNames(roster.counts, input.player)) {
+      // Already in (a request waiting on the commissioner, or done): never sent twice.
+      const now = await readBaseballPlayer(browser, input.fodsId);
+      const from = yearDollars(now.contract, input.fromYear) ?? 0;
+      const to = yearDollars(now.contract, input.toYear) ?? 0;
+      return {
+        outcome: "confirmed",
+        posted: false,
+        request: true,
+        playerId: input.fodsId,
+        from: { year: input.fromYear, before: from, after: from },
+        to: { year: input.toYear, before: to, after: to },
+        verifiedAt: new Date(),
+        note: `FODS already counts ${input.player}'s restructure (${used}); nothing was sent again`,
+      };
+    }
+    return no(`the team has used its restructure this season (${used})`);
+  }
   if (!roster.players.some((p) => p.id === input.fodsId)) return no(`${input.player} is not on the team's roster page`);
 
   const before = await readBaseballPlayer(browser, input.fodsId);
@@ -552,6 +593,24 @@ export async function submitBaseballRestructure(raw: FodsBrowser, input: Basebal
       to: { year: input.toYear, before: toBefore, after: toAfter },
       verifiedAt: new Date(),
       note: `FODS shows ${before.name}'s ${input.fromYear} salary ${money(fromBefore)} → ${money(fromAfter)} and ${input.toYear} ${money(toBefore)} → ${money(toAfter)}${answer.message ? ` ("${answer.message.slice(0, 120)}")` : ""}`,
+    };
+  }
+  // A request for the commissioner: the contract is as it was, and the roster's counter now names him (FODS's log: "submitted
+  // a restructure request"). Confirmed as a request; his contract moves when the commissioner approves it.
+  const rosterAfter = await read(browser, `${FODS_ORIGIN}/baseball/roster/${input.teamId}`, "the roster page")
+    .then((h) => parseBaseballRoster(h))
+    .catch(() => undefined);
+  const leftAfter = rosterAfter ? restructuresLeft(rosterAfter.counts) : undefined;
+  if (rosterAfter && leftAfter !== undefined && leftAfter < left && restructureNames(rosterAfter.counts, input.player)) {
+    return {
+      outcome: "confirmed",
+      posted: true,
+      request: true,
+      playerId: input.fodsId,
+      from: { year: input.fromYear, before: fromBefore, after: fromAfter ?? fromBefore },
+      to: { year: input.toYear, before: toBefore, after: toAfter ?? toBefore },
+      verifiedAt: new Date(),
+      note: `FODS took the request to move ${money(input.amount)} of ${before.name}'s ${input.fromYear} salary to ${input.toYear} (Restructures ${rosterAfter.counts.Restructures?.n}/${rosterAfter.counts.Restructures?.max}, ${before.name})${answer.message ? ` ("${answer.message.slice(0, 120)}")` : ""}; his contract moves when the commissioner approves it`,
     };
   }
   if (after && fromAfter === fromBefore && toAfter === toBefore && answer.error) {

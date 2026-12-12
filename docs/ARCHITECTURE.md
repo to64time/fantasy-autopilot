@@ -1338,7 +1338,9 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
   re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
   unless allowed, at most half, $10,000 steps; the multipart form; confirmed when the contract re-read moved by the
-  amount; FODS's `{error}` with the contract unchanged is a clean failure).
+  amount; FODS's `{error}` with the contract unchanged is a clean failure; a counter that names the player after the
+  post, the contract unchanged, is a request for the commissioner, confirmed with `request: true`, and one that names
+  him before it means the request is in, nothing sent: `restructureNames`).
 - `@fa/planner` `mlb/offseason-moves.ts` (subpath `mlb-offseason-moves`; pure): `validateOffseasonMovesPlan`
   (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
