@@ -946,6 +946,15 @@ Kept verbatim so nothing of the old wording is lost.
   in 2029, an earlier restructure, and the CBA says "Players' contracts can only be restructured one time". Still
   proposed for his Approve like every move. Lives in `leagues/baseball/offseason-moves.json` `restructure`.
 
+**Dec 11** (Fri, 8:19 AM PST; the thread "Build Gwinnett lineups and pickups autopilot", after "all of them if you can" in the project chat at 8:10 AM)
+- On a card, "How should Gwinnett's daily lineups and pickups run once the 2027 season starts?": **"Lineups auto,
+  pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and the push lists what changed;
+  every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's opening day (Mar 24 2027). Lives in
+  `leagues/leagues.json` and `leagues/autopilot.json` (`gwinnett`: `set_lineup` auto; `fa_bid`, `waiver_claim`,
+  `roster_move` on Approve), `leagues/baseball/lineups.json` and `docs/BASEBALL-LINEUPS.md`.
+- On "Merge the Gwinnett lineups and pickups PR now?": **"Merge, deploy with the batch"** (9:11 PM PST). PR #250
+  merged; the jobs go live with the baseball batch's one Deploy jobs run.
+
 **Dec 11** (Fri, about 8:10 AM PST; the project chat, then the thread "Build the weekly Gwinnett report")
 - **"all of them if you can"**, on the project chat's list of Gwinnett builds (the offseason autopilot, the trade
   agent, the lineups and pickups autopilot, and a weekly Sunday report). The report: the NL East race (projected

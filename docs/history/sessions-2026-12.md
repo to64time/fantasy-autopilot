@@ -26,7 +26,7 @@ entries as they were written.
   Sundays now. On the real Dec 10 rosters: "NL East: 2nd, 276 behind Jacksonville Jumbo Shrimp (967 vs 1,243)"; 191 short
   of the last NL playoff spot (Nashville); money $26.6M under the line, $46.6M to the ceiling, $86.95 at this payroll,
   $122.60 at the ceiling; farm $113M, 28th.
-- Merged as PR #248 on Kyle's "merge it" (Dec 11, about 9:15 PM PST), after merging main into the branch (#247, #251:
+- Merged as PR #248 on Kyle's "merge it" (Dec 11, about 9:15 PM PST), after merging main into the branch (#247, #251, #250:
   conflicts in docs and the planner's exports only). `pnpm check` passed again on the merged tree.
 
 ---
@@ -60,6 +60,28 @@ entries as they were written.
   which sends every approved Gwinnett `fa_bid` (the pickups' too) and `restructure`. 41 new tests.
 - What the first morning will do: Woodruff's restructure for his Approve (one push); no bid until a target shows up
   as a free agent in AAA's pool; the tender list as one push when FODS's team-control page lists his players.
+
+---
+
+## Session 6m (Gwinnett lineups and pickups) — Fri Dec 11, 2026, from about 8:15 AM PST: the branch `claude/project-thread-iydk2e`
+- Kyle, in the project chat: "all of them if you can" (the coordinator's list, with in-season lineups and pickups on
+  autopilot for the Gwinnett Stripers). His card at 8:19 AM: **"Lineups auto, pickups on Approve"**.
+- Read in his browser pane (GET only): FODS's baseball Lineup page (a plain form, `slot[<uuid>]`, rows lock at first
+  pitch; its footnote says 1 SP where the CBA says 2), the roster page's move buttons (JSON posts to
+  `/baseball/roster/move/{option,26man,40man,il,activate,dfa,waive}`; FODS warns a refused IL activation scores the
+  whole lineup 0), the Player Database, the bid form, per-game points.
+- Built on the shared groundwork (registry `gwinnett`, migration 0020, the tiers): the FODS connector's lineup save and
+  roster moves (write gate kinds `baseball-lineup`, `baseball-roster-move`; DFA, waive and the commissioner's moves
+  refused), the Player Database reader; MLB's schedule and transactions (`@fa/ingest` mlb); the day lineup and the
+  pickups and IL moves (`@fa/planner` mlb); the `gwinnett-lineup` task (8:30 AM PT, booked by `daily-planner`, plus up
+  to two runs before later slates), the executor's roster moves, the site's Lineup tab; the day rates from the
+  projection thread's 2027 values (`pnpm baseball:rates`). `docs/BASEBALL-LINEUPS.md`.
+- On Jul 18 2026's real games, the plan starts SF's probable (Webb), the posted hitters and four relievers: 35.8 pts
+  projected. Pickup ideas on the Dec 10 roster: a middle infielder over Nick Sogard (+57.6) and a reliever over Alex
+  Lange; FODS's own free-agent pool did not have either of the model's top two.
+- PR #250: `pnpm check` passed (2,561 tests). Renamed the roster-moves file to `baseball-roster-moves.ts` (PR #251 added
+  its own `baseball-moves.ts`); merged main after #251 (kept both sides). Kyle's card at 9:11 PM PST: "Merge, deploy
+  with the batch".
 
 ---
 

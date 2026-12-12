@@ -6,6 +6,7 @@
  * free-plan schedule would fire up to an hour late); `notify-release` at 7:00 for the pushes the quiet hours held, and
  * each league's inbox cleared of earlier seasons (docs/NOTIFICATIONS-APP.md); on Sundays `weekly-report` at 18:00 (the GM report) and `baseball-report` with it (the Gwinnett report). Delayed runs cost nothing while they wait. The schedule comes
  * through the same cached fetch as the planner's inputs, so a fresh container at 4 AM fetches it
+ * (Gwinnett: `gwinnett-lineup` at 8:30 on each MLB regular-season day, lib/gwinnett.ts)
  * instead of expecting a file an earlier run left behind.
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
@@ -19,6 +20,8 @@ import { loadJobLeagues, planLeague } from "../lib/registry";
 import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
+import type { gwinnettLineup } from "./gwinnett-lineup";
+import { GWINNETT_LINEUP_TASK, gwinnettLineupConfig, gwinnettMorningBooking } from "../lib/gwinnett";
 import type { lineupLockCheck } from "./lock-check";
 import type { notifyRelease } from "./notify-release";
 import type { weeklyReportTask } from "./weekly-report";
@@ -110,6 +113,22 @@ export const dailyPlanner = schedules.task({
         } catch (e) {
           logger.error("hawks early tip-off not checked", { league: league.id, error: (e as Error).message });
           errors.push({ league: league.id, message: `the Hawks' early tip-off (before 9:15 AM) was not checked, so no run was booked before one: ${(e as Error).message}` });
+        }
+      }
+      // Gwinnett (baseball): the morning lineup run on each regular-season day (lib/gwinnett.ts; Kyle's card Dec 11 2026,
+      // "Lineups auto, pickups on Approve"); that run books the day's later slates itself. No site is touched here.
+      for (const league of leagueList) {
+        if (league.sport !== "mlb") continue;
+        try {
+          const b = gwinnettMorningBooking(now, gwinnettLineupConfig());
+          if (b) {
+            const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
+            await tasks.trigger<typeof gwinnettLineup>(GWINNETT_LINEUP_TASK, { kind: "morning", reason: b.reason }, { delay: b.at, idempotencyKey });
+            booked.push({ league: league.id, task: GWINNETT_LINEUP_TASK, at: b.at.toISOString(), reason: b.reason });
+          }
+        } catch (e) {
+          logger.error("gwinnett lineup run not booked", { league: league.id, error: (e as Error).message });
+          errors.push({ league: league.id, message: `Gwinnett's morning lineup run was not booked: ${(e as Error).message}` });
         }
       }
       // The NFL leagues, each on its own (audit BUG-080): a failure is told by the watchdog through the heartbeat below,
