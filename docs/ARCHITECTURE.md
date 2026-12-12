@@ -888,7 +888,26 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`).
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6k, Dec 10 2026;
+  `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
+  9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
+  and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
+  `fa-mlb offseason` tender calls, free agents (market bid, Gwinnett's AAV to top it, walk-away, life-like lengths),
+  the greedy signing plan by direction x market (1.0 / 0.6) x budget (under the line / the restructure / up to $20M
+  over), QOs, extension break-evens, every legal restructure, releases under both readings of the current season, the
+  40-man, money by season; tables in `/mnt/project-files/mlb-offseason/`. **The trade finder** (Session 6k; `docs/BASEBALL-TRADES.md`):
+  `trades.py` / `fa-mlb trades` reads each deal by Gwinnett's lineup (compete, on the roster after the offseason plan
+  in force) and by the partner's own surplus and lineup readings (its direction from what it said or its strength),
+  with realism rules from `offseason-2027.json` `trades`; fair gets, salary moves, bad contracts against a release,
+  young talent, the package of deals that fit together and its savings spent again through the signing plan
+  (`signing_plan(base=...)`); tables in `/mnt/project-files/mlb-trades/`. **The draft and prospect board** (Session 6k;
+  `docs/BASEBALL-DRAFT.md`): `prospects.py` / `fa-mlb prospects` values a prospect as the next nine MLB seasons above
+  the minimum (0.9 a year, 2027 replacement and price, expected quality starts), from his minor-league line by the
+  binned model M1 (level x age against the level x points rate against the level, chosen by
+  `studies/PREREG-prospects-v1.md`) or, for a recent pick with no line, by the 2008-2016 draft curve (bucket x high
+  school / college, made non-increasing); the 2026 class by the curve with each real bonus as its cost; Gwinnett's six
+  FYPD picks by a knapsack over the bonus pool for each slot 19-30; farms by team; MiLB free agents (no FODS roster,
+  unlinked FODS namesakes kept off); tables in `/mnt/project-files/mlb-prospects/`.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
@@ -1339,6 +1358,38 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `trigger/baseball-moves.ts` (task `baseball-moves`, the Hawks' executor concurrency slot, 1 retry, 300
   s, no schedule); `trigger/hawks-execute.ts`: each pass sends the approved rows in a browser opened for the two writes,
   then starts the morning run when due.
+
+### Gwinnett's trade agent (Dec 11 2026; `docs/BASEBALL-TRADE-AGENT.md`, SETUP §17)
+- `mlb/src/fa_mlb/trade_offers.py` (`fa-mlb offers`, or `fa-mlb trades --offers PATH`): the trade finder's tables or
+  run → `leagues/baseball/trade-offers.json` (version 1; offers in pitching order: package, listed gets, other gets,
+  moves; each with a stable `key` from team, give (with `@50` for a 50% cover) and get, FODS ids by name from the
+  30-roster file, a namesake on one team left without one, both sides' gains, the neutral balance, `givesCore`).
+- `@fa/planner` `mlb/trade-agent.ts` (subpath `mlb-trade-agent`; pure, zod): `parseTradeSheet` (a key twice or a cover
+  over 50% refused), `parseTradeAgentConfig` (`leagues/baseball/trade-agent.json`: settings and `owners` by Slack user
+  id; one user on two teams refused), `pitchText` (one question; "for nothing back" for a move; the cover), `pickPitches`
+  (the checks in the doc's order, `pitchesPerDay` counting the rows made today, one team and distinct players per
+  pass; `stop` for an old sheet or no fresh Gwinnett read), `teamStates`, `readReply` (counter > pass > yes > question
+  > other, fixed words), `trackTalks` (a DM's messages after the pitch's ts; "mine" = not from the owner's user id;
+  pass closes, a FODS "Trade" row after the send naming a player closes as traded, `quietAfterDays` closes), `talkPushes`
+  (one per talk with new answers, titled by the newest that says something), `talkPostIds`, the snapshot kinds
+  `baseball-trade-agent` and `baseball-trade-talks` and their shapes.
+- `apps/worker` `lib/pitch-send.ts`: `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
+  (default `hawks`); `PitchPayload` gains `workspace`, `toUser`, `toName`; the send skips a row whose `workspace` is not
+  the sender's (`opts.workspace`), and says `opts.noSender` when there is no sender.
+- `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` (nothing before the `gwinnett` league row; picks only
+  in `PICK_HOURS` 9-19 Pacific; `decideAndRecord` kind `trade_pitch` with the counterparty's rows today and last send;
+  every pick recorded as `ask` (24 h) whatever the tier; the run's snapshot saved only when it changed in the day;
+  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack"), `sendBaseballPitches` (only when a row is submitted;
+  `auth.test` of `SLACK_BASEBALL_SEND_TOKEN` must name `slack.json` `workspace`, else nothing is sent),
+  `trackBaseballTalks` (sent pitches from confirmed rows' `platformRef`, the desk's transaction log; told post ids kept
+  in the talks snapshot; returns the post ids it covers), `notifyTradeAgent` (`composeAlert` with Approve / Reject or
+  info, path `/l/gwinnett/activity/<id>`, tag baseball). `lib/env.ts` `slackBaseballSendToken`.
+- `apps/worker` `lib/baseball-slack.ts` `readBaseballSlack` takes `talks` (the tracker; its post ids are left out of the
+  read's own DM push; a failure is a note). `trigger/baseball-slack.ts` passes it, then runs `planBaseballPitches`
+  (after a failed read too) with the wake token for `hawks-execute-now`; `trigger/hawks-execute.ts` runs
+  `sendBaseballPitches` after the Hawks' pitches, one outcome push each.
+- `apps/web` `app/baseball/trades/page.tsx`: the talks, today's picks, the offers that wait and why; linked from
+  `/baseball`.
 
 ### Gwinnett's lineups and pickups (Dec 11 2026; `docs/BASEBALL-LINEUPS.md`)
 - `@fa/connector-fods` `baseball-lineup.ts`: `parseBaseballLineupPage` (FODS's `/baseball/lineup` form: team, date,
