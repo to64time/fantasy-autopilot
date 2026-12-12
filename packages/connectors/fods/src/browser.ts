@@ -39,7 +39,7 @@ export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
  * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
  * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
  */
-export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive";
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive" | "baseball-bid" | "baseball-restructure";
 export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
   lineup: /^\/nba\/lineup\/submit$/,
   "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
@@ -50,6 +50,11 @@ export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
   // Approve). The connector sends it only for an off-cap G-League contract with $0 dead money (`waiveGleaguePlayer`);
   // the commissioner's force-drop (`/nba/player/<id>/drop`) stays refused below.
   "gleague-waive": /^\/nba\/waive$/,
+  // Baseball (Gwinnett, AAA): a free-agent bid from the player's page, the major-league form or the spring-training
+  // invite (Kyle, Dec 11 2026: "Offseason autopilot", each bid on his Approve; docs/BASEBALL-OFFSEASON-AUTOPILOT.md).
+  "baseball-bid": /^\/baseball\/bid$/,
+  // The one contract restructure a season, from the player's page (the same card; on his Approve).
+  "baseball-restructure": /^\/baseball\/restructure$/,
 };
 
 /**
@@ -69,6 +74,8 @@ export const FORBIDDEN_WRITE_PATTERNS: readonly RegExp[] = [
   // already made: the pickups send the offer form only (Dec 7 2026).
   /^\/nba\/fa\/[^/]+\/race\/(join|message)$/i,
   /^\/nba\/offers\/[^/]+\/(withdraw|accept|reject|counter|cancel|delete|finalize|implement)$/i,
+  // Baseball: extensions (the calculator's offers and the real-life extension) are Kyle's own moves, never the system's.
+  /^\/baseball\/(real-life-)?extension(\/|$)/i,
 ];
 
 export class ForbiddenWriteError extends Error {
