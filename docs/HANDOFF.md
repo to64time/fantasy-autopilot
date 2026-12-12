@@ -1,4 +1,4 @@
-# Handoff — Fri Dec 11, 2026, about 9:30 PM PST (Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Fri Dec 11, 2026, about 9:30 PM PST (Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -38,6 +38,15 @@ Once the daily GM session runs (below), start from the later of this time and th
   (probables, posted batting orders, the 2027 values' day rates), confirmed from the re-read, one push listing what
   changed; MLB's IL moves → FODS IL + call-up rows, Mondays' pickups → one-year minimum bids (each free agent checked
   on FODS first), all on his Approve. Site: Gwinnett's Lineup tab. About 110 Browserless units a month in season.
+- **The weekly Gwinnett report** (Session 6k, PR #248 merged Dec 11 on Kyle's "merge it"; live once Deploy jobs runs with
+  the baseball batch, Vercel builds the page; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
+  can". Sundays 6 PM PT (`baseball-report`, booked by `daily-planner`): the NL East race by the model's projected lineup
+  strength on that morning's 30 rosters (the desk's roster day is Sunday now), money against the 2027 tax line and his
+  $20M-over ceiling in real dollars, the farm, the open moves (ledger, bids, windows, dates, DMs) and the league's
+  week; one push and `/baseball/report`. The values come from `fixtures/models/mlb-values-2027.json` (`pnpm mlb:values`
+  from the model's tables; rerun when they change). On the Dec 10 rosters: 2nd in the NL East, 276 behind Jacksonville
+  (967 vs 1,243); 8th in the NL, 191 short of a playoff spot; $26.6M under the line; farm $113M, 28th. Sunday 6 PM, the
+  sections and the Sunday roster read are the build's picks: his word changes them (`leagues/baseball/report.json`).
 - **GitHub Actions minutes** (Session 6i, Dec 11; `docs/DECISIONS.md` Dec 11; CLAUDE.md → Commands → Actions
   minutes). No CI on pull requests since PR #244 merged Thu Dec 10, 8:32 PM PST (Session 6h; Kyle: "how can i make it
   so i dont run out"): no CI run since. December so far, this repo (`pnpm actions:minutes`): 1,496 minutes, CI 1,388,
@@ -52,7 +61,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
   `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads FODS's AAA pages in the
   read-only cloud browser with the stored FODS login (`/baseball/` only): Gwinnett's roster, the transaction log,
-  bids, waivers, the trade block, the calendar, seven offseason pages; all 30 rosters on Mondays
+  bids, waivers, the trade block, the calendar, seven offseason pages; all 30 rosters on Sundays
   (`baseball-league-rosters`, for the projection thread). One push when something matters (a roster change, a move
   with Gwinnett, a trade, an NL East add, new bids or waivers, an offseason page changing, a date 7/3/1/0 days away);
   the first read is one summary ("Gwinnett Stripers desk is on"). Site: the Baseball page. About 90 Browserless units
@@ -277,14 +286,14 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **The tank tracker** (Session 6e): the guard's levels (1 win, 2 points of bottom-3 chance) and the push thresholds
   are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
 - **The baseball GM desk** (Session 6g): merge the PR, then Deploy jobs and Vercel. The hour (after 8 AM PT), the
-  Monday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
+  Sunday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
 - **The baseball league**: direction decided (compete for the NL East; up to $20M over the tax line: his cards Dec
   10); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
   once the intentional-walk and lineup-lock doubts are settled; ask Justin whether 2027 scores assists, double plays
   and intentional walks as FODS's page says or as its 2026 totals do (Session 6j's values doc).
-- **The baseball model** (Sessions 6b, 6j, 6k; `mlb/README.md`): merge PR #242 (player values), then PR #243 (offseason,
-  trades, draft board; `pnpm check` before the merge); his answers in the three Session 6k docs (Díaz/Muncy at a
+- **The baseball model** (Sessions 6b, 6j, 6k; `mlb/README.md`): PRs #242 (player values) and #243 (offseason, trades, draft
+  board) merged Dec 11 with the trade agent's PR #249; his answers in the three Session 6k docs (Díaz/Muncy at a
   premium, length caps; Woodruff wait or release, keep the Peterson trade; the playoff finish that sets the FYPD slot,
   Walton and Essenburg in trades) and the questions for Justin in them (FYPD date, slot, pool, snake; release and
   restructure rules). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
@@ -313,6 +322,10 @@ Once the daily GM session runs (below), start from the later of this time and th
    the AAA Slack and the row `confirmed`; the next hour's `baseball-trade-talks`.
 0. Gwinnett's offseason moves: after the merge and Deploy jobs, the next morning's `baseball-moves-plan` snapshot
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
+0. The Gwinnett report: after Deploy jobs, check Sunday's first run (Dec 13, 6 PM PT): the morning's
+   `baseball-league-rosters` (while #246 is held the desk runs hourly, so Sunday's 30-roster read repeats), the
+   `baseball-weekly-report` snapshot, the push and `/baseball/report`. Rerun `pnpm mlb:values` when the model's
+   tables (#242, #243) change.
 0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.

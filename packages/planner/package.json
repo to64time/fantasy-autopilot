@@ -38,6 +38,8 @@
     "./nba-tank": "./src/nba/tank.ts",
     "./mlb-desk": "./src/mlb/desk.ts",
     "./mlb-trade-agent": "./src/mlb/trade-agent.ts",
+    "./mlb-strength": "./src/mlb/strength.ts",
+    "./mlb-weekly-report": "./src/mlb/weekly-report.ts",
     "./mlb-lineup": "./src/mlb/lineup.ts",
     "./mlb-pickups": "./src/mlb/pickups.ts",
     "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts"

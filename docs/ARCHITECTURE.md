@@ -1308,7 +1308,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   trades, NL East rivals' adds, new bids, new waivers, an offseason page's change (`stateChange`, compared by
   `stateKey` with sorted cells: jsonb reorders keys), new calendar dates, a date 7 / 3 / 1 / 0 days away; push at most
   6 lines; the first read one summary), `deskBaseline` (the last read, each missed page filled from the newest of the
-  last 7 that had it), `keptActivity` (60 days, at least 30 rows), `rostersDue` (Mondays, or 8 days without).
+  last 7 that had it), `keptActivity` (60 days, at least 30 rows), `rostersDue` (Sundays since Dec 11 2026, `desk.json` `rostersWeekday` 0, or 8 days without).
 - `apps/worker` `lib/baseball-desk.ts`: `baseballDeskConfig` (`leagues/baseball/desk.json`), `deskStartKey` (the
   Pacific date from `readAfterHour`), `getBaseball` (only `/baseball` paths; a page answered off `/baseball` is
   `NotBaseballPageError`), `readBaseballDesk` (a sign-in stop ends the read, another page failure goes to `missed`),
@@ -1420,3 +1420,24 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
   `gwinnett-lineup-failed`.
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
+
+### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
+- `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property
+  test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
+  `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
+  an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model
+  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`. A copy of
+  `mlb/src/fa_mlb/league.py` `best_lineup`: within 0.3 PAR of the planner's 30 teams on the Dec 10 rosters.
+- `@fa/planner` `mlb/weekly-report.ts` (subpath `mlb-weekly-report`; pure): `buildGwinnettReport` (sections race /
+  money / farm / moves / league, one push line each), `realCost` (FODS's buy-in to the line, the CBA's tax by band at
+  the season's offense), `projectedSeeds` (division leaders, then wild cards), `reportSeason` (November on: next).
+- `tools/build-mlb-values.ts` (`pnpm mlb:values`): the model's values and prospect tables → `fixtures/models/
+  mlb-values-<season>.json` (shipped with the jobs by `repo-files.ts`).
+- `apps/worker` `lib/baseball-report.ts`: `gwinnettReportConfig` (`leagues/baseball/report.json` + `desk.json`),
+  `mlbValues`, `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
+  before it), `gatherGwinnettReport` (rosters, desk reads, the Slack digest's posts, the ledger of league `baseball`
+  or any `mlb` league; each part on its own). `trigger/baseball-report.ts` (task `baseball-report`, micro, 2 attempts):
+  a `baseball-weekly-report` snapshot (league null) and one push (group `report`, kind `baseball-report`, path
+  `/baseball/report`, `alwaysRings`, notice id `baseball-report-<Sunday>`). `lib/bookings.ts` `baseballReportBooking`
+  (Sundays 18:00 PT, key `baseball-report|<date>`), booked by `daily-planner`.
+- `apps/web` `app/baseball/report/page.tsx`: the newest report, linked from `/baseball` and `/report`.

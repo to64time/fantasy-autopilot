@@ -14,6 +14,7 @@
     "crosswalk:build": "tsx tools/build-crosswalk.ts",
     "trigger:runs": "tsx tools/trigger-runs.ts",
     "actions:minutes": "tsx tools/actions-minutes.ts",
+    "mlb:values": "tsx tools/build-mlb-values.ts",
     "backtest": "tsx tools/backtest.ts",
     "backtest:injuries": "tsx tools/backtest-injuries.ts",
     "backtest:ir": "tsx tools/backtest-ir.ts",

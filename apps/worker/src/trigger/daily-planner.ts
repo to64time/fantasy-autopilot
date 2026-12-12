@@ -4,7 +4,7 @@
  * plan, and the waiver run on the league's configured evening); with YAHOO_CLOUD on, also a cloud
  * roster read 15 minutes before each; for the Hawks, `hawks-daily` at 9:00 and 15:00 (`hawksPlanBookings`: a
  * free-plan schedule would fire up to an hour late); `notify-release` at 7:00 for the pushes the quiet hours held, and
- * each league's inbox cleared of earlier seasons (docs/NOTIFICATIONS-APP.md); on Sundays `weekly-report` at 18:00 (the GM report). Delayed runs cost nothing while they wait. The schedule comes
+ * each league's inbox cleared of earlier seasons (docs/NOTIFICATIONS-APP.md); on Sundays `weekly-report` at 18:00 (the GM report) and `baseball-report` with it (the Gwinnett report). Delayed runs cost nothing while they wait. The schedule comes
  * through the same cached fetch as the planner's inputs, so a fresh container at 4 AM fetches it
  * (Gwinnett: `gwinnett-lineup` at 8:30 on each MLB regular-season day, lib/gwinnett.ts)
  * instead of expecting a file an earlier run left behind.
@@ -12,7 +12,7 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env, mlbSeasonAt } from "../lib/env";
@@ -25,6 +25,7 @@ import { GWINNETT_LINEUP_TASK, gwinnettLineupConfig, gwinnettMorningBooking } fr
 import type { lineupLockCheck } from "./lock-check";
 import type { notifyRelease } from "./notify-release";
 import type { weeklyReportTask } from "./weekly-report";
+import type { baseballReportTask } from "./baseball-report";
 import type { yahooCloud } from "./yahoo-cloud";
 
 export const dailyPlanner = schedules.task({
@@ -60,6 +61,18 @@ export const dailyPlanner = schedules.task({
       } catch (e) {
         logger.error("the weekly GM report not booked", { error: (e as Error).message });
         errors.push({ message: `the Sunday GM report was not booked: ${(e as Error).message}` });
+      }
+      // Sundays: the weekly Gwinnett report at the same 6 PM (lib/bookings.ts baseballReportBooking; Kyle, Dec 11 2026).
+      try {
+        const report = baseballReportBooking(now, env.timezone());
+        if (report) {
+          const idempotencyKey = await idempotencyKeys.create(report.idempotencyKey, { scope: "global" });
+          await tasks.trigger<typeof baseballReportTask>("baseball-report", { reason: report.reason }, { delay: report.at, idempotencyKey });
+          booked.push({ league: "all", task: "baseball-report", at: report.at.toISOString(), reason: report.reason });
+        }
+      } catch (e) {
+        logger.error("the weekly Gwinnett report not booked", { error: (e as Error).message });
+        errors.push({ message: `the Sunday Gwinnett report was not booked: ${(e as Error).message}` });
       }
       for (const league of leagueList) {
         try {
