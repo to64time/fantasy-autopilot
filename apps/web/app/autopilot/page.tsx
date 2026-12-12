@@ -35,6 +35,12 @@ const KIND_LABEL: Record<MoveKind, string> = {
   commish_question: "Ask the commissioner (DM)",
   call_up: "Call-up",
   commissioner_control: "Commissioner controls",
+  offseason_bid: "Offseason free-agent bids",
+  tender: "Tender decisions",
+  restructure: "Contract restructures",
+  fa_bid: "Free-agent bids",
+  waiver_claim: "Waiver claims",
+  roster_move: "Roster moves",
 };
 const TIER_LABEL: Record<Tier, string> = { shadow: "Shadow (logs only)", auto: "Auto", veto: "Auto + veto", approve: "Approve", kyle: "You do it", never: "Never" };
 const TIER_TONE: Partial<Record<Tier, string>> = { auto: "good", veto: "good", never: "bad" };

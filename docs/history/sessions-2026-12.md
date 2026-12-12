@@ -43,6 +43,36 @@ entries as they were written.
 
 ---
 
+## Session 6n (Gwinnett's offseason autopilot) — Fri Dec 11, 2026, from about 8:08 AM PST: PR #247 merged, then the branch `claude/project-thread-s4tii7` again
+- Kyle, picking from the project chat's baseball autopilots: "lets start with 1" (the offseason autopilot: the
+  planner's bids and tenders, and the restructure, placed on FODS, each on his Approve). Built on PR #243 (the
+  offseason planner) and the desk (PR #241). Three threads ran side by side (this one, lineups and pickups, the trade
+  agent), so the shared groundwork went first as PR #247.
+- PR #247 (the groundwork, merged 8:42 AM PST on his card "Merge, set up database"): Gwinnett registered as
+  `gwinnett`, the action types `fa_bid`, `tender`, `restructure`, `roster_move` (migration 0020), the autopilot's
+  kinds and tiers, the site's baseball league pages. `pnpm check` passed (2,498 tests). Set up database ran (run
+  48828221790), checked by SQL: the league row and the four enum values are there. `pnpm actions:minutes` before it:
+  1,496 for the repo in December. Deploy jobs not run: one batch after the baseball autopilot PRs.
+- FODS's move forms, read in Kyle's browser pane (GET only, his own sign-in): the bid form (`POST /baseball/bid`,
+  `player_id`, `years` 1-5, `aav` from $760,000; the spring-training invite `st_invite=1` at 1 year $780,000; the
+  minor-league form `milb=1`), a pending bid's banner, countdown and Bid History, the pending bids, the free-agent
+  search (player uuids differ by league: Eduardo Rodriguez's MLB-league id is not in AAA's pool), My Bids, the
+  restructure form (multipart `/baseball/restructure`, JSON `{message}` or `{error}`, $10,000 steps), the team-control
+  page ("The commissioner hasn't set the 2026 TC salary yet": no form). Recorded in `fixtures/baseball/fods/moves/`.
+- The catch: Cole's FODS contract shows minus $18M in 2029 (an earlier move into 2026), and the CBA allows one
+  restructure per contract. Asked on a card; Kyle: "Woodruff: $14.5M, 2027 to 2031" (half of his 2027 $29,014,448
+  in $10,000 steps).
+- The second PR: the write gate allows `/baseball/bid` and `/baseball/restructure` (and refuses the extension pages);
+  `@fa/rules` bid points; `@fa/connector-fods` `baseball-moves.ts` (the parsers, `submitBaseballBid`,
+  `submitBaseballRestructure`, each reading first and confirming from a re-read); `@fa/planner/mlb-offseason-moves`
+  (the bids in order under the $264M ceiling, raises a point over the high bid up to the walk-away, backups, quiet
+  days, the restructure's checks, the tender notice); the plan `leagues/baseball/offseason-moves.json` (with
+  `activeUntil` 2027-03-23, the day before MLB's 2027 opener); the worker's `baseball-moves` task (once a morning
+  after the desk's read, started by `hawks-execute` with a global key) and the executor block in `hawks-execute`,
+  which sends every approved Gwinnett `fa_bid` (the pickups' too) and `restructure`. 41 new tests.
+- What the first morning will do: Woodruff's restructure for his Approve (one push); no bid until a target shows up
+  as a free agent in AAA's pool; the tender list as one push when FODS's team-control page lists his players.
+
 ## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
 - Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
   "is project is using all my mins", then "we need to come up with a plan that makes this stop".

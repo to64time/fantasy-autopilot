@@ -42,6 +42,15 @@ export const MOVE_KINDS = [
   "league_post",
   "call_up",
   "commissioner_control",
+  // The baseball league (Gwinnett Stripers on FODS). The offseason autopilot (Kyle, Dec 11 2026: "Offseason autopilot",
+  // each bid and tender on his Approve): a planned free-agent bid, a team-control or arbitration decision, the restructure.
+  "offseason_bid",
+  "tender",
+  "restructure",
+  // Gwinnett's lineups and pickups (the lineups thread): an in-season bid, a waiver claim, a roster move.
+  "fa_bid",
+  "waiver_claim",
+  "roster_move",
 ] as const;
 export type MoveKind = (typeof MOVE_KINDS)[number];
 

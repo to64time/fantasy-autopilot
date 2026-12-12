@@ -10,12 +10,15 @@ import type { FormSource } from "./settings-form";
  * MLB league none yet (nothing acts in it until its jobs are built, docs/LEAGUE-INTAKE.md); the NFL league all.
  */
 export function ladderTypes(sport: string): readonly string[] {
-  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? LADDER_TYPES : [];
+  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? LADDER_TYPES : sport === "mlb" ? MLB_LADDER_TYPES : [];
 }
+
+/** The baseball team's moves the site can turn off or back to Approve (Dec 11 2026: the offseason autopilot's). */
+export const MLB_LADDER_TYPES = ["fa_bid", "tender", "restructure"] as const;
 
 /** The move types a league can pause one by one: the ladder's, plus the NFL trade moves (a reply, a proposal). */
 export function pauseTypes(sport: string): readonly string[] {
-  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? [...LADDER_TYPES, "trade_respond", "trade_propose"] : [];
+  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? [...LADDER_TYPES, "trade_respond", "trade_propose"] : sport === "mlb" ? [...MLB_LADDER_TYPES, "trade_propose"] : [];
 }
 
 /** The levels a type's select offers: the site's, plus its level in force when the site could not set it (auto). */
