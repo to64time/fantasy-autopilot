@@ -1,0 +1,41 @@
+/**
+ * Gwinnett's offseason moves, once a morning (Kyle, Dec 11 2026: "Offseason autopilot"; docs/BASEBALL-OFFSEASON-AUTOPILOT.md;
+ * lib/baseball-moves.ts). A task of its own, started by the Hawks executor's first pass that finds today's desk read,
+ * with a key for the day in the global scope (a plain string from inside a task is scoped to that run in Trigger.dev
+ * v4, which made the desk run hourly: PR #246) and a stored-plan guard. No schedule of its own. One Browserless browser
+ * at a time with the Hawks' reads and the desk (the same concurrency slot). Reads FODS in the read-only cloud browser;
+ * every move it finds is a ledger row on Kyle's to-do, placed only after his Approve (the executor's pass).
+ */
+import { logger, task } from "@trigger.dev/sdk";
+import { openPostgres } from "@fa/db";
+import { env } from "../lib/env";
+import { openFods } from "../lib/hawks-reads";
+import { armWakeup } from "../lib/wake";
+import { BASEBALL_MOVES_TASK, notifyGwinnett, runBaseballMoves } from "../lib/baseball-moves";
+import { HAWKS_EXECUTE_NOW } from "./hawks-daily";
+import { hawksExecutorLimit } from "./hawks-execute";
+
+export const baseballMoves = task({
+  id: BASEBALL_MOVES_TASK,
+  // The same slot as the Hawks executor and the desk: one Browserless browser at a time.
+  concurrency: hawksExecutorLimit,
+  retry: { maxAttempts: 1 },
+  maxDuration: 300,
+  run: async (payload: { reason?: string; force?: boolean } | undefined) => {
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const r = await runBaseballMoves(db, {
+        now: new Date(),
+        openFods: () => openFods(),
+        notify: (p) => notifyGwinnett(db, { group: p.mode === "approve" ? "decision" : "intel", kind: "baseball-moves", ...p }, { warn: (m, d) => logger.warn(m, d) }),
+        arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
+        warn: (m, d) => logger.warn(m, d),
+        ...(payload?.force ? { force: true } : {}),
+      });
+      logger.info("baseball moves", { reason: payload?.reason, skipped: r.skipped, recorded: r.recorded, pushed: r.pushed, bids: r.outcome?.bids.map((b) => `${b.player} ${b.years}y ${b.aav}`), restructure: r.outcome?.restructure?.player, waiting: r.outcome?.waiting });
+      return { skipped: r.skipped, recorded: r.recorded.length };
+    } finally {
+      await close();
+    }
+  },
+});
