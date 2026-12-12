@@ -1,0 +1,35 @@
+{
+  "note": "The weekly Gwinnett report (Kyle, Dec 11 2026: \"all of them if you can\", on the project chat's list of Gwinnett builds; docs/BASEBALL-REPORT.md). Built Sundays at 6 PM PT by the baseball-report run from what the GM desk stored (FODS's AAA pages, all 30 rosters read that Sunday morning) and the model's values (fixtures/models/mlb-values-<season>.json). Reads no site.",
+  "divisions": {
+    "AL East": ["Durham Bulls", "Worcester Red Sox", "Norfolk Tides", "Buffalo Bisons", "Scranton-Wilkes Barre RailRiders"],
+    "AL Central": ["Columbus Clippers", "Omaha Storm Chasers", "St. Paul Saints", "Toledo Mud Hens", "Charlotte Knights"],
+    "AL West": ["Round Rock Express", "Salt Lake Bees", "Sugar Land Space Cowboys", "Las Vegas Aviators", "Tacoma Rainiers"],
+    "NL East": ["Lehigh Valley IronPigs", "Syracuse Mets", "Jacksonville Jumbo Shrimp", "Gwinnett Stripers", "Rochester Red Wings"],
+    "NL Central": ["Louisville Bats", "Memphis Red Birds", "Indianapolis Indians", "Nashville Sounds", "Iowa Cubs"],
+    "NL West": ["El Paso Chihuahuas", "Reno Aces", "Oklahoma City 89ers", "Albuquerque Isotopes", "Sacramento River Cats"]
+  },
+  "divisionsSource": "fods-2026-12-10 (/baseball/standings, AAA; leagues/baseball/sources/fods-2026-12-10.txt)",
+  "playoffs": { "perLeague": 6, "divisionWinners": 3 },
+  "playoffsSource": "aaa-cba, Playoffs: \"Each league will have six automatic qualifiers seeded 1-6. Divisional winners receive seeds 1-3, by record, and seeds 4-6 are wildcards\"",
+  "goal": "Compete for the NL East in 2027",
+  "goalDecided": "Kyle's card, Thu Dec 10 2026 8:11 PM PST: \"Compete for the NL East\"",
+  "money": {
+    "overMax": 20000000,
+    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "buyInPerMillion": 0.4,
+    "buyInSource": "FODS /league/irl-financials (AAA 2026): Gwinnett's buy-in $96.40, the cap at the $241M line (0.40 x 241). The CBA's band table would give more: a question for Justin.",
+    "taxRates": [
+      { "overUpTo": 20000000, "first": 0.75, "second": 1.25, "third": 2.0 },
+      { "overUpTo": 40000000, "first": 1.0, "second": 1.4, "third": 2.3 },
+      { "overUpTo": 60000000, "first": 1.45, "second": 2.03, "third": 3.34 },
+      { "overUpTo": null, "first": 2.0, "second": 2.75, "third": 4.15 }
+    ],
+    "taxRatesSource": "aaa-cba, Luxury Tax Line/Thresholds/Penalties: real dollars per $1M over, first season over, second (repeat offender) and third",
+    "seasonsOverBefore": { "2027": 1 },
+    "seasonsOverBeforeSource": "FODS /league/irl-financials (AAA 2026): Gwinnett paid $11.54 of luxury tax for $15.39M over in 2026, so a 2027 over is a second straight season (aaa-cba: \"Repeat offenders are defined as any team that has paid a luxury tax fee for two consecutive seasons\")",
+    "penalties": "Over the line: $1M off that season's international pool; $40M or more over: the first pick moves back 10 slots.",
+    "penaltiesSource": "aaa-cba: \"Teams that exceed the luxury tax will have $1,000,000 deducted from their ISBP allotment from the current season\"; \"Any team that exceeds the luxury tax by $40,000,000+ has their first selection moved back 10 slots\""
+  },
+  "deadlineDays": 45,
+  "lineupThinPar": 15
+}

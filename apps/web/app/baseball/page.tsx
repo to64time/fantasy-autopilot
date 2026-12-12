@@ -28,7 +28,7 @@ export default async function Baseball() {
         <>
           <p className="muted">
             Read {when(row!.fetchedAt)}. The next read: tomorrow morning after 8 AM. Moves are yours on{" "}
-            <a href="https://frontofficedynastysports.com/baseball">FODS</a>.
+            <a href="https://frontofficedynastysports.com/baseball">FODS</a>. The Sunday picture: the <a href="/baseball/report">weekly report</a>.
           </p>
           {desk.sections.map((s) => (
             <section key={s.id} className="card stack-sm" aria-labelledby={`b-${s.id}`}>

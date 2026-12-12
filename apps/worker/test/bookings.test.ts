@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -278,5 +278,13 @@ describe("weeklyReportBooking: the Sunday GM report (Kyle, Dec 6 2026)", () => {
     expect(weeklyReportBooking(sunday, tz)).toEqual({ at: new Date("2026-12-14T02:00:00Z"), reason: "Sunday GM report", idempotencyKey: "weekly-report|2026-12-13" });
     expect(weeklyReportBooking(new Date("2026-12-14T12:00:00Z"), tz)).toBeUndefined(); // Monday
     expect(weeklyReportBooking(new Date("2026-12-14T02:30:00Z"), tz)).toBeUndefined(); // Sunday 6:30 PM
+  });
+});
+
+describe("baseballReportBooking: the Sunday Gwinnett report (Kyle, Dec 11 2026)", () => {
+  it("books the same 6 PM Pacific on Sundays only, with its own key", () => {
+    expect(baseballReportBooking(new Date("2026-12-13T12:00:00Z"), tz)).toEqual({ at: new Date("2026-12-14T02:00:00Z"), reason: "Sunday Gwinnett report", idempotencyKey: "baseball-report|2026-12-13" });
+    expect(baseballReportBooking(new Date("2026-12-14T12:00:00Z"), tz)).toBeUndefined(); // Monday
+    expect(baseballReportBooking(new Date("2026-12-14T02:30:00Z"), tz)).toBeUndefined(); // Sunday 6:30 PM
   });
 });

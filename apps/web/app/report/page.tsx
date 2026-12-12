@@ -25,7 +25,7 @@ export default async function Report() {
         <p className="empty">No report yet: the first one comes Sunday at 6 PM.</p>
       ) : (
         <>
-          <p className="muted">Built {when(row!.fetchedAt)}. The next one: Sunday at 6 PM.</p>
+          <p className="muted">Built {when(row!.fetchedAt)}. The next one: Sunday at 6 PM. Gwinnett has its own: the <a href="/baseball/report">Gwinnett weekly report</a>.</p>
           {report.sections.map((s) => (
             <section key={s.id} className="card stack-sm" aria-labelledby={`r-${s.id}`}>
               <h2 id={`r-${s.id}`} className="eyebrow">{s.title}</h2>
