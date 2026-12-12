@@ -19,3 +19,4 @@ export * from "./baseball";
 export * from "./baseball-lineup";
 export * from "./baseball-roster-moves";
 export * from "./baseball-players";
+export * from "./baseball-moves";

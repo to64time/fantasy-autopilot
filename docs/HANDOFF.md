@@ -1,4 +1,4 @@
-# Handoff — Fri Dec 11, 2026, about 8:30 AM PST (Session 6i: the Actions minutes plan, the branch `claude/project-thread-9t3r86`; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Fri Dec 11, 2026, about 12:30 PM PST (Session 6n: Gwinnett's offseason autopilot, PR #247 merged and the second PR on `claude/project-thread-s4tii7`; about 8:30 AM PST: Session 6i: the Actions minutes plan, the branch `claude/project-thread-9t3r86`; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR on `claude/project-thread-ursdc4`; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,8 +13,17 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **Gwinnett's lineups, pickups and IL moves** (Session 6m, branch `claude/project-thread-iydk2e`, on top of the
-  shared groundwork PR #247; live once both merge and Deploy jobs runs; no new migration, no new secret;
+- **Gwinnett's offseason autopilot** (Session 6n; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`). Kyle: "lets start with 1"
+  (the planner's bids and tenders, and the restructure, placed on FODS, each on his Approve). PR #247 merged Dec 11
+  (8:42 AM PST, his card "Merge, set up database"): Gwinnett is registered as `gwinnett` and Set up database applied
+  migration 0020 (`fa_bid`, `tender`, `restructure`, `roster_move`). The second PR, on `claude/project-thread-s4tii7`
+  (live once merged and Deploy jobs runs, one batch with the lineups and trade-agent PRs; no migration, no new
+  secret): each morning after the desk's read, `baseball-moves` reads AAA's market and puts each due bid (in the plan's
+  order, under the $264M ceiling, a point over the high bid up to the walk-away) and the restructure (his card:
+  "Woodruff: $14.5M, 2027 to 2031") on his to-do; his Approve sends it from FODS's own form, confirmed from a re-read.
+  Tenders: one push with the list when FODS's form opens; he sends them. Stops after 2027-03-23 (`activeUntil`).
+- **Gwinnett's lineups, pickups and IL moves** (Session 6m, PR #250, merged on Kyle's card "Merge, deploy with the batch", Dec 11
+  9:11 PM PST; live once the batch's Deploy jobs runs; no new migration, no new secret;
   `docs/BASEBALL-LINEUPS.md`). Kyle's card Dec 11: "Lineups auto, pickups on Approve". From MLB's opening day (Mar 24
   2027): `gwinnett-lineup` at 8:30 AM PT and before up to two later slates saves the best lineup on FODS by itself
   (probables, posted batting orders, the 2027 values' day rates), confirmed from the re-read, one push listing what
@@ -219,6 +228,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
+  batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
+  targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
 - **Justin (baseball)**: does a lineup start 1 SP (FODS's Lineup page) or 2 (the CBA)? Gwinnett's lineup uses 1 until
   he says (`docs/BASEBALL-LINEUPS.md`).
 - **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
@@ -257,6 +269,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. Gwinnett's offseason moves: after the merge and Deploy jobs, the next morning's `baseball-moves-plan` snapshot
+   (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
 0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.

@@ -11,7 +11,7 @@
  * Of two approved lineups for one day only the newest approval runs (audit BUG-056). A stop it raises (sign-in, setup,
  * the ladder) is pushed when raised, and approved rows held by open exceptions get the held push once a day (BUG-005).
  */
-import { concurrencyLimit, logger, schedules, task, tasks } from "@trigger.dev/sdk";
+import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
@@ -32,7 +32,9 @@ import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
-import { notifyGwinnett } from "./gwinnett-lineup";
+import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
+import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted, notifyGwinnett, startBaseballMovesIfDue, submittedBaseballMoves } from "../lib/baseball-moves";
+import type { baseballMoves } from "./baseball-moves";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -296,7 +298,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
           const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
           for (const r of results) {
             const p = gwinnettOutcomePush(r, subject.get(r.actionId) ?? "move made");
-            if (p) await notifyGwinnett(db, { ...p, kind: "gwinnett-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+            if (p) await notifyGwinnettLineup(db, { ...p, kind: "gwinnett-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
           }
         } finally {
           await fods?.close();
@@ -322,6 +324,32 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       }
     } catch (e) {
       logger.error("hawks pickups execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // Gwinnett's approved bids and restructure (Kyle, Dec 11 2026: "Offseason autopilot", each on his Approve): on FODS's
+    // baseball pages in a Browserless browser opened for those two writes only, confirmed from the re-read. Never fails the pass.
+    try {
+      if ((await submittedBaseballMoves(db)).length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"] })) });
+          logger.info("gwinnett moves execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          for (const r of results) {
+            const p = baseballMoveOutcomePush(r);
+            if (p) await notifyGwinnett(db, { ...p, group: "outcome", kind: "baseball-moves-outcome", mode: "info", actionId: r.actionId, priority: 3 }, { warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("gwinnett moves execute failed; the rows stay approved", { error: (e as Error).message });
+    }
+    // The morning's Gwinnett moves run, once today's desk read is in (its own task: the desk's read, then the market).
+    try {
+      const started = await startBaseballMovesIfDue(db, new Date(), async (key) => tasks.trigger<typeof baseballMoves>(BASEBALL_MOVES_TASK, { reason: "after the desk's read" }, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) }));
+      if (started) logger.info("started the gwinnett moves run", { key: started });
+    } catch (e) {
+      logger.warn("gwinnett moves run not started", { error: (e as Error).message });
     }
     // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
     // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.
