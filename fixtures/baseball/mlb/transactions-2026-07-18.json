@@ -1,0 +1,721 @@
+{
+ "note": "MLB Stats API /api/v1/transactions?sportId=1&startDate=2026-07-18&endDate=2026-07-18, read Dec 11 2026; status changes, options, recalls, selections, trades, DFAs and releases kept (signings and assignments dropped).",
+ "transactions": [
+  {
+   "id": 928723,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Athletics placed RHP Justin Sterner on the 15-day injured list. Right knee chondromalacia.",
+   "person": {
+    "id": 686993,
+    "fullName": "Justin Sterner"
+   },
+   "toTeam": {
+    "id": 133,
+    "name": "Athletics"
+   }
+  },
+  {
+   "id": 928592,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Milwaukee Brewers placed RF Sal Frelick on the 10-day injured list. Right shoulder strain.",
+   "person": {
+    "id": 686217,
+    "fullName": "Sal Frelick"
+   },
+   "toTeam": {
+    "id": 158,
+    "name": "Milwaukee Brewers"
+   }
+  },
+  {
+   "id": 928594,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Colorado Rockies activated RHP Tomoyuki Sugano from the 15-day injured list.",
+   "person": {
+    "id": 608372,
+    "fullName": "Tomoyuki Sugano"
+   },
+   "toTeam": {
+    "id": 115,
+    "name": "Colorado Rockies"
+   }
+  },
+  {
+   "id": 928579,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Pittsburgh Pirates transferred CF Oneil Cruz from the 10-day injured list to the 60-day injured list. Left hand fourth and fifth metacarpal non-displaced fractures.",
+   "person": {
+    "id": 665833,
+    "fullName": "Oneil Cruz"
+   },
+   "toTeam": {
+    "id": 134,
+    "name": "Pittsburgh Pirates"
+   }
+  },
+  {
+   "id": 928595,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Colorado Rockies placed RHP Jeff Criswell on the 15-day injured list. Right shoulder strain.",
+   "person": {
+    "id": 676105,
+    "fullName": "Jeff Criswell"
+   },
+   "toTeam": {
+    "id": 115,
+    "name": "Colorado Rockies"
+   }
+  },
+  {
+   "id": 928602,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Texas Rangers activated RHP Jakob Junis from the 15-day injured list.",
+   "person": {
+    "id": 596001,
+    "fullName": "Jakob Junis"
+   },
+   "toTeam": {
+    "id": 140,
+    "name": "Texas Rangers"
+   }
+  },
+  {
+   "id": 928724,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "REL",
+   "typeDesc": "Released",
+   "description": "Boston Red Sox released LHP Danny Coulombe.",
+   "person": {
+    "id": 543056,
+    "fullName": "Danny Coulombe"
+   },
+   "toTeam": {
+    "id": 111,
+    "name": "Boston Red Sox"
+   }
+  },
+  {
+   "id": 928624,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-17",
+   "typeCode": "DES",
+   "typeDesc": "Designated for Assignment",
+   "description": "Athletics designated 1B Joey Meneses for assignment.",
+   "person": {
+    "id": 608841,
+    "fullName": "Joey Meneses"
+   },
+   "toTeam": {
+    "id": 133,
+    "name": "Athletics"
+   }
+  },
+  {
+   "id": 928634,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Arizona Diamondbacks placed LF Lourdes Gurriel Jr. on the 10-day injured list. Right adductor strain.",
+   "person": {
+    "id": 666971,
+    "fullName": "Lourdes Gurriel Jr."
+   },
+   "toTeam": {
+    "id": 109,
+    "name": "Arizona Diamondbacks"
+   }
+  },
+  {
+   "id": 928666,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Seattle Mariners activated CF Julio Rodríguez from the 7-day injured list.",
+   "person": {
+    "id": 677594,
+    "fullName": "Julio Rodríguez"
+   },
+   "toTeam": {
+    "id": 136,
+    "name": "Seattle Mariners"
+   }
+  },
+  {
+   "id": 929100,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Cleveland Guardians activated LHP Logan Allen.",
+   "person": {
+    "id": 671106,
+    "fullName": "Logan Allen"
+   },
+   "toTeam": {
+    "id": 114,
+    "name": "Cleveland Guardians"
+   }
+  },
+  {
+   "id": 929170,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "New York Yankees placed RF Aaron Judge on the 60-day injured list. Right rib stress fracture.",
+   "person": {
+    "id": 592450,
+    "fullName": "Aaron Judge"
+   },
+   "toTeam": {
+    "id": 147,
+    "name": "New York Yankees"
+   }
+  },
+  {
+   "id": 928665,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "DES",
+   "typeDesc": "Designated for Assignment",
+   "description": "Seattle Mariners designated 3B Miles Mastrobuoni for assignment.",
+   "person": {
+    "id": 670156,
+    "fullName": "Miles Mastrobuoni"
+   },
+   "toTeam": {
+    "id": 136,
+    "name": "Seattle Mariners"
+   }
+  },
+  {
+   "id": 928725,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "Detroit Tigers activated LHP Framber Valdez from the bereavement list.",
+   "person": {
+    "id": 664285,
+    "fullName": "Framber Valdez"
+   },
+   "toTeam": {
+    "id": 116,
+    "name": "Detroit Tigers"
+   }
+  },
+  {
+   "id": 929245,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SC",
+   "typeDesc": "Status Change",
+   "description": "RHP Aaron Civale roster status changed by Chicago Cubs.",
+   "person": {
+    "id": 650644,
+    "fullName": "Aaron Civale"
+   },
+   "toTeam": {
+    "id": 112,
+    "name": "Chicago Cubs"
+   }
+  },
+  {
+   "id": 928719,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "TR",
+   "typeDesc": "Trade",
+   "description": "Athletics traded RHP Aaron Civale to Chicago Cubs for RHP Aiden Moffett.",
+   "person": {
+    "id": 650644,
+    "fullName": "Aaron Civale"
+   },
+   "fromTeam": {
+    "id": 133,
+    "name": "Athletics"
+   },
+   "toTeam": {
+    "id": 112,
+    "name": "Chicago Cubs"
+   }
+  },
+  {
+   "id": 928719,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "TR",
+   "typeDesc": "Trade",
+   "description": "Athletics traded RHP Aaron Civale to Chicago Cubs for RHP Aiden Moffett.",
+   "person": {
+    "id": 702268,
+    "fullName": "Aiden Moffett"
+   },
+   "fromTeam": {
+    "id": 112,
+    "name": "Chicago Cubs"
+   },
+   "toTeam": {
+    "id": 133,
+    "name": "Athletics"
+   }
+  },
+  {
+   "id": 928578,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SE",
+   "typeDesc": "Selected",
+   "description": "Pittsburgh Pirates selected the contract of RHP Khristian Curtis from Indianapolis Indians.",
+   "person": {
+    "id": 694753,
+    "fullName": "Khristian Curtis"
+   },
+   "fromTeam": {
+    "id": 484,
+    "name": "Indianapolis Indians"
+   },
+   "toTeam": {
+    "id": 134,
+    "name": "Pittsburgh Pirates"
+   }
+  },
+  {
+   "id": 928729,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Cleveland Guardians recalled LHP Will Dion from Columbus Clippers.",
+   "person": {
+    "id": 702021,
+    "fullName": "Will Dion"
+   },
+   "fromTeam": {
+    "id": 445,
+    "name": "Columbus Clippers"
+   },
+   "toTeam": {
+    "id": 114,
+    "name": "Cleveland Guardians"
+   }
+  },
+  {
+   "id": 928606,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Texas Rangers optioned RHP Emiliano Teodo to Round Rock Express.",
+   "person": {
+    "id": 693713,
+    "fullName": "Emiliano Teodo"
+   },
+   "fromTeam": {
+    "id": 140,
+    "name": "Texas Rangers"
+   },
+   "toTeam": {
+    "id": 102,
+    "name": "Round Rock Express"
+   }
+  },
+  {
+   "id": 928572,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Cleveland Guardians recalled LHP Logan Allen from Columbus Clippers.",
+   "person": {
+    "id": 671106,
+    "fullName": "Logan Allen"
+   },
+   "fromTeam": {
+    "id": 445,
+    "name": "Columbus Clippers"
+   },
+   "toTeam": {
+    "id": 114,
+    "name": "Cleveland Guardians"
+   }
+  },
+  {
+   "id": 928583,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Toronto Blue Jays recalled LHP Brendon Little from Buffalo Bisons.",
+   "person": {
+    "id": 663893,
+    "fullName": "Brendon Little"
+   },
+   "fromTeam": {
+    "id": 422,
+    "name": "Buffalo Bisons"
+   },
+   "toTeam": {
+    "id": 141,
+    "name": "Toronto Blue Jays"
+   }
+  },
+  {
+   "id": 928601,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Boston Red Sox optioned LHP Alec Gamboa to Worcester Red Sox.",
+   "person": {
+    "id": 687941,
+    "fullName": "Alec Gamboa"
+   },
+   "fromTeam": {
+    "id": 111,
+    "name": "Boston Red Sox"
+   },
+   "toTeam": {
+    "id": 533,
+    "name": "Worcester Red Sox"
+   }
+  },
+  {
+   "id": 928633,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SE",
+   "typeDesc": "Selected",
+   "description": "Arizona Diamondbacks selected the contract of RHP Gerardo Carrillo from Reno Aces.",
+   "person": {
+    "id": 672629,
+    "fullName": "Gerardo Carrillo"
+   },
+   "fromTeam": {
+    "id": 2310,
+    "name": "Reno Aces"
+   },
+   "toTeam": {
+    "id": 109,
+    "name": "Arizona Diamondbacks"
+   }
+  },
+  {
+   "id": 928604,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Texas Rangers recalled RHP Jose Corniell from Round Rock Express.",
+   "person": {
+    "id": 692030,
+    "fullName": "Jose Corniell"
+   },
+   "fromTeam": {
+    "id": 102,
+    "name": "Round Rock Express"
+   },
+   "toTeam": {
+    "id": 140,
+    "name": "Texas Rangers"
+   }
+  },
+  {
+   "id": 928591,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Milwaukee Brewers recalled CF Blake Perkins from Nashville Sounds.",
+   "person": {
+    "id": 663368,
+    "fullName": "Blake Perkins"
+   },
+   "fromTeam": {
+    "id": 556,
+    "name": "Nashville Sounds"
+   },
+   "toTeam": {
+    "id": 158,
+    "name": "Milwaukee Brewers"
+   }
+  },
+  {
+   "id": 928632,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Arizona Diamondbacks recalled DH Adrian Del Castillo from Reno Aces.",
+   "person": {
+    "id": 680728,
+    "fullName": "Adrian Del Castillo"
+   },
+   "fromTeam": {
+    "id": 2310,
+    "name": "Reno Aces"
+   },
+   "toTeam": {
+    "id": 109,
+    "name": "Arizona Diamondbacks"
+   }
+  },
+  {
+   "id": 928589,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "New York Yankees optioned RHP Bradley Hanner to Scranton/Wilkes-Barre RailRiders.",
+   "person": {
+    "id": 690440,
+    "fullName": "Bradley Hanner"
+   },
+   "fromTeam": {
+    "id": 147,
+    "name": "New York Yankees"
+   },
+   "toTeam": {
+    "id": 531,
+    "name": "Scranton/Wilkes-Barre Highlanders"
+   }
+  },
+  {
+   "id": 928588,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SE",
+   "typeDesc": "Selected",
+   "description": "New York Yankees selected the contract of RHP Bradley Hanner from Scranton/Wilkes-Barre RailRiders.",
+   "person": {
+    "id": 690440,
+    "fullName": "Bradley Hanner"
+   },
+   "fromTeam": {
+    "id": 531,
+    "name": "Scranton/Wilkes-Barre Highlanders"
+   },
+   "toTeam": {
+    "id": 147,
+    "name": "New York Yankees"
+   }
+  },
+  {
+   "id": 928585,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Toronto Blue Jays optioned RHP CJ Van Eyk to Buffalo Bisons.",
+   "person": {
+    "id": 669310,
+    "fullName": "CJ Van Eyk"
+   },
+   "fromTeam": {
+    "id": 141,
+    "name": "Toronto Blue Jays"
+   },
+   "toTeam": {
+    "id": 422,
+    "name": "Buffalo Bisons"
+   }
+  },
+  {
+   "id": 928608,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Tampa Bay Rays optioned RHP Mason Englert to Durham Bulls.",
+   "person": {
+    "id": 669438,
+    "fullName": "Mason Englert"
+   },
+   "fromTeam": {
+    "id": 139,
+    "name": "Tampa Bay Rays"
+   },
+   "toTeam": {
+    "id": 234,
+    "name": "Durham Bulls"
+   }
+  },
+  {
+   "id": 928582,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "CU",
+   "typeDesc": "Recalled",
+   "description": "Toronto Blue Jays recalled RHP Lazaro Estrada from Buffalo Bisons.",
+   "person": {
+    "id": 681751,
+    "fullName": "Lazaro Estrada"
+   },
+   "fromTeam": {
+    "id": 422,
+    "name": "Buffalo Bisons"
+   },
+   "toTeam": {
+    "id": 141,
+    "name": "Toronto Blue Jays"
+   }
+  },
+  {
+   "id": 928605,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Texas Rangers optioned RHP Gavin Collyer to Round Rock Express.",
+   "person": {
+    "id": 686560,
+    "fullName": "Gavin Collyer"
+   },
+   "fromTeam": {
+    "id": 140,
+    "name": "Texas Rangers"
+   },
+   "toTeam": {
+    "id": 102,
+    "name": "Round Rock Express"
+   }
+  },
+  {
+   "id": 928730,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Cleveland Guardians optioned RHP Codi Heuer to Columbus Clippers.",
+   "person": {
+    "id": 676051,
+    "fullName": "Codi Heuer"
+   },
+   "fromTeam": {
+    "id": 114,
+    "name": "Cleveland Guardians"
+   },
+   "toTeam": {
+    "id": 445,
+    "name": "Columbus Clippers"
+   }
+  },
+  {
+   "id": 928726,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Detroit Tigers optioned RHP Beau Brieske to Toledo Mud Hens.",
+   "person": {
+    "id": 689225,
+    "fullName": "Beau Brieske"
+   },
+   "fromTeam": {
+    "id": 116,
+    "name": "Detroit Tigers"
+   },
+   "toTeam": {
+    "id": 512,
+    "name": "Toledo Mud Hens"
+   }
+  },
+  {
+   "id": 928721,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "SE",
+   "typeDesc": "Selected",
+   "description": "Athletics selected the contract of RHP Geoff Hartlieb from Las Vegas Aviators.",
+   "person": {
+    "id": 664129,
+    "fullName": "Geoff Hartlieb"
+   },
+   "fromTeam": {
+    "id": 400,
+    "name": "Las Vegas Aviators"
+   },
+   "toTeam": {
+    "id": 133,
+    "name": "Athletics"
+   }
+  },
+  {
+   "id": 928557,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "TR",
+   "typeDesc": "Trade",
+   "description": "Kansas City Royals traded RF Rudy Martin Jr. to Baltimore Orioles for cash.",
+   "person": {
+    "id": 657675,
+    "fullName": "Rudy Martin Jr."
+   },
+   "fromTeam": {
+    "id": 118,
+    "name": "Kansas City Royals"
+   },
+   "toTeam": {
+    "id": 110,
+    "name": "Baltimore Orioles"
+   }
+  },
+  {
+   "id": 928557,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "TR",
+   "typeDesc": "Trade",
+   "description": "Kansas City Royals traded RF Rudy Martin Jr. to Baltimore Orioles for cash.",
+   "fromTeam": {
+    "id": 110,
+    "name": "Baltimore Orioles"
+   },
+   "toTeam": {
+    "id": 118,
+    "name": "Kansas City Royals"
+   }
+  },
+  {
+   "id": 928584,
+   "date": "2026-07-18",
+   "effectiveDate": "2026-07-18",
+   "typeCode": "OPT",
+   "typeDesc": "Optioned",
+   "description": "Toronto Blue Jays optioned LHP Adam Macko to Buffalo Bisons.",
+   "person": {
+    "id": 671936,
+    "fullName": "Adam Macko"
+   },
+   "fromTeam": {
+    "id": 141,
+    "name": "Toronto Blue Jays"
+   },
+   "toTeam": {
+    "id": 422,
+    "name": "Buffalo Bisons"
+   }
+  }
+ ]
+}

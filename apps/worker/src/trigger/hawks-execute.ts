@@ -32,6 +32,8 @@ import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
+import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
+import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
 import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted, notifyGwinnett, startBaseballMovesIfDue, submittedBaseballMoves } from "../lib/baseball-moves";
 import type { baseballMoves } from "./baseball-moves";
 
@@ -285,6 +287,27 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     }
     // Approved free-agent offers (Kyle, Dec 7 2026: "Auto NBA waivers"): each sent on FODS in a Browserless browser
     // opened for the offer form only, confirmed from My Offers. Never fails the pass.
+    // Gwinnett (baseball): approved roster moves (IL, call-ups, activations) and any approved lineup left for today
+    // (lib/gwinnett.ts; Kyle's card Dec 11 2026, "Lineups auto, pickups on Approve").
+    try {
+      const rows = await submittedGwinnett(db);
+      if (rows.length) {
+        let fods: ReturnType<typeof openFods> | undefined;
+        try {
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"] })) });
+          logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
+          const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
+          for (const r of results) {
+            const p = gwinnettOutcomePush(r, subject.get(r.actionId) ?? "move made");
+            if (p) await notifyGwinnettLineup(db, { ...p, kind: "gwinnett-outcome", mode: "info", priority: 3 }).catch((e: unknown) => logger.warn("gwinnett outcome push failed", { error: (e as Error).message }));
+          }
+        } finally {
+          await fods?.close();
+        }
+      }
+    } catch (e) {
+      logger.error("gwinnett execute failed; the rows stay approved", { error: (e as Error).message });
+    }
     try {
       if ((await submittedPickups(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;

@@ -91,6 +91,28 @@ entries as they were written.
 
 ---
 
+## Session 6m (Gwinnett lineups and pickups) — Fri Dec 11, 2026, from about 8:15 AM PST: the branch `claude/project-thread-iydk2e`
+- Kyle, in the project chat: "all of them if you can" (the coordinator's list, with in-season lineups and pickups on
+  autopilot for the Gwinnett Stripers). His card at 8:19 AM: **"Lineups auto, pickups on Approve"**.
+- Read in his browser pane (GET only): FODS's baseball Lineup page (a plain form, `slot[<uuid>]`, rows lock at first
+  pitch; its footnote says 1 SP where the CBA says 2), the roster page's move buttons (JSON posts to
+  `/baseball/roster/move/{option,26man,40man,il,activate,dfa,waive}`; FODS warns a refused IL activation scores the
+  whole lineup 0), the Player Database, the bid form, per-game points.
+- Built on the shared groundwork (registry `gwinnett`, migration 0020, the tiers): the FODS connector's lineup save and
+  roster moves (write gate kinds `baseball-lineup`, `baseball-roster-move`; DFA, waive and the commissioner's moves
+  refused), the Player Database reader; MLB's schedule and transactions (`@fa/ingest` mlb); the day lineup and the
+  pickups and IL moves (`@fa/planner` mlb); the `gwinnett-lineup` task (8:30 AM PT, booked by `daily-planner`, plus up
+  to two runs before later slates), the executor's roster moves, the site's Lineup tab; the day rates from the
+  projection thread's 2027 values (`pnpm baseball:rates`). `docs/BASEBALL-LINEUPS.md`.
+- On Jul 18 2026's real games, the plan starts SF's probable (Webb), the posted hitters and four relievers: 35.8 pts
+  projected. Pickup ideas on the Dec 10 roster: a middle infielder over Nick Sogard (+57.6) and a reliever over Alex
+  Lange; FODS's own free-agent pool did not have either of the model's top two.
+- PR #250: `pnpm check` passed (2,561 tests). Renamed the roster-moves file to `baseball-roster-moves.ts` (PR #251 added
+  its own `baseball-moves.ts`); merged main after #251 (kept both sides). Kyle's card at 9:11 PM PST: "Merge, deploy
+  with the batch".
+
+---
+
 ## Session 6i (the Actions minutes plan) — Fri Dec 11, 2026, from about 7:45 AM PST: the branch `claude/project-thread-9t3r86`
 - Kyle sent GitHub's usage page (1,806 of the account's 2,000 minutes; this repo about 1,495, $8.97, 80% of the cost):
   "is project is using all my mins", then "we need to come up with a plan that makes this stop".

@@ -984,3 +984,15 @@ Kept verbatim so nothing of the old wording is lost.
   token paste; a yes is his to make on FODS himself. This is the one exception to "nothing is ever posted" in the
   baseball workspace (CLAUDE.md, docs/SLACK-INTEL.md). Tier `gwinnett` `trade_pitch` approve; ladder
   `trade_propose` approve (the registration, PR #247).
+- **"merge it then go to basekball"** (9:12 PM PST, to the coordinator's offer to merge the weekly report and
+  trade agent PRs): PR #249 merged with PRs #242 and #243 under it (it was built on them); the jobs go live with the
+  baseball batch's one Deploy jobs run.
+
+**Dec 11** (Fri, 8:19 AM PST; the thread "Build Gwinnett lineups and pickups autopilot", after "all of them if you can" in the project chat at 8:10 AM)
+- On a card, "How should Gwinnett's daily lineups and pickups run once the 2027 season starts?": **"Lineups auto,
+  pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and the push lists what changed;
+  every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's opening day (Mar 24 2027). Lives in
+  `leagues/leagues.json` and `leagues/autopilot.json` (`gwinnett`: `set_lineup` auto; `fa_bid`, `waiver_claim`,
+  `roster_move` on Approve), `leagues/baseball/lineups.json` and `docs/BASEBALL-LINEUPS.md`.
+- On "Merge the Gwinnett lineups and pickups PR now?": **"Merge, deploy with the batch"** (9:11 PM PST). PR #250
+  merged; the jobs go live with the baseball batch's one Deploy jobs run.
