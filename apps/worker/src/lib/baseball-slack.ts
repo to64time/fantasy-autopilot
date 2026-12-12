@@ -95,6 +95,12 @@ export interface ReadBaseballSlackDeps {
   notify: (p: BaseballPush) => Promise<void>;
   config?: BaseballSlackConfig;
   backfillDays?: number;
+  /**
+   * Gwinnett's trade talks (lib/baseball-trades.ts `trackBaseballTalks`): given every stored message, it pushes the
+   * answers to Kyle's pitches itself and names the posts it covers, which this read's own DM push then leaves alone.
+   * A failure is noted and the read's pushes go on as before.
+   */
+  talks?: (input: { messages: readonly SlackMessage[]; me?: string }) => Promise<{ handled: ReadonlySet<string>; note?: string }>;
 }
 
 export interface ReadBaseballSlackResult {
@@ -181,6 +187,19 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
     await saveSnapshot(db, { source: "slack", kind: BASEBALL_SLACK_DIGEST_KIND, periodKey: today, fetchedAt: deps.now, payload: digest });
   }
 
+  // The trade talks first: their answers are pushed as such, so the DM push below skips those posts.
+  let handled: ReadonlySet<string> = new Set();
+  let talkNote = "";
+  if (deps.talks) {
+    try {
+      const t = await deps.talks({ messages: allMessages, ...(identity ? { me: identity.userId } : {}) });
+      handled = t.handled;
+      if (t.note) talkNote = `; trade talks: ${t.note}`;
+    } catch (e) {
+      talkNote = `; trade talks not read (${(e as Error).message.slice(0, 160)})`;
+    }
+  }
+
   // The pushes: the first read's summary, then each new post once (a failed push is tried at the next read, for a day).
   const sent = await latest<BaseballPushedSnapshot>(db, BASEBALL_SLACK_PUSHED_KIND);
   const done = new Set(sent?.payload.ids ?? []);
@@ -198,7 +217,7 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
   } else if (read.truncated) {
     pushNote = "; Slack's page cap cut the read, so no pushes this hour";
   } else {
-    const owed = digest.posts.filter((p) => pushable(p) && !done.has(p.id) && deps.now.getTime() - Date.parse(p.at) <= BASEBALL_PUSH_MAX_AGE_MS);
+    const owed = digest.posts.filter((p) => pushable(p) && !done.has(p.id) && !handled.has(p.id) && deps.now.getTime() - Date.parse(p.at) <= BASEBALL_PUSH_MAX_AGE_MS);
     for (const push of baseballPushes(owed, MAX_BASEBALL_PUSHES)) {
       try {
         await deps.notify(push);
@@ -219,7 +238,7 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
     await saveSnapshot(db, { source: "worker", kind: BASEBALL_SLACK_PUSHED_KIND, periodKey: today, fetchedAt: deps.now, payload: { ids: [...done].filter((id) => live.has(id)) } satisfies BaseballPushedSnapshot });
   }
 
-  const note = `${backfill ? `first read from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new; ${digest.posts.filter(pushable).length} worth a look in ${BASEBALL_DIGEST_DAYS} days${pins ? `; ${pins.length} pinned` : ""}${pinNote}${pushed.length ? `; ${pushed.length} pushed` : ""}${pushNote}`;
+  const note = `${backfill ? `first read from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new; ${digest.posts.filter(pushable).length} worth a look in ${BASEBALL_DIGEST_DAYS} days${pins ? `; ${pins.length} pinned` : ""}${pinNote}${pushed.length ? `; ${pushed.length} pushed` : ""}${pushNote}${talkNote}`;
   return { note, fresh: fresh.length, backfill, pushed, digest };
 }
 
