@@ -68,7 +68,8 @@
     "hawks:matchup": "tsx tools/hawks-matchup.ts",
     "hawks:crosswalk": "tsx tools/hawks-crosswalk.ts",
     "sources:seed": "tsx tools/source-seed.ts",
-    "vapid:keys": "tsx tools/vapid-keys.ts"
+    "vapid:keys": "tsx tools/vapid-keys.ts",
+    "baseball:rates": "tsx tools/baseball-rates.ts"
   },
   "dependencies": {
     "@fa/backtest": "workspace:*",

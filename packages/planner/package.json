@@ -37,6 +37,8 @@
     "./mlb-league-slack": "./src/mlb/league-slack.ts",
     "./nba-tank": "./src/nba/tank.ts",
     "./mlb-desk": "./src/mlb/desk.ts",
+    "./mlb-lineup": "./src/mlb/lineup.ts",
+    "./mlb-pickups": "./src/mlb/pickups.ts",
     "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts"
   },
   "dependencies": {
