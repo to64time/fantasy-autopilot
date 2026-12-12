@@ -22,6 +22,8 @@ entries as they were written.
 - Labeled Session 6k at first; renamed 6o on Fri Dec 11, about 9:30 PM PST, after merging main (the weekly Gwinnett report is 6k, the
   trade agent 6l, lineups and pickups 6m, the offseason autopilot 6n). `pnpm check` passed on the merged tree.
 
+---
+
 ## Session 6j (baseball player values) — Thu Dec 10, 2026, from about 6:39 PM PST: PR #242 on `claude/project-thread-gdpw9j`
 - Kyle: "ok whats a list of things we an do in baseball", then "lets start with 2" (player values: the projection
   turned into rankings and dollar values under FODS's scoring and contracts); no 2027 direction yet, so values for
@@ -42,6 +44,8 @@ entries as they were written.
 - Review fixes before the write-up: swingmen's relief outings as fractions of a start; the utility slot's replacement
   never below a position's; minor leaguers off the 40-man at the minimum; unlinked FODS names kept off the free-agent
   list. The doc: https://claude.ai/artifact/E3fjqTgkXTGqnZ6TYyH738 (two questions for Kyle in comments).
+
+---
 
 ## Session 6k (the weekly Gwinnett report) — Fri Dec 11, 2026, from about 8:11 AM PST: PR #248 on `claude/project-thread-51k1cx`
 - Kyle, on the project chat's list of Gwinnett builds: "all of them if you can". This thread: a Sunday report for
