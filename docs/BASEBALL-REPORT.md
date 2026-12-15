@@ -14,7 +14,8 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
   to Sunday for this report (`leagues/baseball/desk.json` `rostersWeekday` 0), so the race and the farm use same-day
   rosters. Gwinnett's own roster is read every morning, and the report uses the newer of the two. A team whose roster
   page failed that morning (the desk's `missed`; Lehigh Valley's answered 404 on Dec 13) keeps its roster from the read
-  before, and the race says so, so the ranks stay out of 30 and the division whole.
+  before, and the race says so, so the ranks stay out of 30 and the division whole (a team the desk itself carried,
+  `carriedFrom`, is named the same way).
 - By hand: Trigger.dev → Tasks → `baseball-report` → Test (empty payload) builds it now.
 
 ## What it says

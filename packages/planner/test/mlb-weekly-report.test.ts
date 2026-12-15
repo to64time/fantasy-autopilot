@@ -162,10 +162,17 @@ describe("the first real run's fixes (Sun Dec 13 2026)", () => {
     const noLehigh = { ...rostersNow, teams: rostersNow.teams.filter((t) => t.team !== "Lehigh Valley IronPigs") };
     const r = buildGwinnettReport(input({ rosters: noLehigh }));
     const race = lines(r, "race");
-    expect(race).toContain("Not in this read (FODS's page failed): Lehigh Valley IronPigs; its roster of Sun, Dec 6, 8:40 AM is used.");
+    expect(race).toContain("Not in this read (FODS's page failed): Lehigh Valley IronPigs (its roster of Sun, Dec 6, 8:40 AM is used).");
     expect(race).toContain("3. Lehigh Valley IronPigs: 115, 8th of 8, roster of Dec 6.");
     expect(r.numbers.strength).toHaveLength(8);
     expect(r.numbers.farm).toHaveLength(8);
+  });
+
+  it("says so for a team the desk itself carried from an earlier read", () => {
+    const carried = { ...rostersNow, teams: rostersNow.teams.map((t) => (t.team === "Lehigh Valley IronPigs" ? { ...t, carriedFrom: "2026-12-11T03:43:00.000Z" } : t)) };
+    const r = buildGwinnettReport(input({ rosters: carried }));
+    expect(lines(r, "race")).toContain("Not in this read (FODS's page failed): Lehigh Valley IronPigs (its roster of Thu, Dec 10, 7:43 PM is used).");
+    expect(lines(r, "race")).toContain("3. Lehigh Valley IronPigs: 115, 8th of 8, roster of Dec 10.");
   });
 
   it("names a division team with no read at all instead of ranking without it", () => {

@@ -163,21 +163,33 @@ function withMine(rosters: RostersRead | undefined, desk: BaseballDeskRead | und
   return rosters.teams.map((t) => (mine && (t.team === myName || t.teamId === myId) ? { ...mine, team: t.team, ...(t.teamId ? { teamId: t.teamId } : {}) } : t));
 }
 
-/**
- * A team the newest read missed (FODS answered an error for its page) keeps its roster from the read before, so the
- * league, the division and the farms stay whole; `carried` names those teams, `unread` the division teams in neither.
- */
-export function fillMissedTeams(teams: BaseballRosterPage[] | undefined, before: BaseballRosterPage[] | undefined, divisions: Record<string, string[]>): { teams: BaseballRosterPage[] | undefined; carried: string[]; unread: string[] } {
-  if (!teams) return { teams, carried: [], unread: [] };
-  const has = (list: BaseballRosterPage[], t: BaseballRosterPage) => list.some((x) => x.team === t.team || (!!t.teamId && x.teamId === t.teamId));
-  const carried = (before ?? []).filter((t) => !has(teams, t));
-  const all = [...teams, ...carried];
-  const names = new Set(all.map((t) => t.team));
-  const unread = Object.values(divisions).flat().filter((t) => !names.has(t));
-  return { teams: all, carried: carried.map((t) => t.team), unread };
+/** A team carried in a roster read from an earlier one (the desk marks it `carriedFrom`, the time it was really read). */
+export interface CarriedTeam {
+  team: string;
+  readAt: string;
 }
 
-function raceSection(input: GwinnettReportInput, season: number, teams: BaseballRosterPage[] | undefined, before: BaseballRosterPage[] | undefined, missed: { carried: string[]; unread: string[] } = { carried: [], unread: [] }): { section: GwinnettReportSection; strength?: TeamStrength[] } {
+/**
+ * A team the newest read missed (FODS answered an error for its page) keeps its roster from the read before, so the
+ * league, the division and the farms stay whole. `carried` names those teams with when each roster was really read
+ * (also a team the desk itself carried, `carriedFrom`); `unread` the division teams in neither read.
+ */
+export function fillMissedTeams(teams: BaseballRosterPage[] | undefined, before: BaseballRosterPage[] | undefined, divisions: Record<string, string[]>, beforeReadAt?: string): { teams: BaseballRosterPage[] | undefined; carried: CarriedTeam[]; unread: string[] } {
+  if (!teams) return { teams, carried: [], unread: [] };
+  const has = (list: BaseballRosterPage[], t: BaseballRosterPage) => list.some((x) => x.team === t.team || (!!t.teamId && x.teamId === t.teamId));
+  const from = (t: BaseballRosterPage) => (t as BaseballRosterPage & { carriedFrom?: string }).carriedFrom;
+  const filled = (before ?? []).filter((t) => !has(teams, t));
+  const carried: CarriedTeam[] = [
+    ...teams.filter((t) => from(t)).map((t) => ({ team: t.team, readAt: from(t)! })),
+    ...filled.map((t) => ({ team: t.team, readAt: from(t) ?? beforeReadAt ?? "" })),
+  ];
+  const all = [...teams, ...filled];
+  const names = new Set(all.map((t) => t.team));
+  const unread = Object.values(divisions).flat().filter((t) => !names.has(t));
+  return { teams: all, carried, unread };
+}
+
+function raceSection(input: GwinnettReportInput, season: number, teams: BaseballRosterPage[] | undefined, before: BaseballRosterPage[] | undefined, missed: { carried: CarriedTeam[]; unread: string[] } = { carried: [], unread: [] }): { section: GwinnettReportSection; strength?: TeamStrength[] } {
   const { config, values } = input;
   const me = config.myTeam.name;
   const divName = Object.entries(config.divisions).find(([, ts]) => ts.includes(me))?.[0] ?? "the division";
@@ -192,11 +204,12 @@ function raceSection(input: GwinnettReportInput, season: number, teams: Baseball
   const mine = by.get(me);
   const division = (config.divisions[divName] ?? []).map((t) => by.get(t)).filter((t): t is TeamStrength => !!t).sort((a, b) => b.total - a.total);
   const lines: string[] = [`Projected ${season} lineup strength: points above replacement of the best daily lineup on FODS's rosters of ${shortWhen(input.rosters!.readAt)}, with the model's values of ${shortDate(values.modelDate)}.`];
-  if (missed.carried.length && input.rostersBefore) lines.push(`Not in this read (FODS's page failed): ${missed.carried.join(", ")}; ${missed.carried.length === 1 ? "its" : "their"} roster of ${shortWhen(input.rostersBefore.readAt)} is used.`);
+  if (missed.carried.length) lines.push(`Not in this read (FODS's page failed): ${missed.carried.map((c) => (c.readAt ? `${c.team} (its roster of ${shortWhen(c.readAt)} is used)` : c.team)).join(", ")}.`);
   if (missed.unread.length) lines.push(`No roster on record for ${missed.unread.join(", ")}: left out of the ranks.`);
   division.forEach((t, i) => {
     const w = was?.get(t.team);
-    const week = missed.carried.includes(t.team) && input.rostersBefore ? `, roster of ${shortDate(input.rostersBefore.readAt)}` : w ? `, ${signed(t.total - w.total)} this week` : "";
+    const carried = missed.carried.find((c) => c.team === t.team);
+    const week = carried ? (carried.readAt ? `, roster of ${shortDate(carried.readAt)}` : "") : w ? `, ${signed(t.total - w.total)} this week` : "";
     lines.push(`${i + 1}. ${t.team === me ? `${t.team} (you)` : t.team}: ${int(t.total)}, ${ordinal(t.rank)} of ${strength.length}${week}.`);
   });
   let headline = `${divName}: no projection for ${me}.`;
@@ -407,7 +420,7 @@ export function buildGwinnettReport(input: GwinnettReportInput): GwinnettReport 
   const season = input.values?.season ?? reportSeason(input.now);
   const { config } = input;
   const before = withMine(input.rostersBefore, input.deskBefore, config.myTeam.name, config.myTeam.id);
-  const { teams, ...missed } = fillMissedTeams(withMine(input.rosters, input.desk, config.myTeam.name, config.myTeam.id), before, config.divisions);
+  const { teams, ...missed } = fillMissedTeams(withMine(input.rosters, input.desk, config.myTeam.name, config.myTeam.id), before, config.divisions, input.rostersBefore?.readAt);
   const race = raceSection(input, season, teams, before, missed);
   const money_ = moneySection(input, season, teams);
   const farm = farmSection(input, teams, before);

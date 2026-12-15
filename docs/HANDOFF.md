@@ -40,7 +40,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   on FODS first), all on his Approve. Site: Gwinnett's Lineup tab. About 110 Browserless units a month in season.
 - **The weekly Gwinnett report** (Session 6k, PR #248 merged Dec 11 on Kyle's "merge it"; live since the batch's Deploy
   jobs, Dec 11 9:35 PM PST; the first report ran Sun Dec 13 at 6:00 PM; the fix PR on `claude/project-thread-51k1cx`
-  (a team the roster read missed, rollover losses, an empty window) waits on his merge; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
+  (a team the roster read missed, also one the desk carried, rollover losses, an empty window) waits on his merge; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
   can". Sundays 6 PM PT (`baseball-report`, booked by `daily-planner`): the NL East race by the model's projected lineup
   strength on that morning's 30 rosters (the desk's roster day is Sunday now), money against the 2027 tax line and his
   $20M-over ceiling in real dollars, the farm, the open moves (ledger, bids, windows, dates, DMs) and the league's
