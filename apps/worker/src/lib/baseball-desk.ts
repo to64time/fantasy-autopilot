@@ -190,6 +190,29 @@ async function latest<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt:
   return row ? { payload: row.payload as T, fetchedAt: new Date(row.fetchedAt) } : undefined;
 }
 
+type StoredRoster = BaseballRosterPage & { teamId: string; /** When this team's roster was last read, if it was kept from an earlier read. */ carriedFrom?: string };
+
+/** The `baseball-league-rosters` payload. */
+interface StoredRosters {
+  readAt: string;
+  leagueId?: string;
+  teams: StoredRoster[];
+  /** Teams whose roster page failed that morning, kept from the last read that had them (Dec 13 2026: Lehigh Valley's page gave 404). */
+  carried?: Array<{ teamId: string; team: string; from?: string }>;
+}
+
+/**
+ * The league's teams this read missed, kept from the last stored rosters with the time they were really read, so the
+ * week's snapshot stays whole for the values, the trade finder and the Sunday report. A team no longer in the config
+ * is dropped.
+ */
+export function carryMissedRosters(read: Array<BaseballRosterPage & { teamId: string }>, last: StoredRosters | undefined, config: Pick<BaseballDeskConfig, "teams">): StoredRoster[] {
+  if (!last?.teams?.length) return [];
+  const have = new Set(read.map((t) => t.teamId));
+  const inLeague = new Set(config.teams.map((t) => t.id));
+  return last.teams.filter((t) => !have.has(t.teamId) && inLeague.has(t.teamId)).map((t) => ({ ...t, carriedFrom: t.carriedFrom ?? last.readAt }));
+}
+
 /** Whether a morning read is already stored for this Pacific date. */
 async function readOn(db: Db, day: string): Promise<boolean> {
   const rows = await db.select({ id: snapshots.id }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, day))).limit(1);
@@ -250,7 +273,7 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   const day = deps.now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
   if (!deps.force && (await readOn(db, day))) return { note: `already read today (${day}); nothing read`, pushed: false };
   const previous = deskBaseline(await recentReads(db));
-  const lastRosters = await latest<{ readAt: string }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
+  const lastRosters = await latest<StoredRosters>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
   const withRosters = deps.rosters ?? rostersDue(deps.now, config, lastRosters?.payload.readAt);
   const fods = deps.openFods();
   let result: DeskReadResult;
@@ -265,7 +288,8 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   }
   const desk = buildBaseballDesk({ now: deps.now, config, read, ...(previous ? { previous } : {}), slack: await slackPosts(db) });
   await saveSnapshot(db, { source: "fods", kind: BASEBALL_DESK_READ_KIND, periodKey: day, fetchedAt: deps.now, payload: read });
-  if (rosters) await saveSnapshot(db, { source: "fods", kind: BASEBALL_LEAGUE_ROSTERS_KIND, periodKey: day, fetchedAt: deps.now, payload: { readAt: deps.now.toISOString(), leagueId: config.leagueId, teams: rosters } });
+  const carried = rosters ? carryMissedRosters(rosters, lastRosters?.payload, config) : [];
+  if (rosters) await saveSnapshot(db, { source: "fods", kind: BASEBALL_LEAGUE_ROSTERS_KIND, periodKey: day, fetchedAt: deps.now, payload: { readAt: deps.now.toISOString(), leagueId: config.leagueId, teams: [...rosters, ...carried], ...(carried.length ? { carried: carried.map((t) => ({ teamId: t.teamId, team: t.team, from: t.carriedFrom })) } : {}) } satisfies StoredRosters });
   await saveSnapshot(db, { source: "worker", kind: BASEBALL_DESK_KIND, periodKey: day, fetchedAt: deps.now, payload: desk });
 
   let pushed = false;
@@ -281,7 +305,7 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
   for (const o of open) await resolveException(db, o.id, "the baseball desk read FODS again");
   const pruned = await pruneBaseballDesk(db, deps.now);
-  const note = `read ${pageCount(read)} pages${rosters ? ` and ${rosters.length} rosters` : ""}${read.missed.length ? `, ${read.missed.length} missed (${read.missed.slice(0, 3).map((m) => m.page).join(", ")}${read.missed.length > 3 ? ` and ${read.missed.length - 3} more` : ""})` : ""}; ${desk.matters.length} thing${desk.matters.length === 1 ? "" : "s"} that matter${desk.matters.length === 1 ? "s" : ""}${pushed ? ", pushed" : desk.push ? "" : ", no push"}${pushNote}${pruned ? `; pruned ${pruned} old snapshots` : ""}`;
+  const note = `read ${pageCount(read)} pages${rosters ? ` and ${rosters.length} rosters${carried.length ? ` (${carried.map((t) => t.team).join(", ")} kept from the last read)` : ""}` : ""}${read.missed.length ? `, ${read.missed.length} missed (${read.missed.slice(0, 3).map((m) => m.page).join(", ")}${read.missed.length > 3 ? ` and ${read.missed.length - 3} more` : ""})` : ""}; ${desk.matters.length} thing${desk.matters.length === 1 ? "" : "s"} that matter${desk.matters.length === 1 ? "s" : ""}${pushed ? ", pushed" : desk.push ? "" : ", no push"}${pushNote}${pruned ? `; pruned ${pruned} old snapshots` : ""}`;
   return { note, desk, pushed };
 }
 

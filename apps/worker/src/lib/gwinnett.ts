@@ -431,8 +431,9 @@ async function proposePickups(
     return [];
   }
   // Who is on an AAA roster: the desk's newest read of all 30 (else the values file's own free agents).
-  const league = await latestSnapshot<{ rosters?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
-  const owned = new Set((league?.payload.rosters ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
+  // The desk stores them as `teams` (`lib/baseball-desk.ts`), a team whose page failed carried from its last read.
+  const league = await latestSnapshot<{ teams?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
+  const owned = new Set((league?.payload.teams ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
   const fas: PickupCandidate[] = [];
   for (const d of input.rates.byMlbam.values()) {
     if (d.pts === undefined) continue;

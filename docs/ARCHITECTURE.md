@@ -1312,8 +1312,9 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `lib/baseball-desk.ts`: `baseballDeskConfig` (`leagues/baseball/desk.json`), `deskStartKey` (the
   Pacific date from `readAfterHour`), `getBaseball` (only `/baseball` paths; a page answered off `/baseball` is
   `NotBaseballPageError`), `readBaseballDesk` (a sign-in stop ends the read, another page failure goes to `missed`),
-  `runBaseballDesk` (snapshots `baseball-desk-read`, `baseball-league-rosters` on roster days, `baseball-desk`, all with
-  league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
+  `runBaseballDesk` (snapshots `baseball-desk-read`, `baseball-league-rosters` on roster days (`{readAt, leagueId,
+  teams[], carried?}`: `carryMissedRosters` keeps a team whose page failed from the last read, marked `carriedFrom`),
+  `baseball-desk`, all with league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
   kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts).
 - `apps/worker` `trigger/baseball-desk.ts` (task `baseball-desk`, the Hawks' executor concurrency slot, 1 attempt, 600
   s, no schedule): started by `hawks-slack` with the global key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN`

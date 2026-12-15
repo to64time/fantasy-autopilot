@@ -14,6 +14,13 @@ entries as they were written.
 - Fixed: `idempotencyKeys.create(key, { scope: "global" })`, as daily-planner does, and `runBaseballDesk` stops with no
   browser when today's read is stored (`force` reads again by hand). One test added; `pnpm check` passed in the
   container (no CI on PRs since Session 6h).
+- Mon Dec 15 (from the weekly-report thread): the first Sunday roster read (Dec 13, 8:43 AM PST) stored 29 teams,
+  Lehigh Valley's roster page answering HTTP 404, and the Draft lottery window 404s too. Both read again from the cloud
+  (a `fods-page` read request, Dec 14): Lehigh's page still 404 (its id unchanged on the trade block), FODS's
+  `/baseball` menu no longer links the lottery. Both began with FODS's 2027 rollover (Dec 12, 2:25 AM PT). Fixed on the
+  same branch: the lottery left `desk.json` `windows` (`windowsNote`), and `carryMissedRosters` keeps a missed team from
+  the last read (`carriedFrom`, `carried`). Also `lib/gwinnett.ts`'s pickups read `payload.rosters` from that snapshot,
+  which is stored as `teams`: fixed, so the pickups see who is owned. Still on PR #246, held by Kyle.
 ## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
 - Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
   finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).
