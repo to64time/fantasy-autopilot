@@ -59,7 +59,9 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **The baseball GM desk** (Session 6g, PR #241 merged and deployed Dec 10, 7:34 PM PST; first read 7:42 PM with all 30
   rosters; no migration, no new secret; `docs/BASEBALL-DESK.md`). **It reads every hour** (Session 6o: a run-scoped
   key; about 1,200 Browserless units a month): the fix, PR #246 (a global key and a stored-read guard), waits on Kyle
-  (his card Dec 11, 8:19 AM PST: "Hold for now"). Kyle: "and start on 1 if you can do both"
+  (his card Dec 11, 8:19 AM PST: "Hold for now"). Since FODS's 2027 rollover (Dec 12) Lehigh Valley's roster page and
+  the FYPD lottery page answer HTTP 404, so Sunday Dec 13 stored 29 rosters; PR #246 now also keeps a missed team
+  from the last read and drops the lottery page (Dec 15). Kyle: "and start on 1 if you can do both"
   (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
   `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads FODS's AAA pages in the
   read-only cloud browser with the stored FODS login (`/baseball/` only): Gwinnett's roster, the transaction log,
