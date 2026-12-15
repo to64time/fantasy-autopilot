@@ -38,8 +38,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   (probables, posted batting orders, the 2027 values' day rates), confirmed from the re-read, one push listing what
   changed; MLB's IL moves → FODS IL + call-up rows, Mondays' pickups → one-year minimum bids (each free agent checked
   on FODS first), all on his Approve. Site: Gwinnett's Lineup tab. About 110 Browserless units a month in season.
-- **The weekly Gwinnett report** (Session 6k, PR #248 merged Dec 11 on Kyle's "merge it"; live once Deploy jobs runs with
-  the baseball batch, Vercel builds the page; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
+- **The weekly Gwinnett report** (Session 6k, PR #248 merged Dec 11 on Kyle's "merge it"; live since the batch's Deploy
+  jobs, Dec 11 9:35 PM PST; the first report ran Sun Dec 13 at 6:00 PM; the fix PR on `claude/project-thread-51k1cx`
+  (a team the roster read missed, rollover losses, an empty window) waits on his merge; no migration, no new secret; `docs/BASEBALL-REPORT.md`). Kyle: "all of them if you
   can". Sundays 6 PM PT (`baseball-report`, booked by `daily-planner`): the NL East race by the model's projected lineup
   strength on that morning's 30 rosters (the desk's roster day is Sunday now), money against the 2027 tax line and his
   $20M-over ceiling in real dollars, the farm, the open moves (ledger, bids, windows, dates, DMs) and the league's
@@ -322,10 +323,9 @@ Once the daily GM session runs (below), start from the later of this time and th
    the AAA Slack and the row `confirmed`; the next hour's `baseball-trade-talks`.
 0. Gwinnett's offseason moves: after the merge and Deploy jobs, the next morning's `baseball-moves-plan` snapshot
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
-0. The Gwinnett report: after Deploy jobs, check Sunday's first run (Dec 13, 6 PM PT): the morning's
-   `baseball-league-rosters` (while #246 is held the desk runs hourly, so Sunday's 30-roster read repeats), the
-   `baseball-weekly-report` snapshot, the push and `/baseball/report`. Rerun `pnpm mlb:values` when the model's
-   tables (#242, #243) change.
+0. The Gwinnett report: the first run (Dec 13) worked; merge the fix PR on `claude/project-thread-51k1cx` (deploy with
+   the next batch), then check Sunday Dec 20's report has 30 teams. The desk's Lehigh Valley roster page answered 404 on
+   Dec 13 (desk thread told). Rerun `pnpm mlb:values` when the model's tables change.
 0. The tank tracker: check tonight's sweep (about 10:40 PM PT): a `hawks-tank`
    snapshot, the "Tank tracker on" push, `inputs.stash` in the finish odds with the call-up costs, and the Tank tab
    live; then the next lineup run's `tankGame` on the `hawks-plan` snapshot.

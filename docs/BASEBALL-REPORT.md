@@ -12,7 +12,9 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
   own, no Browserless unit, no new secret, no migration.
 - That morning's GM desk read (after 8 AM PT) also reads **all 30 AAA rosters**: the desk's roster day moved from Monday
   to Sunday for this report (`leagues/baseball/desk.json` `rostersWeekday` 0), so the race and the farm use same-day
-  rosters. Gwinnett's own roster is read every morning, and the report uses the newer of the two.
+  rosters. Gwinnett's own roster is read every morning, and the report uses the newer of the two. A team whose roster
+  page failed that morning (the desk's `missed`; Lehigh Valley's answered 404 on Dec 13) keeps its roster from the read
+  before, and the race says so, so the ranks stay out of 30 and the division whole.
 - By hand: Trigger.dev → Tasks → `baseball-report` → Test (empty payload) builds it now.
 
 ## What it says
@@ -26,7 +28,8 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
    team's rank of 30 and its change since the last roster read, Gwinnett's gap to the leader, its NL rank and the
    playoff line by projection (the CBA's six per league: three division winners, then three wild cards), the
    lineup's thin spots (a starting slot under 15 PAR, or none above replacement), and who joined or left each NL East
-   roster with what he is worth at his best slot.
+   roster with what he is worth at his best slot (players signed for 2027 only: a contract that ended at FODS's
+   rollover is in the league's week, not a loss).
 2. **Money: 2027 against the tax line.** FODS's own 2027 payroll and line (Gwinnett's roster page, read each morning),
    the change over the week, Kyle's ceiling (the line plus $20M: his card of Dec 10 2026, "Up to $20M over if
    needed"), the real dollars at this payroll and at the ceiling (FODS's buy-in of $0.40 per $1M up to the line, plus
