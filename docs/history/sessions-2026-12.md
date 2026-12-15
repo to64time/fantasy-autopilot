@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 6k, continued (the first Sunday Gwinnett report) — Mon Dec 14, 2026, about 5 PM PST: the branch `claude/project-thread-51k1cx` again
+- The first report ran Sun Dec 13 at 6:00 PM PST (snapshot `baseball-weekly-report`, push sent), on the desk's 8:43 AM
+  roster read. NL East 2nd, 276 behind Jacksonville; payroll $202.9M (−$14.5M: Woodruff's restructure, which FODS took
+  as a request; the offseason autopilot thread's PR #252 reads that right); farm $113M.
+- Three faults in it: the roster read had 29 teams (Lehigh Valley's page answered HTTP 404, the desk's `missed`), so
+  the NL East showed four teams and every rank was "of 29"; the NL East's "lost" lines named players whose contracts
+  ended at FODS's Dec 12 rollover (Muncy 152, Diaz 136) though none counted for 2027 (strength unchanged); a window
+  with no text read "Arbitration Management (2027) (changed this week): ".
+- Fixed: `fillMissedTeams` keeps a missed team's roster from the read before and the race says so (on the real reads:
+  30 teams, Lehigh Valley 3rd in the division at 746, Gwinnett 18th of 30, farm 28th of 30); losses count only
+  players signed for the season; an empty window is one sentence. 4 new tests. The desk thread was told about the
+  404 (and that the desk still reads hourly while #246 is held).
+
+---
+
 ## Session 6n, continued (the first offseason morning) — Sat Dec 12, 2026, about 10:15 AM PST: the branch `claude/project-thread-s4tii7`
 - The baseball batch (PRs #251, #250, #248, #249) went live in one Deploy jobs run, Fri 9:35 PM PST (run 48936854310,
   main c786a3d; the repo's month at 1,497 minutes before it).
@@ -20,6 +35,8 @@ entries as they were written.
 - Fix: a post that leaves the contract as it was but makes the counter name the player is confirmed as a request
   (`request: true`, `fods:restructure-request:...`, the push "requested on FODS"); a counter that already names him
   means the request is in, confirmed, nothing sent. 3 new tests. The exception was resolved with what FODS showed.
+
+---
 
 ## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
 - Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
