@@ -157,6 +157,45 @@ describe("buildGwinnettReport", () => {
   });
 });
 
+describe("the first real run's fixes (Sun Dec 13 2026)", () => {
+  it("keeps a team whose roster page failed this morning, from the read before, and says so", () => {
+    const noLehigh = { ...rostersNow, teams: rostersNow.teams.filter((t) => t.team !== "Lehigh Valley IronPigs") };
+    const r = buildGwinnettReport(input({ rosters: noLehigh }));
+    const race = lines(r, "race");
+    expect(race).toContain("Not in this read (FODS's page failed): Lehigh Valley IronPigs (its roster of Sun, Dec 6, 8:40 AM is used).");
+    expect(race).toContain("3. Lehigh Valley IronPigs: 115, 8th of 8, roster of Dec 6.");
+    expect(r.numbers.strength).toHaveLength(8);
+    expect(r.numbers.farm).toHaveLength(8);
+  });
+
+  it("says so for a team the desk itself carried from an earlier read", () => {
+    const carried = { ...rostersNow, teams: rostersNow.teams.map((t) => (t.team === "Lehigh Valley IronPigs" ? { ...t, carriedFrom: "2026-12-11T03:43:00.000Z" } : t)) };
+    const r = buildGwinnettReport(input({ rosters: carried }));
+    expect(lines(r, "race")).toContain("Not in this read (FODS's page failed): Lehigh Valley IronPigs (its roster of Thu, Dec 10, 7:43 PM is used).");
+    expect(lines(r, "race")).toContain("3. Lehigh Valley IronPigs: 115, 8th of 8, roster of Dec 10.");
+  });
+
+  it("names a division team with no read at all instead of ranking without it", () => {
+    const noLehigh = (read: typeof rostersNow) => ({ ...read, teams: read.teams.filter((t) => t.team !== "Lehigh Valley IronPigs") });
+    const r = buildGwinnettReport(input({ rosters: noLehigh(rostersNow), rostersBefore: noLehigh(rostersBefore) }));
+    expect(lines(r, "race").find((l) => l.startsWith("No roster on record for"))).toMatch(/Lehigh Valley IronPigs/);
+  });
+
+  it("does not count a contract that ended at the rollover as a loss", () => {
+    const vals: MlbValuesFile = { ...values, players: { ...values.players, ov: { name: "Old Vet", elig: ["OF", "UT"], hit: [520, 150] }, g3: { name: "Gwinnett Third", elig: ["3B", "UT"], hit: [400, 150] } } };
+    const was = { ...rostersBefore, teams: rostersBefore.teams.map((t) => (t.team === "Gwinnett Stripers" ? { ...t, players: [...t.players, { ...p("ov", "active", { "2026": 5e6 }), name: "Old Vet" }, { ...p("g3"), name: "Gwinnett Third" }] } : t)) };
+    const r = buildGwinnettReport(input({ values: vals, rostersBefore: was, deskBefore: undefined }));
+    const you = lines(r, "race").find((l) => l.startsWith("You: "));
+    expect(you).toBe("You: lost Gwinnett Third (100).");
+  });
+
+  it("writes a changed window with no text as one sentence", () => {
+    const empty = { title: "Arbitration Management (2027)", text: "", lines: [], tables: [] };
+    const r = buildGwinnettReport(input({ desk: { ...deskNow, windows: { arb: empty } }, deskBefore: desk(215_273_067, { readAt: "2026-12-06T16:40:00.000Z", windows: { arb: { ...empty, text: "Arbitration Management (2027) Hearings open." } } }) }));
+    expect(lines(r, "moves")).toContain("Arbitration Management (2027) (changed this week).");
+  });
+});
+
 describe("the money and the playoff line", () => {
   it("prices the tax by band at the season's rate", () => {
     const m = config.money;

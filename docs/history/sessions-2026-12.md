@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 6k, continued (the first Sunday Gwinnett report) — Mon Dec 14, 2026, about 5 PM PST: the branch `claude/project-thread-51k1cx` again
+- The first report ran Sun Dec 13 at 6:00 PM PST (snapshot `baseball-weekly-report`, push sent), on the desk's 8:43 AM
+  roster read. NL East 2nd, 276 behind Jacksonville; payroll $202.9M (−$14.5M: Woodruff's restructure, which FODS took
+  as a request; the offseason autopilot thread's PR #252 reads that right); farm $113M.
+- Three faults in it: the roster read had 29 teams (Lehigh Valley's page answered HTTP 404, the desk's `missed`), so
+  the NL East showed four teams and every rank was "of 29"; the NL East's "lost" lines named players whose contracts
+  ended at FODS's Dec 12 rollover (Muncy 152, Diaz 136) though none counted for 2027 (strength unchanged); a window
+  with no text read "Arbitration Management (2027) (changed this week): ".
+- Fixed: `fillMissedTeams` keeps a missed team's roster from the read before and the race says so (on the real reads:
+  30 teams, Lehigh Valley 3rd in the division at 746, Gwinnett 18th of 30, farm 28th of 30); losses count only
+  players signed for the season; an empty window is one sentence. 4 new tests. The desk thread was told about the
+  404 (and that the desk still reads hourly while #246 is held).
+
+---
+
 ## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
 - Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
   finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).
