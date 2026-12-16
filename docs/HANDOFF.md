@@ -359,9 +359,10 @@ Once the daily GM session runs (below), start from the later of this time and th
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
 0. Gwinnett's free-agent bids (Dec 16, `docs/BASEBALL-FA-BIDS.md`, PR on `claude/project-thread-fw7vcs`): AAA free
    agency is open since the Dec 12 rollover and nobody has bid; the morning run never saw a target because FODS's
-   list gained a points column (fixed). New bid list (with Kyle's Sale swap, Dec 16): Sale 2y $16.53M and Arozarena
-   5y $11.69M now, Happ, Bednar, Bohm and Okert answer another team's bid (or open Feb 1), $54.96M at the likely
-   prices. PR #256 merged Dec 16 on his card (main 5d4fa7c), but GitHub refused Deploy jobs (run 49905036389: the
+   list gained a points column (fixed). Bid list (Kyle's Sale swap, refit for his four depth tenders, $51.93M of
+   room): Sale 2y $16.53M and Arozarena 5y $11.69M now, Happ, Bednar, Hernandez and Civale answer another team's bid
+   (or open Feb 1), $51.45M at the likely prices (the refit's PR on `claude/project-thread-fw7vcs`, after PR #257).
+   PR #256 merged Dec 16 on his card (main 5d4fa7c), but GitHub refused Deploy jobs (run 49905036389: the
    account's Actions spending limit), so it is not live: the worker still runs the Dec 11 plan and the old list reader
    (finds no targets, sends nothing). Deploy from Kyle's PC (`pnpm run deploy` in `apps/worker`, SETUP §2) or after the
    Jan 1 reset; then the next `baseball-moves-plan` (about 9-9:30 AM PT) should show the two bids awaiting his Approve

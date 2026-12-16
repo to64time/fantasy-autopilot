@@ -92,6 +92,13 @@ entries as they were written.
   PC deploy offered on a card.
 - Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed; after the Sale swap the bid tests (47)
   and the model's 86 again.
+- Refit (about 2:15 PM PST) for Kyle's "Tender all four" (the spring thread's card, 1:32 PM PST): tenders $9.2M, room
+  $51.93M. The spring thread's run picked Kyle Leahy, who is not on AAA's MLB free-agent list: all six pages (546
+  players) read at 2:08 PM PST, and five more unrostered players the model values are missing too. New
+  `bidStrategy.notInPool` keeps them out (the worker finds a bid on that list; one never found would hold its price
+  forever). Plan: Sale and Arozarena now; Happ, Bednar, Hernandez, Civale answer; Bohm, Crawford, Yandy Diaz backups;
+  $51.45M, 1,429 PAR (5th, 1st NL East). Built on PR #257's branch (its tender list). `pnpm check` (280 files, 2,693
+  tests) and the model's tests passed.
 
 ---
 

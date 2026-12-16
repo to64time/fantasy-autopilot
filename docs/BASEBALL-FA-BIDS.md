@@ -17,7 +17,13 @@ the bid list the offseason autopilot carries out (`leagues/baseball/offseason-mo
   Luzardo, Happ, Bohm, Ward, Springer, Hernandez, Bednar, Baker, ...). Arozarena's page carries the bid form.
 - **Nobody has bid yet**: AAA's pending bids are empty and the Bid History's last row is from Aug 2026.
 - Gwinnett's 2027 Total Payroll is **$202,873,067** with Woodruff's restructure applied ($14.5M moved to 2031;
-  "Restructures 1/1"). Plus $6.08M of tenders: $55.05M for bids under the $264M ceiling.
+  "Restructures 1/1"). Plus **$9.2M of tenders** (the planner's seven and the four Kyle added for depth on Dec 16,
+  his card "Tender all four": Pages, Lange, Mangum, Young): **$51.93M for bids** under the $264M ceiling (it was
+  $55.05M before those four).
+- **AAA's pool**: the list's six pages hold 546 players (read Dec 16, 2:08 PM PST). Six unrostered players the model
+  values are not on it (Kyle Leahy, Charlie Blackmon, Jonathan Bowlan, Julian Garcia, Luis Ortiz, José Suarez); the
+  autopilot finds a bid on that list, so a bid for one would wait forever and hold its price in the budget.
+  `bidStrategy.notInPool` keeps them out.
 - The autopilot never found a target because FODS's free-agent list gained a "2026 Pts" column; the reader expected
   the Dec 11 layout and read every list as empty ("not a free agent in AAA on FODS yet"). Fixed here: columns are
   found by their headers (`parseBaseballFreeAgents`, fixture `free-agents-aaa-2026-12-16.html`).
@@ -45,28 +51,28 @@ that length (the offseason planner's).
   walk-away), and opens at the plan's price from **`lateFrom` (Feb 1 2027)** if nobody bids. A waiting primary keeps
   its price in the budget.
 
-## The plan (written Dec 16 2026, with Kyle's Sale swap)
+## The plan (Dec 16 2026: Kyle's Sale swap, refit for his four depth tenders)
 | | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
 |---|---|---|---|---|---|---|
 | 1 | Chris Sale, SP | now (Kyle's pick: `bidStrategy.must`) | 2 | $16.53M (59.5) | $24.64M (88.7) | Oklahoma City 94.3 |
 | 2 | Randy Arozarena, OF | now (no rival tops the walk-away) | 5 | $11.69M (70.1) | $18.86M (113.2) | Columbus 111.5 |
 | 3 | Ian Happ, OF | answer | 5 | $9.37M (56.2) | $14.86M (89.2) | Columbus 89.0 |
 | 4 | David Bednar, RP | answer | 5 | $4.53M (27.2) | $6.85M (41.1) | Salt Lake 42.2 |
-| 5 | Alec Bohm, 3B | answer | 5 | $11.24M (67.4) | $16.87M (101.2) | Buffalo 107.1 |
-| 6 | Steven Okert, RP | answer | 3 | $1.60M (7.7) | $1.77M (8.5) | Oklahoma City 10.7 |
-| b1 | Teoscar Hernandez, OF | answer | 3 | $7.14M | $10.61M | Columbus 53.7 |
-| b2 | Taylor Ward, DH/OF | answer | 3 | $6.26M | $9.15M | Columbus 46.8 |
-| b3 | Jesus Luzardo, SP | now | 5 | $15.24M | $21.11M | Oklahoma City 145.9 |
+| 5 | Teoscar Hernandez, OF | answer | 3 | $7.14M (34.3) | $10.61M (50.9) | Columbus 53.7 |
+| 6 | Aaron Civale, RP | answer | 5 | $2.19M (13.1) | $2.84M (17.0) | Oklahoma City 19.5 |
+| b1 | Alec Bohm, 3B | answer | 5 | $11.24M | $16.87M | Buffalo 107.1 |
+| b2 | J.P. Crawford, 3B/SS | answer | 5 | $9.87M | $14.20M | Rochester 93.9 |
+| b3 | Yandy Diaz, 1B/DH | now | 3 | $12.30M | $18.23M | Buffalo 93.6 |
 
-The six primaries cost **$54.96M at the likely prices** (FODS's $10,000 steps counted), $83.9M if every one went to
+The six primaries cost **$51.45M at the likely prices** (FODS's $10,000 steps counted), $78.7M if every one went to
 its walk-away, which the budget stops: a bid waits when it would pass $264M. With them Gwinnett's best 2027 lineup goes
-from 967 to 1,453 points above replacement: **4th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd).
+from 967 to 1,429 points above replacement: **5th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd).
 **Kyle's swap** (his card, Dec 16 1:01 PM PST, "Swap Sale in for Luzardo"): the model's own pick was Luzardo (29, five
-years, 1,436 PAR); Sale (38, two years) costs the same, adds more in 2027 and is Jacksonville's best buy, and his
-walk-away (88.7 points) is past what Jacksonville can bid for two years by the rival tracker's count (69). The sixth
-primary moved from Rico Garcia to Steven Okert once each price was rounded to FODS's steps. The Dec 11 plan
-(Arozarena 5y $18.27M, Newcomb, Happ $14.62M, Bednar, Ward) priced every target at full value and, with the
-restructure on FODS, came to $267.2M with tenders, over the ceiling.
+years); Sale (38, two years) costs the same, adds more in 2027 and is Jacksonville's best buy, and his walk-away (88.7
+points) is past what Jacksonville can bid for two years by the rival tracker's count (69). **The refit** (Kyle's card
+"Tender all four", 1:32 PM PST, $3.12M less room): Bohm and Okert gave way to Hernandez and Civale (the Sale plan with
+Bohm came to $54.96M, $3.0M past the new ceiling; 1,453 PAR then). The Dec 11 plan (Arozarena 5y $18.27M, Newcomb,
+Happ $14.62M, Bednar, Ward) priced every target at full value and came to $267.2M with tenders, over the ceiling.
 
 ## Rivals with room (2027, under the line plus any 2026 overage)
 Rebuilding teams hold the most room (Scranton $211M, Rochester $210M, Albuquerque $200M, Memphis $182M, Syracuse
