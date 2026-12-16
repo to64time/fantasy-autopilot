@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 6p (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
+- Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
+  NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round
+  2, the spring 2027 roster plan, the free-agent bid strategy).
+- Built: `@fa/planner` `mlb/rivals.ts` (dossiers, tenders estimate, free-agent pool and each rival's best response in
+  its room after tenders, the threat, its bid ceiling, contested free agents, the trade guard, the morning's push),
+  `leagues/baseball/rivals.json` (every number with its source; directions: Jacksonville compete, Syracuse, Lehigh
+  Valley and Rochester rebuild, each with its source), the `baseball-rivals` task started from `hawks-execute` after
+  the desk's read (global key per Pacific day), `/baseball/rivals`, `pnpm baseball:rivals`. 14 new tests.
+- The read on FODS's Dec 10 rosters after the Dec 12 rollover's expirations (the same strengths as the Dec 13 Sunday
+  read; Lehigh Valley's page has answered 404 since the rollover) and Dec 16's payrolls: Jacksonville 1,243 (9th), Gwinnett 967 (18th; 1,309 with the bid plan), Lehigh Valley 746,
+  Syracuse 658, Rochester 166. Jacksonville: $194.5M of $244M, about 20 tenders (~$30.3M), so ~$19.2M to spend; at
+  the market's 0.62 its best is Chris Sale (+147) to 1,391, 82 past the plan; without Sale, Luzardo (+118) to 1,382.
+  At the full market it reaches ~1,314, level with the plan. Its bid ceiling under the line: 38 points at 1 year, 69
+  at 2, 115 at 5; 39 of 40 on the 40-man. Plan + Sale: 1,463. Lehigh Valley is shopping Busch (+87 to Jacksonville)
+  and Peralta. All 10 trade-agent offers to division teams are safe.
+- Not touched: PRs #246 and #252 (held for Kyle); the desk still reads hourly until #246 merges.
+
+---
+
 ## Session 6k, continued (the first Sunday Gwinnett report) — Mon Dec 14, 2026, about 5 PM PST: the branch `claude/project-thread-51k1cx` again
 - The first report ran Sun Dec 13 at 6:00 PM PST (snapshot `baseball-weekly-report`, push sent), on the desk's 8:43 AM
   roster read. NL East 2nd, 276 behind Jacksonville; payroll $202.9M (−$14.5M: Woodruff's restructure, which FODS took

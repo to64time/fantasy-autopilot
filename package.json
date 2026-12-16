@@ -15,6 +15,7 @@
     "trigger:runs": "tsx tools/trigger-runs.ts",
     "actions:minutes": "tsx tools/actions-minutes.ts",
     "mlb:values": "tsx tools/build-mlb-values.ts",
+    "baseball:rivals": "tsx tools/baseball-rivals.ts",
     "backtest": "tsx tools/backtest.ts",
     "backtest:injuries": "tsx tools/backtest-injuries.ts",
     "backtest:ir": "tsx tools/backtest-ir.ts",
