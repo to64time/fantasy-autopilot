@@ -615,7 +615,10 @@ def verify(client: PoliteClient, level: str, season: int, root: Path | None = No
     lv = LEVELS[level]
     files = (root / f"level={level}" / f"season={season}").as_posix()
     con = duckdb.connect()
-    ours = dict(con.execute(f"SELECT pitcher, count(*) FROM read_parquet('{files}/*.parquet') GROUP BY 1").fetchall())
+    # Savant's summary counts every row but the pitch clock's automatic balls and strikes (checked on 2026: exact for
+    # all 869 MLB pitchers once those are left out).
+    ours = dict(con.execute(f"SELECT pitcher, count(*) FROM read_parquet('{files}/*.parquet') WHERE coalesce("
+                            f"description, '') NOT IN {NOT_A_PITCH} GROUP BY 1").fetchall())
     games = {g for (g,) in con.execute(f"SELECT DISTINCT game_pk FROM read_parquet('{files}/*.parquet')").fetchall()}
     first, last = date(season, 2, 15), date(season, 11, 30)
     summ = savant.summary(client, level, "pitcher", first, last, game_types=lv.savant_types)
