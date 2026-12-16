@@ -278,6 +278,9 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
   batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
   targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
+- **Gwinnett's free-agent bids** (Session 6p): the deploy of PR #256 (merged Dec 16). GitHub refused Deploy jobs for
+  the account's spending limit; his card: deploy from his PC (no Actions minutes), wait for the Jan 1 reset, or lift
+  the $0 Actions budget himself.
 - **Justin (baseball)**: does a lineup start 1 SP (FODS's Lineup page) or 2 (the CBA)? Gwinnett's lineup uses 1 until
   he says (`docs/BASEBALL-LINEUPS.md`).
 - **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
@@ -327,8 +330,11 @@ Once the daily GM session runs (below), start from the later of this time and th
    agency is open since the Dec 12 rollover and nobody has bid; the morning run never saw a target because FODS's
    list gained a points column (fixed). New bid list (with Kyle's Sale swap, Dec 16): Sale 2y $16.53M and Arozarena
    5y $11.69M now, Happ, Bednar, Bohm and Okert answer another team's bid (or open Feb 1), $54.96M at the likely
-   prices. PR #256 merged and deployed Dec 16 on his card: the next `baseball-moves-plan` (about 9-9:30 AM PT) should
-   show the two bids awaiting his Approve and the four answers waiting.
+   prices. PR #256 merged Dec 16 on his card (main 5d4fa7c), but GitHub refused Deploy jobs (run 49905036389: the
+   account's Actions spending limit), so it is not live: the worker still runs the Dec 11 plan and the old list reader
+   (finds no targets, sends nothing). Deploy from Kyle's PC (`pnpm run deploy` in `apps/worker`, SETUP §2) or after the
+   Jan 1 reset; then the next `baseball-moves-plan` (about 9-9:30 AM PT) should show the two bids awaiting his Approve
+   and the four answers waiting.
 0. The Gwinnett report: the first run (Dec 13) worked; merge the fix PR on `claude/project-thread-51k1cx` (deploy with
    the next batch), then check Sunday Dec 20's report has 30 teams. The desk's Lehigh Valley roster page answered 404 on
    Dec 13 (desk thread told). Rerun `pnpm mlb:values` when the model's tables change.

@@ -1014,4 +1014,5 @@ Kept verbatim so nothing of the old wording is lost.
   rival tracker's card). `leagues/baseball/offseason-2027.json` `bidStrategy.must` ["Chris Sale"]; Luzardo stays a
   backup.
 - On "Merge the free-agent bid plan (PR 256) and put it live?": **"Merge and deploy now"** (1:01 PM PST). PR #256
-  merged with the Sale swap and one Deploy jobs run.
+  merged with the Sale swap (main 5d4fa7c); GitHub refused the Deploy jobs run for the account's spending limit, so the
+  deploy waits on the PC deploy or the Jan 1 reset.
