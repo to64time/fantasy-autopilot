@@ -22,6 +22,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb values                           # player values: tables in /mnt/project-files/mlb-valuation/
 .venv/bin/fa-mlb offseason                        # Gwinnett's 2027 offseason plan: tables in /mnt/project-files/mlb-offseason/
 .venv/bin/fa-mlb trades                           # Gwinnett's trade finder: tables in /mnt/project-files/mlb-trades/
+.venv/bin/fa-mlb bids                             # Gwinnett's free-agent bids (--write-plan for the autopilot): /mnt/project-files/mlb-bids/
 .venv/bin/fa-mlb prospects                        # draft and prospect board: tables in /mnt/project-files/mlb-prospects/
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
 .venv/bin/python studies/backtest_v0.py           # projection v0/v0b vs last season and a 3-year average
@@ -78,6 +79,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/league.py` | Each team's best daily lineup (exact assignment), what a player adds, the 30 teams' strength |
 | `src/fa_mlb/money.py` | The AAA league's money: buy-in, luxury tax by band and offense, room (`leagues/baseball/offseason-2027.json`) |
 | `src/fa_mlb/offseason.py` | `fa-mlb offseason`: tenders, free agents and the plan, QOs, extensions, the restructure, releases, money (`docs/BASEBALL-OFFSEASON.md`) |
+| `src/fa_mlb/bids.py` | `fa-mlb bids`: each free agent priced against the other 29 teams' room and need, the likely and high prices, Gwinnett's walk-aways, now or answer, the autopilot's bid list (`--write-plan`; `docs/BASEBALL-FA-BIDS.md`) |
 | `src/fa_mlb/trades.py` | `fa-mlb trades`: fair gets, salary moves, bad contracts, young talent, the package and its re-spend (`docs/BASEBALL-TRADES.md`) |
 | `src/fa_mlb/prospects.py` | `fa-mlb prospects`: prospect values (M1), the draft curve, the 2026 class, Gwinnett's six picks in the bonus pool, farms, MiLB free agents (`docs/BASEBALL-DRAFT.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |

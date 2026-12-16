@@ -1333,7 +1333,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`/baseball/restructure`); `/baseball/extension` and `/baseball/real-life-extension` refused with the other forbidden
   paths. `baseball-moves.ts` (verified on the pages in `fixtures/baseball/fods/moves/`): `parseBaseballPlayerPage`
   (status, team, contract by year, the bid form, the spring-training invite, the current bid and its end, Bid History,
-  the restructure form), `parseBaseballFreeAgents`, `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
+  the restructure form), `parseBaseballFreeAgents` (columns by header: a 2026 Pts column since Dec 16), `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
   `findLeagueFreeAgent` (AAA's own pool or pending bids: uuids differ by league), `submitBaseballBid` (read first:
   already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
   re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
@@ -1343,7 +1343,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
   the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
-  rows; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
+  rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;

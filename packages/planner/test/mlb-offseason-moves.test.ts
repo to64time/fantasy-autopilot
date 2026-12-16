@@ -1,12 +1,15 @@
 /**
- * Gwinnett's offseason autopilot: which moves are due, on the committed plan (leagues/baseball/offseason-moves.json) and
- * FODS's numbers of Dec 10-11 2026 (2027 Total Payroll $217,373,067; Woodruff's and Cole's contracts as FODS shows them).
+ * Gwinnett's offseason autopilot: which moves are due, on the plan of Dec 11 2026 (fixtures/baseball/
+ * offseason-moves-2026-12-11.json, the file as PR #251 shipped it) and FODS's numbers of Dec 10-11 2026 (2027 Total
+ * Payroll $217,373,067; Woodruff's and Cole's contracts as FODS shows them). The live bid list
+ * (leagues/baseball/offseason-moves.json) is rewritten by `fa-mlb bids`; it is checked here only for its shape.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, offseasonMovesPush, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
 
-const raw = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
+const raw = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-11.json", import.meta.url), "utf8"));
+const live = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
 const plan = validateOffseasonMovesPlan(raw);
 const decided = (over: Partial<NonNullable<OffseasonMovesPlan["restructure"]>> = {}): OffseasonMovesPlan => ({ ...plan, restructure: { ...plan.restructure!, decided: true, ...over } });
 
@@ -24,7 +27,7 @@ const state = (over: Partial<OffseasonState> = {}): OffseasonState => ({ now: NO
 const row = (player: string, status: string, aav: number, over: Partial<LedgerBid> = {}): LedgerBid => ({ player, status, aav, years: 5, points: 0, updatedAt: new Date(NOW.getTime() - 3_600_000), ...over });
 
 describe("the plan file", () => {
-  it("is the planner's plan in force: five primaries, two backups, Woodruff (Kyle's pick)", () => {
+  it("of Dec 11 was the planner's plan in force: five primaries, two backups, Woodruff (Kyle's pick)", () => {
     expect(plan.bids.filter((b) => b.role === "primary").map((b) => b.player)).toEqual(["Randy Arozarena", "Sean Newcomb", "Ian Happ", "David Bednar", "Taylor Ward"]);
     expect(plan.bids.filter((b) => b.role === "backup").map((b) => b.player)).toEqual(["Ramon Laureano", "Jesus Luzardo"]);
     expect(plan.budget.taxLine + plan.budget.overMax).toBe(264_000_000);
@@ -134,5 +137,51 @@ describe("planOffseasonMoves", () => {
     const o = planOffseasonMoves(plan, state({ teamControlText: "Team Control AAA · 2027 DL Hall TC Accept Non-tender Landen Roupp TC Accept Non-tender" }));
     expect(o.tenders.open).toBe(true);
     expect(o.tenders.lines[0]).toBe("Tender (7): Jackson Holliday, DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin, Ronel Blanco");
+  });
+});
+
+describe("when to bid (the free-agent bid strategy, Dec 16 2026; fa-mlb bids)", () => {
+  const timed: OffseasonMovesPlan = { ...plan, lateFrom: "2027-02-01", bids: plan.bids.map((b) => (b.player === "Ian Happ" ? { ...b, open: "answer" as const } : { ...b, open: "now" as const })) };
+  const after = PAYROLL - 14_500_000; // FODS's payroll since the Woodruff restructure
+
+  it("the live bid list is valid, every target says when, and an answer list has a late day", () => {
+    const p = validateOffseasonMovesPlan(live);
+    expect(p.bids.length).toBeGreaterThan(0);
+    expect(p.bids.every((b) => b.open === "now" || b.open === "answer")).toBe(true);
+    if (p.bids.some((b) => b.open === "answer")) expect(p.lateFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(p.budget.taxLine + p.budget.overMax).toBe(264_000_000);
+  });
+
+  it("waits on an answer target nobody has bid on, holding his place in the budget", () => {
+    const o = planOffseasonMoves(timed, state({ payroll: after, market: allFound() }));
+    expect(o.bids.map((b) => b.player)).toEqual(["Randy Arozarena", "Sean Newcomb", "David Bednar"]);
+    const happ = o.waiting.find((w) => w.player === "Ian Happ")!;
+    expect(happ.holds).toBe(14_620_000);
+    expect(happ.why).toMatch(/waiting for another team to bid first: answered a point over it, up to 5y \$14\.87M; opened from 2027-02-01 if nobody bids/);
+    // Ward still does not fit: Happ's hold counts. 202.87 + 6.08 + 18.27 + 8.71 + 14.62 + 6.70 + 9.97 = 267.22.
+    expect(o.waiting.find((w) => w.player === "Taylor Ward")?.why).toMatch(/ceiling/);
+  });
+
+  it("answers another team's bid: at the plan's price or a point over theirs, up to the walk-away", () => {
+    const withBid = (points: number) => allFound().map((m) => (m.player === "Ian Happ" ? { ...m, high: { team: "Columbus Clippers", points } } : m));
+    expect(planOffseasonMoves(timed, state({ payroll: after, market: withBid(80) })).bids.find((b) => b.player === "Ian Happ")).toMatchObject({ aav: 14_620_000, kind: "open" });
+    expect(planOffseasonMoves(timed, state({ payroll: after, market: withBid(88) })).bids.find((b) => b.player === "Ian Happ")).toMatchObject({ aav: 14_840_000, points: 89.04 });
+    const gone = planOffseasonMoves(timed, state({ payroll: after, market: withBid(90) }));
+    expect(gone.bids.find((b) => b.player === "Ian Happ")).toBeUndefined();
+    expect(gone.waiting.find((w) => w.player === "Ian Happ")?.why).toMatch(/over your walk-away \$14\.87M: let go/);
+  });
+
+  it("opens an answer target from the late day if nobody has bid", () => {
+    const o = planOffseasonMoves(timed, state({ now: new Date("2027-02-01T17:00:00Z"), payroll: after, market: allFound() }));
+    const happ = o.bids.find((b) => b.player === "Ian Happ")!;
+    expect(happ).toMatchObject({ aav: 14_620_000, kind: "open" });
+    expect(happ.why).toMatch(/2027-02-01 has come: opened at the plan's price/);
+    // The day before (Pacific), it still waits.
+    expect(planOffseasonMoves(timed, state({ now: new Date("2027-02-01T07:00:00Z"), payroll: after, market: allFound() })).bids.find((b) => b.player === "Ian Happ")).toBeUndefined();
+  });
+
+  it("refuses a wrong timing or late day", () => {
+    expect(() => validateOffseasonMovesPlan({ ...raw, bids: [{ ...raw.bids[0], open: "later" }] })).toThrow(/open is now or answer/);
+    expect(() => validateOffseasonMovesPlan({ ...raw, lateFrom: "Feb 1" })).toThrow(/lateFrom/);
   });
 });

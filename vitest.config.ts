@@ -9,5 +9,8 @@ export default defineConfig({
     testTimeout: 30_000,
     // The worker context suite builds 12 rosters and a PGlite db in beforeAll: over the 10s default when the suites run in parallel.
     hookTimeout: 30_000,
+    // Gwinnett's offseason autopilot tests run on the plan of Dec 11 2026, not the live bid list `fa-mlb bids` rewrites
+    // (apps/worker/src/lib/baseball-moves.ts offseasonMovesConfig).
+    env: { FA_OFFSEASON_MOVES: "fixtures/baseball/offseason-moves-2026-12-11.json" },
   },
 });
