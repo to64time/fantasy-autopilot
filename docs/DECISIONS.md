@@ -1006,6 +1006,16 @@ Kept verbatim so nothing of the old wording is lost.
   the build's picks, not his words. Lives in `@fa/planner` `mlb/strength.ts` and `mlb/weekly-report.ts`,
   `apps/worker/src/lib/baseball-report.ts`, `leagues/baseball/report.json`; `docs/BASEBALL-REPORT.md`.
 
+**Dec 16** (Wed, about 12:05 PM-1:02 PM PST; the project chat, then the threads "Plan Gwinnett's free-agent bids" and "Track the NL East rivals")
+- **"lets start all of these"**, on the project chat's card of four baseball builds; one is the free-agent bid
+  strategy (`fa-mlb bids`, `docs/BASEBALL-FA-BIDS.md`): each bid priced against the other teams' room and need, timed
+  now or answer, still placed only on his Approve through the offseason autopilot.
+- On "Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?": **"Swap Sale in for Luzardo"** (1:01 PM PST, the
+  rival tracker's card). `leagues/baseball/offseason-2027.json` `bidStrategy.must` ["Chris Sale"]; Luzardo stays a
+  backup.
+- On "Merge the free-agent bid plan (PR 256) and put it live?": **"Merge and deploy now"** (1:01 PM PST). PR #256
+  merged with the Sale swap and one Deploy jobs run.
+
 **Dec 16** (Wed, 12:05 PM PST; the project chat, then the thread "Plan Gwinnett's Opening Day roster")
 - **"lets start all of these"**, on the project chat's card of four baseball builds (the rival tracker, trade agent
   round 2, FA bid strategy and the spring roster plan: the depth chart, prospect call-up timing, and the 40-man and AAA

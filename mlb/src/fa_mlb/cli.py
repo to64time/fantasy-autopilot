@@ -132,6 +132,35 @@ def cmd_offseason(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def cmd_bids(client: PoliteClient, args) -> None:
+    """Gwinnett's free-agent bids priced against the other 29 teams' payroll room and need: likely prices, walk-aways,
+    when to bid (docs/BASEBALL-FA-BIDS.md). `--write-plan` rewrites the offseason autopilot's bid list."""
+    from . import bids as B, idmaps, lines as L, project as P, report
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
+    b = B.build(run)
+    paths = B.write(run, b, args.out)
+    gw = b["gwinnett"]
+    print(f"{args.variant}: payroll ${gw['payroll'] / 1e6:.2f}M + tenders ${gw['tenders'] / 1e6:.2f}M; "
+          f"${gw['budget'] / 1e6:.2f}M for bids under the ${gw['ceiling'] / 1e6:.0f}M ceiling; "
+          f"{len([p for p in b['picks'] if p.role == 'primary'])} primaries at ${b['cost']['likely'] / 1e6:.2f}M likely, "
+          f"${b['cost']['walk_away'] / 1e6:.2f}M at the walk-aways; NL East {b['before']['division_rank']} -> "
+          f"{b['after']['division_rank']}")
+    for p in b["picks"]:
+        t = p.t
+        print(f"  {p.role:7s} {t.timing:6s} {t.name:24s} {t.years}y ${t.aav / 1e6:6.2f}M ({t.points:5.1f} pts) "
+              f"walk ${t.walk_aav / 1e6:6.2f}M ({t.walk_points:5.1f}); likely {t.likely:5.1f} high {t.high:5.1f} "
+              f"{t.top.team if t.top else '-'}")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+    if args.write_plan:
+        print(f"  plan: {B.write_plan(b, args.write_plan)}")
+
+
 def cmd_trades(client: PoliteClient, args) -> None:
     """Gwinnett's trade finder: fair gets, salary moves, Woodruff and the bad contracts, young talent
     (docs/BASEBALL-TRADES.md). Starts from the offseason plan Kyle picked (its signings and budget)."""
@@ -242,6 +271,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-offseason/")
+    p = sub.add_parser("bids")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", default="rule", choices=["rule", "observed"])
+    p.add_argument("--rosters", default=None)
+    p.add_argument("--out", default="/mnt/project-files/mlb-bids/")
+    p.add_argument("--write-plan", default=None, help="rewrite this offseason-moves.json's bid list")
     p = sub.add_parser("prospects")
     p.add_argument("--rosters", default=None)
     p.add_argument("--out", default="/mnt/project-files/mlb-prospects/")
@@ -270,7 +305,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values, "offseason": cmd_offseason, "trades": cmd_trades, "offers": cmd_offers,
+     "values": cmd_values, "offseason": cmd_offseason, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
      "prospects": cmd_prospects, "spring": cmd_spring}[args.cmd](
         client, args)
 
