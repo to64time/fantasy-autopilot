@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { loadRuleset } from "@fa/rules";
 import { readDayRates, type DayRatesFile } from "../src/mlb/lineup";
-import { fodsIlDuration, ilMoveIdeas, oneYearBidPoints, pickupIdeas, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
+import { callUpIdeas, fodsIlDuration, fodsSpCounts, ilMoveIdeas, oneYearBidPoints, pickupIdeas, type CallUpInput, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
@@ -88,7 +88,7 @@ describe("IL moves", () => {
     ]);
     const noForty = roster.map((x): GwinnettPlayer => (x.status === "forty-minors" ? { ...x, status: "minors" } : x));
     const sixty = ilMoveIdeas({ roster: noForty, counts, mlbIl: new Map([[p("Logan Webb").mlbam!, on(60)]]) });
-    expect(sixty[0]!.steps.map((s) => s.move)).toEqual(["il", "40man"]);
+    expect(sixty[0]!.steps.map((s) => s.move)).toEqual(["il", "40man", "26man"]);
     const fifteen = ilMoveIdeas({ roster: noForty, counts, mlbIl: new Map([[p("Logan Webb").mlbam!, on(15)]]) });
     expect(fifteen[0]!.steps.map((s) => s.move)).toEqual(["il"]);
     expect(fifteen[0]!.needs[0]).toMatch(/Nobody in the minors fits/);
@@ -114,5 +114,63 @@ describe("IL moves", () => {
     expect(fodsIlDuration(10, "SP")).toBe(15);
     expect(fodsIlDuration(60, "RP")).toBe(60);
     expect(ilMoveIdeas({ roster, counts, mlbIl: new Map([[p("Nathan Lukes").mlbam!, on(10)]]), skip: new Set([p("Nathan Lukes").fodsId]) })).toEqual([]);
+  });
+});
+
+describe("call-ups (MLB's rosters → FODS's 26-man)", () => {
+  const level = (pairs: Array<[string, "mlb" | "il" | "minors" | "none"]>) => new Map(pairs.map(([n, l]) => [p(n).mlbam!, { level: l }]));
+  const call = (over: Partial<CallUpInput>): CallUpInput => ({ roster, counts: { active: 26, activeMax: 26, forty: 39, fortyMax: 40 }, mlbLevel: new Map(), spMax: 6, restOfSeason: 1, ...over });
+  const moves = (i: { steps: Array<{ move: string; player: string }> }) => i.steps.map((s) => [s.move, s.player]);
+
+  it("counts a starter against the six as FODS does: listed at SP alone", () => {
+    expect(fodsSpCounts(p("Logan Webb").rate)).toBe(true);
+    expect(fodsSpCounts(p("Nick Martinez").rate)).toBe(false);
+    expect(fodsSpCounts(p("DL Hall").rate)).toBe(false);
+  });
+
+  it("a 40-man starter MLB has up replaces one MLB sent down, who scores nothing there", () => {
+    const [idea] = callUpIdeas(call({ mlbLevel: level([["Brandon Woodruff", "mlb"], ["Luis Gil", "minors"]]) }));
+    expect(moves(idea!)).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
+    expect(idea!.why).toBe("Brandon Woodruff is on his club's active roster (194.4 pts projected for 2027): up for Luis Gil, in the minors, scoring nothing there, +194.4 pts for the season left");
+  });
+
+  it("a minor leaguer off the 40-man: the 40-man first, then the call-up, for the least projected of his side", () => {
+    const [idea] = callUpIdeas(call({ mlbLevel: level([["Daniel Schneemann", "mlb"]]) }));
+    expect(moves(idea!)).toEqual([["option", "Nick Sogard"], ["40man", "Daniel Schneemann"], ["26man", "Daniel Schneemann"]]);
+    const full = callUpIdeas(call({ counts: { active: 26, activeMax: 26, forty: 40, fortyMax: 40 }, mlbLevel: level([["Daniel Schneemann", "mlb"]]) }));
+    expect(full[0]!.steps).toEqual([]);
+    expect(full[0]!.needs).toEqual(["A 40-man spot (40/40): release or DFA someone yourself"]);
+  });
+
+  it("with a spot open nobody goes down; the six starters' cap still swaps a starter for a starter", () => {
+    const [room] = callUpIdeas(call({ counts: { active: 25, activeMax: 26, forty: 39, fortyMax: 40 }, mlbLevel: level([["Pedro Pages", "mlb"]]) }));
+    expect(moves(room!)).toEqual([["40man", "Pedro Pages"], ["26man", "Pedro Pages"]]);
+    const [sp] = callUpIdeas(call({ counts: { active: 25, activeMax: 26, forty: 39, fortyMax: 40 }, spOnActive: 6, mlbLevel: level([["Brandon Woodruff", "mlb"]]) }));
+    expect(moves(sp!)).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
+  });
+
+  it("never sends the backup catcher down for a non-catcher: two catchers stay on the 26-man (Kyle's Pages tender)", () => {
+    // 2027: Max Muncy (C on Dec 10) is a free agent; Pages, tendered, is up with Stephenson.
+    const withPages = roster.filter((x) => x.name !== "Max Muncy").map((x): GwinnettPlayer => (x.name === "Pedro Pages" ? { ...x, status: "active" } : x));
+    // Pages (161.8) is the least projected active hitter; with Stephenson the only other catcher, Sogard (201.1) goes.
+    const [idea] = callUpIdeas(call({ roster: withPages, mlbLevel: level([["Daniel Schneemann", "mlb"]]) }));
+    expect(moves(idea!)).toEqual([["option", "Nick Sogard"], ["40man", "Daniel Schneemann"], ["26man", "Daniel Schneemann"]]);
+    const back = withPages.map((x): GwinnettPlayer => (x.name === "Nathan Lukes" ? { ...x, status: "il" } : x));
+    const off = { on: false, date: "2027-06-01", description: "activated" };
+    const [act] = ilMoveIdeas({ roster: back, counts: { active: 26, activeMax: 26, forty: 39, fortyMax: 40 }, mlbIl: new Map([[p("Nathan Lukes").mlbam!, off]]) });
+    expect(act!.steps.map((x) => [x.move, x.player])).toEqual([["option", "Nick Sogard"], ["activate", "Nathan Lukes"]]);
+  });
+
+  it("leaves alone a player whose MLB level is unknown, a small gain, and an open move", () => {
+    expect(callUpIdeas(call({}))).toEqual([]);
+    expect(callUpIdeas(call({ mlbLevel: level([["Luke Raley", "mlb"]]) }))).toEqual([]); // 205.7 over Sogard's 201.1
+    expect(callUpIdeas(call({ restOfSeason: 0.05, mlbLevel: level([["Brandon Woodruff", "mlb"]]) }))).toEqual([]);
+    expect(callUpIdeas(call({ mlbLevel: level([["Brandon Woodruff", "mlb"]]), skip: new Set([p("Brandon Woodruff").fodsId]) }))).toEqual([]);
+  });
+
+  it("someone who cannot be optioned is Kyle's to DFA or release: the idea has no steps", () => {
+    const [idea] = callUpIdeas(call({ roster: roster.map((x) => ({ ...x, optionable: false })), mlbLevel: level([["Brandon Woodruff", "mlb"], ["Luis Gil", "minors"]]) }));
+    expect(idea!.steps).toEqual([]);
+    expect(idea!.needs[0]).toMatch(/^Luis Gil cannot be optioned/);
   });
 });
