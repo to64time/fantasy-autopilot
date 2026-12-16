@@ -153,3 +153,10 @@ def test_inputs_cite_their_sources():
     assert set(O.mult(INPUTS)) == {1, 2, 3, 4, 5}
     assert INPUTS["direction"]["chosen"] == "compete"
     assert O.division_of("Gwinnett Stripers", INPUTS) == "NL East"
+
+
+def test_kyle_tenders_come_from_the_inputs():
+    k = O.kyle_tenders({"teamControl": {"kyleTenders": {"players": ["Pedro Pages"], "decided": "his card"}}})
+    assert k == {"pedro pages": "his card"}
+    assert O.kyle_tenders({}) == {}
+    assert "pedro pages" in O.kyle_tenders(INPUTS)  # Kyle's card of Dec 16 2026 is in the inputs

@@ -222,6 +222,27 @@ def cmd_prospects(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def cmd_spring(client: PoliteClient, args) -> None:
+    """Gwinnett's Opening Day roster plan (docs/BASEBALL-SPRING.md): the 26-man from a simulated season, the depth
+    chart, options, the 40-man with the offseason plan's tenders and signings, the limits, prospect call-up timing."""
+    from . import idmaps, lines as L, project as P, report, spring as SP
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = P.project_all(data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
+    names = [n for n in (args.signings or "").split(";") if n.strip()] or None
+    res = SP.build(run, client, roster=args.roster, prospects=args.prospects, signings=names, lines=data)
+    paths = SP.write(res, run, args.out)
+    for sc in res["scenarios"]:
+        hit = sum(1 for m in sc.active if m.role == "H")
+        print(f"{sc.key}: {sc.total:,.0f} season points from {len(sc.active)} on the 26-man ({hit} hitters, "
+              f"{len(sc.active) - hit} pitchers); 40-man {sc.forty + len(sc.adds_to_40)}/{res['rules'].forty_max}")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -273,11 +294,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--as-of", dest="as_of", help="the finder run's day (default: its summary's file date)")
     p.add_argument("--out", default=None, help="default: leagues/baseball/trade-offers.json")
+    p = sub.add_parser("spring")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed"], default="rule")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--roster", help="a newer read of Gwinnett's FODS roster (the GM desk's JSON); default: the rosters read")
+    p.add_argument("--prospects", help="the prospect board's Gwinnett table (default: /mnt/project-files/mlb-prospects/)")
+    p.add_argument("--signings", help="planned signings by name, ';'-separated (default: the bid list in force, leagues/baseball/offseason-moves.json, else the offseason plan)")
+    p.add_argument("--out", default="/mnt/project-files/mlb-spring/")
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
      "values": cmd_values, "offseason": cmd_offseason, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
-     "prospects": cmd_prospects}[args.cmd](
+     "prospects": cmd_prospects, "spring": cmd_spring}[args.cmd](
         client, args)
 
 

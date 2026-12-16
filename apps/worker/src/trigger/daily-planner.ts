@@ -116,7 +116,8 @@ export const dailyPlanner = schedules.task({
         }
       }
       // Gwinnett (baseball): the morning lineup run on each regular-season day (lib/gwinnett.ts; Kyle's card Dec 11 2026,
-      // "Lineups auto, pickups on Approve"); that run books the day's later slates itself. No site is touched here.
+      // "Lineups auto, pickups on Approve"); that run books the day's later slates itself. In the week before Opening Day
+      // the same booking is the spring roster check (call-ups only, docs/BASEBALL-SPRING.md). No site is touched here.
       for (const league of leagueList) {
         if (league.sport !== "mlb") continue;
         try {
