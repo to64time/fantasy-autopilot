@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 6p (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
+## Session 6q (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
 - Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
   NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round
   2, the spring 2027 roster plan, the free-agent bid strategy).
@@ -22,7 +22,38 @@ entries as they were written.
   At the full market it reaches ~1,314, level with the plan. Its bid ceiling under the line: 38 points at 1 year, 69
   at 2, 115 at 5; 39 of 40 on the 40-man. Plan + Sale: 1,463. Lehigh Valley is shopping Busch (+87 to Jacksonville)
   and Peralta. All 10 trade-agent offers to division teams are safe.
+- The free-agent bids thread's new plan (1,436) left Sale to Jacksonville (1,391); the swap Sale for Luzardo, same
+  money, gives 1,453 against Jacksonville's best 1,382. Kyle's card (1:01 PM PST): "Swap Sale in for Luzardo"; the bids
+  thread put it in (PR #256, merged into this branch; the tracker reads the plan in force: 1,453, a 71 lead).
 - Not touched: PRs #246 and #252 (held for Kyle); the desk still reads hourly until #246 merges.
+
+---
+
+## Session 6p (Gwinnett's free-agent bids) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-fw7vcs`
+- Kyle: "lets start all of these" to the project chat's card of four baseball builds; this one is the free-agent bid
+  strategy (time and price the bids against the other teams' payroll room, inside his $264M ceiling, bids only on his
+  Approve through the offseason autopilot). PRs #246 and #252 stay unmerged (not this thread's).
+- Read from the cloud (fods-page captures): AAA free agency is open since the Dec 12 rollover (every target "Available",
+  the bid form on Arozarena's page), no bid by any team since (pending bids empty, the Bid History ends in Aug 2026);
+  Gwinnett's 2027 payroll $202,873,067 with Woodruff's restructure applied. The Dec 11 plan came to $267.2M with the
+  tenders, over the ceiling.
+- Found: the morning run said "not a free agent in AAA on FODS yet" for every target because FODS's free-agent list
+  gained a "2026 Pts" column and `parseBaseballFreeAgents` matched a fixed header row. Now found by header; a Dec 16
+  fixture and a test.
+- Built: `fa-mlb bids` (`mlb/src/fa_mlb/bids.py`): each rival's room (2027 payroll + its control starters under the
+  line, plus its 2026 overage), need (what he adds to its own lineup) and most (life-like length, its direction's
+  weights, capped by room); likely = 0.62 × the top rival's most; Gwinnett opens a point over at its best length, walks
+  away at its compete fair AAV; now (out-values everyone, or scarce) or answer (substitutes: wait for another team's bid,
+  open from `lateFrom`). `--write-plan` rewrites `leagues/baseball/offseason-moves.json`'s bids in the file's own layout.
+  The planner learned `open` and `lateFrom` (a waiting primary holds its price in the budget); the worker's tests keep
+  the Dec 11 plan (`FA_OFFSEASON_MOVES`, `fixtures/baseball/offseason-moves-2026-12-11.json`).
+- The model's plan: Arozarena 5y $11.69M and Luzardo 5y $15.24M now; Happ, Bednar, Bohm, Baker answer; $55.04M,
+  NL East 2nd → 1st (967 → 1,436 PAR). The rival tracker found Sale is Jacksonville's best buy; Kyle's card there
+  (1:01 PM PST): "Swap Sale in for Luzardo" (`bidStrategy.must`). Plan in force: Sale 2y $16.53M and Arozarena now;
+  Happ, Bednar, Bohm, Okert answer; Hernandez, Ward, Luzardo backups; $54.96M (prices counted in FODS's $10,000
+  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged, one Deploy jobs. `docs/BASEBALL-FA-BIDS.md`.
+- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed. Needs Kyle's merge and one Deploy jobs (`leagues/`, `packages/`,
+  `apps/worker` changed).
 
 ---
 

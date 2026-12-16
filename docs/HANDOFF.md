@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 16, 2026, about 1 PM PST (Session 6p: the NL East rival tracker, the PR on `claude/project-thread-95t82n`; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Wed Dec 16, 2026, about 1 PM PST (Session 6q: the NL East rival tracker, the PR on `claude/project-thread-95t82n`; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,7 +13,7 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **The NL East rival tracker** (Session 6p, the PR on `claude/project-thread-95t82n`; live once merged, Deploy jobs runs
+- **The NL East rival tracker** (Session 6q, the PR on `claude/project-thread-95t82n`; live once merged, Deploy jobs runs
   and Vercel builds; no migration, no secret, no Browserless unit; `docs/BASEBALL-RIVALS.md`). Kyle: "lets start all
   of these" (Dec 16, the card of four baseball builds: this one tracks the NL East rivals' rosters, payroll and moves
   and plans counters). Each morning after the desk's read (the Hawks executor's pass starts `baseball-rivals`): each
@@ -21,8 +21,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   (the market at 0.62 of value) and its bid ceiling; the contested free agents; which trade-agent offers to division
   teams would help a rival past Gwinnett's plan. One push when a rival moves; `/baseball/rivals`; `pnpm
   baseball:rivals` from a session. On FODS's Dec 10 rosters after the Dec 12 rollover (the Dec 13 read's strengths) and Dec 16's money: Jacksonville 1,243 (9th) vs Gwinnett 967
-  (18th), 1,309 with the bid plan; Jacksonville's ~$19M after tenders buys Chris Sale (+147) to 1,391; Lehigh Valley,
-  Syracuse and Rochester rebuild; all 10 offers to division teams are safe.
+  (18th), 1,453 with the bid plan in force (Sale for Luzardo: Kyle's card Dec 16, "Swap Sale in for Luzardo", from
+  this tracker's read); Jacksonville's ~$19M after tenders then buys Luzardo and Iglesias to 1,382, 71 behind; Lehigh
+  Valley, Syracuse and Rochester rebuild; all 10 offers to division teams are safe.
 - **Gwinnett's trade agent** (Session 6l, PR #249 merged Dec 11 about 9:30 PM PST on Kyle's "merge it", with
   PRs #242 and #243 under it; live once the baseball batch's Deploy jobs runs and Kyle pastes the send token; no
   migration or schedule of its own; `docs/BASEBALL-TRADE-AGENT.md`). Kyle: "all of them if you
@@ -282,7 +283,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The NL East rival tracker** (Session 6p): merge the PR, then Deploy jobs (with the next baseball batch) and
+- **The NL East rival tracker** (Session 6q): merge the PR, then Deploy jobs (with the next baseball batch) and
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them
   (`leagues/baseball/rivals.json`).
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
@@ -338,6 +339,12 @@ Once the daily GM session runs (below), start from the later of this time and th
    the AAA Slack and the row `confirmed`; the next hour's `baseball-trade-talks`.
 0. Gwinnett's offseason moves: after the merge and Deploy jobs, the next morning's `baseball-moves-plan` snapshot
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
+0. Gwinnett's free-agent bids (Dec 16, `docs/BASEBALL-FA-BIDS.md`, PR on `claude/project-thread-fw7vcs`): AAA free
+   agency is open since the Dec 12 rollover and nobody has bid; the morning run never saw a target because FODS's
+   list gained a points column (fixed). New bid list (with Kyle's Sale swap, Dec 16): Sale 2y $16.53M and Arozarena
+   5y $11.69M now, Happ, Bednar, Bohm and Okert answer another team's bid (or open Feb 1), $54.96M at the likely
+   prices. PR #256 merged and deployed Dec 16 on his card: the next `baseball-moves-plan` (about 9-9:30 AM PT) should
+   show the two bids awaiting his Approve and the four answers waiting.
 0. The Gwinnett report: the first run (Dec 13) worked; merge the fix PR on `claude/project-thread-51k1cx` (deploy with
    the next batch), then check Sunday Dec 20's report has 30 teams. The desk's Lehigh Valley roster page answered 404 on
    Dec 13 (desk thread told). Rerun `pnpm mlb:values` when the model's tables change.
