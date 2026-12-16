@@ -405,10 +405,45 @@ def _season_dirs(root: Path):
         yield d.parent.name.split("=", 1)[1], int(d.name.split("=", 1)[1]), d
 
 
+class StoreLock:
+    """Two pulls may share one store (each with its own working folder and seasons): packing takes this lock so the
+    store's manifest is never rewritten by both at once. Waits up to 5 minutes; a lock older than 15 minutes is stale."""
+
+    def __init__(self, store: Path, sleep: Callable[[float], None] = time.sleep):
+        self.path = store / "pack.lock"
+        self.sleep = sleep
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        for _ in range(300):
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.path.stat().st_mtime > 900:
+                        self.path.unlink(missing_ok=True)
+                        continue
+                except FileNotFoundError:
+                    continue
+                self.sleep(1.0)
+        raise PullStopped(f"the store is locked by another pack ({self.path})")
+
+    def __exit__(self, *exc):
+        self.path.unlink(missing_ok=True)
+
+
 def pack(work: Path, store: Path, log: Callable[[str], None] = print) -> list[dict]:
     """Fold the working folder's day files into the store's season files, then add the packed days' manifest lines
     to the store's manifest and remove the packed day files. A day pulled again replaces its rows. Each season file is
     written beside its target and renamed over it, so a reader never sees half a file."""
+    with StoreLock(store):
+        return _pack(work, store, log)
+
+
+def _pack(work: Path, store: Path, log: Callable[[str], None]) -> list[dict]:
     import duckdb
 
     done = []
