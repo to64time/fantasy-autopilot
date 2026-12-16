@@ -1,0 +1,52 @@
+{
+  "note": "Gwinnett's 2027 offseason moves for the offseason autopilot (Kyle, Dec 11 2026: \"Offseason autopilot\", each bid and the restructure placed on FODS only after his Approve; docs/BASEBALL-OFFSEASON-AUTOPILOT.md). Taken from the offseason planner's plan in force (PR #243, mlb/ `fa-mlb offseason`: direction compete, market 1.0, budget \"restructure, up to $20M over\"; /mnt/project-files/mlb-offseason/offseason-2027-rule-signings.csv and -tenders.csv of Dec 11 2026). Read by apps/worker/src/lib/baseball-moves.ts each morning after the desk's read. Change a number here and the next morning's run uses it.",
+  "leagueId": "gwinnett",
+  "fodsLeagueId": "22222222-2222-2222-2222-222222222222",
+  "team": {
+    "id": "1db017ca-548e-4e3c-a419-863e4981d64d",
+    "name": "Gwinnett Stripers"
+  },
+  "season": 2027,
+  "activeUntil": "2027-03-23",
+  "activeUntilNote": "The morning run stops after this Pacific day: MLB's 2027 season opens Wed Mar 24 (MLB's schedule of Jul 16 2026; a labor dispute could move it), and the CBA allows restructures only in the offseason and makes in-season free agency (from the first pitch of opening day) one-year deals, which are the pickups' job. Move it when Justin sets the league's 2027 dates.",
+  "budget": {
+    "taxLine": 244000000,
+    "overMax": 20000000,
+    "note": "Kyle's card, Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" on \"Go over the luxury tax line in 2027 to win the NL East?\". The 2027 line is FODS's Luxury Tax Limit on Gwinnett's roster page. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, the bids already out and the bids ahead of it in this list still leave it under $264M."
+  },
+  "bids": [
+    { "player": "Randy Arozarena", "years": 5, "aav": 18270000, "walkAwayAav": 18860000, "role": "primary", "why": "OF, the plan's first signing: 109.6 points, one over the market's 108.6" },
+    { "player": "Sean Newcomb", "years": 3, "aav": 8710000, "walkAwayAav": 9010000, "role": "primary", "why": "RP/SP: 41.8 points, one over the market's 40.8" },
+    { "player": "Ian Happ", "years": 5, "aav": 14620000, "walkAwayAav": 14870000, "role": "primary", "why": "OF: 87.7 points, one over the market's 86.7" },
+    { "player": "David Bednar", "years": 5, "aav": 6700000, "walkAwayAav": 6700000, "role": "primary", "why": "RP: 40.2 points; the planner's walk-away (5y $6.63M) is under its bid, so no raises" },
+    { "player": "Taylor Ward", "years": 3, "aav": 9970000, "walkAwayAav": 9970000, "role": "primary", "why": "OF/DH: 47.8 points; the walk-away (3y $9.16M) is under its bid, so no raises" },
+    { "player": "Ramon Laureano", "years": 5, "aav": 4370000, "walkAwayAav": 4370000, "role": "backup", "why": "OF, a backup: only when a signing above is lost and the room is there (the plan's 'restructure, under the line' list)" },
+    { "player": "Jesus Luzardo", "years": 5, "aav": 23770000, "walkAwayAav": 23770000, "role": "backup", "why": "SP, a backup: only when two signings above are lost and the room is there (in the softer-market plan)" }
+  ],
+  "bidsNote": "Each bid opens at the plan's price, or a point over the high bid when that is higher, and is raised (a new Approve each time) while the price stays at or under walkAwayAav. A player outbid past it is let go. Primaries hold their place in the budget until they are lost; a backup is proposed only into room that is left. The CBA allows up to 8 years but FODS's form takes 1-5.",
+  "restructure": {
+    "decided": true,
+    "player": "Brandon Woodruff",
+    "fodsId": "78302628-f8b5-48d8-9fce-64e9f8199e8f",
+    "fromYear": 2027,
+    "toYear": 2031,
+    "amount": 14500000,
+    "note": "Kyle's card, Dec 11 2026 8:41 AM PST: \"Woodruff: $14.5M, 2027 to 2031\" on \"Cole looks already restructured once. Which contract should the restructure use?\" The plan had Cole $18M 2027 -> 2028, but Cole's FODS contract shows -$18,000,000 in 2029 (an earlier move from 2029 into 2026), and the CBA (Contract Restructures): \"Players' contracts can only be restructured one time.\" Woodruff's 2027 salary is $29,014,448: half is $14,507,224, so $14,500,000 in FODS's $10,000 steps; nothing lands on 2028. Proposed for his Approve like every move."
+  },
+  "tenders": {
+    "season": 2027,
+    "tender": [
+      { "player": "Jackson Holliday", "expected": 780000 },
+      { "player": "DL Hall", "expected": 780000 },
+      { "player": "Landen Roupp", "expected": 780000 },
+      { "player": "Nick Sogard", "expected": 780000 },
+      { "player": "Nasim Nunez", "expected": 780000 },
+      { "player": "Nick Loftin", "expected": 780000 },
+      { "player": "Ronel Blanco", "expected": 1400000 }
+    ],
+    "nonTender": ["Jared Young", "Eric Wagaman", "Jahmai Jones", "Pedro Pages", "Kyle Hurt", "Hunter Bigge", "Alex Lange", "Eric Orze", "Jake Mangum", "Anthony Seigler", "Sawyer Gipson-Long"],
+    "decline": ["Keegan Thompson", "Kyle Wright", "James McArthur", "Brock Stewart", "Tanner Houck", "Zach Mckinstry"],
+    "matchOrDecline": ["Luis Gil", "Luke Raley"],
+    "note": "The planner's calls (offseason-2027-rule-tenders.csv). TC = the league's TC salary once the commissioner sets it (the 2027 minimum, $780,000, assumed); Blanco = MLB Trade Rumors' arbitration projection. FODS's tender form is not shown until the window opens (Dec 11 2026: \"The commissioner hasn't set the 2026 TC salary yet\"), so the tenders are pushed to Kyle as a list when the window opens and he sends them on FODS himself; the writer is built once the form has been seen."
+  }
+}

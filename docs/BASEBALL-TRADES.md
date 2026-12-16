@@ -27,9 +27,10 @@ cd mlb && .venv/bin/fa-mlb trades --today --out /mnt/project-files/mlb-trades/to
 cd mlb && .venv/bin/fa-mlb offers --as-of 2026-12-11                              # or from the tables already written
 ```
 
-Since round 2 (Dec 16 2026) the sheet is written from `--today`: the offseason plan's free agents are not signed yet
-(AAA free agency is not open on FODS), so a get that fills a hole they would fill counts in full, and the free-agent
-plan then needs one bid fewer. The sheet says which (`base`). Each get also carries the 2027 lineup slots it fills
+Since round 2 (Dec 16 2026) the sheet is written from `--today`: the bid plan's free agents are not signed yet (AAA
+free agency opened at the Dec 12 rollover and no bid is placed; the plan is `docs/BASEBALL-FA-BIDS.md`'s), so a get
+that fills a hole they would fill counts in full, and the bid plan then needs one bid fewer at that spot (Rasmussen at
+SP beside Sale, Reynolds in the outfield beside Arozarena and Happ). The sheet says which (`base`). Each get also carries the 2027 lineup slots it fills
 (`fills2027`) and the partner's player-for-player ratio (`partnerTalentRatio`), which the agent's push shows.
 
 `fa-mlb offers` (`mlb/src/fa_mlb/trade_offers.py`) writes `leagues/baseball/trade-offers.json`, the one file the trade
