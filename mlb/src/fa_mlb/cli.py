@@ -7,6 +7,11 @@
   fa-mlb asof --at 2025-07-02T13:00-04:00 [--team 113]   roster states as known at a moment
   fa-mlb callups --season 2025       first call-ups on record (the call-up model's targets)
   fa-mlb offers                      the trade agent's offer sheet from the trade finder's tables
+  fa-mlb pitches pull [--until 07:00] [--minutes N] [--max-requests N] [--levels MLB,AAA] [--seasons 2015-2026]
+                                     every MLB pitch since 2015 and Triple-A since 2022 from Savant, resumable
+  fa-mlb pitches pack | status | build | verify --level MLB --season 2025
+                                     fold day files into the store; what is kept; the season tables the projections
+                                     read; a check against Savant
 """
 
 from __future__ import annotations
@@ -222,6 +227,65 @@ def cmd_prospects(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def _seasons(spec: str | None) -> list[int] | None:
+    if not spec:
+        return None
+    out: list[int] = []
+    for part in spec.split(","):
+        a, _, b = part.partition("-")
+        out.extend(range(int(a), int(b or a) + 1))
+    return out
+
+
+def cmd_pitches(client: PoliteClient, args) -> None:
+    """Pitch-level Statcast (docs/MLB-PITCHES.md): the pull Kyle's data card allowed, its state, its season tables."""
+    import sys
+    from pathlib import Path
+
+    from . import pitches as PX
+
+    root = Path(args.root) if args.root else PX.root_dir()
+    store = None if args.no_store else (Path(args.store) if args.store else PX.store_dir())
+    if store is not None and not store.parent.exists():
+        store = None  # no project files here (a PC checkout): the working folder is the only copy
+    kept = store if store is not None and (store / "manifest.jsonl").exists() else root
+    say = lambda m: print(f"{datetime.now():%H:%M:%S} {m}", flush=True)  # noqa: E731
+    if args.action == "pull":
+        start = client.now()
+        deadline = PX.deadline_from(args.until, args.minutes, start)
+        levels = args.levels.split(",") if args.levels else None
+        try:
+            res = PX.pull(client, root, levels, _seasons(args.seasons), deadline, args.max_requests, log=say,
+                          store=store)
+        except PX.PullStopped as e:
+            print(f"not started: {e}")
+            sys.exit(2)
+        print(json.dumps(res))
+        if args.build and res["ok"]:
+            kept = store if store is not None else root
+            for k, pth in PX.build(kept).items():
+                print(f"  {k}: {pth}")
+        if res["stopped"] and res["stopped"].startswith("refused"):
+            sys.exit(3)
+    elif args.action == "pack":
+        if store is None:
+            print("no store to pack into")
+            sys.exit(2)
+        PX.pack(root, store, log=say)
+    elif args.action == "status":
+        rows = PX.status(client, kept)
+        for r in rows[:-1]:
+            print(f"  {r['level']} {r['season']}: {r['done']:4d}/{r['days']:4d} days, {r['pitches']:>9,} pitches, "
+                  f"{r['mb']:7.1f} MB")
+        t = rows[-1]
+        print(f"  {t['pending']} days to go, about {t['hours_left']} hours at {t['seconds_per_request']}s a request")
+    elif args.action == "build":
+        for k, pth in PX.build(kept).items():
+            print(f"  {k}: {pth}")
+    elif args.action == "verify":
+        print(json.dumps(PX.verify(client, args.level, args.season, kept), indent=2))
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -273,11 +337,25 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--as-of", dest="as_of", help="the finder run's day (default: its summary's file date)")
     p.add_argument("--out", default=None, help="default: leagues/baseball/trade-offers.json")
+    p = sub.add_parser("pitches")
+    p.add_argument("action", choices=["pull", "pack", "status", "build", "verify"])
+    p.add_argument("--root", help="the working folder (default: FA_MLB_PITCHES or data/mlb/pitches)")
+    p.add_argument("--store", help="where the pitches are kept (default: FA_MLB_PITCH_STORE or "
+                   "/mnt/project-files/mlb-pitches when project files exist)")
+    p.add_argument("--no-store", dest="no_store", action="store_true", help="keep everything in the working folder")
+    p.add_argument("--levels", help="MLB,AAA (default both)")
+    p.add_argument("--seasons", help="e.g. 2015-2026 or 2024,2025 (default: every season Savant has)")
+    p.add_argument("--until", help="stop at this local clock time, HH:MM (the next one after the start)")
+    p.add_argument("--minutes", type=float, help="stop after this many minutes")
+    p.add_argument("--max-requests", dest="max_requests", type=int)
+    p.add_argument("--build", action="store_true", help="after a pull that stored days, rebuild the season tables")
+    p.add_argument("--level", default="MLB", choices=["MLB", "AAA"])
+    p.add_argument("--season", type=int, default=date.today().year - 1)
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
      "values": cmd_values, "offseason": cmd_offseason, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
-     "prospects": cmd_prospects}[args.cmd](
+     "prospects": cmd_prospects, "pitches": cmd_pitches}[args.cmd](
         client, args)
 
 
