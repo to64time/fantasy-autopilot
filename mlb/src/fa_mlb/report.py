@@ -122,6 +122,8 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
         "market_contracts": run.price["n"],
         "link": {k: (len(v) if isinstance(v, list) else v) for k, v in run.link.items()},
         "directions": V.DIRECTIONS, "arb_share": V.ARB_SHARE,
+        # Who set the projections' playing time: "pt-v1" (pt.py, studies/PREREG-playing-time-v1.md) or Marcel's.
+        "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
     }
     p = out / f"values-{tag}-summary.json"
     p.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
