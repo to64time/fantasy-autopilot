@@ -1,0 +1,112 @@
+{
+  "note": "Gwinnett's 2027 trade deadline plan (Kyle, Dec 16 2026: \"start building them all if you can\", on the coordinator's list whose item 3 is \"In-season trade deadline plan for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker\"; docs/BASEBALL-DEADLINE.md). Built each morning with the NL East rival tracker (baseball-rivals) from what the GM desk stored, the model's values and this file. It decides a posture (buy, hold or sell) from the race and lists the deals that fit it; every deal is a pitch on Kyle's Approve through the trade agent, and a yes is his to make on FODS. Nothing here trades or posts.",
+  "season": 2027,
+  "dates": {
+    "openingDay": "2027-03-24",
+    "regularSeasonEnd": "2027-09-26",
+    "allStar": "2027-07-13",
+    "seasonSource": "MLB Stats API /api/v1/seasons/2027 (read Dec 16 2026): regularSeasonStartDate 2027-03-24, allStarDate 2027-07-13, regularSeasonEndDate 2027-09-26 (leagues/baseball/lineups.json has the same season).",
+    "deadline": "2027-07-14",
+    "deadlineStatus": "working",
+    "deadlineSource": "Working date until FODS's 2027 calendar shows the Trade Deadline (the desk reads it each morning; the calendar's date wins) or the commissioner announces it. The CBA (Trade Deadline): \"The trade deadline occurs roughly two months before our regular season ends. Dates will be announced at the beginning of each league year.\" FODS's 2026 AAA calendar: \"Wed, Jul 15 Trade Deadline\", the day after 2026's All-Star game (Jul 14); 2027's All-Star game is Tue Jul 13, so the same day is Wed Jul 14.",
+    "postseasonEligibility": "2027-08-27",
+    "postseasonEligibilitySource": "aaa-cba (Rosters): \"players must be on a franchise's 40 Man Roster prior to the postseason eligibility deadline set by the Commissioner's Office. This is typically 30 days prior to the end of the Regular Season.\" and \"Maximum: 26 players (28 players from 30 days before the regular season ends thru playoffs)\": Sep 26 less 30 days."
+  },
+  "phases": {
+    "scoutDays": 45,
+    "dealDays": 28,
+    "lastCallDays": 7,
+    "note": "Days before the deadline each phase starts. Before Opening Day: the plan's preview. Opening Day to scout: early (the trade agent's regular offers only). Scout: the posture and the lists each morning, no deadline pitch yet. Deal: the deadline's offers go to the trade agent first (each on Kyle's Approve). Last call: the same, the final week. After the deadline: no trades; the lineups autopilot and in-season free agency (one-year deals) carry on."
+  },
+  "posture": {
+    "minGamesPlayed": 50,
+    "buyWithinSd": 1.0,
+    "sellBeyondSd": 2.0,
+    "sellMaxGamesLeft": 75,
+    "games": 162,
+    "playoffs": { "divisionWinners": 3, "wildcards": 3 },
+    "playoffsSource": "aaa-cba (Playoffs): \"We will follow the MLB playoff format. Each league will have six automatic qualifiers seeded 1-6. Divisional winners receive seeds 1-3, by record, and seeds 4-6 are wildcards\"; (Schedule) \"The league will utilize a 162 game schedule.\"",
+    "rule": "Each morning in season, Gwinnett's deficit on its nearest way into the playoffs (the NL East lead, or the third NL wildcard) is measured in what luck alone moves over the games left: each game a coin flip, the gap between two teams moves about sqrt(games left / 2) games (one standard deviation). Buy when that deficit is at most buyWithinSd (or Gwinnett leads or holds a spot). Sell when both deficits are at least sellBeyondSd and no more than sellMaxGamesLeft games are left. Hold otherwise. Before minGamesPlayed games: no posture (hold). The projected lineup strength is shown beside it (who the better team is on paper) but never moves the posture: no forecast model is fitted to this league's results yet (a study first, docs/BASEBALL-DEADLINE.md).",
+    "preseason": "compete",
+    "preseasonSource": "Kyle's card, Thu Dec 10 2026 8:11 PM PST: \"Compete for the NL East\" (2027): before the standings say anything the plan buys."
+  },
+  "money": {
+    "taxLine": 244000000,
+    "overMax": 20000000,
+    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "pickPenaltyOver": 40000000,
+    "pickPenaltySource": "aaa-cba (FYPD): \"Any team that exceeds the luxury tax by $40,000,000+ has their first selection moved back 10 slots.\"",
+    "perGameSource": "aaa-cba (Trades): \"Players are paid on a PER GAME basis, which means that if you trade a player after games have been played, you are NOT trading their full salary, but only what remains to be paid. To calculate this, take their yearly salary for the current year and divide it by 162; then multiply that number by however many games we have played at the time of the trade.\"",
+    "billingSource": "aaa-cba (Buy-in): \"Each team will be billed ... after acquiring players via trade ... If your team's salary increases at any point, you must pay the difference, or the transaction will be reversed.\" and \"You will only be charged to increase your payroll. You will not be issued a refund for decreasing your payroll amount during the season.\"; (Trades) a trade is reversed when \"The trade puts a team over the salary cap/luxury tax and payment is not made within 48 hours.\"",
+    "reading": "In season the rest of 2027's salary is a budget, not a value: the buyer pays only what is left (the per-game rule), the seller gets nothing back for what it sheds (no refund), and the bill is real money of a few dollars per $1M. So a deal fits when Gwinnett's payroll after it stays under the line plus Kyle's $20M (and never $40M over), and both sides are read on talent for the rest of 2027 and on surplus after it.",
+    "minSalary": 780000,
+    "minSalarySource": "aaa-cba: \"2027: $780,000\" (rivals.json)."
+  },
+  "value": {
+    "pricePerPar": 177858,
+    "pricePerParSource": "The values model's summary (values-2027-rule-summary.json price_per_par): what a point above replacement costs in the AAA market, the price of every reading here.",
+    "weights": { "compete": [1.0, 0.6, 0.35, 0.2, 0.1], "retool": [0.7, 0.8, 0.7, 0.5, 0.3], "rebuild": [0.3, 0.6, 0.9, 1.0, 0.8] },
+    "weightsSource": "The values model's directions (mlb/src/fa_mlb/value.py DIRECTIONS), 2027-2031; fixtures/models/mlb-dynasty-2027.json carries each player's readings (pnpm mlb:dynasty).",
+    "prospectShare": { "compete": 0.22, "retool": 0.5, "rebuild": 0.9 },
+    "prospectShareSource": "The build's reading, not a study: the prospect board's value (docs/BASEBALL-DRAFT.md: the next nine seasons, discounted 0.9 a year) comes mostly after 2028, when a prospect arrives, so a team counts it at its direction's mean weight on 2029-2031 (compete (0.35+0.2+0.1)/3, retool (0.7+0.5+0.3)/3, rebuild (0.9+1.0+0.8)/3). Every offer shows both readings so it can be checked.",
+    "arbShare": { "ARB1": 0.3, "ARB2": 0.45, "ARB3": 0.6, "ARB4": 0.7, "ARB": 0.45 },
+    "arbShareSource": "The values model's ARB_SHARE: a year still marked ARB on FODS is priced at this share of the player's value."
+  },
+  "buy": {
+    "minGainPar": 12,
+    "minGainParNote": "A target must add this much to Gwinnett's best daily lineup over a full season (the rest of the season counts its share of it).",
+    "maxOffers": 8,
+    "perTeam": 2,
+    "perPlayer": 2,
+    "maxGive": 2,
+    "rentalsFirst": true,
+    "rentalsNote": "A rental (a contract that ends with 2027) costs Gwinnett no future money or 40-man spot after the season; listed first when both help the same."
+  },
+  "sell": {
+    "minAge": 31,
+    "maxYearsAfter": 1,
+    "what": "Rentals (a contract ending with 2027) and players 31 or older with at most one season left after 2027; never a core player.",
+    "maxOffers": 6,
+    "perTeam": 2,
+    "maxGet": 2,
+    "noFutureToDivision": true,
+    "noFutureToDivisionNote": "A player under contract after 2027 never goes to an NL East team: the race is next year's too."
+  },
+  "core": {
+    "topCompete": 6,
+    "youngAge": 26,
+    "youngControlYears": 3,
+    "youngMinRetoolM": 5,
+    "farmTop": 3,
+    "named": [],
+    "rule": "Never offered: Gwinnett's six best players by the compete reading, any player 26 or younger with 3+ seasons of control and a retool reading of $5M or more, the farm's top 3 by the prospect board, and anyone named here (Kyle's word). The trade agent's core rule (an offer never sends a core player) holds for the deadline's offers too."
+  },
+  "realism": {
+    "minGainM": 1.0,
+    "partnerShare": 0.1,
+    "talentFloor": 0.8,
+    "lopsidedM": 10,
+    "split": "even",
+    "source": "Kyle, Dec 6 and Dec 8 2026, of the Hawks' asks: \"asking for too much\", \"way too much\"; the trade finder's realism (docs/BASEBALL-TRADES.md: the partner gains at least 10% of what it gives and $1M; round 2's talent floor, the partner gets at least 80% of the talent it sends); the CBA's review (Trades): \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed\". Of the packages both teams take, the plan offers the one that splits the gain most evenly (the larger of the two smaller gains), never the most Gwinnett could squeeze."
+  },
+  "assets": {
+    "picksSource": "aaa-cba (Trades): \"Regular draft picks CANNOT be traded\"; \"Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.\"",
+    "isbpSource": "aaa-cba (Trades): \"ISBP money CAN be traded ... No team can acquire more than 60% of the ISBP allotment via trade\". Not priced in an offer: Kyle may add it himself to close a deal.",
+    "coverSource": "aaa-cba (Trades): \"teams can elect to cover a player's salary up to 50%\". Not used at the deadline: the rest of 2027's salary is a budget only.",
+    "fypdSource": "aaa-cba (Trades): \"Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection\": a 2027 FYPD pick on Gwinnett's farm is never offered."
+  },
+  "push": {
+    "phases": ["scout", "deal", "lastCall", "closed"],
+    "note": "One push a morning at most: the first build (one summary), a new phase, a posture change (buy, hold, sell), the deadline's date set or moved on FODS's calendar, and in the deal phase a new best buy or sell offer. The desk already pushes the calendar's date 7, 3, 1 and 0 days away."
+  },
+  "pitch": {
+    "phases": ["deal", "lastCall"],
+    "maxPerDay": 2,
+    "note": "In these phases the plan's offers go to the trade agent ahead of its offer sheet (leagues/baseball/trade-offers.json), each a DM from Kyle only after his Approve on that message (his card Dec 11 2026, \"Slack DM as you\"), within the agent's own limits (trade-agent.json pitchesPerDay, one talk a team, the owners on record)."
+  },
+  "questions": [
+    "What is the 2027 trade deadline? (FODS's 2026 calendar had Wed Jul 15; the CBA says roughly two months before the season ends.)",
+    "At the deadline, does the per-game rule also set the luxury-tax count (does a player bought after game 100 add 38% of his salary to the line, and does the seller's payroll drop by it)?",
+    "Is the 28-man roster and the postseason 40-man date Aug 27 (30 days before Sep 26)?"
+  ]
+}

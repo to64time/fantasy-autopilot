@@ -68,6 +68,30 @@ export interface BaseballCalendar {
   dates: Array<{ date: string; event: string; when: string }>;
   empty?: string;
 }
+/** One team's row on FODS's standings page (Division view): its league and division are the headings above the table. */
+export interface BaseballStandingsRow {
+  team: string;
+  teamId?: string;
+  /** "American League" / "National League". */
+  league: string;
+  /** "East", "Central", "West". */
+  division: string;
+  w: number;
+  l: number;
+  pct?: number;
+  /** Games behind the division leader ("—" for the leader: 0). */
+  gb?: number;
+  /** Fantasy points scored (the tiebreak after head-to-head). */
+  pf?: number;
+  /** FODS's playoff mark on the row (bye, div, wc), when it shows one. */
+  seed?: string;
+}
+export interface BaseballStandings {
+  season?: number;
+  /** "Computed from N settled matchups". */
+  settled?: number;
+  rows: BaseballStandingsRow[];
+}
 export interface BaseballPageState {
   title: string;
   text: string;
@@ -106,6 +130,8 @@ export interface BaseballDeskRead {
   waivers?: BaseballTableRow[];
   tradeBlock?: BaseballTradeBlockEntry[];
   calendars?: BaseballCalendar[];
+  /** FODS's standings in season (the deadline plan's race; `readStandings`, Opening Day to the season's end). */
+  standings?: BaseballStandings;
   /** The offseason pages by key (`config.windows`). */
   windows?: Record<string, BaseballPageState>;
   /** Pages that could not be read (the rest of the read stands). */
