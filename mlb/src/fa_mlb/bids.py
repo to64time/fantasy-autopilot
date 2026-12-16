@@ -336,7 +336,7 @@ def plan(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: Stra
         ts = targets(run, inputs, money, rv, strat, team, taken, cache)
         if first is None:
             first = ts
-        ok = [t for t in ts if t.years and t.aav <= left and t.score > 0]
+        ok = [t for t in ts if t.years and round_aav(t.aav) <= left and t.score > 0]  # FODS's $10,000 steps
         if not ok:
             break
         wanted = [t for name in strat.must for t in ok if t.name == name]
@@ -344,13 +344,13 @@ def plan(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: Stra
         picks.append(Pick(best, "primary", best.fa.gw_2027))
         taken.add(id(best.fa.player))
         team.append(best.fa.player)
-        left -= best.aav
+        left -= round_aav(best.aav)
         spots -= 1
     # Backups: priced against the roster with every primary, into the room the costliest primary would leave.
     if picks and strat.backups:
         ts = targets(run, inputs, money, rv, strat, team, taken, cache)
-        room = left + max(p.t.aav for p in picks)
-        ok = sorted((t for t in ts if t.years and t.aav <= room and t.score > 0), key=lambda t: -t.score / t.aav)
+        room = left + max(round_aav(p.t.aav) for p in picks)
+        ok = sorted((t for t in ts if t.years and round_aav(t.aav) <= room and t.score > 0), key=lambda t: -t.score / t.aav)
         for t in ok[: strat.backups]:
             picks.append(Pick(t, "backup", t.fa.gw_2027))
     return picks, first or []
@@ -390,7 +390,7 @@ def build(run: Run, inputs: dict | None = None, rosters_2026_bids: str | None = 
         "targets": first, "strength": strength,
         "before": O.ranks(LG.best_lineup(team, 0, run.repl).total, strength, inputs),
         "after": O.ranks(LG.best_lineup(after, 0, run.repl).total, strength, inputs),
-        "cost": {"likely": sum(p.t.aav for p in primaries), "walk_away": sum(p.t.walk_aav for p in primaries)},
+        "cost": {"likely": sum(round_aav(p.t.aav) for p in primaries), "walk_away": sum(p.t.walk_aav for p in primaries)},
     }
 
 

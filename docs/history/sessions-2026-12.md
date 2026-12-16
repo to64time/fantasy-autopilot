@@ -24,8 +24,11 @@ entries as they were written.
   open from `lateFrom`). `--write-plan` rewrites `leagues/baseball/offseason-moves.json`'s bids in the file's own layout.
   The planner learned `open` and `lateFrom` (a waiting primary holds its price in the budget); the worker's tests keep
   the Dec 11 plan (`FA_OFFSEASON_MOVES`, `fixtures/baseball/offseason-moves-2026-12-11.json`).
-- The plan: Arozarena 5y $11.69M and Luzardo 5y $15.24M now; Happ, Bednar, Bohm, Baker answer; Hernandez, Ward,
-  Springer backups. $55.04M at the likely prices; NL East 2nd → 1st (967 → 1,436 PAR, 4th of 30). `docs/BASEBALL-FA-BIDS.md`.
+- The model's plan: Arozarena 5y $11.69M and Luzardo 5y $15.24M now; Happ, Bednar, Bohm, Baker answer; $55.04M,
+  NL East 2nd → 1st (967 → 1,436 PAR). The rival tracker found Sale is Jacksonville's best buy; Kyle's card there
+  (1:01 PM PST): "Swap Sale in for Luzardo" (`bidStrategy.must`). Plan in force: Sale 2y $16.53M and Arozarena now;
+  Happ, Bednar, Bohm, Okert answer; Hernandez, Ward, Luzardo backups; $54.96M (prices counted in FODS's $10,000
+  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged, one Deploy jobs. `docs/BASEBALL-FA-BIDS.md`.
 - Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed. Needs Kyle's merge and one Deploy jobs (`leagues/`, `packages/`,
   `apps/worker` changed).
 

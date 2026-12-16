@@ -325,9 +325,10 @@ Once the daily GM session runs (below), start from the later of this time and th
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
 0. Gwinnett's free-agent bids (Dec 16, `docs/BASEBALL-FA-BIDS.md`, PR on `claude/project-thread-fw7vcs`): AAA free
    agency is open since the Dec 12 rollover and nobody has bid; the morning run never saw a target because FODS's
-   list gained a points column (fixed). New bid list: Arozarena 5y $11.69M and Luzardo 5y $15.24M now, Happ, Bednar,
-   Bohm and Baker answer another team's bid (or open Feb 1), $55.0M at the likely prices. After the merge and Deploy
-   jobs: the next `baseball-moves-plan` shows the two bids awaiting his Approve and the four answers waiting.
+   list gained a points column (fixed). New bid list (with Kyle's Sale swap, Dec 16): Sale 2y $16.53M and Arozarena
+   5y $11.69M now, Happ, Bednar, Bohm and Okert answer another team's bid (or open Feb 1), $54.96M at the likely
+   prices. PR #256 merged and deployed Dec 16 on his card: the next `baseball-moves-plan` (about 9-9:30 AM PT) should
+   show the two bids awaiting his Approve and the four answers waiting.
 0. The Gwinnett report: the first run (Dec 13) worked; merge the fix PR on `claude/project-thread-51k1cx` (deploy with
    the next batch), then check Sunday Dec 20's report has 30 teams. The desk's Lehigh Valley roster page answered 404 on
    Dec 13 (desk thread told). Rerun `pnpm mlb:values` when the model's tables change.

@@ -45,22 +45,26 @@ that length (the offseason planner's).
   walk-away), and opens at the plan's price from **`lateFrom` (Feb 1 2027)** if nobody bids. A waiting primary keeps
   its price in the budget.
 
-## The plan (written Dec 16 2026)
+## The plan (written Dec 16 2026, with Kyle's Sale swap)
 | | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
 |---|---|---|---|---|---|---|
-| 1 | Randy Arozarena, OF | now (no rival tops the walk-away) | 5 | $11.69M (70.1) | $18.86M (113.2) | Columbus 111.5 |
-| 2 | Ian Happ, OF | answer | 5 | $9.37M (56.2) | $14.86M (89.2) | Columbus 89.0 |
-| 3 | Jesus Luzardo, SP | now (scarce) | 5 | $15.24M (91.4) | $23.20M (139.2) | Oklahoma City 145.9 |
+| 1 | Chris Sale, SP | now (Kyle's pick: `bidStrategy.must`) | 2 | $16.53M (59.5) | $24.64M (88.7) | Oklahoma City 94.3 |
+| 2 | Randy Arozarena, OF | now (no rival tops the walk-away) | 5 | $11.69M (70.1) | $18.86M (113.2) | Columbus 111.5 |
+| 3 | Ian Happ, OF | answer | 5 | $9.37M (56.2) | $14.86M (89.2) | Columbus 89.0 |
 | 4 | David Bednar, RP | answer | 5 | $4.53M (27.2) | $6.85M (41.1) | Salt Lake 42.2 |
 | 5 | Alec Bohm, 3B | answer | 5 | $11.24M (67.4) | $16.87M (101.2) | Buffalo 107.1 |
-| 6 | Bryan Baker, RP | answer | 5 | $3.00M (18.0) | $4.15M (24.9) | Oklahoma City 27.4 |
+| 6 | Steven Okert, RP | answer | 3 | $1.60M (7.7) | $1.77M (8.5) | Oklahoma City 10.7 |
 | b1 | Teoscar Hernandez, OF | answer | 3 | $7.14M | $10.61M | Columbus 53.7 |
 | b2 | Taylor Ward, DH/OF | answer | 3 | $6.26M | $9.15M | Columbus 46.8 |
-| b3 | George Springer, DH/OF | answer | 2 | $8.09M | $12.30M | Columbus 45.3 |
+| b3 | Jesus Luzardo, SP | now | 5 | $15.24M | $21.11M | Oklahoma City 145.9 |
 
-The six primaries cost **$55.04M at the likely prices** ($84.82M if every one went to its walk-away, which the budget
-stops: a bid waits when it would pass $264M). With them Gwinnett's best 2027 lineup goes from 967 to 1,436 points
-above replacement: **4th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd). The Dec 11 plan
+The six primaries cost **$54.96M at the likely prices** (FODS's $10,000 steps counted), $83.9M if every one went to
+its walk-away, which the budget stops: a bid waits when it would pass $264M. With them Gwinnett's best 2027 lineup goes
+from 967 to 1,453 points above replacement: **4th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd).
+**Kyle's swap** (his card, Dec 16 1:01 PM PST, "Swap Sale in for Luzardo"): the model's own pick was Luzardo (29, five
+years, 1,436 PAR); Sale (38, two years) costs the same, adds more in 2027 and is Jacksonville's best buy, and his
+walk-away (88.7 points) is past what Jacksonville can bid for two years by the rival tracker's count (69). The sixth
+primary moved from Rico Garcia to Steven Okert once each price was rounded to FODS's steps. The Dec 11 plan
 (Arozarena 5y $18.27M, Newcomb, Happ $14.62M, Bednar, Ward) priced every target at full value and, with the
 restructure on FODS, came to $267.2M with tenders, over the ceiling.
 

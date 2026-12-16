@@ -366,7 +366,7 @@
     "maxTargets": 60,
     "maxSignings": 8,
     "backups": 3,
-    "must": [],
-    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Empty: the Sale-for-Luzardo swap (same cost, 1,453 PAR against 1,436) is on his card in the rival tracker's thread; his yes makes this [\"Chris Sale\"] and `fa-mlb bids --write-plan` rewrites the list."
+    "must": ["Chris Sale"],
+    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply)."
   }
 }
