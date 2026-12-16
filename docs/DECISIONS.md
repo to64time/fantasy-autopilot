@@ -1014,7 +1014,14 @@ Kept verbatim so nothing of the old wording is lost.
   rival tracker's card). `leagues/baseball/offseason-2027.json` `bidStrategy.must` ["Chris Sale"]; Luzardo stays a
   backup.
 - On "Merge the free-agent bid plan (PR 256) and put it live?": **"Merge and deploy now"** (1:01 PM PST). PR #256
-  merged with the Sale swap and one Deploy jobs run.
+  merged with the Sale swap (main 5d4fa7c); GitHub refused the Deploy jobs run for the account's spending limit, so the
+  deploy waits on the PC deploy or the Jan 1 reset.
+- On "Deploy the bid plan from your PC, since GitHub refused the deploy?": **"Deploy from my PC"** (3:00 PM PST). The
+  first Remote Control session opened in his PDS folder (the only folder it served) and was stopped before it ran the
+  deploy; it needs the fantasy-autopilot folder added to Remote Control.
+- On "Merge the refit bid list (PR 259) right after the spring plan's PR 257?": **"Yes, merge after 257"** (3:00 PM
+  PST). The refit fits the $51.93M left after his four depth tenders; `bidStrategy.notInPool` skips players missing from
+  AAA's free-agent list.
 
 **Dec 16** (Wed, 12:05 PM PST; the project chat, then the thread "Plan Gwinnett's Opening Day roster")
 - **"lets start all of these"**, on the project chat's card of four baseball builds (the rival tracker, trade agent
