@@ -1414,7 +1414,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
   the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
-  (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, the
+  (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, never one
+  of the last two catchers for a non-catcher (also on an IL activation), the
   starters counted as FODS counts them by `fodsSpCounts`; option, 40-man, call-up; a player who cannot be optioned is
   a need, no steps; `docs/BASEBALL-SPRING.md`).
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
