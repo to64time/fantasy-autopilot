@@ -33,7 +33,7 @@ W_CAP = 540.0
 
 
 def season_rows(T: int, data, ppl, pitch_by_pid, means) -> list[dict]:
-    projs = P.project_all(data, ppl, T, level_target=True)
+    projs = P.project_all(data, ppl, T, level_target=True, pitcher_model=None)
     rows = []
     for pid, ln in data.get((T, "MLB"), {}).items():
         if ln.outs < MIN_OUTS:

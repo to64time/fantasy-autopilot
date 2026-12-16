@@ -30,7 +30,7 @@ def run_values(client: PoliteClient):
     """The 2027 replacement rates and $ per point the player values use (rule reading)."""
     s = 2027
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = P.project_all(data, ppl, s, pitcher_model=None)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     return report.compute(client, s, "rule", None, projections=proj, people=people)
 
