@@ -28,8 +28,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   (the market at 0.62 of value) and its bid ceiling; the contested free agents; which trade-agent offers to division
   teams would help a rival past Gwinnett's plan. One push when a rival moves; `/baseball/rivals`; `pnpm
   baseball:rivals` from a session. On FODS's Dec 10 rosters after the Dec 12 rollover (the Dec 13 read's strengths) and Dec 16's money: Jacksonville 1,243 (9th) vs Gwinnett 967
-  (18th), 1,453 with the bid plan in force (Sale for Luzardo: Kyle's card Dec 16, "Swap Sale in for Luzardo", from
-  this tracker's read); Jacksonville's ~$19M after tenders then buys Luzardo and Iglesias to 1,382, 71 behind; Lehigh
+  (18th), 1,429 with the bid plan in force (Sale, Arozarena, Happ, Bednar, Hernandez, Civale; Sale for Luzardo: Kyle's
+  card Dec 16, "Swap Sale in for Luzardo", from this tracker's read; refit for his four depth tenders, PR #259);
+  Jacksonville's ~$19M after tenders then buys Luzardo and Iglesias to 1,382, 47 behind; Lehigh
   Valley, Syracuse and Rochester rebuild; all 10 offers to division teams are safe.
 - **Gwinnett's trade agent** (Session 6l, PR #249 merged Dec 11 about 9:30 PM PST on Kyle's "merge it", with
   PRs #242 and #243 under it; live once the baseball batch's Deploy jobs runs and Kyle pastes the send token; no
