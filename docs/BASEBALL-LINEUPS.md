@@ -68,7 +68,8 @@ refuses (and opens an exception when a step before it went through).
 
 Each morning (and each morning of the week before Opening Day), where MLB has every Gwinnett player (the Stats API's
 people with their roster entries, `@fa/ingest` `parseMlbPeople`): a minor leaguer MLB has on an active roster comes up
-for the active player of his side who scores least now (one MLB has in the minors or without a club first), when the
+for the active player of his side who scores least now (one MLB has in the minors or without a club first; never one
+of the last two catchers for a non-catcher), when the
 season left times the difference is 15 points or more (`callUps`); option, 40-man and call-up in one `roster_move` row
 for Kyle's Approve. Someone who cannot be optioned is his DFA or release: the push says so and the row has no steps.
 Starters count against the six as FODS counts them (listed at SP alone).

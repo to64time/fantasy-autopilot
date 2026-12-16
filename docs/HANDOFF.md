@@ -293,8 +293,8 @@ Once the daily GM session runs (below), start from the later of this time and th
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **Gwinnett's spring plan** (Dec 16, PR #257): merge the PR (Deploy jobs with the next batch; GitHub refused #256's
   Deploy jobs for the $0 Actions budget, so it goes with that deploy). Decided: tender Pages, Lange, Mangum and Young
-  (his card "Tender all four"); they are on the tender list, and the bid list must be refit to the $51.93M left under
-  the $264M ceiling (bids thread). For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
+  (his card "Tender all four"); they are on the tender list; the bid list refit to the $51.93M left (PR #259, on this
+  branch: Hernandez and Civale for Bohm and Okert) scores 6,104 in the spring plan; merge #257 first. For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
   options for guaranteed contracts.
 - **The NL East rival tracker** (Session 6q): merge the PR, then Deploy jobs (with the next baseball batch) and
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them

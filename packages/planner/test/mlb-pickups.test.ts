@@ -149,6 +149,18 @@ describe("call-ups (MLB's rosters → FODS's 26-man)", () => {
     expect(moves(sp!)).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
   });
 
+  it("never sends the backup catcher down for a non-catcher: two catchers stay on the 26-man (Kyle's Pages tender)", () => {
+    // 2027: Max Muncy (C on Dec 10) is a free agent; Pages, tendered, is up with Stephenson.
+    const withPages = roster.filter((x) => x.name !== "Max Muncy").map((x): GwinnettPlayer => (x.name === "Pedro Pages" ? { ...x, status: "active" } : x));
+    // Pages (161.8) is the least projected active hitter; with Stephenson the only other catcher, Sogard (201.1) goes.
+    const [idea] = callUpIdeas(call({ roster: withPages, mlbLevel: level([["Daniel Schneemann", "mlb"]]) }));
+    expect(moves(idea!)).toEqual([["option", "Nick Sogard"], ["40man", "Daniel Schneemann"], ["26man", "Daniel Schneemann"]]);
+    const back = withPages.map((x): GwinnettPlayer => (x.name === "Nathan Lukes" ? { ...x, status: "il" } : x));
+    const off = { on: false, date: "2027-06-01", description: "activated" };
+    const [act] = ilMoveIdeas({ roster: back, counts: { active: 26, activeMax: 26, forty: 39, fortyMax: 40 }, mlbIl: new Map([[p("Nathan Lukes").mlbam!, off]]) });
+    expect(act!.steps.map((x) => [x.move, x.player])).toEqual([["option", "Nick Sogard"], ["activate", "Nathan Lukes"]]);
+  });
+
   it("leaves alone a player whose MLB level is unknown, a small gain, and an open move", () => {
     expect(callUpIdeas(call({}))).toEqual([]);
     expect(callUpIdeas(call({ mlbLevel: level([["Luke Raley", "mlb"]]) }))).toEqual([]); // 205.7 over Sogard's 201.1

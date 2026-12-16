@@ -87,6 +87,14 @@ def test_m1_takes_the_floor_away_in_proportion_to_the_triple_a_share():
     assert (pa, outs) == (100.0, 37.5)
 
 
+def test_a_projection_timed_by_the_fitted_model_is_not_scaled_again():
+    m = member("Fringe", {"OF", "UT"}, pts_h=100.0, g=100.0)
+    m.pv.proj.pt_model = "pt-v1"
+    m.pv.proj.hitter = {"b_pa": 400.0}
+    SP.pt_scale(m, {(2026, "AAA"): {None: SimpleNamespace(pa=500.0, outs=0.0)}}, 2027)
+    assert m.pt_h == 1.0 and m.pt_p == 1.0
+
+
 def test_playing_time_scales_the_day_model():
     m = hitter("Salazar", "C", 200.0)
     full = m.h_p
@@ -153,6 +161,20 @@ def test_moves_option_who_can_go_down_and_ask_about_who_cannot():
     rows = {r["player"]: r for r in SP.moves(sc, RULES)}
     assert rows["Vet"]["move"] == "keep or waive" and "cannot be optioned" in rows["Vet"]["why"]
     assert rows["Kid"]["move"] == "option"
+
+
+def test_the_backup_catcher_is_not_the_call_up_bar():
+    ms = [hitter("Starter C", "C", 260), hitter("Backup C", "C", 60), hitter("Bench", "OF", 140),
+          hitter("Kid", "SS", 180, now="minors_non40", token="MiLB")]
+    sc = scenario(ms)
+    sc.active = ms[:3]
+    sc.counted = {"Starter C": 260.0, "Backup C": 60.0, "Bench": 120.0}
+    [row] = SP.prospect_rows(sc, RULES)
+    assert row["bar"].startswith("Bench (") and row["beats_bar_if_up"]
+    sc.active = ms[:3] + [hitter("Third C", "C", 50)]
+    sc.counted["Third C"] = 30.0
+    [row] = SP.prospect_rows(sc, RULES)
+    assert row["bar"].startswith("Third C (")
 
 
 # --- the limits -------------------------------------------------------------------------------------------------------

@@ -108,6 +108,12 @@ function hitterLineupTotal(rs: Ruleset, players: readonly { id: string; eligible
 }
 
 const roleOf = (r?: DayRate) => r?.role ?? (r?.hit ? "H" : r?.sp ? "SP" : r?.rp ? "RP" : "");
+/** Kyle tendered Pedro Pages as the backup catcher (his card "Tender all four", Dec 16 2026): no move sends a catcher down
+ * for a non-catcher when that would leave the 26-man with fewer than two. */
+const MIN_CATCHERS = 2;
+const isCatcher = (r?: DayRate) => (r?.eligible ?? []).includes("C");
+const keepsCatchers = (down: GwinnettPlayer, up: DayRate | undefined, activeCatchers: number) =>
+  !isCatcher(down.rate) || isCatcher(up) || activeCatchers > MIN_CATCHERS;
 
 /** The ideas worth Kyle's tap, best first. */
 export function pickupIdeas(input: PickupInput): PickupIdea[] {
@@ -281,8 +287,9 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
       const needs: string[] = [];
       if (counts.forty >= counts.fortyMax && !roster.some((q) => q.fodsId === p.fodsId && q.status === "il")) needs.push("A 40-man spot");
       if (counts.active >= counts.activeMax) {
+        const catchers = roster.filter((q) => q.status === "active" && isCatcher(q.rate)).length;
         const down = roster
-          .filter((q) => q.status === "active" && q.optionable && !used.has(q.fodsId) && roleOf(q.rate) === role && q.rate?.pts !== undefined)
+          .filter((q) => q.status === "active" && q.optionable && !used.has(q.fodsId) && roleOf(q.rate) === role && q.rate?.pts !== undefined && keepsCatchers(q, p.rate, catchers))
           .sort((a, b) => a.rate!.pts! - b.rate!.pts!)[0];
         if (down) {
           used.add(down.fodsId);
@@ -353,6 +360,7 @@ export function callUpIdeas(input: CallUpInput): IlMoveIdea[] {
   let activeN = counts.active;
   let fortyN = counts.forty;
   let spN = input.spOnActive ?? roster.filter((p) => p.status === "active" && fodsSpCounts(p.rate)).length;
+  let cN = roster.filter((p) => p.status === "active" && isCatcher(p.rate)).length;
   const used = new Set<string>();
   const ups = roster
     .filter((p) => (p.status === "forty-minors" || p.status === "minors") && lvl(p) === "mlb" && p.rate?.pts !== undefined && !skip.has(p.fodsId))
@@ -364,7 +372,7 @@ export function callUpIdeas(input: CallUpInput): IlMoveIdea[] {
     let down: GwinnettPlayer | undefined;
     if (activeN >= counts.activeMax || spFull) {
       down = active
-        .filter((d) => !used.has(d.fodsId) && side(d) === side(u) && (!spFull || fodsSpCounts(d.rate)))
+        .filter((d) => !used.has(d.fodsId) && side(d) === side(u) && (!spFull || fodsSpCounts(d.rate)) && keepsCatchers(d, u.rate, cN))
         .sort((a, b) => scoresNow(a) - scoresNow(b) || Number(!!b.optionable) - Number(!!a.optionable) || a.rate!.pts! - b.rate!.pts!)[0];
       if (!down) continue;
     }
@@ -395,6 +403,7 @@ export function callUpIdeas(input: CallUpInput): IlMoveIdea[] {
     activeN += down ? 0 : 1;
     if (u.status === "minors") fortyN += 1;
     spN += (upSp ? 1 : 0) - (down && fodsSpCounts(down.rate) ? 1 : 0);
+    cN += (isCatcher(u.rate) ? 1 : 0) - (down && isCatcher(down.rate) ? 1 : 0);
     out.push({ trigger: `${u.name} up in MLB`, steps, needs, why });
   }
   return out.slice(0, input.maxIdeas ?? CALL_UP_MAX_IDEAS);

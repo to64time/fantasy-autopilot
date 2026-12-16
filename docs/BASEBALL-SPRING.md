@@ -33,7 +33,9 @@ The league's roster rules, each with its source, are in `leagues/baseball/spring
   three seasons (weights 3/2/1). Chosen by a pre-registered test (`mlb/studies/PREREG-spring-share.md`, results in
   `mlb/studies/results/spring-share-2026-12-16.json`): for players under a 0.5 share, 2025-26 pooled, the error in MLB
   PA fell from 190 to 42 for hitters and in outs from 108 to 22 for pitchers. Projection v0b and the values are
-  unchanged (the projection thread's call). A player MLB lists as inactive (released, retired) gets no time.
+  unchanged (the projection thread's call). A player MLB lists as inactive (released, retired) gets no time. A
+  projection already timed by the fitted playing-time model (`pt.py`, `pt_model` "pt-v1", PR #261) is not scaled
+  again: the scale applies only to Marcel's playing time (`FA_MLB_PT=off`).
 - **A simulated season of daily lineups**, the way the autopilot sets them: each of the 187 days a hitter is in his
   club's lineup with his share of games, a starter is a probable with his, a reliever counts his expected points on a
   day his club plays; FODS's 15 slots (C, 1B, 2B, SS, 3B, 3 OF, UT, 2 SP, 4 RP) are filled by the best that day
@@ -59,7 +61,7 @@ The league's roster rules, each with its source, are in `leagues/baseball/spring
   who comes up, who signs.
 - `limits`: the 26-man, the starters, the 40-man and both minors caps at each step.
 - `prospects`: each minor leaguer with value, his level, where he is now, his points once up against the 26-man's
-  weakest of his role, when he can come up, and what to do until then.
+  weakest of his role (never one of the last two catchers), when he can come up, and what to do until then.
 - `qualifying-offers`: pending free agents after 2027 against the $23.15M QO.
 - `summary.json`: the totals, the depth-tender suggestion, the open questions.
 
@@ -73,7 +75,8 @@ seconds; the Stats API reads go through the policy-gated client and its cache). 
 - **`callUpIdeas`**: a Gwinnett minor leaguer (40-man or not) MLB has on an active roster, best projected first, comes up
   for the Gwinnett active player of his side (hitter for hitter, pitcher for pitcher; a FODS starter for a FODS starter
   when the six are full) who scores least now: one MLB has in the minors or without a club scores nothing, so he goes
-  first. Worth it at 15 points or more for the season left (`callUps.minGain`), three ideas a morning at most. Steps
+  first. A catcher never goes down for a non-catcher when that would leave fewer than two on the 26-man (Kyle tendered
+  Pedro Pages as the backup catcher, Dec 16 2026; the same guard on an IL activation). Worth it at 15 points or more for the season left (`callUps.minGain`), three ideas a morning at most. Steps
   in one tap: option the one going down (only if he can be: anyone else is Kyle's DFA or release, said as a need, and
   the idea has no steps), the 40-man for a minor leaguer off it (only with a spot open), the call-up. The executor
   makes each step from FODS's own form, confirmed from the roster page's re-read, and stops at the first FODS refuses.

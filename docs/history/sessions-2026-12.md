@@ -38,6 +38,13 @@ entries as they were written.
   `fa-mlb bids` on that budget drops Bohm and Okert for Kyle Leahy (unrostered, no FODS id) and Daulton Varsho; the
   spring simulation scores both lists alike (6,086 vs 6,096; the old list without Bohm 5,936), so the bid list is left
   as on main and the refit handed to the bids thread (`/mnt/project-files/mlb-spring/offseason-moves-refit-2026-12-16.json`).
+- The bids thread's refit (PR #259, on this branch): primaries Sale, Arozarena, Happ, Bednar, Teoscar Hernandez, Aaron
+  Civale ($51.45M). Spring rerun on it (`--signings`): 6,104 points, 16 H / 10 P, 6/6 SP (Civale is RP alone on FODS),
+  40-man 32/40, options Loftin, Gil and Lange; Sogard starts at 3B. `fa-mlb spring` reads the primaries itself once #259
+  is on main. Found on the way: the call-ups (and an IL activation) could send Pages, the backup catcher Kyle tendered,
+  down for a non-catcher (he projects least of the hitters); now never one of the last two catchers (`keepsCatchers` in
+  `pickups.ts`, the same rule for the spring plan's call-up bar). The playing-time thread's PR #261 (fitted playing time,
+  `pt_model` "pt-v1"): `pt_scale` now skips such a projection, so M1 applies only to Marcel's time.
 
 ---
 

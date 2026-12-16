@@ -250,9 +250,11 @@ def playing_time(pr, lines, season: int, scaled: bool) -> tuple[float, float]:
 
 
 def pt_scale(m: "Member", lines, season: int) -> None:
-    """Scale his projected season to the MLB time M1 expects (the study's decision rule chose it: spring-2027.json)."""
+    """Scale his projected season to the MLB time M1 expects (the study's decision rule chose it: spring-2027.json).
+    A projection already timed by the fitted playing-time model (pt.py, `pt_model` "pt-v1") is left as it is: M1 on top
+    would cut the same fringe players twice. M1 stays for Marcel's playing time (FA_MLB_PT=off)."""
     pr = m.pv.proj if m.pv else None
-    if not pr or lines is None:
+    if not pr or lines is None or getattr(pr, "pt_model", None) == "pt-v1":
         return
     pa0, outs0 = playing_time(pr, lines, season, False)
     pa1, outs1 = playing_time(pr, lines, season, True)
@@ -812,9 +814,13 @@ def eta(m: Member) -> str:
 
 def prospect_rows(sc: Scenario, rules: Rules) -> list[dict]:
     """Gwinnett's minor leaguers against the bar: the 26-man's weakest player in the same role (fewest points counted),
-    by his 2027 season at the MLB time expected; a prospect beats it when his season once he is up is bigger."""
+    by his 2027 season at the MLB time expected; a prospect beats it when his season once he is up is bigger. A catcher
+    is not the bar while the 26-man has two or fewer: the call-ups keep two (Kyle tendered Pedro Pages as the backup)."""
     bar = {}
+    catchers = sum(1 for m in sc.active if "C" in m.elig)
     for m in sc.active:
+        if "C" in m.elig and catchers <= 2:
+            continue
         r = "H" if m.role == "H" else ("SP" if m.role == "SP" else "RP")
         v = sc.counted.get(m.name, 0.0)
         if r not in bar or v < bar[r][2]:
