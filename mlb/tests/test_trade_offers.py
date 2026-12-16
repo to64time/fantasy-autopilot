@@ -125,3 +125,18 @@ def test_sheet_from_a_finder_result():
     assert o["give"] == [{"name": "Jake Cronenworth", "fodsId": "id-Jake Cronenworth", "cover": 0.5},
                          {"name": "Joe Musgrove", "fodsId": "id-Joe Musgrove"}]
     assert o["gwinnettGainM"] == 11.0 and o["partnerGainM"] == 11.5 and o["mayLookLopsided"] is True
+
+
+def test_an_offer_carries_the_slot_it_fills_and_the_partners_player_for_player_ratio():
+    row = _row("get", "Durham Bulls", "Drew Rasmussen", "Nick Sogard + Luis Gil")
+    row.update({"fills_2027": "SP", "partner_talent_ratio": "1.13"})
+    o = TO._offer("idea", "Durham Bulls", "d-1", "rebuild", [{"name": "Nick Sogard"}], [{"name": "Drew Rasmussen"}], row)
+    assert o["fills2027"] == "SP" and o["partnerTalentRatio"] == 1.13
+    bare = TO._offer("move", "Durham Bulls", "d-1", "rebuild", [{"name": "Nick Sogard"}], [], _row("move", "Durham Bulls", "nothing", "Nick Sogard"))
+    assert "fills2027" not in bare and "partnerTalentRatio" not in bare
+
+
+def test_the_sheet_says_which_roster_the_gets_were_judged_on():
+    sheet = TO._sheet([], "2026-12-16", None, TO.NOTE, "today")
+    assert sheet["base"].startswith("Gwinnett as it stands on FODS")
+    assert "base" not in TO._sheet([], "2026-12-16", None, TO.NOTE)

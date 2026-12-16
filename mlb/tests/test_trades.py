@@ -32,12 +32,25 @@ def run_of(players):
 # --- the trade block -----------------------------------------------------------------------------------------------
 
 def test_read_block_reads_every_team_and_note():
-    block = T.read_block()
+    block = T.read_block(T.FIXTURES / "trade-block-aaa-2026-12-10.html")
     assert len(block) == 55
     assert len({b.team for b in block}) == 19
     assert all("<" not in b.team for b in block)  # a colored team name is plain text
     lv = [b for b in block if b.team == "Lehigh Valley IronPigs"]
     assert lv and "rebuild" in lv[0].notes.lower()
+
+
+def test_the_newest_block_is_the_desks_read_and_its_notes_say_who_wants_prospects():
+    assert T.block_path().name == "trade-block-aaa-2026-12-16.json"
+    block = T.read_block()
+    assert len(block) == 38 and len({b.team for b in block}) == 15
+    gore = next(b for b in block if b.name == "Mackenzie Gore")
+    assert gore.team == "Buffalo Bisons" and gore.fods_id == "c43c2f14-ff4f-4afd-a4ca-cdd8772d5493"
+    assert {b.team for b in block if T.only_young(b.notes)} == {"Lehigh Valley IronPigs", "Omaha Storm Chasers"}
+    assert T.wants_young("still available looking for SP specs") and T.wants_young("Prospects")
+    assert T.wants_young("Looking for MILB or recently called up talent")
+    assert not T.wants_young("looking for a solid return") and not T.wants_young("cheap")
+    assert not T.only_young("Prospects")
 
 
 # --- the readings --------------------------------------------------------------------------------------------------
@@ -121,6 +134,57 @@ def test_diversify_limits_each_player_and_partner():
     assert [(i.partner, i.gw_gain) for i in got] == [("P1", 9), ("P2", 8), ("P1", 6)]
 
 
+def _talent(p, v):
+    p.talent = {"compete": v, "retool": v, "rebuild": v}
+    return p
+
+
+def _finder(direction, team="P", young_only=(), young_for=(), rz=None):
+    rz = rz or T.Realism(talent_floor=0.8, rebuild_youth=True)
+    teams = {team: SimpleNamespace(direction=direction)}
+    f = SimpleNamespace(rz=rz, teams=teams, young_only_teams=set(young_only), young_for=set(young_for))
+    f.is_young = lambda p: T.Finder.is_young(f, p)
+    return f
+
+
+def test_a_gm_never_gives_a_star_for_spare_parts_salary_aside():
+    star = _talent(player("Star", {"SS"}, 600, "P", [("guaranteed", 27e6)] * 5, age=28.0), 60e6)
+    spare = _talent(player("Spare", {"C"}, 100, "G", [("TC", 1e6)] * 5, age=28.0), 15e6)
+    other = _talent(player("Other", {"C"}, 100, "G", [("TC", 1e6)] * 5, age=28.0), 10e6)
+    f = _finder("retool")
+    # 15 + 0.6 x 10 = 21 back for 60: no, whatever the contracts say.
+    assert T.Finder.unrealistic(f, "P", [star], [spare, other]) == "gives more as players than it gets"
+    good = _talent(player("Good", {"C"}, 400, "G", [("TC", 1e6)] * 5, age=28.0), 45e6)
+    assert T.Finder.unrealistic(f, "P", [star], [good, other]) is None  # 45 + 6 = 51 >= 48
+    # A salary move asks for nothing: the floor does not apply.
+    assert T.Finder.unrealistic(f, "P", [], [spare]) is None
+
+
+def test_a_rebuilding_team_wants_youth_back_and_a_retooling_one_keeps_its_young_players():
+    vet = _talent(player("Vet", {"C"}, 400, "G", [("TC", 1e6)] * 5, age=33.0), 50e6)
+    kid = _talent(player("Kid", {"C"}, 400, "G", [("TC", 1e6)] * 5, age=26.0), 50e6)
+    theirs_old = _talent(player("Old", {"SS"}, 400, "P", [("TC", 1e6)] * 5, age=31.0), 40e6)
+    theirs_young = _talent(player("Young", {"SS"}, 400, "P", [("TC", 1e6)] * 5, age=26.0), 40e6)
+    rebuild = _finder("rebuild")
+    assert T.Finder.unrealistic(rebuild, "P", [theirs_old], [vet]) == "a rebuilding team would get a veteran as the main piece"
+    assert T.Finder.unrealistic(rebuild, "P", [theirs_old], [kid]) is None
+    retool = _finder("retool")
+    assert T.Finder.unrealistic(retool, "P", [theirs_young], [vet]) == "a retooling team would swap a young player for a veteran"
+    assert T.Finder.unrealistic(retool, "P", [theirs_old], [vet]) is None
+    assert T.Finder.unrealistic(_finder("compete"), "P", [theirs_young], [vet]) is None  # a contender takes the vet
+
+
+def test_a_block_note_asking_for_prospects_needs_a_young_player_in_the_deal():
+    vet = _talent(player("Vet", {"C"}, 400, "G", [("TC", 1e6)] * 5, age=29.0), 50e6)
+    kid = _talent(player("Kid", {"C"}, 400, "G", [("TC", 1e6)] * 5, age=24.0), 50e6)
+    gore = _talent(player("Gore", {"SP"}, 400, "P", [("TC", 1e6)] * 5, age=28.0), 40e6)
+    f = _finder("compete", young_for={"Gore"})
+    assert T.Finder.unrealistic(f, "P", [gore], [vet]) == "its block note asks for prospects"
+    assert T.Finder.unrealistic(f, "P", [gore], [kid]) is None
+    lv = _finder("compete", young_only={"P"})  # "ONLY want very good or top prospects near MLB": every player
+    assert T.Finder.unrealistic(lv, "P", [], [vet]) == "its block note asks for prospects"
+
+
 # --- inputs --------------------------------------------------------------------------------------------------------
 
 def test_trade_inputs_quote_their_sources():
@@ -129,5 +193,8 @@ def test_trade_inputs_quote_their_sources():
     for d in t["directions"] + t["available"]:
         assert d["source"] and d["quote"]
     assert RZ.premium == 0.1 and RZ.max_per_give == 2
+    # Round 2 (Dec 16 2026): the player-for-player floor, youth for rebuilders, no core player, a 2027 need.
+    assert RZ.talent_floor == 0.8 and RZ.rebuild_youth and not RZ.core_gives
+    assert RZ.min_lineup_2027 == 10 and RZ.young_age == 25
     assert INPUTS["budget"]["chosen"] == "restructure, up to $20M over"
     assert "Up to $20M over if needed" in INPUTS["budget"]["decided"]

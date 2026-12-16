@@ -1,26 +1,13 @@
 {
   "version": 1,
-  "asOf": "2026-12-11",
+  "asOf": "2026-12-16",
   "maxAgeDays": 21,
   "source": "fa-mlb trades (rule scoring)",
-  "plan": {
-    "direction": "compete",
-    "budget": "restructure, up to $20M over",
-    "over_max_m": 20.0,
-    "signings": [
-      "Randy Arozarena 5y $18.3M",
-      "Sean Newcomb 3y $8.7M",
-      "Ian Happ 5y $14.6M",
-      "David Bednar 5y $6.7M",
-      "Taylor Ward 3y $10.0M"
-    ],
-    "payroll_2027_m": 263.72,
-    "budget_left_2027_m": 0.28
-  },
+  "base": "Gwinnett as it stands on FODS: the offseason plan's free agents are not signed yet, so a get that fills a hole they would fill counts in full (and the free-agent plan then needs one bid fewer)",
   "note": "The trade finder's fair deals, in the order the trade agent pitches them (docs/BASEBALL-TRADE-AGENT.md). Written by fa-mlb (mlb/src/fa_mlb/trade_offers.py), never by hand. Nothing here is sent until Kyle approves that pitch.",
   "offers": [
     {
-      "key": "durham-bulls:jake-cronenworth@50+joe-musgrove>drew-rasmussen",
+      "key": "durham-bulls:luis-gil+nick-sogard>drew-rasmussen",
       "source": "package",
       "kind": "get",
       "team": "Durham Bulls",
@@ -28,13 +15,12 @@
       "teamDirection": "rebuild",
       "give": [
         {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
-          "cover": 0.5
+          "name": "Nick Sogard",
+          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
         },
         {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+          "name": "Luis Gil",
+          "fodsId": "b537d12c-f6d7-4c95-a5a1-66eff1540e08"
         }
       ],
       "get": [
@@ -43,22 +29,24 @@
           "fodsId": "2a3edc30-e35b-43ce-82f3-365ed55013f7"
         }
       ],
-      "gwinnettGainM": 11.17,
-      "partnerGainM": 11.48,
-      "neutralBalanceM": -12.13,
-      "mayLookLopsided": true,
-      "salary2027M": -17.71,
-      "lineupPar2027": 11.8,
+      "gwinnettGainM": 7.99,
+      "partnerGainM": 9.94,
+      "neutralBalanceM": -6.57,
+      "mayLookLopsided": false,
+      "salary2027M": 6.44,
+      "lineupPar2027": 77.5,
+      "fills2027": "SP",
+      "partnerTalentRatio": 1.13,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 1
     },
     {
-      "key": "memphis-red-birds:jesse-winker+nick-sogard>nothing",
+      "key": "syracuse-mets:jesse-winker+landen-roupp>bryan-reynolds",
       "source": "package",
-      "kind": "move",
-      "team": "Memphis Red Birds",
-      "teamId": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
+      "kind": "get",
+      "team": "Syracuse Mets",
+      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
       "teamDirection": "rebuild",
       "give": [
         {
@@ -66,188 +54,170 @@
           "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         },
         {
-          "name": "Nick Sogard",
-          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
         }
       ],
-      "get": [],
-      "gwinnettGainM": 10.94,
-      "partnerGainM": 7.24,
-      "neutralBalanceM": -4.38,
+      "get": [
+        {
+          "name": "Bryan Reynolds",
+          "fodsId": "fdcbf623-378d-4271-b173-443589cf4af7"
+        }
+      ],
+      "gwinnettGainM": 7.71,
+      "partnerGainM": 7.98,
+      "neutralBalanceM": -3.9,
       "mayLookLopsided": false,
-      "salary2027M": -13.78,
-      "lineupPar2027": -12.3,
+      "salary2027M": -0.44,
+      "lineupPar2027": 51.0,
+      "fills2027": "OF",
+      "partnerTalentRatio": 1.08,
       "givesCore": [],
-      "onTradeBlock": false,
+      "onTradeBlock": true,
+      "partnerSaid": "The Syracuse rebuild is underway.",
       "priority": 2
     },
     {
-      "key": "nashville-sounds:david-peterson@50+ronel-blanco>nothing",
-      "source": "package",
-      "kind": "move",
-      "team": "Nashville Sounds",
-      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
-      "teamDirection": "retool",
+      "key": "indianapolis-indians:jake-cronenworth@50+nick-loftin>andy-pages",
+      "source": "idea",
+      "kind": "get",
+      "team": "Indianapolis Indians",
+      "teamId": "11f3f50e-4d9d-4357-99df-c03edf4cd47f",
+      "teamDirection": "compete",
       "give": [
         {
-          "name": "David Peterson",
-          "fodsId": "9e481fad-2525-4fa4-92f6-f0b65492b0de",
+          "name": "Jake Cronenworth",
+          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
           "cover": 0.5
         },
         {
-          "name": "Ronel Blanco",
-          "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805"
+          "name": "Nick Loftin",
+          "fodsId": "29a6b030-cd71-4ba9-a2d1-7df507c8a071"
         }
       ],
-      "get": [],
-      "gwinnettGainM": 3.81,
-      "partnerGainM": 3.77,
-      "neutralBalanceM": -3.94,
-      "mayLookLopsided": false,
-      "salary2027M": -8.03,
-      "lineupPar2027": -38.0,
+      "get": [
+        {
+          "name": "Andy Pages",
+          "fodsId": "048be409-fd9d-4a05-8f67-7b47b4d83baa"
+        }
+      ],
+      "gwinnettGainM": 4.65,
+      "partnerGainM": 2.98,
+      "neutralBalanceM": -11.87,
+      "mayLookLopsided": true,
+      "salary2027M": -1.25,
+      "lineupPar2027": 15.4,
+      "fills2027": "OF",
+      "partnerTalentRatio": 1.02,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 3
     },
     {
-      "key": "columbus-clippers:jake-cronenworth@50+joe-musgrove>royce-lewis",
+      "key": "toledo-mud-hens:logan-webb@50+luis-gil>byron-buxton",
       "source": "idea",
       "kind": "get",
-      "team": "Columbus Clippers",
-      "teamId": "ea1a86f4-5626-4207-9ddd-46e6687ea77e",
-      "teamDirection": "retool",
+      "team": "Toledo Mud Hens",
+      "teamId": "24dd56a5-51a9-4c0b-8194-35711529e987",
+      "teamDirection": "compete",
       "give": [
         {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
+          "name": "Logan Webb",
+          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a",
           "cover": 0.5
         },
         {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+          "name": "Luis Gil",
+          "fodsId": "b537d12c-f6d7-4c95-a5a1-66eff1540e08"
         }
       ],
       "get": [
         {
-          "name": "Royce Lewis",
-          "fodsId": "5372fbdf-324d-4956-b9ad-b9ca4654f1bd"
+          "name": "Byron Buxton",
+          "fodsId": "3d0b2f0e-c010-479a-9fae-2ebf801ed4ac"
         }
       ],
-      "gwinnettGainM": 6.29,
-      "partnerGainM": 6.61,
-      "neutralBalanceM": -11.87,
-      "mayLookLopsided": true,
-      "salary2027M": -17.22,
-      "lineupPar2027": -15.3,
+      "gwinnettGainM": 2.92,
+      "partnerGainM": 2.89,
+      "neutralBalanceM": -3.94,
+      "mayLookLopsided": false,
+      "salary2027M": 4.51,
+      "lineupPar2027": 28.3,
+      "fills2027": "OF",
+      "partnerTalentRatio": 0.84,
       "givesCore": [],
-      "onTradeBlock": true,
-      "partnerSaid": "prospects / position player",
+      "onTradeBlock": false,
       "priority": 4
     },
     {
-      "key": "nashville-sounds:jake-cronenworth@50+jesse-winker>isaac-paredes",
-      "source": "alternative",
+      "key": "nashville-sounds:landen-roupp+ronel-blanco>heliot-ramos",
+      "source": "idea",
       "kind": "get",
       "team": "Nashville Sounds",
       "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
       "teamDirection": "retool",
       "give": [
         {
-          "name": "Jesse Winker",
-          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
+          "name": "Ronel Blanco",
+          "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805"
         },
         {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
-          "cover": 0.5
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
         }
       ],
       "get": [
         {
-          "name": "Isaac Paredes",
-          "fodsId": "150ea4db-7a9e-4d8b-8896-6dade5b4193a"
+          "name": "Heliot Ramos",
+          "fodsId": "ed6b1449-78cf-41c7-85e1-34d0ad39dffc"
         }
       ],
-      "gwinnettGainM": 7.85,
-      "partnerGainM": 3.18,
-      "neutralBalanceM": -12.87,
-      "mayLookLopsided": true,
-      "salary2027M": -5.36,
-      "lineupPar2027": 62.6,
+      "gwinnettGainM": 3.35,
+      "partnerGainM": 2.81,
+      "neutralBalanceM": -4.22,
+      "mayLookLopsided": false,
+      "salary2027M": 1.16,
+      "lineupPar2027": 12.0,
+      "fills2027": "OF",
+      "partnerTalentRatio": 0.88,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 5
     },
     {
-      "key": "las-vegas-aviators:jake-cronenworth@50+jesse-winker>spencer-horwitz",
+      "key": "oklahoma-city-89ers:landen-roupp+zach-remillard>jake-mccarthy",
       "source": "alternative",
       "kind": "get",
-      "team": "Las Vegas Aviators",
-      "teamId": "0d5f3091-29f0-4b17-aa32-a03fbe52d8dd",
-      "teamDirection": "retool",
+      "team": "Oklahoma City 89ers",
+      "teamId": "da37fcc7-6597-4d51-9db5-eb1301148bdc",
+      "teamDirection": "compete",
       "give": [
         {
-          "name": "Jesse Winker",
-          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
+          "name": "Zach Remillard",
+          "fodsId": "357f5468-f6b7-4c8f-8769-e75ad8572559"
         },
         {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
-          "cover": 0.5
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
         }
       ],
       "get": [
         {
-          "name": "Spencer Horwitz",
-          "fodsId": "ba1e6ba8-ce72-4645-b7ae-c447270c5484"
+          "name": "Jake McCarthy",
+          "fodsId": "2624a531-e8a4-4b2c-a1c8-92ddffe9f22c"
         }
       ],
-      "gwinnettGainM": 6.83,
-      "partnerGainM": 2.59,
-      "neutralBalanceM": -4.46,
+      "gwinnettGainM": 1.46,
+      "partnerGainM": 3.69,
+      "neutralBalanceM": -7.34,
       "mayLookLopsided": false,
-      "salary2027M": -14.47,
-      "lineupPar2027": -15.4,
+      "salary2027M": 2.69,
+      "lineupPar2027": 18.1,
+      "fills2027": "OF",
+      "partnerTalentRatio": 0.83,
       "givesCore": [],
-      "onTradeBlock": false,
+      "onTradeBlock": true,
       "priority": 6
-    },
-    {
-      "key": "buffalo-bisons:jake-cronenworth@50+joe-musgrove@50>eury-perez",
-      "source": "alternative",
-      "kind": "get",
-      "team": "Buffalo Bisons",
-      "teamId": "f2faca5f-5d78-4a53-bc2a-410e7b6f469e",
-      "teamDirection": "retool",
-      "give": [
-        {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
-          "cover": 0.5
-        },
-        {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d",
-          "cover": 0.5
-        }
-      ],
-      "get": [
-        {
-          "name": "Eury Perez",
-          "fodsId": "5ae577f8-7244-45f1-8adc-e25d039040e1"
-        }
-      ],
-      "gwinnettGainM": 2.45,
-      "partnerGainM": 3.47,
-      "neutralBalanceM": -9.65,
-      "mayLookLopsided": false,
-      "salary2027M": -11.96,
-      "lineupPar2027": -21.7,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "partnerSaid": "Prospects",
-      "priority": 7
     },
     {
       "key": "memphis-red-birds:nathan-lukes+nick-sogard>nothing",
@@ -267,15 +237,15 @@
         }
       ],
       "get": [],
-      "gwinnettGainM": 6.94,
+      "gwinnettGainM": 5.59,
       "partnerGainM": 8.62,
       "neutralBalanceM": -6.48,
       "mayLookLopsided": false,
       "salary2027M": -9.78,
-      "lineupPar2027": -12.3,
+      "lineupPar2027": -19.9,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 8
+      "priority": 7
     },
     {
       "key": "durham-bulls:nathan-lukes+nick-sogard>nothing",
@@ -295,15 +265,15 @@
         }
       ],
       "get": [],
-      "gwinnettGainM": 6.94,
+      "gwinnettGainM": 5.59,
       "partnerGainM": 8.13,
       "neutralBalanceM": -6.48,
       "mayLookLopsided": false,
       "salary2027M": -9.78,
-      "lineupPar2027": -12.3,
+      "lineupPar2027": -19.9,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 9
+      "priority": 8
     },
     {
       "key": "rochester-red-wings:nathan-lukes+nick-sogard>nothing",
@@ -323,23 +293,52 @@
         }
       ],
       "get": [],
-      "gwinnettGainM": 6.94,
+      "gwinnettGainM": 5.59,
       "partnerGainM": 6.98,
       "neutralBalanceM": -6.48,
       "mayLookLopsided": false,
       "salary2027M": -9.78,
-      "lineupPar2027": -12.3,
+      "lineupPar2027": -19.9,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 9
+    },
+    {
+      "key": "nashville-sounds:jesse-winker+tyler-stephenson@50>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Nashville Sounds",
+      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "teamDirection": "retool",
+      "give": [
+        {
+          "name": "Tyler Stephenson",
+          "fodsId": "20d7a17d-1ba6-489d-af53-80e8e95c6175",
+          "cover": 0.5
+        },
+        {
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 2.53,
+      "partnerGainM": 3.48,
+      "neutralBalanceM": -6.33,
+      "mayLookLopsided": false,
+      "salary2027M": -17.92,
+      "lineupPar2027": -54.5,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 10
     },
     {
-      "key": "norfolk-tides:joe-musgrove+tyler-stephenson@50>nothing",
+      "key": "columbus-clippers:jesse-winker+tyler-stephenson@50>nothing",
       "source": "move",
       "kind": "move",
-      "team": "Norfolk Tides",
-      "teamId": "70ead28d-5998-4a11-b68e-bd1e6815500a",
-      "teamDirection": "rebuild",
+      "team": "Columbus Clippers",
+      "teamId": "ea1a86f4-5626-4207-9ddd-46e6687ea77e",
+      "teamDirection": "retool",
       "give": [
         {
           "name": "Tyler Stephenson",
@@ -347,79 +346,49 @@
           "cover": 0.5
         },
         {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         }
       ],
       "get": [],
-      "gwinnettGainM": 10.25,
-      "partnerGainM": 5.5,
-      "neutralBalanceM": -2.66,
+      "gwinnettGainM": 2.53,
+      "partnerGainM": 4.77,
+      "neutralBalanceM": -6.33,
       "mayLookLopsided": false,
-      "salary2027M": -24.92,
-      "lineupPar2027": -50.4,
+      "salary2027M": -17.92,
+      "lineupPar2027": -54.5,
       "givesCore": [],
       "onTradeBlock": false,
+      "partnerSaid": "prospects / position player",
       "priority": 11
     },
     {
-      "key": "syracuse-mets:joe-musgrove+tyler-stephenson@50>nothing",
+      "key": "memphis-red-birds:jesse-winker+nick-sogard>nothing",
       "source": "move",
       "kind": "move",
-      "team": "Syracuse Mets",
-      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
+      "team": "Memphis Red Birds",
+      "teamId": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
       "teamDirection": "rebuild",
       "give": [
         {
-          "name": "Tyler Stephenson",
-          "fodsId": "20d7a17d-1ba6-489d-af53-80e8e95c6175",
-          "cover": 0.5
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         },
         {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+          "name": "Nick Sogard",
+          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
         }
       ],
       "get": [],
-      "gwinnettGainM": 10.25,
-      "partnerGainM": 5.5,
-      "neutralBalanceM": -2.66,
+      "gwinnettGainM": 10.21,
+      "partnerGainM": 7.24,
+      "neutralBalanceM": -4.38,
       "mayLookLopsided": false,
-      "salary2027M": -24.92,
-      "lineupPar2027": -50.4,
+      "salary2027M": -13.78,
+      "lineupPar2027": -16.4,
       "givesCore": [],
       "onTradeBlock": false,
-      "partnerSaid": "The Syracuse rebuild is underway.",
       "priority": 12
-    },
-    {
-      "key": "charlotte-knights:joe-musgrove+tyler-stephenson@50>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Charlotte Knights",
-      "teamId": "f7a9dd99-4fd4-472c-ad97-d6675f908954",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Tyler Stephenson",
-          "fodsId": "20d7a17d-1ba6-489d-af53-80e8e95c6175",
-          "cover": 0.5
-        },
-        {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 10.25,
-      "partnerGainM": 5.5,
-      "neutralBalanceM": -2.66,
-      "mayLookLopsided": false,
-      "salary2027M": -24.92,
-      "lineupPar2027": -50.4,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 13
     },
     {
       "key": "durham-bulls:jesse-winker+nick-sogard>nothing",
@@ -439,47 +408,18 @@
         }
       ],
       "get": [],
-      "gwinnettGainM": 10.94,
+      "gwinnettGainM": 10.21,
       "partnerGainM": 6.93,
       "neutralBalanceM": -4.38,
       "mayLookLopsided": false,
       "salary2027M": -13.78,
-      "lineupPar2027": -12.3,
+      "lineupPar2027": -16.4,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 14
+      "priority": 13
     },
     {
-      "key": "lehigh-valley-ironpigs:jesse-winker+landen-roupp>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Lehigh Valley IronPigs",
-      "teamId": "137e4a46-3994-4089-ab0a-a7aae775359f",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Jesse Winker",
-          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
-        },
-        {
-          "name": "Landen Roupp",
-          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 6.16,
-      "partnerGainM": 7.2,
-      "neutralBalanceM": -5.62,
-      "mayLookLopsided": false,
-      "salary2027M": -13.78,
-      "lineupPar2027": -30.2,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "partnerSaid": "Am going rebuild. ONLY want very good or top prospects near MLB",
-      "priority": 15
-    },
-    {
-      "key": "rochester-red-wings:dl-hall+marcus-semien>nothing",
+      "key": "rochester-red-wings:jesse-winker+nick-sogard>nothing",
       "source": "move",
       "kind": "move",
       "team": "Rochester Red Wings",
@@ -487,57 +427,24 @@
       "teamDirection": "rebuild",
       "give": [
         {
-          "name": "Marcus Semien",
-          "fodsId": "e386cc8f-a3bc-4960-90de-96d7c63a262b"
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         },
         {
-          "name": "DL Hall",
-          "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a"
+          "name": "Nick Sogard",
+          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
         }
       ],
       "get": [],
-      "gwinnettGainM": 11.57,
-      "partnerGainM": 1.08,
-      "neutralBalanceM": 3.15,
+      "gwinnettGainM": 10.21,
+      "partnerGainM": 5.59,
+      "neutralBalanceM": -4.38,
       "mayLookLopsided": false,
-      "salary2027M": -25.78,
-      "lineupPar2027": -129.6,
-      "givesCore": [
-        "DL Hall"
-      ],
+      "salary2027M": -13.78,
+      "lineupPar2027": -16.4,
+      "givesCore": [],
       "onTradeBlock": false,
-      "priority": 16
-    },
-    {
-      "key": "syracuse-mets:dl-hall+marcus-semien>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Syracuse Mets",
-      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Marcus Semien",
-          "fodsId": "e386cc8f-a3bc-4960-90de-96d7c63a262b"
-        },
-        {
-          "name": "DL Hall",
-          "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 11.57,
-      "partnerGainM": 1.08,
-      "neutralBalanceM": 3.15,
-      "mayLookLopsided": false,
-      "salary2027M": -25.78,
-      "lineupPar2027": -129.6,
-      "givesCore": [
-        "DL Hall"
-      ],
-      "onTradeBlock": false,
-      "partnerSaid": "The Syracuse rebuild is underway.",
-      "priority": 17
+      "priority": 14
     },
     {
       "key": "syracuse-mets:daniel-schneemann+nick-sogard>nothing",
@@ -566,7 +473,7 @@
       "givesCore": [],
       "onTradeBlock": false,
       "partnerSaid": "The Syracuse rebuild is underway.",
-      "priority": 18
+      "priority": 15
     },
     {
       "key": "memphis-red-birds:daniel-schneemann+nick-sogard>nothing",
@@ -594,7 +501,7 @@
       "lineupPar2027": -12.3,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 19
+      "priority": 16
     },
     {
       "key": "iowa-cubs:daniel-schneemann+nick-sogard>nothing",
@@ -622,7 +529,65 @@
       "lineupPar2027": -12.3,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 20
+      "priority": 17
+    },
+    {
+      "key": "oklahoma-city-89ers:david-peterson@50+ronel-blanco>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Oklahoma City 89ers",
+      "teamId": "da37fcc7-6597-4d51-9db5-eb1301148bdc",
+      "teamDirection": "compete",
+      "give": [
+        {
+          "name": "David Peterson",
+          "fodsId": "9e481fad-2525-4fa4-92f6-f0b65492b0de",
+          "cover": 0.5
+        },
+        {
+          "name": "Ronel Blanco",
+          "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 3.65,
+      "partnerGainM": 3.65,
+      "neutralBalanceM": -3.94,
+      "mayLookLopsided": false,
+      "salary2027M": -8.03,
+      "lineupPar2027": -38.0,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 18
+    },
+    {
+      "key": "nashville-sounds:david-peterson@50+ronel-blanco>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Nashville Sounds",
+      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "teamDirection": "retool",
+      "give": [
+        {
+          "name": "David Peterson",
+          "fodsId": "9e481fad-2525-4fa4-92f6-f0b65492b0de",
+          "cover": 0.5
+        },
+        {
+          "name": "Ronel Blanco",
+          "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 3.65,
+      "partnerGainM": 3.77,
+      "neutralBalanceM": -3.94,
+      "mayLookLopsided": false,
+      "salary2027M": -8.03,
+      "lineupPar2027": -38.0,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 19
     },
     {
       "key": "columbus-clippers:david-peterson@50+ronel-blanco>nothing",
@@ -643,7 +608,7 @@
         }
       ],
       "get": [],
-      "gwinnettGainM": 3.81,
+      "gwinnettGainM": 3.65,
       "partnerGainM": 3.77,
       "neutralBalanceM": -3.94,
       "mayLookLopsided": false,
@@ -652,10 +617,40 @@
       "givesCore": [],
       "onTradeBlock": false,
       "partnerSaid": "prospects / position player",
+      "priority": 20
+    },
+    {
+      "key": "columbus-clippers:jesse-winker+logan-webb@50>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Columbus Clippers",
+      "teamId": "ea1a86f4-5626-4207-9ddd-46e6687ea77e",
+      "teamDirection": "retool",
+      "give": [
+        {
+          "name": "Logan Webb",
+          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a",
+          "cover": 0.5
+        },
+        {
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 4.23,
+      "partnerGainM": 2.3,
+      "neutralBalanceM": -3.86,
+      "mayLookLopsided": false,
+      "salary2027M": -22.0,
+      "lineupPar2027": -84.6,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "partnerSaid": "prospects / position player",
       "priority": 21
     },
     {
-      "key": "las-vegas-aviators:david-peterson@50+ronel-blanco>nothing",
+      "key": "las-vegas-aviators:jesse-winker+logan-webb@50>nothing",
       "source": "move",
       "kind": "move",
       "team": "Las Vegas Aviators",
@@ -663,198 +658,54 @@
       "teamDirection": "retool",
       "give": [
         {
-          "name": "David Peterson",
-          "fodsId": "9e481fad-2525-4fa4-92f6-f0b65492b0de",
+          "name": "Logan Webb",
+          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a",
           "cover": 0.5
         },
         {
-          "name": "Ronel Blanco",
-          "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805"
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         }
       ],
       "get": [],
-      "gwinnettGainM": 3.81,
-      "partnerGainM": 3.74,
-      "neutralBalanceM": -3.94,
+      "gwinnettGainM": 4.23,
+      "partnerGainM": 1.99,
+      "neutralBalanceM": -3.86,
       "mayLookLopsided": false,
-      "salary2027M": -8.03,
-      "lineupPar2027": -38.0,
+      "salary2027M": -22.0,
+      "lineupPar2027": -84.6,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 22
     },
     {
-      "key": "norfolk-tides:gerrit-cole@50+landen-roupp>nothing",
+      "key": "nashville-sounds:jesse-winker+logan-webb@50>nothing",
       "source": "move",
       "kind": "move",
-      "team": "Norfolk Tides",
-      "teamId": "70ead28d-5998-4a11-b68e-bd1e6815500a",
-      "teamDirection": "rebuild",
+      "team": "Nashville Sounds",
+      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "teamDirection": "retool",
       "give": [
         {
-          "name": "Gerrit Cole",
-          "fodsId": "e5a0aeb7-8bb3-4016-9043-1f2062b514de",
+          "name": "Logan Webb",
+          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a",
           "cover": 0.5
         },
         {
-          "name": "Landen Roupp",
-          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
+          "name": "Jesse Winker",
+          "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757"
         }
       ],
       "get": [],
-      "gwinnettGainM": 4.83,
-      "partnerGainM": 3.75,
-      "neutralBalanceM": -0.83,
+      "gwinnettGainM": 4.23,
+      "partnerGainM": 1.58,
+      "neutralBalanceM": -3.86,
       "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -83.8,
+      "salary2027M": -22.0,
+      "lineupPar2027": -84.6,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 23
-    },
-    {
-      "key": "syracuse-mets:gerrit-cole@50+landen-roupp>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Syracuse Mets",
-      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Gerrit Cole",
-          "fodsId": "e5a0aeb7-8bb3-4016-9043-1f2062b514de",
-          "cover": 0.5
-        },
-        {
-          "name": "Landen Roupp",
-          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.83,
-      "partnerGainM": 3.75,
-      "neutralBalanceM": -0.83,
-      "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -83.8,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "partnerSaid": "The Syracuse rebuild is underway.",
-      "priority": 24
-    },
-    {
-      "key": "charlotte-knights:gerrit-cole@50+landen-roupp>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Charlotte Knights",
-      "teamId": "f7a9dd99-4fd4-472c-ad97-d6675f908954",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Gerrit Cole",
-          "fodsId": "e5a0aeb7-8bb3-4016-9043-1f2062b514de",
-          "cover": 0.5
-        },
-        {
-          "name": "Landen Roupp",
-          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.83,
-      "partnerGainM": 3.75,
-      "neutralBalanceM": -0.83,
-      "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -83.8,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 25
-    },
-    {
-      "key": "syracuse-mets:logan-webb+nick-sogard>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Syracuse Mets",
-      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Logan Webb",
-          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a"
-        },
-        {
-          "name": "Nick Sogard",
-          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.3,
-      "partnerGainM": 5.31,
-      "neutralBalanceM": -8.39,
-      "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -92.9,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "partnerSaid": "The Syracuse rebuild is underway.",
-      "priority": 26
-    },
-    {
-      "key": "memphis-red-birds:logan-webb+nick-sogard>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Memphis Red Birds",
-      "teamId": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Logan Webb",
-          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a"
-        },
-        {
-          "name": "Nick Sogard",
-          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.3,
-      "partnerGainM": 6.97,
-      "neutralBalanceM": -8.39,
-      "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -92.9,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 27
-    },
-    {
-      "key": "iowa-cubs:logan-webb+nick-sogard>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Iowa Cubs",
-      "teamId": "f50d459c-16a2-447c-8e9c-b35460cd5db1",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Logan Webb",
-          "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a"
-        },
-        {
-          "name": "Nick Sogard",
-          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.3,
-      "partnerGainM": 4.68,
-      "neutralBalanceM": -8.39,
-      "mayLookLopsided": false,
-      "salary2027M": -18.78,
-      "lineupPar2027": -92.9,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 28
     },
     {
       "key": "durham-bulls:nestor-cortes@50+nick-sogard>nothing",
@@ -883,36 +734,7 @@
       "lineupPar2027": -12.3,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 29
-    },
-    {
-      "key": "iowa-cubs:jake-cronenworth+nestor-cortes@50>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Iowa Cubs",
-      "teamId": "f50d459c-16a2-447c-8e9c-b35460cd5db1",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Nestor Cortes",
-          "fodsId": "c717307b-4504-4f5f-9871-0b2b1ad23eb9",
-          "cover": 0.5
-        },
-        {
-          "name": "Jake Cronenworth",
-          "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 4.17,
-      "partnerGainM": 4.3,
-      "neutralBalanceM": -9.03,
-      "mayLookLopsided": false,
-      "salary2027M": -15.63,
-      "lineupPar2027": -78.0,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 30
+      "priority": 24
     },
     {
       "key": "rochester-red-wings:nestor-cortes@50+nick-sogard>nothing",
@@ -941,71 +763,39 @@
       "lineupPar2027": -12.3,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 31
+      "priority": 25
     },
     {
-      "key": "albuquerque-isotopes:dl-hall+joe-musgrove>nothing",
+      "key": "memphis-red-birds:nestor-cortes@50+nick-sogard>nothing",
       "source": "move",
       "kind": "move",
-      "team": "Albuquerque Isotopes",
-      "teamId": "fb8f1cfa-cf41-4255-b2b1-cf13b990e698",
+      "team": "Memphis Red Birds",
+      "teamId": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
       "teamDirection": "rebuild",
       "give": [
         {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+          "name": "Nestor Cortes",
+          "fodsId": "c717307b-4504-4f5f-9871-0b2b1ad23eb9",
+          "cover": 0.5
         },
         {
-          "name": "DL Hall",
-          "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a"
+          "name": "Nick Sogard",
+          "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9"
         }
       ],
       "get": [],
-      "gwinnettGainM": 9.33,
-      "partnerGainM": 9.52,
-      "neutralBalanceM": -4.35,
+      "gwinnettGainM": 6.62,
+      "partnerGainM": 3.05,
+      "neutralBalanceM": -5.71,
       "mayLookLopsided": false,
-      "salary2027M": -20.78,
-      "lineupPar2027": -31.0,
-      "givesCore": [
-        "DL Hall"
-      ],
+      "salary2027M": -4.98,
+      "lineupPar2027": -12.3,
+      "givesCore": [],
       "onTradeBlock": false,
-      "partnerSaid": "throw me a solid prospect",
-      "priority": 32
+      "priority": 26
     },
     {
-      "key": "norfolk-tides:dl-hall+joe-musgrove>nothing",
-      "source": "move",
-      "kind": "move",
-      "team": "Norfolk Tides",
-      "teamId": "70ead28d-5998-4a11-b68e-bd1e6815500a",
-      "teamDirection": "rebuild",
-      "give": [
-        {
-          "name": "Joe Musgrove",
-          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
-        },
-        {
-          "name": "DL Hall",
-          "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a"
-        }
-      ],
-      "get": [],
-      "gwinnettGainM": 9.33,
-      "partnerGainM": 10.02,
-      "neutralBalanceM": -4.35,
-      "mayLookLopsided": false,
-      "salary2027M": -20.78,
-      "lineupPar2027": -31.0,
-      "givesCore": [
-        "DL Hall"
-      ],
-      "onTradeBlock": false,
-      "priority": 33
-    },
-    {
-      "key": "syracuse-mets:dl-hall+joe-musgrove>nothing",
+      "key": "syracuse-mets:joe-musgrove+landen-roupp>nothing",
       "source": "move",
       "kind": "move",
       "team": "Syracuse Mets",
@@ -1017,23 +807,77 @@
           "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
         },
         {
-          "name": "DL Hall",
-          "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a"
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
         }
       ],
       "get": [],
-      "gwinnettGainM": 9.33,
-      "partnerGainM": 10.08,
-      "neutralBalanceM": -4.35,
+      "gwinnettGainM": 13.12,
+      "partnerGainM": 5.52,
+      "neutralBalanceM": -1.95,
       "mayLookLopsided": false,
       "salary2027M": -20.78,
-      "lineupPar2027": -31.0,
-      "givesCore": [
-        "DL Hall"
-      ],
+      "lineupPar2027": -30.4,
+      "givesCore": [],
       "onTradeBlock": false,
       "partnerSaid": "The Syracuse rebuild is underway.",
-      "priority": 34
+      "priority": 27
+    },
+    {
+      "key": "rochester-red-wings:joe-musgrove+landen-roupp>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Rochester Red Wings",
+      "teamId": "4de4a4c7-cd5a-4128-9f9d-362005cb9dd6",
+      "teamDirection": "rebuild",
+      "give": [
+        {
+          "name": "Joe Musgrove",
+          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+        },
+        {
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 13.12,
+      "partnerGainM": 5.52,
+      "neutralBalanceM": -1.95,
+      "mayLookLopsided": false,
+      "salary2027M": -20.78,
+      "lineupPar2027": -30.4,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 28
+    },
+    {
+      "key": "norfolk-tides:joe-musgrove+landen-roupp>nothing",
+      "source": "move",
+      "kind": "move",
+      "team": "Norfolk Tides",
+      "teamId": "70ead28d-5998-4a11-b68e-bd1e6815500a",
+      "teamDirection": "rebuild",
+      "give": [
+        {
+          "name": "Joe Musgrove",
+          "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d"
+        },
+        {
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
+        }
+      ],
+      "get": [],
+      "gwinnettGainM": 13.12,
+      "partnerGainM": 5.52,
+      "neutralBalanceM": -1.95,
+      "mayLookLopsided": false,
+      "salary2027M": -20.78,
+      "lineupPar2027": -30.4,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 29
     }
   ]
 }

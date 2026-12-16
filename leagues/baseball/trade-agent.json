@@ -1,5 +1,7 @@
 {
   "note": "Gwinnett's trade agent (docs/BASEBALL-TRADE-AGENT.md; Kyle, Dec 11 2026: \"all of them if you can\" to \"Trade agent. Sends fair offers from the trade finder to the right GMs and tracks their replies.\"; his card \"Slack DM as you\"). Read by apps/worker/src/lib/baseball-trades.ts. The picker's limits are the build's picks: Kyle's word changes them.",
+  "kinds": ["get"],
+  "kindsNote": "Round 2 (Dec 16 2026): gets only. None of the ten pitches of Dec 12-16 was tapped, six of them salary moves for nothing back, and every salary move on the sheet lowers Gwinnett's 2027 lineup, against the NL East plan (Kyle's card, Dec 10 2026). Add \"move\" back on Kyle's word.",
   "pitchesPerDay": 2,
   "minGainM": 1,
   "lopsidedM": 10,

@@ -64,17 +64,30 @@ class Realism:
     max_per_partner: int = 2
     lopsided: float = 10e6
     cover: float = 0.5
+    # Round 2 (Dec 16 2026): a GM also compares what he gives and gets as players, salary aside; a rebuilding team
+    # wants youth back; a team whose block note asks for prospects gets none of Gwinnett's veterans; and a get must fill
+    # a 2027 need (Kyle's "Compete for the NL East").
+    talent_floor: float = 0.0
+    min_lineup_2027: float | None = None
+    rebuild_youth: bool = False
+    core_gives: bool = True
+    young_age: int = 25
 
     @classmethod
     def of(cls, inputs: dict) -> "Realism":
         t = inputs.get("trades", {})
         r = t.get("realism", {})
+        lineup = r.get("minLineupPar2027")
         return cls(premium=float(r.get("partnerPremium", 0.1)), depth=float(r.get("depthDiscount", 0.6)),
                    consolidation=float(r.get("consolidation", 0.6)), rebuild_age=int(r.get("rebuildAge", 30)),
                    rebuild_age_factor=float(r.get("rebuildAgeFactor", 0.5)),
                    max_per_give=int(r.get("maxPerGive", 2)), max_per_partner=int(r.get("maxPerPartner", 2)),
                    lopsided=float(r.get("lopsided", 10e6)),
-                   cover=float(t.get("rules", {}).get("coverMax", 0.5)))
+                   cover=float(t.get("rules", {}).get("coverMax", 0.5)),
+                   talent_floor=float(r.get("talentFloor", 0.0)),
+                   min_lineup_2027=None if lineup is None else float(lineup),
+                   rebuild_youth=bool(r.get("rebuildYouth", False)), core_gives=bool(r.get("coreGives", True)),
+                   young_age=int(r.get("youngAge", 25)))
 
     @property
     def retain(self) -> tuple[float, ...]:
@@ -94,16 +107,23 @@ class BlockEntry:
 
 
 def block_path() -> Path | None:
-    files = sorted(FIXTURES.glob("trade-block-aaa-*.html"))
+    """The newest recorded block: the page itself (`.html`) or the desk's read of it (`.json`), by the date in the
+    name."""
+    files = sorted([*FIXTURES.glob("trade-block-aaa-*.html"), *FIXTURES.glob("trade-block-aaa-*.json")],
+                   key=lambda f: (f.stem, f.suffix == ".json"))
     return files[-1] if files else None
 
 
 def read_block(path: str | Path | None = None) -> list[BlockEntry]:
-    """FODS's AAA trade block (`/baseball/trade-block`): each team's listed players and notes."""
+    """FODS's AAA trade block (`/baseball/trade-block`): each team's listed players and notes. A `.json` file is the
+    baseball desk's read of the page (snapshot `baseball-desk-read`, `tradeBlock`)."""
     p = Path(path) if path else block_path()
     if not p or not p.exists():
         return []
     s = p.read_text()
+    if p.suffix == ".json":
+        return [BlockEntry(b["team"], b["playerId"], b["name"], ",".join(b.get("positions") or []),
+                           (b.get("notes") or "").strip()) for b in json.loads(s)["players"]]
     out = []
     for sec in re.split(r'<div class="trade-block-team">', s)[1:]:
         tm = re.search(r"<h3>(.*?)</h3>", sec, re.S)
@@ -228,6 +248,31 @@ def receive_view(ps: list[tuple[V.PlayerValue, float]], direction: str, rz: Real
     return (pos[0] + rz.depth * sum(pos[1:]) if pos else 0.0) + sum(neg)
 
 
+def talent_view(p: V.PlayerValue, direction: str, rz: Realism) -> float:
+    """A GM's reading of a player as a player, salary aside: his weighted value (`value.talent`), a rebuilding team
+    halving one of 30 or more."""
+    return p.talent.get(direction, 0.0) * age_factor(p, direction, rz)
+
+
+def receive_talent(ps: list[V.PlayerValue], direction: str, rz: Realism) -> float:
+    """What a team makes of the players it receives as players: the best in full, the others at the depth discount."""
+    vals = sorted((talent_view(p, direction, rz) for p in ps), reverse=True)
+    return (vals[0] + rz.depth * sum(vals[1:])) if vals else 0.0
+
+
+YOUNG_NOTE = re.compile(r"prospect|specs?\b|milb|recently called up", re.I)
+
+
+def wants_young(note: str) -> bool:
+    """A block note asking for prospects ("Prospects", "looking for SP specs", "MILB or recently called up talent")."""
+    return bool(YOUNG_NOTE.search(note or ""))
+
+
+def only_young(note: str) -> bool:
+    """A note that rules everything else out: "ONLY want very good or top prospects near MLB"."""
+    return wants_young(note) and bool(re.search(r"\bonly\b", note or "", re.I))
+
+
 @dataclass
 class Side:
     """A team's lineup reading: its best lineup each season, and what a deal does to it."""
@@ -284,6 +329,8 @@ class Idea:
     dsal: list[float]
     on_block: bool = False
     core: list[str] = field(default_factory=list)
+    talent_ratio: float | None = None  # what the partner receives as players / what it gives (salary aside)
+    fills: str = ""  # the 2027 lineup slots the incoming players take
 
     @property
     def score(self) -> float:
@@ -329,6 +376,11 @@ class Finder:
         # Gwinnett's change if a player leaves alone (exact), per cover choice.
         self.alone = {(id(p), r): self.gw.gain([p], [], {id(p): r})[0] for p, r in self.gives}
         self.core = {id(p): p.name for p, r in self.gives if r == 0.0 and -self.alone[(id(p), 0.0)] >= CORE}
+        # Gwinnett's 2027 lineup change if a player leaves alone (the needs screen of `get_ideas`).
+        self.alone_par = {(id(p), r): self.gw.gain([p], [], {id(p): r})[1][0] for p, r in self.gives}
+        # Block notes asking for prospects: for the whole team ("ONLY want ... prospects") or for that player.
+        self.young_only_teams = {b.team for b in self.block if only_young(b.notes)}
+        self.young_for = {b.fods_id for b in self.block if wants_young(b.notes)}
         self.moved: list[Idea] = []
 
     def side(self, team: str) -> Side:
@@ -350,6 +402,48 @@ class Finder:
         """The least the partner must gain to say yes: the premium on what it gives up, and at least MIN_GAIN."""
         d = self.teams[team].direction
         return max(MIN_GAIN, self.rz.premium * sum(max(0.0, surplus_view(p, d)) for p in gets))
+
+    def is_young(self, p: V.PlayerValue) -> bool:
+        return (p.age is not None and p.age <= self.rz.young_age) or bool(p.fods and getattr(p.fods, "milb", False))
+
+    def unrealistic(self, team: str, gets: list[V.PlayerValue], gives: list[V.PlayerValue]) -> str | None:
+        """Why the partner's GM would not take the deal as people trade, beyond the two readings (None: he might):
+        - he gives more as players than he gets back (salary aside, `talentFloor`): no Yamamoto for two spare parts;
+        - a rebuilding team's main incoming player is 30 or older, or a retooling team's is while the player it
+          gives is under 28 (`rebuildYouth`): it wants youth back;
+        - its block note asks for prospects (for the team, or for the player asked for) and nothing young goes."""
+        t = self.teams[team]
+        if gets and self.rz.talent_floor:
+            gives_t = sum(talent_view(p, t.direction, self.rz) for p in gets)
+            if receive_talent(gives, t.direction, self.rz) < self.rz.talent_floor * gives_t:
+                return "gives more as players than it gets"
+        if self.rz.rebuild_youth and t.direction != "compete" and gives:
+            main = max(gives, key=lambda p: p.talent.get(t.direction, 0.0))
+            old = main.age is not None and main.age >= self.rz.rebuild_age
+            if old and t.direction == "rebuild":
+                return "a rebuilding team would get a veteran as the main piece"
+            best = max(gets, key=lambda p: p.talent.get(t.direction, 0.0)) if gets else None
+            if old and best is not None and best.age is not None and best.age < self.rz.rebuild_age - 2:
+                return "a retooling team would swap a young player for a veteran"
+        asks_young = team in self.young_only_teams or any(p.fods and p.fods.fods_id in self.young_for for p in gets)
+        if asks_young and not any(self.is_young(p) for p in gives):
+            return "its block note asks for prospects"
+        return None
+
+    def talent_ratio(self, team: str, gets: list[V.PlayerValue], gives: list[V.PlayerValue]) -> float | None:
+        d = self.teams[team].direction
+        out = sum(talent_view(p, d, self.rz) for p in gets)
+        return round(receive_talent(gives, d, self.rz) / out, 2) if out > 0 else None
+
+    def fills(self, out: list[V.PlayerValue], inc: list[V.PlayerValue]) -> str:
+        """The 2027 lineup slots the incoming players take after the deal ("3B", "SP")."""
+        if not inc:
+            return ""
+        gone = {id(p) for p in out}
+        roster = [p for p in self.gw.rosters[0] if id(p) not in gone] + [p for p in inc if on_contract(p, 0)]
+        lu = LG.best_lineup(roster, 0, self.run.repl)
+        mine = {id(p) for p in inc}
+        return ", ".join(slot for slot, p, _ in [*lu.hitters, *lu.pitchers] if id(p) in mine)
 
     def consolidates(self, gets: list[V.PlayerValue], combo) -> bool:
         """When Gwinnett asks for the best player in the deal, it sends one worth at least `consolidation` of him."""
@@ -376,22 +470,35 @@ class Finder:
         out += [x for x in free if x[1].fods.fods_id in self.on_block and id(x[1]) not in seen and x[0] > -5e6]
         return out
 
-    def get_ideas(self, max_targets: int = 80, min_add: float = 2e6, exact: int = 10) -> list[Idea]:
+    def get_ideas(self, max_targets: int = 120, min_add: float = 2e6, exact: int = 20) -> list[Idea]:
+        """For each target, the best deal by the smaller gain. With `minLineupPar2027` set, a deal must raise
+        Gwinnett's 2027 lineup by that many points (a 2027 need, not a salary saving); with `coreGives` off, no core
+        player is offered; `unrealistic` drops the deals a GM would laugh at."""
         ideas: list[Idea] = []
+        rz = self.rz
+        gives = [(p, r) for p, r in self.gives if rz.core_gives or id(p) not in self.core]
         for g_free, x in self.targets(max_targets, min_add):
             t = self.teams[x.fods.team]
             need = self.needs(t.name, [x])
+            add_par = LG.adds(self.gw.rosters[0], x, 0, self.run.repl, self.gw.par[0]) if rz.min_lineup_2027 is not None else 0.0
             ranked = []
             for k in (1, 2):
-                for combo in itertools.combinations(self.gives, k):
+                for combo in itertools.combinations(gives, k):
                     if len({id(p) for p, _ in combo}) < k:
                         continue
-                    sur = receive_view(list(combo), t.direction, self.rz) - surplus_view(x, t.direction) * age_factor(
-                        x, t.direction, self.rz)
+                    sur = receive_view(list(combo), t.direction, rz) - surplus_view(x, t.direction) * age_factor(
+                        x, t.direction, rz)
                     if sur < need:
                         continue
                     approx = g_free + sum(self.alone[(id(p), r)] for p, r in combo)
                     if approx < MIN_GAIN or not self.consolidates([x], combo):
+                        continue
+                    # The needs screen is additive and so rough (a starter replaced at his own slot costs less than
+                    # alone): half the bar here, the exact reading below.
+                    if rz.min_lineup_2027 is not None and (
+                            add_par + sum(self.alone_par[(id(p), r)] for p, r in combo) < rz.min_lineup_2027 / 2):
+                        continue
+                    if self.unrealistic(t.name, [x], [p for p, _ in combo]):
                         continue
                     ranked.append((min(approx, sur), combo))
             ranked.sort(key=lambda z: -z[0])
@@ -400,14 +507,15 @@ class Finder:
                 out = [p for p, _ in combo]
                 ret = {id(p): r for p, r in combo if r}
                 g, dpar, dsal = self.gw.gain(out, [x], ret)
-                if g < MIN_GAIN:
+                if g < MIN_GAIN or (rz.min_lineup_2027 is not None and dpar[0] < rz.min_lineup_2027):
                     continue
                 pg, sur, lin = self.partner_reading(t.name, [x], out, ret)
                 if pg < need:
                     continue
                 best.append(Idea("get", t.name, [x], out, ret, g, pg, sur, lin, neutral_balance([x], out, ret),
                                  dpar[0], dsal, x.fods.fods_id in self.on_block,
-                                 [self.core[id(p)] for p in out if id(p) in self.core]))
+                                 [self.core[id(p)] for p in out if id(p) in self.core],
+                                 self.talent_ratio(t.name, [x], out), self.fills(out, [x])))
             best.sort(key=lambda i: -i.score)
             ideas.extend(best[:1])
         ideas.sort(key=lambda i: -i.score)
@@ -428,8 +536,11 @@ class Finder:
                 for r in self.rz.retain:
                     if (id(p), r) not in self.alone:
                         continue
-                    for q in [None] + [q for q, rq in self.gives if q is not p and not rq]:
+                    for q in [None] + [q for q, rq in self.gives if q is not p and not rq
+                                       and (self.rz.core_gives or id(q) not in self.core)]:
                         combo = [(p, r)] + ([(q, 0.0)] if q else [])
+                        if self.unrealistic(t.name, [], [c[0] for c in combo]):
+                            continue
                         sur = receive_view(combo, t.direction, self.rz)
                         if sur < MIN_GAIN:
                             continue
@@ -655,7 +766,7 @@ def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
             "over_line_m": m(payroll - b["money"].line(run.season))}
 
 
-def find(run: Run, inputs: dict | None = None, block: list[BlockEntry] | None = None, max_targets: int = 80,
+def find(run: Run, inputs: dict | None = None, block: list[BlockEntry] | None = None, max_targets: int = 120,
          signed: list[tuple[V.PlayerValue, int]] | None = None, budget_2027: float | None = None) -> dict:
     inputs = inputs or load_inputs()
     f = Finder(run, inputs, block, signed, budget_2027)
@@ -702,7 +813,8 @@ def idea_rows(ideas: list[Idea], f: Finder) -> list[dict]:
             "gwinnett_gain_compete_m": m(i.gw_gain), "partner_gain_m": m(i.partner_gain),
             "partner_surplus_reading_m": m(i.partner_surplus), "partner_lineup_reading_m": m(i.partner_lineup),
             "neutral_balance_m": m(i.neutral), "may_look_lopsided": abs(i.neutral) > f.rz.lopsided,
-            "lineup_par_2027": round(i.dpar_2027, 1),
+            "lineup_par_2027": round(i.dpar_2027, 1), "fills_2027": i.fills,
+            "partner_talent_ratio": i.talent_ratio,
             **{f"salary_change_{f.run.season + k}_m": m(v) for k, v in enumerate(i.dsal)},
             "fits_2027_budget": None if f.budget_2027 is None else i.dsal[0] <= f.budget_2027,
             "partner_said": " | ".join(t.wants),
