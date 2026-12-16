@@ -6,6 +6,27 @@ entries as they were written.
 
 ---
 
+## Session 6t (Gwinnett's 2027 trade deadline plan) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-l8csee`
+- Kyle: "start building them all if you can" to the coordinator's next list of baseball builds; this thread's item 3:
+  "In-season trade deadline plan for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker".
+- Read: the CBA's Trades (deadline "roughly two months before our regular season ends", per-game salaries, the 48-hour
+  review, lopsided trades reversed, regular picks not tradable), FODS's 2026 calendar (Wed Jul 15), MLB's 2027 season
+  (Mar 24 - Sep 26, All-Star Jul 13): working deadline Wed Jul 14. FODS's standings pages read from the cloud
+  (`fods-page` captures, 1:55 PM PST): 2027 counts 0 matchups; **2026 counted 858 matchups as 15 wins, 15 losses and
+  the rest ties** (W-L-T 1-0-56 and so on), so the plan reads a table of ties as no race.
+- Built: `leagues/baseball/deadline-2027.json` (every rule with its source), `@fa/planner` `mlb/deadline.ts` (phases,
+  the luck rule for buy / hold / sell, buy and sell offers with the trade finder's realism, no salary dumps, salary sent
+  back under Kyle's $264M ceiling, the core never offered), `pnpm mlb:dynasty` (`fixtures/models/mlb-dynasty-2027.json`,
+  1,763 rostered players from the Dec 11 model), `parseBaseballStandings` + the desk's in-season standings read, the
+  morning run in `baseball-rivals`, the trade agent's feed (`withDeadlinePitches`), `/baseball/deadline`,
+  `pnpm baseball:deadline`, tests (planner 13, worker 3, connector 1), `docs/BASEBALL-DEADLINE.md`.
+- First reads, Dec 10 rosters with the bid plan: $263.9M against $264M ($87K of room), so each buy sends salary back
+  (Rasmussen, Contreras, Rutschman as rentals); if out of the race, Sale to El Paso for two prospects. The first run found
+  no offer at all until the talent floor counted only years under control, salaried pieces joined the pool and a
+  package had to make the lineup better (it had been offering Cole as a salary dump).
+- Needs: merge, then the one Deploy jobs (worker, packages, leagues, fixtures changed; GitHub refused runs on Dec 16 for
+  the account's spending limit: a PC deploy or Jan 1) and Vercel for the page. Nothing posted to the league.
+
 ## Session 6q (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
 - Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
   NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round

@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 16, 2026, about 1 PM PST (Session 6q: the NL East rival tracker, the PR on `claude/project-thread-95t82n`; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Wed Dec 16, 2026, about 3 PM PST (Session 6t: Gwinnett's 2027 trade deadline plan, the PR on `claude/project-thread-l8csee`; about 1 PM PST: Session 6q: the NL East rival tracker, the PR on `claude/project-thread-95t82n`; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,15 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **Gwinnett's 2027 trade deadline plan** (Session 6t, the PR on `claude/project-thread-l8csee`; live once merged, Deploy
+  jobs runs and Vercel builds; no migration, no secret, no Browserless unit beyond one standings page a morning
+  March-October; `docs/BASEBALL-DEADLINE.md`). Kyle: "start building them all if you can". Each morning in the rival
+  tracker's run: the deadline (FODS's 2027 calendar when it has one, else Wed Jul 14), the phase (deal from Jun 16, last
+  call from Jul 7), buy / hold / sell from FODS's standings (buy within one luck-width of a playoff spot, sell beyond two
+  with 75 or fewer games left; FODS's 2026 table was mostly ties, read as no race), the money under his $264M ceiling,
+  the buy and sell offers both teams should take; in deal and last call the trade agent pitches that list first, each on
+  his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the bid plan: $87K of room at the
+  deadline, so each buy sends salary back (Rasmussen, Contreras, Rutschman as rentals).
 - **The NL East rival tracker** (Session 6q, the PR on `claude/project-thread-95t82n`; live once merged, Deploy jobs runs
   and Vercel builds; no migration, no secret, no Browserless unit; `docs/BASEBALL-RIVALS.md`). Kyle: "lets start all
   of these" (Dec 16, the card of four baseball builds: this one tracks the NL East rivals' rosters, payroll and moves
@@ -283,6 +292,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **Gwinnett's deadline plan** (Session 6t): merge the PR, then one Deploy jobs (a PC deploy while Actions is at its
+  limit) with the baseball batch, and Vercel for `/baseball/deadline`. The ceiling stays his $20M over; raising it for a
+  deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the
+  per-game rule and the tax count, the 28-man and postseason date).
 - **The NL East rival tracker** (Session 6q): merge the PR, then Deploy jobs (with the next baseball batch) and
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them
   (`leagues/baseball/rivals.json`).
