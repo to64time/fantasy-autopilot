@@ -36,6 +36,8 @@ import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from
 import { notifyGwinnett as notifyGwinnettLineup } from "./gwinnett-lineup";
 import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted, notifyGwinnett, startBaseballMovesIfDue, submittedBaseballMoves } from "../lib/baseball-moves";
 import type { baseballMoves } from "./baseball-moves";
+import { BASEBALL_RIVALS_TASK, startBaseballRivalsIfDue } from "../lib/baseball-rivals";
+import type { baseballRivals } from "./baseball-rivals";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -351,6 +353,14 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       if (started) logger.info("started the gwinnett moves run", { key: started });
     } catch (e) {
       logger.warn("gwinnett moves run not started", { error: (e as Error).message });
+    }
+    // The NL East rival tracker (Kyle, Dec 16 2026: "lets start all of these"), once today's desk read is in: no site, no
+    // Browserless unit, its own task (lib/baseball-rivals.ts).
+    try {
+      const started = await startBaseballRivalsIfDue(db, new Date(), async (key) => tasks.trigger<typeof baseballRivals>(BASEBALL_RIVALS_TASK, { reason: "after the desk's read" }, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) }));
+      if (started) logger.info("started the nl east rival tracker", { key: started });
+    } catch (e) {
+      logger.warn("nl east rival tracker not started", { error: (e as Error).message });
     }
     // Approved trade pitches (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"; "One tap per
     // pitch"): each sent once from his Slack with the send token, re-read before it reads confirmed. Never fails the pass.

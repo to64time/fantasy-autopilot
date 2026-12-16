@@ -1334,7 +1334,7 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`/baseball/restructure`); `/baseball/extension` and `/baseball/real-life-extension` refused with the other forbidden
   paths. `baseball-moves.ts` (verified on the pages in `fixtures/baseball/fods/moves/`): `parseBaseballPlayerPage`
   (status, team, contract by year, the bid form, the spring-training invite, the current bid and its end, Bid History,
-  the restructure form), `parseBaseballFreeAgents`, `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
+  the restructure form), `parseBaseballFreeAgents` (columns by header: a 2026 Pts column since Dec 16), `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
   `findLeagueFreeAgent` (AAA's own pool or pending bids: uuids differ by league), `submitBaseballBid` (read first:
   already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
   re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
@@ -1344,7 +1344,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
   the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
-  rows; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
+  rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
@@ -1442,3 +1443,26 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `/baseball/report`, `alwaysRings`, notice id `baseball-report-<Sunday>`). `lib/bookings.ts` `baseballReportBooking`
   (Sundays 18:00 PT, key `baseball-report|<date>`), booked by `daily-planner`.
 - `apps/web` `app/baseball/report/page.tsx`: the newest report, linked from `/baseball` and `/report`.
+
+### The NL East rival tracker (Dec 16 2026; `docs/BASEBALL-RIVALS.md`)
+- `@fa/planner` `mlb/rivals.ts` (subpath `mlb-rivals`; pure): `buildRivalTracker` (the division's strengths with
+  `mlb/strength.ts`, the log since each roster read applied: signings in, releases out, trades left to the next read;
+  each rival's dossier: direction, top players, thin spots, FODS's 2027 payroll and room, `tenderEstimate` (TC at the
+  minimum; an arbitration player kept when his value covers `arbShare`), 40-man, farm, losses, block, leading bids;
+  `freeAgentPool` (the values file's players on no roster for the season and its free agents by name, priced at
+  `marketFactor` × value) and `bestResponse` (two greedy passes, by gain and by gain per dollar, the better total)
+  for each rival not rebuilding, within its room after tenders; the threat (highest reach; a rebuilding team as it
+  stands), its bid ceiling at 1-5 years, the contested free agents, its reach without its first target; the trade
+  guard over the offer sheet's division offers), `trackerSections` (race / counters / one per rival / Gwinnett /
+  moves), `whatMatters` (the morning's push, against the previous tracker), `parseRivalsConfig`
+  (`leagues/baseball/rivals.json` + `desk.json`).
+- `tools/baseball-rivals.ts` (`pnpm baseball:rivals`): the tracker on a rosters file from a session (a stored
+  `baseball-league-rosters` payload or the project file `aaa-rosters-<date>.json`), `--market` for another price share.
+- `apps/worker` `lib/baseball-rivals.ts`: `rostersWithDivision` (a division team missing from the newest read kept from
+  an older one, `carried`), `startBaseballRivalsIfDue` (today's desk read in and no tracker today: key
+  `baseball-rivals-<Pacific day>`), `gatherRivals`, `runBaseballRivals` (one a day unless `force`; the previous is the
+  newest tracker of another day). `trigger/baseball-rivals.ts` (task `baseball-rivals`, micro, 2 attempts): a
+  `baseball-rivals` snapshot (league null, period key the day) and at most one push (group `intel`, kind
+  `baseball-rivals`, path `/baseball/rivals`, notice id `baseball-rivals-<day>`). Started from `hawks-execute`'s pass
+  with a global idempotency key. No Browserless unit.
+- `apps/web` `app/baseball/rivals/page.tsx`: the newest tracker, linked from `/baseball`.
