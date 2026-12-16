@@ -116,9 +116,19 @@ entries as they were written.
   NL East 2nd → 1st (967 → 1,436 PAR). The rival tracker found Sale is Jacksonville's best buy; Kyle's card there
   (1:01 PM PST): "Swap Sale in for Luzardo" (`bidStrategy.must`). Plan in force: Sale 2y $16.53M and Arozarena now;
   Happ, Bednar, Bohm, Okert answer; Hernandez, Ward, Luzardo backups; $54.96M (prices counted in FODS's $10,000
-  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged, one Deploy jobs. `docs/BASEBALL-FA-BIDS.md`.
-- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed. Needs Kyle's merge and one Deploy jobs (`leagues/`, `packages/`,
-  `apps/worker` changed).
+  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged (main 5d4fa7c). `docs/BASEBALL-FA-BIDS.md`.
+- Deploy jobs (run 49905036389, 1:07 PM PST, this repo at 1,499 minutes) was refused by GitHub in 3 s: "recent account
+  payments have failed or your spending limit needs to be increased" (the account's $0 Actions budget). Not live; the
+  PC deploy offered on a card.
+- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed; after the Sale swap the bid tests (47)
+  and the model's 86 again.
+- Refit (about 2:15 PM PST) for Kyle's "Tender all four" (the spring thread's card, 1:32 PM PST): tenders $9.2M, room
+  $51.93M. The spring thread's run picked Kyle Leahy, who is not on AAA's MLB free-agent list: all six pages (546
+  players) read at 2:08 PM PST, and five more unrostered players the model values are missing too. New
+  `bidStrategy.notInPool` keeps them out (the worker finds a bid on that list; one never found would hold its price
+  forever). Plan: Sale and Arozarena now; Happ, Bednar, Hernandez, Civale answer; Bohm, Crawford, Yandy Diaz backups;
+  $51.45M, 1,429 PAR (5th, 1st NL East). Built on PR #257's branch (its tender list). `pnpm check` (280 files, 2,693
+  tests) and the model's tests passed.
 
 ---
 

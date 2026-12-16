@@ -142,6 +142,12 @@ def test_strategy_settings_cite_their_sources():
     assert "Source" in blob and "Dec 16 2026" in blob
 
 
+def test_not_in_pool_reads_the_names_from_the_inputs():
+    st = B.Strategy.from_inputs({"bidStrategy": {"notInPool": ["Kyle Leahy"]}, "budget": {"overMax": 20e6}})
+    assert st.not_in_pool == ("Kyle Leahy",)
+    assert B.Strategy.from_inputs({}).not_in_pool == ()
+
+
 def test_must_reads_kyles_targets_from_the_inputs():
     st = B.Strategy.from_inputs({"bidStrategy": {"must": ["Chris Sale"]}, "budget": {"overMax": 20e6}})
     assert st.must == ("Chris Sale",)
