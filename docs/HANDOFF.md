@@ -291,10 +291,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **Gwinnett's spring plan** (Dec 16, PR #257): merge the PR (Deploy jobs with the next batch; GitHub refused #256's
-  Deploy jobs for the $0 Actions budget, so it goes with that deploy). Decided: tender Pages, Lange, Mangum and Young
-  (his card "Tender all four"); they are on the tender list; the bid list refit to the $51.93M left (PR #259, on this
-  branch: Hernandez and Civale for Bohm and Okert) scores 6,104 in the spring plan; merge #257 first. For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
+- **Gwinnett's spring plan** (Dec 16, PR #257 merged 3:24 PM PST on his card "Merge now"): live with the one jobs
+  deploy (GitHub refused #256's Deploy jobs for the $0 Actions budget; the PC deploy carries #256, #257 and #259).
+  Decided: tender Pages, Lange, Mangum and Young (his card "Tender all four"); they are on the tender list; the bid
+  list refit to the $51.93M left (PR #259: Hernandez and Civale for Bohm and Okert) scores 6,104 in the spring plan. For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
   options for guaranteed contracts.
 - **The NL East rival tracker** (Session 6q): merge the PR, then Deploy jobs (with the next baseball batch) and
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them
@@ -362,7 +362,8 @@ Once the daily GM session runs (below), start from the later of this time and th
    agency is open since the Dec 12 rollover and nobody has bid; the morning run never saw a target because FODS's
    list gained a points column (fixed). Bid list (Kyle's Sale swap, refit for his four depth tenders, $51.93M of
    room): Sale 2y $16.53M and Arozarena 5y $11.69M now, Happ, Bednar, Hernandez and Civale answer another team's bid
-   (or open Feb 1), $51.45M at the likely prices (the refit's PR on `claude/project-thread-fw7vcs`, after PR #257).
+   (or open Feb 1), $51.45M at the likely prices (PR #259, merged Dec 16 after #257 on his card "Yes, merge after
+   257"). Kyle chose the playing-time model's v1 prices for it (PR #261, the playing-time thread reruns the list).
    PR #256 merged Dec 16 on his card (main 5d4fa7c), but GitHub refused Deploy jobs (run 49905036389: the
    account's Actions spending limit), so it is not live: the worker still runs the Dec 11 plan and the old list reader
    (finds no targets, sends nothing). Deploy from Kyle's PC (`pnpm run deploy` in `apps/worker`, SETUP §2) or after the
