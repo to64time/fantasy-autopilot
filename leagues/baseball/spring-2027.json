@@ -1,0 +1,82 @@
+{
+  "_doc": "Gwinnett's Opening Day roster plan for 2027 (docs/BASEBALL-SPRING.md): the AAA league's roster rules as the CBA and FODS state them, each with its source, read by mlb/ `fa-mlb spring` (the plan) and by the lineups autopilot's Opening Day and call-up moves (packages/planner/src/mlb/roster-plan.ts). Kyle, Dec 16 2026: \"lets start all of these\" (the coordinator's card of four baseball builds; this one: the depth chart, prospect call-up timing, and the 40-man and AAA roster limits for Opening Day). Where FODS and the CBA disagree the stricter number is used and the file says so in an openQuestion.",
+  "season": 2027,
+  "dates": {
+    "openingDay": "2027-03-24",
+    "seasonEnd": "2027-09-26",
+    "springStart": "2027-02-19",
+    "source": "MLB Stats API /api/v1/seasons/2027?sportId=1, read Dec 16 2026 (regularSeasonStartDate 2027-03-24, regularSeasonEndDate 2027-09-26, springStartDate 2027-02-19). The league plays MLB's schedule (aaa-cba \"Regular Season Schedule\": 162 games).",
+    "lockout": "MLB's owners locked the players out on Dec 2 2026 (the CBA expired Dec 1); Opening Day on Mar 24 depends on a deal (ESPN, NBC Sports lockout tracker, Dec 2026). In 2022 a deal on Mar 10 moved Opening Day a week. The plan and the autopilot read MLB's season dates again before they act, so a later Opening Day moves them."
+  },
+  "roster": {
+    "activeMax": 26,
+    "activeMaxLate": 28,
+    "activeMin": 22,
+    "activeMinCba": 20,
+    "fortyMax": 40,
+    "spOnActiveMax": 6,
+    "minorsMaxCba": 100,
+    "minorsMaxFods": 125,
+    "source": "aaa-cba \"Rosters\": \"Maximum: 26 players (28 players from 30 days before the regular season ends thru playoffs)\", \"Minimum: 20 players\", \"MiLB: no min, 100 max (not including those on 40 man)\", \"Starting Pitchers: MAXIMUM OF 6 ON ACTIVE ROSTER\"; FODS's roster header (desk read Dec 16 2026): \"26-Man 21/26 Minimum 22, maximum 26\", \"40-Man 35/40 Minimum 22, maximum 40\", \"Minors 79/125\", \"SP on 26-Man 5/6\".",
+    "openQuestion": "The minimum: the CBA says 20, FODS 22 (the plan keeps 22). The minors: the CBA caps the non-40 minors at 100, FODS counts every minor leaguer (40-man ones too) against 125 (the plan checks both). The starting pitchers: the CBA says \"Max of 6 SP\" without saying who counts; FODS showed 5/6 on Dec 16 with six SP-eligible players on the 26-man, so it counts only pitchers eligible at SP alone (Nick Martinez, SP and RP, not counted). The plan follows FODS (spCount).",
+    "spCount": {
+      "reading": "sp-only",
+      "note": "A pitcher counts against the six when FODS lists him at SP and not at RP: FODS's own count on Dec 16 2026 (5/6 with Cole, Gil, Peterson, Roupp, Webb; Martinez SP/RP not counted). A planned SP/RP signing (Sean Newcomb) does not count either."
+    }
+  },
+  "fortyMan": {
+    "counts": "aaa-cba \"40 Man Rosters\": \"Any player on your active roster, players that were DFA'd OFF the active roster, players on the 10-15 day Injured Lists, and players with option years used count towards a franchise's 40 Man Roster.\"",
+    "notCounted": "aaa-cba: \"Any player on the 60 day Injured List or Restricted List do NOT count towards a 40 Man Roster.\"",
+    "postseason": "aaa-cba: on the 40-man \"prior to the postseason eligibility deadline set by the Commissioner's Office. This is typically 30 days prior to the end of the Regular Season.\" (about Aug 27 2027)",
+    "removal": "aaa-cba: \"To remove a player from the 40 Man Roster: They must be DFA'd with the note in the transaction post that you want them removed from your team's 40 Man.\" Kyle's own move: the autopilot's write gate refuses DFA, outright, release and waivers."
+  },
+  "options": {
+    "years": 3,
+    "sendsPerYear": 5,
+    "stayDays": {
+      "H": 10,
+      "P": 15
+    },
+    "who": "team control and arbitration players only (aaa-cba \"Players with Option Years Remaining\": \"Players initially start off with three option years if they are in team control or arbitration years\"); none once the final arbitration year is settled (\"Once a player settles their final year of arbitration option years are no longer usable\")",
+    "use": "aaa-cba: \"Once you send a player down, an option year is used, which means that that player can be sent down as many times as you want for that given year. Once the new league year starts, a new option year must be used. No player can be sent down to the minors more than five times in a given calendar year.\" FODS's Opts column: \"Nyr / Ns\" = option years used of 3 / send-downs this season of 5.",
+    "stay": "aaa-cba: a position player optioned down stays 10 calendar days, a pitcher 15, \"Exception: If the player is replacing a player put onto the IL as a corresponding move then they are eligible regardless of the date sent down.\"",
+    "noOptions": "aaa-cba \"Designating a Player for Assignment (DFA)\": with no option years left he must clear 48-hour waivers to go down; a claim takes his whole contract; called up again, he needs waivers again.",
+    "openQuestion": "FODS shows Woodruff, Musgrove, Cortes, Wright, Raley and Gipson-Long in the 40-man's minors with 0 option years used, though the CBA gives options only to team control and arbitration players (Woodruff, Musgrove and Cortes are on guaranteed deals). The plan reads the CBA: a guaranteed-contract veteran on the 26-man cannot be optioned, only waived; one already in the minors may stay there. A question for Justin."
+  },
+  "qualifyingOffer": {
+    "amount": 23150000,
+    "rule": "FODS's Qualifying Offers page (desk read Dec 16 2026): \"A pending free agent who spent the whole regular season (game 1 through 162) on your 26-man roster is QO-eligible. An IL stint doesn't count against him; being optioned, DFA'd, outrighted, released or traded does.\"",
+    "source": "the QO amount is the real one for 2026 ($23.15M, AP Nov 2 2026; leagues/baseball/offseason-2027.json); 2027's is not set."
+  },
+  "freeAgency": {
+    "inSeason": "aaa-cba: \"In-season free agency (first pitch of opening day to the playoffs) are only allowed to be one year deals.\"",
+    "roomWithin": "aaa-cba: \"A team has 24 hours to create roster space for any player signed or the auction becomes invalid and the player is released back to Free Agency.\""
+  },
+  "fypd": {
+    "rounds": 6,
+    "source": "aaa-cba FYPD (6 rounds); the picks join the minors off the 40-man (docs/BASEBALL-DRAFT.md). The draft room is closed (desk read Dec 16 2026): no date yet."
+  },
+  "ruleV": {
+    "state": "FODS has a Rule V draft for AAA 2027 (\"The Rule V draft room is closed. The commissioner opens it when the draft is ready. Until then you can see who is eligible on the Rule V Eligible list.\", desk read Dec 16 2026). The CBA does not mention it.",
+    "openQuestion": "Which Gwinnett minor leaguers are on the Rule V Eligible list, and does a 40-man spot protect them? A question for Justin, and a page for the desk to read."
+  },
+  "plan": {
+    "seed": 2027,
+    "seasons": 10,
+    "signings": "the offseason planner's plan in force (compete, full market, the restructure and up to $20M over: Kyle's cards of Dec 10 2026); override with fa-mlb spring --signings",
+    "note": "The 26-man is chosen by what each player adds to Gwinnett's daily lineups over 10 simulated 2027 seasons (each day a hitter plays with his share of 187 days, a starter starts with his, a reliever pitches with his, at the MLB time playingTime expects; the best 15 that day count). Seeded, with each player's days drawn from his own stream (common random numbers), so the same inputs give the same plan and two rosters differ only by who is on them. Three seeds (2027-2029) moved a scenario's total by about 1-2% and the depth tenders' gain by 74-89 points."
+  },
+  "playingTime": {
+    "model": "M1",
+    "rule": "Each player's projected playing time with Marcel's floor (200 PA; 25 IP, 60 for a starter) scaled by his MLB share of his MLB + Triple-A playing time over the last three seasons (weights 3/2/1): FODS scores MLB games only.",
+    "study": "mlb/studies/PREREG-spring-share.md (committed before the run); results mlb/studies/results/spring-share-2026-12-16.json",
+    "result": "Share below 0.5, 2025 and 2026 pooled: hitters' MAE 189.9 PA (M0) vs 41.9 (M1), n 1,819; pitchers' 108.0 outs vs 22.2, n 3,116. All players: hitters 185.4 vs 85.1 PA, pitchers 111.4 vs 47.7 outs. The rule's bar was met: M1.",
+    "scope": "The roster plan only. Projection v0b and the player values are unchanged (the projection thread's call)."
+  },
+  "autopilot": {
+    "openingDayWindowDays": 7,
+    "callUpMinGain": 5,
+    "approvalHours": 24,
+    "note": "The lineups autopilot's spring runs: each morning of the 7 days before Opening Day and on Opening Day itself, the best legal 26-man from FODS's roster and MLB's camps, as roster moves (option, call up, add to the 40-man) for Kyle's one tap (his card Dec 11 2026: every call-up waits for his tap). In season: MLB's call-ups and send-downs of Gwinnett players, the same way."
+  }
+}
