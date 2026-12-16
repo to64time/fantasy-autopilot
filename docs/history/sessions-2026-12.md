@@ -33,6 +33,11 @@ entries as they were written.
   now come from the bid list in force (its primaries: Sale, Arozarena, Happ, Bednar, Bohm, Okert). Rerun: 5,992 points
   (5,982-5,992 over three seeds), 40-man 30/40, Gil optioned for Sale; the depth tenders are now Pages, Lange, Mangum
   and Young, about $3.12M, +104-112 points. The doc and Kyle's card were redone with these numbers.
+- Kyle's card (1:32 PM PST): "Tender all four". `teamControl.kyleTenders` (the offseason planner's calls follow it,
+  `offseason.kyle_tenders`), the four on the tender list, `bidStrategy.gwinnett.tenders` $9.2M (bids' room $51.93M).
+  `fa-mlb bids` on that budget drops Bohm and Okert for Kyle Leahy (unrostered, no FODS id) and Daulton Varsho; the
+  spring simulation scores both lists alike (6,086 vs 6,096; the old list without Bohm 5,936), so the bid list is left
+  as on main and the refit handed to the bids thread (`/mnt/project-files/mlb-spring/offseason-moves-refit-2026-12-16.json`).
 
 ---
 
