@@ -1,6 +1,8 @@
 """The pitch pull: which days it asks for, how it stops, resumes and packs. No network: a fake transport answers."""
 
 import json
+import subprocess
+import sys
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
@@ -133,6 +135,15 @@ def test_max_requests_and_lock(tmp_path):
         run(tmp_path, Net())
     lock.write_text(json.dumps({"pid": 1, "since": "2026-12-15T01:00:00+00:00"}))  # stale: taken over
     assert run(tmp_path, Net())["ok"] == 1
+
+
+def test_lock_of_a_gone_process_is_stale(tmp_path):
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    lock = tmp_path / "work" / "pull.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"pid": gone.pid, "since": "2026-12-16T21:00:00+00:00"}))  # fresh, but its process ended
+    assert run(tmp_path, Net())["ok"] == 2
 
 
 def test_pack_store_and_new_session(tmp_path):

@@ -243,7 +243,8 @@ def plan(client: PoliteClient, manifest: Manifest, levels: list[str], seasons: I
 
 
 class Lock:
-    """One pull at a time: a lock file with the holder's pid and start time; a lock older than 12 hours is stale."""
+    """One pull at a time: a lock file with the holder's pid and start time. A lock older than 12 hours, or one whose
+    process is gone on this machine (a cloud session that restarted), is stale."""
 
     def __init__(self, root: Path, now: Callable[[], datetime]):
         self.path = root / "pull.lock"
@@ -254,7 +255,7 @@ class Lock:
         if self.path.exists():
             held = json.loads(self.path.read_text() or "{}")
             since = datetime.fromisoformat(held.get("since", "1970-01-01T00:00:00+00:00"))
-            if self.now() - since < LOCK_STALE:
+            if self.now() - since < LOCK_STALE and _alive(held.get("pid")):
                 raise PullStopped(f"another pull holds {self.path} (pid {held.get('pid')}, since {since:%Y-%m-%d %H:%M} "
                                   "UTC)")
         self.path.write_text(json.dumps({"pid": os.getpid(), "since": self.now().isoformat()}))
@@ -262,6 +263,19 @@ class Lock:
 
     def __exit__(self, *exc):
         self.path.unlink(missing_ok=True)
+
+
+def _alive(pid) -> bool:
+    """Whether a process with this pid runs here; True when that can't be told."""
+    if not isinstance(pid, int) or pid <= 0:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def deadline_from(until: str | None, minutes: float | None, start: datetime) -> datetime | None:
