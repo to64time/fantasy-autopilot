@@ -6,6 +6,64 @@ entries as they were written.
 
 ---
 
+## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
+- Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect
+  call-up timing, and the 40-man and AAA roster limits for Opening Day on Mar 24 2027, under the CBA).
+- Read: FODS after the Dec 12 rollover (desk read Dec 16): 26-man 21/26 (FODS's minimum 22), 40-man 35/40, minors
+  79/125, SP on 26-man 5/6 with six SP-eligible pitchers (Nick Martinez, SP and RP, not counted), Woodruff's restructure
+  applied. MLB: Opening Day Mar 24, season end Sep 26 (Stats API); the lockout since Dec 2 puts both in doubt.
+- Built: `fa-mlb spring` (`spring.py`; `leagues/baseball/spring-2027.json`, the rules with their sources): the 26-man
+  from 10 simulated seasons of daily lineups (common random numbers per player, seed 2027), greedy under 26 / six FODS
+  starters / 40; four scenarios (today, the tender calls, the plan in force, the plan with depth tenders); depth
+  chart, moves in a legal order, limits at each step, prospects against the bar, QOs. Where MLB has each player from the
+  30 clubs' 40-man rosters and the people's current teams.
+- A pre-registered study (`studies/PREREG-spring-share.md`, committed first): Marcel's 200 PA / 25-60 IP floor given to
+  Triple-A players overstates their MLB time; scaling it by the 3/2/1 MLB share cut the error for players under a 0.5
+  share from 190 to 42 PA (hitters) and 108 to 22 outs (pitchers), so the plan uses it. Projection v0b is unchanged
+  (told to the projection thread).
+- The plan in force: 5,757 simulated points, 15 hitters and 11 pitchers, 40-man 29/40, every stage legal. After the
+  13 non-tenders and 4 declines the 26-man is 16 until the signings and call-ups (Raley, Schneemann, Woodruff, then
+  Tolbert and Walker from off the 40-man). Tendering Pages, Mangum and Young (team control, about $0.78M each) adds
+  74-89 points over three seeds (Pages is the only backup catcher). No QO is worth making. Woodruff (on FODS's 40-man,
+  $14.5M) is a real-life free agent; Winker ($13M), Crawford, Wiles and Malcom Nunez are inactive in real life.
+- The autopilot: `callUpIdeas` (`@fa/planner/mlb-pickups`), `parseMlbPeople` (`@fa/ingest`), the spring roster check
+  in `gwinnett-lineup` (Mar 17-23, MLB's Opening Day checked against the config) and the season mornings' call-ups;
+  the IL call-up of a minor leaguer off the 40-man is now 40man then 26man.
+- PR #257. Main then took PR #256 (the bid list with Kyle's Sale swap); merged into the branch, and the plan's signings
+  now come from the bid list in force (its primaries: Sale, Arozarena, Happ, Bednar, Bohm, Okert). Rerun: 5,992 points
+  (5,982-5,992 over three seeds), 40-man 30/40, Gil optioned for Sale; the depth tenders are now Pages, Lange, Mangum
+  and Young, about $3.12M, +104-112 points. The doc and Kyle's card were redone with these numbers.
+- Kyle's card (1:32 PM PST): "Tender all four". `teamControl.kyleTenders` (the offseason planner's calls follow it,
+  `offseason.kyle_tenders`), the four on the tender list, `bidStrategy.gwinnett.tenders` $9.2M (bids' room $51.93M).
+  `fa-mlb bids` on that budget drops Bohm and Okert for Kyle Leahy (unrostered, no FODS id) and Daulton Varsho; the
+  spring simulation scores both lists alike (6,086 vs 6,096; the old list without Bohm 5,936), so the bid list is left
+  as on main and the refit handed to the bids thread (`/mnt/project-files/mlb-spring/offseason-moves-refit-2026-12-16.json`).
+
+---
+
+## Session 6q (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
+- Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
+  NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round
+  2, the spring 2027 roster plan, the free-agent bid strategy).
+- Built: `@fa/planner` `mlb/rivals.ts` (dossiers, tenders estimate, free-agent pool and each rival's best response in
+  its room after tenders, the threat, its bid ceiling, contested free agents, the trade guard, the morning's push),
+  `leagues/baseball/rivals.json` (every number with its source; directions: Jacksonville compete, Syracuse, Lehigh
+  Valley and Rochester rebuild, each with its source), the `baseball-rivals` task started from `hawks-execute` after
+  the desk's read (global key per Pacific day), `/baseball/rivals`, `pnpm baseball:rivals`. 14 new tests.
+- The read on FODS's Dec 10 rosters after the Dec 12 rollover's expirations (the same strengths as the Dec 13 Sunday
+  read; Lehigh Valley's page has answered 404 since the rollover) and Dec 16's payrolls: Jacksonville 1,243 (9th), Gwinnett 967 (18th; 1,309 with the bid plan), Lehigh Valley 746,
+  Syracuse 658, Rochester 166. Jacksonville: $194.5M of $244M, about 20 tenders (~$30.3M), so ~$19.2M to spend; at
+  the market's 0.62 its best is Chris Sale (+147) to 1,391, 82 past the plan; without Sale, Luzardo (+118) to 1,382.
+  At the full market it reaches ~1,314, level with the plan. Its bid ceiling under the line: 38 points at 1 year, 69
+  at 2, 115 at 5; 39 of 40 on the 40-man. Plan + Sale: 1,463. Lehigh Valley is shopping Busch (+87 to Jacksonville)
+  and Peralta. All 10 trade-agent offers to division teams are safe.
+- The free-agent bids thread's new plan (1,436) left Sale to Jacksonville (1,391); the swap Sale for Luzardo, same
+  money, gives 1,453 against Jacksonville's best 1,382. Kyle's card (1:01 PM PST): "Swap Sale in for Luzardo"; the bids
+  thread put it in (PR #256, merged into this branch; the tracker reads the plan in force: 1,453, a 71 lead).
+- Not touched: PRs #246 and #252 (held for Kyle); the desk still reads hourly until #246 merges.
+
+---
+
 ## Session 6p (Gwinnett's free-agent bids) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-fw7vcs`
 - Kyle: "lets start all of these" to the project chat's card of four baseball builds; this one is the free-agent bid
   strategy (time and price the bids against the other teams' payroll room, inside his $264M ceiling, bids only on his

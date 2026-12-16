@@ -11,11 +11,11 @@ import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
 import { actions, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { mlbScheduleUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
+import { mlbPeopleUrl, mlbScheduleUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import {
-  GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRunDeps,
-  executeGwinnettSubmitted, gwinnettFollowUps, gwinnettMorningBooking, runGwinnettLineup,
+  GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
+  executeGwinnettSubmitted, gwinnettFollowUps, gwinnettMorningBooking, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 
 const root = join(import.meta.dirname, "..", "..", "..");
@@ -40,6 +40,8 @@ const cfg: GwinnettLineupConfig = {
   rulesetPath: "leagues/baseball/ruleset.v1.json",
   pickups: { weekday: 5, maxIdeas: 2, minGain: 15, minAav: 780_000, taxLineM: 244, overAllowedM: 20, approvalHours: 48 },
   ilMoves: { approvalHours: 24 },
+  spring: { windowDays: 7 },
+  callUps: { minGain: 15, maxIdeas: 3, spMax: 6, approvalHours: 24 },
 };
 
 /** Apply a posted lineup form to the page (each `slot[<id>]` selected), as FODS's save would. */
@@ -94,6 +96,16 @@ describe("bookings", () => {
     expect(gwinnettMorningBooking(new Date("2027-04-02T11:00:00Z"), real)).toEqual({ at: new Date("2027-04-02T15:30:00Z"), reason: "08:30 lineup", idempotencyKey: "gwinnett|lineup|2027-04-02T15:30:00.000Z" });
     expect(gwinnettMorningBooking(new Date("2027-01-15T12:00:00Z"), real)).toBeUndefined();
     expect(gwinnettMorningBooking(new Date("2027-04-02T16:00:00Z"), real)).toBeUndefined();
+  });
+
+  it("books a spring roster check each morning of the week before Opening Day", () => {
+    const real = { ...cfg, regularSeason: { start: "2027-03-24", end: "2027-09-26" } };
+    expect(inSpringWindow(real, "2027-03-16")).toBe(false);
+    expect(inSpringWindow(real, "2027-03-17")).toBe(true);
+    expect(inSpringWindow(real, "2027-03-23")).toBe(true);
+    expect(inSpringWindow(real, "2027-03-24")).toBe(false);
+    expect(gwinnettMorningBooking(new Date("2027-03-20T12:00:00Z"), real)).toMatchObject({ at: new Date("2027-03-20T15:30:00Z"), reason: "08:30 spring roster check" });
+    expect(gwinnettMorningBooking(new Date("2027-03-20T12:00:00Z"), { ...real, spring: undefined })).toBeUndefined();
   });
 
   it("books a run 40 minutes before each later slate of Gwinnett's clubs, two at most", () => {
@@ -185,6 +197,67 @@ describe("the morning run", () => {
       const later = await runGwinnettLineup(db, { ...deps, kind: "follow-up", openFods: () => (opened++, deps.openFods()) });
       expect(later.outcome).toBe("unchanged");
       expect(opened).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("call-ups", () => {
+  // Where MLB has two of Gwinnett's players: Brandon Woodruff (40-man minors on FODS) on Milwaukee's active roster, Luis
+  // Gil (on FODS's 26-man) optioned to Detroit's farm.
+  const people = {
+    people: [
+      { id: 605540, fullName: "Brandon Woodruff", active: true, rosterEntries: [{ isActive: true, isActiveFortyMan: true, team: { id: 158 }, status: { code: "A" } }] },
+      { id: 661563, fullName: "Luis Gil", active: true, rosterEntries: [{ isActive: true, isActiveFortyMan: true, team: { id: 116 }, status: { code: "MIN" } }] },
+    ],
+  };
+  const spring: GwinnettLineupConfig = { ...cfg, regularSeason: { start: "2026-12-14", end: "2027-09-26" } };
+
+  it("a spring morning: no lineup, the call-up for Kyle's Approve, and MLB's Opening Day checked", async () => {
+    const { db, close, browser, pushes, armed, deps } = await setup();
+    try {
+      const asked: string[][] = [];
+      const r = await runGwinnettLineup(db, {
+        ...deps,
+        config: spring,
+        fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/people") ? people : { seasons: [{ regularSeasonStartDate: "2026-12-21" }] } }))),
+      });
+      expect(asked[0]![0]).toMatch(/^https:\/\/statsapi\.mlb\.com\/api\/v1\/people\?personIds=/);
+      expect(browser.posts).toEqual([]);
+      expect(r.callUps).toHaveLength(1);
+      const [row] = await db.select().from(actions).where(eq(actions.id, r.callUps![0]!));
+      expect(row!.type).toBe("roster_move");
+      expect(row!.status).toBe("awaiting_approval");
+      expect((row!.payload as { steps: Array<{ move: string; player: string }> }).steps.map((s) => [s.move, s.player])).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
+      expect(armed).toContain(row!.id);
+      expect(pushes.find((p) => p.kind === "gwinnett-call-up")).toMatchObject({ mode: "approve", actionId: row!.id });
+      expect(pushes.find((p) => p.kind === "gwinnett-season-dates")!.body).toMatch(/now 2026-12-21; leagues\/baseball\/lineups.json still says 2026-12-14/);
+      const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_ROSTER_CHECK_KIND));
+      const check = snap!.payload as GwinnettRosterCheck;
+      expect(check.note).toMatch(/^1 call-up proposed; on the 26-man but not on an MLB roster: Luis Gil \(minors\)/);
+      // The next morning: the same move is open, so nothing new; the date's exception is told once.
+      const again = await runGwinnettLineup(db, { ...deps, config: spring, fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/people") ? people : { seasons: [{ regularSeasonStartDate: "2026-12-21" }] } })) });
+      expect(again.callUps).toEqual([]);
+      expect(pushes.filter((p) => p.kind === "gwinnett-season-dates")).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a season morning reads where MLB has the players of the last read in the schedule's connection", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      await runGwinnettLineup(db, deps); // the first morning stores the page's rows
+      const asked: string[][] = [];
+      const r = await runGwinnettLineup(db, {
+        ...deps,
+        now: new Date(NOW.getTime() + 60_000),
+        fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/people") ? people : url.includes("/schedule") ? schedule : tx }))),
+      });
+      expect(asked[0]).toHaveLength(3);
+      expect(asked[0]![2]).toBe(mlbPeopleUrl(asked[0]![2]!.match(/personIds=([\d,]+)/)![1]!.split(",").map(Number)));
+      expect(r.callUps).toHaveLength(1);
     } finally {
       await close();
     }

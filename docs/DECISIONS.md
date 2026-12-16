@@ -1016,3 +1016,17 @@ Kept verbatim so nothing of the old wording is lost.
 - On "Merge the free-agent bid plan (PR 256) and put it live?": **"Merge and deploy now"** (1:01 PM PST). PR #256
   merged with the Sale swap (main 5d4fa7c); GitHub refused the Deploy jobs run for the account's spending limit, so the
   deploy waits on the PC deploy or the Jan 1 reset.
+
+**Dec 16** (Wed, 12:05 PM PST; the project chat, then the thread "Plan Gwinnett's Opening Day roster")
+- **"lets start all of these"**, on the project chat's card of four baseball builds (the rival tracker, trade agent
+  round 2, FA bid strategy and the spring roster plan: the depth chart, prospect call-up timing, and the 40-man and AAA
+  roster limits for Opening Day on Mar 24 2027, under the CBA). The plan: `fa-mlb spring` (`docs/BASEBALL-SPRING.md`,
+  `leagues/baseball/spring-2027.json`); the call-ups in the lineups autopilot, each on his Approve as his Dec 11 card
+  says (`leagues/baseball/lineups.json` `spring`, `callUps`). The 15-point bar, three ideas a morning, the seven spring
+  mornings and FODS's way of counting starters are the build's picks: his word changes them.
+- On "Tender Pages, Lange, Mangum and Young for depth instead of letting them go?": **"Tender all four"** (1:32 PM PST,
+  his card in that thread; the spring plan's +104-112 simulated points for about $3.12M, Pages the only real backup
+  catcher). `leagues/baseball/offseason-2027.json` `teamControl.kyleTenders` (the offseason planner's calls follow it),
+  the four moved to `leagues/baseball/offseason-moves.json` `tenders.tender`, and `bidStrategy.gwinnett.tenders`
+  $9.2M: the bids' room under the $264M ceiling falls from $55.05M to $51.93M (the bid list's refit is the bids
+  thread's).
