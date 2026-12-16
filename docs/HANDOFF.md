@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 16, 2026, about 1 PM PST (Session 6n, continued, Sat Dec 12: the first offseason morning and the restructure-request fix, PR #252 on `claude/project-thread-s4tii7`; Session 6q: the NL East rival tracker, the PR on `claude/project-thread-95t82n`; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Wed Dec 16, 2026, about 1:30 PM PST (Gwinnett's spring roster plan and call-ups, PR on `claude/project-thread-pwpjhd`; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,13 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **Gwinnett's Opening Day roster plan and call-ups** (Dec 16, PR on `claude/project-thread-pwpjhd`; live once merged
+  and Deploy jobs runs; no migration, no new secret; `docs/BASEBALL-SPRING.md`). Kyle: "lets start all of these".
+  `cd mlb && .venv/bin/fa-mlb spring`: the 26-man from simulated daily lineups at MLB playing time, the depth chart,
+  options, the 40-man after the tender calls and signings, every limit, prospect timing, QOs (tables in
+  `/mnt/project-files/mlb-spring/`). The autopilot: Mar 17-23 each morning a spring roster check (no lineup), then
+  every season morning, a minor leaguer MLB has on an active roster comes up for the player who scores least now, on
+  Kyle's Approve; MLB's Opening Day is checked against `leagues/baseball/lineups.json` (told once if it moved).
 - **The NL East rival tracker** (Session 6q, the PR on `claude/project-thread-95t82n`; live once merged, Deploy jobs runs
   and Vercel builds; no migration, no secret, no Browserless unit; `docs/BASEBALL-RIVALS.md`). Kyle: "lets start all
   of these" (Dec 16, the card of four baseball builds: this one tracks the NL East rivals' rosters, payroll and moves
@@ -46,7 +53,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   Woodruff's restructure approved by Kyle at 9:18 AM and sent; FODS took it as a **request for the commissioner**
   (counter "Restructures 1/1, Brandon Woodruff", contract unchanged until Justin approves). That row reads failed
   (before the fix that confirms a request); the tender list went out once (FODS's 2027 rollover listed his TC players;
-  the 2027 TC salary is still unset). No target is a free agent in AAA yet.
+  the 2027 TC salary is still unset). By Dec 16 the commissioner had applied it (FODS: his 2027 $14,514,448, 2031
+  $43,514,448; 2027 payroll $202,873,067).
 - **Gwinnett's lineups, pickups and IL moves** (Session 6m, PR #250, merged on Kyle's card "Merge, deploy with the batch", Dec 11
   9:11 PM PST; live once the batch's Deploy jobs runs; no new migration, no new secret;
   `docs/BASEBALL-LINEUPS.md`). Kyle's card Dec 11: "Lineups auto, pickups on Approve". From MLB's opening day (Mar 24
@@ -288,14 +296,19 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **Gwinnett's spring plan** (Dec 16, PR #257): merge the PR (Deploy jobs with the next batch; GitHub refused #256's
+  Deploy jobs for the $0 Actions budget, so it goes with that deploy). Decided: tender Pages, Lange, Mangum and Young
+  (his card "Tender all four"); they are on the tender list; the bid list refit to the $51.93M left (PR #259, on this
+  branch: Hernandez and Civale for Bohm and Okert) scores 6,104 in the spring plan; merge #257 first. For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
+  options for guaranteed contracts.
 - **The NL East rival tracker** (Session 6q): merge the PR, then Deploy jobs (with the next baseball batch) and
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them
   (`leagues/baseball/rivals.json`).
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
   the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; until then an approved
   pitch waits); who owns Rochester (Kev or Brandon?) and Sacramento.
-- **Gwinnett's offseason autopilot** (Session 6n): Woodruff's restructure is a request on FODS until the commissioner
-  (Justin) approves it; merge the small fix PR (a request reads confirmed, never sent twice; jobs deploy after it).
+- **Gwinnett's offseason autopilot** (Session 6n): Woodruff's restructure is done (the commissioner applied the
+  request by Dec 16); merge the small fix PR (a request reads confirmed, never sent twice; jobs deploy after it).
   Tender accepts wait for the 2027 TC salary; non-tenders work now, on FODS's Team Control page, by Kyle.
 - **Justin (baseball)**: does a lineup start 1 SP (FODS's Lineup page) or 2 (the CBA)? Gwinnett's lineup uses 1 until
   he says (`docs/BASEBALL-LINEUPS.md`).
@@ -337,6 +350,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. Gwinnett's call-ups: after the merge and Deploy jobs, nothing runs until Mar 17 2027 (the first spring roster
+   check, 8:30 AM PT: a `gwinnett-roster-check` snapshot); if the lockout moves Opening Day, move `regularSeason` in
+   `leagues/baseball/lineups.json` and `dates` in `spring-2027.json`, and rerun `fa-mlb spring` after the signings.
 0. The NL East rival tracker: after the merge and Deploy jobs, the next morning's `baseball-rivals` snapshot (about
    9 AM PT, league null), the "NL East rival tracker is on" push, `/baseball/rivals` live.
 0. Gwinnett's trade agent: after the baseball batch's Deploy jobs, check the first hour after 9 AM PT: a

@@ -1,5 +1,5 @@
 {
-  "_doc": "Gwinnett's in-season autopilot (docs/BASEBALL-LINEUPS.md; Kyle's card Dec 11 2026, 8:19 AM PST: \"Lineups auto, pickups on Approve\"). regularSeason from MLB's Stats API /api/v1/seasons/2027 (read Dec 11 2026). The morning run is booked by daily-planner; it books the later slates' runs itself. Pickups on Mondays (weekday 1, Pacific). minAav = the 2027 league minimum (AAA CBA \"Free Agency\": $780,000); taxLineM = the 2027 luxury tax line when FODS's roster page does not show one; overAllowedM = Kyle's card of Dec 10 2026 (\"Up to $20M over if needed\").",
+  "_doc": "Gwinnett's in-season autopilot (docs/BASEBALL-LINEUPS.md; Kyle's card Dec 11 2026, 8:19 AM PST: \"Lineups auto, pickups on Approve\"). regularSeason from MLB's Stats API /api/v1/seasons/2027 (read Dec 11 2026). The morning run is booked by daily-planner; it books the later slates' runs itself. Pickups on Mondays (weekday 1, Pacific). minAav = the 2027 league minimum (AAA CBA \"Free Agency\": $780,000); taxLineM = the 2027 luxury tax line when FODS's roster page does not show one; overAllowedM = Kyle's card of Dec 10 2026 (\"Up to $20M over if needed\"). spring: the 7 mornings before Opening Day run the call-ups only (no lineup), and check MLB's Opening Day against regularSeason. callUps (docs/BASEBALL-SPRING.md; Kyle's card Dec 11 2026: every call-up waits for his tap): a minor leaguer MLB has on an active roster, up for one who scores less, worth minGain points or more for the season left; spMax = the CBA's six starting pitchers on the 26-man, counted as FODS counts them (SP alone).",
   "season": 2027,
   "regularSeason": { "start": "2027-03-24", "end": "2027-09-26" },
   "morningPT": "08:30",
@@ -8,5 +8,7 @@
   "ratesPath": "leagues/baseball/day-rates-2027.json",
   "rulesetPath": "leagues/baseball/ruleset.v1.json",
   "pickups": { "weekday": 1, "maxIdeas": 2, "minGain": 15, "minAav": 780000, "taxLineM": 244, "overAllowedM": 20, "approvalHours": 48 },
-  "ilMoves": { "approvalHours": 24 }
+  "ilMoves": { "approvalHours": 24 },
+  "spring": { "windowDays": 7 },
+  "callUps": { "minGain": 15, "maxIdeas": 3, "spMax": 6, "approvalHours": 24 }
 }

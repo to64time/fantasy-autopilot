@@ -6,6 +6,48 @@ entries as they were written.
 
 ---
 
+## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
+- Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect
+  call-up timing, and the 40-man and AAA roster limits for Opening Day on Mar 24 2027, under the CBA).
+- Read: FODS after the Dec 12 rollover (desk read Dec 16): 26-man 21/26 (FODS's minimum 22), 40-man 35/40, minors
+  79/125, SP on 26-man 5/6 with six SP-eligible pitchers (Nick Martinez, SP and RP, not counted), Woodruff's restructure
+  applied. MLB: Opening Day Mar 24, season end Sep 26 (Stats API); the lockout since Dec 2 puts both in doubt.
+- Built: `fa-mlb spring` (`spring.py`; `leagues/baseball/spring-2027.json`, the rules with their sources): the 26-man
+  from 10 simulated seasons of daily lineups (common random numbers per player, seed 2027), greedy under 26 / six FODS
+  starters / 40; four scenarios (today, the tender calls, the plan in force, the plan with depth tenders); depth
+  chart, moves in a legal order, limits at each step, prospects against the bar, QOs. Where MLB has each player from the
+  30 clubs' 40-man rosters and the people's current teams.
+- A pre-registered study (`studies/PREREG-spring-share.md`, committed first): Marcel's 200 PA / 25-60 IP floor given to
+  Triple-A players overstates their MLB time; scaling it by the 3/2/1 MLB share cut the error for players under a 0.5
+  share from 190 to 42 PA (hitters) and 108 to 22 outs (pitchers), so the plan uses it. Projection v0b is unchanged
+  (told to the projection thread).
+- The plan in force: 5,757 simulated points, 15 hitters and 11 pitchers, 40-man 29/40, every stage legal. After the
+  13 non-tenders and 4 declines the 26-man is 16 until the signings and call-ups (Raley, Schneemann, Woodruff, then
+  Tolbert and Walker from off the 40-man). Tendering Pages, Mangum and Young (team control, about $0.78M each) adds
+  74-89 points over three seeds (Pages is the only backup catcher). No QO is worth making. Woodruff (on FODS's 40-man,
+  $14.5M) is a real-life free agent; Winker ($13M), Crawford, Wiles and Malcom Nunez are inactive in real life.
+- The autopilot: `callUpIdeas` (`@fa/planner/mlb-pickups`), `parseMlbPeople` (`@fa/ingest`), the spring roster check
+  in `gwinnett-lineup` (Mar 17-23, MLB's Opening Day checked against the config) and the season mornings' call-ups;
+  the IL call-up of a minor leaguer off the 40-man is now 40man then 26man.
+- PR #257. Main then took PR #256 (the bid list with Kyle's Sale swap); merged into the branch, and the plan's signings
+  now come from the bid list in force (its primaries: Sale, Arozarena, Happ, Bednar, Bohm, Okert). Rerun: 5,992 points
+  (5,982-5,992 over three seeds), 40-man 30/40, Gil optioned for Sale; the depth tenders are now Pages, Lange, Mangum
+  and Young, about $3.12M, +104-112 points. The doc and Kyle's card were redone with these numbers.
+- Kyle's card (1:32 PM PST): "Tender all four". `teamControl.kyleTenders` (the offseason planner's calls follow it,
+  `offseason.kyle_tenders`), the four on the tender list, `bidStrategy.gwinnett.tenders` $9.2M (bids' room $51.93M).
+  `fa-mlb bids` on that budget drops Bohm and Okert for Kyle Leahy (unrostered, no FODS id) and Daulton Varsho; the
+  spring simulation scores both lists alike (6,086 vs 6,096; the old list without Bohm 5,936), so the bid list is left
+  as on main and the refit handed to the bids thread (`/mnt/project-files/mlb-spring/offseason-moves-refit-2026-12-16.json`).
+- The bids thread's refit (PR #259, on this branch): primaries Sale, Arozarena, Happ, Bednar, Teoscar Hernandez, Aaron
+  Civale ($51.45M). Spring rerun on it (`--signings`): 6,104 points, 16 H / 10 P, 6/6 SP (Civale is RP alone on FODS),
+  40-man 32/40, options Loftin, Gil and Lange; Sogard starts at 3B. `fa-mlb spring` reads the primaries itself once #259
+  is on main. Found on the way: the call-ups (and an IL activation) could send Pages, the backup catcher Kyle tendered,
+  down for a non-catcher (he projects least of the hitters); now never one of the last two catchers (`keepsCatchers` in
+  `pickups.ts`, the same rule for the spring plan's call-up bar). The playing-time thread's PR #261 (fitted playing time,
+  `pt_model` "pt-v1"): `pt_scale` now skips such a projection, so M1 applies only to Marcel's time.
+
+---
+
 ## Session 6q (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
 - Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
   NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round
