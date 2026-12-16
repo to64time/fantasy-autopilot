@@ -27,6 +27,12 @@ entries as they were written.
   trades, rebuilt in `/mnt/project-files/mlb-playing-time/`; `fixtures/models/mlb-values-2027.json` rebuilt from the v1
   values. The bid plan in force scores 1,151 under v1; `fa-mlb bids` under v1 picks a different list (1,217 for $1.9M
   less): not written to `offseason-moves.json`, Kyle's card. Not touched: PRs #246, #252, #254, #257.
+- PR #261. Kyle's card (3:00 PM PST): "Rewrite it with v1". After #257 (3:24 PM) and #259 (about 3:33 PM) merged, main
+  came into the branch twice; `cmd_spring` now projects through v1 (the spring thread's guard skips its M1 scaling for
+  v1 projections); `fa-mlb bids --write-plan` on v1 over the refit's settings: Sale 2y $15.10M, Laureano, Happ,
+  Arozarena, Bohm now, Bednar and Michael King on an answer, backups Luzardo, Newcomb, Vesia; $50.74M likely; 1,199 PAR on
+  v1 against the refit list's 1,119. The model's eighth pick, Drew Sommers, is on none of the six FODS free-agent pages
+  read at 2:08 PM, so he went into `notInPool`. Decisions and the bid doc updated.
 
 ## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
 - Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect

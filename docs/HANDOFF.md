@@ -20,9 +20,11 @@ Once the daily GM session runs (below), start from the later of this time and th
   seasons ahead from the lines, 40-man rosters (season's end, Dec 1) and injured-list moves; pre-registered study,
   test 2025-2026: next-season points RMSE hitters 110.6 → 73.0, pitchers 53.8 → 38.6 (Marcel → v1), later seasons
   halved; all six decisions adopt it (`mlb/models/pt-v1.json`). Gwinnett 715 PAR under v1, still 18th, 2nd in the NL
-  East. Kyle's card (3:00 PM PST): "Rewrite it with v1" for the bid list: it lands in this PR once the bid refit (PR
-  #259) is on main (rerun `fa-mlb bids --write-plan` on v1, Drew Sommers added to `notInPool`); until then the list in
-  force is #259's. `fa-mlb spring` projects through v1 too (its own share scaling skips `pt_model == "pt-v1"`).
+  East. Kyle's card (3:00 PM PST): "Rewrite it with v1" for the bid list, done in this PR on top of the refit (#259):
+  `offseason-moves.json` now bids Sale, Laureano, Happ, Arozarena, Bohm now and Bednar, Michael King on an answer,
+  $50.74M likely, 1,199 PAR on v1 (5th, 1st NL East; the refit's list 1,119); Drew Sommers in `notInPool`. Until this
+  merges and the jobs deploy, the worker's list is the older one. `fa-mlb spring` projects through v1 too (its share
+  scaling skips `pt_model == "pt-v1"`); the spring thread reruns it on the new primaries.
 - **Gwinnett's Opening Day roster plan and call-ups** (Dec 16, PR on `claude/project-thread-pwpjhd`; live once merged
   and Deploy jobs runs; no migration, no new secret; `docs/BASEBALL-SPRING.md`). Kyle: "lets start all of these".
   `cd mlb && .venv/bin/fa-mlb spring`: the 26-man from simulated daily lineups at MLB playing time, the depth chart,
