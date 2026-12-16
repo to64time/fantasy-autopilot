@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { firstPitchOf, ilStates, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbRosterEvents, parseMlbSchedule, playableGames, teamDays } from "../src";
+import { firstPitchOf, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, teamDays } from "../src";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const json = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/schedule-2026-07-18.json"), "utf8"));
@@ -98,5 +98,22 @@ describe("MLB roster moves (Stats API transactions, Jul 18 2026)", () => {
     expect(il.get(of("Tomoyuki Sugano")[0]!.mlbam)).toMatchObject({ on: false });
     expect(mlbTransactionsUrl("2027-04-01", "2027-04-02")).toBe("https://statsapi.mlb.com/api/v1/transactions?sportId=1&startDate=2027-04-01&endDate=2027-04-02");
     expect(() => parseMlbRosterEvents({})).toThrow(/not an MLB transactions/);
+  });
+});
+
+describe("where MLB has a player (Stats API people with roster entries, Dec 16 2026)", () => {
+  const where = parseMlbPeople(JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/people-2026-12-16.json"), "utf8")));
+  it("reads each player's level from his current entries", () => {
+    expect(where.get(606466)).toEqual({ level: "mlb", teamId: 109, code: "A", forty: true }); // Ketel Marte, Arizona
+    expect(where.get(669854)).toEqual({ level: "mlb", teamId: 117, code: "A", forty: true }); // Ronel Blanco: winter ball too, Houston decides
+    expect(where.get(605540)).toEqual({ level: "none", forty: false }); // Brandon Woodruff: a free agent
+    expect(where.get(608385)).toEqual({ level: "none", forty: false }); // Jesse Winker: inactive
+    expect(where.get(676572)).toMatchObject({ level: "minors", teamId: 238, forty: false }); // Eric Wagaman, Oklahoma City
+    expect(where.get(642520)).toMatchObject({ level: "minors", forty: false }); // Gerson Garabito: winter ball only
+  });
+  it("an MLB club's IL and its optioned players", () => {
+    const one = (code: string) => parseMlbPeople({ people: [{ id: 1, active: true, rosterEntries: [{ isActive: true, isActiveFortyMan: true, team: { id: 147 }, status: { code } }] }] }).get(1)!.level;
+    expect([one("A"), one("D15"), one("D60"), one("MIN"), one("RM")]).toEqual(["mlb", "il", "il", "minors", "minors"]);
+    expect(mlbPeopleUrl([5, 3, 5])).toBe("https://statsapi.mlb.com/api/v1/people?personIds=3,5&hydrate=rosterEntries&fields=people,id,fullName,active,rosterEntries,isActive,isActiveFortyMan,team,id,status,code");
   });
 });

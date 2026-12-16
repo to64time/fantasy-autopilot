@@ -1005,3 +1005,11 @@ Kept verbatim so nothing of the old wording is lost.
   the sections and the desk's roster day moving from Monday to Sunday (so the report sees that morning's rosters) are
   the build's picks, not his words. Lives in `@fa/planner` `mlb/strength.ts` and `mlb/weekly-report.ts`,
   `apps/worker/src/lib/baseball-report.ts`, `leagues/baseball/report.json`; `docs/BASEBALL-REPORT.md`.
+
+**Dec 16** (Wed, 12:05 PM PST; the project chat, then the thread "Plan Gwinnett's Opening Day roster")
+- **"lets start all of these"**, on the project chat's card of four baseball builds (the rival tracker, trade agent
+  round 2, FA bid strategy and the spring roster plan: the depth chart, prospect call-up timing, and the 40-man and AAA
+  roster limits for Opening Day on Mar 24 2027, under the CBA). The plan: `fa-mlb spring` (`docs/BASEBALL-SPRING.md`,
+  `leagues/baseball/spring-2027.json`); the call-ups in the lineups autopilot, each on his Approve as his Dec 11 card
+  says (`leagues/baseball/lineups.json` `spring`, `callUps`). The 15-point bar, three ideas a morning, the seven spring
+  mornings and FODS's way of counting starters are the build's picks: his word changes them.

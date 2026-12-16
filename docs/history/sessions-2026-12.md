@@ -6,6 +6,30 @@ entries as they were written.
 
 ---
 
+## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
+- Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect
+  call-up timing, and the 40-man and AAA roster limits for Opening Day on Mar 24 2027, under the CBA).
+- Read: FODS after the Dec 12 rollover (desk read Dec 16): 26-man 21/26 (FODS's minimum 22), 40-man 35/40, minors
+  79/125, SP on 26-man 5/6 with six SP-eligible pitchers (Nick Martinez, SP and RP, not counted), Woodruff's restructure
+  applied. MLB: Opening Day Mar 24, season end Sep 26 (Stats API); the lockout since Dec 2 puts both in doubt.
+- Built: `fa-mlb spring` (`spring.py`; `leagues/baseball/spring-2027.json`, the rules with their sources): the 26-man
+  from 10 simulated seasons of daily lineups (common random numbers per player, seed 2027), greedy under 26 / six FODS
+  starters / 40; four scenarios (today, the tender calls, the plan in force, the plan with depth tenders); depth
+  chart, moves in a legal order, limits at each step, prospects against the bar, QOs. Where MLB has each player from the
+  30 clubs' 40-man rosters and the people's current teams.
+- A pre-registered study (`studies/PREREG-spring-share.md`, committed first): Marcel's 200 PA / 25-60 IP floor given to
+  Triple-A players overstates their MLB time; scaling it by the 3/2/1 MLB share cut the error for players under a 0.5
+  share from 190 to 42 PA (hitters) and 108 to 22 outs (pitchers), so the plan uses it. Projection v0b is unchanged
+  (told to the projection thread).
+- The plan in force: 5,757 simulated points, 15 hitters and 11 pitchers, 40-man 29/40, every stage legal. After the
+  13 non-tenders and 4 declines the 26-man is 16 until the signings and call-ups (Raley, Schneemann, Woodruff, then
+  Tolbert and Walker from off the 40-man). Tendering Pages, Mangum and Young (team control, about $0.78M each) adds
+  74-89 points over three seeds (Pages is the only backup catcher). No QO is worth making. Woodruff (on FODS's 40-man,
+  $14.5M) is a real-life free agent; Winker ($13M), Crawford, Wiles and Malcom Nunez are inactive in real life.
+- The autopilot: `callUpIdeas` (`@fa/planner/mlb-pickups`), `parseMlbPeople` (`@fa/ingest`), the spring roster check
+  in `gwinnett-lineup` (Mar 17-23, MLB's Opening Day checked against the config) and the season mornings' call-ups;
+  the IL call-up of a minor leaguer off the 40-man is now 40man then 26man.
+
 ## Session 6k, continued (the first Sunday Gwinnett report) — Mon Dec 14, 2026, about 5 PM PST: the branch `claude/project-thread-51k1cx` again
 - The first report ran Sun Dec 13 at 6:00 PM PST (snapshot `baseball-weekly-report`, push sent), on the desk's 8:43 AM
   roster read. NL East 2nd, 276 behind Jacksonville; payroll $202.9M (−$14.5M: Woodruff's restructure, which FODS took

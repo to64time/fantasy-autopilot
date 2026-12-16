@@ -74,9 +74,7 @@
     "scope": "The roster plan only. Projection v0b and the player values are unchanged (the projection thread's call)."
   },
   "autopilot": {
-    "openingDayWindowDays": 7,
-    "callUpMinGain": 5,
-    "approvalHours": 24,
-    "note": "The lineups autopilot's spring runs: each morning of the 7 days before Opening Day and on Opening Day itself, the best legal 26-man from FODS's roster and MLB's camps, as roster moves (option, call up, add to the 40-man) for Kyle's one tap (his card Dec 11 2026: every call-up waits for his tap). In season: MLB's call-ups and send-downs of Gwinnett players, the same way."
+    "config": "leagues/baseball/lineups.json (spring, callUps)",
+    "note": "The lineups autopilot's spring runs: each morning of the 7 days before Opening Day (no lineup yet), where MLB has each Gwinnett player; a minor leaguer MLB has on an active roster comes up for one who scores less (MLB has him in the minors or without a club first), as roster moves (option, add to the 40-man, call up) for Kyle's one tap (his card Dec 11 2026: every call-up waits for his tap). From Opening Day the season's morning runs do the same. The run also checks MLB's Opening Day against lineups.json's regularSeason and tells Kyle once if it moved."
   }
 }
