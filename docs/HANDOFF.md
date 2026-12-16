@@ -312,7 +312,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   premium, length caps; Woodruff wait or release, keep the Peterson trade; the playoff finish that sets the FYPD slot,
   Walton and Essenburg in trades) and the questions for Justin in them (FYPD date, slot, pool, snake; release and
   restructure rules). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
-  pull since 2015 takes several nights, so it needs his PC or a nightly scheduled session, not a cloud thread.
+  pull since 2015 runs from the cloud (his card Dec 16, "Pull it from the cloud instead"; Session 6r, PR #258,
+  `docs/MLB-PITCHES.md`): `fa-mlb pitches pull` resumes from `/mnt/project-files/mlb-pitches/` in any cloud session;
+  the pre-registered pitcher study runs once it is in.
 - **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
   (`front-office.json` `summer.charge: "compete"`).
 - **Ask Memphis on Approve** (his card "Send on my Approve", Dec 8 2:18 PM): PR #232 (`commish_question: approve`,

@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 6r (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
+- Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this
+  thread's item: pull every pitch since 2015 (allowed by his Dec 10 card, "Pitch-level history too, private") and use
+  it to sharpen the pitcher projections. His card (1:55 PM PST) on where to run it: "Pull it from the cloud instead"
+  (not the recommended "Yes, nightly on my PC").
+- Measured first: Savant answers the cloud, one game day is 4,000-5,000 pitches, about 10 seconds and 2.6-3 MB of CSV,
+  about 0.4 MB packed. 3,111 game days (MLB 2015-2026 with the postseason, Triple-A 2022-2026): about 7-8 hours.
+- Built: `fa-mlb pitches pull | pack | status | build | verify` (`pitches.py`, `docs/MLB-PITCHES.md`): days from the
+  season schedule only, one request at a time, CSV not cached, a 403/429 or three failures stop the run, resumable
+  manifest, lock, packing every 30 minutes into `/mnt/project-files/mlb-pitches/` (one Parquet per level and season),
+  the pitcher / pitch-type / batter season tables. `statsapi.season_schedule`; `http.py` `store=False`,
+  `HTTPStatusError`; game types on the Savant searches. 17 tests.
+- `studies/PREREG-pitcher-rates-v1.md` committed and pushed (e03683a) before the study runs: 13 pitch features vs v0b's
+  five pitcher rates, v1L as the no-pitch control, rolling origin on 2024-26, the rule fixed. `pitch_features.py`,
+  `studies/pitcher_rates_v1.py`; `project_all(pitcher_model="auto")` applies an adopted fit from
+  `mlb/models/pitcher-rates.json` (none yet).
+- The pull started at 1:56 PM PST from this thread, newest season first.
+
+---
+
 ## Session 6q (the NL East rival tracker) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-95t82n`
 - Kyle: "lets start all of these" to the project chat's card of four baseball builds; this thread's: track Gwinnett's
   NL East rivals (rosters, payroll, moves) and plan counters. Three sibling threads started with it (trade agent round
