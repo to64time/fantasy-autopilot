@@ -100,6 +100,12 @@ describe("the baseball lists", () => {
     expect(rows.map((r) => r.name)).toEqual(["Fernando Abad", "Dailoui Abad", "Andelzon Abad"]);
     expect(rows[2]).toEqual({ id: ABAD, name: "Andelzon Abad", pos: "RP", mlbTeam: "(N/A)", status: "Available", milb: true });
   });
+  it("reads the list with the 2026 points column it has carried since the rollover (Dec 16 2026)", () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/free-agents-aaa-2026-12-16.html", import.meta.url), "utf8");
+    const rows = parseBaseballFreeAgents(html);
+    expect(rows.map((r) => r.name)).toEqual(["Randy Arozarena", "Chris Sale", "Ian Happ"]);
+    expect(rows[0]).toEqual({ id: "790e8ebe-374f-4eed-9369-83639586bb7c", name: "Randy Arozarena", pos: "OF", mlbTeam: "TB", status: "Available", milb: false });
+  });
   it("reads the pending bids with each bid's end", () => {
     const rows = parseBaseballPendingBids(moves("bids-pending-mlb"));
     expect(rows).toHaveLength(2);

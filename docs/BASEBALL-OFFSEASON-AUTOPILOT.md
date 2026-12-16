@@ -14,8 +14,11 @@ what he asked for. Nothing is ever posted in the league's Slack.
 
 ## The plan file: `leagues/baseball/offseason-moves.json`
 - `bids`: in order, each with `years` (FODS's form takes 1-5), the opening `aav`, the `walkAwayAav` (the most a raise
-  may reach) and a `role`. Today: Arozarena 5y $18.27M, Newcomb 3y $8.71M, Happ 5y $14.62M, Bednar 5y $6.70M, Ward 3y
-  $9.97M (primaries); Laureano 5y $4.37M and Luzardo 5y $23.77M (backups).
+  may reach), a `role` and `open` (now, or answer: wait for another team's bid, answered a point over it, and open at
+  the plan's price from `lateFrom` if nobody bids). Written by the free-agent bid strategy (`fa-mlb bids
+  --write-plan`, `docs/BASEBALL-FA-BIDS.md`, Dec 16 2026, with Kyle's Sale swap): Sale 2y $16.53M and Arozarena 5y
+  $11.69M now; Happ, Bednar, Bohm and Okert answer (primaries); Hernandez, Ward and Luzardo (backups). The Dec 11 list is kept in
+  `fixtures/baseball/offseason-moves-2026-12-11.json` for the worker's tests.
 - `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($20M): a **$264M ceiling**.
 - `restructure`: Woodruff, $14,500,000 from 2027 to 2031 (half of his 2027 $29,014,448 is $14,507,224; FODS takes
   $10,000 steps), `decided: true` on Kyle's card.

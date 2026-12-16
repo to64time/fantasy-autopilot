@@ -210,21 +210,33 @@ export interface BaseballFreeAgentRow {
   milb: boolean;
 }
 
-/** The free-agent search (`/baseball/free-agents?league_id=&q=`). */
+/**
+ * The free-agent search (`/baseball/free-agents?league_id=&q=`). Columns are found by their headers: since the 2027
+ * rollover the list carries a "2026 Pts" column between MLB Team and Status (read Dec 16 2026), which a fixed layout
+ * missed, so no target was ever found in the pool.
+ */
 export function parseBaseballFreeAgents(html: string): BaseballFreeAgentRow[] {
-  const table = mainOf(html).querySelectorAll("table").find((t) => headersOf(t).slice(0, 4).join("|") === "Name|Position|MLB Team|Status");
+  const table = mainOf(html).querySelectorAll("table").find((t) => {
+    const h = headersOf(t);
+    return h[0] === "Name" && h.includes("Position") && h.includes("Status");
+  });
   const out: BaseballFreeAgentRow[] = [];
-  for (const tr of table ? rowsOf(table) : []) {
+  if (!table) return out;
+  const h = headersOf(table);
+  const col = (name: string) => h.indexOf(name);
+  const [posAt, teamAt, statusAt] = [col("Position"), col("MLB Team"), col("Status")];
+  for (const tr of rowsOf(table)) {
     const tds = tr.querySelectorAll("td");
     const a = tds[0]?.querySelector("a");
     const id = a?.getAttribute("href")?.match(UUID_RE)?.[0]?.toLowerCase();
     if (!id) continue;
-    const statusCell = tds[3];
+    const statusCell = tds[statusAt];
+    const team = teamAt >= 0 ? txt(tds[teamAt]) : "";
     out.push({
       id,
       name: txt(a),
-      pos: txt(tds[1]),
-      ...(txt(tds[2]) ? { mlbTeam: txt(tds[2]) } : {}),
+      pos: txt(tds[posAt]),
+      ...(team ? { mlbTeam: team } : {}),
       status: clean(txt(statusCell).replace(/\bMiLB\b/, "")),
       milb: !!statusCell?.querySelector(".milb-badge"),
     });

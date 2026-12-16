@@ -42,7 +42,8 @@
     "./mlb-weekly-report": "./src/mlb/weekly-report.ts",
     "./mlb-lineup": "./src/mlb/lineup.ts",
     "./mlb-pickups": "./src/mlb/pickups.ts",
-    "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts"
+    "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts",
+    "./mlb-rivals": "./src/mlb/rivals.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
