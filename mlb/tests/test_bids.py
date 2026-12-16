@@ -136,7 +136,7 @@ def test_write_plan_keeps_everything_but_the_bids(tmp_path):
 def test_strategy_settings_cite_their_sources():
     s = B.Strategy.from_inputs(INPUTS)
     assert s.market_factor == pytest.approx(0.62)
-    assert s.payroll == 202_873_067 and s.tenders == 6_080_000
+    assert s.payroll == 202_873_067 and s.tenders == 9_200_000  # with Kyle's four depth tenders (Dec 16 2026)
     assert s.late_from == "2027-02-01"
     blob = json.dumps(INPUTS["bidStrategy"])
     assert "Source" in blob and "Dec 16 2026" in blob

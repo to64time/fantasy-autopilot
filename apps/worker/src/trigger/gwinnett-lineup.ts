@@ -1,6 +1,7 @@
 /**
  * Gwinnett's lineup runs (Kyle, Dec 11 2026, his card "Lineups auto, pickups on Approve"; docs/BASEBALL-LINEUPS.md;
- * lib/gwinnett.ts). No schedule of its own: `daily-planner` books the morning run on each regular-season day, and the
+ * lib/gwinnett.ts). No schedule of its own: `daily-planner` books the morning run on each regular-season day (and on
+ * each of the 7 days before Opening Day, a spring roster check: the call-ups only, docs/BASEBALL-SPRING.md), and the
  * morning run books the day's later slates. One Browserless browser at a time with the Hawks' reads and executor (the
  * same concurrency slot): MLB's schedule through one connection, FODS's Lineup page in the cloud browser with the
  * stored login, the lineup write and nothing else allowed.
