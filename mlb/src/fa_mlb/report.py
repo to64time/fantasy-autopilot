@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fods, idmaps, lines as L, project as P, scoring, value as V
+from . import fods, idmaps, lines as L, pt as PT, scoring, value as V
 from .http import PoliteClient
 
 
@@ -30,7 +30,7 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
             projections: dict | None = None, people=None) -> Run:
     if projections is None:
         data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
-        projections = P.project_all(data, ppl, season)
+        projections = PT.project(client, data, ppl, season)
     fp, teams, meta = fods.load_rosters(rosters)
     if people is None:
         people, _ = idmaps.stats_people(client, [season - 3, season - 2, season - 1])

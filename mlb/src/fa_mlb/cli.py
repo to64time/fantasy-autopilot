@@ -98,11 +98,11 @@ def cmd_callups(_client: PoliteClient, args) -> None:
 
 def cmd_values(client: PoliteClient, args) -> None:
     """Player values for the AAA league: rankings and dollar values under FODS's scoring and contracts."""
-    from . import idmaps, lines as L, project as P, report
+    from . import idmaps, lines as L, pt as PT, report
 
     s = args.season
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     variants = ["rule", "observed"] if args.variant == "both" else [args.variant]
     for v in variants:
@@ -114,14 +114,30 @@ def cmd_values(client: PoliteClient, args) -> None:
             print(f"  {k}: {pth}")
 
 
-def cmd_offseason(client: PoliteClient, args) -> None:
-    """Gwinnett's 2027 offseason and contract planner: tenders, free agents, the plan, QOs, extensions, the
-    restructure, releases, money (docs/BASEBALL-OFFSEASON.md)."""
-    from . import idmaps, lines as L, offseason as O, project as P, report
+def cmd_pt(client: PoliteClient, args) -> None:
+    """Playing time for the season: Marcel's, the share-scaled floor and model v1's one, two and three seasons ahead
+    for every projected player, with what drives it (studies/PREREG-playing-time-v1.md, docs/BASEBALL-PLAYING-TIME.md)."""
+    from . import lines as L, pt as PT
 
     s = args.season
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    rows = PT.table(client, data, ppl, s, args.rosters)
+    paths = PT.write_table(rows, s, args.out)
+    model = PT.load_model()
+    print(f"{len(rows)} player-sides; model {model['version'] if model else 'none'} "
+          f"({json.dumps(model['decisions']) if model else 'Marcel'})")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
+def cmd_offseason(client: PoliteClient, args) -> None:
+    """Gwinnett's 2027 offseason and contract planner: tenders, free agents, the plan, QOs, extensions, the
+    restructure, releases, money (docs/BASEBALL-OFFSEASON.md)."""
+    from . import idmaps, lines as L, offseason as O, pt as PT, report
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
     b = O.build(run)
@@ -135,11 +151,11 @@ def cmd_offseason(client: PoliteClient, args) -> None:
 def cmd_bids(client: PoliteClient, args) -> None:
     """Gwinnett's free-agent bids priced against the other 29 teams' payroll room and need: likely prices, walk-aways,
     when to bid (docs/BASEBALL-FA-BIDS.md). `--write-plan` rewrites the offseason autopilot's bid list."""
-    from . import bids as B, idmaps, lines as L, project as P, report
+    from . import bids as B, idmaps, lines as L, pt as PT, report
 
     s = args.season
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
     b = B.build(run)
@@ -164,11 +180,11 @@ def cmd_bids(client: PoliteClient, args) -> None:
 def cmd_trades(client: PoliteClient, args) -> None:
     """Gwinnett's trade finder: fair gets, salary moves, Woodruff and the bad contracts, young talent
     (docs/BASEBALL-TRADES.md). Starts from the offseason plan Kyle picked (its signings and budget)."""
-    from . import idmaps, lines as L, offseason as O, project as P, report, trades as T
+    from . import idmaps, lines as L, offseason as O, pt as PT, report, trades as T
 
     s = args.season
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
     inputs = O.load_inputs()
@@ -206,11 +222,11 @@ def cmd_offers(_client: PoliteClient, args) -> None:
 def cmd_prospects(client: PoliteClient, args) -> None:
     """The draft and prospect board (docs/BASEBALL-DRAFT.md): today's prospects valued from their minor-league line
     (studies/PREREG-prospects-v1.md), the 2026 class by the draft curve, Gwinnett's six picks inside the bonus pool."""
-    from . import idmaps, lines as L, project as P, prospects as X, report
+    from . import idmaps, lines as L, prospects as X, pt as PT, report
 
     s = 2027
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, "rule", args.rosters, projections=proj, people=people)
     b = X.build_board(client, run)
@@ -245,6 +261,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed", "both"], default="both")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-valuation/")
+    p = sub.add_parser("pt")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--out", default="/mnt/project-files/mlb-playing-time/")
     p = sub.add_parser("offseason")
     p.add_argument("--season", type=int, default=2027)
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
@@ -277,7 +297,7 @@ def main(argv: list[str] | None = None) -> None:
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
      "values": cmd_values, "offseason": cmd_offseason, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
-     "prospects": cmd_prospects}[args.cmd](
+     "prospects": cmd_prospects, "pt": cmd_pt}[args.cmd](
         client, args)
 
 

@@ -59,6 +59,11 @@ class Projection:
     era: float = 0.0
     start_share: float = 0.0  # share of outs pitched in starts
     pa_per_g: float = 4.0
+    # Playing time two and three seasons ahead (h -> PA or outs) where playing-time model v1 set it (`pt.apply`);
+    # empty means `value.py`'s rule. `pt_model` names who set this season's time ("" = Marcel's).
+    pa_ahead: dict[int, float] = field(default_factory=dict)
+    outs_ahead: dict[int, float] = field(default_factory=dict)
+    pt_model: str = ""
 
 
 def _hit_counts(ln: SeasonLine) -> dict[str, float]:
