@@ -29,6 +29,10 @@ entries as they were written.
 - The autopilot: `callUpIdeas` (`@fa/planner/mlb-pickups`), `parseMlbPeople` (`@fa/ingest`), the spring roster check
   in `gwinnett-lineup` (Mar 17-23, MLB's Opening Day checked against the config) and the season mornings' call-ups;
   the IL call-up of a minor leaguer off the 40-man is now 40man then 26man.
+- PR #257. Main then took PR #256 (the bid list with Kyle's Sale swap); merged into the branch, and the plan's signings
+  now come from the bid list in force (its primaries: Sale, Arozarena, Happ, Bednar, Bohm, Okert). Rerun: 5,992 points
+  (5,982-5,992 over three seeds), 40-man 30/40, Gil optioned for Sale; the depth tenders are now Pages, Lange, Mangum
+  and Young, about $3.12M, +104-112 points. The doc and Kyle's card were redone with these numbers.
 
 ---
 

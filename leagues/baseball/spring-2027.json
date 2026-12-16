@@ -63,7 +63,7 @@
   "plan": {
     "seed": 2027,
     "seasons": 10,
-    "signings": "the offseason planner's plan in force (compete, full market, the restructure and up to $20M over: Kyle's cards of Dec 10 2026); override with fa-mlb spring --signings",
+    "signings": "the offseason autopilot's bid list in force (leagues/baseball/offseason-moves.json bids, its primaries, written by fa-mlb bids: Kyle's Sale swap of Dec 16 2026 included); without one, the offseason planner's plan in force (compete, full market, the restructure and up to $20M over: Kyle's cards of Dec 10 2026); override with fa-mlb spring --signings",
     "note": "The 26-man is chosen by what each player adds to Gwinnett's daily lineups over 10 simulated 2027 seasons (each day a hitter plays with his share of 187 days, a starter starts with his, a reliever pitches with his, at the MLB time playingTime expects; the best 15 that day count). Seeded, with each player's days drawn from his own stream (common random numbers), so the same inputs give the same plan and two rosters differ only by who is on them. Three seeds (2027-2029) moved a scenario's total by about 1-2% and the depth tenders' gain by 74-89 points."
   },
   "playingTime": {

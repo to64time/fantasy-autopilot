@@ -187,3 +187,18 @@ def test_config_cites_its_sources():
     assert "aaa-cba" in raw["roster"]["source"]
     assert raw["playingTime"]["model"] in ("M0", "M1")
     assert RULES.opening_day.isoformat() == "2027-03-24" and RULES.days == 187
+
+
+def test_signings_come_from_the_bid_list_in_force(tmp_path):
+    f = tmp_path / "moves.json"
+    f.write_text('{"bids": [{"player": "Chris Sale", "years": 2, "aav": 16530000, "role": "primary"},'
+                 ' {"player": "Taylor Ward", "years": 3, "aav": 6260000, "role": "backup"},'
+                 ' {"player": "Nobody Projected", "years": 1, "aav": 760000, "role": "primary"}]}')
+    bids = SP.bid_list(f)
+    assert [b["player"] for b in bids] == ["Chris Sale", "Nobody Projected"]  # a backup is not counted
+    assert SP.bid_list(tmp_path / "missing.json") == []
+    sale = player("Chris Sale", {"SP"}, pts_p=300.0, gs=30.0, role="SP")
+    run = SimpleNamespace(players=[sale])
+    got = SP.signing_members(run, {}, None, bids)
+    assert [m.name for m in got] == ["Chris Sale"] and got[0].signing == "2y $16.5M (bid list)"
+    assert got[0].now == "signing"

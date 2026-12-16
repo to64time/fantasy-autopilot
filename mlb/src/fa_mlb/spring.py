@@ -577,8 +577,33 @@ def keep_tenders(sc: Scenario) -> list[Member]:
     return kept
 
 
-def signing_members(run: Run, b: dict, names: list[str] | None) -> list[Member]:
-    """The planned signings: the offseason plan in force, or the names given (each player's values-table row)."""
+BIDS_FILE = REPO / "leagues/baseball/offseason-moves.json"
+
+
+def bid_list(path: Path = BIDS_FILE) -> list[dict]:
+    """The offseason autopilot's bid list in force (fa-mlb bids --write-plan): its primary targets, in order. A backup
+    is asked only into room a lost primary leaves, so the plan counts the primaries."""
+    if not path.exists():
+        return []
+    bids = json.loads(path.read_text()).get("bids") or []
+    return [x for x in bids if x.get("role", "primary") == "primary" and x.get("player")]
+
+
+def signing_members(run: Run, b: dict, names: list[str] | None, bids: list[dict] | None = None) -> list[Member]:
+    """The planned signings: the names given, else the autopilot's bid list in force (its primaries), else the
+    offseason planner's plan in force (each player's values-table row)."""
+    if names is None and bids:
+        byname = {p.name.casefold(): p for p in run.players if p.proj}
+        out = []
+        for x in bids:
+            p = byname.get(x["player"].strip().casefold())
+            if not p:
+                continue  # no 2027 projection: he adds nothing the plan can count
+            out.append(Member(p.name, p.fods.fods_id if p.fods else None, p.mlbam_id, p, "signing",
+                              f"${x['aav'] / 1e6:.2f}M", "", call="sign",
+                              signing=f"{x['years']}y ${x['aav'] / 1e6:.1f}M (bid list)"))
+        if out:
+            return out
     if names:
         byname = {p.name.casefold(): p for p in run.players if p.proj}
         out = []
@@ -845,13 +870,13 @@ def qo_rows(sc: Scenario, rules: Rules) -> list[dict]:
 
 def build(run: Run, client: PoliteClient | None = None, rules: Rules | None = None, roster: str | None = None,
           prospects: str | None = None, signings: list[str] | None = None, offseason: dict | None = None,
-          lines=None) -> dict:
+          lines=None, bids: list[dict] | None = None) -> dict:
     """`lines` (MLB and Triple-A season lines, `lines.load`) scale each player's playing time to MLB time (M1, the
     study's choice); without them the projection's own playing time is used."""
     rules = rules or Rules.load()
     members = gwinnett_members(run, roster)
     b = offseason or O.build(run)
-    sign = signing_members(run, b, signings)
+    sign = signing_members(run, b, signings, bid_list() if bids is None else bids)
     pros = read_prospects(prospects)
     for m in members:
         if m.fods_id and m.fods_id in pros:

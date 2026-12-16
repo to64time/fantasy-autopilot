@@ -42,9 +42,11 @@ The league's roster rules, each with its source, are in `leagues/baseball/spring
 - **Greedy under the caps**: the player who adds the most next, until 26, never a seventh FODS starter, a minor
   leaguer off the 40-man only while the 40-man has a spot (he takes one).
 - Four scenarios: `today` (FODS now, everyone tendered, no signings), `tenders` (the offseason planner's tender calls),
-  `plan` (those calls and the plan in force's signings: Arozarena, Newcomb, Happ, Bednar, Ward), and `keep` (the plan
-  with the team-control players the planner non-tenders back in the pool: the ones the best 26 takes are worth tendering
-  for depth). `--signings "A;B"` replaces the signings.
+  `plan` (those calls and the signings: the primaries of the bid list in force, `leagues/baseball/offseason-moves.json`
+  `bids`, written by `fa-mlb bids`; on Dec 16 Sale, Arozarena, Happ, Bednar, Bohm, Okert; without a bid list, the
+  offseason planner's plan in force), and `keep` (the plan with the team-control players the planner non-tenders back
+  in the pool: the ones the best 26 takes are worth tendering for depth). `--signings "A;B"` replaces the signings.
+  Rerun `fa-mlb spring` whenever the bid list changes.
 
 ## The tables (`/mnt/project-files/mlb-spring/spring-2027-rule-*`)
 - `roster`: every player, his contract, the planner's call, options, where MLB has him (the 30 clubs' 40-man rosters

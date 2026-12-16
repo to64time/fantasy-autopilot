@@ -279,9 +279,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **Gwinnett's spring plan** (Dec 16): tender Pedro Pages, Jake Mangum and Jared Young for depth (about $2.34M, +74-89
-  points, Pages the only backup catcher) or follow the planner's non-tenders; merge the PR (Deploy jobs with the next
-  batch). For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
+- **Gwinnett's spring plan** (Dec 16, PR #257): tender Pedro Pages, Alex Lange, Jake Mangum and Jared Young for depth
+  (about $3.12M, +104-112 points, Pages the only backup catcher) or follow the planner's non-tenders (his card); merge
+  the PR (Deploy jobs with the next batch). For Justin: who counts against the six starters, the roster minimum (20 or 22), the minors cap (100 or 125),
   options for guaranteed contracts.
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
   the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; until then an approved
