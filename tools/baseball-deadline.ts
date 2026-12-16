@@ -65,6 +65,7 @@ for (const s of plan.sections) {
 if (plan.push) console.log(`\n# push: ${plan.push.title}\n${plan.push.body}`);
 const brief = (o: DeadlineOffer) => `${o.kind} ${o.team}: ${o.give.map((g) => g.name).join(" + ")} for ${o.get.map((g) => g.name).join(" + ")} (Gwinnett ${o.gwinnettGainM}, ${o.team} ${o.partnerGainM}, rest PAR ${Math.round(o.restPar)})`;
 console.log(`\n# ${plan.buy.length} buy, ${plan.sell.length} sell, ${plan.pitch.length} pitched today; built in ${Date.now() - t0} ms`);
+if (plan.turnedDown) console.log(`# turned down: ${JSON.stringify(plan.turnedDown)}`);
 for (const o of plan.pitch) console.log(`  pitch: ${brief(o)}`);
 const out = arg("json");
 if (out) writeFileSync(out, JSON.stringify(plan, null, 2));

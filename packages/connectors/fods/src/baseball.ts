@@ -41,6 +41,7 @@ export const baseballUrls = {
   waivers: (leagueId: string) => withQuery("/baseball/waivers", { league_id: leagueId }),
   tradeBlock: (leagueId: string) => withQuery("/baseball/trade-block", { league_id: leagueId }),
   calendar: (leagueId: string, year: number) => withQuery("/baseball/calendar", { league_id: leagueId, year: String(year) }),
+  standings: (leagueId: string, year: number) => withQuery("/baseball/standings", { league_id: leagueId, year: String(year) }),
   teamControl: () => `${FODS_ORIGIN}/baseball/team-control`,
   teamOptions: () => `${FODS_ORIGIN}/baseball/team-options`,
   qualifyingOffers: () => `${FODS_ORIGIN}/baseball/qualifying-offers`,
@@ -398,6 +399,76 @@ export function parseBaseballCalendar(html: string): BaseballCalendar {
   const dates = table ? tableRows(table).map((r) => ({ date: r.cells.Date ?? "", event: r.cells.Event ?? "", when: r.cells.When ?? "" })).filter((d) => d.date && d.event) : [];
   const empty = dates.length ? undefined : clean(main.querySelectorAll("p").map((p) => txt(p)).join(" ")) || undefined;
   return { ...(year ? { year } : {}), dates, ...(empty ? { empty } : {}) };
+}
+
+/** One team's row on FODS's standings page (Division view): its league and division are the headings above its table. */
+export interface BaseballStandingsRow {
+  team: string;
+  teamId?: string;
+  league: string;
+  division: string;
+  w: number;
+  l: number;
+  t?: number;
+  pct?: number;
+  gb?: number;
+  pf?: number;
+  seed?: string;
+}
+
+export interface BaseballStandings {
+  season?: number;
+  settled?: number;
+  rows: BaseballStandingsRow[];
+}
+
+/**
+ * FODS's /baseball/standings (Division view): each table under its league (`h3.bb-sub-head`) and division
+ * (`h4.bb-div-name`) headings, read by its headers (Team, W, L, T when any team has a tie, Pct, GB, PF); "—" for the
+ * leader's GB reads 0, a playoff tag (`bb-tag t-bye|t-div|t-wc`) or row class (`seed-*`) its seed.
+ */
+export function parseBaseballStandings(html: string): BaseballStandings {
+  const main = mainOf(html);
+  const season = Number(main.querySelector("input[name=year]")?.getAttribute("value")) || Number(txt(main.querySelector("h2")).match(/(\d{4})/)?.[1]) || undefined;
+  const settledText = clean(main.text).match(/Computed from ([\d,]+) settled matchups?/i)?.[1];
+  const rows: BaseballStandingsRow[] = [];
+  let league = "";
+  let division = "";
+  const n = (s: string | undefined) => {
+    const v = clean(s).replace(/,/g, "");
+    if (!v || v === "—" || v === "-") return undefined;
+    const x = Number(v);
+    return Number.isFinite(x) ? x : undefined;
+  };
+  for (const el of main.querySelectorAll("h3, h4, table")) {
+    const cls = el.getAttribute("class") ?? "";
+    if (el.tagName === "H3" && /bb-sub-head/.test(cls)) league = txt(el);
+    else if (el.tagName === "H4" && /bb-div-name/.test(cls)) division = txt(el);
+    else if (el.tagName === "TABLE") {
+      const hs = headers(el);
+      const at = (h: string) => hs.indexOf(h);
+      if (at("Team") < 0 || at("W") < 0 || at("L") < 0) continue;
+      for (const tr of bodyRows(el)) {
+        const tds = tr.querySelectorAll("td");
+        if (tds.length < hs.length) continue;
+        const cell = tds[at("Team")]!;
+        for (const tag of cell.querySelectorAll(".bb-tag, .clinch-mark")) tag.remove();
+        const team = txt(cell);
+        const w = n(txt(tds[at("W")]));
+        const l = n(txt(tds[at("L")]));
+        if (!team || w === undefined || l === undefined) continue;
+        const logo = tr.querySelector("img")?.getAttribute("src")?.match(/team-logo\/([^/?#]+)/)?.[1];
+        const seed = (tr.getAttribute("class") ?? "").match(/seed-(\w+)/)?.[1];
+        const t = at("T") >= 0 ? n(txt(tds[at("T")])) : undefined;
+        const pct = at("Pct") >= 0 ? n(txt(tds[at("Pct")])) : undefined;
+        const gbText = at("GB") >= 0 ? clean(txt(tds[at("GB")])) : "";
+        const gb = gbText === "—" || gbText === "-" ? 0 : n(gbText);
+        const pf = at("PF") >= 0 ? n(txt(tds[at("PF")])) : undefined;
+        rows.push({ team, ...(logo ? { teamId: logo } : {}), league, division, w, l, ...(t !== undefined ? { t } : {}), ...(pct !== undefined ? { pct } : {}), ...(gb !== undefined ? { gb } : {}), ...(pf !== undefined ? { pf } : {}), ...(seed ? { seed } : {}) });
+      }
+    }
+  }
+  return { ...(season ? { season } : {}), ...(settledText ? { settled: Number(settledText.replace(/,/g, "")) } : {}), rows };
 }
 
 /**

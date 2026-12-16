@@ -60,9 +60,14 @@
     "perPlayer": 2,
     "maxGive": 2,
     "rentalsFirst": true,
-    "rentalsNote": "A rental (a contract that ends with 2027) costs Gwinnett no future money or 40-man spot after the season; listed first when both help the same."
+    "rentalsNote": "A rental (a contract that ends with 2027) costs Gwinnett no future money or 40-man spot after the season; listed first when both help the same.",
+    "ballast": 8,
+    "ballastMinM": 0.5,
+    "ballastNote": "With the bid plan signed Gwinnett reaches the deadline at its ceiling, so a buy must send back about the salary it takes on: the 8 of Gwinnett's players with at least $0.5M of salary left who cost it least to send are tried alongside the 25 best-value ones."
   },
   "sell": {
+    "restWeight": 0.3,
+    "restWeightNote": "Selling means the race is lost: the rest of 2027 counts at a rebuilding team's weight (0.3), what comes back at a retooling team's (2028 is still a race).",
     "minAge": 31,
     "maxYearsAfter": 1,
     "what": "Rentals (a contract ending with 2027) and players 31 or older with at most one season left after 2027; never a core player.",
@@ -87,6 +92,8 @@
     "talentFloor": 0.8,
     "lopsidedM": 10,
     "split": "even",
+    "noFutureDumps": true,
+    "noFutureDumpsNote": "Gwinnett never sends a player whose seasons after 2027 the partner reads as a cost: the salary that goes back at the deadline is this season's only (the trade agent's round 2 pitches gets only; the salary dumps it pitched Dec 12-16 drew no taps).",
     "source": "Kyle, Dec 6 and Dec 8 2026, of the Hawks' asks: \"asking for too much\", \"way too much\"; the trade finder's realism (docs/BASEBALL-TRADES.md: the partner gains at least 10% of what it gives and $1M; round 2's talent floor, the partner gets at least 80% of the talent it sends); the CBA's review (Trades): \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed\". Of the packages both teams take, the plan offers the one that splits the gain most evenly (the larger of the two smaller gains), never the most Gwinnett could squeeze."
   },
   "assets": {

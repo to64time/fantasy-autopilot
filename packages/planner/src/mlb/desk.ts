@@ -78,6 +78,8 @@ export interface BaseballStandingsRow {
   division: string;
   w: number;
   l: number;
+  /** Ties (FODS shows a T column when any team has one). */
+  t?: number;
   pct?: number;
   /** Games behind the division leader ("—" for the leader: 0). */
   gb?: number;

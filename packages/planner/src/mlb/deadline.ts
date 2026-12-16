@@ -23,7 +23,7 @@
 import { z } from "zod";
 import { type BaseballCalendar, type BaseballDeskRead, type BaseballRosterPage, type BaseballRosterPlayer, type BaseballStandings, type BaseballStandingsRow, calendarDay, money } from "./desk";
 import { type MlbValue, type MlbValuesFile, bestLineup, bestPar, leagueFarms, onTeamIn, playerNameKey, valueOf } from "./strength";
-import type { TradeSheetOffer } from "./trade-agent";
+import type { TradeSheet, TradeSheetOffer } from "./trade-agent";
 
 export const BASEBALL_DEADLINE_KIND = "baseball-deadline";
 export const MLB_DYNASTY_FILE = (season: number) => `fixtures/models/mlb-dynasty-${season}.json`;
@@ -55,10 +55,10 @@ const configSchema = z.object({
   }),
   money: z.object({ taxLine: z.number().positive(), overMax: z.number().nonnegative(), pickPenaltyOver: z.number().positive(), minSalary: z.number().positive() }),
   value: z.object({ pricePerPar: z.number().positive(), weights: directionMap(weights), prospectShare: directionMap(z.number().nonnegative()), arbShare: z.record(z.string(), z.number()) }),
-  buy: z.object({ minGainPar: z.number().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), perPlayer: z.number().int().positive(), maxGive: z.number().int().min(1).max(2), rentalsFirst: z.boolean() }),
-  sell: z.object({ minAge: z.number(), maxYearsAfter: z.number().int().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), maxGet: z.number().int().min(1).max(2), noFutureToDivision: z.boolean() }),
+  buy: z.object({ minGainPar: z.number().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), perPlayer: z.number().int().positive(), maxGive: z.number().int().min(1).max(2), rentalsFirst: z.boolean(), ballast: z.number().int().nonnegative().default(8), ballastMinM: z.number().nonnegative().default(0.5) }),
+  sell: z.object({ restWeight: z.number().min(0).max(1).default(0.3), minAge: z.number(), maxYearsAfter: z.number().int().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), maxGet: z.number().int().min(1).max(2), noFutureToDivision: z.boolean() }),
   core: z.object({ topCompete: z.number().int().nonnegative(), youngAge: z.number(), youngControlYears: z.number().int(), youngMinRetoolM: z.number(), farmTop: z.number().int().nonnegative(), named: z.array(z.string()) }),
-  realism: z.object({ minGainM: z.number().nonnegative(), partnerShare: z.number().nonnegative(), talentFloor: z.number().nonnegative(), lopsidedM: z.number().positive() }),
+  realism: z.object({ minGainM: z.number().nonnegative(), partnerShare: z.number().nonnegative(), talentFloor: z.number().nonnegative(), lopsidedM: z.number().positive(), noFutureDumps: z.boolean().default(true) }),
   push: z.object({ phases: z.array(z.string()) }),
   pitch: z.object({ phases: z.array(z.string()), maxPerDay: z.number().int().nonnegative() }),
   questions: z.array(z.string()).optional(),
@@ -178,9 +178,14 @@ export interface TeamRace {
   why: string;
 }
 
-const pct = (r: Pick<BaseballStandingsRow, "w" | "l">) => (r.w + r.l ? r.w / (r.w + r.l) : 0);
+/** A tie counts half a win (FODS's own Pct counts it as a game not won: the order is the same within a division's games). */
+const pct = (r: Pick<BaseballStandingsRow, "w" | "l" | "t">) => {
+  const g = r.w + r.l + (r.t ?? 0);
+  return g ? (r.w + (r.t ?? 0) / 2) / g : 0;
+};
 /** Games `a` trails `b` by (negative: `a` leads). */
-export const gamesBehind = (a: Pick<BaseballStandingsRow, "w" | "l">, b: Pick<BaseballStandingsRow, "w" | "l">) => (b.w - a.w + (a.l - b.l)) / 2;
+/** Games behind (a tie moves both teams half a game the same way, so it cancels). */
+export const gamesBehind = (a: Pick<BaseballStandingsRow, "w" | "l" | "t">, b: Pick<BaseballStandingsRow, "w" | "l" | "t">) => (b.w - a.w + (a.l - b.l)) / 2;
 const order = (a: BaseballStandingsRow, b: BaseballStandingsRow) => pct(b) - pct(a) || (b.pf ?? 0) - (a.pf ?? 0) || a.team.localeCompare(b.team);
 
 /** Every team's race and posture from FODS's standings (its league's divisions and wildcards). */
@@ -202,7 +207,7 @@ export function racesOf(standings: BaseballStandings, config: Pick<DeadlineConfi
   for (const r of rows) {
     const div = divisions.get(`${r.league}|${r.division}`)!;
     const leader = div[0]!;
-    const played = r.w + r.l;
+    const played = r.w + r.l + (r.t ?? 0);
     const left = Math.max(0, p.games - played);
     const sd = Math.sqrt(Math.max(1, left) / 2);
     const divGb = leader.team === r.team ? -(div[1] ? gamesBehind(div[1], r) : left) : gamesBehind(r, leader);
@@ -272,14 +277,21 @@ export interface Asset {
   yearsAfter: number;
   /** What he costs this season ($): the salary, the minimum for TC, the arbitration share of his value for ARB, 0 in the minors. */
   salary: number;
+  /** Off the 40-man (FODS's Minors section). */
   minors: boolean;
+  /** On the 26-man (Active). */
+  active: boolean;
+  /** On the 40-man (Active, 40-man minors or IL). */
+  onForty: boolean;
+  /** No contract on FODS: a minor leaguer whose rights run on (team control, then arbitration, once he is up). */
+  rights: boolean;
   /** In this season's lineup reading (`onTeamIn`). */
   counts: boolean;
 }
 
 export interface DealSide {
   team: string;
-  players: Array<{ name: string; fodsId: string; rental: boolean; salaryM: number }>;
+  players: Array<{ name: string; fodsId: string; rental: boolean; prospect?: boolean; salaryM: number }>;
 }
 
 export interface DeadlineOffer {
@@ -328,7 +340,8 @@ export function assetsOf(roster: Pick<BaseballRosterPage, "team" | "players">, v
     if (!value && !dyn) continue;
     const c = p.contract[String(config.season)];
     const valueM = value?.valueM ?? 0;
-    const minors = p.status === "minors" || /minor/i.test(p.section);
+    const minors = p.status === "minors";
+    const signed = Object.values(p.contract).some((v) => typeof v === "number" || v === "TC" || (typeof v === "string" && v.startsWith("ARB")));
     let salary = 0;
     if (typeof c === "number") salary = Math.max(0, c);
     else if (c === "TC") salary = minors ? 0 : config.money.minSalary;
@@ -344,10 +357,13 @@ export function assetsOf(roster: Pick<BaseballRosterPage, "team" | "players">, v
       valueM: counts ? valueM : 0,
       prospectM: value?.prospect?.valueM ?? 0,
       ...(dyn ? { dyn, age: dyn[0] } : prospectAge !== undefined ? { age: prospectAge + 1 } : {}),
-      rental: counts && yearsAfter === 0 && !minors,
+      rental: c !== undefined && (typeof c === "number" || c === "TC" || (typeof c === "string" && c.startsWith("ARB"))) && yearsAfter === 0,
       yearsAfter,
       salary,
       minors,
+      active: p.status === "active",
+      onForty: p.status === "active" || p.status === "forty-minors" || p.status === "il",
+      rights: !signed,
       counts,
     });
   }
@@ -360,10 +376,20 @@ export function futureM(a: Pick<Asset, "dyn" | "prospectM">, dir: Direction, con
   return a.prospectM * config.value.prospectShare[dir];
 }
 
-/** Talent for the rest of the season and after it, salary aside, on a retooling team's weights (the realism floor's measure), $M. */
-export function talentM(a: Pick<Asset, "dyn" | "prospectM" | "valueM">, r: DeadlineReadings, config: Pick<DeadlineConfig, "value">): number {
-  if (a.dyn) return Math.max(0, a.dyn[5] - config.value.weights.retool[0] * a.valueM * r.played);
-  return a.prospectM * config.value.prospectShare.retool;
+/**
+ * Talent for the rest of the season and the seasons under control after it, salary aside, on a retooling team's weights
+ * (the realism floor's measure), $M. The model's talent reading counts five seasons whatever the contract, so the part
+ * after this season is kept in the share of the weights his control covers (a rental keeps none of it).
+ */
+export function talentM(a: Pick<Asset, "dyn" | "prospectM" | "valueM" | "yearsAfter" | "rights">, r: DeadlineReadings, config: Pick<DeadlineConfig, "value">): number {
+  const w = config.value.weights.retool;
+  const rest = w[0] * a.valueM * r.left;
+  if (!a.dyn) return rest + a.prospectM * config.value.prospectShare.retool;
+  const after = Math.max(0, a.dyn[5] - w[0] * a.valueM);
+  const all = w.slice(1).reduce((s, x) => s + x, 0);
+  // A minor leaguer's rights run past his listed years (team control, then arbitration): all five count.
+  const held = a.rights ? all : w.slice(1, 1 + Math.min(4, a.yearsAfter)).reduce((s, x) => s + x, 0);
+  return rest + (all > 0 ? (after * held) / all : 0);
 }
 
 /** A neutral (retooling) team's reading, for the lopsided check, $M. */
@@ -377,7 +403,8 @@ export function coreOf(assets: readonly Asset[], config: Pick<DeadlineConfig, "c
   const out = new Map<string, string>();
   const named = new Set(c.named.map(playerNameKey));
   for (const a of assets) if (named.has(playerNameKey(a.name))) out.set(a.id, "named by Kyle");
-  const byCompete = assets.filter((a) => a.dyn).sort((a, b) => b.dyn![2] - a.dyn![2]);
+  // A rental is never core: he leaves after the season, and a seller's season is over.
+  const byCompete = assets.filter((a) => a.dyn && !a.rental).sort((a, b) => b.dyn![2] - a.dyn![2]);
   for (const a of byCompete.slice(0, c.topCompete)) if (!out.has(a.id)) out.set(a.id, `one of the ${c.topCompete} best by the compete reading`);
   for (const a of assets) {
     if (out.has(a.id) || !a.dyn) continue;
@@ -407,6 +434,8 @@ interface Pkg {
   partner: number;
   neutral: number;
   payroll: number;
+  /** Gwinnett's lineup PAR change over a full season (buy offers). */
+  lineup?: number;
 }
 
 /** The best of the packages both teams take: the larger of the two smaller gains, then fewer players, then Gwinnett's gain. */
@@ -435,9 +464,24 @@ export interface DealContext {
   ceiling: number;
   /** The division's buyers (a buy offer that keeps a player from one says so). */
   divisionBuyers: Team[];
+  /** Counts of the packages each floor turned down (why a list is short). */
+  why?: Record<string, number>;
 }
 
-const sideOf = (assets: readonly Asset[], left: number) => assets.map((a) => ({ name: a.name, fodsId: a.id, rental: a.rental, salaryM: Math.round((a.salary * left) / 1e4) / 100 }));
+const tally = (ctx: DealContext, k: string) => {
+  if (ctx.why) ctx.why[k] = (ctx.why[k] ?? 0) + 1;
+};
+
+/** The roster spots Gwinnett must open to take `incoming` for `outgoing` (the CBA reverses a trade over the limits). */
+function spotNotes(incoming: readonly Asset[], outgoing: readonly Asset[]): string[] {
+  const n = (xs: readonly Asset[], f: (a: Asset) => boolean) => xs.filter(f).length;
+  const need26 = n(incoming, (a) => a.active) - n(outgoing, (a) => a.active);
+  const need40 = n(incoming, (a) => a.onForty) - n(outgoing, (a) => a.onForty);
+  const spots = [need26 > 0 ? `${need26} on the 26-man` : "", need40 > 0 ? `${need40} on the 40-man` : ""].filter(Boolean);
+  return spots.length ? [`needs ${spots.join(" and ")}: name the corresponding move in the trade post (the CBA reverses a trade over the roster limits)`] : [];
+}
+
+const sideOf = (assets: readonly Asset[], left: number) => assets.map((a) => ({ name: a.name, fodsId: a.id, rental: a.rental, ...(a.rights ? { prospect: true } : {}), salaryM: Math.round((a.salary * left) / 1e4) / 100 }));
 const keyOf = (team: string, give: readonly Asset[], get: readonly Asset[]) => `deadline:${team}:${give.map((a) => a.name).join("+")}>${get.map((a) => a.name).join("+")}`;
 
 /** Deals where Gwinnett buys: a seller's player for one or two of Gwinnett's (never its core). */
@@ -482,29 +526,38 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
         rest: s.salary * r.left,
       };
     });
-    // The cheapest first, so the pairs stay few: the 25 sendables worth the most to the partner per dollar of Gwinnett's cost.
-    const pool = reads.filter((q) => q.pRecv > 0).sort((a, b) => b.pRecv - b.gwCost - (a.pRecv - a.gwCost)).slice(0, 25);
+    // The cheapest first, so the pairs stay few: the 25 sendables worth the most to the partner per dollar of Gwinnett's
+    // cost, and the 8 salaried ones that cost Gwinnett least to send (the salary back that keeps a deal under the ceiling).
+    const net = (q: (typeof reads)[number]) => q.pRecv - q.gwCost;
+    // No salary dumps at the deadline: a player whose seasons after 2027 the partner reads as a cost never goes.
+    const fair = reads.filter((q) => !c.realism.noFutureDumps || futureM(q.s, t.direction, c) >= 0);
+    const pool = fair.filter((q) => q.pRecv > 0).sort((a, b) => net(b) - net(a)).slice(0, 25);
+    const inPool = new Set(pool.map((q) => q.s.id));
+    pool.push(...fair.filter((q) => !inPool.has(q.s.id) && q.rest >= c.buy.ballastMinM * 1e6).sort((a, b) => net(b) - net(a)).slice(0, c.buy.ballast));
     let best: Pkg | undefined;
     for (const set of pairs(pool, c.buy.maxGive)) {
       const gw = getGw - set.reduce((s, q) => s + q.gwCost, 0);
       const partner = set.reduce((s, q) => s + q.pRecv, 0) - giveP;
-      if (gw < real.minGainM || partner < Math.max(real.minGainM, real.partnerShare * Math.max(0, giveP))) continue;
-      if (set.reduce((s, q) => s + q.talent, 0) < real.talentFloor * talentX) continue;
+      if (gw < real.minGainM) { tally(ctx, "buy: Gwinnett gains too little"); continue; }
+      if (partner < Math.max(real.minGainM, real.partnerShare * Math.max(0, giveP))) { tally(ctx, "buy: partner gains too little"); continue; }
+      if (set.reduce((s, q) => s + q.talent, 0) < real.talentFloor * talentX) { tally(ctx, "buy: talent floor"); continue; }
       const neutral = neutralX - set.reduce((s, q) => s + q.neutral, 0);
-      if (neutral > real.lopsidedM) continue;
+      if (neutral > real.lopsidedM) { tally(ctx, "buy: lopsided"); continue; }
       const payroll = x.salary * r.left - set.reduce((s, q) => s + q.rest, 0);
-      if (ctx.payroll + payroll > ctx.ceiling || ctx.payroll + payroll >= c.money.taxLine + c.money.pickPenaltyOver) continue;
-      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll });
+      if (ctx.payroll + payroll > ctx.ceiling || ctx.payroll + payroll >= c.money.taxLine + c.money.pickPenaltyOver) { tally(ctx, "buy: over the money ceiling"); continue; }
+      // A deadline buy makes the lineup better for the race: read the package exactly (two of Gwinnett's starters
+      // together), never a salary dump dressed as a buy.
+      const sentIds = new Set(set.map((q) => q.s.id));
+      const lineup = lineupTotal(withX.filter((e) => !sentIds.has(e.id)), repl) - me.base;
+      if (lineup < c.buy.minGainPar) { tally(ctx, "buy: lineup not better"); continue; }
+      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll, lineup });
     }
     if (!best) continue;
-    // Read the chosen package exactly (two of Gwinnett's starters together).
-    const sentIds = new Set(best.sent.map((s) => s.id));
-    const exactRest = lineupTotal(withX.filter((e) => !sentIds.has(e.id)), repl) - me.base;
+    const exactRest = best.lineup ?? 0;
     const notes: string[] = [];
     if (x.rental) notes.push("a rental: nothing owed after the season");
     else notes.push(`under control ${x.yearsAfter} more season${x.yearsAfter === 1 ? "" : "s"}`);
-    const spots = 1 - best.sent.filter((s) => !s.minors).length;
-    if (spots > 0) notes.push("needs a 26-man spot: name the corresponding move in the trade post (the CBA reverses a trade over the roster limits)");
+    notes.push(...spotNotes([x], best.sent));
     const keepsFrom = ctx.divisionBuyers
       .filter((b) => b.name !== t.name)
       .map((b) => ({ team: b.name, par: lineupTotal([...b.entries, { id: x.id, value: x.value! }], repl) - b.base }))
@@ -540,14 +593,17 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
   const price = c.value.pricePerPar / 1e6;
   const w0 = (d: Direction) => c.value.weights[d][0];
   const real = c.realism;
+  // Out of the race the rest of 2027 counts little to Gwinnett (a rebuilding team's weight); what comes back is read as
+  // a retooling team's future (2028 is still a race).
   const mine: Direction = "retool";
+  const restW = c.sell.restWeight;
   const sellable = me.assets.filter((a) => a.counts && a.value && !me.core.has(a.id) && a.par > 0 && (a.rental || ((a.age ?? 0) >= c.sell.minAge && a.yearsAfter <= c.sell.maxYearsAfter)));
   const offers: DeadlineOffer[] = [];
   for (const s of sellable) {
     const gwLoss = me.base - lineupTotal(me.entries.filter((e) => e.id !== s.id), repl);
     const meAfter = me.entries.filter((e) => e.id !== s.id);
     const meAfterBase = me.base - gwLoss;
-    const giveGw = gwLoss * r.left * price * w0(mine) + futureM(s, mine, c);
+    const giveGw = gwLoss * r.left * price * restW + futureM(s, mine, c);
     const talentS = talentM(s, r, c);
     const neutralS = neutralM(s, r, c);
     for (const b of ctx.teams) {
@@ -564,7 +620,7 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         return {
           a,
           bCost: bLoss * r.left * price * w0(b.direction) + futureM(a, b.direction, c),
-          gwGet: gwGain * r.left * price * w0(mine) + futureM(a, mine, c),
+          gwGet: gwGain * r.left * price * restW + futureM(a, mine, c),
           talent: talentM(a, r, c),
           neutral: neutralM(a, r, c),
           rest: a.salary * r.left,
@@ -576,16 +632,17 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         const gw = set.reduce((t, q) => t + q.gwGet, 0) - giveGw;
         const partner = getB - set.reduce((t, q) => t + q.bCost, 0);
         const bGives = set.reduce((t, q) => t + Math.max(0, q.bCost), 0);
-        if (gw < real.minGainM || partner < Math.max(real.minGainM, real.partnerShare * bGives)) continue;
-        if (talentS < real.talentFloor * set.reduce((t, q) => t + q.talent, 0)) continue;
+        if (gw < real.minGainM) { tally(ctx, "sell: Gwinnett gains too little"); continue; }
+        if (partner < Math.max(real.minGainM, real.partnerShare * bGives)) { tally(ctx, "sell: partner gains too little"); continue; }
+        if (talentS < real.talentFloor * set.reduce((t, q) => t + q.talent, 0)) { tally(ctx, "sell: talent floor"); continue; }
         const neutral = set.reduce((t, q) => t + q.neutral, 0) - neutralS;
-        if (neutral > real.lopsidedM) continue;
+        if (neutral > real.lopsidedM) { tally(ctx, "sell: lopsided"); continue; }
         const payroll = set.reduce((t, q) => t + q.rest, 0) - s.salary * r.left;
-        if (ctx.payroll + payroll > ctx.ceiling && payroll > 0) continue;
+        if (ctx.payroll + payroll > ctx.ceiling && payroll > 0) { tally(ctx, "sell: over the money ceiling"); continue; }
         best = better(best, { sent: set.map((q) => q.a), gw, partner, neutral, payroll });
       }
       if (!best) continue;
-      const notes = [s.rental ? "a rental: he leaves after the season anyway" : `${s.age ?? "?"} with ${s.yearsAfter} season${s.yearsAfter === 1 ? "" : "s"} left after this one`];
+      const notes = [s.rental ? "a rental: he leaves after the season anyway" : `${s.age ?? "?"} with ${s.yearsAfter} season${s.yearsAfter === 1 ? "" : "s"} left after this one`, ...spotNotes(best.sent, [s])];
       offers.push({
         key: keyOf(b.name, [s], best.sent),
         kind: "sell",
@@ -625,6 +682,19 @@ function pickOffers(sorted: readonly DeadlineOffer[], max: number, perTeam: numb
 }
 
 /** The deadline's offers in the trade agent's sheet shape (`source: "deadline"`), in order. */
+/**
+ * The trade agent's sheet with today's deadline pitches first (the deal and last-call phases, the posture's list). The
+ * finder's own offers follow while its sheet is fresh; a stale sheet stops only its own offers, never the day's plan.
+ */
+export function withDeadlinePitches(sheet: TradeSheet, pitch: readonly DeadlineOffer[] | undefined, today: string): TradeSheet {
+  if (!pitch?.length) return sheet;
+  const mine = deadlineSheetOffers(pitch);
+  const keys = new Set(mine.map((o) => o.key));
+  const age = daysBetween(sheet.asOf, today);
+  const theirs = age <= sheet.maxAgeDays ? sheet.offers.filter((o) => !keys.has(o.key)).map((o) => ({ ...o, priority: o.priority + mine.length })) : [];
+  return { ...sheet, asOf: theirs.length ? sheet.asOf : today, offers: [...mine, ...theirs] };
+}
+
 export function deadlineSheetOffers(offers: readonly DeadlineOffer[]): TradeSheetOffer[] {
   return offers.map((o, i) => ({
     key: o.key,
@@ -698,6 +768,8 @@ export interface DeadlinePlan {
   dynastyDate?: string;
   rostersReadAt?: string;
   standingsSettled?: number;
+  /** How many packages each floor turned down today (why a list is short). */
+  turnedDown?: Record<string, number>;
   sections: Array<{ id: string; title: string; lines: string[] }>;
   matters: string[];
   push?: { title: string; body: string };
@@ -715,7 +787,13 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
   const seasonDays = daysBetween(c.dates.openingDay, c.dates.regularSeasonEnd) + 1;
 
   // How much of the season is left: FODS's games in season, else the deadline's share of the calendar (the preview).
-  const standings = desk?.standings && desk.standings.rows.some((r) => r.w + r.l > 0) ? desk.standings : undefined;
+  // FODS's 2026 page counted 858 matchups as 15 wins, 15 losses and the rest ties: a table mostly of ties is not a race to
+  // read a posture from (the plan says so and keeps Kyle's direction).
+  const read = desk?.standings && desk.standings.rows.some((r) => r.w + r.l + (r.t ?? 0) > 0) ? desk.standings : undefined;
+  const ties = read ? read.rows.reduce((s, r) => s + (r.t ?? 0), 0) : 0;
+  const decided = read ? read.rows.reduce((s, r) => s + r.w + r.l, 0) : 0;
+  const tiesOdd = !!read && ties > decided;
+  const standings = tiesOdd ? undefined : read;
   const races = standings ? racesOf(standings, c) : [];
   const race = races.find((x) => x.team === me);
   const atDeadline = Math.max(0, daysBetween(dl.date, c.dates.regularSeasonEnd)) / seasonDays;
@@ -730,6 +808,9 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
   } else if (phase === "preview" || phase === "early") {
     posture = c.posture.preseason === "rebuild" ? "sell" : c.posture.preseason === "retool" ? "hold" : "buy";
     postureWhy = phase === "preview" ? "before the season: Kyle's direction, compete for the NL East (his card, Dec 10 2026)" : "FODS's standings count no games yet: Kyle's direction stands (compete for the NL East)";
+  } else if (tiesOdd) {
+    posture = c.posture.preseason === "rebuild" ? "sell" : c.posture.preseason === "retool" ? "hold" : "buy";
+    postureWhy = `FODS's standings count ${int(ties)} ties against ${int(decided)} decided games (its 2026 table did the same): no race to read, so Kyle's direction stands until they settle`;
   } else {
     posture = "hold";
     postureWhy = "no standings read in season: hold until the desk reads FODS's standings";
@@ -777,7 +858,9 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
       const v = (b.fodsId ? values.players[b.fodsId] : undefined) ?? values.freeAgents?.[playerNameKey(b.player)];
       if (!v) continue;
       const years = b.years ?? 1;
-      myAssets = [...myAssets, { id: b.fodsId ?? `plan:${playerNameKey(b.player)}`, name: b.player, team: me, value: v, par: bestPar(v, values.replacement), valueM: v.valueM ?? 0, prospectM: 0, rental: years <= 1, yearsAfter: Math.max(0, years - 1), salary: b.aav ?? 0, minors: false, counts: true }];
+      // His age from the model's row (his old contract's readings do not fit the new deal, so none are kept).
+      const age = b.fodsId ? input.dynasty?.players[b.fodsId]?.[0] : undefined;
+      myAssets = [...myAssets, { id: b.fodsId ?? `plan:${playerNameKey(b.player)}`, name: b.player, team: me, value: v, ...(age ? { age: age } : {}), par: bestPar(v, values.replacement), valueM: v.valueM ?? 0, prospectM: 0, rental: years <= 1, yearsAfter: Math.max(0, years - 1), salary: b.aav ?? 0, minors: false, active: true, onForty: true, rights: false, counts: true }];
       planSpend += b.aav ?? 0;
       fromPlan = true;
     }
@@ -800,7 +883,6 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     const assets = isMe ? myAssets : assetsOf(t, values, input.dynasty, c);
     const entries = entriesOf(assets);
     const farmIds = (farms.find((f) => f.team === t.team)?.prospects ?? []).map((p) => p.id);
-    const coreMap = coreOf(assets, isMe ? c : { ...c, core: { ...c.core, named: [] } }, farmIds);
     const rank = rankOf.get(t.team) ?? 15;
     const said = directionOf(input.directions?.[t.team]);
     const tr = raceOf.get(t.team);
@@ -816,6 +898,9 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
       role = direction === "compete" ? "buyer" : direction === "rebuild" ? "seller" : "neutral";
       why = said ? `its direction (${said})` : `${rank}${rank === 1 ? "st" : rank === 2 ? "nd" : rank === 3 ? "rd" : "th"} of 30 by projection`;
     }
+    // Another team's core: its young players under control and its farm's best; a buyer's best players too (a seller's
+    // best veterans are what it sells).
+    const coreMap = coreOf(assets, isMe ? c : { ...c, core: { ...c.core, named: [], topCompete: role === "buyer" ? c.core.topCompete : 0 } }, farmIds);
     const team: Team = { name: t.team, ...(t.teamId ? { teamId: t.teamId } : {}), direction, role, assets, entries, base: lineupTotal(entries, values.replacement), core: new Set(coreMap.keys()) };
     if (isMe) {
       meTeam = team;
@@ -839,11 +924,13 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     payroll,
     ceiling,
     divisionBuyers: teams.filter((t) => c.division.teams.includes(t.name) && t.role === "buyer"),
+    why: {},
   };
   const open = phase !== "closed" && phase !== "over";
   if (open) {
     base.buy = buyOffers(ctx);
     base.sell = sellOffers(ctx);
+    base.turnedDown = ctx.why;
   }
   base.pitch = open && c.pitch.phases.includes(phase) ? (posture === "buy" ? base.buy : posture === "sell" ? base.sell : []) : [];
   return finish(base, input, []);
@@ -857,7 +944,7 @@ const offerLine = (o: DeadlineOffer) => {
 };
 
 function offerDetail(o: DeadlineOffer): string {
-  const gets = o.get.map((p) => `${p.name}${p.rental ? " (rental" : " (signed past 2027"}, ${m1(p.salaryM)} of salary left)`).join(" + ");
+  const gets = o.get.map((p) => (p.prospect ? `${p.name} (a prospect, no contract)` : `${p.name}${p.rental ? " (rental" : " (signed past 2027"}, ${m1(p.salaryM)} of salary left)`)).join(" + ");
   const gives = o.give.map((p) => `${p.name}${p.salaryM > 0 ? ` (${m1(p.salaryM)} left)` : ""}`).join(" + ");
   return [
     `${o.team} (${o.teamDirection}): ${gives} for ${gets}.`,
@@ -897,7 +984,7 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
       id: "money",
       title: "Money at the deadline",
       lines: [
-        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + $20M): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
+        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}: his card, Dec 10 2026): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
         `The CBA pays salaries per game: ${p.phase === "preview" || p.phase === "early" || p.phase === "scout" ? "at the deadline" : "today"} about ${pctLeft}% of a season is left, so a $10M player costs about ${money(10_000_000 * p.readings.left)} to take on, and a player sent away frees the same share (no refund for what was already billed).`,
         ...(p.money.room < 2_000_000 ? ["With so little room every buy sends back about as much salary as it takes on: the offers below do."] : []),
       ],
