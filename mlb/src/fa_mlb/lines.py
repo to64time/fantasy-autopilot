@@ -97,10 +97,24 @@ def people(client: PoliteClient, sport_id: int, season: int) -> dict[int, Person
     return out
 
 
-def level_season(client: PoliteClient, sport_id: int, season: int) -> dict[int, SeasonLine]:
-    """Every player's line at one level in one season (a traded player's teams are combined by MLB)."""
+def affiliated(row: dict, sport_id: int) -> bool:
+    """False for a Triple-A row from the Mexican League (league 125): MLB's Stats API files it under Triple-A (sportId
+    11) through 2019 (2009-2017 and 2019; not 2018 or since 2021), though its players are not in MLB organizations."""
+    lg = (row.get("league") or {}).get("id")
+    return sport_id != 11 or lg is None or lg in statsapi.AAA_LEAGUES
+
+
+def level_season(client: PoliteClient, sport_id: int, season: int,
+                 affiliated_only: bool = False) -> dict[int, SeasonLine]:
+    """Every player's line at one level in one season (a traded player's teams are combined by MLB).
+
+    `affiliated_only` leaves out the Mexican League's rows that the Stats API files under Triple-A until 2019
+    (`affiliated`). It is off by default so the studies already run on those seasons read what they read."""
     level = statsapi.LEVELS[sport_id]
     lines: dict[int, SeasonLine] = {}
+
+    def keep(row: dict) -> bool:
+        return not affiliated_only or affiliated(row, sport_id)
 
     def line(pid: int, row: dict) -> SeasonLine:
         if pid not in lines:
@@ -108,17 +122,23 @@ def level_season(client: PoliteClient, sport_id: int, season: int) -> dict[int, 
         return lines[pid]
 
     for r in statsapi.season_stats(client, "hitting", sport_id, season):
+        if not keep(r):
+            continue
         st = r["stat"]
         b = {k: _num(st.get(v)) for k, v in BAT_MAP.items()}
         b["b_1b"] = b["b_h"] - b["b_2b"] - b["b_3b"] - b["b_hr"]
         line(r["player"]["id"], r).bat = b
     for r in statsapi.season_stats(client, "pitching", sport_id, season):
+        if not keep(r):
+            continue
         st = r["stat"]
         p = {k: _num(st.get(v)) for k, v in PIT_MAP.items()}
         p["p_irs"] = max(0.0, p["p_ir"] - _num(st.get("inheritedRunnersScored")))
         p["p_ip"] = p["p_outs"] / 3  # the ruleset scores innings; MLB's "inningsPitched" is outs written as 6.1, 6.2
         line(r["player"]["id"], r).pit = p
     for r in statsapi.season_stats(client, "fielding", sport_id, season):
+        if not keep(r):
+            continue
         pos = r["position"]["abbreviation"]
         st = r["stat"]
         ln = line(r["player"]["id"], r)
@@ -141,17 +161,20 @@ def level_season(client: PoliteClient, sport_id: int, season: int) -> dict[int, 
                    max_age=statsapi._open(date(season, 11, 30)))
     data = f.json().get("stats") or []
     for r in (data[0]["splits"] if data else []):
+        if not keep(r):
+            continue
         line(r["player"]["id"], r).fld["f_pb"] = _num(r["stat"].get("passedBall"))
     return lines
 
 
-def load(client: PoliteClient, seasons: list[int], sport_ids: tuple[int, ...] = (1, 11)):
-    """(lines[(season, level)][mlbam] , people) for the seasons and levels asked."""
+def load(client: PoliteClient, seasons: list[int], sport_ids: tuple[int, ...] = (1, 11), affiliated_only: bool = False):
+    """(lines[(season, level)][mlbam] , people) for the seasons and levels asked (`affiliated_only`: no Mexican
+    League rows in Triple-A, see `level_season`)."""
     out: dict[tuple[int, str], dict[int, SeasonLine]] = {}
     ppl: dict[int, Person] = {}
     for s in seasons:
         for sid in sport_ids:
-            out[(s, statsapi.LEVELS[sid])] = level_season(client, sid, s)
+            out[(s, statsapi.LEVELS[sid])] = level_season(client, sid, s, affiliated_only)
             for pid, p in people(client, sid, s).items():
                 if pid not in ppl or (p.birth_date and not ppl[pid].birth_date):
                     ppl[pid] = p
