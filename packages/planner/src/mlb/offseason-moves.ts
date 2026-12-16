@@ -11,8 +11,13 @@
  * walk-away. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, the bids ahead of it and
  * itself stay under the tax line plus the overage Kyle allowed (his card of Dec 10 2026: "Up to $20M over if needed").
  * The restructure is proposed once Kyle has picked it, while the team has one left and the contract allows it.
+ *
+ * When (the free-agent bid strategy, Kyle Dec 16 2026: "lets start all of these"; `fa-mlb bids`, docs/BASEBALL-FA-BIDS.md):
+ * a target marked `open: "now"` is bid on as soon as he is in AAA's pool; one marked `open: "answer"` waits until another
+ * team bids on him (then a point over, up to the walk-away) or until the plan's `lateFrom` day, whichever comes first.
  */
 import { BID_STEP_POINTS, aavForPoints, bidPoints } from "@fa/rules";
+import { pacificDay } from "../nba/calendar";
 
 export interface OffseasonBidPlan {
   player: string;
@@ -21,6 +26,11 @@ export interface OffseasonBidPlan {
   aav: number;
   walkAwayAav: number;
   role: "primary" | "backup";
+  /**
+   * When to bid (the bid strategy's call): "now" (the default) as soon as he is in AAA's pool; "answer" only once another
+   * team has bid on him, or from the plan's `lateFrom` day if nobody has.
+   */
+  open?: "now" | "answer";
   why?: string;
 }
 
@@ -46,6 +56,8 @@ export interface OffseasonMovesPlan {
    * offseason; in-season free agency, from the first pitch of opening day, is one-year deals, the pickups' job).
    */
   activeUntil?: string;
+  /** The Pacific day (YYYY-MM-DD) from which an "answer" target nobody has bid on is opened anyway. */
+  lateFrom?: string;
   budget: { taxLine: number; overMax: number };
   bids: OffseasonBidPlan[];
   restructure?: OffseasonRestructurePlan;
@@ -65,6 +77,7 @@ export function validateOffseasonMovesPlan(raw: unknown): OffseasonMovesPlan {
   if (!p!.leagueId || !UUID.test(p!.fodsLeagueId ?? "") || !UUID.test(p!.team?.id ?? "") || !p!.team?.name) bad("leagueId, fodsLeagueId, team.id and team.name are needed");
   if (!Number.isInteger(p!.season)) bad("season must be a year");
   if (p!.activeUntil !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p!.activeUntil)) bad("activeUntil must be a day, YYYY-MM-DD");
+  if (p!.lateFrom !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p!.lateFrom)) bad("lateFrom must be a day, YYYY-MM-DD");
   if (!isNum(p!.budget?.taxLine) || !isNum(p!.budget?.overMax) || p!.budget!.overMax < 0) bad("budget.taxLine and budget.overMax must be dollars");
   if (!Array.isArray(p!.bids)) bad("bids must be a list");
   const seen = new Set<string>();
@@ -77,6 +90,7 @@ export function validateOffseasonMovesPlan(raw: unknown): OffseasonMovesPlan {
     if (!Number.isInteger(b.walkAwayAav) || b.walkAwayAav < b.aav) bad(`${b.player}: walkAwayAav must be at least the opening aav`);
     if (b.role !== "primary" && b.role !== "backup") bad(`${b.player}: role is primary or backup`);
     if (b.fodsId !== undefined && !UUID.test(b.fodsId)) bad(`${b.player}: fodsId is not a FODS uuid`);
+    if (b.open !== undefined && b.open !== "now" && b.open !== "answer") bad(`${b.player}: open is now or answer`);
   }
   const r = p!.restructure;
   if (r) {
@@ -208,6 +222,8 @@ export function tenderNotice(plan: OffseasonMovesPlan, text: string | undefined)
 
 export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonState): OffseasonMovesOutcome {
   const now = state.now.getTime();
+  const day = pacificDay(state.now);
+  const late = plan.lateFrom !== undefined && day >= plan.lateFrom;
   const season = String(plan.season);
   const ceiling = plan.budget.taxLine + plan.budget.overMax;
   const contractOf = (name: string) => state.contracts[nameKey(name)];
@@ -281,6 +297,11 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       wait(`the last send failed (${(last.note ?? "").slice(0, 80)}): tried again tomorrow`, b.role === "primary" ? b.aav : 0);
       continue;
     }
+    if (b.open === "answer" && !m.high && !confirmed && !late) {
+      // The bid strategy's call: rivals that sign one of his kind first fill their own holes and bid less for him.
+      wait(`waiting for another team to bid first: answered a point over it, up to ${b.years}y ${money(b.walkAwayAav)}${plan.lateFrom ? `; opened from ${plan.lateFrom} if nobody bids` : ""}`, b.role === "primary" ? b.aav : 0);
+      continue;
+    }
     const planPoints = bidPoints(b.years, b.aav);
     const needed = m.high ? Math.round((m.high.points + BID_STEP_POINTS) * 100) / 100 : planPoints;
     const aav = planPoints >= needed ? b.aav : aavForPoints(b.years, needed);
@@ -299,7 +320,11 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     }
     const kind: ProposedBid["kind"] = confirmed || rows.some((r) => r.status === "failed" && /outbid|holds [\d.]+ points/.test(r.note ?? "")) ? "raise" : "open";
     const points = bidPoints(b.years, aav);
-    const over = m.high ? `${m.high.team} holds ${m.high.points.toFixed(2)} points; this is a point over` : "no bid on him yet";
+    const over = m.high
+      ? `${m.high.team} holds ${m.high.points.toFixed(2)} points; this is a point over`
+      : b.open === "answer"
+        ? `no bid on him yet, and ${plan.lateFrom} has come: opened at the plan's price`
+        : "no bid on him yet";
     out.bids.push({
       player: b.player,
       fodsId: m.fodsId!,

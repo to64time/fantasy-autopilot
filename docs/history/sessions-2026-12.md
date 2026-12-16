@@ -6,6 +6,34 @@ entries as they were written.
 
 ---
 
+## Session 6p (Gwinnett's free-agent bids) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-fw7vcs`
+- Kyle: "lets start all of these" to the project chat's card of four baseball builds; this one is the free-agent bid
+  strategy (time and price the bids against the other teams' payroll room, inside his $264M ceiling, bids only on his
+  Approve through the offseason autopilot). PRs #246 and #252 stay unmerged (not this thread's).
+- Read from the cloud (fods-page captures): AAA free agency is open since the Dec 12 rollover (every target "Available",
+  the bid form on Arozarena's page), no bid by any team since (pending bids empty, the Bid History ends in Aug 2026);
+  Gwinnett's 2027 payroll $202,873,067 with Woodruff's restructure applied. The Dec 11 plan came to $267.2M with the
+  tenders, over the ceiling.
+- Found: the morning run said "not a free agent in AAA on FODS yet" for every target because FODS's free-agent list
+  gained a "2026 Pts" column and `parseBaseballFreeAgents` matched a fixed header row. Now found by header; a Dec 16
+  fixture and a test.
+- Built: `fa-mlb bids` (`mlb/src/fa_mlb/bids.py`): each rival's room (2027 payroll + its control starters under the
+  line, plus its 2026 overage), need (what he adds to its own lineup) and most (life-like length, its direction's
+  weights, capped by room); likely = 0.62 × the top rival's most; Gwinnett opens a point over at its best length, walks
+  away at its compete fair AAV; now (out-values everyone, or scarce) or answer (substitutes: wait for another team's bid,
+  open from `lateFrom`). `--write-plan` rewrites `leagues/baseball/offseason-moves.json`'s bids in the file's own layout.
+  The planner learned `open` and `lateFrom` (a waiting primary holds its price in the budget); the worker's tests keep
+  the Dec 11 plan (`FA_OFFSEASON_MOVES`, `fixtures/baseball/offseason-moves-2026-12-11.json`).
+- The model's plan: Arozarena 5y $11.69M and Luzardo 5y $15.24M now; Happ, Bednar, Bohm, Baker answer; $55.04M,
+  NL East 2nd → 1st (967 → 1,436 PAR). The rival tracker found Sale is Jacksonville's best buy; Kyle's card there
+  (1:01 PM PST): "Swap Sale in for Luzardo" (`bidStrategy.must`). Plan in force: Sale 2y $16.53M and Arozarena now;
+  Happ, Bednar, Bohm, Okert answer; Hernandez, Ward, Luzardo backups; $54.96M (prices counted in FODS's $10,000
+  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged, one Deploy jobs. `docs/BASEBALL-FA-BIDS.md`.
+- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed. Needs Kyle's merge and one Deploy jobs (`leagues/`, `packages/`,
+  `apps/worker` changed).
+
+---
+
 ## Session 6k, continued (the first Sunday Gwinnett report) — Mon Dec 14, 2026, about 5 PM PST: the branch `claude/project-thread-51k1cx` again
 - The first report ran Sun Dec 13 at 6:00 PM PST (snapshot `baseball-weekly-report`, push sent), on the desk's 8:43 AM
   roster read. NL East 2nd, 276 behind Jacksonville; payroll $202.9M (−$14.5M: Woodruff's restructure, which FODS took

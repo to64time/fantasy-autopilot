@@ -347,5 +347,26 @@
     "restructure": true,
     "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
     "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the Cole restructure."
+  },
+  "bidStrategy": {
+    "note": "Settings of the free-agent bid strategy (fa-mlb bids, mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md). Kyle, Dec 16 2026: \"lets start all of these\" (the free-agent bid strategy: time and price Gwinnett's bids on the remaining 2027 free agents, weighed against other teams' payroll room). The numbers below are the build's own picks, each with its reason; his word changes them.",
+    "marketFactor": 0.62,
+    "marketFactorSource": "freeAgency.market2026: FODS's 2026 winning bids were a median 0.62 of what a team paying full value could have bid. The likely price of a target is the top rival's full most times this; the high price is its full most.",
+    "gwinnett": {
+      "payroll": 202873067,
+      "payrollSource": "FODS 2027 Total Payroll on Gwinnett's roster page, the desk's read of Wed Dec 16 2026 (after the Woodruff restructure: 2027 $14,514,448, 2031 $43,514,448; 'Restructures 1/1')",
+      "tenders": 6080000,
+      "tendersSource": "the planner's tender calls (offseason-moves.json tenders: Holliday, Hall, Roupp, Sogard, Nunez, Loftin at the $780,000 minimum, Blanco $1.4M); FODS carries them at $0 until tendered"
+    },
+    "rivalRoom": "Each rival's 2027 room = the $244M line - FODS's 2027 Total Payroll (Dec 10/13 2026 reads; the sum of its guaranteed salaries where FODS shows none) - its team-control and arbitration starters' estimated cost. A team over the 2026 line may go over again by as much as it did; one under stays under.",
+    "rivalDirection": "The trade finder's: what a team said (trades.directions), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).",
+    "lateFrom": "2027-02-01",
+    "lateFromNote": "An 'answer' target nobody has bid on is opened from this day: about seven weeks before MLB's 2027 opening day (Mar 24), when FODS's 2026 market was still signing players (its bids ran Feb 23 to Aug). The league has no 2027 dates yet (FODS calendar, Dec 16 2026): move it when Justin sets them.",
+    "minValue": 1000000,
+    "maxTargets": 60,
+    "maxSignings": 8,
+    "backups": 3,
+    "must": ["Chris Sale"],
+    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply)."
   }
 }

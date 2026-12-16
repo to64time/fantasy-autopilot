@@ -45,7 +45,11 @@ const APPROVAL_HOURS = 30;
 const DESK_MAX_AGE_MS = 30 * 3_600_000;
 const LEDGER_DAYS = 150;
 
-export function offseasonMovesConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/offseason-moves.json"), "utf8")): OffseasonMovesPlan {
+/**
+ * The plan file. `FA_OFFSEASON_MOVES` names another one (the tests pin the Dec 11 2026 plan in `fixtures/`, so a new bid
+ * list from `fa-mlb bids` never changes what they check).
+ */
+export function offseasonMovesConfig(read: () => string = () => readFileSync(repoFile(process.env.FA_OFFSEASON_MOVES || "leagues/baseball/offseason-moves.json"), "utf8")): OffseasonMovesPlan {
   return validateOffseasonMovesPlan(JSON.parse(read()));
 }
 
