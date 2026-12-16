@@ -99,7 +99,10 @@ part for what you change). The session log: `docs/history/` (never required read
   on Sundays, for the Sunday report) in the read-only cloud browser with the stored FODS login, `/baseball/` paths only; one push when
   something matters (`leagues/baseball/desk.json`), the site's Baseball page. **A Sunday report** (Kyle, Dec 11 2026: "all of
   them if you can"; `docs/BASEBALL-REPORT.md`): the NL East race, money against the 2027 tax line, the farm, the open moves, one
-  push at 6 PM PT and `/baseball/report`, from stored reads only. **Its Slack is read hourly, read only** (Kyle, Dec
+  push at 6 PM PT and `/baseball/report`, from stored reads only. **An NL East rival tracker** (Kyle, Dec 16 2026: "lets start all of these";
+  `docs/BASEBALL-RIVALS.md`): each morning after the desk's read, from stored reads only, each rival's strength, money,
+  likely tenders and what its room buys in free agency, the contested free agents and the trade pitches that would help a
+  rival; one push when a rival moves, `/baseball/rivals`. **Its Slack is read hourly, read only** (Kyle, Dec
   9 2026: "im in the slack for the baseball league just dont have my team yet", then "yes"): a separate workspace
   (AAA, commissioner Justin), its own token `SLACK_BASEBALL_USER_TOKEN` (SETUP §16), the `baseball-slack` task started
   by `hawks-slack` (no schedule of its own), pushes for DMs, posts about him or Gwinnett, rulings, deadlines and
@@ -203,7 +206,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
   in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, re-sign or walk
   (`resign.ts`), the offseason plan and the summer in order (`summer*.ts`; `docs/OFFSEASON-PLANNER.md`), the living dynasty plan to 2029-30 (`dynasty-plan.ts`; `docs/DYNASTY-PLAN.md`), free agents, league talk, the open offers list, every DM's read (`dm-reads.ts`), the reply to a counter (`counter-reply.ts`), the daily GM session's checks (`gm-session.ts`; `docs/GM-SESSION.md`), the conference race and
-  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`), `src/mlb/offseason-moves.ts` Gwinnett's offseason moves (which bids, raises and the restructure are due; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`); `src/mlb/lineup.ts` Gwinnett's daily lineup and `src/mlb/pickups.ts` its pickups and IL moves (`docs/BASEBALL-LINEUPS.md`); `src/mlb/trade-agent.ts` Gwinnett's trade agent (the day's picks, the answers read, the talks; `docs/BASEBALL-TRADE-AGENT.md`); `src/mlb/weekly-report.ts` the Sunday Gwinnett report (`src/mlb/strength.ts` team strength and farms from the model's values, `fixtures/models/mlb-values-<season>.json` by `pnpm mlb:values`; task `baseball-report`, the site's `/baseball/report`; `docs/BASEBALL-REPORT.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
+  the finish odds and lottery chances (`docs/NBA-FINISH-ODDS.md`), the tank tracker (`tank.ts`; `docs/TANK-TRACKER.md`), the Jan 15 deadline plan (`deadline.ts`; `docs/DEADLINE-PLAN.md`), the league admin desk (`admin-desk.ts`; `docs/ADMIN-DESK.md`: rulings, open questions for the commissioner, Possible rulings, Ask Memphis); `src/mlb/league-slack.ts` the baseball league's Slack read (digest and pushes), `src/mlb/desk.ts` the baseball GM desk (what matters, the push; `docs/BASEBALL-DESK.md`), `src/mlb/offseason-moves.ts` Gwinnett's offseason moves (which bids, raises and the restructure are due; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`); `src/mlb/lineup.ts` Gwinnett's daily lineup and `src/mlb/pickups.ts` its pickups and IL moves (`docs/BASEBALL-LINEUPS.md`); `src/mlb/trade-agent.ts` Gwinnett's trade agent (the day's picks, the answers read, the talks; `docs/BASEBALL-TRADE-AGENT.md`); `src/mlb/weekly-report.ts` the Sunday Gwinnett report (`src/mlb/strength.ts` team strength and farms from the model's values, `fixtures/models/mlb-values-<season>.json` by `pnpm mlb:values`; task `baseball-report`, the site's `/baseball/report`; `docs/BASEBALL-REPORT.md`); `src/mlb/rivals.ts` the NL East rival tracker (each rival's strength, money, tenders and free-agent reach, the counters, the trade guard; task `baseball-rivals`, the site's `/baseball/rivals`; `docs/BASEBALL-RIVALS.md`); `src/weekly-report.ts` the Sunday GM report (both teams;
   task `weekly-report`, the site's `/report`).
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
@@ -232,6 +235,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
   `pnpm league:intake [file] [--promote out]` (a league intake's progress, quotes and gaps; `docs/LEAGUE-INTAKE.md`) ·
   `pnpm mlb:history` (the Lahman database into `data/raw/mlb/lahman`) ·
+  `pnpm baseball:rivals --rosters <file> [--desk <file>] [--market <share>]` (the NL East rival tracker on a rosters file;
+  `docs/BASEBALL-RIVALS.md`) ·
   `pnpm mlb:values` (the baseball model's values and prospect board into `fixtures/models/mlb-values-<season>.json` for the
   jobs; rerun and commit when the model's tables change; `docs/BASEBALL-REPORT.md`) ·
   `pnpm gm:check <output.json> [--day YYYY-MM-DD] [--sql <file>]` (the daily GM session's output checked by the same
