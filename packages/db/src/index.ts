@@ -9,6 +9,7 @@ export * from "./leases";
 export * from "./browser-sessions";
 export * from "./registry";
 export * from "./wakeups";
+export * from "./housekeeping";
 export * from "./automation";
 export * from "./site-settings";
 export * from "./read-requests";

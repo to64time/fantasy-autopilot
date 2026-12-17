@@ -187,6 +187,16 @@ export const hawksLeague = task({
  */
 export const leagueFailureTold = (e: unknown): boolean => e instanceof MissingFantraxCookieError || e instanceof MissingBrowserlessTokenError || e instanceof FantraxLoginRequiredError;
 
+/** The nightly prune. Its own failure costs nothing but a night's growth. */
+async function prune(db: Db): Promise<Record<string, number>> {
+  const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {
+    logger.warn("snapshot prune failed", { error: (e as Error).message });
+    return {} as Record<string, number>;
+  });
+  if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+  return pruned;
+}
+
 async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, number> } | { failed: string; told: boolean }> {
   {
     const { db, close } = openPostgres(env.databaseUrl());
@@ -211,13 +221,8 @@ async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, 
       // The day's trades the sweep covers (build B): their Fantrax check, and a push for one that touches an open offer.
       const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "nightly", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
       logger.info("hawks league trades", { trades });
-      // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts). Its own failure
-      // costs nothing but a night's growth.
-      const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {
-        logger.warn("snapshot prune failed", { error: (e as Error).message });
-        return {};
-      });
-      if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+      // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts).
+      const pruned = await prune(db);
       // The pickups plan on tonight's free-agent lists (no browser): offers through the autopilot, shadow at first.
       logger.info("hawks pickups", await runPickupPlan(db, "nightly"));
       return { text: r.text, pruned };
@@ -225,6 +230,8 @@ async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, 
       // The map waits a night. The failure goes into the run's heartbeat (`failed`), and the watchdog pushes it at its
       // next pass unless the plan run tells this kind itself (a missing cookie, a login bounce).
       logger.warn("hawks league failed", { error: (e as Error).message });
+      // The prune is the whole database's (the baseball kinds, the heartbeats): a failed sweep does not skip it.
+      await prune(db);
       return { failed: (e as Error).message, told: leagueFailureTold(e) };
     } finally {
       await close();

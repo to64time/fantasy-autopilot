@@ -276,6 +276,25 @@ export interface GleagueRunResult {
   pushed: number;
 }
 
+/** A value as JSON with its keys in order and `undefined` left out, so a stored copy (jsonb reorders keys) compares equal to a fresh one. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map((x) => stable(x === undefined ? null : x)).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+/** Whether a stored G-League plan says what a fresh one does (its `generatedAt` aside). */
+export function samePlan(stored: Record<string, unknown>, plan: object): boolean {
+  const { generatedAt: _at, ...rest } = stored;
+  return stable(rest) === stable(plan);
+}
+
 /** The hourly G-League plan: the bids and switches it wants on Kyle's to-do, one push; ended auctions pushed once. */
 export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<GleagueRunResult> {
   const { now } = deps;
@@ -305,7 +324,9 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     dropping: await dropsInFlight(db, myTeamRead?.fetchedAt),
     pendingBids: await waitingBids(db, now),
   });
-  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
+  // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
+  const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
+  if (!lastPlan || !samePlan(lastPlan.payload, plan)) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
   const { settings } = await settingsInForce(db, HAWKS);
   const recorded: string[] = [];

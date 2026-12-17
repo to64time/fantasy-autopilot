@@ -10,6 +10,7 @@
  * 2026, "make sure its the baseball one").
  */
 import { readFileSync } from "node:fs";
+import { DEFAULT_KEEP_DAYS, pruneKinds } from "./prune";
 import {
   type FetchedPage,
   type FodsBrowser,
@@ -48,7 +49,7 @@ import { repoFile } from "./env";
 
 export const BASEBALL_DESK_EXCEPTION = "baseball-desk-failed";
 /** Days the desk's own snapshots are kept (the newest of each kind always). */
-export const BASEBALL_DESK_KEEP_DAYS = 45;
+export const BASEBALL_DESK_KEEP_DAYS = DEFAULT_KEEP_DAYS;
 
 export interface BaseballDeskSettings extends BaseballDeskConfig {
   /** Pacific hour from which the day's read may start. */
@@ -236,19 +237,10 @@ async function slackPosts(db: Db): Promise<BaseballDeskSlackPost[]> {
   return d?.payload.posts ?? [];
 }
 
-/** Delete the desk's own snapshots older than the keep days, never the newest of a kind. */
+/** Delete the desk's own snapshots older than the keep days, never the newest of a kind (the one table: lib/prune.ts). */
 export async function pruneBaseballDesk(db: Db, now: Date): Promise<number> {
-  let n = 0;
-  for (const kind of [BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND]) {
-    const [newest] = await db.select({ id: snapshots.id }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-    if (!newest) continue;
-    const gone = await db
-      .delete(snapshots)
-      .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind), lt(snapshots.fetchedAt, new Date(now.getTime() - BASEBALL_DESK_KEEP_DAYS * 86_400_000)), ne(snapshots.id, newest.id)))
-      .returning();
-    n += gone.length;
-  }
-  return n;
+  const gone = await pruneKinds(db, [BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND], now);
+  return Object.values(gone).reduce((n, x) => n + x, 0);
 }
 
 export interface RunBaseballDeskDeps {

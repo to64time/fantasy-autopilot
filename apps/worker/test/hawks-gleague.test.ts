@@ -90,6 +90,13 @@ describe("the G-League run", () => {
       // The waiting bid holds its spot and its money in the next hour's plan.
       expect(again.plan?.spots).toMatchObject({ waiting: 1 });
       expect(again.plan?.money).toMatchObject({ waiting: 1_000 });
+      // A third hour with nothing changed stores no third copy of the plan (audit P-05): the first plan, then the one
+      // with the waiting bid.
+      const plans = async () => (await db.select({ id: snapshots.id }).from(snapshots).where(eq(snapshots.kind, "hawks-gleague-plan"))).length;
+      expect(await plans()).toBe(2);
+      const third = await planGleagueRun(db, deps);
+      expect(third.plan?.spots).toMatchObject({ waiting: 1 });
+      expect(await plans()).toBe(2);
     } finally {
       await close();
     }

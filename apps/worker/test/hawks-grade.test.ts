@@ -131,18 +131,18 @@ describe("a postponed game (audit R-17)", () => {
       await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
       await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-21", fetchedAt: new Date("2026-10-21T16:00:00Z"), payload: plan("2026-10-21") });
       // ATL played and has rows; BOS-NY that night was postponed: still "not final" in the schedule, no rows ever.
-      const game = (home: "ATL" | "BOS", away: "CHI" | "NY", completed: boolean): NbaGame => ({ id: `g-${home}`, season: 2027, seasonType: 2, gameDate: "2026-10-21", tipoff: new Date("2026-10-21T23:00:00Z"), home, away, completed });
+      const game = (home: "ATL" | "BOS", away: "CHI" | "NYK", completed: boolean): NbaGame => ({ id: `g-${home}`, season: 2027, seasonType: 2, gameDate: "2026-10-21", tipoff: new Date("2026-10-21T23:00:00Z"), home, away, completed });
       const box = [row("a1", 30, 25, "2026-10-21"), { ...row("x9", 30, 5, "2026-10-21"), team: "CHI" as const }];
-      const sources = async () => ({ schedule: [game("ATL", "CHI", true), game("BOS", "NY", false)], box });
+      const sources = async () => ({ schedule: [game("ATL", "CHI", true), game("BOS", "NYK", false)], box });
       const day1 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-22T13:00:00Z"), sources });
       expect(day1.graded).toEqual([]);
-      expect(day1.waiting).toEqual(["2026-10-21 (no box rows yet for BOS, NY; the schedule does not show BOS, NY final, so the game may be postponed; graded without them from 2026-10-23)"]);
+      expect(day1.waiting).toEqual(["2026-10-21 (no box rows yet for BOS, NYK; the schedule does not show BOS, NYK final, so the game may be postponed; graded without them from 2026-10-23)"]);
       const day2 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-23T13:00:00Z"), sources });
       expect(day2.graded).toEqual(["2026-10-21"]);
       expect(day2.waiting).toEqual([]);
-      expect(day2.gradedWithout).toEqual(["2026-10-21 (BOS, NY: not final in the schedule after 2 days)"]);
+      expect(day2.gradedWithout).toEqual(["2026-10-21 (BOS, NYK: not final in the schedule after 2 days)"]);
       const [saved] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"));
-      expect(saved!.payload).toMatchObject({ date: "2026-10-21", recommended: 25, gradedWithout: ["BOS", "NY"] });
+      expect(saved!.payload).toMatchObject({ date: "2026-10-21", recommended: 25, gradedWithout: ["BOS", "NYK"] });
 
       // A final game whose rows never arrive: three days of waiting, graded without them on the fourth.
       await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-24", fetchedAt: new Date("2026-10-24T16:00:00Z"), payload: plan("2026-10-24") });

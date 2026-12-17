@@ -74,13 +74,26 @@ export const dailyPlanner = schedules.task({
         logger.error("the weekly Gwinnett report not booked", { error: (e as Error).message });
         errors.push({ message: `the Sunday Gwinnett report was not booked: ${(e as Error).message}` });
       }
+      const seasonStarts: Date[] = [];
       for (const league of leagueList) {
         try {
           const season = league.sport === "nba" ? env.nbaSeason(now) : league.sport === "mlb" ? mlbSeasonAt(now) : env.season(now);
-          const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
+          const start = noticeSeasonStart(league.sport, season);
+          seasonStarts.push(start);
+          const cleared = await clearNoticesBefore(db, league.id, start);
           if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
         } catch (e) {
           logger.warn("inbox: last season not cleared", { league: league.id, error: (e as Error).message });
+        }
+      }
+      // The notices of no league (the watchdog's, the baseball Slack's, the reports'): nothing cleared them (audit
+      // P-03). Before the earliest of the leagues' season starts, so none goes that a league's own rule would keep.
+      if (seasonStarts.length && seasonStarts.length === leagueList.length) {
+        try {
+          const cleared = await clearNoticesBefore(db, null, new Date(Math.min(...seasonStarts.map((d) => d.getTime()))));
+          if (cleared) logger.info("inbox: last season cleared", { league: null, cleared });
+        } catch (e) {
+          logger.warn("inbox: last season not cleared", { league: null, error: (e as Error).message });
         }
       }
       // The Hawks first: they need no NFL source, so an nflverse outage cannot cost them their plan runs (nor a failure
