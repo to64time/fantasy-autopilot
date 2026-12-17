@@ -1057,3 +1057,16 @@ Kept verbatim so nothing of the old wording is lost.
   files (about 1.3 GB, `/mnt/project-files/mlb-pitches/`); his PC is not used. Lives in `mlb/src/fa_mlb/pitches.py`
   (`fa-mlb pitches`) and `docs/MLB-PITCHES.md`; the use in the projections is decided by
   `mlb/studies/PREREG-pitcher-rates-v1.md`.
+
+**Dec 16** (Wed, about 7:08-7:15 PM PST; the threads "Pull the pitch-level history" and "Plan Gwinnett's free-agent bids", then the project chat and the thread "Rebuild player values on the new models")
+- On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST). Pitcher rates v1 in every
+  `fa-mlb` tool (`mlb/models/pitcher-rates.json`, `docs/MLB-PITCHES.md`).
+- On repricing the bid list after pitcher rates v1: **"Keep the current list"** (7:15 PM PST, his card in the bids
+  thread): `leagues/baseball/offseason-moves.json` `bids` stays as written on Dec 16 with v1 playing time.
+- **"lets do all of them. take your time and build them correct"** (7:14 PM PST), on the coordinator's list of six
+  baseball builds. Item 1, the values rebuild (`docs/BASEBALL-VALUES.md`): by pre-registered tests, hitter rates v1
+  (`mlb/models/hitter-rates.json`) and replacement levels from the seasons as they happened
+  (`mlb/models/replacement-2027.json`) go into every tool; Marcel's share-scaled Triple-A floor does not (playing time
+  v1 beats it). The bid list in force is not rewritten without his word (it scores better than a rewrite on the new
+  values).
+

@@ -5,6 +5,8 @@ pre-registered in studies/PREREG-values-v3.md (committed before this file was wr
 Inputs: as `values_v2.py`, plus MLB's day lines for 2022-2024 quality starts (`qs.exact_counts`, cached once fetched).
 
 Run: .venv/bin/python studies/values_v3.py [--json out.json] [--no-write]
+Each new season, once the two seasons before it are complete (decision 3's file for that season, nothing else run):
+     .venv/bin/python studies/values_v3.py --replacement 2028
 """
 
 from __future__ import annotations
@@ -191,8 +193,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
     ap.add_argument("--no-write", dest="no_write", action="store_true")
+    ap.add_argument("--replacement", type=int, metavar="SEASON",
+                    help="only write models/replacement-<SEASON>.json from the two seasons before it")
     args = ap.parse_args()
-    res = run(PoliteClient(), write=not args.no_write)
+    client = PoliteClient()
+    if args.replacement:
+        ys = prior_seasons(args.replacement)
+        lines_aff, _ = L.load(client, ys, (1, 11), affiliated_only=True)
+        print(write_replacement(client, lines_aff, {Y: Q.exact_counts(client, Y) for Y in ys}, args.replacement))
+        return
+    res = run(client, write=not args.no_write)
     out = Path(args.json) if args.json else HERE / "results" / f"values-v3-{res['run']}.json"
     out.write_text(json.dumps(res, indent=1, default=str))
     print(json.dumps({k: res[k] for k in ("checks", "decisions")}, indent=1, default=str))

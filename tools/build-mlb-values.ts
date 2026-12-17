@@ -107,7 +107,7 @@ const file: MlbValuesFile = {
     (summary.playing_time && summary.playing_time !== "marcel" ? `, playing time ${summary.playing_time}` : "") +
     (summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : "") +
     (summary.replacement_source && summary.replacement_source !== "projections"
-      ? `, replacement ${summary.replacement_source}`
+      ? `, replacement from ${summary.replacement_source}`
       : "") +
     `) and the prospect board (fa-mlb prospects)`,
   sources: { values: args.values!, summary: args.summary!, prospects: args.prospects! },

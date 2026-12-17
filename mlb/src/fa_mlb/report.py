@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +43,9 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
     repl = V.replacement(pl)
     fixed = V.load_replacement(season, variant)
     source = "projections"
+    if fixed is None and os.environ.get("FA_MLB_REPL") != "projected":
+        print(f"values: no models/replacement-{season}.json, so replacement comes from the projections (the method "
+              f"PREREG-values-v3.md replaced); write it with studies/values_v3.py --replacement {season}")
     if fixed:  # PREREG-values-v3.md: the rates seasons gave, not the projections' (their names at the line stay)
         repl = V.Replacement(fixed["rates"], repl.cut)
         source = f"{fixed['source']} (realized {', '.join(str(y) for y in fixed['seasons'])})"
