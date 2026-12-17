@@ -2,13 +2,13 @@ import policyFile from "../../../../leagues/autopilot.json" with { type: "json" 
 import frontOfficeFile from "../../../../leagues/hawks/front-office.json" with { type: "json" };
 import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
 import { GM_RECORD_KIND, type GmSessionRecord, parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
-import { MOVE_KINDS, type MoveKind, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
+import { MOVE_KINDS, type MoveKind, NOT_ENFORCED, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
 import { globalStop, recentDecisions } from "@fa/db";
 import { Flash } from "@/components/Flash";
 import { StopSwitch } from "@/components/StopSwitch";
 import { GmDesk } from "@/components/GmDesk";
 import { allLeagues, snapshotsOf } from "@/lib/data";
-import { gLeagueLimitsLine } from "@/lib/autopilot-limits";
+import { gLeagueLimitsLine, notEnforcedLines } from "@/lib/autopilot-limits";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 
@@ -94,6 +94,9 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
           </table>
         </div>
         <p className="muted" style={{ margin: "8px" }}>A move type moves up a tier only on your word (docs/DECISIONS.md). Limits: {gLeagueLimitsLine(policy.leagues.hawks?.limits, frontOfficeFile.gLeague)}; payroll stays under {policy.leagues.hawks?.limits.payrollCeiling}; never traded: {(policy.leagues.hawks?.limits.untouchable ?? []).join(", ")}.</p>
+        {notEnforcedLines(policy.leagues, NOT_ENFORCED).map((line) => (
+          <p key={line} className="muted" style={{ margin: "8px" }}>In the file, checked by no code: {line}.</p>
+        ))}
       </section>
       <section className="card tight" aria-labelledby="journal">
         <h2 id="journal" className="eyebrow" style={{ margin: "0 8px 8px" }}>Every decision</h2>

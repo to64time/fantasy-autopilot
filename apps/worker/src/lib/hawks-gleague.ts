@@ -18,11 +18,13 @@
  *
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
+import { autopilotPolicy } from "./autopilot";
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
+import { type Limits, gleagueBidLimits } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordDecision, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import {
@@ -276,6 +278,8 @@ export interface GleagueRunDeps {
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
   warn?: (message: string, data: Record<string, unknown>) => void;
   policy?: GleaguePolicy;
+  /** The autopilot file's Hawks limits (`leagues/autopilot.json`), for tests; the file's when left out. */
+  limits?: Limits;
   /** For tests: the feed's messages instead of the stored Slack reads. */
   messages?: FeedMessage[];
 }
@@ -352,9 +356,21 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   const recorded: string[] = [];
   const newRows: string[] = [];
   const period = { season, date: plan.date };
-  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false) => {
+  // The autopilot file's money limits on a bid (audit H-03: they were written down and checked nowhere). The planner
+  // keeps Kyle's own rules (front-office.json); these are the backstop behind it: a bid past the season's budget is
+  // not recorded, and one over the bid or month maximum never goes by itself, it waits for his Approve.
+  const limits = deps.limits ?? autopilotPolicy().leagues[HAWKS]?.limits ?? {};
+  const journal = async (outcome: "refuse" | "ask", subject: string, reasons: string[], facts: unknown) => {
+    try {
+      await recordDecision(db, { leagueId: HAWKS, kind: "gleague_bid", subject, tier: "approve", outcome, reasons, facts, source: "gleague-plan" });
+    } catch (e) {
+      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: "gleague_bid" });
+    }
+  };
+  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
     const level = settings.automation?.[type];
-    const policyNow = executionPolicy(level);
+    const policyNow = held.length && executionPolicy(level) === "auto" ? "after-approval" : executionPolicy(level);
+    if (held.length) autoRaise = false;
     // An outbid on a player the Hawks already bid on is answered by itself, inside the cap (Kyle's scope pick, Dec 6
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
@@ -376,7 +392,20 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     // A raise must be placed before the auction it answers closes (15 minutes' margin); any bid within 20 hours.
     const closes = b.kind === "raise" ? board.auctions.find((a) => a.key === b.key && a.status === "open" && !a.superseded)?.closesAt : undefined;
     const expires = new Date(Math.min(now.getTime() + 20 * 3_600_000, closes ? Date.parse(closes) - 15 * 60_000 : Number.POSITIVE_INFINITY));
-    await record("gleague_bid", { player: b.player, amount: b.amount, ...(b.fodsId ? { fodsId: b.fodsId } : {}) }, { kind: b.kind, autoRaise: b.kind === "raise" && policy.autoRaise, why: b.why, competeValue: b.competeValue, summary: `G League: bid $${b.amount.toLocaleString("en-US")} on ${b.player} (${b.why})`, text: `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}: ${b.why}.`, todo: `Place it on FODS's G-League page yourself ($${b.amount.toLocaleString("en-US")}), then tap Done.` }, expires, b.kind === "raise" && policy.autoRaise);
+    // Dollars already gone or held, this player's own waiting bid aside (a raise replaces it).
+    const spent = plan.money.spent;
+    const held = spent + plan.money.leading + Math.max(0, (plan.money.waiting ?? 0) - (pendingBids.get(b.key) ?? 0));
+    const check = gleagueBidLimits(limits, b.amount, { gleagueBudgetUsed: spent, gleagueMonthSpent: held });
+    const subject = `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}`;
+    if (check.refuse) {
+      deps.warn?.("G-League bid not recorded: the autopilot's limit refuses it", { player: b.player, amount: b.amount, why: check.refuse });
+      await journal("refuse", subject, [check.refuse], { amount: b.amount, spent });
+      continue;
+    }
+    const wouldGoAlone = executionPolicy(settings.automation?.gleague_bid) === "auto" || (b.kind === "raise" && policy.autoRaise && executionPolicy(settings.automation?.gleague_bid) !== "never");
+    if (check.lifts.length && wouldGoAlone) await journal("ask", subject, check.lifts, { amount: b.amount, spent, held });
+    const lifted = check.lifts.length > 0;
+    await record("gleague_bid", { player: b.player, amount: b.amount, ...(b.fodsId ? { fodsId: b.fodsId } : {}) }, { kind: b.kind, autoRaise: b.kind === "raise" && policy.autoRaise && !lifted, ...(lifted ? { held: check.lifts } : {}), why: b.why, competeValue: b.competeValue, summary: `G League: bid $${b.amount.toLocaleString("en-US")} on ${b.player} (${b.why})`, text: `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}: ${b.why}.`, todo: `Place it on FODS's G-League page yourself ($${b.amount.toLocaleString("en-US")}), then tap Done.` }, expires, b.kind === "raise" && policy.autoRaise, check.lifts);
   }
   for (const d of plan.drops ?? []) {
     // After a win past FODS's cap: the weakest bid signing goes by itself (policy.autoSwap; a day to be made).

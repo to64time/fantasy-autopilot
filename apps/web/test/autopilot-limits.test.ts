@@ -7,7 +7,8 @@ import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
 import frontOffice from "../../../leagues/hawks/front-office.json" with { type: "json" };
 import registry from "../../../leagues/leagues.json" with { type: "json" };
 import manifest, { APP_START_LEAGUE } from "../app/manifest";
-import { gLeagueLimitsLine } from "../lib/autopilot-limits";
+import { NOT_ENFORCED } from "@fa/autopilot";
+import { gLeagueLimitsLine, notEnforcedLines } from "../lib/autopilot-limits";
 import { tabOrder } from "../lib/today";
 
 describe("gLeagueLimitsLine", () => {
@@ -27,5 +28,14 @@ describe("the app's start address", () => {
     expect(first.id).toBe(APP_START_LEAGUE);
     expect(manifest().start_url).toBe(`/app/${first.id}`);
     expect(manifest().id).toBe("/inbox");
+  });
+});
+
+describe("notEnforcedLines (audit H-03)", () => {
+  it("names HypeSeason's add/drop count as a number no code checks, and nothing else", () => {
+    const lines = notEnforcedLines(policyFile.leagues, NOT_ENFORCED);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^hypeseason addDropsPerWeek \(2\): not enforced/);
+    expect(notEnforcedLines({ hawks: { limits: { autoMovesPerDay: 3 } } }, NOT_ENFORCED)).toEqual([]);
   });
 });

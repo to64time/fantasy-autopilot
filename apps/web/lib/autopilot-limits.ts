@@ -29,3 +29,17 @@ export function gLeagueLimitsLine(limits: GLeagueLimits | undefined, rules: GLea
   if (month !== undefined && month !== season) parts.push(`a bid that takes a month past ${usd(month)} waits for your Approve`);
   return parts.length ? `G-League bids ${parts.join(", ")}` : "G-League bids: no limit set";
 }
+
+/**
+ * The limits in the policy file that no code checks (audit H-03; `@fa/autopilot` NOT_ENFORCED), one line per league
+ * that sets one, so the page never shows a number as a protection that is not there. Empty when there is none.
+ */
+export function notEnforcedLines(leagues: Record<string, { limits: Record<string, unknown> }>, notEnforced: Record<string, string | undefined>): string[] {
+  const out: string[] = [];
+  for (const [league, p] of Object.entries(leagues)) {
+    for (const [limit, why] of Object.entries(notEnforced)) {
+      if (why && p.limits[limit] !== undefined) out.push(`${league} ${limit} (${String(p.limits[limit])}): ${why}`);
+    }
+  }
+  return out;
+}

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actionEvents, actions, expireLapsed, histories, leagues, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, autoActsSince, autopilotDecisions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
@@ -147,6 +147,58 @@ describe("the G-League run", () => {
       expect(h.get("f-won")!.at(-1)!.note).toMatch(/already been won/);
       expect(h.get("p-old")).toEqual([]);
       expect((await histories(db, [])).size).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the autopilot file's money limits on a bid: over the budget is not recorded, over the bid maximum never goes by itself (audit H-03)", async () => {
+    // At the `auto` level a bid inside the limits is submitted by itself, as before.
+    const inside = await setup({ gleague_bid: "auto" });
+    try {
+      await planGleagueRun(inside.db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      expect((await bids(inside.db)).map((b) => b.status)).toEqual(["submitted"]);
+      expect(await inside.db.select().from(autopilotDecisions)).toEqual([]);
+    } finally {
+      await inside.close();
+    }
+    // Over the file's bid maximum: the same bid waits for Kyle's Approve, and the journal says why.
+    const over = await setup({ gleague_bid: "auto" });
+    try {
+      await planGleagueRun(over.db, { now: NOW, policy, limits: { gleagueBidMax: 500, gleagueBudget: 100_000 }, messages: [], notify: async () => undefined });
+      const [row] = await bids(over.db);
+      expect(row?.status).toBe("awaiting_approval");
+      expect((row?.explanation as { held?: string[] }).held?.join(" ")).toMatch(/bid over \$500/);
+      expect((await over.db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.source])).toEqual([["gleague_bid", "ask", "gleague-plan"]]);
+    } finally {
+      await over.close();
+    }
+    // Past the season's budget: no row at all.
+    const broke = await setup({ gleague_bid: "auto" });
+    try {
+      const warned: string[] = [];
+      await planGleagueRun(broke.db, { now: NOW, policy, limits: { gleagueBudget: 500 }, messages: [], notify: async () => undefined, warn: (m) => void warned.push(m) });
+      expect(await bids(broke.db)).toEqual([]);
+      expect(warned.join(" ")).toMatch(/limit refuses/);
+      expect((await broke.db.select().from(autopilotDecisions)).map((d) => d.outcome)).toEqual(["refuse"]);
+    } finally {
+      await broke.close();
+    }
+  });
+
+  it("counts the day's automatic moves from the journal, lineups and reads aside", async () => {
+    const { db, close } = await setup();
+    try {
+      const row = (kind: string, outcome: string) => recordDecision(db, { leagueId: "hawks", kind, subject: kind, tier: "auto", outcome, reasons: [], source: "test" });
+      await row("set_lineup", "act");
+      await row("fa_offer", "act");
+      await row("fa_offer", "ask");
+      await row("roster_move", "act");
+      const dayAgo = new Date(Date.now() - 86_400_000);
+      expect(await autoActsSince(db, "hawks", dayAgo)).toBe(3);
+      expect(await autoActsSince(db, "hawks", dayAgo, ["set_lineup", "late_swap", "read_refresh"])).toBe(2);
+      expect(await autoActsSince(db, "gwinnett", dayAgo)).toBe(0);
+      expect(await autoActsSince(db, "hawks", new Date(Date.now() + 60_000))).toBe(0);
     } finally {
       await close();
     }

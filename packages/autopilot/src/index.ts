@@ -78,6 +78,11 @@ const limitsSchema = z
     /** [start, end) in Pacific hours when no message goes out, e.g. [23, 8]. */
     quietHoursPT: z.tuple([hour, hour]).optional(),
     autoMovesPerDay: z.number().int().nonnegative().optional(),
+    /**
+     * Not enforced (audit H-03): HypeSeason's pickups are made by the Yahoo executor, which never asks `decide`, and
+     * every one of them waits for Kyle's Approve (`add_drop` at approve). Kept as his number for the day a pickup may
+     * go by itself; `NOT_ENFORCED` says so on the autopilot page.
+     */
     addDropsPerWeek: z.number().int().nonnegative().optional(),
     /**
      * The tank guard (Kyle, Dec 10 2026, the tank tracker; docs/TANK-TRACKER.md): a move that costs at least this much
@@ -104,10 +109,46 @@ export const TRADE_KINDS: ReadonlySet<MoveKind> = new Set(["trade_pitch", "trade
 /** Kinds the tank guard leaves alone: the lineup (Kyle, Dec 6 2026: "Keep best lineups on auto") and the reads. */
 export const TANK_EXEMPT: ReadonlySet<MoveKind> = new Set(["set_lineup", "late_swap", "read_refresh"]);
 
+/**
+ * Kinds the daily count of automatic moves leaves alone (audit H-03): the lineup saves itself at every run of the day
+ * (Kyle, Oct 24 2026: lineups auto; three runs a day and more on an early tip or a refresh) and a read changes nothing,
+ * so neither counts toward `autoMovesPerDay` or is held by it.
+ */
+export const DAILY_CAP_EXEMPT: ReadonlySet<MoveKind> = TANK_EXEMPT;
+
+/**
+ * The G-League money limits on one bid (audit H-03), for `decide` and for the G-League plan, which records its bids by
+ * the levels in `leagues.json`: `refuse` when the bid would pass the season's budget, `lifts` for each reason it may
+ * not go by itself (over the bid maximum, over the month's maximum, or a spend figure nobody read: a limit whose state
+ * is missing holds the move for Approve rather than letting it pass).
+ */
+export function gleagueBidLimits(limits: Limits, amount: number, state: Pick<State, "gleagueBudgetUsed" | "gleagueMonthSpent">): { refuse?: string; lifts: string[] } {
+  const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+  const lifts: string[] = [];
+  if (limits.gleagueBudget !== undefined) {
+    if (state.gleagueBudgetUsed === undefined) lifts.push(`the G-League budget's spend is not known (limit ${usd(limits.gleagueBudget)})`);
+    else if (state.gleagueBudgetUsed + amount > limits.gleagueBudget) return { refuse: `over the G-League budget of ${usd(limits.gleagueBudget)}`, lifts };
+  }
+  if (limits.gleagueBidMax !== undefined && amount > limits.gleagueBidMax) lifts.push(`bid over ${usd(limits.gleagueBidMax)}`);
+  if (limits.gleagueMonthMax !== undefined) {
+    if (state.gleagueMonthSpent === undefined) lifts.push(`the month's G-League bids are not known (limit ${usd(limits.gleagueMonthMax)})`);
+    else if (state.gleagueMonthSpent + amount > limits.gleagueMonthMax) lifts.push(`over ${usd(limits.gleagueMonthMax)} this month`);
+  }
+  return { lifts };
+}
+
 /** Whether a move's tank effect is over the guard. */
 export function hurtsTank(t: { winsAdded: number; bottomThreeDrop: number }, guard: { winsAdded: number; bottomThreeDrop: number }): boolean {
   return t.bottomThreeDrop >= guard.bottomThreeDrop - 1e-9 || t.winsAdded >= guard.winsAdded - 1e-9;
 }
+
+/**
+ * Limits in the policy file that no code checks today (audit H-03), with why. The autopilot page shows the line under
+ * the league's limits, so the file never reads as a protection that is not there.
+ */
+export const NOT_ENFORCED: Partial<Record<keyof Limits, string>> = {
+  addDropsPerWeek: "not enforced: HypeSeason's pickups never go by themselves (each waits for Approve) and the Yahoo executor does not count them",
+};
 
 /** Parse a policy file; throws with every problem named, so a bad edit never loads half a policy. */
 export function loadPolicy(input: unknown): Policy {
@@ -158,9 +199,12 @@ export interface State {
   paused: boolean;
   /** Any reason the system cannot see well enough to act alone: a stale read, a sign-in prompt, a low budget. */
   blind?: string;
-  /** Moves this league's autopilot already made today (act + veto that ran). */
+  /**
+   * Moves this league's autopilot already made today, lineups and reads aside (`DAILY_CAP_EXEMPT`). Left out, a move
+   * the daily count applies to waits for Approve: a count nobody read is not zero (audit H-03).
+   */
   autoMovesToday?: number;
-  /** G-League dollars bid this month (open + won), and dollars spent of the season's budget. */
+  /** G-League dollars bid this month (open + won), and dollars spent of the season's budget. Left out, a bid waits for Approve. */
   gleagueMonthSpent?: number;
   gleagueBudgetUsed?: number;
   /** Messages to this counterparty today, and when the last one went. */
@@ -234,9 +278,8 @@ export function decide(policy: Policy, move: Move, state: State): Verdict {
       return refuse(`value ${move.valueDelta.toFixed(1)} is under the floor ${limits.tradeValueFloor}`);
     }
   }
-  if (move.kind === "gleague_bid" && move.amount !== undefined && limits.gleagueBudget !== undefined) {
-    if ((state.gleagueBudgetUsed ?? 0) + move.amount > limits.gleagueBudget) return refuse(`over the G-League budget of $${limits.gleagueBudget.toLocaleString("en-US")}`);
-  }
+  const gleague = move.kind === "gleague_bid" && move.amount !== undefined ? gleagueBidLimits(limits, move.amount, state) : undefined;
+  if (gleague?.refuse) return refuse(gleague.refuse);
 
   if (state.paused) return { outcome: "log", tier, reasons: [...reasons, "Stop is on: logged, not done"] };
   if (tier === "shadow" || tier === "kyle") return { outcome: OUTCOME_OF[tier], tier, reasons };
@@ -248,11 +291,11 @@ export function decide(policy: Policy, move: Move, state: State): Verdict {
     }
   };
   if (state.blind) lift("approve", `blind: ${state.blind}`);
-  if (limits.autoMovesPerDay !== undefined && (state.autoMovesToday ?? 0) >= limits.autoMovesPerDay) lift("approve", `${limits.autoMovesPerDay} automatic moves already today`);
-  if (move.kind === "gleague_bid" && move.amount !== undefined) {
-    if (limits.gleagueBidMax !== undefined && move.amount > limits.gleagueBidMax) lift("approve", `bid over $${limits.gleagueBidMax.toLocaleString("en-US")}`);
-    if (limits.gleagueMonthMax !== undefined && (state.gleagueMonthSpent ?? 0) + move.amount > limits.gleagueMonthMax) lift("approve", `over $${limits.gleagueMonthMax.toLocaleString("en-US")} this month`);
+  if (limits.autoMovesPerDay !== undefined && !DAILY_CAP_EXEMPT.has(move.kind)) {
+    if (state.autoMovesToday === undefined) lift("approve", `the day's count of automatic moves is not known (limit ${limits.autoMovesPerDay})`);
+    else if (state.autoMovesToday >= limits.autoMovesPerDay) lift("approve", `${limits.autoMovesPerDay} automatic moves already today`);
   }
+  for (const why of gleague?.lifts ?? []) lift("approve", why);
   if (move.payrollAfter !== undefined && move.ceiling !== undefined && move.payrollAfter > move.ceiling) lift("approve", `payroll after it passes ${limits.payrollCeiling ?? "the ceiling"}`);
   if (move.payrollAfter !== undefined && move.ceiling === undefined && limits.payrollCeiling) lift("approve", `payroll ceiling ${limits.payrollCeiling} not known for this move`);
   if (move.tank && limits.tankGuard && !TANK_EXEMPT.has(move.kind) && hurtsTank(move.tank, limits.tankGuard)) {
