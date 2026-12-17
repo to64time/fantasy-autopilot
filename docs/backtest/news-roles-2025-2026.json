@@ -1,0 +1,999 @@
+{
+ "prereg": "docs/backtest/PREREG-news-roles.md",
+ "ranAt": "2026-12-17T03:47:30.525Z",
+ "seasons": [
+  2025,
+  2026
+ ],
+ "decision": {
+  "hitter-role": {
+   "result": "tuned values adopted",
+   "tune": {
+    "items": 1197,
+    "judged": 1069,
+    "confirmed": 705,
+    "share": 0.659,
+    "players": 313,
+    "rate": 3.82,
+    "flipBacks": 252,
+    "flipBackShare": 0.211,
+    "examples": [
+     "2025-04-07 669003 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 663624 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 602104 starting every day now: started 8 of his club's last 10 games → no",
+     "2025-04-07 672386 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 608369 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 669701 starting every day now: started 8 of his club's last 10 games → no"
+    ]
+   },
+   "check": {
+    "items": 1167,
+    "judged": 1051,
+    "confirmed": 689,
+    "share": 0.656,
+    "players": 326,
+    "rate": 3.58,
+    "flipBacks": 258,
+    "flipBackShare": 0.221,
+    "examples": [
+     "2026-04-09 678554 out of the lineup most days now: started 3 of his club's last 10 games → yes",
+     "2026-04-10 642708 starting part of the time now: started 5 of his club's last 11 games → yes",
+     "2026-04-10 690976 starting every day now: started 9 of his club's last 11 games → yes",
+     "2026-04-10 687637 starting every day now: started 9 of his club's last 11 games → no",
+     "2026-04-10 592626 starting every day now: started 9 of his club's last 11 games → yes",
+     "2026-04-10 694497 starting every day now: started 9 of his club's last 11 games → yes"
+    ]
+   },
+   "grid": [
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1197,
+     "share": 0.659,
+     "rate": 3.82,
+     "flipBackShare": 0.211
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 761,
+     "share": 0.708,
+     "rate": 2.43,
+     "flipBackShare": 0.068
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":10,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1076,
+     "share": 0.658,
+     "rate": 3.44,
+     "flipBackShare": 0.202
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":10,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 665,
+     "share": 0.717,
+     "rate": 2.12,
+     "flipBackShare": 0.063
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.85,\"leaveEveryday\":0.65,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1077,
+     "share": 0.668,
+     "rate": 3.44,
+     "flipBackShare": 0.198
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":8,\"hitter\":{\"everyday\":0.85,\"leaveEveryday\":0.65,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 720,
+     "share": 0.718,
+     "rate": 2.3,
+     "flipBackShare": 0.067
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":10,\"hitter\":{\"everyday\":0.85,\"leaveEveryday\":0.65,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1006,
+     "share": 0.672,
+     "rate": 3.21,
+     "flipBackShare": 0.188
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":10,\"hitter\":{\"everyday\":0.85,\"leaveEveryday\":0.65,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 681,
+     "share": 0.732,
+     "rate": 2.18,
+     "flipBackShare": 0.066
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.75,\"leaveEveryday\":0.55,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1165,
+     "share": 0.665,
+     "rate": 3.72,
+     "flipBackShare": 0.221
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":8,\"hitter\":{\"everyday\":0.75,\"leaveEveryday\":0.55,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 688,
+     "share": 0.749,
+     "rate": 2.2,
+     "flipBackShare": 0.057
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":10,\"hitter\":{\"everyday\":0.75,\"leaveEveryday\":0.55,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 1101,
+     "share": 0.664,
+     "rate": 3.52,
+     "flipBackShare": 0.215
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":10,\"hitter\":{\"everyday\":0.75,\"leaveEveryday\":0.55,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 648,
+     "share": 0.746,
+     "rate": 2.07,
+     "flipBackShare": 0.06
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.5,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 945,
+     "share": 0.701,
+     "rate": 3.02,
+     "flipBackShare": 0.17
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.5,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 642,
+     "share": 0.738,
+     "rate": 2.05,
+     "flipBackShare": 0.055
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":10,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.5,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 835,
+     "share": 0.707,
+     "rate": 2.67,
+     "flipBackShare": 0.166
+    },
+    {
+     "rules": "{\"windowDays\":21,\"minClubGames\":10,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.5,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 549,
+     "share": 0.751,
+     "rate": 1.75,
+     "flipBackShare": 0.051
+    }
+   ],
+   "best": "{\"windowDays\":21,\"minClubGames\":10,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.5,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+   "bestTune": {
+    "items": 549,
+    "judged": 474,
+    "confirmed": 356,
+    "share": 0.751,
+    "players": 313,
+    "rate": 1.75,
+    "flipBacks": 28,
+    "flipBackShare": 0.051,
+    "examples": [
+     "2025-04-09 605141 starting every day now: started 10 of his club's last 12 games → yes",
+     "2025-04-10 663538 starting every day now: started 11 of his club's last 13 games → yes",
+     "2025-04-12 516782 starting part of the time now: started 6 of his club's last 13 games → yes",
+     "2025-04-12 686780 starting part of the time now: started 6 of his club's last 13 games → yes",
+     "2025-04-13 668715 starting every day now: started 12 of his club's last 15 games → yes",
+     "2025-04-13 682848 starting every day now: started 12 of his club's last 15 games → no"
+    ]
+   },
+   "bestCheck": {
+    "items": 589,
+    "judged": 524,
+    "confirmed": 370,
+    "share": 0.706,
+    "players": 326,
+    "rate": 1.81,
+    "flipBacks": 31,
+    "flipBackShare": 0.053,
+    "examples": [
+     "2026-04-11 642708 starting part of the time now: started 6 of his club's last 13 games → yes",
+     "2026-04-11 600869 out of the lineup most days now: started 4 of his club's last 14 games → yes",
+     "2026-04-12 682626 starting every day now: started 12 of his club's last 15 games → yes",
+     "2026-04-12 605170 starting every day now: started 12 of his club's last 15 games → no",
+     "2026-04-12 681351 starting every day now: started 12 of his club's last 15 games → yes",
+     "2026-04-12 657757 starting every day now: started 12 of his club's last 15 games → yes"
+    ]
+   }
+  },
+  "absent": {
+   "result": "default ships",
+   "tune": {
+    "items": 278,
+    "judged": 268,
+    "confirmed": 146,
+    "share": 0.545,
+    "players": 313,
+    "rate": 0.89,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2025-04-07 680574 out of the lineup 3 straight games (last start Apr 3), with no IL move: hurt or benched? → yes",
+     "2025-04-09 681146 out of the lineup 3 straight games (last start Apr 4), with no IL move: hurt or benched? → no",
+     "2025-04-12 657041 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → yes",
+     "2025-04-13 665833 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → no",
+     "2025-04-14 686668 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+     "2025-04-16 673548 out of the lineup 3 straight games (last start Apr 12), with no IL move: hurt or benched? → no"
+    ]
+   },
+   "check": {
+    "items": 260,
+    "judged": 245,
+    "confirmed": 153,
+    "share": 0.624,
+    "players": 326,
+    "rate": 0.8,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2026-04-11 672356 out of the lineup 3 straight games (last start Apr 6), with no IL move: hurt or benched? → yes",
+     "2026-04-14 693304 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+     "2026-04-14 694671 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+     "2026-04-14 672515 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+     "2026-04-16 650859 out of the lineup 3 straight games (last start Apr 11), with no IL move: hurt or benched? → no",
+     "2026-04-17 656555 out of the lineup 3 straight games (last start Apr 13), with no IL move: hurt or benched? → no"
+    ]
+   }
+  },
+  "pitcher-rotation": {
+   "result": "rides along (priority 2): bar not met",
+   "tune": {
+    "items": 134,
+    "judged": 114,
+    "confirmed": 68,
+    "share": 0.596,
+    "players": 404,
+    "rate": 0.33,
+    "flipBacks": 19,
+    "flipBackShare": 0.142,
+    "examples": [
+     "2025-04-10 641302 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → no",
+     "2025-04-15 660730 moved from the rotation to the bullpen: 1 start, 2 relief (0 SV, 0 HLD) in his club's last 13 games → yes",
+     "2025-04-15 695418 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 607067 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 687473 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-25 641302 moved from the rotation to the bullpen: 1 start, 2 relief (1 SV, 0 HLD) in his club's last 13 games → no"
+    ]
+   },
+   "check": {
+    "items": 216,
+    "judged": 182,
+    "confirmed": 89,
+    "share": 0.489,
+    "players": 415,
+    "rate": 0.52,
+    "flipBacks": 51,
+    "flipBackShare": 0.236,
+    "examples": [
+     "2026-04-13 623474 moved into the rotation: 2 starts, 4 relief (1 SV, 1 HLD) in his club's last 13 games → no",
+     "2026-04-16 669372 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-20 571945 moved from the rotation to the bullpen: 1 start, 2 relief (0 SV, 0 HLD) in his club's last 13 games → no",
+     "2026-04-20 676571 moved into the rotation: 2 starts, 6 relief (0 SV, 1 HLD) in his club's last 13 games → yes",
+     "2026-04-21 607067 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-22 680802 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 13 games → no"
+    ]
+   },
+   "grid": [
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 134,
+     "share": 0.596,
+     "rate": 0.33,
+     "flipBackShare": 0.142
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 134,
+     "share": 0.596,
+     "rate": 0.33,
+     "flipBackShare": 0.142
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 124,
+     "share": 0.593,
+     "rate": 0.31,
+     "flipBackShare": 0.129
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 124,
+     "share": 0.593,
+     "rate": 0.31,
+     "flipBackShare": 0.129
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 102,
+     "share": 0.64,
+     "rate": 0.25,
+     "flipBackShare": 0.069
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 102,
+     "share": 0.64,
+     "rate": 0.25,
+     "flipBackShare": 0.069
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 100,
+     "share": 0.651,
+     "rate": 0.25,
+     "flipBackShare": 0.06
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 100,
+     "share": 0.651,
+     "rate": 0.25,
+     "flipBackShare": 0.06
+    }
+   ],
+   "best": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+   "bestTune": {
+    "items": 100,
+    "judged": 86,
+    "confirmed": 56,
+    "share": 0.651,
+    "players": 404,
+    "rate": 0.25,
+    "flipBacks": 6,
+    "flipBackShare": 0.06,
+    "examples": [
+     "2025-04-15 695418 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 607067 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 687473 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-27 656457 moved into the rotation: 2 starts, 4 relief (0 SV, 0 HLD) in his club's last 13 games → no",
+     "2025-04-28 641302 moved from the rotation to the bullpen: 1 start, 3 relief (1 SV, 0 HLD) in his club's last 13 games → no",
+     "2025-05-05 450203 moved from the rotation to the bullpen: 0 starts, 3 relief (0 SV, 0 HLD) in his club's last 12 games → no"
+    ]
+   },
+   "bestCheck": {
+    "items": 148,
+    "judged": 124,
+    "confirmed": 66,
+    "share": 0.532,
+    "players": 415,
+    "rate": 0.36,
+    "flipBacks": 18,
+    "flipBackShare": 0.122,
+    "examples": [
+     "2026-04-13 623474 moved into the rotation: 2 starts, 4 relief (1 SV, 1 HLD) in his club's last 13 games → no",
+     "2026-04-16 669372 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-20 676571 moved into the rotation: 2 starts, 6 relief (0 SV, 1 HLD) in his club's last 13 games → yes",
+     "2026-04-22 680802 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 13 games → no",
+     "2026-04-25 571945 moved from the rotation to the bullpen: 0 starts, 3 relief (0 SV, 0 HLD) in his club's last 14 games → no",
+     "2026-04-26 691799 moved from the rotation to the bullpen: 1 start, 4 relief (0 SV, 0 HLD) in his club's last 12 games → yes"
+    ]
+   }
+  },
+  "closer": {
+   "result": "rides along (priority 2): bar not met",
+   "tune": {
+    "items": 164,
+    "judged": 151,
+    "confirmed": 82,
+    "share": 0.543,
+    "players": 220,
+    "rate": 0.75,
+    "flipBacks": 21,
+    "flipBackShare": 0.128,
+    "examples": [
+     "2025-04-02 519151 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 7 games → yes",
+     "2025-04-05 547973 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-05 695243 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-06 640448 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-06 656945 now closing: 0 starts, 5 relief (2 SV, 1 HLD) in his club's last 8 games → yes",
+     "2025-04-07 608032 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 9 games → yes"
+    ]
+   },
+   "check": {
+    "items": 170,
+    "judged": 158,
+    "confirmed": 71,
+    "share": 0.449,
+    "players": 227,
+    "rate": 0.75,
+    "flipBacks": 18,
+    "flipBackShare": 0.106,
+    "examples": [
+     "2026-04-09 656546 now closing: 0 starts, 7 relief (2 SV, 0 HLD) in his club's last 12 games → no",
+     "2026-04-10 622554 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-11 641329 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-12 690925 now closing: 0 starts, 6 relief (2 SV, 1 HLD) in his club's last 12 games → no",
+     "2026-04-15 445276 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-15 681402 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → no"
+    ]
+   },
+   "grid": [
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 164,
+     "share": 0.543,
+     "rate": 0.75,
+     "flipBackShare": 0.128
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 93,
+     "share": 0.628,
+     "rate": 0.42,
+     "flipBackShare": 0.065
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 164,
+     "share": 0.543,
+     "rate": 0.75,
+     "flipBackShare": 0.128
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 93,
+     "share": 0.628,
+     "rate": 0.42,
+     "flipBackShare": 0.065
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 160,
+     "share": 0.537,
+     "rate": 0.73,
+     "flipBackShare": 0.125
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 90,
+     "share": 0.627,
+     "rate": 0.41,
+     "flipBackShare": 0.067
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 160,
+     "share": 0.537,
+     "rate": 0.73,
+     "flipBackShare": 0.125
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":3,\"noStartDays\":14,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 90,
+     "share": 0.627,
+     "rate": 0.41,
+     "flipBackShare": 0.067
+    }
+   ],
+   "best": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":3,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+   "bestTune": {
+    "items": 93,
+    "judged": 86,
+    "confirmed": 54,
+    "share": 0.628,
+    "players": 220,
+    "rate": 0.42,
+    "flipBacks": 6,
+    "flipBackShare": 0.065,
+    "examples": [
+     "2025-04-03 592426 now closing: 0 starts, 4 relief (3 SV, 0 HLD) in his club's last 7 games → yes",
+     "2025-04-03 656546 now closing: 0 starts, 4 relief (3 SV, 0 HLD) in his club's last 7 games → no",
+     "2025-04-03 662253 now closing: 0 starts, 3 relief (3 SV, 0 HLD) in his club's last 7 games → yes",
+     "2025-04-03 663158 now closing: 0 starts, 3 relief (3 SV, 0 HLD) in his club's last 7 games → yes",
+     "2025-04-04 623352 now closing: 0 starts, 3 relief (3 SV, 0 HLD) in his club's last 7 games → no",
+     "2025-04-05 519151 now closing: 0 starts, 4 relief (3 SV, 0 HLD) in his club's last 8 games → no"
+    ]
+   },
+   "bestCheck": {
+    "items": 62,
+    "judged": 58,
+    "confirmed": 31,
+    "share": 0.534,
+    "players": 227,
+    "rate": 0.27,
+    "flipBacks": 3,
+    "flipBackShare": 0.048,
+    "examples": [
+     "2026-04-13 596001 now closing: 0 starts, 6 relief (3 SV, 1 HLD) in his club's last 12 games → no",
+     "2026-04-13 622554 now closing: 0 starts, 4 relief (3 SV, 0 HLD) in his club's last 13 games → yes",
+     "2026-04-15 628452 now closing: 0 starts, 5 relief (3 SV, 0 HLD) in his club's last 13 games → yes",
+     "2026-04-15 641329 now closing: 0 starts, 5 relief (3 SV, 0 HLD) in his club's last 11 games → yes",
+     "2026-04-16 445276 now closing: 0 starts, 4 relief (3 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-16 669270 now closing: 0 starts, 4 relief (3 SV, 1 HLD) in his club's last 8 games → no"
+    ]
+   }
+  },
+  "skipped": {
+   "result": "rides along (priority 2): bar not met",
+   "tune": {
+    "items": 74,
+    "judged": 73,
+    "confirmed": 12,
+    "share": 0.164,
+    "players": 184,
+    "rate": 0.4,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2025-04-28 695549 no start since Apr 18 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-04 666142 no start since Apr 24 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-05 669713 no start since Apr 25 while his club played 8, with no IL move: skipped or hurt? → yes",
+     "2025-05-10 669203 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2025-05-16 700249 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-19 808963 no start since May 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   },
+   "check": {
+    "items": 80,
+    "judged": 77,
+    "confirmed": 40,
+    "share": 0.519,
+    "players": 188,
+    "rate": 0.43,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2026-05-10 702070 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2026-05-11 656550 no start since May 1 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-14 624133 no start since May 3 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-16 543135 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-28 663903 no start since May 17 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-06-20 675512 no start since Jun 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   },
+   "grid": [
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+     "items": 74,
+     "share": 0.164,
+     "rate": 0.4,
+     "flipBackShare": null
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":12,\"skippedClubGames\":10}}",
+     "items": 48,
+     "share": 0.104,
+     "rate": 0.26,
+     "flipBackShare": null
+    },
+    {
+     "rules": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":14,\"skippedClubGames\":10}}",
+     "items": 46,
+     "share": 0.109,
+     "rate": 0.25,
+     "flipBackShare": null
+    }
+   ],
+   "best": "{\"windowDays\":14,\"minClubGames\":8,\"hitter\":{\"everyday\":0.8,\"leaveEveryday\":0.6,\"bench\":0.3,\"leaveBench\":0.45,\"absentGames\":3},\"pitcher\":{\"closerSaves\":2,\"setupHolds\":2,\"reliefInARow\":2,\"noStartDays\":10,\"skippedDays\":10,\"skippedClubGames\":8}}",
+   "bestTune": {
+    "items": 74,
+    "judged": 73,
+    "confirmed": 12,
+    "share": 0.164,
+    "players": 184,
+    "rate": 0.4,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2025-04-28 695549 no start since Apr 18 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-04 666142 no start since Apr 24 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-05 669713 no start since Apr 25 while his club played 8, with no IL move: skipped or hurt? → yes",
+     "2025-05-10 669203 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2025-05-16 700249 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-19 808963 no start since May 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   },
+   "bestCheck": {
+    "items": 80,
+    "judged": 77,
+    "confirmed": 40,
+    "share": 0.519,
+    "players": 188,
+    "rate": 0.43,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2026-05-10 702070 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2026-05-11 656550 no start since May 1 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-14 624133 no start since May 3 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-16 543135 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-28 663903 no start since May 17 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-06-20 675512 no start since Jun 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   }
+  }
+ },
+ "final": {
+  "rules": {
+   "windowDays": 21,
+   "minClubGames": 10,
+   "hitter": {
+    "everyday": 0.8,
+    "leaveEveryday": 0.5,
+    "bench": 0.3,
+    "leaveBench": 0.45,
+    "absentGames": 3
+   },
+   "pitcher": {
+    "closerSaves": 2,
+    "setupHolds": 2,
+    "reliefInARow": 2,
+    "noStartDays": 10,
+    "skippedDays": 10,
+    "skippedClubGames": 8
+   }
+  },
+  "seasons": {
+   "2025": {
+    "hitter-role": {
+     "items": 549,
+     "judged": 474,
+     "confirmed": 356,
+     "share": 0.751,
+     "players": 313,
+     "rate": 1.75,
+     "flipBacks": 28,
+     "flipBackShare": 0.051,
+     "examples": [
+      "2025-04-09 605141 starting every day now: started 10 of his club's last 12 games → yes",
+      "2025-04-10 663538 starting every day now: started 11 of his club's last 13 games → yes",
+      "2025-04-12 516782 starting part of the time now: started 6 of his club's last 13 games → yes",
+      "2025-04-12 686780 starting part of the time now: started 6 of his club's last 13 games → yes",
+      "2025-04-13 668715 starting every day now: started 12 of his club's last 15 games → yes",
+      "2025-04-13 682848 starting every day now: started 12 of his club's last 15 games → no"
+     ]
+    },
+    "absent": {
+     "items": 309,
+     "judged": 291,
+     "confirmed": 154,
+     "share": 0.529,
+     "players": 313,
+     "rate": 0.99,
+     "flipBacks": 0,
+     "flipBackShare": null,
+     "examples": [
+      "2025-04-12 657041 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → yes",
+      "2025-04-13 665833 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → no",
+      "2025-04-14 686668 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+      "2025-04-16 673548 out of the lineup 3 straight games (last start Apr 12), with no IL move: hurt or benched? → no",
+      "2025-04-16 602104 out of the lineup 3 straight games (last start Apr 9), with no IL move: hurt or benched? → no",
+      "2025-04-17 543807 out of the lineup 3 straight games (last start Apr 13), with no IL move: hurt or benched? → no"
+     ]
+    },
+    "pitcher-rotation": {
+     "items": 157,
+     "judged": 137,
+     "confirmed": 81,
+     "share": 0.591,
+     "players": 404,
+     "rate": 0.39,
+     "flipBacks": 36,
+     "flipBackShare": 0.229,
+     "examples": [
+      "2025-04-10 641302 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → no",
+      "2025-04-15 660730 moved from the rotation to the bullpen: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 17 games → yes",
+      "2025-04-15 695418 moved into the rotation: 2 starts, 3 relief (0 SV, 0 HLD) in his club's last 16 games → yes",
+      "2025-04-19 607067 moved into the rotation: 2 starts, 3 relief (1 SV, 0 HLD) in his club's last 18 games → yes",
+      "2025-04-19 687473 moved into the rotation: 2 starts, 4 relief (0 SV, 0 HLD) in his club's last 17 games → yes",
+      "2025-04-25 641302 moved from the rotation to the bullpen: 3 starts, 2 relief (1 SV, 0 HLD) in his club's last 19 games → no"
+     ]
+    },
+    "closer": {
+     "items": 183,
+     "judged": 164,
+     "confirmed": 84,
+     "share": 0.512,
+     "players": 220,
+     "rate": 0.83,
+     "flipBacks": 33,
+     "flipBackShare": 0.18,
+     "examples": [
+      "2025-04-02 519151 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+      "2025-04-02 656945 now closing: 0 starts, 5 relief (2 SV, 1 HLD) in his club's last 7 games → yes",
+      "2025-04-05 547973 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+      "2025-04-05 695243 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+      "2025-04-06 640448 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+      "2025-04-07 608032 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 9 games → yes"
+     ]
+    },
+    "skipped": {
+     "items": 65,
+     "judged": 64,
+     "confirmed": 11,
+     "share": 0.172,
+     "players": 184,
+     "rate": 0.35,
+     "flipBacks": 0,
+     "flipBackShare": null,
+     "examples": [
+      "2025-04-28 695549 no start since Apr 18 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2025-05-04 666142 no start since Apr 24 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2025-05-05 669713 no start since Apr 25 while his club played 8, with no IL move: skipped or hurt? → yes",
+      "2025-05-10 669203 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+      "2025-05-16 700249 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2025-05-19 808963 no start since May 9 while his club played 8, with no IL move: skipped or hurt? → no"
+     ]
+    }
+   },
+   "2026": {
+    "hitter-role": {
+     "items": 589,
+     "judged": 524,
+     "confirmed": 370,
+     "share": 0.706,
+     "players": 326,
+     "rate": 1.81,
+     "flipBacks": 31,
+     "flipBackShare": 0.053,
+     "examples": [
+      "2026-04-11 642708 starting part of the time now: started 6 of his club's last 13 games → yes",
+      "2026-04-11 600869 out of the lineup most days now: started 4 of his club's last 14 games → yes",
+      "2026-04-12 682626 starting every day now: started 12 of his club's last 15 games → yes",
+      "2026-04-12 605170 starting every day now: started 12 of his club's last 15 games → no",
+      "2026-04-12 681351 starting every day now: started 12 of his club's last 15 games → yes",
+      "2026-04-12 657757 starting every day now: started 12 of his club's last 15 games → yes"
+     ]
+    },
+    "absent": {
+     "items": 325,
+     "judged": 300,
+     "confirmed": 176,
+     "share": 0.587,
+     "players": 326,
+     "rate": 1,
+     "flipBacks": 0,
+     "flipBackShare": null,
+     "examples": [
+      "2026-04-11 672356 out of the lineup 3 straight games (last start Apr 6), with no IL move: hurt or benched? → yes",
+      "2026-04-14 693304 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+      "2026-04-14 694671 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+      "2026-04-14 672515 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+      "2026-04-15 660844 out of the lineup 3 straight games (last start Apr 11), with no IL move: hurt or benched? → no",
+      "2026-04-18 686555 out of the lineup 3 straight games (last start Apr 14), with no IL move: hurt or benched? → no"
+     ]
+    },
+    "pitcher-rotation": {
+     "items": 244,
+     "judged": 208,
+     "confirmed": 99,
+     "share": 0.476,
+     "players": 415,
+     "rate": 0.59,
+     "flipBacks": 68,
+     "flipBackShare": 0.279,
+     "examples": [
+      "2026-04-13 623474 moved into the rotation: 2 starts, 6 relief (1 SV, 1 HLD) in his club's last 16 games → no",
+      "2026-04-15 676571 moved into the rotation: 2 starts, 8 relief (0 SV, 3 HLD) in his club's last 17 games → yes",
+      "2026-04-16 669372 moved into the rotation: 2 starts, 3 relief (0 SV, 0 HLD) in his club's last 18 games → yes",
+      "2026-04-17 687075 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 17 games → yes",
+      "2026-04-20 571945 moved from the rotation to the bullpen: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 19 games → no",
+      "2026-04-21 607067 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 18 games → yes"
+     ]
+    },
+    "closer": {
+     "items": 210,
+     "judged": 194,
+     "confirmed": 87,
+     "share": 0.448,
+     "players": 227,
+     "rate": 0.93,
+     "flipBacks": 34,
+     "flipBackShare": 0.162,
+     "examples": [
+      "2026-04-09 656546 now closing: 0 starts, 7 relief (2 SV, 0 HLD) in his club's last 12 games → no",
+      "2026-04-10 622554 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 13 games → yes",
+      "2026-04-11 445276 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 14 games → yes",
+      "2026-04-11 641329 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 13 games → yes",
+      "2026-04-12 690925 now closing: 0 starts, 7 relief (2 SV, 1 HLD) in his club's last 14 games → no",
+      "2026-04-15 643410 now closing: 0 starts, 8 relief (2 SV, 0 HLD) in his club's last 17 games → no"
+     ]
+    },
+    "skipped": {
+     "items": 71,
+     "judged": 68,
+     "confirmed": 33,
+     "share": 0.485,
+     "players": 188,
+     "rate": 0.38,
+     "flipBacks": 0,
+     "flipBackShare": null,
+     "examples": [
+      "2026-05-10 702070 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+      "2026-05-11 656550 no start since May 1 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2026-05-14 624133 no start since May 3 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2026-05-16 543135 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2026-05-28 663903 no start since May 17 while his club played 8, with no IL move: skipped or hurt? → no",
+      "2026-06-20 675512 no start since Jun 9 while his club played 8, with no IL move: skipped or hurt? → no"
+     ]
+    }
+   }
+  }
+ },
+ "defaults": {
+  "2025": {
+   "hitter-role": {
+    "items": 1197,
+    "judged": 1069,
+    "confirmed": 705,
+    "share": 0.659,
+    "players": 313,
+    "rate": 3.82,
+    "flipBacks": 252,
+    "flipBackShare": 0.211,
+    "examples": [
+     "2025-04-07 669003 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 663624 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 602104 starting every day now: started 8 of his club's last 10 games → no",
+     "2025-04-07 672386 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 608369 starting every day now: started 8 of his club's last 10 games → yes",
+     "2025-04-07 669701 starting every day now: started 8 of his club's last 10 games → no"
+    ]
+   },
+   "absent": {
+    "items": 278,
+    "judged": 268,
+    "confirmed": 146,
+    "share": 0.545,
+    "players": 313,
+    "rate": 0.89,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2025-04-07 680574 out of the lineup 3 straight games (last start Apr 3), with no IL move: hurt or benched? → yes",
+     "2025-04-09 681146 out of the lineup 3 straight games (last start Apr 4), with no IL move: hurt or benched? → no",
+     "2025-04-12 657041 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → yes",
+     "2025-04-13 665833 out of the lineup 3 straight games (last start Apr 8), with no IL move: hurt or benched? → no",
+     "2025-04-14 686668 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+     "2025-04-16 673548 out of the lineup 3 straight games (last start Apr 12), with no IL move: hurt or benched? → no"
+    ]
+   },
+   "pitcher-rotation": {
+    "items": 134,
+    "judged": 114,
+    "confirmed": 68,
+    "share": 0.596,
+    "players": 404,
+    "rate": 0.33,
+    "flipBacks": 19,
+    "flipBackShare": 0.142,
+    "examples": [
+     "2025-04-10 641302 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → no",
+     "2025-04-15 660730 moved from the rotation to the bullpen: 1 start, 2 relief (0 SV, 0 HLD) in his club's last 13 games → yes",
+     "2025-04-15 695418 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 607067 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-19 687473 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2025-04-25 641302 moved from the rotation to the bullpen: 1 start, 2 relief (1 SV, 0 HLD) in his club's last 13 games → no"
+    ]
+   },
+   "closer": {
+    "items": 164,
+    "judged": 151,
+    "confirmed": 82,
+    "share": 0.543,
+    "players": 220,
+    "rate": 0.75,
+    "flipBacks": 21,
+    "flipBackShare": 0.128,
+    "examples": [
+     "2025-04-02 519151 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 7 games → yes",
+     "2025-04-05 547973 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-05 695243 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-06 640448 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 8 games → yes",
+     "2025-04-06 656945 now closing: 0 starts, 5 relief (2 SV, 1 HLD) in his club's last 8 games → yes",
+     "2025-04-07 608032 now closing: 0 starts, 4 relief (2 SV, 0 HLD) in his club's last 9 games → yes"
+    ]
+   },
+   "skipped": {
+    "items": 74,
+    "judged": 73,
+    "confirmed": 12,
+    "share": 0.164,
+    "players": 184,
+    "rate": 0.4,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2025-04-28 695549 no start since Apr 18 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-04 666142 no start since Apr 24 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-05 669713 no start since Apr 25 while his club played 8, with no IL move: skipped or hurt? → yes",
+     "2025-05-10 669203 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2025-05-16 700249 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2025-05-19 808963 no start since May 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   }
+  },
+  "2026": {
+   "hitter-role": {
+    "items": 1167,
+    "judged": 1051,
+    "confirmed": 689,
+    "share": 0.656,
+    "players": 326,
+    "rate": 3.58,
+    "flipBacks": 258,
+    "flipBackShare": 0.221,
+    "examples": [
+     "2026-04-09 678554 out of the lineup most days now: started 3 of his club's last 10 games → yes",
+     "2026-04-10 642708 starting part of the time now: started 5 of his club's last 11 games → yes",
+     "2026-04-10 690976 starting every day now: started 9 of his club's last 11 games → yes",
+     "2026-04-10 687637 starting every day now: started 9 of his club's last 11 games → no",
+     "2026-04-10 592626 starting every day now: started 9 of his club's last 11 games → yes",
+     "2026-04-10 694497 starting every day now: started 9 of his club's last 11 games → yes"
+    ]
+   },
+   "absent": {
+    "items": 260,
+    "judged": 245,
+    "confirmed": 153,
+    "share": 0.624,
+    "players": 326,
+    "rate": 0.8,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2026-04-11 672356 out of the lineup 3 straight games (last start Apr 6), with no IL move: hurt or benched? → yes",
+     "2026-04-14 693304 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+     "2026-04-14 694671 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → no",
+     "2026-04-14 672515 out of the lineup 3 straight games (last start Apr 10), with no IL move: hurt or benched? → yes",
+     "2026-04-16 650859 out of the lineup 3 straight games (last start Apr 11), with no IL move: hurt or benched? → no",
+     "2026-04-17 656555 out of the lineup 3 straight games (last start Apr 13), with no IL move: hurt or benched? → no"
+    ]
+   },
+   "pitcher-rotation": {
+    "items": 216,
+    "judged": 182,
+    "confirmed": 89,
+    "share": 0.489,
+    "players": 415,
+    "rate": 0.52,
+    "flipBacks": 51,
+    "flipBackShare": 0.236,
+    "examples": [
+     "2026-04-13 623474 moved into the rotation: 2 starts, 4 relief (1 SV, 1 HLD) in his club's last 13 games → no",
+     "2026-04-16 669372 moved into the rotation: 2 starts, 2 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-20 571945 moved from the rotation to the bullpen: 1 start, 2 relief (0 SV, 0 HLD) in his club's last 13 games → no",
+     "2026-04-20 676571 moved into the rotation: 2 starts, 6 relief (0 SV, 1 HLD) in his club's last 13 games → yes",
+     "2026-04-21 607067 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-22 680802 moved into the rotation: 2 starts, 1 relief (0 SV, 0 HLD) in his club's last 13 games → no"
+    ]
+   },
+   "closer": {
+    "items": 170,
+    "judged": 158,
+    "confirmed": 71,
+    "share": 0.449,
+    "players": 227,
+    "rate": 0.75,
+    "flipBacks": 18,
+    "flipBackShare": 0.106,
+    "examples": [
+     "2026-04-09 656546 now closing: 0 starts, 7 relief (2 SV, 0 HLD) in his club's last 12 games → no",
+     "2026-04-10 622554 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-11 641329 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-12 690925 now closing: 0 starts, 6 relief (2 SV, 1 HLD) in his club's last 12 games → no",
+     "2026-04-15 445276 now closing: 0 starts, 3 relief (2 SV, 0 HLD) in his club's last 12 games → yes",
+     "2026-04-15 681402 now closing: 0 starts, 5 relief (2 SV, 0 HLD) in his club's last 12 games → no"
+    ]
+   },
+   "skipped": {
+    "items": 80,
+    "judged": 77,
+    "confirmed": 40,
+    "share": 0.519,
+    "players": 188,
+    "rate": 0.43,
+    "flipBacks": 0,
+    "flipBackShare": null,
+    "examples": [
+     "2026-05-10 702070 no start since Apr 30 while his club played 9, with no IL move: skipped or hurt? → no",
+     "2026-05-11 656550 no start since May 1 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-14 624133 no start since May 3 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-16 543135 no start since May 6 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-05-28 663903 no start since May 17 while his club played 8, with no IL move: skipped or hurt? → no",
+     "2026-06-20 675512 no start since Jun 9 while his club played 8, with no IL move: skipped or hurt? → no"
+    ]
+   }
+  }
+ }
+}

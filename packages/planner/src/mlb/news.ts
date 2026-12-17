@@ -70,10 +70,12 @@ export const DEFAULT_NEWS_CONFIG: NewsConfig = {
   maxLines: 8,
   keepDays: 30,
   searchesPerRead: 5,
+  // The role rules as the study of 2025 and 2026 set them (docs/backtest/PREREG-news-roles.md, news-roles-2025-2026.json):
+  // the hitters' rule tuned on 2025 (21 days, 10 club games, leaving everyday below 0.50), checked on 2026.
   roles: {
-    windowDays: 14,
-    minClubGames: 8,
-    hitter: { everyday: 0.8, leaveEveryday: 0.6, bench: 0.3, leaveBench: 0.45, absentGames: 3 },
+    windowDays: 21,
+    minClubGames: 10,
+    hitter: { everyday: 0.8, leaveEveryday: 0.5, bench: 0.3, leaveBench: 0.45, absentGames: 3 },
     pitcher: { closerSaves: 2, setupHolds: 2, reliefInARow: 2, noStartDays: 10, skippedDays: 10, skippedClubGames: 8 },
   },
   extra: [],
@@ -254,6 +256,8 @@ export type NewsKind =
   | "hurt-update"
   | "hurt-off"
   | "role"
+  | "rotation"
+  | "closer"
   | "absent"
   | "skipped"
   | "moved";
@@ -415,7 +419,7 @@ function farmMove(t: MlbTransaction, clubs: ReadonlyMap<number, MlbClub> | undef
 }
 
 /** Moves that change where a player is: a role is read only from games after the last of them. */
-const ROSTER_MOVES: ReadonlySet<NewsKind> = new Set(["il", "il-60", "il-off", "up", "down", "selected", "dfa", "outright", "released", "claimed", "traded", "signed", "returned", "rule5", "personal", "restricted", "suspended"]);
+export const ROSTER_MOVES: ReadonlySet<NewsKind> = new Set(["il", "il-60", "il-off", "up", "down", "selected", "dfa", "outright", "released", "claimed", "traded", "signed", "returned", "rule5", "personal", "restricted", "suspended"]);
 
 /* ------------------------------------------------------------ how much it matters ------------------------------------------------------------ */
 
@@ -461,9 +465,14 @@ const PRIORITY: Record<NewsKind, [number, number, number, number]> = {
   hurt: [4, 3, 2, 3],
   "hurt-update": [2, 2, 1, 2],
   "hurt-off": [2, 2, 1, 2],
+  // From MLB's box scores, as the study of 2025 and 2026 left them (docs/BASEBALL-NEWS.md): a hitter's role and an
+  // absence ring; a starter moved to or from the bullpen, a closer change and a skipped start were right too seldom
+  // (45-65%, 16-52%) and ride along.
   role: [3, 3, 2, 3],
+  rotation: [2, 2, 2, 2],
+  closer: [2, 2, 2, 2],
   absent: [3, 2, 1, 2],
-  skipped: [3, 2, 1, 2],
+  skipped: [2, 2, 1, 2],
   moved: [3, 3, 2, 3],
 };
 
@@ -632,7 +641,8 @@ export function readRoles(input: {
     roles[key] = prev && prev.role === next ? { ...prev, evidence } : { role: next, since: today, evidence };
     if (prev && prev.role !== next) {
       const headline = roleHeadline(prev.role, next);
-      if (headline) items.push({ key: `role:${w.mlbam}:${next}:${today}`, mlbam: w.mlbam, kind: "role", day: today, headline: `${headline}: ${evidence}`, source: "box scores" });
+      const kind: NewsKind = !pitcher ? "role" : next === "closer" || prev.role === "closer" ? (next === "rotation" || prev.role === "rotation" ? "rotation" : "closer") : "rotation";
+      if (headline) items.push({ key: `role:${w.mlbam}:${next}:${today}`, mlbam: w.mlbam, kind, day: today, headline: `${headline}: ${evidence}`, source: "box scores" });
     }
   }
   return { roles, items };
@@ -779,9 +789,9 @@ function noteFor(kind: NewsKind, w: Watched, inSeason: boolean, pending: boolean
   if (inSeason && (g === "depth" || g === "farm") && (kind === "up" || kind === "selected")) notes.push("The 8:30 AM call-up check weighs bringing him up on FODS.");
   if (inSeason && g === "core" && (kind === "down" || kind === "outright" || kind === "dfa")) notes.push("He scores nothing while off an MLB roster: the morning call-up check looks for his replacement.");
   const bid = w.tags.find((t) => t.kind === "bid") as Extract<WatchTag, { kind: "bid" }> | undefined;
-  if (bid && ["il", "il-60", "hurt", "signed", "traded", "retired", "suspended", "down", "role"].includes(kind)) notes.push(`He is on your bid list (${bid.role === "backup" ? "backup" : bid.open === "answer" ? "bid on an answer" : "bid now"}): weigh this before you approve his bid.`);
+  if (bid && ["il", "il-60", "hurt", "signed", "traded", "retired", "suspended", "down", "role", "rotation", "closer"].includes(kind)) notes.push(`He is on your bid list (${bid.role === "backup" ? "backup" : bid.open === "answer" ? "bid on an answer" : "bid now"}): weigh this before you approve his bid.`);
   if (pending) notes.push("A bid for him waits on your Approve.");
-  if (w.tags.some((t) => t.kind === "trade" || t.kind === "deadline") && ["il", "il-60", "hurt", "traded", "released", "dfa", "down", "role"].includes(kind)) notes.push("He is in a trade offer the agent may pitch: weigh this before you approve that pitch.");
+  if (w.tags.some((t) => t.kind === "trade" || t.kind === "deadline") && ["il", "il-60", "hurt", "traded", "released", "dfa", "down", "role", "rotation", "closer"].includes(kind)) notes.push("He is in a trade offer the agent may pitch: weigh this before you approve that pitch.");
   return notes.length ? notes.join(" ") : undefined;
 }
 
