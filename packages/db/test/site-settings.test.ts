@@ -141,6 +141,20 @@ describe("Done and Dead on the open offers list (build E, Dec 3 2026)", () => {
     await close();
   });
 
+  it("a row is its conversation and its team: Reopen removes a close stored under the older key form, never another team's (audit B-48)", async () => {
+    const { db, close } = await setup();
+    const den = { offerId: "G1:2.0", teamId: "n8oc3tr2mo1jpstj", teamName: "Denver Nuggets" };
+    const bos = { offerId: "G1:1.0", teamId: "n506h542mo1jpstj", teamName: "Boston Celtics" };
+    // Stored before the fix: Boston's row under the bare conversation, Denver's with the team suffix.
+    await recordOfferClose(db, "hawks", { ...bos, key: "G1", how: "dead" }, "kyle:site", now);
+    await recordOfferClose(db, "hawks", { ...den, key: "G1", how: "dead" }, "kyle:site", now);
+    // The same close under today's key is the same row: nothing new is stored.
+    expect(await recordOfferClose(db, "hawks", { ...den, key: `G1|${den.teamId}`, how: "dead" }, "kyle:site", now)).toEqual({ changed: false });
+    expect(await recordOfferClose(db, "hawks", { ...den, key: `G1|${den.teamId}`, how: "open" }, "kyle:site", now)).toEqual({ changed: true });
+    expect((await stored(db, "hawks")).offerCloses?.map((c) => c.teamName)).toEqual(["Boston Celtics"]);
+    await close();
+  });
+
   it("refuses anything but done, dead or open, and empty or control-character text", async () => {
     const { db, close } = await setup();
     await expect(recordOfferClose(db, "hawks", { ...row, how: "maybe" as "done" }, "kyle:site", now)).rejects.toThrow(SettingsError);

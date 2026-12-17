@@ -140,7 +140,8 @@ Pages goes after 2027, Lange after 2028.
 `buildMoneyPlan` (pure) reads the desk's newest read of Gwinnett's roster: FODS's Total Payroll row each season, plus the
 bid list's signings not on the roster yet (by FODS id or name), plus the control years the plan keeps that FODS shows no
 salary for (a tendered salary FODS shows is in its total); then the plan's moves not made yet (a release counts as made
-once he is off the roster). Room under each reading (with that reading's own minimum), Kyle's 2027 ceiling, the offense
+once he is off the roster). Room under each reading (with that reading's own minimum), Kyle's 2027 ceiling (taken
+at each run from `offseason-2027.json`, the file every job reads it from, over the model's copy), the offense
 a season over would be. One push at most (group intel, kind `baseball-money`, `/baseball/money`, notice id
 `baseball-money-<day>`): the first build a summary; then a release coming due (30 and 7 days), a release made, a
 signing landing, a season crossing the line, 2027 past the ceiling, FODS's later payroll moving $1M or more.

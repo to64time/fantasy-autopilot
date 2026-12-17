@@ -14,12 +14,15 @@ from __future__ import annotations
 import json
 import re
 import os
+import sys
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from .crosswalk import Crosswalk, Person
 
-DEFAULT_ROSTERS = Path("/mnt/project-files/mlb-valuation/aaa-rosters-2026-12-10.json")
+ROSTERS_DIR = Path("/mnt/project-files/mlb-valuation")
+ROSTERS_NAME = re.compile(r"^aaa-rosters-(\d{4}-\d{2}-\d{2})\.json$")
 GWINNETT = "Gwinnett Stripers"
 
 # FODS's club codes -> the Stats API's abbreviations.
@@ -61,8 +64,39 @@ class FodsPlayer:
         return v if isinstance(v, str) else None
 
 
-def rosters_path(path: str | Path | None = None) -> Path:
-    return Path(path or os.environ.get("FA_MLB_ROSTERS") or DEFAULT_ROSTERS)
+def newest_rosters(folder: Path | None = None) -> tuple[Path, date] | None:
+    """The newest `aaa-rosters-<date>.json` in the folder and its date, or None with no such file."""
+    found = []
+    for p in (folder or ROSTERS_DIR).glob("aaa-rosters-*.json"):
+        m = ROSTERS_NAME.match(p.name)
+        if m:
+            try:
+                found.append((date.fromisoformat(m.group(1)), p))
+            except ValueError:
+                continue
+    if not found:
+        return None
+    day, p = max(found)
+    return p, day
+
+
+def rosters_path(path: str | Path | None = None, folder: Path | None = None, today: date | None = None,
+                 say=None) -> Path:
+    """The rosters file a command reads: the path given, else FA_MLB_ROSTERS, else the newest read in the project's
+    files. The default was one file's name written into the code, so every command kept pricing on the Dec 10 2026
+    rosters whatever was read later (audit H-02). When the default is used, its date and age are printed (stderr)."""
+    given = path or os.environ.get("FA_MLB_ROSTERS")
+    if given:
+        return Path(given)
+    newest = newest_rosters(folder)
+    if newest is None:
+        raise FileNotFoundError(f"no aaa-rosters-<date>.json in {folder or ROSTERS_DIR}: pass --rosters or set "
+                                "FA_MLB_ROSTERS")
+    p, day = newest
+    age = ((today or date.today()) - day).days
+    (say or (lambda m: print(m, file=sys.stderr)))(
+        f"rosters: {p.name}, read {day.isoformat()} ({age} day{'' if age == 1 else 's'} old)")
+    return p
 
 
 def load_rosters(path: str | Path | None = None) -> tuple[list[FodsPlayer], list[dict], dict]:

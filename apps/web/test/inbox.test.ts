@@ -2,6 +2,7 @@
  * The inbox on the site (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): its words, where a tap goes (`/n/<id>`, read
  * first, only to a page on this site), Settings → Notifications, and Mark all read.
  */
+import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_RING, deliverNotice, inboxNotices, leagues, noticeGroups } from "@fa/db";
@@ -82,12 +83,20 @@ describe("/n/<id>", () => {
   it("marks the row read and opens its page; an unknown id goes to the inbox", async () => {
     const { db, close } = await setup();
     const out = await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "trade-digest", title: "Trade ideas", body: "b", path: "/l/hawks/brainstorm" }, {}, sent, { now: DAYTIME });
-    const res = await GET(new NextRequest(`https://fa.example.com/n/${out.id}`), { params: Promise.resolve({ id: out.id! }) });
+    // The route checks the session itself (audit H-06): without the cookie it reads nothing and marks nothing read.
+    vi.stubEnv("SITE_SECRET", "test-site-secret");
+    const signedOut = await GET(new NextRequest(`https://fa.example.com/n/${out.id}`), { params: Promise.resolve({ id: out.id! }) });
+    expect(signedOut.status).toBe(307);
+    expect(signedOut.headers.get("location")).toBe(`https://fa.example.com/login?next=${encodeURIComponent(`/n/${out.id}`)}`);
+    expect((await inboxNotices(db))[0]?.readAt).toBeNull();
+    const cookie = `fa_session=${createHmac("sha256", "test-site-secret").update("session-v1").digest("hex")}`;
+    const res = await GET(new NextRequest(`https://fa.example.com/n/${out.id}`, { headers: { cookie } }), { params: Promise.resolve({ id: out.id! }) });
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("https://fa.example.com/l/hawks/brainstorm");
     expect((await inboxNotices(db))[0]?.readAt).toBeInstanceOf(Date);
-    const none = await GET(new NextRequest("https://fa.example.com/n/nope"), { params: Promise.resolve({ id: "nope" }) });
+    const none = await GET(new NextRequest("https://fa.example.com/n/nope", { headers: { cookie } }), { params: Promise.resolve({ id: "nope" }) });
     expect(none.headers.get("location")).toBe("https://fa.example.com/inbox");
+    vi.unstubAllEnvs();
     await close();
   });
 });

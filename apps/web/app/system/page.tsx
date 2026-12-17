@@ -10,21 +10,25 @@ export const dynamic = "force-dynamic";
 
 export default async function System() {
   const d = db();
-  const freshness = await d
-    .select({ leagueId: snapshots.leagueId, source: snapshots.source, kind: snapshots.kind, latest: sql<string>`max(${snapshots.fetchedAt})` })
-    .from(snapshots)
-    .groupBy(snapshots.leagueId, snapshots.source, snapshots.kind)
-    .orderBy(desc(sql`max(${snapshots.fetchedAt})`));
-  const active = await d.select().from(pauses).where(sql`${pauses.clearedAt} is null`);
-  const now = new Date();
-  const leases = await d.select().from(executorLeases);
+  // Read together (audit P-08). The group-by passes over every snapshot row; this page is opened rarely (audit P-09).
   // The sealed text never leaves the database: only when and how the session was last used.
-  const [cloud] = await d
-    .select({ exportedAt: browserSessions.exportedAt, savedBy: browserSessions.savedBy, savedAt: browserSessions.savedAt, lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt })
-    .from(browserSessions)
-    .where(eq(browserSessions.platform, "yahoo"));
+  const [freshness, active, leases, [cloud], leagueRows] = await Promise.all([
+    d
+      .select({ leagueId: snapshots.leagueId, source: snapshots.source, kind: snapshots.kind, latest: sql<string>`max(${snapshots.fetchedAt})` })
+      .from(snapshots)
+      .groupBy(snapshots.leagueId, snapshots.source, snapshots.kind)
+      .orderBy(desc(sql`max(${snapshots.fetchedAt})`)),
+    d.select().from(pauses).where(sql`${pauses.clearedAt} is null`),
+    d.select().from(executorLeases),
+    d
+      .select({ exportedAt: browserSessions.exportedAt, savedBy: browserSessions.savedBy, savedAt: browserSessions.savedAt, lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt })
+      .from(browserSessions)
+      .where(eq(browserSessions.platform, "yahoo")),
+    allLeagues(),
+  ]);
+  const now = new Date();
   const check = cloud ? describeCloudCheck(cloud.lastCheck) : undefined;
-  const names = new Map((await allLeagues()).map((l) => [l.id, l.name]));
+  const names = new Map(leagueRows.map((l) => [l.id, l.name]));
   const league = (id: string | null) => (id ? (names.get(id) ?? id) : "all leagues");
   return (
     <main className="wrap stack">

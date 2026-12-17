@@ -13,6 +13,7 @@ import { BASEBALL_DESK_READ_KIND, type BaseballDeskRead } from "@fa/planner/mlb-
 import { BASEBALL_MONEY_KIND, MLB_MONEY_FILE, type MoneyInput, type MoneyPlan, type MoneyQuestion, buildMoneyPlan, parseMoneyFile } from "@fa/planner/mlb-money";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
+import { gwinnettMoneyOrCopy } from "./gwinnett-money";
 
 export { BASEBALL_MONEY_KIND } from "@fa/planner/mlb-money";
 
@@ -51,6 +52,14 @@ export async function gatherMoney(db: Db, now: Date, read: Read = readRepo, warn
     warn(`money: ${PLAN_FILE} not read`, { error: (e as Error).message });
   }
   const file = parseMoneyFile(JSON.parse(read(MLB_MONEY_FILE(season))));
+  // Kyle's ceiling in force (audit H-14: offseason-2027.json, the file every job reads it from), so a change to it
+  // reaches this plan the next morning without a rerun of the model; the model's copy stands in when it can't be read.
+  const inForce = gwinnettMoneyOrCopy(season, read, warn);
+  if (inForce) {
+    const copy = file.ceiling[String(season)];
+    if (copy !== undefined && copy !== inForce.ceiling) warn(`money: the model's ${season} ceiling ($${(copy / 1e6).toFixed(1)}M) differs from the one in force ($${(inForce.ceiling / 1e6).toFixed(1)}M); the one in force is used`);
+    file.ceiling[String(season)] = inForce.ceiling;
+  }
   const [desk] = await newest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND);
   if (!desk?.payload.myTeam) warn("money: no read of Gwinnett's roster stored; the plan's own sums stand in");
   // Yesterday's (or older): never today's own, so a rerun the same day still compares with the day before.

@@ -84,14 +84,19 @@ def load_moves(path: str | Path | None = None) -> dict:
 
 
 def ceilings(plan: dict, inputs: dict, base: "Reading") -> dict[int, float]:
-    """Kyle's payroll ceiling by season: the line plus his budget.overMax (offseason-2027.json), so the plan follows the
-    number his cards set instead of a copy of it. A plan may still name a season's ceiling outright."""
+    """Kyle's payroll ceiling by season: offseason-2027.json's money.taxLine plus his budget.overMax, the one file the
+    jobs read it from too (`gwinnettMoney` in @fa/rules, audit H-14), so the plan follows the number his cards set
+    instead of a copy of it. Without a written line the baseline reading's line stands in. A plan may still name a
+    season's ceiling outright."""
     c = plan.get("ceiling") or {}
     out = {int(k): float(v) for k, v in c.items() if k.isdigit()}
     season = c.get("season")
     over = (inputs.get("budget") or {}).get("overMax")
     if season is not None and over is not None and int(season) not in out:
-        out[int(season)] = base.line_at(int(season)) + float(over)
+        y = int(season)
+        lines = (inputs.get("money") or {}).get("taxLine") or {}
+        line = lines.get(str(y), lines.get("later"))
+        out[y] = (float(line) if line else base.line_at(y)) + float(over)
     return out
 
 

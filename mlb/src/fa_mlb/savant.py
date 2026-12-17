@@ -16,7 +16,7 @@ import csv
 import io
 from datetime import date, timedelta
 
-from .http import PoliteClient
+from .http import PoliteClient, window
 
 SOURCE = "savant"
 MLB_URL = "https://baseballsavant.mlb.com/statcast_search/csv"
@@ -27,8 +27,8 @@ def _rows(text: str) -> list[dict]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def _max_age(end: date) -> timedelta | None:
-    return None if end < date.today() - timedelta(days=3) else timedelta(hours=6)
+def _max_age(end: date) -> dict:
+    return window(end)
 
 
 def summary(
@@ -70,7 +70,7 @@ def summary(
         params.update({"minors": "true", "hfLevel": "AAA|"})
     else:
         raise ValueError(f"Savant has no Statcast for level {level!r}")
-    f = client.get(SOURCE, "summary", url, params, max_age=_max_age(end))
+    f = client.get(SOURCE, "summary", url, params, **_max_age(end))
     return _rows(f.text())
 
 
@@ -99,4 +99,4 @@ def pitch_level_csv(client: PoliteClient, level: str, day: date, game_types: tup
         params.update({"minors": "true", "hfLevel": "AAA|"})
     elif level != "MLB":
         raise ValueError(f"Savant has no pitch-level Statcast for level {level!r}")
-    return client.get(SOURCE, "pitch_level", url, params, max_age=_max_age(day), store=store)
+    return client.get(SOURCE, "pitch_level", url, params, store=store, **_max_age(day))

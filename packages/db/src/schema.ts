@@ -426,8 +426,10 @@ export const pauses = pgTable(
 );
 
 /**
- * A change Kyle made himself. Detected when the platform shows a roster change the ledger didn't make;
- * explicit when he locks or benches a player in the app. The player/slot is left alone for the period.
+ * Not in use (audit H-09): nothing writes or reads this table now. It was meant for a change Kyle made himself (a
+ * roster change the ledger did not make, or a player he locked or benched in the app). The Yahoo import only reports
+ * such slot changes in its result (`detectedOverrides`) and stores none; keeping Kyle's edits is
+ * `mergeApprovedLineup`'s job. The table stays until a migration drops it.
  */
 export const manualOverrides = pgTable(
   "manual_overrides",

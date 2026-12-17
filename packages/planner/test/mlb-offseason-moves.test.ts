@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, offseasonMovesPush, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, bidsOut, offseasonMovesPush, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
 
 const raw = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-11.json", import.meta.url), "utf8"));
 const live = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
@@ -183,5 +183,61 @@ describe("when to bid (the free-agent bid strategy, Dec 16 2026; fa-mlb bids)", 
   it("refuses a wrong timing or late day", () => {
     expect(() => validateOffseasonMovesPlan({ ...raw, bids: [{ ...raw.bids[0], open: "later" }] })).toThrow(/open is now or answer/);
     expect(() => validateOffseasonMovesPlan({ ...raw, lateFrom: "Feb 1" })).toThrow(/lateFrom/);
+  });
+});
+
+describe("the ceiling counts every bid already out, whatever the order (audit B-04)", () => {
+  // The live bid list of Dec 16 2026: Sale, Laureano, Happ, Arozarena, Bohm, ... FODS's Dec 10 payroll, $9.2M of tenders.
+  const p = validateOffseasonMovesPlan(live);
+  const GW = p.team.name;
+  const ceiling = p.budget.taxLine + p.budget.overMax;
+  const tenders = p.tenders.tender.reduce((t, x) => t + x.expected, 0);
+  const bid = (name: string) => p.bids.find((b) => b.player === name)!;
+  const mkt = (over: Record<string, MarketEntry["high"]>): MarketEntry[] => p.bids.map((b, i) => found(b.player, i + 1, over[b.player]));
+  const out3 = ["Ramon Laureano", "Ian Happ", "Randy Arozarena"];
+  const confirmedRows = [...out3.map((n) => row(n, "confirmed", bid(n).aav)), row("Chris Sale", "confirmed", bid("Chris Sale").aav, { years: 2 })];
+  const highs = { ...Object.fromEntries(out3.map((n) => [n, { team: GW, points: 50 }])), "Chris Sale": { team: "Durham Bulls", points: 83.06 } };
+
+  it("the audit's case: Sale's raise with Laureano, Happ and Arozarena out is over $264M and held, not proposed", () => {
+    expect(ceiling).toBe(264_000_000);
+    const o = planOffseasonMoves(p, state({ contracts: {}, market: mkt(highs), bids: confirmedRows }));
+    expect(o.payroll.tenders).toBe(tenders);
+    expect(o.bids.find((b) => b.player === "Chris Sale")).toBeUndefined();
+    const sale = o.waiting.find((w) => w.player === "Chris Sale")!;
+    expect(sale.why).toMatch(/over the \$264\.00M ceiling/);
+    // $217.37M + $9.2M + $1.52M + $6.79M + $9.7M + the raise: the true total, in the reason Kyle reads.
+    const raise = 23_350_000;
+    expect(sale.why).toMatch(/^\$23\.35M would/);
+    const total = PAYROLL + tenders + out3.reduce((t, n) => t + bid(n).aav, 0) + raise;
+    expect(total).toBe(267_933_067);
+    expect(total).toBeGreaterThan(ceiling);
+    expect(sale.why).toContain(`to $${(total / 1e6).toFixed(2)}M`);
+    // Nothing proposed anywhere passes the ceiling, and each number handed on is the true total.
+    for (const b of o.bids) expect(b.payrollAfter).toBeLessThanOrEqual(ceiling);
+    expect(o.payroll.held).toBeGreaterThanOrEqual(out3.reduce((t, n) => t + bid(n).aav, 0));
+  });
+
+  it("a raise that fits is proposed with the bids later in the list inside payrollAfter", () => {
+    const low = 190_000_000;
+    const o = planOffseasonMoves(p, state({ payroll: low, contracts: {}, market: mkt(highs), bids: confirmedRows }));
+    const sale = o.bids.find((b) => b.player === "Chris Sale")!;
+    expect(sale.kind).toBe("raise");
+    expect(sale.payrollAfter).toBe(low + tenders + out3.reduce((t, n) => t + bid(n).aav, 0) + sale.aav);
+  });
+
+  it("counts rows waiting on Approve or being sent on later targets, and a pickup's bid outside the list", () => {
+    const rows = [row("Randy Arozarena", "awaiting_approval", 9_700_000), row("Ian Happ", "submitted", 6_790_000), row("Some Pickup", "confirmed", 780_000, { source: "pickups" }), row("Old Pickup", "confirmed", 780_000, { source: "pickups", updatedAt: new Date(NOW.getTime() - 30 * 86_400_000) })];
+    const o = planOffseasonMoves(p, state({ payroll: 200_000_000, contracts: {}, market: mkt({}), bids: rows }));
+    const sale = o.bids.find((b) => b.player === "Chris Sale")!;
+    expect(sale.payrollAfter).toBe(200_000_000 + tenders + 9_700_000 + 6_790_000 + 780_000 + sale.aav);
+    expect(payrollWithBid(p, { now: NOW, payroll: 200_000_000, contracts: {}, market: mkt({}), bids: rows }, { player: "Chris Sale", aav: sale.aav })).toMatchObject({ after: sale.payrollAfter, over: false, ceiling });
+  });
+
+  it("a confirmed bid another team has beaten holds nothing; one FODS could not be read for still does", () => {
+    const beaten = bidsOut(p, { now: NOW, contracts: {}, bids: [row("Ian Happ", "confirmed", 6_790_000)], market: [found("Ian Happ", 3, { team: "Durham Bulls", points: 60 })] });
+    expect(beaten.size).toBe(0);
+    const unread = bidsOut(p, { now: NOW, contracts: {}, bids: [row("Ian Happ", "confirmed", 6_790_000)], market: [{ player: "Ian Happ", found: false, readError: "timeout" }] });
+    expect(unread.get("ianhapp")).toBe(6_790_000);
+    expect(payrollWithBid(p, { now: NOW, contracts: {}, bids: [], market: [] }, { player: "Chris Sale", aav: 1 })).toBeUndefined();
   });
 });

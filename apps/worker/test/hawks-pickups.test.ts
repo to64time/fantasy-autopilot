@@ -11,10 +11,10 @@ import { describe, expect, it } from "vitest";
 import { FA_OFFER_SUBMIT_URL, MY_OFFERS_URL, RecordedBrowser, offerFormUrl, parseFreeAgentsPage, parseMyOffers } from "@fa/connector-fods";
 import { type Policy, loadPolicy } from "@fa/autopilot";
 import { DEFAULT_PICKUP_POLICY } from "@fa/planner";
-import { actions, autopilotDecisions, leagues, snapshots, transition } from "@fa/db";
+import { actions, applyDecision, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { PICKUP_POOL_KIND, executePickupsSubmitted, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
+import { PICKUP_POOL_KIND, executePickupsSubmitted, pickupOutcomePush, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/hawks/fods", f), "utf8");
@@ -159,6 +159,39 @@ describe("the nightly run", () => {
       expect(browser.posts[0]!.body).toMatchObject({ exception_used: "Min", starting_salary: "2449421", years: "2", final_year_option: "team" });
       const [after] = await offers(db);
       expect(after!.status).toBe("confirmed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("an offer FODS took although Kyle's Reject landed under the send keeps the row cancelled and is told (audit B-06)", async () => {
+    const { db, close } = await setup();
+    try {
+      await planPickupRun(db, deps({ autopilot: withTier("approve") }));
+      const [row] = await offers(db);
+      const opened = myOffers.replace("<tbody>", `<tbody><tr><td><a href="/nba/player/${PHILLIPS}">Julian Phillips</a></td><td><span class="tc-tag">PENDING</span></td><td>2yr</td><td>$2,449,421</td><td>$5,021,313</td><td>Dec 07 05:10</td><td><a href="/nba/offers/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee">VIEW</a></td></tr>`);
+      const fods = new RecordedBrowser({ [MY_OFFERS_URL]: myOffers, [offerFormUrl(PHILLIPS)]: formPage }, (url, _b, pages) => {
+        if (url === FA_OFFER_SUBMIT_URL) pages.set(MY_OFFERS_URL, opened);
+      });
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
+      // His Reject lands inside the send: the form goes through, the confirm is refused.
+      const reject = async (url: string) => {
+        if (url === FA_OFFER_SUBMIT_URL) await applyDecision(db, { actionIds: [row!.id], decision: "reject", actor: "kyle:site" });
+      };
+      const racing = {
+        get: (u: string) => fods.get(u),
+        postJson: async (u: string, b: unknown) => (await reject(u), fods.postJson(u, b)),
+        postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => (await reject(u), fods.postForm(u, f, enc)),
+      };
+      const [r] = await executePickupsSubmitted(db, { browser: () => racing, now: NOW });
+      expect(fods.posts).toHaveLength(1);
+      expect(r).toMatchObject({ actionId: row!.id, outcome: "skipped", posted: true, afterEnd: "cancelled" });
+      expect(r!.note).toMatch(/^An offer to Julian Phillips went through on FODS although its row was cancelled/);
+      expect((await offers(db))[0]!.status).toBe("cancelled");
+      const raised = await db.select().from(exceptions).where(eq(exceptions.kind, "wrote-after-end"));
+      expect(raised).toHaveLength(1);
+      expect(raised[0]).toMatchObject({ actionId: row!.id, blocks: false });
+      expect(pickupOutcomePush(r!, "Julian Phillips")).toEqual({ title: "Hawks pickups: the offer to Julian Phillips went through although it was cancelled", body: r!.note });
     } finally {
       await close();
     }

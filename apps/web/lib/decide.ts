@@ -29,7 +29,8 @@ export function canRunType(settings: Pick<LeagueSettings, "automation">, type: s
 /** Each league's ladder in force, as `canRunType` for the pages that show decision buttons. */
 export async function ladderCheck(db: Db, leagueIds: readonly string[]): Promise<(leagueId: string, type: string) => boolean> {
   const byLeague = new Map<string, Pick<LeagueSettings, "automation">>();
-  for (const id of new Set(leagueIds)) byLeague.set(id, (await settingsInForce(db, id)).settings);
+  // Read together (audit P-08): one league after another was a round trip each on every page with the to-do.
+  await Promise.all([...new Set(leagueIds)].map(async (id) => void byLeague.set(id, (await settingsInForce(db, id)).settings)));
   return (leagueId, type) => canRunType(byLeague.get(leagueId) ?? {}, type);
 }
 

@@ -8,7 +8,7 @@
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
-import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
+import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
@@ -39,7 +39,7 @@ export const scansRun = task({
         plan: async () => {
           const season = env.season();
           const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
-          const week = upcomingWeek(parseGames(parseCsv(schedule.text), season), now);
+          const week = upcomingWeek(timedGames(parseGames(parseCsv(schedule.text), season)), now);
           if (!week) throw new Error("no regular-season game left");
           const input = await buildPlanInput(db, planLeague(entry), week, now);
           const fresh = checkFreshness(input.inputAges, now);
@@ -110,7 +110,7 @@ export const scansDispatch = schedules.task({
         notify: (g) => {
           const alert = composeAlert({
             title: g.title,
-            body: `${g.message}\nOn the to-do until cleared.`,
+            body: `${g.message}${g.detail ? `\n${g.detail}` : ""}\nOn the to-do until cleared.`,
             mode: "info",
             platformUrl: `${env.approvalBaseUrl()}/exceptions`,
             approvalBaseUrl: env.approvalBaseUrl(),
@@ -132,7 +132,7 @@ export const scansDispatch = schedules.task({
       // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
       try {
         for (const r of await stalePendingReads(db, { now })) {
-          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: `read-${r.id}` }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
+          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: await idempotencyKeys.create(`read-${r.id}`, { scope: "global" }) }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
         }
       } catch (e) {
         logger.warn("waiting reads not checked", { error: (e as Error).message });

@@ -227,7 +227,9 @@ def test_ceiling_follows_kyles_budget_over_max():
     plan = {"ceiling": {"season": 2027}}
     assert P.ceilings(plan, {"budget": {"overMax": 20e6}}, base) == {2027: 264e6}
     assert P.ceilings(plan, {"budget": {"overMax": 30e6}}, base) == {2027: 274e6}
+    # The source file's own line wins over the reading's.
+    assert P.ceilings(plan, {"budget": {"overMax": 30e6}, "money": {"taxLine": {"2027": 250e6}}}, base) == {2027: 280e6}
     # A season named outright wins; no budget, no ceiling.
     assert P.ceilings({"ceiling": {"season": 2027, "2027": 250e6}}, {"budget": {"overMax": 30e6}}, base) == {2027: 250e6}
     assert P.ceilings(plan, {}, base) == {}
-    assert P.ceilings(PLAN, INPUTS, base)[2027] == base.line_at(2027) + INPUTS["budget"]["overMax"]
+    assert P.ceilings(PLAN, INPUTS, base)[2027] == INPUTS["money"]["taxLine"]["2027"] + INPUTS["budget"]["overMax"]

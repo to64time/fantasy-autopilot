@@ -1,7 +1,7 @@
 import { More, Scorebug } from "@/components/Broadcast";
 import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
-import { latestHawksPlan, matchupLine } from "@/lib/hawks";
+import { latestHawksPlanFields, matchupLine } from "@/lib/hawks";
 import { type NflPlan, opponentOf, playoffTable, recordText, swingPlayers } from "@/lib/nfl";
 import { NEUTRAL_TEAM, abbrev, shortDate, teamColor, teamLabel } from "@/lib/today";
 
@@ -13,7 +13,8 @@ export default async function Matchup({ params }: { params: Promise<{ league: st
   const l = await leagueOr404(league);
   const base = `/l/${l.id}`;
   if (l.sport === "nba") {
-    const hawks = await latestHawksPlan(l.id);
+    // Only the matchup's fields (audit P-06), not the roster, the values and the dynasty payload.
+    const hawks = await latestHawksPlanFields(l.id, ["teamId", "teams", "matchup", "moreMatchups", "matchupNote"]);
     const plan = hawks?.plan;
     const m = plan?.matchup as (NonNullable<NonNullable<typeof plan>["matchup"]> & { theirStarters?: Array<{ date: string; names: string[] }> }) | undefined;
     const short = (id: string | undefined) => plan?.teams?.find((t) => t.id === id)?.shortName;

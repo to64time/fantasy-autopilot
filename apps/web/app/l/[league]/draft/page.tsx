@@ -1,5 +1,6 @@
 import { type BoardPick, type BoardSlotStats } from "@fa/planner/nba-draft-board";
 import { FINISH_KIND, type FinishSnapshot, chance } from "@fa/planner/nba-finish-odds";
+import { slotChances } from "@/lib/finish-odds";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 
@@ -60,6 +61,7 @@ export default async function Draft({ params }: { params: Promise<{ league: stri
                 <b>{pickName(p)}</b> · <Line s={p} />
               </p>
               <Dist p={p} />
+              <details><summary className="muted" style={{ fontSize: 13 }}>Each slot&apos;s chance</summary><p className="notes">{slotChances(p.dist, (p.round - 1) * 30)}</p></details>
             </div>
           ))
         ) : (

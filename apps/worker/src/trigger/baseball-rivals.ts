@@ -9,16 +9,18 @@
  *
  * The same run builds Gwinnett's 2027 trade deadline plan after the tracker (lib/baseball-deadline.ts,
  * docs/BASEBALL-DEADLINE.md: the same stored reads), saved for /baseball/deadline and the trade agent, with its own push
- * when something matters; a failure there leaves the tracker's run standing. Then Gwinnett's money plan beyond 2027
- * (lib/baseball-money.ts, docs/BASEBALL-MONEY.md: the desk's read of Gwinnett's roster and the model's plan), saved for
- * /baseball/money with its own push; a failure there leaves the rest standing too.
+ * when something matters; a failure there leaves the tracker's run standing, raises one non-blocking exception, and
+ * the executor's pass starts this run again (each hour, for three hours), which then builds only the plan. Then
+ * Gwinnett's money plan beyond 2027 (lib/baseball-money.ts, docs/BASEBALL-MONEY.md: the desk's read of Gwinnett's
+ * roster and the model's plan, against Kyle's ceiling in force), saved for /baseball/money with its own push, once a
+ * day; a failure there leaves the rest standing too.
  */
 import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
 import { push } from "../lib/push";
 import { BASEBALL_RIVALS_TASK, runBaseballRivals } from "../lib/baseball-rivals";
-import { runBaseballDeadline } from "../lib/baseball-deadline";
+import { baseballDeadlineFailed, runBaseballDeadline } from "../lib/baseball-deadline";
 import { runBaseballMoney } from "../lib/baseball-money";
 
 export const baseballRivals = task({
@@ -44,17 +46,18 @@ export const baseballRivals = task({
       });
       logger.info("nl east rivals", { reason: payload?.reason, note: r.note, matters: r.tracker?.matters });
       let deadline: string;
+      const notifyDeadline = async (p: { title: string; body: string; noticeId: string }) => {
+        await push(
+          db,
+          { leagueId: null, group: "intel", kind: "baseball-deadline", path: "/baseball/deadline" },
+          { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the deadline plan.`, priority: 3, tags: ["baseball"] } },
+          { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
+        );
+      };
       try {
         const d = await runBaseballDeadline(db, {
           now: new Date(),
-          notify: async (p) => {
-            await push(
-              db,
-              { leagueId: null, group: "intel", kind: "baseball-deadline", path: "/baseball/deadline" },
-              { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the deadline plan.`, priority: 3, tags: ["baseball"] } },
-              { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
-            );
-          },
+          notify: notifyDeadline,
           warn: (m, d) => logger.warn(m, d),
           ...(payload?.force ? { force: true } : {}),
         });
@@ -63,6 +66,8 @@ export const baseballRivals = task({
       } catch (e) {
         deadline = `failed: ${(e as Error).message}`;
         logger.error("gwinnett deadline plan failed", { error: (e as Error).message });
+        // One exception and one push while it lasts (audit R-13); the executor's pass starts this run again.
+        await baseballDeadlineFailed(db, e, { notify: notifyDeadline, now: new Date() }).catch((x: unknown) => logger.warn("gwinnett deadline plan: the exception was not raised", { error: (x as Error).message }));
       }
       let money: string;
       try {

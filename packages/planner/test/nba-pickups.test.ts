@@ -4,7 +4,8 @@
  * $6.44M above it, Julian Phillips (23, 219 NBA games, 353 projected in 2029-30) in FODS's pool.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlanInput, type PickupRoster, pickupPlanPush, pickupRefusal, planPickups } from "../src";
+import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlanInput, type PickupRoster, type PlannedOffer, pickupPlanPush, pickupRefusal, planPickups } from "../src";
+import { withoutProtectedDrops } from "../src/nba/pickups";
 
 const NOW = new Date("2026-12-07T06:00:00Z");
 const phillips: PickupCandidate = { name: "Julian Phillips", fantraxId: "06cdf", age: 23, nbaTeam: "HOU", competeValue: 353, perGame: 6.7, wouldStart: false, windowGain: 1.25, gleagueRoute: "no", fods: { id: "90cbfabf-06e5-458b-a804-41c2210c1715", status: "UFA" } };
@@ -83,5 +84,22 @@ describe("planPickups", () => {
     expect(push?.title).toBe("Hawks pickups: 1 offer to approve");
     expect(push?.body).toMatch(/Offer Julian Phillips the minimum \(2 yrs\)/);
     expect(pickupPlanPush(planPickups(input({ openOffers: 1 })), true)).toBeUndefined();
+  });
+});
+
+describe("the untouchables (audit H-18)", () => {
+  it("no plan drops anyone today, and an offer that would drop a listed player is taken out", () => {
+    const plan = planPickups(input());
+    expect(plan.offers.length).toBeGreaterThan(0);
+    expect(plan.offers.every((o) => o.drop === undefined)).toBe(true);
+    // If drops are ever added back, the guard is already in the plan's path: any spelling of a listed name is refused.
+    const offer = plan.offers[0]!;
+    const withDrop = (drop: string): PlannedOffer => ({ ...offer, drop });
+    for (const name of ["Darryn Peterson", "D. Peterson", "Darryn Peterson Jr."]) {
+      const g = withoutProtectedDrops([withDrop(name)], ["Darryn Peterson"]);
+      expect(g.offers, name).toEqual([]);
+      expect(g.refused).toEqual([`An offer to ${offer.player} would drop ${name}, who is untouchable: not made.`]);
+    }
+    expect(withoutProtectedDrops([withDrop("Bench Guy"), offer], ["Darryn Peterson"])).toEqual({ offers: [withDrop("Bench Guy"), offer], refused: [] });
   });
 });

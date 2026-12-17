@@ -321,6 +321,11 @@ export function makeForecaster(input: PlanInput): Forecaster {
   };
   const leagueImplied = leagueImpliedFor(week);
   if (leagueImplied === undefined) notes.push("No market lines for this week yet; market adjustment skipped.");
+  // An injury status word the parser does not know reads as no tag, which is not "healthy" (audit R-28): the play rate
+  // stays the model's (a new bucket would be a model change), and the plan says so for each rostered player it touches.
+  const rosteredIds = new Set([...input.rosters.values()].flat().map((p) => p.id));
+  const unknownTags = [...inj.values()].filter((r) => r.statusUnknown !== undefined && rosteredIds.has(r.gsisId));
+  if (unknownTags.length) notes.push(`Injury status not recognised, read as no tag (check by hand, as you would a Questionable): ${unknownTags.map((r) => `${r.name} "${r.statusUnknown}"`).join("; ")}.`);
   const scheduledWeeks = new Set<number>();
   for (const key of input.teamGames.keys()) {
     const [s, w] = key.split("|");
@@ -438,7 +443,8 @@ export function lastCompletedWeek(teamGames: ReadonlyMap<string, TeamGameView>, 
   for (const [key, g] of teamGames) {
     const [s, w] = key.split("|");
     if (Number(s) !== season) continue;
-    lastKick.set(Number(w), Math.max(lastKick.get(Number(w)) ?? 0, g.kickoff.getTime()));
+    // A game the schedule has not timed has not kicked off as far as anyone can tell: its week is not completed (audit R-27).
+    lastKick.set(Number(w), Math.max(lastKick.get(Number(w)) ?? 0, g.kickoff?.getTime() ?? Number.POSITIVE_INFINITY));
   }
   let best: { week: number; end: Date } | undefined;
   for (const [w, t] of lastKick) if (t <= now.getTime() && (!best || w > best.week)) best = { week: w, end: new Date(t) };

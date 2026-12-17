@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta
 from . import idmaps, lake, pit, savant, statsapi
 from .http import PoliteClient
 from .sources import SOURCES, PolicyError, load_policy
-from .transactions import parse
+from .transactions import parse_all
 
 
 def cmd_probe(client: PoliteClient, _args) -> None:
@@ -73,8 +73,9 @@ def cmd_txns(client: PoliteClient, args) -> None:
     start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
     raw = statsapi.transactions(client, start, end, sport_id=1)
     con = lake.connect()
-    n = lake.upsert_transactions(con, [parse(r) for r in raw])
-    print(f"{len(raw)} transactions read, {n} new")
+    txns, dateless = parse_all(raw)
+    n = lake.upsert_transactions(con, txns)
+    print(f"{len(raw)} transactions read, {n} new" + (f", {dateless} left out for having no date" if dateless else ""))
     print(con.sql("SELECT kind, state_after, count(*) n FROM fact_transaction GROUP BY ALL ORDER BY n DESC"))
 
 
@@ -220,7 +221,11 @@ def cmd_bids(client: PoliteClient, args) -> None:
     for k, pth in paths.items():
         print(f"  {k}: {pth}")
     if args.write_plan:
-        print(f"  plan: {B.write_plan(b, args.write_plan)}")
+        try:
+            print(f"  plan: {B.write_plan(b, args.write_plan, force=args.force)}")
+        except B.PlanRefused as e:
+            print(f"  plan: {e}")
+            raise SystemExit(2)
 
 
 def cmd_trades(client: PoliteClient, args) -> None:
@@ -285,12 +290,15 @@ def cmd_prospects(client: PoliteClient, args) -> None:
 
 
 def _seasons(spec: str | None) -> list[int] | None:
-    if not spec:
+    """"2015-2026" or "2024, 2025" as a list of seasons; no spec is None, which the callers read as every season.
+    The one parser for `pitches pull` and `matchups pull` (audit B-61: a second copy without the None case replaced
+    this one and `pitches pull` with no --seasons crashed)."""
+    if not spec or not spec.strip():
         return None
     out: list[int] = []
     for part in spec.split(","):
-        a, _, b = part.partition("-")
-        out.extend(range(int(a), int(b or a) + 1))
+        a, _, b = part.strip().partition("-")
+        out.extend(range(int(a), int(b.strip() or a) + 1))
     return out
 
 
@@ -364,14 +372,6 @@ def cmd_spring(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
-def _seasons(spec: str) -> list[int]:
-    out: list[int] = []
-    for part in spec.split(","):
-        a, _, b = part.strip().partition("-")
-        out += list(range(int(a), int(b or a) + 1))
-    return out
-
-
 def cmd_matchups(client: PoliteClient, args) -> None:
     """The in-season pitching plan's inputs (docs/BASEBALL-PITCHING.md): `pull` MLB's day-by-day pitching lines and
     season schedules (the study's starts), `file` the matchup file the worker reads
@@ -380,7 +380,7 @@ def cmd_matchups(client: PoliteClient, args) -> None:
     from . import matchups as MU, starts as ST
 
     if args.action == "pull":
-        ST.pull_lines(client, _seasons(args.seasons), log=print)
+        ST.pull_lines(client, _seasons(args.seasons) or [], log=print)
         return
     out = Path(args.out or MU.HERE.parent / "fixtures" / "models" / f"mlb-matchups-{args.season}.json")
     data = MU.write_matchup_file(args.season, out)
@@ -433,6 +433,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--rosters", default=None)
     p.add_argument("--out", default="/mnt/project-files/mlb-bids/")
     p.add_argument("--write-plan", default=None, help="rewrite this offseason-moves.json's bid list")
+    p.add_argument("--force", action="store_true",
+                   help="with --write-plan: write a list that is empty, drops a must target or loses over half the file's targets")
     p = sub.add_parser("prospects")
     p.add_argument("--rosters", default=None)
     p.add_argument("--out", default="/mnt/project-files/mlb-prospects/")

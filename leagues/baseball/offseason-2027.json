@@ -364,7 +364,7 @@
     "overMax": 20000000,
     "restructure": true,
     "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
-    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the Cole restructure."
+    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the restructure (Woodruff, Kyle's card of Dec 11 2026: leagues/baseball/offseason-moves.json; the plan first had Cole). The line and this allowance are read from this file (`gwinnettMoney` in @fa/rules); the copies in offseason-moves, deadline-2027, lineups, rivals and report must agree (packages/rules/test/baseball-money.test.ts)."
   },
   "bidStrategy": {
     "note": "Settings of the free-agent bid strategy (fa-mlb bids, mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md). Kyle, Dec 16 2026: \"lets start all of these\" (the free-agent bid strategy: time and price Gwinnett's bids on the remaining 2027 free agents, weighed against other teams' payroll room). The numbers below are the build's own picks, each with its reason; his word changes them.",

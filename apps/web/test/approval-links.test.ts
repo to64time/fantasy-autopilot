@@ -66,11 +66,44 @@ describe("approval links without a usable APPROVAL_SECRET (audit BUG-040)", () =
     const evil = signApproval(SECRET, { actionId: `<img src=x onerror="alert(1)">'&`, decision: "approve", expiresAt: inHour() });
     const html = await (await GET(new Request("https://site.test/a/x"), ctx(evil))).text();
     expect(html).not.toContain("<img");
-    expect(html).toContain("move &lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;&amp;?");
+    // A move the ledger does not know is named as that, never by what the token carried, and has no Yes (audit R-19).
+    expect(html).toContain("A move that no longer exists");
+    expect(html).not.toContain("<form");
     const ok = await GET(new Request("https://site.test/a/x"), ctx(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })));
     expect(ok.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(await ok.text()).toContain(`Record <b>approve</b> for move ${id}?`);
+    // The page says what the move is: its own summary, the line the alert carried (audit R-19).
+    const okHtml = await ok.text();
+    expect(okHtml).toContain("Record <b>approve</b> for this move?");
+    expect(okHtml).toContain("<li>Set lineup</li>");
+    // Never kept, never framed, no Referer (audit S-11).
+    expect(ok.headers.get("cache-control")).toBe("no-store");
+    expect(ok.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(ok.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     await close();
+  });
+
+  it("a handled move shows no Yes, and a database error answers like Slack's path instead of a blank 500 (audit R-19)", async () => {
+    const { db, close, id } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const token = signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() });
+    const first = await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(token));
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    const after = await (await GET(new Request("https://site.test/a/x"), ctx(token))).text();
+    expect(after).toContain("already handled");
+    expect(after).toContain("<li>Set lineup</li>");
+    expect(after).not.toContain("<form");
+    await close();
+    // The database is gone: the GET still shows the Yes without a list, the POST says it was not recorded.
+    void db;
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const page = await GET(new Request("https://site.test/a/x"), ctx(token));
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain(`for move ${id}?`);
+    const failed = await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(token));
+    expect(failed.status).toBe(500);
+    expect(await failed.text()).toBe("Not recorded: an error on the site. Try again, or decide on the site's to-do.");
+    err.mockRestore();
   });
 });
 

@@ -13,8 +13,8 @@
  */
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
-import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { executionPolicy, pacificStamp } from "@fa/core";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -24,12 +24,14 @@ import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
-import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
+import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
-import { sendSubmittedPitches } from "../lib/pitch-send";
+import { pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
@@ -77,7 +79,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
   const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
-  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, (submissions(await history(db, a.id)).at(-1)?.at ?? a.createdAt).getTime()] as const)));
+  // Every row's history in one query (audit H-05): the order here, and who submitted each row below.
+  const hist = await histories(db, submitted.map((a) => a.id));
+  const approvedAt = new Map(submitted.map((a) => [a.id, (submissions(hist.get(a.id) ?? []).at(-1)?.at ?? a.createdAt).getTime()] as const));
   const approvalTime = (a: (typeof submitted)[number]) => approvedAt.get(a.id)!;
   const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
@@ -108,7 +112,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
     // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && submissions(await history(db, a.id)).at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && submissions(hist.get(a.id) ?? []).at(-1)?.actor === AUTO_ACTOR) {
       const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
@@ -131,7 +135,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${a.approvalExpiresAt.toISOString()} before execution` });
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${pacificStamp(a.approvalExpiresAt)} before execution` });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
@@ -187,14 +191,22 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       break;
     }
     // Who submitted it: the `auto` level's push says what changed and why (Kyle saw no alert before it).
-    const auto = (await history(db, a.id)).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR);
+    const auto = (hist.get(a.id) ?? []).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR);
     const explanation = (a.explanation ?? {}) as { expected?: number; currentExpected?: number; text?: string };
     const about = auto ? { auto, date: rowDay, gain: (explanation.expected ?? 0) - (explanation.currentExpected ?? 0), planText: explanation.text } : {};
     if (result.outcome === "confirmed") {
       const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
+      const platformRef = `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef });
       await archiveReads();
+      if (!r.ok && result.posted) {
+        // The row ended while the save was under way (his Reject, an expiry) and Fantrax took it (audit B-06).
+        const ended = r.reason === "status-mismatch" ? (r.current ?? "gone") : r.reason;
+        const message = `A Hawks lineup for ${rowDay} was saved on Fantrax although its row was ${ended} while it was being saved (${note}). The ledger keeps "${ended}"; set the lineup back on Fantrax if you did not want it.`;
+        const told = await reportWriteAfterEnd(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, actor, note: message, platformRef }).catch(() => undefined);
+        if (told?.exceptionId) report.raised.push({ id: told.exceptionId, kind: WROTE_AFTER_END, created: !!told.created, push: { title: `Hawks: a lineup was saved although ${ended === "cancelled" ? "you cancelled it" : `it had ${ended}`}`, body: message } });
+      }
       report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;
     }
@@ -247,13 +259,42 @@ export async function exceptionPushes(db: Db, report: HawksExecuteReport, deps: 
   return { pushed: pushed + (held.pushed ? 1 : 0) };
 }
 
+/** Passes started one after another for work a pass had no time left for, at most. */
+export const MAX_CONTINUED = 2;
+
+/** The pass to start for what one pass left over (audit R-15), or nothing once `MAX_CONTINUED` have run in a row. */
+export function continuation(leftOver: readonly string[], continued: number): { payload: { actionIds: string[]; continued: number }; key: (now: Date) => string } | undefined {
+  if (!leftOver.length || continued >= MAX_CONTINUED) return undefined;
+  // One a minute at most, whoever asks.
+  return { payload: { actionIds: [], continued: continued + 1 }, key: (now) => `hawks-execute-continue-${now.toISOString().slice(0, 16)}` };
+}
+
 /** One executor at a time for the Hawks, shared by the scheduled pass and the runs an Approve tap starts. */
 export const hawksExecutorLimit = concurrencyLimit({ name: "hawks-executor", total: 1 });
 
-async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
+async function runHawksExecute(reason: string, continued = 0): Promise<HawksExecuteReport> {
+  // The pass's time (audit R-15): a section, and each row in it, starts only while the time left covers it. What is
+  // not started stays approved, and one more pass is started for it at the end (lib/pass-budget.ts).
+  const budget = passBudget();
   const { db, close } = openPostgres(env.databaseUrl());
+  // A FODS sign-in that stopped a section of the pass: the reads' own push, once, when its exception is new (R-05).
+  const pushFodsSignIn = async (results: ReadonlyArray<{ fodsSignIn?: FodsSignInNotice }>) => {
+    for (const r of results) {
+      if (!r.fodsSignIn?.created) continue;
+      await notifyHawks(db, { group: "warning", kind: "fods-login-required", path: HAWKS_EXCEPTIONS_PATH, title: r.fodsSignIn.title, body: r.fodsSignIn.body, mode: "info" }).catch((e: unknown) => logger.warn("fods sign-in push failed", { error: (e as Error).message }));
+    }
+  };
   let fx: FantraxSession | undefined;
   try {
+    // Asks Kyle did not approve in time are closed first (audit B-02: they stayed `awaiting_approval` for good and were
+    // read as live). Every league's rows but lineups: the Hawks' lineup rows end with their day (`expirePastLineups`),
+    // and a lineup expired here before a later run of the day would be asked again by that run. Never fails the pass.
+    try {
+      const lapsed = await expireLapsed(db, new Date(), { exceptTypes: ["set_lineup"] });
+      if (lapsed.length) logger.info("expired asks not approved in time", { reason, expired: lapsed });
+    } catch (e) {
+      logger.warn("hawks execute: the sweep of lapsed asks failed", { error: (e as Error).message });
+    }
     const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
     if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
     for (const p of outcomePushes(report)) {
@@ -272,10 +313,13 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
     // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
     try {
-      if ((await submittedGleague(db)).length) {
+      if ((await submittedGleague(db)).length && budget.start("the G-League moves", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"] })) });
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"], state })), canStart: () => budget.start("the G-League moves", FODS_ROW_ROOM_MS) });
+          await pushFodsSignIn(results);
           logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
           for (const r of results) {
@@ -295,10 +339,13 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // (lib/gwinnett.ts; Kyle's card Dec 11 2026, "Lineups auto, pickups on Approve").
     try {
       const rows = await submittedGwinnett(db);
-      if (rows.length) {
+      if (rows.length && budget.start("Gwinnett's roster moves", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"] })) });
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"], state })), canStart: () => budget.start("Gwinnett's roster moves", FODS_ROW_ROOM_MS) });
+          await pushFodsSignIn(results);
           logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
           for (const r of results) {
@@ -313,10 +360,13 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       logger.error("gwinnett execute failed; the rows stay approved", { error: (e as Error).message });
     }
     try {
-      if ((await submittedPickups(db)).length) {
+      if ((await submittedPickups(db)).length && budget.start("the free-agent offers", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"] })) });
+          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"], state })), canStart: () => budget.start("the free-agent offers", FODS_ROW_ROOM_MS) });
+          await pushFodsSignIn(results);
           logger.info("hawks pickups execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
           for (const r of results) {
@@ -333,10 +383,13 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // Gwinnett's approved bids and restructure (Kyle, Dec 11 2026: "Offseason autopilot", each on his Approve): on FODS's
     // baseball pages in a Browserless browser opened for those two writes only, confirmed from the re-read. Never fails the pass.
     try {
-      if ((await submittedBaseballMoves(db)).length) {
+      if ((await submittedBaseballMoves(db)).length && budget.start("Gwinnett's bids", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"] })) });
+          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"], state })), canStart: () => budget.start("Gwinnett's bids", FODS_ROW_ROOM_MS) });
+          await pushFodsSignIn(results);
           logger.info("gwinnett moves execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           for (const r of results) {
             const p = baseballMoveOutcomePush(r);
@@ -377,11 +430,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     try {
       const token = env.slackSendToken();
       const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
-      const sent = await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {});
+      const sent = budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS) ? await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {}) : [];
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
-        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.ask ? "Questions to the commissioner" : r.reply ? "Reply" : "Trade pitch"} ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
+        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.ask ? "Questions to the commissioner" : r.reply ? "Reply" : "Trade pitch"} ${pitchOutcomeWords(r)}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
@@ -390,11 +443,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // from his AAA Slack with the baseball send token (lib/baseball-trades.ts). Never fails the pass.
     try {
       const quiet = autopilotPolicy().leagues[GWINNETT]?.limits.quietHoursPT;
-      const sent = await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) });
+      const sent = budget.start("Gwinnett's approved pitches", SLACK_SEND_ROOM_MS) ? await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) }) : [];
       if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
-        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
+        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${pitchOutcomeWords(r)}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.error("gwinnett trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
@@ -402,10 +455,23 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {
       await failStuckReads(db);
-      const started = await startStaleReads(db, (id) => tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: id }, { idempotencyKey: `read-${id}` }));
+      const started = await startStaleReads(db, async (id) => tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: id }, { idempotencyKey: await idempotencyKeys.create(`read-${id}`, { scope: "global" }) }));
       if (started.length) logger.info("started waiting reads", { started });
     } catch (e) {
       logger.warn("hawks execute: waiting reads not started", { error: (e as Error).message });
+    }
+    // What this pass did not start for want of time: one more pass now, rather than at the next quarter hour (or, after
+    // 7:45 PM PT, in the morning). At most `MAX_CONTINUED` in a row, so a pass that keeps running long cannot loop.
+    if (budget.leftOver.length) {
+      logger.warn("hawks execute: near the time limit; left for the next pass", { reason, leftOver: budget.leftOver, continued });
+      const next = continuation(budget.leftOver, continued);
+      if (next) {
+        try {
+          await tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, next.payload, { idempotencyKey: await idempotencyKeys.create(next.key(new Date()), { scope: "global" }), priority: EXECUTE_NOW_PRIORITY });
+        } catch (e) {
+          logger.warn("hawks execute: the next pass was not started; the scheduled pass takes it", { error: (e as Error).message });
+        }
+      }
     }
     return report;
   } finally {
@@ -429,5 +495,5 @@ export const hawksExecuteNow = task({
   id: HAWKS_EXECUTE_NOW,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
-  run: async (payload: { actionIds?: string[] }) => runHawksExecute(`approved ${(payload?.actionIds ?? []).join(", ")}`.trim()),
+  run: async (payload: { actionIds?: string[]; continued?: number }) => runHawksExecute(payload?.continued ? `continued (${payload.continued})` : `approved ${(payload?.actionIds ?? []).join(", ")}`.trim(), payload?.continued ?? 0),
 });

@@ -244,7 +244,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 
 ## Commands
-- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both) ·
+- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both, then `pnpm check:mlb`: the Python tests when `mlb/.venv` exists, a one-line skip otherwise; a PR touching `mlb/` runs `pnpm check:mlb --require`) ·
   `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
   `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed) ·
   `pnpm nba:drafts` (the real NBA drafts from Wikipedia into `fixtures/ingest/nba/drafts-wikipedia.csv`, after each June

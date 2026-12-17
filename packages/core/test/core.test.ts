@@ -95,3 +95,27 @@ describe("approval decisions", () => {
     expect(APPROVAL_TRANSITIONS.reject.some((s) => s.from === "submitted")).toBe(true);
   });
 });
+
+describe("strictNumber (audits BUG-213, H-13)", () => {
+  it("reads only plain decimals", async () => {
+    const { strictNumber } = await import("../src/index");
+    expect(strictNumber("12")).toBe(12);
+    expect(strictNumber(" -0.5 ")).toBe(-0.5);
+    expect(strictNumber(".5")).toBe(0.5);
+    expect(strictNumber("2e2")).toBe(200);
+    expect(strictNumber(7)).toBe(7);
+    for (const v of [undefined, null, "", "  ", "NA"]) expect(strictNumber(v)).toBe("missing");
+    for (const v of ["0x10", "abc", "1,234", "Infinity", "1e999", "NaN", "1 2"]) expect(strictNumber(v), String(v)).toBe("invalid");
+  });
+});
+
+describe("pacificStamp (audit B-39)", () => {
+  it("writes a moment in Pacific time with its zone, never UTC", async () => {
+    const { pacificStamp } = await import("../src/index");
+    expect(pacificStamp(new Date("2026-12-14T17:05:12.345Z"))).toBe("Dec 14, 9:05 AM PST");
+    expect(pacificStamp(new Date("2026-12-14T17:05:12.345Z"), { seconds: true })).toBe("Dec 14, 9:05:12 AM PST");
+    // Past midnight UTC is still the evening before in Pacific; summer is PDT.
+    expect(pacificStamp(new Date("2027-07-05T02:30:00Z"))).toBe("Jul 4, 7:30 PM PDT");
+    expect(pacificStamp(new Date("nope"))).toBe("unknown time");
+  });
+});

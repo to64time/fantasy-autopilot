@@ -50,7 +50,17 @@ class Ruleset:
 
 
 def load_ruleset(path: str | Path | None = None, league: str = "baseball") -> Ruleset:
-    p = Path(path) if path else REPO / "leagues" / league / "ruleset.v1.json"
+    if path:
+        p = Path(path)
+    else:
+        # The TypeScript side reads ruleset.v1.json by path as well (packages/rules/src/load.ts). When a later
+        # version is added the two languages must move together, so this stops instead of scoring on v1 unseen.
+        folder = REPO / "leagues" / league
+        p = folder / "ruleset.v1.json"
+        newer = sorted(f.name for f in folder.glob("ruleset.v*.json") if f.name != p.name)
+        if newer:
+            raise ValueError(f"{folder}: {', '.join(newer)} exists beside ruleset.v1.json; the Python scorer reads "
+                             "v1 only. Pass the path of the version in force, and move both languages together.")
     raw = json.loads(p.read_text())
     sc = raw["scoring"]
     if sc.get("kind") != "points":

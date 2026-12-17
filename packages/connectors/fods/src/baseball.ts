@@ -108,6 +108,8 @@ export interface BaseballRosterPlayer {
   status: BaseballRosterStatus;
   /** FODS's own words ("Active (26-Man)", "40-Man (Minors)"). */
   statusText: string;
+  /** Set when neither the status text nor the section said where he is: `status` is then "other", not a guess (audit B-28). */
+  statusUnrecognised?: true;
   /** The roster section's title ("26-Man Roster"). */
   section: string;
   /** The "Opts" column ("0yr / 0s"). */
@@ -134,13 +136,27 @@ export interface BaseballRosterPage {
   teamId?: string;
 }
 
+/** The injured list by its own words (audit B-28): "IL", "10-Day IL", "60-day IL", "Injured List", "Injured". */
+const IL_WORDS = /\bIL\b|\bInjured\b/i;
 const STATUS_OF: Array<[RegExp, BaseballRosterStatus]> = [
-  [/^Active/i, "active"],
-  [/^40-Man/i, "forty-minors"],
-  [/^Minors/i, "minors"],
-  [/IL\b|Injured/i, "il"],
+  [/^Active\b/i, "active"],
+  [/^40-Man\b/i, "forty-minors"],
+  [/^Minors\b/i, "minors"],
   [/Restricted|Suspended/i, "restricted"],
 ];
+
+/**
+ * A roster row's status from its status text and its section's title. The injured-list words decide first, wherever
+ * they stand in the text ("40-Man (10-Day IL)" is on the IL, not in the 40-man's minors: audit B-28), then the "Injured
+ * List" section, then the text's first word. `recognised` is false when nothing matched: the status is then "other"
+ * (left out of the pickups and roster moves), never a guess.
+ */
+export function baseballRosterStatus(statusText: string, sectionTitle: string): { status: BaseballRosterStatus; recognised: boolean } {
+  if (IL_WORDS.test(statusText)) return { status: "il", recognised: true };
+  if (/Injured/i.test(sectionTitle)) return { status: "il", recognised: true };
+  const hit = STATUS_OF.find(([re]) => re.test(statusText.trim()));
+  return hit ? { status: hit[1], recognised: true } : { status: "other", recognised: false };
+}
 
 function countOf(raw: string): { n: number; max?: number; note?: string } | undefined {
   const m = raw.match(/(-?\d+)\s*(?:\/\s*(\d+))?/);
@@ -223,6 +239,7 @@ export function parseBaseballRoster(html: string): BaseballRosterPage {
       const nameCell = tds[iName];
       const name = txt(nameCell?.querySelector("a")) || at("Name").replace(/\s*MiLB$/, "");
       const statusText = at("Status");
+      const read = baseballRosterStatus(statusText, title);
       const fpts = Number(at("FPTS"));
       const contract: Record<string, ContractCell> = {};
       for (const y of hdr.filter((h) => /^\d{4}$/.test(h))) {
@@ -236,8 +253,9 @@ export function parseBaseballRoster(html: string): BaseballRosterPage {
         positions: at("Pos").split(",").map((p) => p.trim()).filter(Boolean),
         ...(at("MLB") ? { mlbTeam: at("MLB") } : {}),
         ...(at("FPTS") && at("FPTS") !== "--" && Number.isFinite(fpts) ? { fpts } : {}),
-        status: STATUS_OF.find(([re]) => re.test(statusText))?.[1] ?? (/Injured/i.test(title) ? "il" : "other"),
+        status: read.status,
         statusText,
+        ...(read.recognised ? {} : { statusUnrecognised: true as const }),
         section: title,
         ...(at("Opts") ? { options: at("Opts") } : {}),
         contract,

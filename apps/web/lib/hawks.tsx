@@ -1,6 +1,7 @@
 /** The Hawks' daily plan: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
 import { and, desc, eq, like } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
+import { latestSnapshot, latestSnapshotFields } from "@/lib/data";
 import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";
 import { siteClock, siteStamp } from "@/lib/site-time";
@@ -60,22 +61,38 @@ export interface HawksView {
   action?: { status: string; updatedAt: Date | null };
 }
 
+/** The plan's day's lineup row on the ledger (the newest one). */
+async function lineupRowOf(leagueId: string, date: string): Promise<HawksView["action"]> {
+  const key = hawksLineupKey(date);
+  if (!key) return undefined;
+  const acts = await db()
+    .select({ status: actions.status, updatedAt: actions.updatedAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"), like(actions.periodKey, key)))
+    .orderBy(desc(actions.createdAt))
+    .limit(1);
+  return acts[0];
+}
+
 export async function latestHawksPlan(leagueId = "hawks"): Promise<HawksView | undefined> {
-  const d = db();
-  const rows = await d.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "hawks-plan"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  const snap = rows[0];
+  // Through the site's payload cache (audit O-01): a warm server asks only which plan is newest.
+  const snap = await latestSnapshot<HawksPlanPayload>(leagueId, "hawks-plan");
   if (!snap) return undefined;
-  const plan = snap.payload as HawksPlanPayload;
-  const key = hawksLineupKey(plan.date);
-  const acts = key
-    ? await d
-        .select({ status: actions.status, updatedAt: actions.updatedAt })
-        .from(actions)
-        .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"), like(actions.periodKey, key)))
-        .orderBy(desc(actions.createdAt))
-        .limit(1)
-    : [];
-  return { plan, fetchedAt: snap.fetchedAt, action: acts[0] };
+  const plan = snap.payload;
+  return { plan, fetchedAt: snap.fetchedAt, action: await lineupRowOf(leagueId, plan.date) };
+}
+
+/**
+ * The same, with only the named fields of the plan read from the database (audit P-06, Dec 17 2026): the plan carries
+ * the roster, 30 teams, the rest-of-season values and the five-season dynasty payload, and Home's card shows six
+ * numbers of it. `date` is always read (the day's lineup row is found by it). A field the plan lacks is undefined, as
+ * it is on the whole plan.
+ */
+export async function latestHawksPlanFields<K extends keyof HawksPlanPayload & string>(leagueId: string, keys: readonly K[]): Promise<{ plan: Pick<HawksPlanPayload, K | "date">; fetchedAt: Date; action?: HawksView["action"] } | undefined> {
+  const snap = await latestSnapshotFields<HawksPlanPayload, K | "date">(leagueId, "hawks-plan", [...new Set<K | "date">(["date", ...keys])]);
+  if (!snap) return undefined;
+  const plan = snap.payload as Pick<HawksPlanPayload, K | "date">;
+  return { plan, fetchedAt: snap.fetchedAt, action: typeof plan.date === "string" ? await lineupRowOf(leagueId, plan.date) : undefined };
 }
 
 /**
