@@ -160,20 +160,52 @@ const todoEverywhere = cache(async (): Promise<{ needsYou: TodoItem[]; fyi: Todo
   return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
 });
 
-/** The freshness strip for one league (plus the cloud browser), or for every league. */
+/** When the newest snapshot of a kind was fetched: one probe of an index, never a pass over the kind's rows. */
+async function newestFetchedAt(leagueId: string | null, kind: string): Promise<Date | undefined> {
+  const [row] = await db()
+    .select({ at: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(leagueId === null ? isNull(snapshots.leagueId) : eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row?.at;
+}
+
+/** The snapshot kinds a league's chips are read from. The baseball desk's read is stored with no league. */
+const ROSTER_KINDS = ["roster-import", "fantrax-roster"];
+const PLAN_KINDS = ["plan", "hawks-plan"];
+const DESK_READ_KIND = "baseball-desk-read";
+const LINEUP_RUN_KIND = "gwinnett-lineup";
+
+/**
+ * The freshness strip for one league (plus the cloud browser), or for every league. Each (league, kind) is one
+ * "newest row" probe (audit P-09: the group-by read every row of four kinds that are never pruned, on Home and in
+ * every league layout), and the probes, the leases and the cloud session are read together (audit P-07).
+ */
 export async function freshness(leagueId?: string, now: Date = new Date()): Promise<Chip[]> {
   const d = db();
   const leagueRows = (await allLeagues()).filter((l) => !leagueId || l.id === leagueId);
-  const latest = await d
-    .select({ leagueId: snapshots.leagueId, kind: snapshots.kind, at: sql<string>`max(${snapshots.fetchedAt})` })
-    .from(snapshots)
-    .where(inArray(snapshots.kind, ["roster-import", "fantrax-roster", "plan", "hawks-plan"]))
-    .groupBy(snapshots.leagueId, snapshots.kind);
-  const at = (kinds: string[]) => new Map(latest.filter((r) => r.leagueId && kinds.includes(r.kind)).map((r) => [r.leagueId!, new Date(r.at)]));
-  const leases = await d.select().from(executorLeases);
   const yahoo = leagueRows.some((l) => l.platform === "yahoo");
-  const [cloud] = yahoo ? await d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : [];
-  return describeFreshness({ leagues: leagueRows, rosterReads: at(["roster-import", "fantrax-roster"]), plans: at(["plan", "hawks-plan"]), leases, cloud, now });
+  const probes = leagueRows.flatMap((l) =>
+    l.sport === "mlb"
+      ? [{ league: l.id, kind: DESK_READ_KIND, at: newestFetchedAt(null, DESK_READ_KIND) }, { league: l.id, kind: LINEUP_RUN_KIND, at: newestFetchedAt(l.id, LINEUP_RUN_KIND) }]
+      : [...ROSTER_KINDS, ...PLAN_KINDS].map((kind) => ({ league: l.id, kind, at: newestFetchedAt(l.id, kind) })),
+  );
+  const [times, leases, cloudRows] = await Promise.all([
+    Promise.all(probes.map((p) => p.at)),
+    d.select().from(executorLeases),
+    yahoo ? d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : Promise.resolve([]),
+  ]);
+  // The newest of the kinds, per league, as the group-by gave it.
+  const at = (kinds: string[]) => {
+    const m = new Map<string, Date>();
+    probes.forEach((p, i) => {
+      const t = times[i];
+      if (t && kinds.includes(p.kind) && (!m.has(p.league) || m.get(p.league)!.getTime() < t.getTime())) m.set(p.league, t);
+    });
+    return m;
+  };
+  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], now });
 }
 
 /** My roster in the newest Yahoo roster read (`roster-import`): who the preferences form can protect. */

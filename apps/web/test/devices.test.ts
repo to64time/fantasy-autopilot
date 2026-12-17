@@ -101,7 +101,13 @@ describe("the test push and turning a phone off", () => {
     expect(holder.payloads[0]).toMatchObject({ title: "Test from the app", url: `/n/${row!.id}`, badge: 0 });
     expect((await listPushSubscriptions(h.db))[0]?.lastOkAt).toBeInstanceOf(Date);
     holder.answer = "fail";
-    expect(await redirectOf(() => sendTestPush(f))).toMatch(/^\/devices\?flash=Not delivered: 500 busy/);
+    // The push service's own words stay out of the address (audit B-32): a fixed sentence, the detail in the log.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failed = await redirectOf(() => sendTestPush(f));
+    expect(failed).toBe("/devices?flash=Not delivered: the phone refused it. Open the app on the phone and turn notifications on again.&tone=bad");
+    expect(failed).not.toMatch(/500|busy/);
+    expect(logged.mock.calls.join(" ")).toMatch(/500 busy/);
+    logged.mockRestore();
     const off = new FormData();
     off.set("id", phone.id);
     off.set("back", "/devices");

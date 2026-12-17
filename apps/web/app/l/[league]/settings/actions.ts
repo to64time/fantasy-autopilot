@@ -1,7 +1,6 @@
 // Not a "use server" module (audit, Dec 1 2026): every form posts to /api/act/<name>, which checks the session and the
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, editPreferences, isActionType, leagues, listScans, noticeGroups, pause, readRegistry, settingsInForce, updateLadder, updateNotifyGroups, updateRegistry, updateScan } from "@fa/db";
 import { eq } from "drizzle-orm";
@@ -28,8 +27,6 @@ const failed = (id: string, e: unknown): never => {
   throw e;
 };
 function done(id: string, what: string): never {
-  revalidatePath(`/l/${id}`, "layout");
-  revalidatePath("/");
   redirect(back(id, `saved=${what}`));
 }
 

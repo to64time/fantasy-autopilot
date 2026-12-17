@@ -2,7 +2,6 @@
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type LeagueSettings, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
@@ -15,7 +14,6 @@ import { type OwnMovesPlan, parseLineupForm, rosterFromPlan } from "@/lib/own-mo
 type RosterImport = { rosters: Record<string, Array<{ id: string }>> };
 
 function back(league: string, tone: "good" | "bad", text: string): never {
-  revalidatePath("/", "layout");
   redirect(withFlash(`/l/${league}/lineup`, tone, text));
 }
 
