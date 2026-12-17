@@ -44,7 +44,8 @@
     "./mlb-pickups": "./src/mlb/pickups.ts",
     "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts",
     "./mlb-rivals": "./src/mlb/rivals.ts",
-    "./mlb-deadline": "./src/mlb/deadline.ts"
+    "./mlb-deadline": "./src/mlb/deadline.ts",
+    "./mlb-news": "./src/mlb/news.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
