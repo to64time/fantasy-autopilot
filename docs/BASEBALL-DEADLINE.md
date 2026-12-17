@@ -94,7 +94,7 @@ Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of 
   $10M apart on a neutral reading (the CBA reverses a lopsided trade); of the packages that pass, the one that splits the
   gain most evenly.
 - **Never offered**: Gwinnett's six best by the compete reading (a rental never counts), anyone 26 or younger with three
-  seasons of control worth $5M to a retooling team, the farm's top three, and anyone Kyle names (`core.named`). Another
+  seasons of control worth $5M to a retooling team, the farm's top three, and anyone Kyle names (`core.named`) or keeps (`offseason-2027.json`'s keep list, the trade agent's own: audit B-14). Another
   team's core is its young players and farm's best, and a buyer's best six too.
 - Each offer says what Gwinnett's roster must open (a 26-man or 40-man spot: the CBA reverses a trade over the limits)
   and whether the player would otherwise help a division buyer.

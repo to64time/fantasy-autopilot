@@ -45,7 +45,9 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 That is 14 pages a morning, plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
 the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).
 
-If one page fails, it is listed under "Not read" and the rest of the read stands. If FODS asks for a sign-in that the
+If one page fails, it is listed under "Not read" and the rest of the read stands; the market lines say "not read this
+morning" for it and compare only with a read that had it (audit B-57). A deadline's countdown mark (the configured days,
+3, 1, 0) missed by a failed morning is told at the next read, once a mark (audit R-29). If FODS asks for a sign-in that the
 stored login cannot pass, the whole read stops (see "When it fails").
 
 ## What counts as "matters" (the push)
