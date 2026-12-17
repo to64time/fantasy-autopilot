@@ -110,6 +110,36 @@ describe("the matchup features match the study's", () => {
   });
 });
 
+describe("the 2027 matchup file (fa-mlb matchups file, the study's adopted arm)", () => {
+  const real = JSON.parse(read("fixtures/models/mlb-matchups-2027.json")) as MatchupFile;
+
+  it("carries the adopted arm, last season's batting by hand, the parks and the rotation weights", () => {
+    expect(real.model.arm).toBe("M2");
+    expect(Object.keys(real.model.coefficients).sort()).toEqual(["home_c", "opp_k", "opp_woba", "park_k", "park_woba"]);
+    expect(real.model.coefficients.park_woba).toBeLessThan(0); // a hitters' park costs a starter points
+    expect(real.model.coefficients.opp_woba).toBeLessThan(0);
+    expect(real.model.coefficients.home_c).toBeGreaterThan(0);
+    expect(real.priorSeason).toBe(2026);
+    expect(Object.keys(real.teams)).toHaveLength(30);
+    expect(real.parks["19"]!.woba).toBeGreaterThan(0.03); // Coors Field
+    expect(real.parks["680"]!.woba).toBeLessThan(-0.03); // T-Mobile Park
+    expect(real.rotation.daysAhead["1"]).toBeGreaterThan(0.6);
+  });
+
+  it("moves a start by a point or two at the extremes, never more than a few", () => {
+    const ctx = matchupContext(real, splits);
+    const coors = contextTerm(ctx, { pitcher: undefined, opponent: 115, home: false, venueId: 19 });
+    const seattle = contextTerm(ctx, { pitcher: undefined, opponent: 136, home: true, venueId: 680 });
+    expect(coors.adj).toBeLessThan(seattle.adj);
+    for (const [club] of splits) {
+      for (const venueId of Object.keys(real.parks).map(Number)) {
+        const t = contextTerm(ctx, { opponent: club, home: true, venueId });
+        expect(Math.abs(t.adj)).toBeLessThan(4);
+      }
+    }
+  });
+});
+
 describe("the slots", () => {
   /** Exhaustive best: every subset that has an assignment to the slots, the most points. */
   function brute(players: SlotPlayer[], spCap: number, rpCap: number): number {
@@ -234,6 +264,11 @@ describe("Gwinnett's week", () => {
     expect(push.title).toMatch(/^Gwinnett pitching week: about \d+ starts for 14 SP slots$/);
     expect(push.body).toContain("Two starts:");
     expect(push.body.split("\n")[0]).toMatch(/^Mon\/Tue 7\/20: /);
+    // A reliever MLB lists as the probable (an opener) is not counted as a start: he stays a reliever that day.
+    const opener = starts.find((x) => x.pitcher === ids[0])!;
+    const asReliever = pitchers.map((p) => (p.mlbam === ids[0] ? { ...p, sp: false, rp: true, rate: rate({ pts: 80, rp: { perApp: 2, appRate: 0.4 } }) } : p));
+    const w2 = planPitchingWeek({ today, horizonDays: 7, pitchers: asReliever, starts, byClub, ctx, spCap: 2, rpCap: 4 });
+    expect(w2.days.find((d) => d.date === opener.date)!.starts.some((x) => x.id === "sp0")).toBe(false);
     const flat = planPitchingWeek({ today, horizonDays: 7, pitchers, starts, byClub, spCap: 1, rpCap: 4 });
     expect(flat.arm).toBe("none");
     expect(flat.notes.join(" ")).toMatch(/allows 1 SP a day/);

@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: the PR on `claude/project-thread-fht37n`
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball
+  builds (7:14 PM PST); this thread's item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms,
+  built on the new pitch data. It would plug into the lineups autopilot." The coordinator: backtest the matchup
+  adjustment before relying on it.
+- Read first: the AAA league's matchups are 1-2 days (Mon/Tue, Wed/Thu, Fri, Sat, Sun), so the plan works in SP
+  slot-days, with the Mon-Sun two-start pitchers shown; in-season free agency is a 48-hour auction for one-year deals and
+  a release costs 75% of the season, so "streaming" is a rest-of-season gain with the first start 3 days out.
+- Pre-registered the matchup study before any run (07b297e): B0 (the pitcher's own shrunk points per start) vs M1
+  (+ park, home) vs M2 (+ opponent wOBA and K against his hand), tests 2024-26 rolling origin. Pulled MLB's day lines for
+  2015-2026 from the cloud (`fa-mlb matchups pull`, about 2,000 day requests, `/mnt/project-files/mlb-pitching/`).
+  Checks: 100% of 55,244 starts joined; 2025 team PA, K and HR equal MLB's exactly; points equal `scoring.py`'s.
+  Result: M2 adopted (pooled RMSE 7.235 → 7.195, ΔMSE 0.568 ± 0.106, lower in all three seasons, same-day picks +0.58
+  pts); M1 passed too. The term is small (SD 0.89 pts) and well calibrated. Rotation rule hit rate 70% next game, 53%
+  six or seven games out.
+- Built: `@fa/planner/mlb-pitching` (start values, projected starts, the exact slot fill, the week, slot-aware worth,
+  free-agent starters, the push), two more reads in the lineup run's MLB connection, the `gwinnett-pitching` snapshot and
+  the Lineup tab's section, the lineup's start values with the term, the pickups valuing pitchers slot-aware;
+  `fa-mlb matchups file` writes `fixtures/models/mlb-matchups-2027.json`. Found on a real week (Jul 20-26 2026, today's
+  staff): at the CBA's 2 SP slots, 8 of 14 SP slot-days have no start (FODS's 1 slot: 2 of 7).
+- Fixed on the way: the free-agent filter in the plan (a rates row with a FODS id is rostered); an opener stays a
+  reliever. `pnpm check` and the mlb tests pass (numbers in the PR). Not deployed (Actions budget): rides the PC deploy.
+
 ## Session 6u (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
 - Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this
   thread's item: pull every pitch since 2015 (allowed by his Dec 10 card, "Pitch-level history too, private") and use

@@ -576,7 +576,8 @@ export function planPitchingWeek(input: PitchingWeekInput): PitchingWeek {
     const startMap = new Map<string, Array<{ prob: number; value: number }>>();
     for (const s of input.starts.filter((x) => x.date === date)) {
       const p = byMlbam.get(s.pitcher);
-      if (!p || !p.sp && !p.rp) continue;
+      // An opener (a reliever by his rates, MLB's probable for a bullpen game) stays a reliever that day.
+      if (!p || (!p.sp && !p.rp) || (p.rate && !p.rate.sp)) continue;
       const v = startValue(p.rate, ctx, { pitcher: s.pitcher, opponent: s.opponent, home: s.home, ...(s.venueId ? { venueId: s.venueId } : {}) }, s.opponentAbbr);
       const ds: DayStart = { id: p.id, name: p.name, prob: s.prob, announced: s.announced, opponent: s.opponent, opponentAbbr: s.opponentAbbr, home: s.home, ...(s.venueId ? { venueId: s.venueId } : {}), base: v.base, adj: v.adj, value: v.value, note: v.note, slot: "BENCH" };
       dayStarts.push(ds);
