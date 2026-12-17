@@ -16,6 +16,7 @@
  *   the team reaches the line by then (on track), sooner (ahead) or not (behind, by how much).
  * Nothing here is a move: every pick, renouncement, re-signing and trade stays Kyle's to make.
  */
+import { isProtectedPlayer } from "@fa/core";
 import { NBA_TRADE_WEIGHTS, teamValue } from "./trade";
 
 export const DYNASTY_PLAN_VERSION = "dynasty-plan-v1";
@@ -265,7 +266,8 @@ export function dynastyPlan(input: DynastyPlanInput): DynastyPlan {
   const mine = input.teams.find((t) => t.teamId === input.myTeamId);
   const window = Math.max(0, ...input.teams.flatMap((t) => t.players.map((p) => p.values.length)));
   const n = Math.max(1, window);
-  const untouchable = new Set(input.untouchable ?? []);
+  // By the system's one matcher (`@fa/core`; audit H-17): Fantrax's spelling of a name need not be the config's.
+  const isUntouchable = (name: string) => isProtectedPlayer(name, input.untouchable ?? []);
   const byId = new Map(input.contracts.filter((c) => c.fantraxId).map((c) => [c.fantraxId!, c]));
   const notes: string[] = [];
   const keptAfter = (c: PlanContract) => keepsRights(c, input.rate, currentSeason);
@@ -401,8 +403,8 @@ export function dynastyPlan(input: DynastyPlanInput): DynastyPlan {
 
   // The core: keepers and anyone projected at the line's starter level in the compete season.
   const core: PlanCore[] = input.contracts
-    .filter((c) => c.keeper || untouchable.has(c.name))
-    .map((c) => ({ name: c.name, ...(c.age !== undefined ? { age: c.age } : {}), ...(dealEnd(c) ? { through: dealEnd(c)! } : {}), competeValue: round(c.values?.[ci] ?? 0), untouchable: untouchable.has(c.name) }))
+    .filter((c) => c.keeper || isUntouchable(c.name))
+    .map((c) => ({ name: c.name, ...(c.age !== undefined ? { age: c.age } : {}), ...(dealEnd(c) ? { through: dealEnd(c)! } : {}), competeValue: round(c.values?.[ci] ?? 0), untouchable: isUntouchable(c.name) }))
     .sort((a, b) => Number(b.untouchable) - Number(a.untouchable) || b.competeValue - a.competeValue);
 
   // The picks by draft, each with its role on the road to the compete season.

@@ -360,12 +360,13 @@
     }
   },
   "budget": {
-    "chosen": "restructure, up to $30M over",
+    "chosen": "restructure, up to $20M over",
+    "chosenNote": "The planner's name for its third budget (mlb/src/fa_mlb/offseason.py BUDGETS; trades.py finds the plan in force by it), not the allowance: the allowance is overMax, $30M since Kyle's card of Dec 16 2026 (`raised`).",
     "overMax": 30000000,
     "restructure": true,
     "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
     "raised": "Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" on \"Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?\" (values v3: at $264M King no longer fits and Gwinnett projects 2nd in the NL East, 1,566 PAR to Jacksonville's 1,580; at $274M the list plus Kyle Stowers, 1,659; about $14 more real tax as a second straight season over; the $40M-over draft-pick penalty stays $10M away).",
-    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $30M over the line, after the Cole restructure."
+    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $30M over the line (Kyle's card of Dec 16 2026, `raised`), after the restructure (Woodruff, Kyle's card of Dec 11 2026: leagues/baseball/offseason-moves.json; the plan first had Cole). The line and this allowance are read from this file (`gwinnettMoney` in @fa/rules); the copies in offseason-moves, deadline-2027, lineups, rivals and report must agree (packages/rules/test/baseball-money.test.ts)."
   },
   "bidStrategy": {
     "note": "Settings of the free-agent bid strategy (fa-mlb bids, mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md). Kyle, Dec 16 2026: \"lets start all of these\" (the free-agent bid strategy: time and price Gwinnett's bids on the remaining 2027 free agents, weighed against other teams' payroll room). The numbers below are the build's own picks, each with its reason; his word changes them.",

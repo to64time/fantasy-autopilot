@@ -85,7 +85,7 @@ if (process.env.DATABASE_URL) {
         orderBy: (s, { desc }) => [desc(s.fetchedAt)],
         limit: 50,
       });
-      const rows = recent.map((r) => ({ id: r.id, periodKey: r.periodKey, payload: r.payload as RosterImportRow<ImportedPlayer>["payload"] }));
+      const rows = recent.map((r) => ({ id: r.id, periodKey: r.periodKey, fetchedAt: r.fetchedAt, payload: r.payload as RosterImportRow<ImportedPlayer>["payload"] }));
       const merged = mergePastedTeam(latestFullImport(rows, leagueTeams), values.team!, rosters[values.team!]!, { season, teams: leagueTeams });
       if ("refusal" in merged) {
         console.error(`not saved: ${merged.refusal}`);

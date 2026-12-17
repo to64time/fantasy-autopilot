@@ -23,7 +23,7 @@
 import { z } from "zod";
 import { type BaseballCalendar, type BaseballDeskRead, type BaseballRosterPage, type BaseballRosterPlayer, type BaseballStandings, type BaseballStandingsRow, calendarDay, money } from "./desk";
 import { type MlbValue, type MlbValuesFile, bestLineup, bestPar, leagueFarms, onTeamIn, playerNameKey, valueOf } from "./strength";
-import type { TradeSheet, TradeSheetOffer } from "./trade-agent";
+import { type TradeSheet, type TradeSheetOffer, parseTradeProtections } from "./trade-agent";
 
 export const BASEBALL_DEADLINE_KIND = "baseball-deadline";
 export const MLB_DYNASTY_FILE = (season: number) => `fixtures/models/mlb-dynasty-${season}.json`;
@@ -57,7 +57,7 @@ const configSchema = z.object({
   value: z.object({ pricePerPar: z.number().positive(), weights: directionMap(weights), prospectShare: directionMap(z.number().nonnegative()), arbShare: z.record(z.string(), z.number()) }),
   buy: z.object({ minGainPar: z.number().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), perPlayer: z.number().int().positive(), maxGive: z.number().int().min(1).max(2), rentalsFirst: z.boolean(), ballast: z.number().int().nonnegative().default(8), ballastMinM: z.number().nonnegative().default(0.5) }),
   sell: z.object({ restWeight: z.number().min(0).max(1).default(0.3), minAge: z.number(), maxYearsAfter: z.number().int().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), maxGet: z.number().int().min(1).max(2), noFutureToDivision: z.boolean() }),
-  core: z.object({ topCompete: z.number().int().nonnegative(), youngAge: z.number(), youngControlYears: z.number().int(), youngMinRetoolM: z.number(), farmTop: z.number().int().nonnegative(), named: z.array(z.string()) }),
+  core: z.object({ topCompete: z.number().int().nonnegative(), youngAge: z.number(), youngControlYears: z.number().int(), youngMinRetoolM: z.number(), farmTop: z.number().int().nonnegative(), named: z.array(z.string()), keep: z.array(z.string()).default([]) }),
   realism: z.object({ minGainM: z.number().nonnegative(), partnerShare: z.number().nonnegative(), talentFloor: z.number().nonnegative(), lopsidedM: z.number().positive(), noFutureDumps: z.boolean().default(true) }),
   push: z.object({ phases: z.array(z.string()) }),
   pitch: z.object({ phases: z.array(z.string()), maxPerDay: z.number().int().nonnegative() }),
@@ -66,13 +66,19 @@ const configSchema = z.object({
 export type DeadlineConfig = z.infer<typeof configSchema> & { myTeam: { id: string; name: string }; division: { name: string; teams: string[] } };
 export type Direction = "compete" | "retool" | "rebuild";
 
-/** `leagues/baseball/deadline-2027.json` with the team and division from `desk.json`; throws with every problem named. */
-export function parseDeadlineConfig(raw: unknown, desk: unknown): DeadlineConfig {
+/**
+ * `leagues/baseball/deadline-2027.json` with the team and division from `desk.json`; throws with every problem named.
+ * With the offseason plan given (`leagues/baseball/offseason-2027.json`), its `keep` list, the players Kyle holds out of
+ * every offer (`parseTradeProtections`, the list the trade agent reads), joins `core.keep`: a kept player is core here
+ * wherever he ranks (audit B-14). An offseason plan that does not parse throws: no offers on an unread list.
+ */
+export function parseDeadlineConfig(raw: unknown, desk: unknown, offseason?: unknown): DeadlineConfig {
   const r = configSchema.safeParse(raw);
   if (!r.success) throw new Error(`deadline-2027.json: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
   const d = (desk ?? {}) as { myTeam?: { id: string; name: string }; division?: { name: string; teams: string[] } };
   if (!d.myTeam?.id || !d.myTeam.name || !d.division?.teams?.length) throw new Error("desk.json needs myTeam and division");
-  return { ...r.data, myTeam: d.myTeam, division: d.division };
+  const keep = [...new Set([...r.data.core.keep, ...(offseason !== undefined ? parseTradeProtections(offseason, raw).keep : [])])];
+  return { ...r.data, core: { ...r.data.core, keep }, myTeam: d.myTeam, division: d.division };
 }
 
 /** The model's dynasty readings by FODS id (`pnpm mlb:dynasty`): [age, 2027 surplus, compete, retool, rebuild, retool talent], $M. */
@@ -403,6 +409,9 @@ export function coreOf(assets: readonly Asset[], config: Pick<DeadlineConfig, "c
   const out = new Map<string, string>();
   const named = new Set(c.named.map(playerNameKey));
   for (const a of assets) if (named.has(playerNameKey(a.name))) out.set(a.id, "named by Kyle");
+  // The players Kyle holds out of every offer (the offseason plan's `keep`): core wherever they rank (audit B-14).
+  const kept = new Set((c.keep ?? []).map(playerNameKey));
+  for (const a of assets) if (!out.has(a.id) && kept.has(playerNameKey(a.name))) out.set(a.id, "kept by Kyle: never offered until he says");
   // A rental is never core: he leaves after the season, and a seller's season is over.
   const byCompete = assets.filter((a) => a.dyn && !a.rental).sort((a, b) => b.dyn![2] - a.dyn![2]);
   for (const a of byCompete.slice(0, c.topCompete)) if (!out.has(a.id)) out.set(a.id, `one of the ${c.topCompete} best by the compete reading`);
@@ -757,7 +766,8 @@ export interface DeadlinePlan {
   /** Every team's role in the deals (buyer, seller, neutral) and why. */
   roles: Array<{ team: string; role: Team["role"]; direction: Direction; why: string }>;
   readings: DeadlineReadings;
-  money: { payroll: number; ceiling: number; room: number; line: number; fromPlan: boolean };
+  /** `notRead`: FODS's payroll row did not parse, so `payroll` and `room` are 0, nothing is known and no offer is made (audit B-55). */
+  money: { payroll: number; ceiling: number; room: number; line: number; fromPlan: boolean; notRead?: boolean };
   strength?: { me: number; leader?: { team: string; total: number } };
   buy: DeadlineOffer[];
   sell: DeadlineOffer[];
@@ -866,10 +876,15 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     }
   }
   const line = myRoster.financials?.["Luxury Tax Limit"]?.[String(c.season)] ?? c.money.taxLine;
-  const fodsPayroll = myRoster.financials?.["Total Payroll"]?.[String(c.season)] ?? myRoster.financials?.["Active Payroll"]?.[String(c.season)] ?? 0;
+  // A payroll row that did not parse is unknown, never $0 of payroll and a full ceiling of room (audit B-55).
+  const readPayroll = myRoster.financials?.["Total Payroll"]?.[String(c.season)] ?? myRoster.financials?.["Active Payroll"]?.[String(c.season)];
+  const payrollRead = typeof readPayroll === "number" && Number.isFinite(readPayroll) && readPayroll > 0;
+  const fodsPayroll = payrollRead ? readPayroll : 0;
   const payroll = fodsPayroll + (phase === "preview" ? planSpend + (input.planTenders ?? 0) : 0);
   const ceiling = line + c.money.overMax;
-  base.money = { payroll, ceiling, room: ceiling - payroll, line, fromPlan: fromPlan || (phase === "preview" && !!input.planTenders) };
+  base.money = payrollRead
+    ? { payroll, ceiling, room: ceiling - payroll, line, fromPlan: fromPlan || (phase === "preview" && !!input.planTenders) }
+    : { payroll: 0, ceiling, room: 0, line, fromPlan: false, notRead: true };
 
   // Every team: its assets, lineup, direction and role in the deals.
   const farms = leagueFarms(rosterTeams, values);
@@ -900,7 +915,7 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     }
     // Another team's core: its young players under control and its farm's best; a buyer's best players too (a seller's
     // best veterans are what it sells).
-    const coreMap = coreOf(assets, isMe ? c : { ...c, core: { ...c.core, named: [], topCompete: role === "buyer" ? c.core.topCompete : 0 } }, farmIds);
+    const coreMap = coreOf(assets, isMe ? c : { ...c, core: { ...c.core, named: [], keep: [], topCompete: role === "buyer" ? c.core.topCompete : 0 } }, farmIds);
     const team: Team = { name: t.team, ...(t.teamId ? { teamId: t.teamId } : {}), direction, role, assets, entries, base: lineupTotal(entries, values.replacement), core: new Set(coreMap.keys()) };
     if (isMe) {
       meTeam = team;
@@ -926,14 +941,15 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     divisionBuyers: teams.filter((t) => c.division.teams.includes(t.name) && t.role === "buyer"),
     why: {},
   };
-  const open = phase !== "closed" && phase !== "over";
+  // No offer is checked against a ceiling without the payroll under it: none is made that day.
+  const open = phase !== "closed" && phase !== "over" && payrollRead;
   if (open) {
     base.buy = buyOffers(ctx);
     base.sell = sellOffers(ctx);
     base.turnedDown = ctx.why;
   }
   base.pitch = open && c.pitch.phases.includes(phase) ? (posture === "buy" ? base.buy : posture === "sell" ? base.sell : []) : [];
-  return finish(base, input, []);
+  return finish(base, input, payrollRead ? [] : [`No offers today: Gwinnett's ${c.season} payroll was not read from FODS's roster page (the Total Payroll row), so nothing can be checked against the money ceiling.`]);
 }
 
 /* ------------------------------------------------------------ 4. what it says ------------------------------------------------------------ */
@@ -983,7 +999,7 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
     sections.push({
       id: "money",
       title: "Money at the deadline",
-      lines: [
+      lines: p.money.notRead ? [`Payroll not read: FODS's roster page showed no Total Payroll for ${c.season} today. Kyle's ceiling is ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}); no offer is made until the payroll is read.`] : [
         `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}: his card, Dec 10 2026): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
         `The CBA pays salaries per game: ${p.phase === "preview" || p.phase === "early" || p.phase === "scout" ? "at the deadline" : "today"} about ${pctLeft}% of a season is left, so a $10M player costs about ${money(10_000_000 * p.readings.left)} to take on, and a player sent away frees the same share (no refund for what was already billed).`,
         ...(p.money.room < 2_000_000 ? ["With so little room every buy sends back about as much salary as it takes on: the offers below do."] : []),

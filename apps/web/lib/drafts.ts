@@ -7,7 +7,7 @@
  * with nothing on it.
  */
 import type { ActionStatus } from "@fa/core";
-import { type Action, type Db, type RecordResult, actions } from "@fa/db";
+import { type Action, type Db, type FirstStep, type RecordResult, actions, transition } from "@fa/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 /** `reopenTerminal` for a 👍 draft: anything that ended without being made is drafted again. */
@@ -35,6 +35,18 @@ function canonical(x: unknown): string {
   if (Array.isArray(x)) return `[${(x.every((v) => typeof v === "string") ? [...x].sort() : x).map(canonical).join(",")}]`;
   if (x && typeof x === "object") return `{${Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
   return JSON.stringify(x) ?? "null";
+}
+
+/**
+ * A draft found still `proposed` was stranded: its first step (to the to-do) never happened, so it is live in the
+ * ledger and on no list (audit B-31: every later 👍 answered "Already on your to-do." with nothing on it). Finish the
+ * step now. `placed` says this call put it on the to-do; `status` is the row's status after the call.
+ */
+export async function finishDraft(db: Db, live: { id: string; status: ActionStatus }, step: FirstStep): Promise<{ placed: boolean; status: ActionStatus }> {
+  if (live.status !== "proposed") return { placed: false, status: live.status };
+  const t = await transition(db, { actionId: live.id, from: "proposed", to: step.to, actor: step.actor, ...(step.note !== undefined ? { note: step.note } : {}) });
+  if (t.ok) return { placed: true, status: step.to };
+  return { placed: false, status: t.reason === "status-mismatch" && t.current ? t.current : live.status };
 }
 
 const LIVE_DRAFT: ActionStatus[] = ["proposed", "awaiting_approval", "alerted", "submitted", "reported_done", "confirmed"];

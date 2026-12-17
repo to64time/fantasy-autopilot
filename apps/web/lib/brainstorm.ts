@@ -5,11 +5,11 @@
  * thumbs-down is one reason (`leagues.settings.tradeReactions`) the next night's ideas follow. Nothing is sent from here.
  */
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, recordIntent, recordTradeReaction, transition } from "@fa/db";
+import { type Db, type FirstStep, recordIntent, recordTradeReaction } from "@fa/db";
 import { type Brainstorm, type BrainstormIdea, type BrainstormVersion, type ReactionReason, REACTION_REASONS, draftBrainstormPost, draftBrainstormSlack } from "@fa/planner/nba-brainstorm";
 import type { HawksTradeRules } from "@fa/planner/nba-trade-rules";
 import type { LeagueMoveResult } from "./hawks-league";
-import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, finishDraft, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 /** The worker's snapshot (`apps/worker/src/lib/hawks-brainstorm.ts` `BrainstormSnapshot`). */
 export interface BrainstormSnapshot extends Brainstorm {
@@ -43,9 +43,13 @@ export async function likeBrainstormVersion(db: Db, input: { leagueId: string; s
   const reaction = { key: idea.key, kind: idea.kind, teamId: idea.teamId, teamName: idea.teamName, focus: idea.focus.name, reason: "up", date: snap.date } as const;
   // The same version liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
   const live = await liveDraft(db, input.leagueId, "trade_propose", payload, snap.date);
+  // The row and its step to the to-do are one transaction; a row found still `proposed` takes the step now (B-31).
+  const step: FirstStep = { to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post and the Slack message; Kyle sends, posts and makes the trade himself" };
+  const drafted = `${summary}: the drafts are on your to-do. Send the Slack message, then post on WordPress and make the trade on Fantrax, then tap Done.`;
   if (live) {
     await recordTradeReaction(db, input.leagueId, reaction, SITE_ACTOR, input.now);
-    return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
+    const f = await finishDraft(db, live, step);
+    return { ok: true, text: f.placed ? drafted : alreadyDraftedText(f.status, live), actionId: live.id };
   }
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
@@ -54,13 +58,13 @@ export async function likeBrainstormVersion(db: Db, input: { leagueId: string; s
     payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
+    firstStep: step,
     note: `liked on the Brainstorm page (${idea.kind}, ${v.label})`,
     explanation: { summary, draft, slackDraft: slack, trade: { mePerGame: v.mePerGame, mePerGameToday: v.mePerGameToday, themPerGame: v.themPerGame, timeline: idea.timeline, salary: v.salary, version: v.label, kind: idea.kind } },
   });
   await recordTradeReaction(db, input.leagueId, reaction, SITE_ACTOR, input.now);
-  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post and the Slack message; Kyle sends, posts and makes the trade himself" });
-  return { ok: true, text: `${summary}: the drafts are on your to-do. Send the Slack message, then post on WordPress and make the trade on Fantrax, then tap Done.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
+  if (!recorded.placed) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
+  return { ok: true, text: `${drafted}${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 
 const REASON_TEXT: Record<ReactionReason, string> = {

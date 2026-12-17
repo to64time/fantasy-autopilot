@@ -53,14 +53,52 @@ export function verifySlackSignature(signingSecret: string, timestamp: string, r
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** One DM; Slack not answering in `timeoutMs` (10 seconds) fails this channel (audit BUG-207). */
-export async function postSlackMessage(botToken: string, channel: string, text: string, blocks: unknown[], fetchFn: typeof fetch = fetch, timeoutMs: number = PUSH_TIMEOUT_MS): Promise<void> {
-  const res = await fetchFn("https://slack.com/api/chat.postMessage", {
-    method: "POST",
-    headers: { authorization: `Bearer ${botToken}`, "content-type": "application/json; charset=utf-8" },
-    body: JSON.stringify({ channel, text, blocks }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const data = (await res.json()) as { ok: boolean; error?: string };
-  if (!data.ok) throw new Error(`Slack: ${data.error ?? res.status}`);
+/** The longest wait before the one retry of a rate-limited DM; a longer `Retry-After` fails the channel instead. */
+export const SLACK_RETRY_MAX_WAIT_MS = 5_000;
+
+/**
+ * One DM; Slack not answering in `timeoutMs` (10 seconds) fails this channel (audit BUG-207). A rate limit (429, or
+ * `ratelimited` in the answer) is tried once more after Slack's `Retry-After`, when the wait and the second try still
+ * fit in `timeoutMs` (audit R-21: while the phone app is not signed up Slack is the only channel, and that push was
+ * lost). An answer that is not Slack's JSON (a 5xx with an HTML page) fails with its status, not a JSON parse error.
+ */
+export async function postSlackMessage(
+  botToken: string,
+  channel: string,
+  text: string,
+  blocks: unknown[],
+  fetchFn: typeof fetch = fetch,
+  timeoutMs: number = PUSH_TIMEOUT_MS,
+  deps: { sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
+): Promise<void> {
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const started = now();
+  for (let attempt = 0; ; attempt++) {
+    const left = timeoutMs - (now() - started);
+    const res = await fetchFn("https://slack.com/api/chat.postMessage", {
+      method: "POST",
+      headers: { authorization: `Bearer ${botToken}`, "content-type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ channel, text, blocks }),
+      signal: AbortSignal.timeout(Math.max(1, left)),
+    });
+    let data: { ok?: boolean; error?: string } | undefined;
+    try {
+      data = (await res.json()) as { ok?: boolean; error?: string };
+    } catch {
+      data = undefined;
+    }
+    if (res.ok && data?.ok) return;
+    const limited = res.status === 429 || data?.error === "ratelimited";
+    if (limited && attempt === 0) {
+      const after = Number(res.headers.get("retry-after"));
+      const waitMs = Number.isFinite(after) && after > 0 ? Math.ceil(after * 1000) : 1_000;
+      if (waitMs <= SLACK_RETRY_MAX_WAIT_MS && now() - started + waitMs < timeoutMs) {
+        await sleep(waitMs);
+        continue;
+      }
+    }
+    if (data && typeof data.error === "string") throw new Error(`Slack: ${data.error}`);
+    throw new Error(res.ok ? "Slack: an answer that was not Slack's JSON" : `Slack: HTTP ${res.status}`);
+  }
 }

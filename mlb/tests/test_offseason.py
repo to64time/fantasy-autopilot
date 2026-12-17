@@ -160,3 +160,21 @@ def test_kyle_tenders_come_from_the_inputs():
     assert k == {"pedro pages": "his card"}
     assert O.kyle_tenders({}) == {}
     assert "pedro pages" in O.kyle_tenders(INPUTS)  # Kyle's card of Dec 16 2026 is in the inputs
+
+
+# --- dollars stay dollars, and the allowance over the line comes from the inputs (audits B-65, H-02) ----------------
+
+def test_a_restructure_moves_its_exact_dollars_not_the_table_figure():
+    rs = {"from": 2027, "to": 2028, "amount_m": 18.0, "amount": 18_004_999.0, "room_2027_m": 18.0,
+          "room_2027": 18_004_999.0}
+    pay = O.plan_payroll({2027: 200e6, 2028: 150e6}, 2027, 0.0, [], rs)
+    assert pay == {2027: 200e6 - 18_004_999.0, 2028: 150e6 + 18_004_999.0}
+    assert O.restructure_dollars(rs, "room_2027") == 18_004_999.0
+    assert O.restructure_dollars({"room_2027_m": 18.0}, "room_2027") == 18e6  # an older row: the table's figure
+
+
+def test_the_budgets_read_the_allowance_from_the_inputs():
+    b = O.budgets_for(INPUTS)  # today's file says $30M (Kyle's card of Dec 16 2026); the labels stay the planner's
+    assert [lab for lab, _, _ in b] == [x[0] for x in O.BUDGETS] and [o for _, _, o in b] == [0.0, 0.0, 30_000_000.0]
+    b = O.budgets_for({"budget": {"overMax": 12_500_000}})
+    assert [o for _, _, o in b] == [0.0, 0.0, 12_500_000.0] and [lab for lab, _, _ in b] == [x[0] for x in O.BUDGETS]

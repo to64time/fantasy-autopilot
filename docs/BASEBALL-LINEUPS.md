@@ -20,6 +20,19 @@ A slate is the games starting within two hours of the first one; the morning run
 active players. About 3-4 units a game day, ~110 a month in season (CLAUDE.md → Commands → the Browserless budget).
 An off day (no regular-season game, the All-Star break) costs one short MLB read and opens no FODS browser.
 
+**When a run stops** (audit R-02, Dec 17 2026): the later slates are booked as soon as MLB's schedule is read, and again
+from the stopped run (the clubs of the last stored Lineup page, else every club playing); a morning run that set no
+lineup is tried again 30 minutes on, twice at most; a planner started after 8:30 AM PT books the morning run for now
+when no lineup run of the day left a heartbeat (until 8 PM PT). The push says whether the lineup was saved before the
+stop and the time of the next booked try. A start time MLB has not set (`startTimeTBD`) is no first pitch: the club
+takes the slate's earliest known start. **Held** (audit R-03): with Stop on, a pause or an open blocking exception for
+Gwinnett the save posts nothing and says so once a day (`gwinnett-lineup-held`). **Made again** (audit B-05): a lineup
+whose row failed, expired or was cancelled by policy is recorded again as its next revision when the page read by this
+run (newer than the row's end) still differs; never one Kyle rejected. The roster page failing after the save leaves
+the lineup's result as it is and says the IL moves, call-ups and pickups were not looked at (`gwinnett-moves-not-read`).
+A pitcher who is MLB's probable starter is valued as a starter that day whatever his role rating. **The watchdog**
+(audit R-04) follows each booked run by its heartbeat (`lib/watchdog.ts`).
+
 ## The lineup (`@fa/planner/mlb-lineup`)
 
 Each player's expected FODS points today, from the projection model's 2027 values (`leagues/baseball/day-rates-2027.json`,
@@ -86,7 +99,7 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 
 - **Free agent**: an `fa_bid` row for Kyle's Approve, a one-year bid at the league minimum ($780,000 in 2027: in-season
   deals are one year, CBA "Free Agency"; 1.56 bid points), walking away at 2× (a gain of 40+) or 4× (80+), inside the
-  money Kyle allowed (up to $20M over the 2027 tax line). The offseason autopilot's bid writer sends it (payload
+  money Kyle allowed (up to $30M over the 2027 tax line since his card of Dec 16 2026; $20M before). The offseason autopilot's bid writer sends it (payload
   `{ player, fodsId, years: 1, aav, points, maxAav, source: "pickups" }`).
 - **Waiver claim**: told only (`alerted`): FODS's claim button has not been read yet, so Kyle claims him himself.
 - **Roster room**: a full 40-man (40/40 on Dec 10) means a release or DFA first, Kyle's own move (the write gate

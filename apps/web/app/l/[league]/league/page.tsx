@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { Why } from "@/components/Why";
 import { type LeagueSettings, leagues } from "@fa/db";
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import { lotteryIdeaLine } from "@fa/planner/nba-finish-odds";
@@ -116,7 +117,7 @@ export default async function League({ params, searchParams }: { params: Promise
             </select>
           </label>
           <button className="btn" type="submit">Filter</button>
-          {leagueFilterQuery(f) ? <a href={base}>Clear</a> : null}
+          {leagueFilterQuery(f) ? <a className="btn" href={base}>Clear</a> : null}
         </form>
         {ideas.length === 0 ? (
           <p className="empty">{s.ideas.length === 0 ? "None clear the bar tonight (+0.5 lineup points a game for you across five seasons, nothing lost for them across their window)." : "No idea matches these filters."}</p>
@@ -129,22 +130,22 @@ export default async function League({ params, searchParams }: { params: Promise
                   <div>
                     <div className="side">YOU GIVE</div>
                     {i.giveNames.map((n) => <div key={n} style={{ fontWeight: 600 }}>{n}</div>)}
-                    {i.sells?.length ? <span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span> : null}
+                    {i.sells?.length ? <span className="tag bad">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")} (the contracts board says sell)</span> : null}
                   </div>
                   <div>
                     <div className="side">YOU GET</div>
                     {i.getNames.map((n) => <div key={n} className="good" style={{ fontWeight: 600 }}>{n}</div>)}
-                    {i.talk?.shopping.length ? <span className="tag good" title="Their Slack post names him as available">they are shopping {i.talk.shopping.join(" + ")}</span> : i.talk?.needs.length ? <span className="tag" title="Their Slack post asks for this position">they want {i.talk.needs.join(", ")}</span> : null}
+                    {i.talk?.shopping.length ? <span className="tag good">they are shopping {i.talk.shopping.join(" + ")} (their Slack post)</span> : i.talk?.needs.length ? <span className="tag">they want {i.talk.needs.join(", ")} (their Slack post)</span> : null}
                   </div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
                   <span className="chip">them {signed(i.themPerGame, 2)} a game</span>
-                  {i.mePerGameToday !== undefined ? <span className="chip" title="By today's weights: each season × 0.9 of the one before">you today {signed(i.mePerGameToday, 2)}</span> : null}
-                  <span className={`chip ${i.salary.verdict === "legal" ? "good" : i.salary.verdict === "illegal" ? "warn" : ""}`} title={i.salary.note}>salaries {i.salary.verdict}</span>
+                  {i.mePerGameToday !== undefined ? <Why note="By today's weights: each season × 0.9 of the one before."><span className="chip">you today {signed(i.mePerGameToday, 2)}</span></Why> : null}
+                  <Why note={i.salary.note}><span className={`chip ${i.salary.verdict === "legal" ? "good" : i.salary.verdict === "illegal" ? "warn" : ""}`}>salaries {i.salary.verdict}</span></Why>
                   {i.salaryPerGame !== undefined && i.mePerGameNet !== undefined ? (
-                    <span className={`chip ${i.mePerGameNet >= 0 ? "good" : "warn"}`} title={`Salary weighed at the league's going rate, each season by your trade weights (${i.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${i.salaryUnknown?.length ? `; not known: ${i.salaryUnknown.join(", ")}` : ""}`}>
-                      after salary {signed(i.mePerGameNet, 2)}
-                    </span>
+                    <Why note={`Salary weighed at the league's going rate, each season by your trade weights (${i.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${i.salaryUnknown?.length ? `; not known: ${i.salaryUnknown.join(", ")}` : ""}`}>
+                      <span className={`chip ${i.mePerGameNet >= 0 ? "good" : "warn"}`}>after salary {signed(i.mePerGameNet, 2)}</span>
+                    </Why>
                   ) : null}
                 </div>
                 {nextSummerLine(offseason, i.salaryBySeason) ? <p className="note-line muted" style={{ margin: 0 }}>{nextSummerLine(offseason, i.salaryBySeason)}</p> : null}
@@ -197,7 +198,7 @@ export default async function League({ params, searchParams }: { params: Promise
                 <td className="r">{t.ageTop8 !== undefined ? t.ageTop8.toFixed(1) : "–"}</td>
                 <td className="nw">{t.roster.main} + {t.roster.ir} IR + {t.roster.minors} G</td>
                 <td>{t.needs.join(", ") || "–"}</td>
-                <td className="nw" style={{ fontSize: 13 }}>{t.picks ? <span title={t.picks.byYear.map((y) => `${y.year}: ${[...y.firsts.map((f) => `1st ${f}`), ...y.seconds.map((f) => `2nd ${f}`)].join(", ") || "none"}`).join("\n")}>{t.picks.firsts} × 1st, {t.picks.seconds} × 2nd <span className="muted">#{t.picks.valueRank}</span>{t.picks.stepienGaps.length ? <span className="bad"> · Stepien {t.picks.stepienGaps.map((g) => g.join("/")).join(", ")}</span> : null}</span> : "–"}</td>
+                <td className="nw" style={{ fontSize: 13 }}>{t.picks ? <Why note={t.picks.byYear.map((y) => `${y.year}: ${[...y.firsts.map((f) => `1st ${f}`), ...y.seconds.map((f) => `2nd ${f}`)].join(", ") || "none"}`).join("; ")}><span>{t.picks.firsts} × 1st, {t.picks.seconds} × 2nd <span className="muted">#{t.picks.valueRank}</span>{t.picks.stepienGaps.length ? <span className="bad"> · Stepien {t.picks.stepienGaps.map((g) => g.join("/")).join(", ")}</span> : null}</span></Why> : "–"}</td>
                 <td style={{ fontSize: 13 }}>{saysText(talkTeams.get(t.teamId)) || "–"}</td>
                 <td>{t.top[0] ? `${t.top[0].name}${t.top[0].kind === "pick" ? " (pick)" : t.top[0].age !== undefined ? ` (${t.top[0].age})` : ""}` : "–"}</td>
               </tr>
@@ -234,7 +235,8 @@ function IdeaButtons({ idea, date, league, filters }: { idea: LeagueIdea; date: 
   const grade = `/l/${league}/trades?team=${idea.teamId}&give=${idea.give.join(",")}&get=${idea.get.join(",")}`;
   return (
     <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "center" }}>
-      <a href={grade}>Grade</a>
+      {/* A full-size button with room before the thumbs (audit U-09): a near miss on the bare word declined the idea. */}
+      <a className="btn" href={grade} style={{ marginRight: 10 }}>Grade</a>
       <form action={actUrl("likeLeagueTradeIdea")} method="post">{fields}<button className="btn go" type="submit" title="Draft the WordPress post (it goes on your to-do)" aria-label={`Like: draft the post for ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
       <form action={actUrl("dislikeLeagueTradeIdea")} method="post">{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
     </div>

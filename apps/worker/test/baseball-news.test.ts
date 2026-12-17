@@ -167,4 +167,22 @@ describe("a read", () => {
       await h.close();
     }
   });
+
+  it("takes an empty ESPN list as not read, so nobody is told he is off the list (audit B-58)", async () => {
+    const h = await openMemoryDb();
+    try {
+      const db = h.db;
+      const first = await runBaseballNews(db, { now: NOW, fetchJsons: stub([]), notify: async () => undefined, read, rates: { byFods: RATES } });
+      expect(first.news!.espnNonEmpty).toBe(true);
+      const onList = Object.keys(first.news!.espn);
+      // The next day ESPN answers with an empty `injuries` at both addresses: the list is "not read", the state stays.
+      const empty: FetchJsons = async (urls) => (await stub([])(urls)).map((r) => (r.url.includes("espn") ? { url: r.url, json: { injuries: [] } } : r));
+      const next = await runBaseballNews(db, { now: at("2026-12-18T17:30:00Z"), fetchJsons: empty, notify: async () => undefined, read, rates: { byFods: RATES } });
+      expect(next.news!.missed).toEqual([{ what: "ESPN's injury list", error: "an empty list: taken as not read" }]);
+      expect(Object.keys(next.news!.espn)).toEqual(onList);
+      expect(next.news!.items.filter((i) => i.kind === "hurt-off")).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
 });

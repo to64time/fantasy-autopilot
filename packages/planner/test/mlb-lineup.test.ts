@@ -5,7 +5,7 @@ import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -83,6 +83,14 @@ describe("a player's day", () => {
   it("a reliever: points per appearance times his share; a missing projection falls back", () => {
     expect(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value).toBeCloseTo(1.76 * 0.367, 2);
     expect(projectPlayerDay(row("DL Hall"), undefined, day({ probables: [1] }))).toMatchObject({ fallback: true });
+  });
+
+  it("a reliever-rated pitcher MLB names the starter is valued as a starter that day (audit B-53)", () => {
+    expect(hall.sp).toBeUndefined();
+    const r = projectPlayerDay(row("DL Hall"), hall, day({ probables: [hall.mlbam!] }));
+    expect(r.value).toBe(FALLBACK_RATES.sp.sp!.perStart);
+    expect(r.why).toMatch(/^probable starter/);
+    expect(r.value).toBeGreaterThan(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value);
   });
 });
 

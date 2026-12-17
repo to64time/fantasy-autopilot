@@ -140,6 +140,50 @@ describe("the baseball desk", () => {
     expect(d.sections.find((s) => s.id === "calendar")!.lines).toContain("Opening Day: Thu, Mar 25 2027 (in 103 days)");
   });
 
+  it("says a page was not read instead of saying there is nothing on it (audit B-57)", () => {
+    const read = base({ readAt: "2026-12-12T16:30:00.000Z", bids: undefined, waivers: undefined, tradeBlock: undefined, missed: [{ page: "pending bids", error: "HTTP 502" }] });
+    const previous = base({ bids: [{ cells: { Player: "Eduardo Rodriguez" }, playerId: "er" }] });
+    const d = buildBaseballDesk({ now: new Date("2026-12-12T16:30:00Z"), config, read, previous });
+    const market = d.sections.find((s) => s.id === "market")!.lines;
+    expect(market).toEqual(["AAA's pending free-agent bids: not read this morning.", "AAA's waiver wire: not read this morning.", "Trade block: not read this morning."]);
+    expect(market.join(" ")).not.toMatch(/No pending|Nobody on|0 players/);
+    // The morning after, the part is compared with the last read that had it: nothing old comes back as new.
+    const next = buildBaseballDesk({ now: new Date("2026-12-13T16:30:00Z"), config, read: base({ readAt: "2026-12-13T16:30:00.000Z", bids: previous.bids }), previous: { ...read, bids: undefined } });
+    expect(next.matters.join(" ")).not.toMatch(/new bid/);
+    expect(buildBaseballDesk({ now: new Date("2026-12-12T16:30:00Z"), config, read: base({ readAt: "2026-12-12T16:30:00.000Z" }), previous: base() }).sections.find((s) => s.id === "market")!.lines.slice(0, 2)).toEqual(["No pending free-agent bids in AAA.", "Nobody on AAA's waiver wire."]);
+  });
+
+  it("tells a countdown mark the desk missed at the next read, once per mark (audit R-29)", () => {
+    const cal = [{ year: 2026, dates: [{ date: "Sat, Dec 19", event: "Non-Tender Deadline", when: "upcoming" }] }];
+    const run = (day: string, previous: BaseballDeskRead) => {
+      const read = base({ readAt: `${day}T16:30:00.000Z`, calendars: cal });
+      const d = buildBaseballDesk({ now: new Date(`${day}T16:30:00Z`), config, read, previous });
+      return { d, read: { ...read, countdownTold: d.countdownTold } as BaseballDeskRead };
+    };
+    const countdown = (d: { matters: string[] }) => d.matters.filter((m) => /Non-Tender Deadline \(/.test(m));
+    // Dec 12, 7 days out: told. Dec 13 to 15: nothing new.
+    const d12 = run("2026-12-12", base({ calendars: cal, countdownTold: {} }));
+    expect(countdown(d12.d)).toEqual(["In 7 days: Non-Tender Deadline (Sat, Dec 19)"]);
+    const d13 = run("2026-12-13", d12.read);
+    expect(countdown(d13.d)).toEqual([]);
+    // No desk on Dec 16 (the 3-day mark): the Dec 17 read tells it, and Dec 17's second read does not again.
+    const d17 = run("2026-12-17", d13.read);
+    expect(countdown(d17.d)).toEqual(["In 2 days: Non-Tender Deadline (Sat, Dec 19)"]);
+    expect(countdown(run("2026-12-17", d17.read).d)).toEqual([]);
+    // The 1-day mark on its day, then the day itself missed... nothing is left to tell after the date.
+    const d18 = run("2026-12-18", d17.read);
+    expect(countdown(d18.d)).toEqual(["Tomorrow: Non-Tender Deadline (Sat, Dec 19)"]);
+    expect(countdown(run("2026-12-19", d18.read).d)).toEqual(["Today: Non-Tender Deadline (Sat, Dec 19)"]);
+    // A baseline from before the marks were kept: seeded without a push unless the day is a mark itself.
+    expect(countdown(run("2026-12-14", base({ calendars: cal })).d)).toEqual([]);
+    expect(countdown(run("2026-12-15", { ...base({ calendars: cal }), countdownTold: run("2026-12-14", base({ calendars: cal })).d.countdownTold }).d)).toEqual([]);
+    expect(countdown(run("2026-12-16", base({ calendars: cal })).d)).toEqual(["In 3 days: Non-Tender Deadline (Sat, Dec 19)"]);
+    // The marks ride through a read whose calendar failed.
+    const failed = buildBaseballDesk({ now: new Date("2026-12-14T16:30:00Z"), config, read: base({ readAt: "2026-12-14T16:30:00.000Z", calendars: undefined }), previous: d13.read });
+    expect(failed.countdownTold).toEqual(d13.read.countdownTold);
+    expect(deskBaseline([{ ...base({ calendars: [] }), countdownTold: {} }, d13.read])!.countdownTold).toEqual({ "2026|Non-Tender Deadline|Sat, Dec 19": 7 });
+  });
+
   it("lists the Slack's tagged posts since the last read, never Kyle's own", () => {
     const slack = [
       { id: "s1", at: "2026-12-12T15:00:00Z", author: "Memphis Redbirds (Justin)", channel: "league-announcements", conversation: "channel", tags: ["deadline"], text: "Non-tenders due Dec 19", mine: false, bot: false },

@@ -2,7 +2,8 @@
 
 Kyle, Dec 16 2026, on the project chat's card of four baseball builds: "lets start all of these". This build is the
 free-agent bid strategy: time and price Gwinnett's bids on the 2027 free agents, weighed against the other 29 teams'
-payroll room, inside his budget (his card of Dec 10 2026: "Up to $20M over if needed", a **$264M ceiling**). It writes
+payroll room, inside his budget (his card of Dec 10 2026: "Up to $20M over if needed", a $264M ceiling; raised by his card of Dec 16
+2026, 8:56 PM PST: "Go to $30M over ($274M)", a **$274M ceiling**). It writes
 the bid list the offseason autopilot carries out (`leagues/baseball/offseason-moves.json`;
 `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`), where **every bid still waits for Kyle's Approve**.
 

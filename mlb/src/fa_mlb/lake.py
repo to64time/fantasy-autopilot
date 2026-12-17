@@ -11,6 +11,7 @@ import pyarrow as pa
 
 from .crosswalk import Crosswalk
 from .http import data_dir
+from .sql import lit
 from .statsapi import LEVELS
 from .transactions import Txn, state_after
 
@@ -29,7 +30,7 @@ def connect(path: Path | str | None = None) -> duckdb.DuckDBPyConnection:
     con.executemany("INSERT OR IGNORE INTO ref_level VALUES (?, ?)", list(LEVELS.items()))
     log = data_dir() / "raw" / "fetch_log.jsonl"
     if path != ":memory:" and log.exists():
-        con.execute(f"CREATE OR REPLACE VIEW raw_fetch AS SELECT * FROM read_json_auto('{log.as_posix()}')")
+        con.execute(f"CREATE OR REPLACE VIEW raw_fetch AS SELECT * FROM read_json_auto({lit(log)})")
     return con
 
 
@@ -64,8 +65,17 @@ def seed_rosters(con: duckdb.DuckDBPyConnection, on: date, rosters: dict[int, li
         for r in roster:
             rows.append((on, team_id, "40Man", r["person"]["id"], (r.get("status") or {}).get("code"),
                          (r.get("position") or {}).get("abbreviation"), datetime.now(timezone.utc), known_at, source))
-    con.execute("DELETE FROM snap_roster WHERE on_date = ? AND roster_type = '40Man'", [on])
-    con.executemany("INSERT INTO snap_roster VALUES (?,?,?,?,?,?,?,?,?)", rows)
+    if not rows:
+        return 0  # an empty read never replaces the rosters already stored for the date
+    # One transaction: a failed insert leaves the date's stored rosters as they were (audit R-33).
+    con.execute("BEGIN TRANSACTION")
+    try:
+        con.execute("DELETE FROM snap_roster WHERE on_date = ? AND roster_type = '40Man'", [on])
+        con.executemany("INSERT INTO snap_roster VALUES (?,?,?,?,?,?,?,?,?)", rows)
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
     return len(rows)
 
 

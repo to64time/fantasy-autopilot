@@ -52,6 +52,7 @@ import pyarrow.parquet as pq
 
 from . import savant, statsapi
 from .http import HTTPStatusError, PoliteClient, data_dir
+from .sql import lit, lit_in, lit_list
 
 
 @dataclass(frozen=True)
@@ -477,28 +478,38 @@ def pack(work: Path, store: Path, log: Callable[[str], None] = print) -> list[di
         return _pack(work, store, log)
 
 
+PACKING = "_packing.tmp"  # the merged file while a season is packed: not a .parquet, so no glob takes it for a day
+
+
+def day_files(d: Path) -> list[Path]:
+    """The day files of one season folder; names that start with "_" are working files, never days."""
+    return sorted(p for p in d.glob("*.parquet") if not p.name.startswith("_"))
+
+
 def _pack(work: Path, store: Path, log: Callable[[str], None]) -> list[dict]:
     import duckdb
 
     done = []
-    packed_keys: set[tuple[str, str]] = set()
     for level, season, d in _season_dirs(work):
-        days = sorted(d.glob("*.parquet"))
+        # A pack that stopped half way leaves its merged file behind; it is never a day file (audit R-09).
+        for left in (d / PACKING, d / "_packing.parquet"):
+            left.unlink(missing_ok=True)
+        days = day_files(d)
         if not days:
             continue
         target = store / f"level={level}" / f"season={season}" / "pitches.parquet"
         target.parent.mkdir(parents=True, exist_ok=True)
         new_days = [p.stem for p in days]
         files = [p.as_posix() for p in days]
-        local = d / "_packing.parquet"
+        local = d / PACKING
         con = duckdb.connect()
         if target.exists():
             files = [target.as_posix(), *files]
-        q = (f"SELECT * EXCLUDE (filename) FROM read_parquet({files!r}, union_by_name = true, filename = true) "
-             f"WHERE filename <> '{target.as_posix()}' OR CAST(game_date AS VARCHAR) NOT IN ({', '.join(map(repr, new_days))}) "
+        q = (f"SELECT * EXCLUDE (filename) FROM read_parquet({lit_list(files)}, union_by_name = true, filename = true) "
+             f"WHERE filename <> {lit(target)} OR CAST(game_date AS VARCHAR) NOT IN ({lit_in(new_days)}) "
              "ORDER BY game_date, game_pk, at_bat_number, pitch_number")
-        con.execute(f"COPY ({q}) TO '{local.as_posix()}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 250000)")
-        rows = con.execute(f"SELECT count(*) FROM read_parquet('{local.as_posix()}')").fetchone()[0]
+        con.execute(f"COPY ({q}) TO {lit(local)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 250000)")
+        rows = con.execute(f"SELECT count(*) FROM read_parquet({lit(local)})").fetchone()[0]
         con.close()
         tmp = target.with_suffix(".parquet.tmp")
         shutil.copyfile(local, tmp)
@@ -506,11 +517,12 @@ def _pack(work: Path, store: Path, log: Callable[[str], None]) -> list[dict]:
         local.unlink()
         for p in days:
             p.unlink()
-        packed_keys.update((level, x) for x in new_days)
         done.append({"level": level, "season": season, "days": len(days), "rows": rows,
                      "mb": round(target.stat().st_size / 1e6, 1)})
         log(f"packed {level} {season}: +{len(days)} days, {rows:,} pitches, {done[-1]['mb']} MB in the store")
-    _sync_manifest(work, store, packed_keys)
+        # After each season, so a stop during a later season leaves this one's days on record.
+        _sync_manifest(work, store, {(level, x) for x in new_days})
+    _sync_manifest(work, store, set())
     return done
 
 
@@ -576,7 +588,7 @@ FASTBALLS = "('FF', 'SI')"
 
 
 def _src(root: Path) -> str:
-    return (f"read_parquet('{(root / 'level=*' / 'season=*' / '*.parquet').as_posix()}', hive_partitioning = true, "
+    return (f"read_parquet({lit(root / 'level=*' / 'season=*' / '[!_]*.parquet')}, hive_partitioning = true, "
             "union_by_name = true)")
 
 
@@ -659,7 +671,7 @@ def build(root: Path | None = None, out: Path | None = None) -> dict[str, Path]:
       FROM p WHERE is_pitch AND pitch_type IS NOT NULL GROUP BY ALL""")
     for t in ("pitcher_season", "batter_season", "pitch_type_season"):
         p = out / f"{t}.parquet"
-        con.execute(f"COPY (SELECT * FROM {t} ORDER BY season, level, mlbam_id) TO '{p.as_posix()}' "
+        con.execute(f"COPY (SELECT * FROM {t} ORDER BY season, level, mlbam_id) TO {lit(p)} "
                     "(FORMAT parquet, COMPRESSION zstd)")
         paths[t] = p
     return paths
@@ -689,13 +701,16 @@ def verify(client: PoliteClient, level: str, season: int, root: Path | None = No
 
     root = root or root_dir()
     lv = LEVELS[level]
-    files = (root / f"level={level}" / f"season={season}").as_posix()
+    src = f"read_parquet({lit(root / f'level={level}' / f'season={season}' / '[!_]*.parquet')})"
     con = duckdb.connect()
     # Savant's summary counts every row but the pitch clock's automatic balls and strikes (checked on 2026: exact for
     # all 869 MLB pitchers once those are left out).
-    ours = dict(con.execute(f"SELECT pitcher, count(*) FROM read_parquet('{files}/*.parquet') WHERE coalesce("
+    ours = dict(con.execute(f"SELECT pitcher, count(*) FROM {src} WHERE coalesce("
                             f"description, '') NOT IN {NOT_A_PITCH} GROUP BY 1").fetchall())
-    games = {g for (g,) in con.execute(f"SELECT DISTINCT game_pk FROM read_parquet('{files}/*.parquet')").fetchall()}
+    games = {g for (g,) in con.execute(f"SELECT DISTINCT game_pk FROM {src}").fetchall()}
+    # A pitch stored twice (a pack that read its own leftover, audit R-09) shows as a repeated key.
+    dup = con.execute(f"SELECT count(*) FROM (SELECT game_pk, at_bat_number, pitch_number FROM {src} "
+                      "GROUP BY ALL HAVING count(*) > 1)").fetchall()[0][0]
     first, last = date(season, 2, 15), date(season, 11, 30)
     summ = savant.summary(client, level, "pitcher", first, last, game_types=lv.savant_types)
     theirs = {int(r["player_id"]): int(float(r.get("pitches") or 0)) for r in summ if r.get("player_id")}
@@ -706,4 +721,4 @@ def verify(client: PoliteClient, level: str, season: int, root: Path | None = No
             "pitchers": len(theirs), "pitchers_differing": len(diff),
             "differing_sample": dict(list(sorted(diff.items(), key=lambda kv: -abs(kv[1][0] - kv[1][1])))[:10]),
             "games_played": len(played_games), "games_stored": len(games & played_games),
-            "games_missing": len(played_games - games)}
+            "games_missing": len(played_games - games), "duplicate_keys": dup}

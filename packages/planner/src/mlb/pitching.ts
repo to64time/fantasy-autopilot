@@ -16,7 +16,7 @@
  * Nothing here is a move: a pickup is still an `fa_bid` row for Kyle's Approve, the lineup still saves itself.
  */
 import { type BatCounts, type BatCountKey, BAT_COUNT_KEYS, type MlbGame, ZERO_COUNTS, addCounts } from "@fa/ingest";
-import type { DayRate } from "./lineup";
+import { type DayRate, FALLBACK_RATES } from "./lineup";
 
 /* ------------------------------------------------------------------------------------------- the matchup file */
 
@@ -576,8 +576,21 @@ export function planPitchingWeek(input: PitchingWeekInput): PitchingWeek {
     const startMap = new Map<string, Array<{ prob: number; value: number }>>();
     for (const s of input.starts.filter((x) => x.date === date)) {
       const p = byMlbam.get(s.pitcher);
-      // An opener (a reliever by his rates, MLB's probable for a bullpen game) stays a reliever that day.
-      if (!p || (!p.sp && !p.rp) || (p.rate && !p.rate.sp)) continue;
+      if (!p || (!p.sp && !p.rp)) continue;
+      if (p.rate && !p.rate.sp) {
+        // A reliever by his rates whom MLB names as the starter (an opener, a spot start) is valued as the day's
+        // lineup values him (lineup.ts, audit B-53): a start at the replacement starter's rate, never less than his
+        // bullpen day, with no matchup term. Only a start MLB announced: a carried-forward rotation never makes a
+        // reliever a starter.
+        if (!s.announced) continue;
+        const base = FALLBACK_RATES.sp.sp!.perStart;
+        const value = r2(Math.max(base, relieverDay(p.rate, p.club !== undefined ? games.get(p.club) ?? 0 : 0)));
+        const ds: DayStart = { id: p.id, name: p.name, prob: s.prob, announced: s.announced, opponent: s.opponent, opponentAbbr: s.opponentAbbr, home: s.home, ...(s.venueId ? { venueId: s.venueId } : {}), base, adj: r2(value - base), value, note: `${s.home ? "vs" : "at"} ${s.opponentAbbr} (rated a reliever: a replacement start)`, slot: "BENCH" };
+        dayStarts.push(ds);
+        startMap.set(p.id, [...(startMap.get(p.id) ?? []), { prob: s.prob, value }]);
+        startsOf.set(p.id, [...(startsOf.get(p.id) ?? []), ds]);
+        continue;
+      }
       const v = startValue(p.rate, ctx, { pitcher: s.pitcher, opponent: s.opponent, home: s.home, ...(s.venueId ? { venueId: s.venueId } : {}) }, s.opponentAbbr);
       const ds: DayStart = { id: p.id, name: p.name, prob: s.prob, announced: s.announced, opponent: s.opponent, opponentAbbr: s.opponentAbbr, home: s.home, ...(s.venueId ? { venueId: s.venueId } : {}), base: v.base, adj: v.adj, value: v.value, note: v.note, slot: "BENCH" };
       dayStarts.push(ds);

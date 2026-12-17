@@ -83,7 +83,8 @@
     "youngControlYears": 3,
     "youngMinRetoolM": 5,
     "farmTop": 3,
-    "named": [],
+    "named": ["DL Hall"],
+    "namedNote": "DL Hall: Kyle's card of Dec 16 2026 (4:32 PM PST), \"Hold for now\", the same hold as offseason-2027.json trades.realism.keep. Without his name here he is protected only while he stays in the six best by the compete reading (audit B-14).",
     "rule": "Never offered: Gwinnett's six best players by the compete reading, any player 26 or younger with 3+ seasons of control and a retool reading of $5M or more, the farm's top 3 by the prospect board, and anyone named here (Kyle's word). The trade agent's core rule (an offer never sends a core player) holds for the deadline's offers too."
   },
   "realism": {

@@ -216,6 +216,10 @@ def test_a_kept_player_is_never_offered_core_or_not():
     assert not may(both, {id(hall): "DL Hall"}, hall)  # keep wins over coreAllowed
     assert T.Realism.of({"trades": {"realism": {"keep": ["DL Hall"]}}}).keep == ("DL Hall",)
     assert RZ.keep == ("DL Hall",)  # Kyle's hold of Dec 16 2026, in offseason-2027.json
+    # Another spelling of his name is still him, and the deadline plan's named core is kept the same way (B-62).
+    assert not may(kept, {}, player("D.L. Hall", {"RP"}, 100, "G", [("TC", 1e6)] * 5, age=28.0))
+    named = T.Realism(core_named=("Spare",))
+    assert not may(named, {}, spare) and may(named, {}, hall)
 
 
 # --- inputs --------------------------------------------------------------------------------------------------------
@@ -229,5 +233,6 @@ def test_trade_inputs_quote_their_sources():
     # Round 2 (Dec 16 2026): the player-for-player floor, youth for rebuilders, no core player, a 2027 need.
     assert RZ.talent_floor == 0.8 and RZ.rebuild_youth and not RZ.core_gives
     assert RZ.min_lineup_2027 == 10 and RZ.young_age == 25
-    assert INPUTS["budget"]["chosen"] == "restructure, up to $30M over"
+    assert INPUTS["budget"]["chosen"] == "restructure, up to $20M over"  # the label; the allowance is overMax
     assert "Up to $20M over if needed" in INPUTS["budget"]["decided"]
+    assert INPUTS["budget"]["overMax"] == 30_000_000  # Kyle's card of Dec 16 2026: "Go to $30M over ($274M)"

@@ -4,14 +4,14 @@
  *   home implied total = (total + spread) / 2, away implied total = (total - spread) / 2.
  */
 import { type NflTeam, normalizeTeam } from "@fa/players";
-import { type Row, num } from "./csv";
+import { type Row, num, requireColumns, requireSomeRows } from "./csv";
 
 export interface Game {
   gameId: string;
   season: number;
   week: number;
   gameType: string;
-  /** Kickoff in US Eastern wall-clock as nflverse gives it: "YYYY-MM-DD" + "HH:MM". */
+  /** Kickoff in US Eastern wall-clock as nflverse gives it: "YYYY-MM-DD" + "HH:MM" ("" when the time is not set). */
   gameday: string;
   gametime: string;
   /** Kickoff as an instant, derived from gameday + gametime in America/New_York. */
@@ -27,11 +27,40 @@ export interface Game {
   wind?: number;
 }
 
+/**
+ * A game as the schedule file has it: the kickoff is absent when the file's time is blank or not a time ("NA", "TBD":
+ * a flexed or final-week game the NFL has not timed yet). Never a guessed 1:00 PM, and never a throw that fails every
+ * other week's parse (audit R-27). `Game` is a game whose kickoff is known; `timedGames` narrows to those.
+ */
+export type ScheduleGame = Omit<Game, "kickoff"> & { kickoff?: Date };
+
+/** The games with a known kickoff: what bookings, locks and "has it kicked off" may use. */
+export function timedGames(games: readonly ScheduleGame[]): Game[] {
+  return games.filter((g): g is Game => g.kickoff !== undefined);
+}
+
+/**
+ * Regular-season games with no kickoff time whose day (Eastern) is from yesterday to `days` ahead of `now`: the ones a
+ * booking run would have scheduled a check for, which it must alert about instead.
+ */
+export function untimedGamesSoon(games: readonly ScheduleGame[], now: Date, days = 7): ScheduleGame[] {
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const from = day(now.getTime() - 86_400_000);
+  const to = day(now.getTime() + days * 86_400_000);
+  return untimedGames(games).filter((g) => g.gameType === "REG" && g.gameday >= from && g.gameday <= to);
+}
+
+/** The games whose kickoff time the schedule does not give: nothing can be booked for them, so the caller alerts. */
+export function untimedGames(games: readonly ScheduleGame[]): ScheduleGame[] {
+  return games.filter((g) => g.kickoff === undefined);
+}
+
 export interface TeamGameView {
   team: NflTeam;
   opponent: NflTeam;
   home: boolean;
-  kickoff: Date;
+  /** Absent when the schedule does not give the game's time yet. */
+  kickoff?: Date;
   gameId: string;
   /** Points the market expects this team to score. */
   impliedTotal?: number;
@@ -44,15 +73,34 @@ export interface TeamGameView {
   pointsAllowed?: number;
 }
 
-export function parseGames(rows: Iterable<Row>, season?: number): Game[] {
-  const out: Game[] = [];
+/** The schedule file's columns the parser cannot work without. */
+export const GAMES_COLUMNS = ["season", "week", "gameday", "gametime", "home_team", "away_team"] as const;
+
+/** "HH:MM" in 24-hour time, as nflverse writes a kickoff; anything else (blank, "NA", "TBD") is no time. */
+const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The kickoff instant, or undefined when the day or the time is not one (audit R-27). */
+export function kickoffOf(gameday: string | undefined, gametime: string | undefined): Date | undefined {
+  const day = (gameday ?? "").trim();
+  const time = (gametime ?? "").trim();
+  if (!DAY.test(day) || !CLOCK.test(time)) return undefined;
+  const at = easternToInstant(day, time);
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
+export function parseGames(rows: Iterable<Row>, season?: number): ScheduleGame[] {
+  const out: ScheduleGame[] = [];
+  let seen = 0;
   for (const r of rows) {
+    if (seen++ === 0) requireColumns("the NFL schedule (nflverse games.csv)", r, GAMES_COLUMNS);
     const s = num(r, "season");
     if (s === undefined || (season !== undefined && s !== season)) continue;
     const home = normalizeTeam(r.home_team);
     const away = normalizeTeam(r.away_team);
     if (!home || !away || !r.gameday) continue;
-    const gametime = r.gametime || "13:00";
+    const kickoff = kickoffOf(r.gameday, r.gametime);
+    const gametime = kickoff ? r.gametime!.trim() : "";
     out.push({
       gameId: r.game_id ?? `${s}_${r.week}_${away}_${home}`,
       season: s,
@@ -60,7 +108,7 @@ export function parseGames(rows: Iterable<Row>, season?: number): Game[] {
       gameType: r.game_type ?? "REG",
       gameday: r.gameday,
       gametime,
-      kickoff: easternToInstant(r.gameday, gametime),
+      ...(kickoff ? { kickoff } : {}),
       home,
       away,
       homeScore: num(r, "home_score"),
@@ -72,11 +120,13 @@ export function parseGames(rows: Iterable<Row>, season?: number): Game[] {
       wind: num(r, "wind"),
     });
   }
+  // Rows came in and none was a game of any season: a renamed value or the wrong file, never "no games" (audit R-28).
+  if (season === undefined) requireSomeRows("the NFL schedule (nflverse games.csv)", seen, out.length);
   return out;
 }
 
 /** One game from each team's point of view. */
-export function teamGames(games: readonly Game[]): Map<string, TeamGameView> {
+export function teamGames(games: readonly ScheduleGame[]): Map<string, TeamGameView> {
   const out = new Map<string, TeamGameView>();
   for (const g of games) {
     const final = g.homeScore !== undefined && g.awayScore !== undefined;

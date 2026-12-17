@@ -18,6 +18,7 @@
  * Short and to the point (Kyle, Dec 6 2026: "when you send the message i want them to be short and to the point"). Every
  * reason is a line for Kyle's push, never in the message. Templates over the grades, no model; nothing is sent here.
  */
+import { protectedAmong } from "@fa/core";
 import { type BrainstormInput, type CounterVersion, gradeTrade, inquiryCounters } from "./brainstorm";
 import type { OfferVersion } from "./trade-offers";
 
@@ -49,17 +50,8 @@ const ids = (v: OfferVersion) => ({ give: [...v.give, ...v.givePicks.map(pickAss
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 const sameTrade = (a: { give: readonly string[]; get: readonly string[] }, b: { give: readonly string[]; get: readonly string[] }) => sameSet(a.give, b.give) && sameSet(a.get, b.get);
 
-const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-/** The untouchable list's names: the full name, or a listed last name alone (as `@fa/autopilot` reads it). */
-export const untouchableIn = (names: readonly string[], list: readonly string[]): string | undefined =>
-  names.find((n) => list.some((u) => norm(n) === norm(u) || (!norm(u).includes(" ") && norm(n).split(" ").at(-1) === norm(u))));
+/** The first of a trade's names on the untouchable list, by the system's one matcher (`@fa/core`; audit H-17). */
+export const untouchableIn = (names: readonly string[], list: readonly string[]): string | undefined => protectedAmong(names, list);
 
 /** My gain a game: after salary when it is weighed, else the gross. */
 export const gainOf = (v: Pick<CounterVersion, "mePerGame" | "mePerGameNet">) => v.mePerGameNet ?? v.mePerGame;

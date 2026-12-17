@@ -8,7 +8,7 @@ import { openMemoryDb } from "@fa/db/testing";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
-const { latestSnapshot, latestSnapshotField, latestSnapshotFields, latestSnapshotWithList, todo } = await import("../lib/data");
+const { freshness, latestSnapshot, latestSnapshotField, latestSnapshotFields, latestSnapshotWithList, todo } = await import("../lib/data");
 const { liveInjuryList } = await import("../lib/today");
 
 describe("the newest snapshot with a list", () => {
@@ -92,6 +92,38 @@ describe("several fields of the newest snapshot, and the to-do read once (audit,
       expect(titles(await todo())).toEqual(["hawks", "hypeseason", null].sort());
       expect(titles(await todo("hawks"))).toEqual(["hawks", null].sort());
       expect(titles(await todo("hypeseason"))).toEqual(["hypeseason", null].sort());
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("the freshness strip's reads (audit P-09, B-33)", () => {
+  it("takes the newest row of each league's kinds, the baseball desk's read (stored with no league) for an mlb league", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    try {
+      await h.db.insert(leagues).values([
+        { id: "hawks", name: "Atlanta Hawks", sport: "nba", platform: "fantrax", platformLeagueId: "L", platformTeamId: "T", settings: {} },
+        { id: "gwinnett", name: "Gwinnett Stripers", sport: "mlb", platform: "fods", platformLeagueId: "A", platformTeamId: "G", settings: {} },
+      ]);
+      const snap = (id: string, leagueId: string | null, kind: string, at: string) => ({ id, leagueId, source: "worker", kind, periodKey: at.slice(0, 10), fetchedAt: new Date(at), sha256: id, payload: {} });
+      await h.db.insert(snapshots).values([
+        snap("p1", "hawks", "hawks-plan", "2026-12-16T17:00:00Z"),
+        snap("p2", "hawks", "hawks-plan", "2026-12-17T17:00:00Z"),
+        snap("r1", "hawks", "fantrax-roster", "2026-12-17T16:55:00Z"),
+        snap("d1", null, "baseball-desk-read", "2026-12-16T16:20:00Z"),
+        snap("d2", null, "baseball-desk-read", "2026-12-17T16:20:00Z"),
+      ]);
+      const now = new Date("2026-12-17T18:00:00Z");
+      const chips = await freshness(undefined, now);
+      expect(chips.map((c) => [c.key, c.tone, c.text])).toEqual([
+        ["plan:hawks", "ok", "Atlanta Hawks plan Thu 9:00 AM"],
+        ["desk:gwinnett", "ok", "Gwinnett Stripers desk read Thu 8:20 AM"],
+      ]);
+      expect(chips[0]!.title).toMatch(/^Roster last read from fantrax 1 h ago/);
+      // One league's strip reads only that league.
+      expect((await freshness("gwinnett", now)).map((c) => c.key)).toEqual(["desk:gwinnett"]);
     } finally {
       await h.close();
     }

@@ -1,30 +1,29 @@
 # Fantasy Autopilot
 
-A personal system that runs Kyle's fantasy teams — HypeSeason (Yahoo NFL) and the Atlanta Hawks (Fantrax NBA dynasty) —
-from one shared set of league rules, models and safety checks, at $0 a month.
+A personal system that runs Kyle's fantasy teams within each league's rules, at $0 a month:
 
-- **Plan:** [Fantasy Autopilot Build Plan](https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx) · decisions mirrored in
-  [`docs/PLAN-SUMMARY.md`](docs/PLAN-SUMMARY.md)
-- **Where we are / what's next:** [`docs/HANDOFF.md`](docs/HANDOFF.md) (one page) · Kyle's decisions:
-  [`docs/DECISIONS.md`](docs/DECISIONS.md) · session log: [`docs/history/`](docs/history/)
-- **Working on this with Claude:** [`CLAUDE.md`](CLAUDE.md)
+- **HypeSeason**: Yahoo NFL redraft (league ATMFL2013).
+- **Atlanta Hawks**: a 30-team NBA dynasty, The Dynasty Association, on Fantrax, with its salaries and G League on
+  FODS.
+- **Gwinnett Stripers**: a 30-team baseball dynasty, the Moneyball Dynasty AAA league, on FODS.
+
+Every move goes through one ledger, each league's ladder of what may run by itself, Kyle's Approve where the rules ask
+for it, and a re-read of the platform before anything is called confirmed.
+
+## Where to read
+- **What is live, what is broken, what is next:** [`docs/HANDOFF.md`](docs/HANDOFF.md) (one page).
+- **The rules a session works by, the teams in scope and the repo layout:** [`CLAUDE.md`](CLAUDE.md).
+- **Every package in detail:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- **Kyle's decisions:** [`docs/DECISIONS.md`](docs/DECISIONS.md) · the plan's summary:
+  [`docs/PLAN-SUMMARY.md`](docs/PLAN-SUMMARY.md) · the session log: [`docs/history/`](docs/history/).
+- **Setting it up (accounts, secrets, the PC executor):** [`docs/SETUP.md`](docs/SETUP.md).
 
 ## Quick start
 ```bash
 pnpm install
-pnpm check      # typecheck + tests (includes the Yahoo golden scoring test)
+pnpm check      # typecheck, the test suite, and the Python model's tests when mlb/.venv exists
 ```
-
-## What exists so far (Phase 0)
-| Package | What it does |
-| --- | --- |
-| `@fa/core` | Shared types, action lifecycle, idempotency keys |
-| `@fa/rules` | League ruleset format with cited sources, contradiction checks, version selection, lineup legality |
-| `@fa/scoring` | Exact fantasy scoring for any points ruleset |
-| `@fa/data-nflverse` | nflverse box scores → canonical stat lines |
-
-HypeSeason's ruleset (`leagues/hypeseason/ruleset.v1.json`) reproduces Yahoo's posted points to the cent for 573
-player-weeks of 2026 (`fixtures/hypeseason/golden-2026.json`).
+The baseball model is Python, in `mlb/` ([`mlb/README.md`](mlb/README.md)).
 
 Box-score data: [nflverse](https://github.com/nflverse/nflverse-data) (CC-BY-4.0). Player ids:
 [DynastyProcess](https://github.com/dynastyprocess/data).

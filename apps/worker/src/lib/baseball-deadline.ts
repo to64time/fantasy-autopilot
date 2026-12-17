@@ -8,7 +8,7 @@
  * (`deadlinePitches`), each still a DM on Kyle's Approve. Reads no site and uses no Browserless unit.
  */
 import { readFileSync } from "node:fs";
-import { type Db, snapshots } from "@fa/db";
+import { type Db, exceptions, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import {
   BASEBALL_DEADLINE_KIND,
@@ -24,8 +24,9 @@ import {
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
-import { rostersWithDivision } from "./baseball-rivals";
+import { divisionRosterReads, newestNotOf, plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
+import { gwinnettMoneyInForce } from "./gwinnett-money";
 
 export { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 
@@ -72,16 +73,22 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
       return undefined;
     }
   };
-  const config = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"));
+  // The offseason plan's `keep` list rides in: a player Kyle holds is never in an offer (audit B-14). Read strictly: a
+  // plan that cannot be read stops the run instead of building offers without the list.
+  const parsed = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"), JSON.parse(read("leagues/baseball/offseason-2027.json")));
+  // The tax line and the allowance come from the offseason plan file, the one place they are written (audit H-14).
+  const inForce = gwinnettMoneyInForce(parsed.season, read);
+  const config = { ...parsed, money: { ...parsed.money, taxLine: inForce.taxLine, overMax: inForce.overMax } };
   const values = mlbValues(config.season, read);
   if (!values) warn("deadline: no player values file", { season: config.season });
   const dynasty = json(MLB_DYNASTY_FILE(config.season)) as MlbDynastyFile | undefined;
-  const rosters = rostersWithDivision(await newest<Parameters<typeof rostersWithDivision>[0][number]["payload"]>(db, BASEBALL_LEAGUE_ROSTERS_KIND, 5), config.division.teams);
+  const rosters = rostersWithDivision(await divisionRosterReads(db, config.division.teams), config.division.teams);
   const desk = deskWithStandings(await newest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND, 4), now);
   // Yesterday's (or older): never today's own, so a rerun the same day still compares with the day before.
-  const previous = (await newest<DeadlinePlan>(db, BASEBALL_DEADLINE_KIND, 3)).find((r) => r.periodKey !== pacificDay(now))?.payload;
+  const previous = await newestNotOf<DeadlinePlan>(db, BASEBALL_DEADLINE_KIND, pacificDay(now));
   const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedSigning[]; tenders?: { tender?: Array<{ expected?: number }> } } | undefined;
-  const planTenders = (moves?.tenders?.tender ?? []).reduce((s, t) => s + (t.expected ?? 0), 0);
+  // Only the tenders FODS does not carry as dollars yet (audit B-54).
+  const planTenders = plannedTendersNotOnPayroll(moves, [desk?.myTeam, ...(rosters?.teams ?? [])]);
   // Each team's direction as known: the finder's reading on its offers, then what the rival tracker records.
   const directions: Record<string, string> = {};
   for (const o of (json("leagues/baseball/trade-offers.json") as { offers?: Array<{ team: string; teamDirection?: string }> } | undefined)?.offers ?? []) if (o.teamDirection) directions[o.team] = o.teamDirection;
@@ -102,7 +109,7 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
 
 /** Whether today's plan is saved (one a Pacific day). */
 export async function deadlineBuiltToday(db: Db, now: Date): Promise<boolean> {
-  const [r] = await newest<unknown>(db, BASEBALL_DEADLINE_KIND);
+  const [r] = await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DEADLINE_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   return r?.periodKey === pacificDay(now);
 }
 
@@ -131,8 +138,28 @@ export async function runBaseballDeadline(db: Db, deps: RunDeadlineDeps): Promis
       pushNote = `; the push failed (${(e as Error).message})`;
     }
   }
+  const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_DEADLINE_EXCEPTION), eq(exceptions.status, "open")));
+  for (const o of open) await resolveException(db, o.id, "the deadline plan was built again");
   const note = `${plan.phase}, deadline ${plan.deadline.date} (${plan.deadline.daysLeft} days); ${plan.posture}; ${plan.buy.length} buy, ${plan.sell.length} sell, ${plan.pitch.length} to pitch${pushed ? ", pushed" : ""}${pushNote}`;
   return { note, plan, pushed };
+}
+
+export const BASEBALL_DEADLINE_EXCEPTION = "baseball-deadline-failed";
+
+/**
+ * A deadline plan that could not be built (audit R-13: it was only logged, and the trade agent lost the day's deadline
+ * pitches with no word): one non-blocking exception and one push while it lasts; the next plan built closes it. The
+ * executor's pass starts the run again for the next three hours.
+ */
+export async function baseballDeadlineFailed(db: Db, error: unknown, deps: { notify: (p: { title: string; body: string; noticeId: string }) => Promise<void>; now: Date }): Promise<{ message: string; raised: boolean }> {
+  const message = (error as Error).message ?? String(error);
+  const r = await raiseException(db, { kind: BASEBALL_DEADLINE_EXCEPTION, message: `Gwinnett's deadline plan was not built: ${message}`, blocks: false, dedupeOn: "Gwinnett's deadline plan was not built" });
+  if (r.created) {
+    await deps
+      .notify({ title: "Gwinnett: the deadline plan was not built", body: `${message}\nIt is tried again each hour for the next three hours. Until it is built, the trade agent has no deadline pitches today. Nothing else is affected.`, noticeId: `baseball-deadline-failed-${pacificDay(deps.now)}` })
+      .catch(() => undefined);
+  }
+  return { message, raised: r.created };
 }
 
 /** Today's deadline pitches for the trade agent (none before the plan's morning build, or outside the pitch phases). */

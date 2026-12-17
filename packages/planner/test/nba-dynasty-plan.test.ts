@@ -112,6 +112,15 @@ describe("picks and the core", () => {
     expect(plan.picks.map((p) => [p.year, p.role])).toEqual([[2027, "draft"], [2031, "currency"]]);
     expect(plan.core[0]).toMatchObject({ name: "Star", untouchable: true, through: "2028-29" });
   });
+
+  it("marks an untouchable whose contract carries another spelling of his name (audit H-17)", () => {
+    // The contracts board has "Vét Jr."; the list has "Vet". A raw compare silently stopped marking him.
+    const suffixed = { ...vet, name: "Vét Jr." };
+    const plan = dynastyPlan(input({ contracts: [star, suffixed, cheap, pricey], untouchable: ["Vet"] }));
+    expect(plan.core.find((c) => c.name === "Vét Jr.")).toMatchObject({ untouchable: true });
+    expect(plan.core.find((c) => c.name === "Star")).toMatchObject({ untouchable: false });
+    expect(plan.core[0]!.name).toBe("Vét Jr.");
+  });
 });
 
 describe("the log", () => {

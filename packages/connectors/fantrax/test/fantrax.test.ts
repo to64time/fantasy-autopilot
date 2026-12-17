@@ -406,6 +406,19 @@ describe("the client", () => {
     const html = new FantraxClient({ post: async (url) => ({ status: 200, text: '<html><input type="password"></html>', finalUrl: url }) }, LEAGUE);
     await expect(html.call("getTeamRosterInfo")).rejects.toThrow(LoginRequiredError);
   });
+  it("pins the league and adminMode: false inside every write, whatever the caller's data says (audit S-07)", async () => {
+    const t = new RecordedTransport({ confirmOrExecuteTeamRosterChanges: {}, getTeamRosterInfo: {} });
+    const rw = new FantraxClient(t, LEAGUE, { allowWrites: true });
+    await expect(rw.call("confirmOrExecuteTeamRosterChanges", { adminMode: true })).rejects.toThrow(ForbiddenMethodError);
+    await expect(rw.call("confirmOrExecuteTeamRosterChanges", { leagueId: "someoneelses" })).rejects.toThrow(ForbiddenMethodError);
+    await expect(rw.call("getTeamRosterInfo", { leagueId: "someoneelses" })).rejects.toThrow(ForbiddenMethodError);
+    expect(t.posts).toEqual([]);
+    await rw.call("confirmOrExecuteTeamRosterChanges", { fantasyTeamId: "t" });
+    await rw.call("getTeamRosterInfo", { leagueId: LEAGUE });
+    const sent = t.posts.map((p) => (p.body as { msgs: Array<{ data: Record<string, unknown> }> }).msgs[0]!.data);
+    expect(sent[0]).toEqual({ fantasyTeamId: "t", leagueId: LEAGUE, adminMode: false });
+    expect(sent[1]).toEqual({ leagueId: LEAGUE });
+  });
   it("cookie transport posts text/plain JSON with the cookie", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -434,5 +447,11 @@ describe("a signed-out page error", () => {
     const { isSignedOut } = await import("../src/api");
     for (const t of ["WARNING_NOT_LOGGED_IN You must be logged in to view this page", "NOT_LOGGED_IN", "Please log in", "You are not logged in", "Sign in to continue", "SESSION_EXPIRED"]) expect(isSignedOut(t), t).toBe(true);
     for (const t of ["INVALID_REQUEST The roster period is closed", "LEAGUE_NOT_FOUND", "undefined Too many requests"]) expect(isSignedOut(t), t).toBe(false);
+  });
+
+  it("matches the sign-in markers as whole words only (audit B-25)", async () => {
+    const { isSignedOut } = await import("../src/api");
+    for (const t of ["Error assigning players", "Player is re-signing", "Designing", "ROSTER_ERROR Assigning Trent to G failed", "Blogging in progress", "Catalog index missing"]) expect(isSignedOut(t), t).toBe(false);
+    for (const t of ["You are not authorized", "Unauthorized", "Your session expired", "You have been signed-in elsewhere: sign in again", "login required", "NOT_SIGNED_IN"]) expect(isSignedOut(t), t).toBe(true);
   });
 });

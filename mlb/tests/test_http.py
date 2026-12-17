@@ -68,3 +68,67 @@ def test_wrong_host_is_refused(tmp_path):
     c, _ = client(tmp_path, FakeNet([]))
     with pytest.raises(ValueError):
         c.get("mlb_statsapi", "summary", "https://example.com/api")
+
+
+# --- the cache at a window's close (audit B-16) ----------------------------------------------------------------------
+
+def test_a_copy_fetched_inside_the_window_is_fetched_once_more_after_it_closes(tmp_path):
+    from datetime import date
+
+    from fa_mlb.http import window
+
+    end = date(2027, 11, 30)  # a season's window
+    url = "https://statsapi.mlb.com/api/v1/stats"
+    net = FakeNet([(200, b"partial"), (200, b"final")])
+    c, t = client(tmp_path, net, now=datetime(2027, 7, 1, tzinfo=timezone.utc))
+    assert c.get("mlb_statsapi", "summary", url, **window(end, today=date(2027, 7, 1))).body == b"partial"
+    # Months later, the window long closed: the mid-season copy is not final, so it is fetched once more ...
+    t[0] = datetime(2028, 1, 5, tzinfo=timezone.utc)
+    w = window(end, today=date(2028, 1, 5))
+    assert w["max_age"] is None
+    f = c.get("mlb_statsapi", "summary", url, **w)
+    assert f.body == b"final" and not f.from_cache
+    # ... and then kept for good.
+    t[0] = datetime(2029, 1, 5, tzinfo=timezone.utc)
+    f = c.get("mlb_statsapi", "summary", url, **window(end, today=date(2029, 1, 5)))
+    assert f.body == b"final" and f.from_cache and len(net.calls) == 2
+
+
+def test_a_window_is_open_through_the_settle_days_and_final_from_the_day_after():
+    from datetime import date
+
+    from fa_mlb.http import window
+
+    day = date(2027, 6, 1)
+    assert window(day, today=date(2027, 6, 4))["max_age"] == timedelta(hours=6)
+    w = window(day, today=date(2027, 6, 5))
+    assert w["max_age"] is None and w["final_after"] == datetime(2027, 6, 5, tzinfo=timezone.utc)
+
+
+def test_a_torn_meta_file_is_a_cache_miss_not_a_crash(tmp_path):
+    url = "https://statsapi.mlb.com/api/v1/t"
+    net = FakeNet([(200, b"one"), (200, b"two")])
+    c, _ = client(tmp_path, net)
+    c.get("mlb_statsapi", "summary", url)
+    _, meta = c._paths(url)
+    meta.write_text('{"fetched_at": "2026-12-0')  # cut off mid-write
+    f = c.get("mlb_statsapi", "summary", url)
+    assert f.body == b"two" and not f.from_cache
+    assert c.get("mlb_statsapi", "summary", url).from_cache
+    assert not list(meta.parent.glob("*.tmp"))  # written under a temporary name, then renamed
+
+
+def test_retry_after_is_honoured_up_to_the_cap_and_the_error_reports_the_real_tries(tmp_path):
+    from fa_mlb.http import RETRY_AFTER_CAP_S, HTTPStatusError
+
+    slept = []
+    net = FakeNet([(429, b"", {"Retry-After": "30"}), (429, b"", {"retry-after": "9999"}), (200, b"ok")])
+    c = PoliteClient(root=tmp_path, transport=net, sleep=slept.append,
+                     now=lambda: datetime(2026, 12, 8, tzinfo=timezone.utc), policy={})
+    assert c.get("mlb_statsapi", "summary", "https://statsapi.mlb.com/api/v1/ra").body == b"ok"
+    assert 30.0 in slept and RETRY_AFTER_CAP_S in slept
+    net = FakeNet([(404, b"")])
+    c, _ = client(tmp_path, net)
+    with pytest.raises(HTTPStatusError) as e:
+        c.get("mlb_statsapi", "summary", "https://statsapi.mlb.com/api/v1/gone")
+    assert e.value.tries == 1 and "after 1 tries" in str(e.value)

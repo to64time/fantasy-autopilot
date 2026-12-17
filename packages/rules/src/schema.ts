@@ -162,6 +162,13 @@ export const Trades = z.object({
    * says Jan 15). Until the commissioner answers, a trade between the two dates is `unclear`, never legal.
    */
   disputedEarlierDeadline: z.object({ date: IsoDate, provision: z.string(), source: SourceRef }).optional(),
+  /**
+   * The last day of the season the deadline belongs to (playoffs included), and the day trading opens again, each with
+   * its source (audit B-41). After `seasonEnds` with no `reopens` written, a trade check answers `unclear`, never
+   * `illegal` for good; a league's reopening date is never guessed.
+   */
+  seasonEnds: z.object({ date: IsoDate, source: SourceRef }).optional(),
+  reopens: z.object({ date: IsoDate, source: SourceRef }).optional(),
   review: z.enum(["none", "commissioner", "league-vote"]),
   source: SourceRef,
 });
@@ -307,6 +314,11 @@ export const Ruleset = z.object({
   status: z.enum(["draft", "accepted"]),
   sport: z.enum(["nfl", "nba", "mlb"]),
   platform: z.enum(["yahoo", "fods", "fantrax", "manual"]),
+  /**
+   * When this version takes effect. `season` is keyed per sport: the NFL by the year the season starts in (2026), the
+   * NBA by the year it ends in (2027 = 2026-27, the cap block's `season` "2026-27"), MLB by its calendar year. A
+   * period passed to `selectRuleset` must use the same key (audit B-42).
+   */
   effective: z.object({
     season: z.number().int(),
     fromWeek: z.number().int().min(0).optional(),

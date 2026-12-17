@@ -38,10 +38,10 @@ from . import league as LG
 from . import offseason as O
 from . import statsapi
 from . import value as V
-from .http import PoliteClient
+from .http import PoliteClient, write_atomic
 from .report import Run
 
-GWINNETT = "Gwinnett Stripers"
+from .fods import GWINNETT  # noqa: E402
 REPO = Path(__file__).resolve().parents[3]
 CONFIG = REPO / "leagues" / "baseball" / "spring-2027.json"
 DEFAULT_OUT = Path("/mnt/project-files/mlb-spring")
@@ -215,25 +215,9 @@ def _token(fp, year: int) -> str:
 
 # --- MLB playing time (studies/PREREG-spring-share.md) ---------------------------------------------------------------
 
-FLOOR_PA = 200.0  # Marcel's added PA (project.py)
-FLOOR_OUTS = {True: 180.0, False: 75.0}  # 3 x (60 IP for a starter, 25 for a reliever)
-SHARE_W = (3, 2, 1)  # T-1, T-2, T-3
-
-
-def mlb_share(lines, pid: int, season: int, side: str) -> float:
-    """His MLB share of his MLB + Triple-A playing time in the three seasons before `season`, weighted 3/2/1: PA for
-    a hitter (side "H"), outs for a pitcher ("P"). 1.0 with no line at either level."""
-    num = den = 0.0
-    for k, w in enumerate(SHARE_W, 1):
-        for lvl in ("MLB", "AAA"):
-            ln = lines.get((season - k, lvl), {}).get(pid)
-            if ln is None:
-                continue
-            v = ln.pa if side == "H" else ln.outs
-            den += w * v
-            if lvl == "MLB":
-                num += w * v
-    return num / den if den > 0 else 1.0
+# One copy of the share and its floors: the tools project through `pt.mlb_share`, and the study behind them
+# (studies/spring_share.py) imports it from here, so both read the same function (audit H-28).
+from .pt import FLOOR_OUTS, FLOOR_PA, SHARE_W, mlb_share  # noqa: E402,F401
 
 
 def playing_time(pr, lines, season: int, scaled: bool) -> tuple[float, float]:
@@ -1005,6 +989,6 @@ def write(res: dict, run: Run, out_dir: str | Path = DEFAULT_OUT) -> dict[str, P
         "qos": _csv(out / f"spring-{tag}-qualifying-offers.csv", res["qos"]),
     }
     p = out / f"spring-{tag}-summary.json"
-    p.write_text(json.dumps(summary(res, run), indent=2))
+    write_atomic(p, json.dumps(summary(res, run), indent=2))
     paths["summary"] = p
     return paths

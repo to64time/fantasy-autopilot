@@ -1,3 +1,4 @@
+import { Why } from "@/components/Why";
 import { DYNASTY_PLAN_KIND, type DynastyPlan, PHASE_LABEL } from "@fa/planner/nba-dynasty-plan";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
@@ -47,7 +48,7 @@ export default async function Plan({ params }: { params: Promise<{ league: strin
                   <td style={{ textAlign: "left" }}>{s.season}</td>
                   <td style={{ textAlign: "left" }}>{PHASE_LABEL[s.phase]}</td>
                   <td>{ord(s.rank)}</td>
-                  <td title={`Strength ${pts(s.strength)} (picks ${pts(s.fromPicks)}), line ${pts(s.line)}, room buys about ${pts(s.roomPoints)}`}>{s.gap > 0 ? `−${pts(s.gap)}` : `+${pts(-s.gap)}`}</td>
+                  <td><Why note={`Strength ${pts(s.strength)} (picks ${pts(s.fromPicks)}), line ${pts(s.line)}, room buys about ${pts(s.roomPoints)}`}><span>{s.gap > 0 ? `−${pts(s.gap)}` : `+${pts(-s.gap)}`}</span></Why></td>
                   <td>{M(s.payroll)}</td>
                   <td>{s.room ? `${M(s.room.flat)} / ${M(s.room.grown)}` : "—"}</td>
                 </tr>

@@ -4,7 +4,7 @@
  * `automationAfterFirstSave` in leagues.json).
  */
 import { AUTO_ACTOR } from "@fa/core";
-import { type Db, actions, executorLeases, transition } from "@fa/db";
+import { type Db, type FirstStep, actions, executorLeases, transition } from "@fa/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 /** Who submits a move at automation level `auto`: the Hawks executor's push says "lineup changed" for these. */
@@ -19,13 +19,24 @@ export async function autoSubmit(db: Db, actionId: string, deps: { start?: (acti
   let t = await transition(db, { actionId, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: deps.reason });
   if (!t.ok && t.reason === "status-mismatch" && t.current === "awaiting_approval") t = await transition(db, { actionId, from: "awaiting_approval", to: "submitted", actor: AUTO_ACTOR, note: deps.reason });
   if (!t.ok) return { submitted: false, started: false };
-  if (!deps.start) return { submitted: true, started: false };
+  return { submitted: true, started: await startAuto(actionId, deps) };
+}
+
+/**
+ * The same step for `recordIntent`'s `firstStep` (audit R-01): the row is recorded and submitted in one transaction,
+ * then the caller starts the executor with `startAuto`.
+ */
+export const autoFirstStep = (reason?: string): FirstStep => ({ to: "submitted", actor: AUTO_ACTOR, ...(reason !== undefined ? { note: reason } : {}) });
+
+/** Start the executor for a row the planner submitted; a failed start is only a warning (its next pass runs the move). */
+export async function startAuto(actionId: string, deps: { start?: (actionId: string) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<boolean> {
+  if (!deps.start) return false;
   try {
     await deps.start(actionId);
-    return { submitted: true, started: true };
+    return true;
   } catch (e) {
     deps.warn?.("auto: the executor did not start; its next pass runs the move", { actionId, error: (e as Error).message });
-    return { submitted: true, started: false };
+    return false;
   }
 }
 

@@ -6,14 +6,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { RecordedSlack, type SentDm, type SlackIdentity, type SlackMessage } from "@fa/connector-slack";
-import { actions, autopilotDecisions, leagues, transition } from "@fa/db";
+import { actions, applyDecision, autopilotDecisions, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND } from "@fa/planner/mlb-desk";
 import { BASEBALL_TRADE_TALKS_KIND, type TradeAgentConfig, type TradeSheet } from "@fa/planner/mlb-trade-agent";
 import { and, eq } from "drizzle-orm";
 import { readBaseballSlack } from "../src/lib/baseball-slack";
-import { CANNOT_SEND, GWINNETT, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
+import { CANNOT_SEND, GWINNETT, loadTradeProtections, openBidsHeld, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
 
 const NOW = new Date("2026-12-11T18:00:00Z"); // 10 AM PST
 const sheet: TradeSheet = {
@@ -127,6 +127,46 @@ describe("Gwinnett's trade agent", () => {
     await close();
   });
 
+  it("never records a pitch that sends a player Kyle keeps, and holds a pitch to the 2027 ceiling (audit B-14, B-62, B-64)", async () => {
+    const protect = { keep: ["Joe Musgrove"], core: [], ceiling: 264_000_000, season: 2027 };
+    const a = await setup();
+    const kept = await planBaseballPitches(a.db, { ...a.deps, anyHour: true, protect });
+    expect(kept.recorded).toEqual([]);
+    expect(kept.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/Joe Musgrove is kept: never offered until Kyle says/)]);
+    expect(await gwRows(a.db)).toEqual([]);
+    expect(a.pushes).toEqual([]);
+    await a.close();
+
+    // A deal that adds 2027 salary: FODS's payroll from the desk's read plus the open bids against the ceiling.
+    const adds = { ...sheet, offers: [{ ...sheet.offers[0]!, salary2027M: 5 }] };
+    const open = { keep: [], core: [], ceiling: 264_000_000, season: 2027 };
+    const b = await setup();
+    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/2027 payroll is not known/)]);
+    const desk = (payroll: number) =>
+      saveSnapshot(b.db, {
+        source: "fods",
+        kind: BASEBALL_DESK_READ_KIND,
+        fetchedAt: new Date(NOW.getTime() - 60_000),
+        payload: { readAt: new Date(NOW.getTime() - 60_000).toISOString(), myTeam: { team: "Gwinnett Stripers", players: [{ id: "p-cron", name: "Jake Cronenworth" }, { id: "p-mus", name: "Joe Musgrove" }], financials: { "Total Payroll": { "2027": payroll } } }, activity: [], calendars: [], windows: {}, missed: [] },
+      });
+    await desk(252_000_000);
+    // An open bid of $8M holds its place: 252 + 8 + 5 is over 264.
+    const bid = await recordIntent(b.db, { leagueId: GWINNETT, period: { season: 2027, date: "2026-12-11" }, type: "fa_bid", payload: { player: "Chris Sale", years: 1, aav: 8_000_000 }, actor: "baseball-offseason", firstStep: { to: "awaiting_approval", actor: "notifier" } });
+    expect(await openBidsHeld(b.db)).toBe(8_000_000);
+    const over = await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open });
+    expect(over.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/would take 2027 payroll to \$265\.0M with the open bids, over the \$264\.0M ceiling/)]);
+    // The bid rejected, the same deal fits.
+    await applyDecision(b.db, { actionIds: [bid.action.id], decision: "reject", actor: "kyle:site" });
+    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).recorded).toHaveLength(1);
+    await b.close();
+  });
+
+  it("pitches nothing when the kept names cannot be read, and reads them from the plan files", async () => {
+    expect(loadTradeProtections()).toMatchObject({ ceiling: 274_000_000, season: 2027 });
+    expect(loadTradeProtections().keep).toContain("DL Hall");
+    expect(() => loadTradeProtections(() => "{}")).toThrow(/offseason plan/);
+  });
+
   it("picks nothing outside the pick hours", async () => {
     const { db, close, deps } = await setup();
     const r = await planBaseballPitches(db, { ...deps, now: new Date("2026-12-11T05:00:00Z") });
@@ -147,7 +187,7 @@ describe("Gwinnett's trade agent", () => {
     expect(sent).toEqual([]);
     // The right token: sent once, re-read, confirmed with the DM's ref.
     const r = await sendBaseballPitches(db, { now: NOW, token: "xoxp-y", workspace: AAA, sender: fakeSender({}, sent) });
-    expect(r).toEqual([{ actionId: row!.id, outcome: "confirmed", note: "sent to Durham Bulls" }]);
+    expect(r).toEqual([{ actionId: row!.id, outcome: "confirmed", sent: "yes", note: "sent to Durham Bulls" }]);
     expect(sent).toEqual([{ to: "U0AH3F44V44", text: (row!.payload as { text: string }).text }]);
     const [after] = await gwRows(db);
     expect([after!.status, after!.platformRef]).toEqual(["confirmed", "D0DURHAM1:1765476000.000100"]);
