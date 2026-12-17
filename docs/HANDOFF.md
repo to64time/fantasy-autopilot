@@ -167,8 +167,12 @@ Once the daily GM session runs (below), start from the later of this time and th
   limits 10 / 5 / 5 minutes; sessions start Deploy jobs only when a merge changed the jobs, once per batch, after
   `pnpm actions:minutes` (past 1,600 for the repo: ask Kyle). From here about 150-250 minutes a month, all deploys.
   No automation runs on Actions (none has a schedule), so a spending limit would pause only deploys.
-- **The baseball GM desk** (Session 6g, PR on `claude/project-thread-ursdc4`; live once merged, Deploy jobs runs and
-  Vercel builds; no migration, no new secret; `docs/BASEBALL-DESK.md`). Kyle: "and start on 1 if you can do both"
+- **The baseball GM desk** (Session 6g, PR #241 merged and deployed Dec 10, 7:34 PM PST; first read 7:42 PM with all 30
+  rosters; no migration, no new secret; `docs/BASEBALL-DESK.md`). It read every hour from Dec 10 (a run-scoped key; 16 reads a
+  day): the once-a-day fix is on main with the audit's PR #271 (merged Dec 17, 1:19 PM PST; live with its jobs deploy).
+  Since FODS's 2027 rollover (Dec 12) Lehigh Valley's roster page and the FYPD lottery page answer HTTP 404, so Sunday
+  Dec 13 stored 29 rosters: PR #246 (merged Dec 17 on his card "Merge it"; live with the next jobs deploy) keeps a
+  missed team from the last read, drops the lottery page and fixes `ownedOnAaa`'s snapshot key (`teams`, not `rosters`). Kyle: "and start on 1 if you can do both"
   (1: "A morning read of your roster, the league's moves and the Slack, with pushes when something matters"). The
   `baseball-desk` task, started by the first hourly `hawks-slack` run after 8 AM PT, reads FODS's AAA pages in the
   read-only cloud browser with the stored FODS login (`/baseball/` only): Gwinnett's roster, the transaction log,
@@ -424,8 +428,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   by a session. Also: merge PR #245 on his word.
 - **The tank tracker** (Session 6e): the guard's levels (1 win, 2 points of bottom-3 chance) and the push thresholds
   are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
-- **The baseball GM desk** (Session 6g): merge the PR, then Deploy jobs and Vercel. The hour (after 8 AM PT), the
-  Sunday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
+- **The baseball GM desk** (Session 6g): PR #246 (the missed-roster carry, the lottery page out, `ownedOnAaa`'s key)
+  merged Dec 17 on his card "Merge it"; it rides the next jobs deploy with the audit's once-a-day fix (#271). The hour (after 8 AM PT), the Sunday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
 - **The baseball league**: direction decided (compete for the NL East; up to $20M over the tax line: his cards Dec
   10); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)

@@ -371,6 +371,28 @@ entries as they were written.
 
 ---
 
+## Session 6o (the baseball desk read once a day) — Fri Dec 11, 2026, from about 8:12 AM PST: the branch `claude/project-thread-ursdc4`
+- Found by the weekly-report and Gwinnett offseason threads: the desk (PR #241) read FODS every hour, not once a day.
+  Supabase: 5 `baseball-desk-read` snapshots for Dec 10 (7:42 to 11:44 PM PST), about 1,200 Browserless units a
+  month at that pace. Cause: `hawks-slack` passed `deskStartKey(...)` as a plain string, which Trigger.dev scopes to
+  the parent run, so each hourly run had a new key.
+- Fixed: `idempotencyKeys.create(key, { scope: "global" })`, as daily-planner does, and `runBaseballDesk` stops with no
+  browser when today's read is stored (`force` reads again by hand). One test added; `pnpm check` passed in the
+  container (no CI on PRs since Session 6h).
+- Mon Dec 15 (from the weekly-report thread): the first Sunday roster read (Dec 13, 8:43 AM PST) stored 29 teams,
+  Lehigh Valley's roster page answering HTTP 404, and the Draft lottery window 404s too. Both read again from the cloud
+  (a `fods-page` read request, Dec 14): Lehigh's page still 404 (its id unchanged on the trade block), FODS's
+  `/baseball` menu no longer links the lottery. Both began with FODS's 2027 rollover (Dec 12, 2:25 AM PT). Fixed on the
+  same branch: the lottery left `desk.json` `windows` (`windowsNote`), and `carryMissedRosters` keeps a missed team from
+  the last read (`carriedFrom`, `carried`). Also `lib/gwinnett.ts`'s pickups read `payload.rosters` from that snapshot,
+  which is stored as `teams`: fixed, so the pickups see who is owned. Still on PR #246, held by Kyle.
+- Thu Dec 17: the audit's PR #271 merged its own once-a-day fix (`deskStartIfDue`, audit B-01); this branch took
+  main's version of the start and the guard, so PR #246 now holds only the missed-roster carry, the lottery page out and
+  `ownedOnAaa`'s key (`teams`; #268's pitching plan reads it too). The desk read 16 times a day Dec 11-16.
+- Kyle's card Dec 17, 1:38 PM PST: "Merge it". PR #246 merged; live with the next jobs deploy.
+
+---
+
 ## Session 6l (Gwinnett's trade agent) — Fri Dec 11, 2026, from about 8:10 AM PST: the branch `claude/project-thread-emwaju`
 - Kyle: "all of them if you can" to the project chat's list (item 2: "Trade agent. Sends fair offers from the trade
   finder to the right GMs and tracks their replies"). His card (8:21 AM): "Slack DM as you" (not FODS's Propose Trade).

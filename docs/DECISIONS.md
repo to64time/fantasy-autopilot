@@ -1119,3 +1119,10 @@ Kept verbatim so nothing of the old wording is lost.
   it's accepted"** (his card, 1:19 PM PST; not "Accept the ruleset now" or "Keep auto on the draft"). A Gwinnett lineup
   the autopilot would save by itself waits for his Approve while `leagues/baseball/ruleset.v1.json` `status` is not
   "accepted" (`apps/worker/src/lib/gwinnett.ts` `DRAFT_RULESET_ASK`); accepting the ruleset is still his.
+
+**Dec 17** (Thu, 1:38 PM PST; the thread "Build the baseball GM desk")
+- On "Merge the baseball desk's three small fixes in PR 246?": **"Merge it"** (his card; not "Keep holding"). His Dec 11
+  "Hold for now" on that PR ends: the once-a-day fix itself came with the audit's PR #271, and PR #246 merged with what
+  was left: a team whose roster page fails is kept from the last read (`carriedFrom`), the FYPD lottery page is out of
+  `leagues/baseball/desk.json` `windows`, and `ownedOnAaa` reads the rosters snapshot's `teams`. Live with the next jobs
+  deploy (his PC while Actions is at its limit); no deploy of its own.

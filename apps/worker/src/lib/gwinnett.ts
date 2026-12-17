@@ -869,9 +869,10 @@ async function recordMoveIdea(db: Db, idea: IlMoveIdea, ctx: { now: Date; date: 
 
 /** FODS ids on an AAA roster: the desk's newest read of all 30 (undefined before the first). */
 async function ownedOnAaa(db: Db): Promise<Set<string> | undefined> {
-  const league = await latestSnapshot<{ rosters?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
+  // The desk stores them as `teams` (`lib/baseball-desk.ts`), a team whose page failed carried from its last read.
+  const league = await latestSnapshot<{ teams?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
   if (!league) return undefined;
-  return new Set((league.payload.rosters ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
+  return new Set((league.payload.teams ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
 }
 
 /**
