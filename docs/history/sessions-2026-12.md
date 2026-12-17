@@ -119,6 +119,8 @@ entries as they were written.
   Clemens (Lehigh Valley, skipped: its roster page 404s), Rodriguez (Reno) for Loftin + Spence (+32), Munoz (Columbus)
   for Peterson at 50% + Mazur (+10); 15 moves not pitched. `pitchWhy` prints a near-zero salary as $0.0M. Asked Kyle
   again on a card whether to merge.
+- Kyle's card (10:10 PM PST): **"Merge it, gets only"**. PR #254 merged; live with the jobs deploy from his PC (the
+  free-agent bids thread is arranging it; Actions is at its spending limit).
 
 ---
 

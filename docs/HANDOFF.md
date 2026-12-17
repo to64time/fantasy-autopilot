@@ -111,7 +111,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   each; his tap sends it as a DM from him in the AAA Slack (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), re-read; the
   answers are read hourly and pushed (yes, pass, counter, question); a yes is his to make on FODS. Site: `/baseball/trades`.
   Dec 12-16: ten pitches pushed, none tapped, and the send token was never set (Trigger.dev Production read Dec 16).
-  **Round 2** (branch `claude/project-thread-t93sre`, live once merged and Deploy jobs runs): the finder's new realism
+  **Round 2** (PR #254 merged Dec 16 10:10 PM PST on his card "Merge it, gets only"; live once the jobs deploy runs,
+  his PC while Actions is at its limit): the finder's new realism
   (player-for-player floor 0.8, +10 lineup points in 2027, no core gives, youth for rebuilders, block notes) on today's
   roster and the Dec 16 trade block, on values v3 (#269) with DL Hall kept (`keep`, Kyle's hold): four fair gets, no
   core player sent; first Reynolds from Syracuse for Roupp + Musgrove (+44 lineup points, -$7.4M in 2027, Reynolds
@@ -389,11 +390,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   (`leagues/baseball/rivals.json`).
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
   the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; not set as of Dec 16,
-  so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2 is on hold (his card,
-  Dec 16 4:32 PM PST, "Hold for now": PR #254 unmerged; the Dec 11 sheet runs until Jan 1); his word reopens it (merge
-  as is, allow DL Hall, or pitch salary moves again). Hall is kept out of every offer (`trades.realism.keep`) until he
-  says. On values v3 the sheet has four gets without Hall or a core player (Reynolds for Roupp + Musgrove first):
-  asked again on a card whether to merge.
+  so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2 merged (his card
+  Dec 16 10:10 PM PST, "Merge it, gets only"); DL Hall stays out of every offer (`trades.realism.keep`, his 4:32 PM
+  hold) until he says; salary moves are not pitched until he says.
 - **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
   batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
   targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
@@ -449,7 +448,7 @@ Once the daily GM session runs (below), start from the later of this time and th
    `leagues/baseball/lineups.json` and `dates` in `spring-2027.json`, and rerun `fa-mlb spring` after the signings.
 0. The NL East rival tracker: after the merge and Deploy jobs, the next morning's `baseball-rivals` snapshot (about
    9 AM PT, league null), the "NL East rival tracker is on" push, `/baseball/rivals` live.
-0. Gwinnett's trade agent, round 2: after the merge and Deploy jobs, the next pick hour (9 AM-7 PM PT): a
+0. Gwinnett's trade agent, round 2: after the jobs deploy (his PC), the next pick hour (9 AM-7 PM PT): a
    `baseball-trade-agent` snapshot with sheet 2026-12-17, only gets picked (Reynolds first, then Munoz or Rodriguez),
    each push with its why line; after his first tap (with the token set), the DM in the AAA Slack and the row
    `confirmed`. The sheet stops Jan 7: rerun `fa-mlb trades --today --offers` before then.

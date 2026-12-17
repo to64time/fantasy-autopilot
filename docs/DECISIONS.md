@@ -1104,3 +1104,10 @@ Kept verbatim so nothing of the old wording is lost.
   PR #268 merged after main (#267) was merged into it; the pre-registered study adopted M2 (opponent, park, home), so
   the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
   Live once the one jobs deploy runs (his PC while Actions is at its limit).
+
+**Dec 16** (Wed, 10:10 PM PST; the thread "Find Gwinnett's next trades")
+- On "Merge trade agent round 2 now that Reynolds is available without DL Hall?": **"Merge it, gets only"** (his card;
+  not "Merge, salary moves too" or "Keep holding"). PR #254 merged: the sheet on values v3 (four gets, no core player,
+  Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
+  kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
+  Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
