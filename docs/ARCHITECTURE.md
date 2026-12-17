@@ -1694,3 +1694,23 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`oldestReadAt`).
 - **`pnpm yahoo:sanitize`** empties `<style>` bodies too (13 of the 17 MB of the pages saved so far); the saved pages
   themselves are unchanged, since the real-page tests read them.
+
+## Audit batch 10 (Dec 17 2026): the Python model
+
+- **The cache** (`http.py`): a body about a window (a season, a day) is final only when it was fetched after the
+  window's end plus 3 settle days (`window`); a copy fetched earlier is fetched once more, then kept. A torn meta file
+  is a cache miss. The client honours `Retry-After` up to 120 s and reports the real number of tries.
+- **Writers**: tables, summaries, model files, the offer sheet and the bid list are written under a temporary name and
+  renamed. `fa-mlb values` writes nothing when the run has no players, and `pnpm mlb:values` / `pnpm mlb:dynasty`
+  refuse an empty table. Both tools print `OUT OF STEP` lines when the values file, the dynasty file and the deadline
+  plan's typed price are not from one model run (`tools/lib/model-stamp.ts`).
+- **`bids --write-plan`** refuses a list that is empty, drops a `bidStrategy.must` target the file has, or keeps under
+  half the file's targets, unless `--force`; a row the worker's schema would refuse is never written. It prints the diff.
+- **`pitches pack`**: the merged file is `_packing.tmp`, a leftover is removed first, names starting with `_` are never
+  day files, the manifest is synced after each season, and `pitches verify` reports `duplicate_keys`.
+- **Defaults**: the rosters file is the newest `aaa-rosters-<date>.json` (its date and age printed); the allowance over
+  the line comes from `budget.overMax`; the scorer stops when a `ruleset.v2.json` sits beside v1; the replacement
+  file's checksum is checked on load and `values_v3.py --replacement` refuses an unfinished season.
+- **Errors**: the draft history's presence read skips only a 4xx "no list"; a dateless transaction is left out and
+  counted; the roster seed is one transaction.
+- `mlb/uv.lock` pins the libraries (`uv sync --extra dev`); a new fit records their versions (`pt.library_versions`).
