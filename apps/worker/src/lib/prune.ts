@@ -70,6 +70,9 @@ export const SNAPSHOT_KEEP: readonly KeepRule[] = [
   { kind: "baseball-league-rosters", days: DEFAULT_KEEP_DAYS, league: null },
   // The baseball Slack digest: the whole 120-day digest rebuilt on each read with news. Read: the newest only.
   { kind: "baseball-slack-digest", days: 7, league: null },
+  // The baseball Slack read's rolling copy of its last 120 days of batches, written when a batch is stored. Read: the
+  // newest only, and only when level with the archive (which is never pruned and rebuilds it).
+  { kind: "baseball-slack-window", days: 2, league: null },
   // Rebuilt each morning (the news twice a day in season). Read: the newest 3 or 4 (yesterday's, for what changed).
   { kind: "baseball-news", days: DEFAULT_KEEP_DAYS, league: null },
   { kind: "baseball-rivals", days: DEFAULT_KEEP_DAYS, league: null },

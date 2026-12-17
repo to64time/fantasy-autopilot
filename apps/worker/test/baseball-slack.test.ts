@@ -9,12 +9,15 @@ import { RecordedSlack, SlackAuthError, type SlackMessage } from "@fa/connector-
 import { exceptions, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { BaseballPush } from "@fa/planner/mlb-league-slack";
+import { saveSnapshot } from "@fa/ingest";
 import { and, eq, isNull } from "drizzle-orm";
 import {
   BASEBALL_SLACK_DIGEST_KIND,
   BASEBALL_SLACK_EXCEPTION,
   BASEBALL_SLACK_MESSAGES_KIND,
+  BASEBALL_SLACK_WINDOW_KIND,
   type BaseballMessagesSnapshot,
+  type BaseballWindowSnapshot,
   MissingBaseballTokenError,
   WrongWorkspaceError,
   baseballSlackConfig,
@@ -93,6 +96,71 @@ describe("the baseball Slack read", () => {
     expect(r3.pushed).toEqual([]);
     expect(pushes).toHaveLength(3);
     await close();
+  });
+
+  it("a quiet hour reads one rolling copy, not the archive; a copy behind the archive is rebuilt from it (audit P-04)", async () => {
+    const queries: string[] = [];
+    const h = await openMemoryDb({ onQuery: (q) => void queries.push(q) });
+    const db = h.db;
+    const notify = async () => undefined;
+    const archiveReads = () => queries.filter((q) => /-> 'messages'/.test(q)).length;
+    const windows = async () => (await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(eq(snapshots.kind, BASEBALL_SLACK_WINDOW_KIND))).sort((a, b) => a.fetchedAt.getTime() - b.fetchedAt.getTime()).map((r) => r.payload as BaseballWindowSnapshot);
+    const slack = new RecordedSlack({ messages: old, conversations, users, identity, pins });
+
+    // The first read: nothing stored yet, so the archive is asked (and is empty); the copy is written with the batch.
+    const r1 = await readBaseballSlack(db, { now: new Date("2026-12-09T21:00:00Z"), client: slack, notify, config });
+    expect(archiveReads()).toBe(1);
+    let w = await windows();
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatchObject({ through: "2026-12-09T21:00:00.000Z" });
+    expect(w[0]!.batches.map((b) => [b.fetchedAt, b.messages.length, b.pins.length])).toEqual([["2026-12-09T21:00:00.000Z", 3, 1]]);
+
+    // A quiet hour: the copy is level with the archive, so the archive's rows are not read and nothing is stored.
+    const r2 = await readBaseballSlack(db, { now: new Date("2026-12-09T22:00:00Z"), client: slack, notify, config });
+    expect(archiveReads()).toBe(1);
+    expect(r2.fresh).toBe(0);
+    expect(r2.digest!.posts.map((p) => p.id)).toEqual(r1.digest!.posts.map((p) => p.id));
+    expect(r2.digest!.pinned).toEqual(r1.digest!.pinned);
+    expect(await windows()).toHaveLength(1);
+    expect(await rows(db, BASEBALL_SLACK_MESSAGES_KIND)).toHaveLength(1);
+
+    // New messages: one more archive row, and a new copy with both batches, newest first.
+    const more = [msg("CGEN", "UNATE", "2026-12-09T22:30:00Z", "Who's the new Gwinnett guy?")];
+    const slack2 = new RecordedSlack({ messages: [...old, ...more], conversations, users, identity, pins });
+    const r3 = await readBaseballSlack(db, { now: new Date("2026-12-09T23:00:00Z"), client: slack2, notify, config });
+    expect(archiveReads()).toBe(1);
+    expect(r3.fresh).toBe(1);
+    w = await windows();
+    expect(w).toHaveLength(2);
+    expect(w[1]!.through).toBe("2026-12-09T23:00:00.000Z");
+    expect(w[1]!.batches.map((b) => b.messages.length)).toEqual([1, 3]);
+
+    // An archive row the copy does not have (its own write failed after the archive's): the copy is behind, so the
+    // archive is read, the message is not taken for new again, and a level copy is written for the next hour.
+    const missed = msg("CGEN", "UNATE", "2026-12-09T23:10:00Z", "Gwinnett trade block is up");
+    await saveSnapshot(db, { source: "slack", kind: BASEBALL_SLACK_MESSAGES_KIND, periodKey: "2026-12-09", fetchedAt: new Date("2026-12-09T23:30:00Z"), payload: { since: "2026-12-07", readAt: "2026-12-09T23:30:00.000Z", count: 1, newest: missed.at, messages: [missed] } satisfies BaseballMessagesSnapshot });
+    const slack3 = new RecordedSlack({ messages: [...old, ...more, missed], conversations, users, identity, pins });
+    const r4 = await readBaseballSlack(db, { now: new Date("2026-12-10T00:00:00Z"), client: slack3, notify, config });
+    expect(archiveReads()).toBe(2);
+    expect(r4.fresh).toBe(0);
+    expect(r4.digest!.posts.some((p) => p.id === missed.id)).toBe(true);
+    expect(await rows(db, BASEBALL_SLACK_MESSAGES_KIND)).toHaveLength(3);
+    w = await windows();
+    expect(w).toHaveLength(3);
+    expect(w[2]!.through).toBe("2026-12-09T23:30:00.000Z");
+    expect(w[2]!.batches.map((b) => b.messages.length)).toEqual([1, 1, 3]);
+    await readBaseballSlack(db, { now: new Date("2026-12-10T01:00:00Z"), client: slack3, notify, config });
+    expect(archiveReads()).toBe(2);
+
+    // A batch older than the digest's 120 days leaves the copy's read as it leaves the archive's: the first batch's
+    // messages are no longer known (Slack returning them again would store them again, as before), the later ones are.
+    const r5 = await readBaseballSlack(db, { now: new Date("2027-04-08T22:00:00Z"), client: slack3, notify, config });
+    expect(archiveReads()).toBe(2);
+    // Slack is asked from two days before the newest message: of the first batch only the Dec 8 post comes back.
+    expect(r5.fresh).toBe(1);
+    w = await windows();
+    expect(w.at(-1)!.batches.map((b) => b.messages.map((m) => m.id))).toEqual([[old[2]!.id], [missed.id], [more[0]!.id]]);
+    await h.close();
   });
 
   it("a push that failed is tried at the next read", async () => {
