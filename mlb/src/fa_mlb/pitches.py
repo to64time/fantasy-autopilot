@@ -137,7 +137,10 @@ def parse_csv(body: bytes) -> pa.Table:
     """Savant's CSV with fixed column types, so every day's file has the same schema whatever was blank that day.
     A column Savant adds later keeps its inferred type (a blank one becomes float64)."""
     body = body.lstrip(b"\xef\xbb\xbf")
-    names = pacsv.read_csv(io.BytesIO(body.split(b"\n", 1)[0] + b"\n")).column_names
+    first, _, rest = body.partition(b"\n")
+    names = pacsv.read_csv(io.BytesIO(first + b"\n")).column_names
+    if not rest.strip():  # the header alone: Savant has no pitches for the day
+        return pa.table({c: pa.array([], type=TYPES.get(c, pa.float64())) for c in names})
     t = pacsv.read_csv(
         io.BytesIO(body),
         convert_options=pacsv.ConvertOptions(column_types={c: TYPES[c] for c in names if c in TYPES},

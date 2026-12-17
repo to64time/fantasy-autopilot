@@ -208,3 +208,11 @@ def test_cut_off_body_is_a_failed_day_not_a_crash(tmp_path):
     assert not PX.Manifest(tmp_path / "work").done("MLB", date(2025, 6, 1))
     net = Net()
     assert run(tmp_path, net)["ok"] == 1 and net.savant_days() == ["2025-06-01"]
+
+
+def test_header_only_body_is_an_empty_day(tmp_path):
+    for body in (HEADER, HEADER + "\n"):
+        t = PX.parse_csv(("\ufeff" + body).encode())
+        assert t.num_rows == 0 and "game_pk" in t.column_names
+    res = run(tmp_path, Net({"2025-06-01": (200, ("\ufeff" + HEADER).encode())}))
+    assert res["empty"] == 1 and res["ok"] == 1 and res["failed"] == 0
