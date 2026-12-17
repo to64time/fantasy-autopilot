@@ -10,7 +10,7 @@ import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, expireOpen, openPostgres, snapshots } from "@fa/db";
-import { type Game, SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
+import { type ScheduleGame, SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, saveSnapshot, timedGames } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
 import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan, type RecommendationsSnapshot } from "@fa/planner";
 import { buildPlanInput } from "../lib/context";
@@ -77,7 +77,8 @@ async function runGradeWeek() {
       }
       // Trade ideas for the coming week, from the same inputs the planner uses.
       const now = new Date();
-      const upcoming = allGames.filter((g) => g.season === season && g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
+      // A game whose kickoff the schedule does not give yet is not "upcoming" by time (audit R-27); the timed ones decide the week.
+      const upcoming = timedGames(allGames).filter((g) => g.season === season && g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
       const week = upcoming[0]?.week;
       const ideasOut: Array<{ league: string; periodKey: string; ideas: number }> = [];
       const breakoutsOut: Array<{ league: string; periodKey: string; alerts: number }> = [];
@@ -141,7 +142,7 @@ export const GRADE_LOOKBACK_MS = 21 * 86_400_000;
  * for every team that played (audit #7: the Tuesday 6 AM download can lag Monday night's game; graded then, Monday's
  * players would score 0). A week not ready waits for the next run.
  */
-export function weekReadyToGrade(allGames: readonly Game[], facts: readonly PlayerWeekFact[], season: number, week: number): boolean {
+export function weekReadyToGrade(allGames: readonly ScheduleGame[], facts: readonly PlayerWeekFact[], season: number, week: number): boolean {
   const games = allGames.filter((g) => g.season === season && g.week === week && g.gameType === "REG");
   if (!games.length || games.some((g) => g.homeScore === undefined)) return false;
   const withRows = new Set(facts.filter((f) => f.season === season && f.week === week && f.position !== "DEF").map((f) => f.team as string));
@@ -160,7 +161,7 @@ export function weekReadyToGrade(allGames: readonly Game[], facts: readonly Play
  */
 export async function gradeLeagueWeek(
   db: Db,
-  input: { league: { id: string; myTeam: number; mode?: string }; ruleset: Ruleset; season: number; allGames: readonly Game[]; facts: PlayerWeekFact[]; now?: Date },
+  input: { league: { id: string; myTeam: number; mode?: string }; ruleset: Ruleset; season: number; allGames: readonly ScheduleGame[]; facts: PlayerWeekFact[]; now?: Date },
   deps: { deliver: (leagueId: string, key: string, message: OutboxPush) => Promise<unknown>; log?: { info: (message: string, data: Record<string, unknown>) => void; error: (message: string, data: Record<string, unknown>) => void } },
 ): Promise<{ periodKey: string; benchPointsLeft: number; recommendations?: string; text: string } | undefined> {
   const { league, ruleset, season, allGames, facts } = input;
@@ -174,7 +175,7 @@ export async function gradeLeagueWeek(
     const p = row.payload as Plan;
     if (!latestPerWeek.has(p.periodKey)) latestPerWeek.set(p.periodKey, p);
   }
-  const lastKickoff = (week: number) => Math.max(...allGames.filter((g) => g.season === season && g.week === week && g.gameType === "REG").map((g) => g.kickoff.getTime()));
+  const lastKickoff = (week: number) => Math.max(...timedGames(allGames).filter((g) => g.season === season && g.week === week && g.gameType === "REG").map((g) => g.kickoff.getTime()));
   const plan = [...latestPerWeek.values()]
     .filter((p) => p.period.season === season && p.period.week !== undefined && !gradedKeys.has(p.periodKey))
     .filter((p) => now.getTime() - lastKickoff(p.period.week!) <= GRADE_LOOKBACK_MS && weekReadyToGrade(allGames, facts, season, p.period.week!))

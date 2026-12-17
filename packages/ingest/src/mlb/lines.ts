@@ -63,6 +63,7 @@ export const plateAppearances = (b: Pick<MlbBatLine, "b_ab" | "b_bb" | "b_hbp" |
 /**
  * Stats a league may score that are not on the line itself: total bases (b_tb), extra-base hits (b_xbh), net steals
  * (b_nsb), innings as a number (p_ip = outs / 3). Category rules name them like any other key (SLG = b_tb / b_ab).
+ * Not wired (audit H-16): no job calls this; kept, with its test, for a category league (docs/LEAGUE-INTAKE.md); the points league's scoring needs no derived key.
  */
 export function withDerivedMlbStats(stats: Readonly<Record<string, number>>): Record<string, number> {
   const g = (k: string) => stats[k] ?? 0;

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { StatLine } from "@fa/core";
-import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, isRosPositionalRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
+import { type EcrRow, type ScheduleGame, type InjuryRow, type RosterStatusRow, isRosPositionalRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, parseWeeklyRosters, teamGames, timedGames, type TeamGameView } from "@fa/ingest";
 import { type PlayerWeekFact, attachSnaps, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
@@ -65,7 +65,7 @@ export function targetLastWeek(s: Pick<SeasonData, "weeks" | "lastWeek">): numbe
 export interface Loaded {
   ruleset: Ruleset;
   index: PlayerIndex;
-  games: Game[];
+  games: ScheduleGame[];
   seasons: Map<number, SeasonData>;
 }
 
@@ -179,10 +179,10 @@ export function chooseWeeklyScrapes(dates: readonly string[], weeks: ReadonlyArr
   return chosen;
 }
 
-function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts: PlayerWeekFact[]): SeasonData["ecr"] {
+function mapEcrToWeeks(rows: EcrRow[], games: ScheduleGame[], index: PlayerIndex, facts: PlayerWeekFact[]): SeasonData["ecr"] {
   const weekStart = new Map<number, Date>();
   const weekEnd = new Map<number, Date>();
-  for (const g of games) {
+  for (const g of timedGames(games)) {
     if (!weekStart.has(g.week) || g.kickoff < weekStart.get(g.week)!) weekStart.set(g.week, g.kickoff);
     if (!weekEnd.has(g.week) || g.kickoff > weekEnd.get(g.week)!) weekEnd.set(g.week, g.kickoff);
   }

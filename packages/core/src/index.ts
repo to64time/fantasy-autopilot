@@ -153,6 +153,22 @@ function canonical(value: unknown, path: string): string {
   throw notJson(typeof value);
 }
 
+/** A plain decimal (sign, digits, point, exponent): `Number` alone reads " " as 0 and "0x10" as 16 (audit BUG-213). */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * The one strict reading of a data cell as a number, shared by every CSV parser (audits BUG-213, H-13): `missing` for an
+ * absent, blank, whitespace or "NA" cell; `invalid` for text that is not a plain decimal (hex, words, "1,234") or is
+ * not finite; else the number.
+ */
+export function strictNumber(raw: unknown): number | "missing" | "invalid" {
+  const v = raw === undefined || raw === null ? "" : String(raw).trim();
+  if (v === "" || v === "NA") return "missing";
+  if (!DECIMAL.test(v)) return "invalid";
+  const n = Number(v);
+  return Number.isFinite(n) ? n : "invalid";
+}
+
 export function sha256Hex(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
