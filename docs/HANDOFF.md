@@ -384,8 +384,8 @@ Once the daily GM session runs (below), start from the later of this time and th
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
 - **The audit's fixes** (Dec 17): merge the PR, then one jobs deploy and Vercel. His calls: how long an `alerted`
   by-hand row may wait before it expires; "sign out everywhere" (a migration, or one sign-out of every device); S-01
-  (sessions' no-prompt SQL), salary moves to pitch (`trade-agent.json` `moveNames`, empty), and B-10 (accept the baseball ruleset or block auto saves on a draft). Batches 4, 5 and 7-12
-  of `AUDIT.md` are open. Rerun `fa-mlb trades` and `fa-mlb offers` (the sheet still lists salary moves the agent now refuses).
+  (sessions' no-prompt SQL), salary moves to pitch (`trade-agent.json` `moveNames`, empty), and B-10 (accept the baseball ruleset or block auto saves on a draft). Batches 5, 7 and 10-12
+  of `AUDIT.md` are open; his card on B-10 (draft ruleset and auto lineups) and the date trading reopens after the season (B-41). Rerun `fa-mlb trades` and `fa-mlb offers` (the sheet still lists salary moves the agent now refuses).
 - **Gwinnett's pitching plan** (Session 6w): PR #268 is merged; the one jobs deploy (a PC deploy while Actions is at its
   limit) and Vercel. The 8-day window, the 3-day first start after a bid and the Monday push are the build's picks.
   Before Opening Day: `pnpm baseball:rates` on the newest values (the day rates are Dec 11's) and `fa-mlb matchups file`.

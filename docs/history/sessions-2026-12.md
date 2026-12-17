@@ -15,6 +15,8 @@ entries as they were written.
   merged on `claude/project-thread-8mp39g`; `pnpm check` passes (292 files, 2,826 tests, 3 skipped). No migration.
 - Batches 2 (money and FODS write safety, 17) and 3 (messages sent as Kyle and the trade agents, 18) fixed the same
   way and added to the PR; `pnpm check` passes (295 files, 2,975 tests, 3 skipped). No migration.
+- Batches 4 (Gwinnett's automatic lineups, 15; B-10 on Kyle's card), 8 (rules and data intake, 13) and 9 (the
+  planner's smaller bugs, 9) added to the PR; `pnpm check` passes (300 files, 3,076 tests, 3 skipped).
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
