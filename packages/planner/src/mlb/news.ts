@@ -320,7 +320,7 @@ export function classifyTransaction(t: MlbTransaction, clubs?: ReadonlyMap<numbe
   if (clubs && club && !clubs.has(club.id)) {
     if (["SFA", "SGN", "IFA", "NC"].includes(t.code)) return { kind: "signed", headline: `signed with ${club.name} (outside affiliated baseball)` };
     if (/All-Stars|All-Star Game/i.test(`${club.name} ${d}`)) return undefined;
-    if (t.code === "SC" && !/\b(placed|activated|reinstated|transferred)\b/i.test(d)) return undefined;
+    if (t.code === "SC" && !/\b(placed|activated|reinstated|transferred)\b.* list\b/i.test(d)) return undefined;
     const what = t.code === "ASG" ? `playing for ${club.name}` : t.code === "REL" ? `released by ${club.name}` : t.code === "TR" ? `traded to ${to?.name ?? club.name}` : /reserve list/i.test(d) ? `${/\bactivated\b/i.test(d) ? "off" : "on"} ${club.name}'s reserve list` : /injured list/i.test(d) ? `${/\bactivated\b/i.test(d) ? "off" : "on"} ${club.name}'s injured list` : (t.type || t.code).toLowerCase() + ` (${club.name})`;
     return { kind: "winter", headline: `outside affiliated ball: ${what}` };
   }
