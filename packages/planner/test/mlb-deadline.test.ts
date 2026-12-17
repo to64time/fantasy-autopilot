@@ -11,10 +11,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { BaseballRosterPage, BaseballRosterPlayer, BaseballStandings, BaseballStandingsRow, ContractCell } from "../src/mlb/desk";
 import {
+  type Asset,
   type DeadlineConfig,
   type DeadlineInput,
   type MlbDynastyFile,
   buildDeadlinePlan,
+  coreOf,
   deadlineOf,
   deadlineSheetOffers,
   gamesBehind,
@@ -47,6 +49,29 @@ describe("the rules file", () => {
     expect(c.realism.noFutureDumps).toBe(true);
     expect(c.myTeam.name).toBe(ME);
     expect(() => parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), {})).toThrow(/myTeam/);
+  });
+});
+
+describe("Kyle's kept players (audit B-14)", () => {
+  const asset = (name: string, compete: number): Asset => ({ id: name, name, team: ME, par: 10, valueM: 5, prospectM: 0, dyn: [0, 0, compete, 0, 0, 0], age: 28, rental: false, yearsAfter: 1, salary: 1e6, minors: false, active: true, onForty: true, rights: false, counts: true });
+  // Six players with a better compete reading than DL Hall: he is the seventh, outside the top six.
+  const assets = [...["A", "B", "C", "D", "E", "F"].map((n, i) => asset(`Player ${n}`, 100 - i)), asset("DL Hall", 10)];
+
+  it("joins the offseason plan's keep list to the core: DL Hall ranked seventh is still never sendable", () => {
+    const withKeep = parseDeadlineConfig({ ...(repoJson("leagues/baseball/deadline-2027.json") as object), core: { ...realConfig().core, named: [], keep: undefined } }, desk, repoJson("leagues/baseball/offseason-2027.json"));
+    expect(withKeep.core.named).toEqual([]);
+    expect(withKeep.core.keep).toContain("DL Hall");
+    expect(withKeep.core.topCompete).toBe(6);
+    const core = coreOf(assets, withKeep, []);
+    expect(core.get("DL Hall")).toMatch(/kept by Kyle/);
+    expect(assets.filter((a) => !core.has(a.id))).toEqual([]);
+    // Without the list he would be sendable: the gap the audit found.
+    const without = coreOf(assets, { ...withKeep, core: { ...withKeep.core, keep: [] } }, []);
+    expect(without.has("DL Hall")).toBe(false);
+    // The offseason plan unread: no config, so no offers are built on a missing list.
+    expect(() => parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), desk, {})).toThrow(/offseason plan/);
+    // The file as it stands: the list rides in beside the named core.
+    expect(parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), desk, repoJson("leagues/baseball/offseason-2027.json")).core.keep).toEqual(["DL Hall"]);
   });
 });
 

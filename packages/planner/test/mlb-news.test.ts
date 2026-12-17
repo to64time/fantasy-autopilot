@@ -262,6 +262,39 @@ describe("ESPN's injury list", () => {
     expect(missed.sections.find((s) => s.id === "missed")!.lines).toEqual(["ESPN's injury list: 403"]);
   });
 
+  it("holds a read where most watched players left ESPN's list at once, and rings a long injury once (audit B-58)", () => {
+    const quiet = baseInput({ transactions: [], now: new Date("2026-07-09T16:30:00Z") });
+    const ids = quiet.watch.watched.slice(0, 3).map((w) => String(w.mlbam));
+    expect(ids).toHaveLength(3);
+    const state = (date: string) => ({ athleteId: "9", status: "60-Day-IL", date, injury: "Elbow" });
+    // Three watched players on the list in the last read, the oldest note months old.
+    const before = { ...buildBaseballNews({ ...quiet, espn: [espnRow({})] }), espn: Object.fromEntries(ids.map((id, i) => [id, { ...state("2026-03-01T18:00:00.000Z"), athleteId: String(i + 1) }])) };
+    const outage = buildBaseballNews({ ...quiet, previous: before, now: new Date("2026-07-10T16:30:00Z"), espn: [] });
+    expect(outage.items).toEqual([]);
+    expect(outage.espnHeld).toBe(true);
+    expect(Object.keys(outage.espn).sort()).toEqual([...ids].sort());
+    expect(outage.missed).toEqual([{ what: "ESPN's injury list", error: "3 of the 3 watched players on it left at once: held until the next read" }]);
+    // The list is back at the next read: nobody is new, nobody rings again.
+    const rows = ids.map((id, i) => {
+      const w = quiet.watch.watched.find((x) => String(x.mlbam) === id)!;
+      return espnRow({ athleteId: String(i + 1), name: w.name, ...(w.mlbTeam ? { team: w.mlbTeam } : {}), status: "60-Day-IL", date: "2026-03-01T18:00:00.000Z", injury: "Elbow" });
+    });
+    const back = buildBaseballNews({ ...quiet, previous: outage, now: new Date("2026-07-11T16:30:00Z"), espn: rows });
+    expect(back.items).toEqual([]);
+    expect(back.espnHeld).toBeUndefined();
+    // Still empty at the next read: a real mass return, told one read late.
+    const real = buildBaseballNews({ ...quiet, previous: outage, now: new Date("2026-07-11T16:30:00Z"), espn: [] });
+    expect(real.items.map((i) => i.kind)).toEqual(["hurt-off", "hurt-off", "hurt-off"]);
+    // A months-old injury told today is remembered by the day it was told, and while ESPN still lists it.
+    const matched = Object.keys(back.espn);
+    const fresh = buildBaseballNews({ ...quiet, previous: { ...back, espn: {} }, now: new Date("2026-07-12T16:30:00Z"), espn: rows });
+    expect(fresh.items.filter((i) => i.kind === "hurt")).toHaveLength(matched.length);
+    for (const i of fresh.items) expect(fresh.seen[i.key]).toBe("2026-07-12");
+    const again = buildBaseballNews({ ...quiet, previous: { ...fresh, espn: {} }, now: new Date("2026-09-30T16:30:00Z"), espn: rows });
+    expect(again.items).toEqual([]);
+    expect(Object.keys(again.seen)).toEqual(expect.arrayContaining(fresh.items.map((i) => i.key)));
+  });
+
   it("joins ESPN's note to MLB's IL line of the same read instead of telling it twice", () => {
     const quiet = baseInput({ transactions: [], now: new Date("2026-07-09T16:30:00Z") });
     const base = buildBaseballNews({ ...quiet, espn: [] });

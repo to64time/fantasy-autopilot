@@ -48,6 +48,22 @@ describe("MLB schedule (Stats API, Jul 18 2026)", () => {
     expect(firstPitchOf(playableGames(day))).toBe("2026-07-18T17:10:00Z");
   });
 
+  it("never reads a TBD game's placeholder time as a first pitch (audit B-44)", () => {
+    const games = playableGames(day);
+    // Pittsburgh's first game of the doubleheader has no time yet (MLB's placeholder 03:33 UTC): its first pitch is the
+    // second game's set time, and the slate's first pitch skips the placeholder.
+    const tbd = games.map((g) => (g.gamePk === 824414 ? { ...g, start: "2026-07-18T03:33:00Z", startTimeTbd: true } : g));
+    expect(teamDays(tbd).get(134)).toMatchObject({ games: 2, firstPitch: "2026-07-18T23:10:00Z" });
+    expect(teamDays(tbd).get(134)!.firstPitchTbd).toBeUndefined();
+    expect(firstPitchOf(tbd)).toBe("2026-07-18T18:20:00Z");
+    // Both of its games TBD: the slate's earliest known start, flagged; nothing known at all: no time.
+    const both = tbd.map((g) => (g.gamePk === 824412 ? { ...g, start: "2026-07-18T03:33:00Z", startTimeTbd: true } : g));
+    expect(teamDays(both).get(134)).toMatchObject({ firstPitch: "2026-07-18T18:20:00Z", firstPitchTbd: true });
+    const none = games.map((g) => ({ ...g, start: "2026-07-18T03:33:00Z", startTimeTbd: true }));
+    expect(teamDays(none).get(134)).toMatchObject({ firstPitch: "", firstPitchTbd: true });
+    expect(firstPitchOf(none)).toBeUndefined();
+  });
+
   it("refuses an answer that is not a schedule", () => {
     expect(() => parseMlbSchedule({ teams: [] }, "2026-07-18")).toThrow(/not an MLB schedule/);
   });

@@ -12,6 +12,7 @@ import {
   baseballLineupUrl,
   baseballMoveProblems,
   baseballMoveUrl,
+  baseballRosterStatus,
   baseballSlotCaps,
   baseballStarters,
   baseballUrls,
@@ -100,6 +101,16 @@ describe("the Lineup page", () => {
     expect(lockedPage.rows.find((r) => r.id === ID.marte)!.locked).toBe(true);
     expect(baseballLineupProblems(lockedPage, [{ playerId: ID.marte, slot: "2B" }], caps)[0]).toMatch(/locked/);
     expect(baseballLineupProblems(page, [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.webb, slot: "SP" }], caps)).toEqual([]);
+  });
+
+  it("refuses a wanted lineup naming one player twice, before anything is posted (audit B-29)", async () => {
+    const caps = baseballSlotCaps(page, ruleset);
+    const twice = [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.marte, slot: "BENCH" }];
+    expect(baseballLineupProblems(page, twice, caps)).toEqual([expect.stringMatching(/named 2 times in the wanted lineup/)]);
+    const b = new RecordedBrowser({ [baseballLineupUrl({ teamId: GWINNETT, date: page.date })]: lineupHtml }, () => '<main><div class="flash flash-ok">Lineup saved.</div></main>');
+    const r = await setBaseballLineup(b, { ownTeamId: GWINNETT, date: page.date, lineup: twice, ruleset });
+    expect(r).toMatchObject({ outcome: "failed", posted: false });
+    expect(b.posts).toEqual([]);
   });
 
   it("builds the form the page sends: team_id, date and every row's slot, the wanted ones changed", () => {
@@ -214,6 +225,31 @@ describe("roster moves", () => {
     expect(baseballMoveProblems(noCounts, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "activate" })).toEqual(expect.arrayContaining([expect.stringMatching(/"26-Man" count was not read/), expect.stringMatching(/"40-Man" count was not read/)]));
     expect(baseballMoveProblems({ ...roster, counts: { ...roster.counts, "SP on 26-Man": { n: 6 } } }, rosterHtml, { ownTeamId: GWINNETT, playerId: sp.id, move: "26man" })).toEqual([expect.stringMatching(/"SP on 26-Man" count was not read/)]);
     expect(baseballMoveProblems(noCounts, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" })).toEqual([]);
+  });
+
+  it("reads the injured list by its own words first, and flags a status it does not know (audit B-28)", () => {
+    expect(baseballRosterStatus("Active (26-Man)", "26-Man Roster")).toEqual({ status: "active", recognised: true });
+    expect(baseballRosterStatus("40-Man (Minors)", "40-Man Roster")).toEqual({ status: "forty-minors", recognised: true });
+    expect(baseballRosterStatus("40-Man (10-Day IL)", "40-Man Roster")).toEqual({ status: "il", recognised: true });
+    expect(baseballRosterStatus("Active (IL)", "26-Man Roster")).toEqual({ status: "il", recognised: true });
+    expect(baseballRosterStatus("60-Day IL", "Injured List")).toEqual({ status: "il", recognised: true });
+    expect(baseballRosterStatus("Injured", "Somewhere")).toEqual({ status: "il", recognised: true });
+    expect(baseballRosterStatus("Out", "Injured List")).toEqual({ status: "il", recognised: true });
+    expect(baseballRosterStatus("Restricted List", "Other")).toEqual({ status: "restricted", recognised: true });
+    expect(baseballRosterStatus("Taxi Squad", "Taxi")).toEqual({ status: "other", recognised: false });
+    // A constructed row: Muncy worded "Active (10-Day IL)" reads as on the IL, so an activation passes the status
+    // check and a second IL move is refused; a row worded in an unknown way is never moved.
+    const row = /(data-player-id="ccbfa5e8-c1b0-40ae-8e50-d48881d69067"[\s\S]*?)Active \(26-Man\)/;
+    const ilHtml = rosterHtml.replace(row, "$1Active (10-Day IL)");
+    const il = parseBaseballRoster(ilHtml);
+    expect(il.players.find((p) => p.id === ID.muncy)).toMatchObject({ status: "il", statusText: "Active (10-Day IL)" });
+    expect(baseballMoveProblems(il, ilHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "il" })).toContain("Max Muncy is already on the IL");
+    expect(baseballMoveProblems(il, ilHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "activate" })).not.toContain("Max Muncy is not on the IL");
+    const oddHtml = rosterHtml.replace(row, "$1Taxi Squad");
+    const odd = parseBaseballRoster(oddHtml);
+    expect(odd.players.find((p) => p.id === ID.muncy)).toMatchObject({ status: "other", statusUnrecognised: true });
+    expect(baseballMoveProblems(odd, oddHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" })).toEqual([expect.stringMatching(/status was not recognised \("Taxi Squad"/)]);
+    expect(roster.players.some((p) => p.statusUnrecognised)).toBe(false);
   });
 
   it("sends the page's JSON and confirms from the re-read", async () => {

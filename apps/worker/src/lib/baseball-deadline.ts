@@ -72,7 +72,9 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
       return undefined;
     }
   };
-  const config = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"));
+  // The offseason plan's `keep` list rides in: a player Kyle holds is never in an offer (audit B-14). Read strictly: a
+  // plan that cannot be read stops the run instead of building offers without the list.
+  const config = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"), JSON.parse(read("leagues/baseball/offseason-2027.json")));
   const values = mlbValues(config.season, read);
   if (!values) warn("deadline: no player values file", { season: config.season });
   const dynasty = json(MLB_DYNASTY_FILE(config.season)) as MlbDynastyFile | undefined;

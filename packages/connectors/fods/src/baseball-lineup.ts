@@ -208,6 +208,12 @@ export function baseballLineupProblems(page: BaseballLineupPage, wanted: readonl
   const problems: string[] = [];
   const byId = new Map(page.rows.map((r) => [r.id, r]));
   const after = new Map(page.rows.map((r) => [r.id, r.slot]));
+  // One slot a player (audit B-29): the form keeps the last slot given, the move list both, and the save would read as
+  // failed after it went through. A list naming a player twice is refused whole.
+  const named = new Map<string, number>();
+  for (const w of wanted) named.set(w.playerId, (named.get(w.playerId) ?? 0) + 1);
+  for (const [id, n] of named) if (n > 1) problems.push(`${byId.get(id)?.name ?? `player ${id}`} is named ${n} times in the wanted lineup: one slot a player`);
+  if (problems.length) return problems;
   for (const w of wanted) {
     const r = byId.get(w.playerId);
     if (!r) {

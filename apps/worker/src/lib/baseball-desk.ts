@@ -293,6 +293,8 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   }
   const desk = buildBaseballDesk({ now: deps.now, config, read, ...(previous ? { previous } : {}), slack: await slackPosts(db) });
   const day = deps.now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  // The countdown marks told so far ride on the read, which the next morning compares against (audit R-29).
+  if (desk.countdownTold) read.countdownTold = desk.countdownTold;
   await saveSnapshot(db, { source: "fods", kind: BASEBALL_DESK_READ_KIND, periodKey: day, fetchedAt: deps.now, payload: read });
   if (rosters) await saveSnapshot(db, { source: "fods", kind: BASEBALL_LEAGUE_ROSTERS_KIND, periodKey: day, fetchedAt: deps.now, payload: { readAt: deps.now.toISOString(), leagueId: config.leagueId, teams: rosters } });
   await saveSnapshot(db, { source: "worker", kind: BASEBALL_DESK_KIND, periodKey: day, fetchedAt: deps.now, payload: desk });

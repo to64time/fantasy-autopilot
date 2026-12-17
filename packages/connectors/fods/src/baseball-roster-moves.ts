@@ -64,6 +64,8 @@ export function baseballMoveProblems(page: BaseballRosterPage, html: string, inp
   // The page must be Gwinnett's own: only the owner's page carries the move buttons with his team's id.
   const own = new RegExp(`'${input.playerId}',\\s*'${input.ownTeamId}'`, "i");
   if (!own.test(html)) return [`the roster page shows no move buttons for ${p.name} on team ${input.ownTeamId}: not Gwinnett's own page`];
+  // A status FODS words in a way this reader does not know is never moved on a guess (audit B-28).
+  if (p.statusUnrecognised) return [`${p.name}'s status was not recognised ("${p.statusText}" under "${p.section}"): the move is not sent`];
   const out: string[] = [];
   const roster26 = count(page, "26-Man");
   const roster40 = count(page, "40-Man");
