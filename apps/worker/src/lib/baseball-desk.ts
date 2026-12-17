@@ -111,7 +111,8 @@ export class NotBaseballPageError extends Error {
   }
 }
 
-async function getBaseball(fods: FodsBrowser, url: string): Promise<FetchedPage> {
+/** A `/baseball/` page of FODS, refused for any other path and for an answer that landed outside `/baseball`. */
+export async function getBaseball(fods: FodsBrowser, url: string): Promise<FetchedPage> {
   const asked = new URL(url, FODS_ORIGIN);
   if (!asked.pathname.startsWith("/baseball")) throw new Error(`refusing a non-baseball page: ${asked.pathname}`);
   const page = await fods.get(asked.toString());

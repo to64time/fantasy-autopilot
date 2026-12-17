@@ -61,6 +61,11 @@ export interface PitchPayload {
   workspace?: string;
   toUser?: string;
   toName?: string;
+  /**
+   * A Gwinnett pitch for another team's competitive-balance pick (the draft day board, lib/baseball-draft.ts): its
+   * overall number. Never sent once the pick is made (`sendSubmittedPitches`' `check`).
+   */
+  draftPick?: number;
 }
 
 /** "Reply to Denver's counter" for a reply, "Reply to Denver" for the GM session's, "Trade pitch to Denver" for a pitch. */
@@ -89,10 +94,11 @@ const shortText = (t: string, n: number) => {
 };
 
 /** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string }) {
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; expiresAt?: Date }) {
   const season = Number(p.day.slice(0, 4));
-  // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
-  const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
+  // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window; a
+  // pitch that goes stale sooner (a draft pick about to be made) says when.
+  const expires = p.expiresAt ?? new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
   const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
   if (!rec.created) return rec;
   if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` });
@@ -170,6 +176,8 @@ export async function sendSubmittedPitches(
     noSender?: string;
     /** The workspace the sender's token is for (the caller checked it): a row naming another is never sent with it. */
     workspace?: string;
+    /** A last check of the row's own facts (a draft pick still to be made): a reason closes it expired, unsent. */
+    check?: (payload: Partial<PitchPayload>) => Promise<string | undefined>;
   } = {},
 ): Promise<PitchSendResult[]> {
   const league = opts.leagueId ?? HAWKS;
@@ -196,6 +204,13 @@ export async function sendSubmittedPitches(
       const note = "a pass stopped while sending: it may have gone out, so it is not sent again; check the DM";
       await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: ACTOR, note });
       done("failed", note);
+      continue;
+    }
+    // After the "sending" check: a row that may have gone out is closed failed for Kyle to check, whatever its facts.
+    const stale = opts.check ? await opts.check(payload) : undefined;
+    if (stale) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor: ACTOR, note: `not sent: ${stale}` });
+      done(r.ok ? "failed" : "skipped", `not sent: ${stale}`);
       continue;
     }
     if (sender && payload.workspace && payload.workspace !== opts.workspace) {

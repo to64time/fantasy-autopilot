@@ -30,7 +30,10 @@
     "onDeckPicks": 3,
     "fromHourPT": 7,
     "toHourPT": 23,
-    "maxPerDay": 24
+    "maxPerDay": 24,
+    "closedCheckHourPT": 17,
+    "slackMinutes": 30,
+    "note": "Each live read is one Browserless session (about 1 unit). While the room is open: hourly 7 AM-11 PM PT, every 15 minutes when Gwinnett is 3 picks or fewer away, 24 a day at most (a week of draft at most about 170 units). While it is closed: the desk's morning read, one more at 5 PM PT (about 30 a month) and one after any commissioner Slack post about the draft."
   },
   "pushPicksAway": [3, 1, 0],
   "trade": {

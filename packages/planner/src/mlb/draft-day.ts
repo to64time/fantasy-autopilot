@@ -117,6 +117,10 @@ const configSchema = z.object({
     fromHourPT: z.number().int().min(0).max(23),
     toHourPT: z.number().int().min(1).max(24),
     maxPerDay: z.number().int().positive(),
+    /** While the room is closed: one read of it at this hour each day (the desk reads it each morning too); null: none. */
+    closedCheckHourPT: z.number().int().min(0).max(23).nullable(),
+    /** A commissioner's Slack post about the draft since the last read starts one (at most this often). */
+    slackMinutes: z.number().positive(),
   }),
   /** A push when Gwinnett is this many picks away (0: on the clock). */
   pushPicksAway: z.array(z.number().int().nonnegative()),
@@ -1009,6 +1013,50 @@ export function draftPush(b: DraftBoard, previous: DraftBoard | undefined, c: Pi
   lines.push(pool);
   if (b.trades.ideas.length && keys.some((k) => k === "open" || k.startsWith("next-"))) lines.push(`Trade: ${b.trades.ideas.length} offer${b.trades.ideas.length === 1 ? "" : "s"} for a competitive-balance pick wait${b.trades.ideas.length === 1 ? "s" : ""} for your Approve.`);
   return { title, body: lines.join("\n"), keys };
+}
+
+/* ------------------------------------------------------------ when to read the room ------------------------------------------------------------ */
+
+export interface ReadDueInput {
+  now: Date;
+  config: Pick<DraftConfig, "reads">;
+  /** The newest board (what the room looked like last). */
+  board?: Pick<DraftBoard, "status" | "next" | "draftYear">;
+  draftYear: number;
+  /** When the room itself was last read (a live read, not the desk's). */
+  lastLiveAt?: Date;
+  /** Live reads so far this Pacific day. */
+  liveToday: number;
+  /** The newest commissioner Slack post that talks about the draft. */
+  slackAt?: Date;
+}
+
+const pacificHourOf = (d: Date) => Number(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }));
+const pacificDayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+/**
+ * Whether a live read of the room (one Browserless session) is due now, and why: while the room is open, every
+ * `everyMinutes`, every `onDeckMinutes` once Gwinnett is `onDeckPicks` or fewer away; while it is closed, once a day at
+ * `closedCheckHourPT` and after a commissioner's Slack post about the draft; never outside `fromHourPT`-`toHourPT`
+ * Pacific, past `maxPerDay`, or once the draft is over.
+ */
+export function draftReadDue(i: ReadDueInput): string | undefined {
+  const r = i.config.reads;
+  const h = pacificHourOf(i.now);
+  if (h < r.fromHourPT || h >= r.toHourPT) return undefined;
+  if (i.liveToday >= r.maxPerDay) return undefined;
+  if (i.board?.status === "done" && i.board.draftYear === i.draftYear) return undefined;
+  const since = i.lastLiveAt ? (i.now.getTime() - i.lastLiveAt.getTime()) / 60_000 : Infinity;
+  if (i.board?.status === "open") {
+    const onDeck = i.board.next !== undefined && i.board.next.picksAway <= r.onDeckPicks;
+    const every = onDeck ? r.onDeckMinutes : r.everyMinutes;
+    // A few minutes' slack: the dispatcher passes every 15 minutes, a little after the quarter hour.
+    return since >= every - 3 ? (onDeck ? `Gwinnett is ${i.board.next!.picksAway} pick${i.board.next!.picksAway === 1 ? "" : "s"} away` : "the room is open") : undefined;
+  }
+  if (i.slackAt && (!i.lastLiveAt || i.slackAt > i.lastLiveAt) && since >= r.slackMinutes) return "the commissioner posted about the draft";
+  const readToday = i.lastLiveAt && pacificDayOf(i.lastLiveAt) === pacificDayOf(i.now);
+  if (r.closedCheckHourPT !== null && h >= r.closedCheckHourPT && !readToday) return "the day's check of the closed room";
+  return undefined;
 }
 
 /** One line for the site's header and the logs. */
