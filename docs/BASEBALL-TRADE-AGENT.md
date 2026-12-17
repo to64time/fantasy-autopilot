@@ -91,3 +91,5 @@ A talk closes on a pass, on a FODS transaction-log trade naming its players (the
 
 - Owners for Rochester (Kev or Brandon?) and Sacramento (Joe Henderson's team not in his name): Kyle's word.
 - The reply words are a first set: a reply read wrong is still pushed with its words, so Kyle sees it either way.
+- From the 2027 deal phase (Jun 16 by the working dates), the deadline plan's pitches come first, ahead of this sheet,
+  through the same picker and Approve (`withDeadlinePitches`; docs/BASEBALL-DEADLINE.md).

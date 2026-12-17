@@ -20,6 +20,7 @@ import {
   baseballUrls,
   parseBaseballActivity,
   parseBaseballCalendar,
+  parseBaseballStandings,
   parseBaseballRoster,
   parsePendingBids,
   parseTradeBlock,
@@ -152,6 +153,10 @@ export async function readBaseballDesk(fods: FodsBrowser, config: BaseballDeskCo
     const c = await attempt(`calendar ${y}`, baseballUrls.calendar(L, y), parseBaseballCalendar);
     if (c) calendars.push({ ...c, year: c.year ?? y });
   }
+  // In season (March to October, Pacific) the standings too: the deadline plan reads Gwinnett's race from them
+  // (docs/BASEBALL-DEADLINE.md). One page more in the same browser session.
+  const month = Number(opts.now().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(5, 7));
+  const standings = month >= 3 && month <= 10 ? await attempt("standings", baseballUrls.standings(L, year), parseBaseballStandings) : undefined;
   const windows: NonNullable<BaseballDeskRead["windows"]> = {};
   for (const w of config.windows) {
     const url = windowUrl(w.key, L);
@@ -178,6 +183,7 @@ export async function readBaseballDesk(fods: FodsBrowser, config: BaseballDeskCo
     ...(waivers ? { waivers } : {}),
     ...(tradeBlock ? { tradeBlock } : {}),
     calendars,
+    ...(standings?.rows.length ? { standings: { ...standings, season: standings.season ?? year } } : {}),
     windows,
     missed,
     ...(rostersReadAt ? { rostersReadAt } : {}),
@@ -274,7 +280,7 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
 }
 
 function pageCount(r: BaseballDeskRead): number {
-  return [r.myTeam, r.activity, r.bids, r.waivers, r.tradeBlock].filter(Boolean).length + (r.calendars?.length ?? 0) + Object.keys(r.windows ?? {}).length;
+  return [r.myTeam, r.activity, r.bids, r.waivers, r.tradeBlock, r.standings].filter(Boolean).length + (r.calendars?.length ?? 0) + Object.keys(r.windows ?? {}).length;
 }
 
 /**
