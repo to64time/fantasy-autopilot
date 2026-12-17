@@ -78,7 +78,7 @@ missing payroll is never read as room.
 
 ## The deals
 
-Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of PAR; the direction weights compete
+Every reading is the model's (`fa-mlb values`, values v3 of Dec 16 2026: $158,018 a point of PAR, `value.pricePerPar`; the direction weights compete
 1.0/0.6/0.35/0.2/0.1, retool 0.7/0.8/0.7/0.5/0.3, rebuild 0.3/0.6/0.9/1.0/0.8):
 
 - **The rest of 2027** counts the lineup PAR a deal adds or costs over the games left, at the team's weight for this
@@ -127,12 +127,13 @@ from scout on begins, the posture changes in season, or a new best pitch leads i
 ## First reads (Dec 16 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
 
 On values v3 (`fixtures/models/mlb-dynasty-2027.json` rebuilt Dec 16 from `values-2027-rule`: playing time v1,
-hitter and pitcher rates v1, replacement from the 2025-26 seasons as they happened; $158,018 per PAR) and the v1 bid
+hitter and pitcher rates v1, replacement from the 2025-26 seasons as they happened; $158,018 per PAR, the rules file's
+price set to it on Dec 17 after the audit's B-15) and the v1 bid
 list: deadline Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $262.8M with
 the plan, $1.2M under the ceiling. On paper Gwinnett 1,602 lineup PAR with the plan, Jacksonville 1,580. Buys (each
-sends salary back): Norfolk's Jo Adell (rental) for Wilfredo Lara + Joe Musgrove; Iowa's Lars Nootbaar (rental) for
+sends salary back): Norfolk's Jo Adell (rental) for Luke Hayden + Joe Musgrove; Iowa's Lars Nootbaar (rental) for
 Alexander Albertus + Musgrove; smaller, Durham's Dominic Canzone and Syracuse's Ryan Gusto (each signed past 2027) for
 depth (Jared Young in both). If it came to
-selling: Chris Sale to El Paso for Jace Bohrofen + Rio Foster (prospects). The first read, on the Marcel-era values
+selling: Chris Sale to El Paso for Melvin Hernandez + Sebastian Gongora (prospects). The first read, on the Marcel-era values
 and the first bid plan, had Rasmussen, Contreras and Rutschman. The lists change with every roster read; in July they
 will be read on July's rosters and standings.
