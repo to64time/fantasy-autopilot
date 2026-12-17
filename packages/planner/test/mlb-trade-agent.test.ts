@@ -20,6 +20,7 @@ import {
   parseTradeSheet,
   pickPitches,
   pitchText,
+  pitchWhy,
   readReply,
   talkPostIds,
   talkPushes,
@@ -87,6 +88,17 @@ describe("the files", () => {
     expect(c.owners.length).toBeGreaterThan(20);
     // Every owner on record names a team on the sheet's league (no owner listed twice).
     expect(new Set(c.owners.map((o) => o.slackUser)).size).toBe(c.owners.length);
+    // Round 2 (Dec 16 2026): gets only, each one raising Gwinnett's 2027 lineup and filling a slot, from today's roster.
+    // On the playing-time model v1 (PR #261) the finder found no fair get without a core player, so the sheet may
+    // hold none: then the agent pitches nothing, which is the honest answer.
+    expect(c.kinds).toEqual(["get"]);
+    expect(s.base).toMatch(/as it stands/);
+    const gets = s.offers.filter((o) => o.kind === "get");
+    for (const o of gets) {
+      expect(o.lineupPar2027 ?? 0).toBeGreaterThanOrEqual(10);
+      expect(o.fills2027).toBeTruthy();
+      expect(o.partnerTalentRatio ?? 0).toBeGreaterThanOrEqual(0.8);
+    }
   });
 
   it("refuses a sheet with a key twice and an owner on two teams", () => {
@@ -110,11 +122,44 @@ describe("the DM", () => {
   });
 });
 
+describe("why, for Kyle's push", () => {
+  it("says what a get does for Gwinnett in 2027 and why the other GM should say yes", () => {
+    expect(
+      pitchWhy(offer({ key: "a", team: "Syracuse Mets", get: [{ name: "Bryan Reynolds" }], lineupPar2027: 51, fills2027: "OF", salary2027M: -0.44, partnerGainM: 7.98, partnerTalentRatio: 1.08, onTradeBlock: true })),
+    ).toBe(
+      "Gwinnett: Bryan Reynolds starts at OF in 2027, +51 lineup points in 2027, 2027 salary -$0.4M. Syracuse Mets: +$8.0M of value by their own reading, 1.08x the talent they send, salary aside, he is on their trade block.",
+    );
+  });
+  it("says what a salary move costs the lineup", () => {
+    expect(pitchWhy(offer({ key: "b", team: "Memphis", kind: "move", get: [], lineupPar2027: -19.9, salary2027M: -9.78, partnerGainM: 8.62 }))).toBe(
+      "Gwinnett: -20 lineup points in 2027, 2027 salary -$9.8M. Memphis: +$8.6M of value by their own reading.",
+    );
+  });
+  it("says a salary change that rounds to nothing without a sign", () => {
+    expect(pitchWhy(offer({ key: "c", team: "Columbus Clippers", get: [{ name: "Andres Munoz" }], lineupPar2027: 10, fills2027: "RP", salary2027M: -0.03, partnerGainM: 2.0 }))).toBe(
+      "Gwinnett: Andres Munoz starts at RP in 2027, +10 lineup points in 2027, 2027 salary $0.0M. Columbus Clippers: +$2.0M of value by their own reading.",
+    );
+  });
+});
+
 describe("the picks", () => {
   it("picks a fair offer for its owner", () => {
     const r = pickPitches(base);
     expect(r.stop).toBeUndefined();
     expect(r.picks.map((p) => [p.offer.key, p.owner.slackUser])).toEqual([["a", "U0AH3F44V44"]]);
+    expect(r.picks[0]!.why).toMatch(/^Durham: \+\$4\.0M of value/);
+  });
+
+  it("pitches only the kinds the settings name", () => {
+    const offers = [
+      offer({ key: "m", team: "Memphis", priority: 1, kind: "move", give: [{ name: "Jesse Winker", fodsId: "p-win" }], get: [] }),
+      offer({ key: "a", team: "Durham", priority: 2 }),
+    ];
+    const r = pickPitches({ ...base, sheet: sheet(offers), config: { ...config, kinds: ["get"] } });
+    expect(r.picks.map((p) => p.offer.key)).toEqual(["a"]);
+    expect(r.skipped).toEqual([expect.objectContaining({ key: "m", why: "salary moves are not pitched (trade-agent.json kinds)" })]);
+    // Without the setting both kinds go.
+    expect(pickPitches({ ...base, sheet: sheet(offers) }).picks.map((p) => p.offer.key)).toEqual(["m", "a"]);
   });
 
   it("stops on an old sheet or no Gwinnett read", () => {
