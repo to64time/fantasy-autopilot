@@ -153,7 +153,7 @@ export function pitchText(o: Pick<TradeSheetOffer, "give" | "get">): string {
   return `Would you do ${joinNames(o.give)} for ${joinNames(o.get)}${cover}?`;
 }
 
-const money = (v: number) => `${v < 0 ? "-" : "+"}$${Math.abs(v).toFixed(1)}M`;
+const money = (v: number) => (Math.abs(v) < 0.05 ? "$0.0M" : `${v < 0 ? "-" : "+"}$${Math.abs(v).toFixed(1)}M`);
 
 /**
  * Why the agent picked it, for Kyle's push (round 2, Dec 16 2026: the pushes said only the deal): what it does to

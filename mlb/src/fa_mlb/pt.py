@@ -426,7 +426,8 @@ def set_time(pr: Projection, side: str, v: float) -> None:
 
 
 def project(client, lines, people, season: int, path: str | Path | None = None, today: date | None = None):
-    """Projection v0b for `season` with playing time v1 where the study adopted it: what every tool reads.
+    """Projection v0b for `season` with playing time v1 where the study adopted it and the adopted rate fits on top:
+    what every tool reads.
 
     `FA_MLB_PT=off` in the environment gives Marcel's playing time back (to compare, or to roll back); any other value
     is read as the model file's path."""
@@ -434,8 +435,9 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
 
     from . import project as P, scoring
 
-    # v0b's rates first: the playing-time fit's quality feature was measured on them. The adopted pitcher-rates fit
-    # (studies/PREREG-pitcher-rates-v1.md) goes on last, over this model's outs.
+    # v0b's rates first: the playing-time fit's quality feature was measured on them. The adopted rate fits go on
+    # last, over this model's time: pitchers (studies/PREREG-pitcher-rates-v1.md), then hitters
+    # (PREREG-hitter-rates-v1.md and PREREG-values-v2.md; no model file, no change).
     projs = P.project_all(lines, people, season, pitcher_model=None)
     env = os.environ.get("FA_MLB_PT")
     model = None if env == "off" else load_model(path or env)
@@ -443,6 +445,7 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
         asof = load_asof(client, season - 1, today)
         apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
     P.apply_adopted_pitcher_model(projs)
+    P.apply_adopted_hitter_model(projs)
     return projs
 
 

@@ -48,8 +48,8 @@ Each pick then goes through the autopilot (`leagues/autopilot.json` `gwinnett` `
 day per owner, 48 hours between messages, quiet 11 PM-8 AM) and is journaled. Whatever the tier says, a pitch is only
 ever recorded to wait for Kyle's Approve: a Gwinnett `trade_propose` row (`leagues/leagues.json` `gwinnett`
 `automation.trade_propose`: approve), good for 24 hours, and **one push** with Approve / Reject showing the exact words
-and who gets them, then why it was picked (`pitchWhy`, round 2): "Gwinnett: Bryan Reynolds starts at OF in 2027, +43
-lineup points in 2027, 2027 salary -$7.4M. Syracuse Mets: +$13.1M of value by their own reading, 0.87x the talent they
+and who gets them, then why it was picked (`pitchWhy`, round 2): "Gwinnett: Bryan Reynolds starts at OF in 2027, +44
+lineup points in 2027, 2027 salary -$7.4M. Syracuse Mets: +$9.4M of value by their own reading, 1.12x the talent they
 send, salary aside, he is on their trade block." While `SLACK_BASEBALL_SEND_TOKEN` is not set, the push ends with a
 line saying an Approve waits for it (`CANNOT_SEND`).
 
@@ -99,10 +99,9 @@ The first week (Dec 12-16) made ten pitches, two a day, all pushed (Slack and th
 but the two of Dec 16. Six were salary moves for nothing back; most gets lowered Gwinnett's 2027 lineup. And
 `SLACK_BASEBALL_SEND_TOKEN` was never set on Trigger.dev (Production's variables read Dec 16: names only), so no
 Approve could have sent. Round 2: the finder's new realism rules and needs (`docs/BASEBALL-TRADES.md` → Round 2), a
-sheet from today's roster, gets only, and the why line in each push. On the playing-time model v1 the sheet has no fair
-get without a core player (11 salary moves only), so the agent pitches nothing until one appears or Kyle names a core
-player who may go (`offseason-2027.json` `trades.realism.coreAllowed`, then `fa-mlb trades --today --offers`): with DL
-Hall, Reynolds from Syracuse for Musgrove + DL Hall.
+sheet from today's roster, gets only, and the why line in each push. Kyle held it on Dec 16 (4:32 PM PST) when the only
+fair get needed DL Hall; Hall stays out (`trades.realism.keep`). On values v3 (#269) the sheet has four gets with no
+core player: Reynolds from Syracuse for Roupp + Musgrove first (`docs/BASEBALL-TRADES.md` → Round 2).
 
 ## Open
 

@@ -74,6 +74,8 @@ class Realism:
     young_age: int = 25
     # Core players Kyle has said may go (by name), even with `coreGives` off; the sheet marks their offers `allowCore`.
     core_allowed: tuple[str, ...] = ()
+    # Players never offered, core or not, until Kyle says (his card of Dec 16 2026 held a pitch sending DL Hall).
+    keep: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, inputs: dict) -> "Realism":
@@ -90,7 +92,8 @@ class Realism:
                    min_lineup_2027=None if lineup is None else float(lineup),
                    rebuild_youth=bool(r.get("rebuildYouth", False)), core_gives=bool(r.get("coreGives", True)),
                    young_age=int(r.get("youngAge", 25)),
-                   core_allowed=tuple(str(n) for n in r.get("coreAllowed", [])))
+                   core_allowed=tuple(str(n) for n in r.get("coreAllowed", [])),
+                   keep=tuple(str(n) for n in r.get("keep", [])))
 
     @property
     def retain(self) -> tuple[float, ...]:
@@ -407,7 +410,10 @@ class Finder:
         return max(MIN_GAIN, self.rz.premium * sum(max(0.0, surplus_view(p, d)) for p in gets))
 
     def may_give(self, p: V.PlayerValue) -> bool:
-        """A core player goes only with `coreGives` on or by name in `coreAllowed` (Kyle's word)."""
+        """A core player goes only with `coreGives` on or by name in `coreAllowed` (Kyle's word); a player in `keep`
+        never goes."""
+        if p.name in self.rz.keep:
+            return False
         return self.rz.core_gives or id(p) not in self.core or self.core[id(p)] in self.rz.core_allowed
 
     def is_young(self, p: V.PlayerValue) -> bool:

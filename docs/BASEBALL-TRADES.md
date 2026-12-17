@@ -72,7 +72,8 @@ player).
   25 (a rebuilding team gets a young player or a minor leaguer as the main piece, a retooling team never swaps its young
   regular for an older one, and a block note asking for prospects needs a young player in the deal: `unrealistic`).
   `coreAllowed` names the core players Kyle says may go (`Finder.may_give`; empty until his word): their gets are
-  found, and the sheet marks each such offer `allowCore` so the trade agent may pitch it.
+  found, and the sheet marks each such offer `allowCore` so the trade agent may pitch it. `keep` names players never
+  offered, core or not (DL Hall since Kyle's hold of Dec 16 2026); it wins over `coreAllowed`.
 - **Moves** (`moves`, `what_it_takes`, `bad_contracts`): each guaranteed contract that costs more than it adds, with at
   most one sweetener and the cover; where none is fair, the cheapest package any team accepts; and the release instead
   (75% of the current season, 50% of later ones; 2027 taken as current).
@@ -88,27 +89,28 @@ finder assumes so)?
 
 ## Round 2 (Dec 16 2026, rule scoring, today's roster)
 
-On the playing-time model v1 (PR #261, merged the same afternoon; `docs/BASEBALL-PLAYING-TIME.md`): Gwinnett as it
-stands is 715 PAR in 2027 (18th, 8th in the NL, 2nd in the NL East). **No fair get exists without a core player**
-(Marte, Holliday, DL Hall): the new playing time leaves Gwinnett's spare parts with almost no talent a partner would
-take (Winker, Luis Gil, Musgrove under 1 PAR of 2027 value, Sogard 6, Roupp 7), so every get fails the 0.8 floor or
-the +10 lineup points. Looser floors (0.6, 0.7) find none either. The sheet holds 11 salary moves, every one lowering
-the 2027 lineup by 12-68 points; the agent pitches gets only (`leagues/baseball/trade-agent.json` `kinds`), so it
-pitches nothing until a fair get appears or Kyle says otherwise.
+The sheet in the branch is on values v3 (PR #269, the night of Dec 16: playing time v1, pitcher rates v1, hitter rates
+v1, replacement from the seasons as they happened) with DL Hall kept (`keep`). Gwinnett as it stands: 1,092 PAR in
+2027 (18th, 8th in the NL, 2nd in the NL East); core: Marte, Holliday. Four fair gets, none sending a core player:
 
-With DL Hall allowed (`coreAllowed: ["DL Hall"]`, tried Dec 16, not in force): one get, Bryan Reynolds (OF, 32, $13.34M
-through 2031, on Syracuse's block; Syracuse rebuilds) for Joe Musgrove + DL Hall: +43 lineup points in 2027, 2027
-salary -$7.4M (Musgrove's $20M goes) but +$11-12.5M a season 2028-31, Gwinnett +$8.8M of value, Syracuse +$13.1M and
-0.87x the talent it sends. Before the playing-time model (the first run of the day) the finder had six gets with no
-core player, Rasmussen (Durham) and Reynolds (for Winker + Roupp) together +132 points; v1 values Winker, Gil and Roupp
-far lower, so those are gone. Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's).
+| Get | From | Gwinnett sends | 2027 lineup | 2027 salary | Partner's talent ratio |
+|---|---|---|---|---|---|
+| Bryan Reynolds (OF, 32, $13.34M to 2031, on the block) | Syracuse (rebuild) | Roupp + Musgrove | +44 | -$7.4M (then +$9.8-13.3M a season 2028-31) | 1.12 |
+| Kody Clemens (OF/2B, 31) | Lehigh Valley (rebuild) | Roupp + Musgrove at 50% | +37 | -$1.8M | 1.25 |
+| Grayson Rodriguez (SP/RP, 27, arb) | Reno (retool) | Loftin + Spence | +32 | +$0.4M | 0.96 |
+| Andres Munoz (RP, 28, on the block) | Columbus (retool) | Peterson at 50% + Mazur | +10 | $0.0M | 1.08 |
 
-Kyle's card on allowing DL Hall (Dec 16, 4:32 PM PST): **"Hold for now"**; the PR stays unmerged. Then main adopted
-pitcher rates v1 (PR #258, 7:08 PM PST), and a rerun on it (not committed: the sheet above stays) no longer counts DL
-Hall as core (core: Marte, Holliday), so Reynolds for Musgrove + Hall becomes an ordinary fair get (+45 lineup points,
-Syracuse 0.84x the talent) with no `allowCore`, and three salary moves send Hall for nothing. Kyle's hold covers
-exactly that deal: before this sheet is rerun and merged, keep Hall out unless he says (put him back in the core, or
-ask). Tables: `/mnt/project-files/mlb-trades/today-pitcher-rates-v1/`.
+The agent pitches gets only, two a day, package first: Reynolds, then Munoz and Rodriguez (Clemens shares Roupp and
+Musgrove with Reynolds, and Lehigh Valley's FODS roster page has failed to load since Dec 12, so the agent skips it). The
+package (Reynolds plus two salary moves that cost no 2027 lineup: Schneemann + Nunez to Rochester, Lukes + Spence to
+Norfolk) is +44 lineup points and -$24.0M of 2027 salary. 15 salary moves stay on the sheet but are not pitched.
+
+How it got here, all on Dec 16: before the playing-time model the first run had six gets (Rasmussen and Reynolds,
++132). On playing time v1 (#261) none was fair without a core player, and the only one was Reynolds for Musgrove + DL
+Hall; Kyle's card on allowing Hall said **"Hold for now"** (4:32 PM PST). Pitcher rates v1 (#258) then dropped Hall out
+of the core, so `keep` holds him out until Kyle says; values v3 (#269) raised the depth pieces (Roupp, Loftin, Spence)
+enough for the four gets above. Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's; the pitcher-rates-v1 run
+in `today-pitcher-rates-v1/`).
 
 ## First run (Dec 11 2026, rule scoring)
 

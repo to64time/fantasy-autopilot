@@ -21,8 +21,11 @@ part-timers.
 
 from __future__ import annotations
 
+import json
 import math
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .fods import FodsPlayer
 from .project import (FLD_RATES, HIT_RATES, PIT_RATES, RELIEF_OUTS, REL_RATES, START_RATES, Projection, age_mult,
@@ -222,6 +225,25 @@ def replacement(players: list[PlayerValue], teams: int = TEAMS) -> Replacement:
     left = rps[RP_PER_TEAM * teams: RP_PER_TEAM * teams + REPL_N]
     rate["RP"], cut["RP"] = rate_of(left, "RP"), [p.name for p in left]
     return Replacement(rate, cut)
+
+
+MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
+
+
+def load_replacement(season: int, variant: str, path: Path | None = None) -> dict | None:
+    """The replacement rates studies/PREREG-values-v3.md adopted for `season`: each slot's realized rate in the two
+    seasons before it (`models/replacement-<season>.json`, written by `studies/values_v3.py`), in the scoring reading
+    asked. None without a file, or with FA_MLB_REPL=projected in the environment (the projections' own, as before)."""
+    if os.environ.get("FA_MLB_REPL") == "projected":
+        return None
+    p = path or MODEL_DIR / f"replacement-{season}.json"
+    if not p.exists():
+        return None
+    body = json.loads(p.read_text())
+    reading = body["readings"].get(variant)
+    if not reading:
+        return None
+    return {"rates": dict(reading["rates"]), "seasons": body["seasons"], "source": p.name}
 
 
 def par_of(s: Season, elig: set[str], repl: Replacement, start_share: float = 0.0) -> tuple[float, str | None]:

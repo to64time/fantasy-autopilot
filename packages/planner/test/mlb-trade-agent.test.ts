@@ -135,6 +135,11 @@ describe("why, for Kyle's push", () => {
       "Gwinnett: -20 lineup points in 2027, 2027 salary -$9.8M. Memphis: +$8.6M of value by their own reading.",
     );
   });
+  it("says a salary change that rounds to nothing without a sign", () => {
+    expect(pitchWhy(offer({ key: "c", team: "Columbus Clippers", get: [{ name: "Andres Munoz" }], lineupPar2027: 10, fills2027: "RP", salary2027M: -0.03, partnerGainM: 2.0 }))).toBe(
+      "Gwinnett: Andres Munoz starts at RP in 2027, +10 lineup points in 2027, 2027 salary $0.0M. Columbus Clippers: +$2.0M of value by their own reading.",
+    );
+  });
 });
 
 describe("the picks", () => {

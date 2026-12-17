@@ -202,6 +202,22 @@ def test_a_core_player_goes_only_by_name_on_kyles_word():
     assert T.Realism.of({"trades": {"realism": {"coreGives": False, "coreAllowed": ["DL Hall"]}}}).core_allowed == ("DL Hall",)
 
 
+def test_a_kept_player_is_never_offered_core_or_not():
+    hall = player("DL Hall", {"RP"}, 100, "G", [("TC", 1e6)] * 5, age=28.0)
+    spare = player("Spare", {"C"}, 50, "G", [("TC", 1e6)] * 5, age=28.0)
+
+    def may(rz, core, p):
+        return T.Finder.may_give(SimpleNamespace(rz=rz, core=core), p)
+
+    kept = T.Realism(core_gives=False, keep=("DL Hall",))
+    assert not may(kept, {}, hall) and may(kept, {}, spare)  # not core, still kept
+    assert not may(T.Realism(keep=("DL Hall",)), {}, hall)  # even with coreGives on
+    both = T.Realism(core_gives=False, core_allowed=("DL Hall",), keep=("DL Hall",))
+    assert not may(both, {id(hall): "DL Hall"}, hall)  # keep wins over coreAllowed
+    assert T.Realism.of({"trades": {"realism": {"keep": ["DL Hall"]}}}).keep == ("DL Hall",)
+    assert RZ.keep == ("DL Hall",)  # Kyle's hold of Dec 16 2026, in offseason-2027.json
+
+
 # --- inputs --------------------------------------------------------------------------------------------------------
 
 def test_trade_inputs_quote_their_sources():

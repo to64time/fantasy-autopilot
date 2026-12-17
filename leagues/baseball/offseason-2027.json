@@ -351,8 +351,10 @@
       "youngAgeNote": "Round 2: a team whose FODS block note asks for prospects (\"ONLY want very good or top prospects near MLB\", \"Prospects\", \"looking for SP specs\") gets an offer only if Gwinnett sends a player this young or a minor leaguer.",
       "coreGives": false,
       "coreGivesNote": "Round 2: the gets never offer a core player (the trade agent never pitches one), so each target's best deal without one is found.",
+      "keep": ["DL Hall"],
+      "keepNote": "Never offered, core or not, until Kyle says: his card of Dec 16 2026 (4:32 PM PST) answered \"Hold for now\" to \"Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?\". Since pitcher rates v1 (#258) the model no longer counts Hall as core, so without this the finder would offer him.",
       "coreAllowed": [],
-      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On the playing-time model v1 (Dec 16 2026) no fair get exists without one; with DL Hall allowed: Bryan Reynolds from Syracuse for Joe Musgrove + DL Hall.",
+      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On values v3 (Dec 16 2026, night) the four fair gets send no core player.",
       "minLineupPar2027": 10,
       "minLineupPar2027Note": "Round 2: Kyle's direction is \"Compete for the NL East\" in 2027. A get must raise Gwinnett's 2027 lineup by at least 10 points above replacement (about $1.8M of value) after what Gwinnett sends: the 2027 holes (3B, then the sixth starter and catcher on the plan's roster), not a salary saving that lowers the lineup. Of the five gets of Dec 11, three lowered it (Royce Lewis -15, Spencer Horwitz -15, Eury Perez -22)."
     }
