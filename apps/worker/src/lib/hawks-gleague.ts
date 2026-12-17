@@ -18,6 +18,7 @@
  *
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
@@ -332,7 +333,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   };
   for (const b of plan.bids) {
     // A raise must be placed before the auction it answers closes (15 minutes' margin); any bid within 20 hours.
-    const closes = b.kind === "raise" ? board.auctions.find((a) => a.key === b.key)?.closesAt : undefined;
+    const closes = b.kind === "raise" ? board.auctions.find((a) => a.key === b.key && a.status === "open" && !a.superseded)?.closesAt : undefined;
     const expires = new Date(Math.min(now.getTime() + 20 * 3_600_000, closes ? Date.parse(closes) - 15 * 60_000 : Number.POSITIVE_INFINITY));
     await record("gleague_bid", { player: b.player, amount: b.amount, ...(b.fodsId ? { fodsId: b.fodsId } : {}) }, { kind: b.kind, autoRaise: b.kind === "raise" && policy.autoRaise, why: b.why, competeValue: b.competeValue, summary: `G League: bid $${b.amount.toLocaleString("en-US")} on ${b.player} (${b.why})`, text: `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}: ${b.why}.`, todo: `Place it on FODS's G-League page yourself ($${b.amount.toLocaleString("en-US")}), then tap Done.` }, expires, b.kind === "raise" && policy.autoRaise);
   }
@@ -388,7 +389,7 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
   const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_PUSHED_KIND))?.payload.ids ?? []);
   const lines: Array<{ id: string; text: string }> = [];
   for (const s of plan.standing) {
-    const a = board.auctions.find((x) => x.player === s.player);
+    const a = board.auctions.findLast((x) => x.player === s.player && !x.superseded);
     const id = `${nameKey(s.player)}:${a?.bids[0]?.at ?? ""}:${s.status}`;
     if (pushedBefore(done, id)) continue;
     if (s.status === "won") lines.push({ id, text: `Won ${s.player} for $${s.high.toLocaleString("en-US")}: he joins the G League unit.` });
@@ -410,6 +411,8 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
 }
 
 export interface GleagueExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   type: string;
   outcome: "confirmed" | "failed" | "skipped";
@@ -495,15 +498,13 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await fail("no FODS id for the player; nothing was posted");
           continue;
         }
-        // A drop the plan chose by itself never takes a rookie or a rookie deal (Kyle's card, Dec 7 2026: "Yes, never
-        // drop them"): checked again against My Team's last read, over the plan's own filter.
-        if ((a.explanation as { autoSwap?: boolean } | null)?.autoSwap === true) {
-          const units = ((await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: string[] }> }> } }>(db, "fods-my-team"))?.payload.page?.units ?? []);
-          const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags ?? [], name: c.name }))).find((x) => nameKey(x.name) === nameKey(p.player));
-          if (!units.length || neverDropped({ name: p.player, tags: onTeam?.tags ?? [] }) || (onTeam && onTeam.unit !== "g-league")) {
-            await fail(`${p.player}: ${units.length ? "a rookie, on a rookie deal or not on a G-League contract" : "FODS's My Team is not read, so his contract cannot be checked"}: never dropped by itself; nothing was posted`);
-            continue;
-          }
+        // No drop, the plan's own or one Kyle named, takes a rookie, a rookie deal or Peterson (his card, Dec 7 2026:
+        // "Yes, never drop them"): checked again here, at the moment it is sent, against My Team's last read, and
+        // closed when that read cannot answer (audit B-07: a player not found on it, or with no tags, used to pass).
+        const blocked = await dropBlocked(db, p.player, now);
+        if (blocked) {
+          await fail(`${p.player}: ${blocked}; nothing was posted`);
+          continue;
         }
         const r = await waiveGleaguePlayer(browser, { playerId: p.fodsId, name: p.player });
         // The pages after the post are kept whole (`fods-page`), so a later session sees what FODS answered.
@@ -515,7 +516,9 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
-          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS.`, blocks: false });
+          // A waive that may or may not have gone through holds the Hawks' automation until Kyle has looked (audits
+          // B-03, B-26): the roster is not known, and no second drop is planned on a guess.
+          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS before anything else runs.` });
         }
       } else {
         if (pacificDay(now) > twoWayDeadline(nbaSeasonOfDay(pacificDay(now)))) {
@@ -539,10 +542,33 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       // Nothing confirmed and nothing known to have been sent (a sign-in stop, Browserless down): the row stays
       // approved for the next pass, which reads the page again before anything.
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `The approved G-League ${a.type === "gleague_drop" ? "drop" : a.type === "two_way" ? "two-way switch" : "bid"} for ${String((a.payload as { player?: string }).player ?? "a player")}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
   }
   return out;
+}
+
+/**
+ * Why a G-League drop is not sent now, from My Team's last read (audit B-07), or undefined when it may go: the read
+ * must be on record and no older than two days (it is read each night), show the player, carry his tag list (FODS
+ * shows none for a bid signing past his rookie window, so an empty list is an answer; a missing one is not), in the
+ * G-League unit, and not as a rookie, a rookie deal or Peterson. Anything the read cannot answer is a no.
+ */
+const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
+export async function dropBlocked(db: Db, player: string, now: Date = new Date()): Promise<string | undefined> {
+  const read = await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: unknown }> }> } }>(db, "fods-my-team");
+  const units = read?.payload.page?.units ?? [];
+  if (!read || !units.length) return "FODS's My Team is not read, so his contract cannot be checked: never dropped on a guess";
+  if (now.getTime() - read.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS) return "FODS's My Team was last read over two days ago, so his contract cannot be checked: never dropped on a guess";
+  const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name }))).find((x) => nameKey(x.name) === nameKey(player));
+  if (!onTeam) return "he is not on My Team's last read (another spelling, or signed since), so his contract cannot be checked: never dropped on a guess";
+  if (!Array.isArray(onTeam.tags)) return "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  if (neverDropped({ name: player, tags: onTeam.tags.map(String) })) return "a rookie, on a rookie deal or Peterson: never dropped";
+  if (onTeam.unit !== "g-league") return "not on a G-League contract on My Team: never dropped here";
+  return undefined;
 }
 
 /** Kyle's push for each settled G-League row. */
