@@ -331,8 +331,8 @@ def pull(client: PoliteClient, root: Path | None = None, levels: list[str] | Non
          seasons: Iterable[int] | None = None, deadline: datetime | None = None, max_requests: int | None = None,
          today: date | None = None, log: Callable[[str], None] = print, store: Path | None = None,
          pack_every: timedelta = timedelta(minutes=30)) -> dict:
-    """Pull the days still missing. With a store, the run starts from the store's manifest when the working folder
-    has none (a new session), packs into the store every `pack_every` and once at the end."""
+    """Pull the days still missing. With a store, the run first learns the days the store already keeps (from this
+    run's earlier packs or another run's), packs into the store every `pack_every` and once at the end."""
     root = root or root_dir()
     today = today or date.today()
     levels = levels or list(LEVELS)
@@ -410,14 +410,28 @@ def _pull_days(client, root, man, levels, seasons, deadline, max_requests, today
 # ── the store ────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def seed_manifest(work: Path, store: Path) -> bool:
-    """A new session's working folder starts from the store's manifest (the days already kept)."""
+def seed_manifest(work: Path, store: Path) -> int:
+    """The working folder learns the days the store already keeps, packed by this run or by another one sharing the
+    store (a new session copies the store's manifest; an old folder gets the closed ok days it is missing)."""
     w, st = work / "manifest.jsonl", store / "manifest.jsonl"
-    if w.exists() or not st.exists():
-        return False
-    w.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(st, w)
-    return True
+    if not st.exists():
+        return 0
+    if not w.exists():
+        w.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(st, w)
+        return len(Manifest(work).latest)
+    man, new = Manifest(work), []
+    for line in st.read_text().splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("status") == "ok" and rec.get("closed") and not man.done(rec["level"], date.fromisoformat(rec["day"])):
+            new.append(line)
+            man._take(rec)
+    if new:
+        with w.open("a") as f:
+            f.write("\n".join(new) + "\n")
+    return len(new)
 
 
 def _season_dirs(root: Path):

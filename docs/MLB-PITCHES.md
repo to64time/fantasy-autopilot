@@ -25,7 +25,9 @@ history" (Session 6r, Dec 16 2026).
   a dropped connection, one fetch-log line per request with the body's SHA-256). The CSV itself is not cached
   (`store=False`): the rows are kept once, as Parquet.
 - Stops instead of pushing: a 403, or a 429 after the client's backoff, stops the whole run (`refused`); three failed
-  days in a row stop it too. A body that is not Savant's CSV (an error page) is a failed day, never a stored one.
+  days in a row stop it too. A body that is not Savant's CSV (an error page) or that is cut off is a failed day, never a
+  stored one, and the next run asks for it again. The header alone is an empty day (2023-10-02: game 716404,
+  Completed Early, has no pitches on Savant).
 - Columns: all 119 as Savant gives them, with fixed types (`pitches.TYPES`) so every day's file has the same schema.
   Each file's metadata carries the fetch id, URL, time, the CSV's SHA-256 and `known_at` (the morning after the game,
   9 AM Eastern, inferred).
@@ -39,7 +41,8 @@ history" (Session 6r, Dec 16 2026).
   never sees half a file; a day pulled again replaces its rows.
 - The pull packs into the store every 30 minutes and when it ends, so a session that ends early loses at most the days
   since the last pack. A new session starts from the store's manifest and asks only for the days still missing.
-- Resumable and one at a time: a lock file (`pull.lock`, stale after 12 hours). A day is done once its file was
+- Resumable and one at a time per working folder: a lock file (`pull.lock`, stale after 12 hours or once its process
+  is gone, as after a cloud session restarts). A day is done once its file was
   written from a closed day (3+ days old, when Savant's corrections have settled); a day pulled while open is pulled
   once more later. A closed day with no rows twice is a day Savant has nothing for (an untracked Triple-A park in 2022).
 
@@ -51,7 +54,10 @@ history" (Session 6r, Dec 16 2026).
 .venv/bin/fa-mlb pitches build       # the season tables in the store's derived/
 .venv/bin/fa-mlb pitches verify --level MLB --season 2025   # pitches per pitcher against Savant's own summary; games
 ```
-`--no-store` (or no `/mnt/project-files`) keeps everything in the working folder. In season, a run picks up the new
+`--no-store` (or no `/mnt/project-files`) keeps everything in the working folder. Two runs can share the store, each
+with its own `--root` and its own levels or seasons (the store's `pack.lock` keeps their packs apart): the first pull,
+Dec 16-17 2026, ran `--seasons 2021-2026` beside `--root ../data/mlb/pitches-b --levels MLB --seasons 2015-2020`, about
+5 hours in all. Don't run more than two at once: the pause is per run, so each one is another steady request stream. In season, a run picks up the new
 days (two schedule requests and one request a day per level); nothing runs it on a schedule yet.
 
 ## The season tables (`derived/`)

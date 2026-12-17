@@ -216,3 +216,15 @@ def test_header_only_body_is_an_empty_day(tmp_path):
         assert t.num_rows == 0 and "game_pk" in t.column_names
     res = run(tmp_path, Net({"2025-06-01": (200, ("\ufeff" + HEADER).encode())}))
     assert res["empty"] == 1 and res["ok"] == 1 and res["failed"] == 0
+
+
+def test_a_second_working_folder_skips_what_the_store_keeps(tmp_path):
+    store = tmp_path / "store"
+    other = tmp_path / "other"
+    PX.pull(client(tmp_path, Net()), other, ["MLB"], [2025], log=lambda m: None, store=store, today=date(2026, 12, 16))
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "manifest.jsonl").write_text(json.dumps(
+        {"level": "MLB", "day": "2024-06-01", "status": "failed", "closed": True}) + "\n")  # an old folder
+    net = Net()
+    res = run(tmp_path, net, store=store)
+    assert net.savant_days() == [] and res["pending_at_start"] == 0
