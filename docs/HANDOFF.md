@@ -82,7 +82,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   the buy and sell offers both teams should take; in deal and last call the trade agent pitches that list first, each on
   his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the v1 bid plan and values v3
   (`pnpm mlb:dynasty` rerun Dec 16): $1.2M of room at the deadline, so each buy sends salary back (Jo Adell, Lars
-  Nootbaar, Adley Rutschman as rentals).
+  Nootbaar as rentals).
 - **Gwinnett's Opening Day roster plan and call-ups** (Dec 16, PR on `claude/project-thread-pwpjhd`; live once merged
   and Deploy jobs runs; no migration, no new secret; `docs/BASEBALL-SPRING.md`). Kyle: "lets start all of these".
   `cd mlb && .venv/bin/fa-mlb spring`: the 26-man from simulated daily lineups at MLB playing time, the depth chart,

@@ -128,7 +128,8 @@ hitter and pitcher rates v1, replacement from the 2025-26 seasons as they happen
 list: deadline Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $262.8M with
 the plan, $1.2M under the ceiling. On paper Gwinnett 1,602 lineup PAR with the plan, Jacksonville 1,580. Buys (each
 sends salary back): Norfolk's Jo Adell (rental) for Wilfredo Lara + Joe Musgrove; Iowa's Lars Nootbaar (rental) for
-Alexander Albertus + Musgrove; Albuquerque's Adley Rutschman (rental) for Jared Young + Jesse Winker. If it came to
+Alexander Albertus + Musgrove; smaller, Durham's Dominic Canzone and Syracuse's Ryan Gusto (each signed past 2027) for
+depth (Jared Young in both). If it came to
 selling: Chris Sale to El Paso for Jace Bohrofen + Rio Foster (prospects). The first read, on the Marcel-era values
 and the first bid plan, had Rasmussen, Contreras and Rutschman. The lists change with every roster read; in July they
 will be read on July's rosters and standings.

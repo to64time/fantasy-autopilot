@@ -11,7 +11,8 @@ entries as they were written.
   model v1, PR #258 (7:08 PM PST) added pitcher rates v1 and PR #269 (about 8:45 PM PST) values v3; `pnpm mlb:dynasty`
   rerun on each, last on v3's tables ($158,018 per PAR; the fixture's model line names the playing time, rate models
   and replacement file now). On Dec 10 rosters with the v1 bid list: $1.2M of room at the deadline; buys Jo Adell
-  (NOR), Lars Nootbaar (IOW) and Adley Rutschman (ABQ) as rentals; the sell Sale to El Paso for two prospects.
+  (NOR) and Lars Nootbaar (IOW) as rentals, Canzone (DUR) and Gusto (SYR) smaller; the sell Sale to El Paso for two
+  prospects.
 - After PR #254 (the trade agent's round 2, `pitchWhy`) merged: each deadline offer carries the partner's talent ratio
   into the trade agent's sheet, and a deadline pitch's push says "the deadline plan" (it said "the trade finder").
 
