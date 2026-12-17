@@ -9,7 +9,9 @@
  *
  * The same run builds Gwinnett's 2027 trade deadline plan after the tracker (lib/baseball-deadline.ts,
  * docs/BASEBALL-DEADLINE.md: the same stored reads), saved for /baseball/deadline and the trade agent, with its own push
- * when something matters; a failure there leaves the tracker's run standing.
+ * when something matters; a failure there leaves the tracker's run standing. Then Gwinnett's money plan beyond 2027
+ * (lib/baseball-money.ts, docs/BASEBALL-MONEY.md: the desk's read of Gwinnett's roster and the model's plan), saved for
+ * /baseball/money with its own push; a failure there leaves the rest standing too.
  */
 import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
@@ -17,6 +19,7 @@ import { env } from "../lib/env";
 import { push } from "../lib/push";
 import { BASEBALL_RIVALS_TASK, runBaseballRivals } from "../lib/baseball-rivals";
 import { runBaseballDeadline } from "../lib/baseball-deadline";
+import { runBaseballMoney } from "../lib/baseball-money";
 
 export const baseballRivals = task({
   id: BASEBALL_RIVALS_TASK,
@@ -61,7 +64,28 @@ export const baseballRivals = task({
         deadline = `failed: ${(e as Error).message}`;
         logger.error("gwinnett deadline plan failed", { error: (e as Error).message });
       }
-      return { note: r.note, deadline };
+      let money: string;
+      try {
+        const m = await runBaseballMoney(db, {
+          now: new Date(),
+          notify: async (p) => {
+            await push(
+              db,
+              { leagueId: null, group: "intel", kind: "baseball-money", path: "/baseball/money" },
+              { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the money plan.`, priority: 3, tags: ["baseball"] } },
+              { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
+            );
+          },
+          warn: (m, d) => logger.warn(m, d),
+          ...(payload?.force ? { force: true } : {}),
+        });
+        money = m.note;
+        logger.info("gwinnett money plan", { note: m.note, matters: m.plan?.matters });
+      } catch (e) {
+        money = `failed: ${(e as Error).message}`;
+        logger.error("gwinnett money plan failed", { error: (e as Error).message });
+      }
+      return { note: r.note, deadline, money };
     } finally {
       await close();
     }

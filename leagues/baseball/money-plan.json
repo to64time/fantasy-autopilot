@@ -1,0 +1,190 @@
+{
+  "note": "Inputs of Gwinnett's money plan beyond 2027 (mlb/src/fa_mlb/payroll.py, `fa-mlb money`; docs/BASEBALL-MONEY.md). Kyle, Wed Dec 16 2026 7:14 PM PST, in the project chat: \"lets do all of them. take your time and build them correct\", to the coordinator's list whose item 4 is \"Plan money beyond 2027. Map the payroll for 2028 to 2031, with extensions, when to dump salary and how much tax room is left.\" Every number cites where it came from; the build's own picks say so. The league's money rules (tax table, buy-in, release, restructure, extension) are read from offseason-2027.json, which quotes the CBA.",
+  "season": 2027,
+  "years": [
+    2027,
+    2028,
+    2029,
+    2030,
+    2031
+  ],
+  "gwinnettRead": {
+    "readAt": "2026-12-17T02:42:56Z",
+    "readAtPt": "Wed Dec 16 2026, 6:42 PM PST",
+    "source": "the GM desk's newest read of Gwinnett's FODS roster page (snapshot baseball-desk-read, myTeam.financials 'Total Payroll')",
+    "totalPayroll": {
+      "2027": 202873067,
+      "2028": 181873067,
+      "2029": 56173067,
+      "2030": 74173067,
+      "2031": 76244496,
+      "2032": 32730048,
+      "2033": 8400000
+    },
+    "contractChanges": [
+      {
+        "player": "Brandon Woodruff",
+        "fodsId": "78302628-f8b5-48d8-9fce-64e9f8199e8f",
+        "contract": {
+          "2027": 14514448,
+          "2028": 29014448,
+          "2029": 29014448,
+          "2030": 29014448,
+          "2031": 43514448
+        },
+        "restructured": true,
+        "why": "The restructure Kyle approved (his card Dec 11 2026, \"Woodruff: $14.5M, 2027 to 2031\"; sent Dec 12): FODS applied it by the Dec 13 read ('Restructures 1/1', note 'Brandon Woodruff')."
+      }
+    ],
+    "note": "The values run reads FODS's 30 rosters of Dec 10 2026 (/mnt/project-files/mlb-valuation/aaa-rosters-2026-12-10.json). Compared by FODS id with the Sunday Dec 13 league read and Gwinnett's Dec 16 read, the only guaranteed salary that changed on any roster is Woodruff's (Lehigh Valley's page 404s since the rollover, so its Dec 10 contracts stand). The plan applies the change and checks Gwinnett's 2027-2033 guaranteed sums against totalPayroll; a difference over $1 stops it."
+  },
+  "restructuredBefore": {
+    "players": [
+      "Brandon Woodruff",
+      "Gerrit Cole"
+    ],
+    "source": "aaa-cba Contract Restructures: \"Players' contracts can only be restructured one time.\" Woodruff: Dec 12 2026 (above). Cole: FODS shows minus $18M in his 2029, an earlier restructure (Kyle's card Dec 11 2026 chose Woodruff for that reason; still a question for Justin)."
+  },
+  "credits": {
+    "note": "Negative salaries FODS counts in a season's Total Payroll. Gerrit Cole's 2029 minus $18,000,000 lowers 2029's payroll by $18M on FODS today; whether it is real is question 2 of the questions drafted for Justin (Dec 16). The plan counts it as FODS does and shows 2029 without it beside."
+  },
+  "lines": {
+    "rule": "aaa-cba Luxury Tax Line: \"Our tax threshold will always be a year behind the real MLB, so we have advanced notice on future years.\" and \"League minimum contracts\" a year behind MLB's too (2027: $780,000 = MLB's 2026). So AAA's 2028 line and minimum are MLB's 2027 ones, which the 2027-31 MLB labor deal sets: MLB locked the players out on Dec 2 2026 and no deal is in place.",
+    "baseline": "fods",
+    "fods": {
+      "label": "FODS today",
+      "taxLine": {
+        "2027": 244000000,
+        "2028": 244000000,
+        "2029": 244000000,
+        "2030": 244000000,
+        "2031": 244000000
+      },
+      "minSalary": {
+        "2027": 780000,
+        "2028": 800000,
+        "2029": 820000,
+        "2030": 840000,
+        "2031": 860000
+      },
+      "source": "FODS's roster page 'Luxury Tax Limit' row: $244,000,000 for 2027 through 2040 (the desk's Dec 16 read). The minimum after 2027 is the values model's +$20K a year (offseason-2027.json minSalarySource)."
+    },
+    "owners": {
+      "label": "MLB owners' proposal",
+      "taxLine": {
+        "2027": 244000000,
+        "2028": 244000000,
+        "2029": 258200000,
+        "2030": 258200000,
+        "2031": 258200000
+      },
+      "minSalary": {
+        "2027": 780000,
+        "2028": 1000000,
+        "2029": 1000000,
+        "2030": 1000000,
+        "2031": 1000000
+      },
+      "source": "AP (Ronald Blum), Nov 30 2026, 'A salary cap, shorter seasons and Mondays off' (nbcnewyork.com): MLB's proposal of a $258.2M cap with a $180.2M floor from 2028 (no cap in 2027) and a $1M minimum salary. A year behind MLB, AAA would meet them in 2029 (the cap) and 2028 (the minimum).",
+      "note": "A cap with a floor is not a tax line. How AAA would read one is a question for Justin; here the $258.2M stands in for the line and the floor is shown, not enforced."
+    },
+    "players": {
+      "label": "MLB players' proposal",
+      "taxLine": {
+        "2027": 244000000,
+        "2028": 300000000,
+        "2029": 315000000,
+        "2030": 330000000,
+        "2031": 345000000
+      },
+      "minSalary": {
+        "2027": 780000,
+        "2028": 1500000,
+        "2029": 1650000,
+        "2030": 1825000,
+        "2031": 2000000
+      },
+      "source": "AP, Nov 30 2026 (same article): the union's $300M threshold in 2027 rising $15M a year, and a $1.5M minimum in 2027 ($1.65M 2028, $1.825M 2029, $2M 2030). A year behind MLB, AAA would meet the $300M line in 2028."
+    }
+  },
+  "priorOver": {
+    "seasons": [
+      2026
+    ],
+    "source": "FODS /league/irl-financials (AAA 2026): Gwinnett $256,391,119 against the $241M line, tax $11.54 (0.75 per $1M); offseason-2027.json taxRatesSource",
+    "rule": "aaa-cba: \"Repeat offenders are defined as any team that has paid a luxury tax fee for two consecutive seasons. If a team goes a full season without crossing the tax threshold, they are no longer considered a repeat offender.\" And Buy-in: \"Each team will be billed on the first day of the league year, after acquiring players via free agency, after acquiring players via trade, and after the draft... You will not be issued a refund for decreasing your payroll amount during the season.\" So a season's bill follows its highest payroll: salary cut in season does not take back a crossing."
+  },
+  "ceiling": {
+    "2027": 264000000,
+    "source": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\"): the $244M line + $20M.",
+    "later": null,
+    "laterNote": "Kyle has set no ceiling past 2027. The plan keeps 2028-2031 under the line where that costs no production, and shows what going over would cost."
+  },
+  "control": {
+    "tcSalary": "the season's minimum (minSalary above), until the commissioner sets a team-control salary (offseason-2027.json teamControl: \"The commissioner hasn't set the 2026 TC salary yet\")",
+    "arbShare": {
+      "ARB1": 0.3,
+      "ARB2": 0.45,
+      "ARB3": 0.6,
+      "ARB4": 0.7,
+      "ARB": 0.45
+    },
+    "arbShareSource": "the values model's arbitration shares (mlb/src/fa_mlb/value.py ARB_SHARE): a real-life arbitration salary as a share of the player's value in the league's dollars. A real figure replaces it once MLB Trade Rumors publishes the class (offseason-2027.json arbitration does that for 2027).",
+    "keepRule": "The build's pick: a team-control or arbitration year after 2027 is kept when the player's value that season is at least its cost, and a team-control year is also kept for anyone the 2027 tender list keeps (depth at the minimum). A player let go is gone for every later year. 2027 follows the tender list in force (offseason-moves.json tenders; Gil and Raley, 'match or decline', count as declined: neither is worth his real-life price on the playing-time model v1).",
+    "realLife": {
+      "Jackson Holliday": {
+        "2027": "TC",
+        "2028": "ARB1",
+        "2029": "ARB2"
+      }
+    },
+    "realLifeSource": "offseason-2027.json arbitration: Holliday is not in MLB Trade Rumors' 2027 arbitration class (not Super Two), so real life pays him near the minimum in 2027 and his first arbitration salary in 2028. FODS labels him ARB1-ARB3 for 2027-2029 and a free agent in 2030, a year ahead of real life; the arbitration rule pays the real-life salary, so the plan prices 2028 as a first arbitration year and 2029 as a second. Whether he is TC in 2027 is already a question for Justin.",
+    "arbFloor": "The build's pick: an arbitration year costs at least the year before it (real arbitration awards raise or hold a salary, almost never cut it)."
+  },
+  "bids": {
+    "source": "leagues/baseball/offseason-moves.json bids, the primaries (open now or answer): the bid list in force, each at its AAV (a point over the likely price) for its years",
+    "note": "Not signed yet: each waits for Kyle's Approve and for no rival to outbid it. The plan also shows every primary at its walk-away AAV (the most the list would pay)."
+  },
+  "rollover": {
+    "monthDay": "12-12",
+    "source": "FODS rolled AAA into the 2027 league year at 2:25 AM PT on Sat Dec 12 2026 (the desk's read); later rollovers are assumed on the same day until the commissioner's calendar says otherwise."
+  },
+  "dump": {
+    "minNet": 2000000,
+    "maxGiveUpShare": 0.25,
+    "note": "The build's pick: a release goes on the plan when, in its best league year, the payroll it saves beats the production it gives up (the values model's dollars, seasons past 2031 carried from 2031 by age) by $2M or more AND the production given up is at most a quarter of the money saved, so a release never trades real production for room. A contract that clears both is dead weight: the plan dumps it in the earliest league year with the best net, by that year's rollover. A trade that covers up to 50% (aaa-cba Trades) saves more of the current season than a release, but only if a partner takes him: the trade agent's job, not the plan's."
+  },
+  "extension": {
+    "note": "aaa-cba Contract Extensions (offseason-2027.json extension): two a year, not team-control or arbitration players (an arbitration player once his final arbitration year is decided), at least one year left, 150% of the highest paid year, up to 8 added years. FODS's own calculator (3-year WAR x a base rate x a length decay) can price far lower: which applies is question 7 for Justin, so both are shown, the CBA's price being the one the plan counts.",
+    "minSurplus": 1000000,
+    "minSurplusNote": "The build's pick: an extension goes on the plan when the years it adds are worth at least $1M more than they cost on the values model.",
+    "maxAddedYearsNote": "The build's pick: up to the CBA's 8 added years when he is under 30 the first added season, else the life-like caps the planner uses for free agents (offseason-2027.json freeAgency.lifeLike: 3 at 33-35, 2 at 36+). Seasons past 2031 are worth the 2031 value carried forward: the same while he is 29 or younger, 10% less a year at 30-33, 20% less a year from 34."
+  },
+  "questions": [
+    {
+      "id": "line-2028",
+      "question": "The CBA says our tax line (and the minimum salary) runs a year behind MLB's. MLB's 2027 numbers won't exist until the lockout ends, and MLB's owners want a cap with a floor from 2028. What will our 2028 line be, and would we copy a cap or a floor?",
+      "why": "Gwinnett's room in 2028-2031 moves by up to $56M a year between the owners' and the players' proposals."
+    },
+    {
+      "id": "release-before-rollover",
+      "question": "If I release a guaranteed contract after the season ends but before FODS rolls to the next league year, is the 75% charged to the season just played and only 50% to the next one?",
+      "why": "For Woodruff that is about $7.3M of 2028 money: released by the 2028 rollover he costs 50% of 2028, after it 75%."
+    },
+    {
+      "id": "release-2027-bill",
+      "question": "If I release a player now, before my free-agent signings land, is the bill after free agency on the lower payroll (the 75% left for 2027), and does a release after that bill save nothing for 2027?",
+      "why": "The CBA bills after free agency, trades and the draft and never refunds a payroll that drops. Releasing Woodruff, Cortes and Winker before the bids land would cut 2027's billed payroll by about $9M; after, only 2028 and later."
+    },
+    {
+      "id": "arb-extension",
+      "question": "Can I extend an arbitration player like Jackson Holliday once his last arbitration year is set, and is the price 150% of that arbitration salary?",
+      "why": "Holliday's last arbitration year on FODS is 2029; FODS shows him a free agent in 2030."
+    },
+    {
+      "id": "repeat-offender-reset",
+      "question": "If I go over the line in 2027 (second year in a row) and stay under all of 2028, am I a first-time payer again in 2029?",
+      "why": "The plan assumes so from the CBA's words; it decides whether 2028 is worth keeping under the line."
+    }
+  ]
+}

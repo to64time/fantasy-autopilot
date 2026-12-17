@@ -1515,3 +1515,26 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
   `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
 - `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's money beyond 2027 (Dec 17 2026; `docs/BASEBALL-MONEY.md`)
+- `mlb/src/fa_mlb/payroll.py` (`fa-mlb money`): `book` (Gwinnett's guaranteed contracts from the values run's FODS rows
+  with `money-plan.json` gwinnettRead.contractChanges applied and re-priced, checked by `check_payroll` against FODS's
+  Total Payroll row; the bid list's primaries found by FODS id; control years by `decide_control`: 2027 the tender list,
+  later kept when value covers the cost, team-control depth at the minimum, an arbitration year never below the one
+  before, `control.realLife` for FODS labels a year ahead of real life), `payroll` (parts: guaranteed, signings, control,
+  extensions, dead 75/50, credits), `money_rows` (three readings of the line, `offenses`, tax at +$10M/+$20M),
+  `release_options` / `pick_releases` (best league year; on the plan at $2M net and at most a quarter given up; by the
+  day before the rollover), `extension_options` / `pick_extensions` (150% of the top year or the last arbitration year,
+  windows, length by age, two a winter, latest window), `restructure_options` / `plan_restructures` (one a winter from
+  2028, only to bring a season under), `strength` (each team's best lineup from its players under contract each season),
+  `fixture` (`fixtures/models/mlb-money-<season>.json`, with `readingAdjust` for each reading's own minimum).
+- `@fa/planner` `mlb/money.ts` (subpath `mlb-money`; pure): `parseMoneyFile` (zod), `buildMoneyPlan` (FODS's Total
+  Payroll + signings not on the roster + kept control years FODS shows no salary for; the plan's moves not made yet, a
+  release done once he is off the roster; room per reading, Kyle's ceiling, the offense; sections; `mattersOf`: first
+  build a summary, then releases due at 30 and 7 days, a release made, a signing landing, a season crossing the line,
+  2027 past the ceiling, FODS's later payroll moving $1M+).
+- `apps/worker` `lib/baseball-money.ts`: `gatherMoney` (`money-plan.json` season and questions, the fixture, the desk's
+  newest read, yesterday's plan), `runBaseballMoney` (one a day unless `force`; a `baseball-money` snapshot; at most one
+  push: group `intel`, kind `baseball-money`, path `/baseball/money`, notice id `baseball-money-<day>`). Run in
+  `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
+- `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.

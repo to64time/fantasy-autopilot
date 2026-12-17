@@ -26,6 +26,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb bids                             # Gwinnett's free-agent bids (--write-plan for the autopilot): /mnt/project-files/mlb-bids/
 .venv/bin/fa-mlb prospects                        # draft and prospect board: tables in /mnt/project-files/mlb-prospects/
 .venv/bin/fa-mlb spring                           # Gwinnett's Opening Day roster plan: tables in /mnt/project-files/mlb-spring/
+.venv/bin/fa-mlb money [--write-fixture ../fixtures/models/mlb-money-2027.json]  # Gwinnett's payroll 2027-2031: /mnt/project-files/mlb-money/
 .venv/bin/fa-mlb pitches pull --minutes 600       # every MLB pitch since 2015 and Triple-A since 2022 (docs/MLB-PITCHES.md)
 .venv/bin/fa-mlb pitches status | pack | build | verify   # what is kept; fold into the store; the season tables; a check
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
@@ -93,6 +94,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/bids.py` | `fa-mlb bids`: each free agent priced against the other 29 teams' room and need, the likely and high prices, Gwinnett's walk-aways, now or answer, the autopilot's bid list (`--write-plan`; `docs/BASEBALL-FA-BIDS.md`) |
 | `src/fa_mlb/trades.py` | `fa-mlb trades`: fair gets, salary moves, bad contracts, young talent, the package and its re-spend (`docs/BASEBALL-TRADES.md`) |
 | `src/fa_mlb/prospects.py` | `fa-mlb prospects`: prospect values (M1), the draft curve, the 2026 class, Gwinnett's six picks in the bonus pool, farms, MiLB free agents (`docs/BASEBALL-DRAFT.md`) |
+| `src/fa_mlb/payroll.py` | `fa-mlb money`: Gwinnett's payroll 2027-2031 against the line under three readings of it, when to dump salary (releases by league year), extensions, restructures, strength by season, the jobs' fixture (`docs/BASEBALL-MONEY.md`) |
 | `src/fa_mlb/spring.py` | `fa-mlb spring`: Opening Day's 26-man from a simulated season of daily lineups, the depth chart, options, the 40-man and limits, call-up timing, QOs (`docs/BASEBALL-SPRING.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
 | `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |

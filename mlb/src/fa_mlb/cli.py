@@ -7,6 +7,9 @@
   fa-mlb asof --at 2025-07-02T13:00-04:00 [--team 113]   roster states as known at a moment
   fa-mlb callups --season 2025       first call-ups on record (the call-up model's targets)
   fa-mlb offers                      the trade agent's offer sheet from the trade finder's tables
+  fa-mlb money [--write-fixture fixtures/models/mlb-money-2027.json]
+                                     Gwinnett's payroll 2027-2031: tax room each season, releases, extensions,
+                                     restructures (docs/BASEBALL-MONEY.md)
   fa-mlb pitches pull [--until 07:00] [--minutes N] [--max-requests N] [--levels MLB,AAA] [--seasons 2015-2026]
                                      every MLB pitch since 2015 and Triple-A since 2022 from Savant, resumable
   fa-mlb pitches pack | status | build | verify --level MLB --season 2025
@@ -149,6 +152,43 @@ def cmd_offseason(client: PoliteClient, args) -> None:
     paths = O.write(run, b, args.out)
     print(f"{args.variant}: room ${b['room_fods'] / 1e6:.2f}M on FODS, ${b['room_after_tenders'] / 1e6:.2f}M after "
           f"${b['kept_cost'] / 1e6:.2f}M of tenders; {b['spots']} 40-man spots open")
+    for k, pth in paths.items():
+        print(f"  {k}: {pth}")
+
+
+def cmd_money(client: PoliteClient, args) -> None:
+    """Gwinnett's money beyond 2027: the payroll 2027-2031 against the line under three readings of it, the releases,
+    extensions and restructures that shape it, strength by season (docs/BASEBALL-MONEY.md)."""
+    from . import idmaps, lines as L, payroll as P, pt as PT, report
+
+    s = args.season
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    proj = PT.project(client, data, ppl, s)
+    people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
+    run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    b = P.build(run, today=today)
+    paths = P.write(run, b, args.out)
+    if args.write_fixture:
+        paths["fixture"] = P.write_fixture(run, b, args.write_fixture)
+    base = b["baseline"]
+    print(f"{args.variant}: ${run.price['per_par']:,.0f} per PAR; contract changes applied: {', '.join(b['changed']) or 'none'}")
+    for which in ("as_is", "planned"):
+        print(f"  {which.replace('_', ' ')} ({base} line):")
+        for r in b["money"][which][base]:
+            print(f"    {r['season']}: ${r['payroll_m']:7.2f}M  room ${r['room_m']:7.2f}M  real ${r['real_dollars']:6.2f}"
+                  + (f"  offense {r['offense']}" if r['offense'] else ""))
+    for r in b["release_picks"]:
+        print(f"  release {r['player']:22s} {r['year']} by {r['release_by']}: saves ${r['saves_m']}M gives up "
+              f"${r['gives_up_m']}M net ${r['net_m']}M {'ON PLAN' if r['on_plan'] else ''}")
+    for e in b["moves"].extensions:
+        print(f"  extend  {e['player']:22s} in {e['window']}: {e['from']}-{e['to']} at ${e['aav'] / 1e6:.2f}M")
+    for r in b["restructure_picks"]:
+        print(f"  restructure {r['player']} ({r['league_year']}): ${r['amount_m']}M of {r['from']} to {r['to']}")
+    for r in b["strength"]:
+        print(f"  {r['season']}: Gwinnett {r['gwinnett_par']} PAR ({r['gwinnett_par_without_bids']} without bids), "
+              f"#{r['league_rank']} league, #{r['division_rank']} NL East, best rival {r['best_rival']} "
+              f"{r['best_rival_par']}; holes {','.join(r['holes']) or '-'}")
     for k, pth in paths.items():
         print(f"  {k}: {pth}")
 
@@ -355,6 +395,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
     p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
     p.add_argument("--out", default="/mnt/project-files/mlb-offseason/")
+    p = sub.add_parser("money")
+    p.add_argument("--season", type=int, default=2027)
+    p.add_argument("--variant", choices=["rule", "observed"], default="rule")
+    p.add_argument("--rosters", help="FODS rosters JSON (default: FA_MLB_ROSTERS or the project-files read)")
+    p.add_argument("--out", default="/mnt/project-files/mlb-money/")
+    p.add_argument("--write-fixture", default=None, help="also write the jobs' fixture (fixtures/models/mlb-money-<season>.json)")
+    p.add_argument("--today", default=None, help="YYYY-MM-DD: the day the plan is made (release deadlines already past are left out)")
     p = sub.add_parser("bids")
     p.add_argument("--season", type=int, default=2027)
     p.add_argument("--variant", default="rule", choices=["rule", "observed"])
@@ -403,7 +450,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
-     "values": cmd_values, "offseason": cmd_offseason, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
+     "values": cmd_values, "offseason": cmd_offseason, "money": cmd_money, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
      "prospects": cmd_prospects, "spring": cmd_spring, "pt": cmd_pt, "pitches": cmd_pitches}[args.cmd](
         client, args)
 

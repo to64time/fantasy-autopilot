@@ -1,0 +1,1375 @@
+{
+ "season": 2027,
+ "years": [
+  2027,
+  2028,
+  2029,
+  2030,
+  2031
+ ],
+ "modelDate": "2026-12-17",
+ "model": "money-v1",
+ "source": "fa-mlb money (rule scoring, playing time pt-v1): mlb/src/fa_mlb/payroll.py, docs/BASEBALL-MONEY.md",
+ "baseline": "fods",
+ "readings": {
+  "fods": {
+   "label": "FODS today",
+   "line": {
+    "2027": 244000000.0,
+    "2028": 244000000.0,
+    "2029": 244000000.0,
+    "2030": 244000000.0,
+    "2031": 244000000.0
+   },
+   "minimum": {
+    "2027": 780000.0,
+    "2028": 800000.0,
+    "2029": 820000.0,
+    "2030": 840000.0,
+    "2031": 860000.0
+   }
+  },
+  "owners": {
+   "label": "MLB owners' proposal",
+   "line": {
+    "2027": 244000000.0,
+    "2028": 244000000.0,
+    "2029": 258200000.0,
+    "2030": 258200000.0,
+    "2031": 258200000.0
+   },
+   "minimum": {
+    "2027": 780000.0,
+    "2028": 1000000.0,
+    "2029": 1000000.0,
+    "2030": 1000000.0,
+    "2031": 1000000.0
+   }
+  },
+  "players": {
+   "label": "MLB players' proposal",
+   "line": {
+    "2027": 244000000.0,
+    "2028": 300000000.0,
+    "2029": 315000000.0,
+    "2030": 330000000.0,
+    "2031": 345000000.0
+   },
+   "minimum": {
+    "2027": 780000.0,
+    "2028": 1500000.0,
+    "2029": 1650000.0,
+    "2030": 1825000.0,
+    "2031": 2000000.0
+   }
+  }
+ },
+ "priorOver": [
+  2026
+ ],
+ "ceiling": {
+  "2027": 264000000
+ },
+ "readingAdjust": {
+  "fods": {
+   "2027": 0.0,
+   "2028": 0.0,
+   "2029": 0.0,
+   "2030": 0.0,
+   "2031": 0.0
+  },
+  "owners": {
+   "2027": 0.0,
+   "2028": 1.15,
+   "2029": 0.18,
+   "2030": 0.12,
+   "2031": 0.0
+  },
+  "players": {
+   "2027": 0.0,
+   "2028": 4.25,
+   "2029": 0.15,
+   "2030": -0.3,
+   "2031": 0.0
+  }
+ },
+ "pricePerPar": 182649,
+ "marketPerPar": 113242,
+ "deals": [
+  {
+   "name": "Nathan Lukes",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 1.61,
+    "2028": 1.02,
+    "2029": 0.57,
+    "2030": 0.47,
+    "2031": 0.38
+   },
+   "fodsId": "ac122ab0-e31f-478d-8acf-4809850dd65a",
+   "salary": {
+    "2027": 9.0
+   }
+  },
+  {
+   "name": "Ketel Marte",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 38.92,
+    "2028": 34.47,
+    "2029": 30.11,
+    "2030": 27.5,
+    "2031": 25.11
+   },
+   "fodsId": "e3a4d6f2-a639-4d7d-9fb3-a5585f5bc465",
+   "salary": {
+    "2027": 15.2,
+    "2028": 15.2
+   }
+  },
+  {
+   "name": "Nick Sogard",
+   "kind": "control",
+   "value": {
+    "2027": 2.88,
+    "2028": 2.33,
+    "2029": 1.61,
+    "2030": 1.47,
+    "2031": 1.34
+   },
+   "fodsId": "c910756a-77dd-423b-93d5-da08cc265cb9",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8,
+    "2029": 0.82,
+    "2030": 0.88
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": true,
+    "2030": true
+   }
+  },
+  {
+   "name": "Tyler Stephenson",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 5.7,
+    "2028": 4.86,
+    "2029": 3.98,
+    "2030": 3.69,
+    "2031": 3.42
+   },
+   "fodsId": "20d7a17d-1ba6-489d-af53-80e8e95c6175",
+   "salary": {
+    "2027": 9.83,
+    "2028": 9.83,
+    "2029": 9.83,
+    "2030": 9.83,
+    "2031": 9.83,
+    "2032": 9.83
+   }
+  },
+  {
+   "name": "Jesse Winker",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 0.07,
+    "2028": 0.04,
+    "2029": 0.03,
+    "2030": 0.03,
+    "2031": 0.02
+   },
+   "fodsId": "6e38a6e5-fc2e-408b-b0de-7e89986d4757",
+   "salary": {
+    "2027": 13.0
+   }
+  },
+  {
+   "name": "Eric Wagaman",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "2156e4c2-3e80-4b19-93e5-4bfda3d2d36e",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Nasim Nunez",
+   "kind": "control",
+   "value": {
+    "2027": 0.75,
+    "2028": 0.39,
+    "2029": 0.09,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "425de42f-3fe9-4495-94fa-20ba5d1367f9",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8,
+    "2029": 0.82
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": false,
+    "2030": false,
+    "2031": false
+   }
+  },
+  {
+   "name": "Luke Raley",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "b7adf508-457a-4994-af38-a1c1dfa08b0b",
+   "control": {
+    "2027": "ARB2",
+    "2028": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false
+   }
+  },
+  {
+   "name": "Jake Cronenworth",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 12.98,
+    "2028": 9.82,
+    "2029": 6.22,
+    "2030": 5.64,
+    "2031": 5.12
+   },
+   "fodsId": "b22d90f9-3c29-4403-b95c-c7095968a5f0",
+   "salary": {
+    "2027": 11.43,
+    "2028": 11.43,
+    "2029": 11.43,
+    "2030": 11.43
+   }
+  },
+  {
+   "name": "Jahmai Jones",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "5d6bf34b-9440-46e6-95d8-571407c8fd46",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Pedro Pages",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "85648164-a8a4-4e79-86d7-a7c69ff62d14",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8
+   },
+   "kept": {
+    "2027": true,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Marcus Semien",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 16.45,
+    "2028": 11.52,
+    "2029": 6.24,
+    "2030": 5.68,
+    "2031": 5.16
+   },
+   "fodsId": "e386cc8f-a3bc-4960-90de-96d7c63a262b",
+   "salary": {
+    "2027": 25.0,
+    "2028": 37.5
+   }
+  },
+  {
+   "name": "Daniel Schneemann",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "86d6618a-5648-4446-a432-ef3f833f4327",
+   "salary": {
+    "2027": 6.0
+   }
+  },
+  {
+   "name": "Zach Mckinstry",
+   "kind": "control",
+   "value": {
+    "2027": 0.04,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "c1ead0a8-6dbe-4062-ac67-11abbd0a81fd",
+   "control": {
+    "2027": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false
+   }
+  },
+  {
+   "name": "Jackson Holliday",
+   "kind": "control",
+   "value": {
+    "2027": 12.85,
+    "2028": 12.93,
+    "2029": 12.95,
+    "2030": 12.51,
+    "2031": 12.08
+   },
+   "fodsId": "a7e09667-8ea4-4e55-888f-74ac99731bd7",
+   "control": {
+    "2027": "ARB1",
+    "2028": "ARB2",
+    "2029": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 3.88,
+    "2029": 5.83
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": true
+   }
+  },
+  {
+   "name": "Nick Loftin",
+   "kind": "control",
+   "value": {
+    "2027": 0.58,
+    "2028": 0.27,
+    "2029": 0.15,
+    "2030": 0.06,
+    "2031": 0.0
+   },
+   "fodsId": "29a6b030-cd71-4ba9-a2d1-7df507c8a071",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8
+   },
+   "kept": {
+    "2027": true,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "James McArthur",
+   "kind": "control",
+   "value": {
+    "2027": 0.29,
+    "2028": 0.19,
+    "2029": 0.11,
+    "2030": 0.09,
+    "2031": 0.07
+   },
+   "fodsId": "6a310f18-4490-4340-ac28-5ad38e52c534",
+   "control": {
+    "2027": "ARB1",
+    "2028": "ARB2",
+    "2029": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false
+   }
+  },
+  {
+   "name": "Kyle Hurt",
+   "kind": "control",
+   "value": {
+    "2027": 0.23,
+    "2028": 0.16,
+    "2029": 0.09,
+    "2030": 0.08,
+    "2031": 0.06
+   },
+   "fodsId": "5dfee408-c0c5-4e06-a292-7a5af8f94f46",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false,
+    "2031": false
+   }
+  },
+  {
+   "name": "Hunter Bigge",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "fb003d8f-9b86-4dd5-95df-bc89e6dce4ea",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Keegan Thompson",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "76a77b96-7cbb-42bf-87e5-7b011e6da1ec",
+   "control": {
+    "2027": "ARB1",
+    "2028": "ARB2",
+    "2029": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false
+   }
+  },
+  {
+   "name": "Ronel Blanco",
+   "kind": "control",
+   "value": {
+    "2027": 2.16,
+    "2028": 1.72,
+    "2029": 0.96,
+    "2030": 0.87,
+    "2031": 0.8
+   },
+   "fodsId": "a9c3b6c6-035e-41ab-88d1-ddf5dc577805",
+   "control": {
+    "2027": "ARB1",
+    "2028": "ARB2",
+    "2029": "ARB3"
+   },
+   "cost": {
+    "2027": 1.4,
+    "2028": 1.4,
+    "2029": 1.4
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": false
+   }
+  },
+  {
+   "name": "David Peterson",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 4.62,
+    "2028": 3.61,
+    "2029": 2.96,
+    "2030": 2.73,
+    "2031": 2.51
+   },
+   "fodsId": "9e481fad-2525-4fa4-92f6-f0b65492b0de",
+   "salary": {
+    "2027": 14.5,
+    "2028": 14.5,
+    "2029": 14.5,
+    "2030": 14.5,
+    "2031": 14.5,
+    "2032": 14.5
+   }
+  },
+  {
+   "name": "Nick Martinez",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "2bcbfaa8-7b78-482e-a76a-d301055e97f2",
+   "salary": {
+    "2027": 1.0,
+    "2028": 1.0,
+    "2029": 1.0,
+    "2030": 1.0
+   }
+  },
+  {
+   "name": "Tanner Houck",
+   "kind": "control",
+   "value": {
+    "2027": 0.65,
+    "2028": 0.49,
+    "2029": 0.31,
+    "2030": 0.26,
+    "2031": 0.21
+   },
+   "fodsId": "e4b68af6-63e8-4138-ac78-b48d57ff9967",
+   "control": {
+    "2027": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false
+   }
+  },
+  {
+   "name": "Gerrit Cole",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 7.41,
+    "2028": 6.02,
+    "2029": 4.4,
+    "2030": 4.08,
+    "2031": 3.79
+   },
+   "fodsId": "e5a0aeb7-8bb3-4016-9043-1f2062b514de",
+   "salary": {
+    "2027": 36.0,
+    "2028": 36.0,
+    "2029": -18.0
+   }
+  },
+  {
+   "name": "Logan Webb",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 8.35,
+    "2028": 6.83,
+    "2029": 6.2,
+    "2030": 5.78,
+    "2031": 5.39
+   },
+   "fodsId": "1351c2b9-a050-4e2e-8c4c-5a168cfba68a",
+   "salary": {
+    "2027": 18.0,
+    "2028": 18.0
+   }
+  },
+  {
+   "name": "Luis Gil",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "b537d12c-f6d7-4c95-a5a1-66eff1540e08",
+   "control": {
+    "2027": "ARB1",
+    "2028": "ARB2",
+    "2029": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false
+   }
+  },
+  {
+   "name": "Landen Roupp",
+   "kind": "control",
+   "value": {
+    "2027": 3.71,
+    "2028": 2.84,
+    "2029": 2.38,
+    "2030": 2.17,
+    "2031": 1.97
+   },
+   "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.85,
+    "2029": 1.07,
+    "2030": 1.3
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": true,
+    "2030": true
+   }
+  },
+  {
+   "name": "Nestor Cortes",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "c717307b-4504-4f5f-9871-0b2b1ad23eb9",
+   "salary": {
+    "2027": 8.4,
+    "2028": 8.4,
+    "2029": 8.4,
+    "2030": 8.4,
+    "2031": 8.4,
+    "2032": 8.4,
+    "2033": 8.4
+   }
+  },
+  {
+   "name": "Joe Musgrove",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 1.42,
+    "2028": 1.54,
+    "2029": 0.96,
+    "2030": 0.88,
+    "2031": 0.8
+   },
+   "fodsId": "ffe58a65-4738-489c-87ff-982350c0ea5d",
+   "salary": {
+    "2027": 20.0
+   }
+  },
+  {
+   "name": "Alex Lange",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "1232512a-a01e-47bf-952d-18ae73a4a226",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8,
+    "2029": 0.82
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": false,
+    "2030": false,
+    "2031": false
+   }
+  },
+  {
+   "name": "DL Hall",
+   "kind": "control",
+   "value": {
+    "2027": 6.28,
+    "2028": 4.88,
+    "2029": 4.2,
+    "2030": 3.94,
+    "2031": 3.7
+   },
+   "fodsId": "e82007bf-052c-41a8-bef9-29dc2f28b15a",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8,
+    "2029": 1.26,
+    "2030": 1.77,
+    "2031": 2.22
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": true,
+    "2030": true,
+    "2031": true
+   }
+  },
+  {
+   "name": "Brock Stewart",
+   "kind": "control",
+   "value": {
+    "2027": 1.32,
+    "2028": 0.83,
+    "2029": 0.44,
+    "2030": 0.4,
+    "2031": 0.37
+   },
+   "fodsId": "2674981b-b34b-4e13-a836-8de897f2d68d",
+   "control": {
+    "2027": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false
+   }
+  },
+  {
+   "name": "Eric Orze",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "00f36299-53b6-40c5-9032-89424c3841ef",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Jake Mangum",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "5e66abb7-0a95-42b2-8c7b-29e13ad31d2a",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8
+   },
+   "kept": {
+    "2027": true,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Jared Young",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "8fca41ed-90e6-4f9e-a646-ed4bd6109416",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {
+    "2027": 0.78,
+    "2028": 0.8,
+    "2029": 0.82
+   },
+   "kept": {
+    "2027": true,
+    "2028": true,
+    "2029": false,
+    "2030": false,
+    "2031": false
+   }
+  },
+  {
+   "name": "Jason Alexander",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "21dee77d-15f1-4595-a457-75d8b4571d99",
+   "salary": {
+    "2027": 1.0,
+    "2028": 1.0
+   }
+  },
+  {
+   "name": "Anthony Seigler",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "d6524851-362f-401b-850b-79f1541c0103",
+   "control": {
+    "2027": "TC",
+    "2028": "TC",
+    "2029": "ARB1",
+    "2030": "ARB2",
+    "2031": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false,
+    "2031": false
+   }
+  },
+  {
+   "name": "Brandon Woodruff",
+   "kind": "guaranteed",
+   "value": {
+    "2027": 1.17,
+    "2028": 1.67,
+    "2029": 1.17,
+    "2030": 1.08,
+    "2031": 1.0
+   },
+   "fodsId": "78302628-f8b5-48d8-9fce-64e9f8199e8f",
+   "salary": {
+    "2027": 14.51,
+    "2028": 29.01,
+    "2029": 29.01,
+    "2030": 29.01,
+    "2031": 43.51
+   }
+  },
+  {
+   "name": "Sawyer Gipson-Long",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "1e7d7cdf-ef6d-4939-b384-e6023722e851",
+   "control": {
+    "2027": "TC",
+    "2028": "ARB1",
+    "2029": "ARB2",
+    "2030": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false,
+    "2028": false,
+    "2029": false,
+    "2030": false
+   }
+  },
+  {
+   "name": "Kyle Wright",
+   "kind": "control",
+   "value": {
+    "2027": 0.0,
+    "2028": 0.0,
+    "2029": 0.0,
+    "2030": 0.0,
+    "2031": 0.0
+   },
+   "fodsId": "fb32b21a-65e3-4fd7-b4c1-8fa07cbd6c8b",
+   "control": {
+    "2027": "ARB3"
+   },
+   "cost": {},
+   "kept": {
+    "2027": false
+   }
+  },
+  {
+   "name": "Chris Sale",
+   "kind": "signing",
+   "value": {
+    "2027": 22.59,
+    "2028": 18.25,
+    "2029": 14.29,
+    "2030": 13.47,
+    "2031": 12.7
+   },
+   "fodsId": "616a715b-6f65-4db7-9267-222ce1f0a74f",
+   "salary": {
+    "2027": 15.1,
+    "2028": 15.1
+   }
+  },
+  {
+   "name": "Ramon Laureano",
+   "kind": "signing",
+   "value": {
+    "2027": 3.51,
+    "2028": 2.49,
+    "2029": 1.52,
+    "2030": 1.34,
+    "2031": 1.18
+   },
+   "fodsId": "2b3a5037-18bb-4fa3-b9db-4414e79be992",
+   "salary": {
+    "2027": 1.52,
+    "2028": 1.52,
+    "2029": 1.52,
+    "2030": 1.52,
+    "2031": 1.52
+   }
+  },
+  {
+   "name": "Ian Happ",
+   "kind": "signing",
+   "value": {
+    "2027": 13.9,
+    "2028": 11.19,
+    "2029": 8.76,
+    "2030": 7.92,
+    "2031": 7.15
+   },
+   "fodsId": "98ac2000-1dd7-4723-a2fe-ce81bdbb523b",
+   "salary": {
+    "2027": 6.79,
+    "2028": 6.79,
+    "2029": 6.79,
+    "2030": 6.79,
+    "2031": 6.79
+   }
+  },
+  {
+   "name": "Randy Arozarena",
+   "kind": "signing",
+   "value": {
+    "2027": 18.8,
+    "2028": 16.02,
+    "2029": 13.31,
+    "2030": 12.06,
+    "2031": 10.93
+   },
+   "fodsId": "790e8ebe-374f-4eed-9369-83639586bb7c",
+   "salary": {
+    "2027": 9.7,
+    "2028": 9.7,
+    "2029": 9.7,
+    "2030": 9.7,
+    "2031": 9.7
+   }
+  },
+  {
+   "name": "Alec Bohm",
+   "kind": "signing",
+   "value": {
+    "2027": 14.31,
+    "2028": 12.27,
+    "2029": 10.76,
+    "2030": 10.16,
+    "2031": 9.59
+   },
+   "fodsId": "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a",
+   "salary": {
+    "2027": 7.97,
+    "2028": 7.97,
+    "2029": 7.97,
+    "2030": 7.97,
+    "2031": 7.97
+   }
+  },
+  {
+   "name": "David Bednar",
+   "kind": "signing",
+   "value": {
+    "2027": 7.6,
+    "2028": 6.42,
+    "2029": 5.26,
+    "2030": 4.95,
+    "2031": 4.66
+   },
+   "fodsId": "849b328a-e6ba-4db1-999d-986770a7ce7f",
+   "salary": {
+    "2027": 4.28,
+    "2028": 4.28,
+    "2029": 4.28,
+    "2030": 4.28,
+    "2031": 4.28
+   }
+  },
+  {
+   "name": "Michael King",
+   "kind": "signing",
+   "value": {
+    "2027": 8.15,
+    "2028": 6.74,
+    "2029": 5.42,
+    "2030": 5.03,
+    "2031": 4.67
+   },
+   "fodsId": "4daa9ba1-938d-481f-9547-71d3f4c96efb",
+   "salary": {
+    "2027": 5.38,
+    "2028": 5.38,
+    "2029": 5.38,
+    "2030": 5.38,
+    "2031": 5.38
+   }
+  }
+ ],
+ "moves": {
+  "releases": [
+   {
+    "player": "Brandon Woodruff",
+    "year": 2027,
+    "release_by": "2027-12-11",
+    "saves_m": 68.91,
+    "gives_up_m": 6.09,
+    "net_m": 62.82
+   },
+   {
+    "player": "Nestor Cortes",
+    "year": 2027,
+    "release_by": "2027-12-11",
+    "saves_m": 27.3,
+    "gives_up_m": 0.0,
+    "net_m": 27.3
+   },
+   {
+    "player": "Jesse Winker",
+    "year": 2027,
+    "release_by": "2027-12-11",
+    "saves_m": 3.25,
+    "gives_up_m": 0.07,
+    "net_m": 3.18
+   }
+  ],
+  "extensions": [
+   {
+    "player": "Jackson Holliday",
+    "window": 2029,
+    "from": 2030,
+    "to": 2036,
+    "aavM": 8.74,
+    "surplusM": 17.03,
+    "basis": "150% of his 2029 arbitration salary (an estimate: $5.83M)",
+    "fodsBreakevenWar": 5.9
+   },
+   {
+    "player": "Ketel Marte",
+    "window": 2028,
+    "from": 2029,
+    "to": 2031,
+    "aavM": 22.8,
+    "surplusM": 14.32,
+    "basis": "150% of his top salary ($15.2M)",
+    "fodsBreakevenWar": 11.4
+   }
+  ],
+  "restructures": []
+ },
+ "strength": [
+  {
+   "season": 2027,
+   "gwinnett_par": 1118.4,
+   "gwinnett_par_without_bids": 666.6,
+   "league_rank": 6,
+   "division_rank": 1,
+   "best_rival": "Jacksonville Jumbo Shrimp",
+   "best_rival_par": 1061.7,
+   "holes": []
+  },
+  {
+   "season": 2028,
+   "gwinnett_par": 929.6,
+   "gwinnett_par_without_bids": 545.3,
+   "league_rank": 6,
+   "division_rank": 1,
+   "best_rival": "Jacksonville Jumbo Shrimp",
+   "best_rival_par": 767.3,
+   "holes": []
+  },
+  {
+   "season": 2029,
+   "gwinnett_par": 594.8,
+   "gwinnett_par_without_bids": 349.4,
+   "league_rank": 12,
+   "division_rank": 2,
+   "best_rival": "Jacksonville Jumbo Shrimp",
+   "best_rival_par": 667.9,
+   "holes": [
+    "SP",
+    "SP"
+   ]
+  },
+  {
+   "season": 2030,
+   "gwinnett_par": 549.7,
+   "gwinnett_par_without_bids": 322.9,
+   "league_rank": 5,
+   "division_rank": 1,
+   "best_rival": "Jacksonville Jumbo Shrimp",
+   "best_rival_par": 460.9,
+   "holes": [
+    "SP",
+    "SP"
+   ]
+  },
+  {
+   "season": 2031,
+   "gwinnett_par": 468.0,
+   "gwinnett_par_without_bids": 259.1,
+   "league_rank": 3,
+   "division_rank": 1,
+   "best_rival": "Jacksonville Jumbo Shrimp",
+   "best_rival_par": 316.5,
+   "holes": [
+    "1B",
+    "3B",
+    "SP",
+    "SP",
+    "SP"
+   ]
+  }
+ ],
+ "calendar": [
+  {
+   "league_year": 2027,
+   "opens": "2026-12-12",
+   "what": "release",
+   "text": "Brandon Woodruff: by 2027-12-11 (saves 68.91M, gives up 6.09M)"
+  },
+  {
+   "league_year": 2027,
+   "opens": "2026-12-12",
+   "what": "release",
+   "text": "Nestor Cortes: by 2027-12-11 (saves 27.3M, gives up 0.0M)"
+  },
+  {
+   "league_year": 2027,
+   "opens": "2026-12-12",
+   "what": "release",
+   "text": "Jesse Winker: by 2027-12-11 (saves 3.25M, gives up 0.07M)"
+  },
+  {
+   "league_year": 2027,
+   "opens": "2026-12-12",
+   "what": "room",
+   "text": "9.83M over the 244.0M line"
+  },
+  {
+   "league_year": 2028,
+   "opens": "2027-12-12",
+   "what": "contracts end",
+   "text": "Nathan Lukes (9.0M), Jesse Winker (13.0M), Daniel Schneemann (6.0M), Joe Musgrove (20.0M)"
+  },
+  {
+   "league_year": 2028,
+   "opens": "2027-12-12",
+   "what": "control calls",
+   "text": "keep 8 for 10.13M; let go Pedro Pages, Nick Loftin, Jake Mangum"
+  },
+  {
+   "league_year": 2028,
+   "opens": "2027-12-12",
+   "what": "extend",
+   "text": "Ketel Marte: 3 more seasons (2029-2031) at 22.8M a year"
+  },
+  {
+   "league_year": 2028,
+   "opens": "2027-12-12",
+   "what": "room",
+   "text": "19.96M under the 244.0M line"
+  },
+  {
+   "league_year": 2029,
+   "opens": "2028-12-12",
+   "what": "contracts end",
+   "text": "Ketel Marte (15.2M), Marcus Semien (37.5M), Gerrit Cole (36.0M), Logan Webb (18.0M), Jason Alexander (1.0M), Chris Sale (15.1M)"
+  },
+  {
+   "league_year": 2029,
+   "opens": "2028-12-12",
+   "what": "control calls",
+   "text": "keep 4 for 8.98M; let go Nasim Nunez, Ronel Blanco, Alex Lange, Jared Young"
+  },
+  {
+   "league_year": 2029,
+   "opens": "2028-12-12",
+   "what": "extend",
+   "text": "Jackson Holliday: 7 more seasons (2030-2036) at 8.74M a year"
+  },
+  {
+   "league_year": 2029,
+   "opens": "2028-12-12",
+   "what": "room",
+   "text": "139.12M under the 244.0M line"
+  },
+  {
+   "league_year": 2030,
+   "opens": "2029-12-12",
+   "what": "control calls",
+   "text": "keep 3 for 3.95M"
+  },
+  {
+   "league_year": 2030,
+   "opens": "2029-12-12",
+   "what": "room",
+   "text": "117.4M under the 244.0M line"
+  },
+  {
+   "league_year": 2031,
+   "opens": "2030-12-12",
+   "what": "contracts end",
+   "text": "Jake Cronenworth (11.43M), Nick Martinez (1.0M)"
+  },
+  {
+   "league_year": 2031,
+   "opens": "2030-12-12",
+   "what": "control calls",
+   "text": "keep 1 for 2.22M"
+  },
+  {
+   "league_year": 2031,
+   "opens": "2030-12-12",
+   "what": "room",
+   "text": "124.31M under the 244.0M line"
+  }
+ ]
+}

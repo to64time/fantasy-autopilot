@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 6v (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: the PR on `claude/project-thread-iawaib`
+- Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
+  coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
+  with extensions, when to dump salary and how much tax room is left."
+- Read: the CBA's money rules (tax line a year behind MLB, bands and repeat offenders, billing with no refunds, release
+  75/50 and waiver claims, extensions, restructures, arbitration), FODS's Gwinnett read of Dec 16 6:42 PM PST (Total
+  Payroll 2027-2033), the Dec 10 / Dec 13 / Dec 16 reads compared by FODS id (only Woodruff's restructure changed a
+  guaranteed salary), the bid and tender lists in force, the AP's Nov 30 report of both MLB proposals.
+- Built: `leagues/baseball/money-plan.json` (every input with its source, three readings of the line, the dump rule,
+  five questions), `mlb/src/fa_mlb/payroll.py` (`fa-mlb money`, 19 tests), the fixture
+  `fixtures/models/mlb-money-2027.json`, `@fa/planner/mlb-money` (7 tests), `lib/baseball-money.ts` in the
+  `baseball-rivals` task, `/baseball/money`, `docs/BASEBALL-MONEY.md`.
+- Found: 2027 $262.8M ($1.2M under the $264M ceiling, second straight season over); 2028 $242.7M ($1.3M of room) as it
+  stands, $224.0M with releasing Woodruff, Cortes and Winker (all three give up $6.2M of production for $99.5M); 2029
+  falls to about $105M with Marte extended ($139M of room); extensions Marte (2028 winter) and Holliday (2029 winter);
+  no restructure needed (the walk-away case would use Arozarena's in the 2028 winter). Holliday's FODS labels run a
+  year ahead of real life (priced as real life). A release before the bids land would also take $9M off 2027's bill:
+  a question for Justin with four others.
+
 ## Session 6u (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
 - Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this
   thread's item: pull every pitch since 2015 (allowed by his Dec 10 card, "Pitch-level history too, private") and use
