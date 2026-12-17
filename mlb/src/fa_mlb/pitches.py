@@ -672,6 +672,13 @@ def load_pitcher_season(path: Path | None = None) -> dict[tuple[int, str, int], 
     return {(r["season"], r["level"], r["mlbam_id"]): r for r in t}
 
 
+def load_batter_season(path: Path | None = None) -> dict[tuple[int, str, int], dict]:
+    """{(season, level, mlbam_id): row} from derived/batter_season.parquet (the hitter rates' features)."""
+    p = path or root_dir() / "derived" / "batter_season.parquet"
+    t = pq.read_table(p).to_pylist()
+    return {(r["season"], r["level"], r["mlbam_id"]): r for r in t}
+
+
 # ── verify ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 

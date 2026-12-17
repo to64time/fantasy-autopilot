@@ -22,33 +22,34 @@ or a restructure is Kyle's to make on FODS.
 | The site | `/baseball/money` (linked from the Baseball page) |
 | Tests | `mlb/tests/test_payroll.py`, `packages/planner/test/mlb-money.test.ts` |
 
-## The plan on Dec 17 2026 (values: playing time v1, pitcher rates v1, $182,649 a point; FODS's read Dec 16 6:42 PM PST)
+## The plan on Dec 17 2026 (values v3: playing time v1, pitcher and hitter rates v1, replacement levels from 2025-26 as they happened, $158,018 a point; FODS's read Dec 16 6:42 PM PST)
 
 | Season | As it stands | With the plan's moves | Room under $244M | Owners' line | Players' line | Gwinnett PAR (rank, NL East) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2027 | $262.8M | $253.8M | -$9.8M ($10.2M under Kyle's $264M) | $244M | $244M | 1,118 (6th, 1st; Jacksonville 1,062) |
-| 2028 | $242.7M | $224.0M | $20.0M | $18.8M | $71.7M | 930 (6th, 1st; Jacksonville 767) |
-| 2029 | $100.8M | $104.9M | $139.1M | $153.1M | $210.0M | 595 (12th, 2nd; Jacksonville 668) |
-| 2030 | $113.8M | $126.6M | $117.4M | $131.5M | $203.7M | 550 (5th, 1st) |
-| 2031 | $114.1M | $119.7M | $124.3M | $138.5M | $225.3M | 468 (3rd, 1st) |
+| 2027 | $262.8M | $253.8M | -$9.8M ($10.2M under Kyle's $264M) | $244M | $244M | 1,591 (5th, 1st; Jacksonville 1,580) |
+| 2028 | $248.5M | $229.8M | $14.2M | $13.0M | $65.9M | 1,328 (6th, 1st; Jacksonville 1,243) |
+| 2029 | $111.4M | $115.5M | $128.5M | $142.1M | $199.2M | 885 (13th, 2nd; Jacksonville 1,103) |
+| 2030 | $121.0M | $138.2M | $105.8M | $119.6M | $193.8M | 816 (4th, 1st; Jacksonville 780) |
+| 2031 | $116.9M | $104.0M | $140.0M | $154.1M | $241.6M | 548 (6th, 2nd; Jacksonville 602) |
 
 "As it stands" = FODS's Total Payroll + the bid list's primaries at their AAV + the tender list (2027) and the control
 years the plan keeps. "With the plan's moves" adds the three releases, Marte's and Holliday's extensions.
 
 What it says:
-1. **2027 is the only season over the line.** The bid list and tenders put it at $262.8M, $1.2M under Kyle's ceiling.
+1. **2027 is over the line, as Kyle chose.** The bid list and tenders put it at $262.8M, $1.2M under Kyle's ceiling.
    It is Gwinnett's second straight season over (2026 was), so repeat-offender rates; real dollars stay small ($110-121
    of buy-in and tax), the other costs are $1M of international pool money (and the first pick back 10 slots past $40M
    over, which the ceiling rules out).
-2. **2028 is tight as it stands ($1.3M of room) and comfortable with the releases ($20M).** Staying under all of 2028
-   resets the repeat-offender count (the CBA: "If a team goes a full season without crossing the tax threshold, they are
+2. **2028 needs the releases.** As it stands it is $248.5M, $4.5M over: a third straight season over, $9.0M of tax at
+   third-offense rates. With the three releases it is $229.8M, $14.2M under. Staying under all of 2028 resets the
+   repeat-offender count (the CBA: "If a team goes a full season without crossing the tax threshold, they are
    no longer considered a repeat offender"), so a later season over is a first offense again.
 3. **2029 is the reload.** Marte ($15.2M), Semien ($37.5M), Cole ($36M), Webb ($18M) and Sale ($15.1M) all come off
-   after 2028: payroll falls to about $105M with Marte extended, $139M of room. Gwinnett slips to 2nd in the NL East
-   (595 PAR vs Jacksonville's 668) with two rotation spots open: that winter's room buys them.
+   after 2028: payroll falls to about $115M with Marte extended, $128.5M of room. Gwinnett slips to 2nd in the NL East
+   (885 PAR vs Jacksonville's 1,103): that winter's room buys the gap back.
 4. **The line after 2027 is not set.** AAA's runs a year behind MLB's and MLB's 2027-31 deal is not made (lockout since
    Dec 2 2026). The owners' proposal ($258.2M cap from 2028, $1M minimum) barely moves Gwinnett's room; the players'
-   ($300M in 2027 rising $15M a year, $1.5M minimum) would add about $50M a season. Neither changes a move.
+   ($300M in 2027 rising $15M a year, $1.5M minimum) would add about $50-100M a season. Neither changes a move.
 
 ## When to dump salary
 
@@ -60,9 +61,9 @@ it saves: a release never trades real production for room.
 
 | Release | By | Saves | Gives up | Dead money left |
 | --- | --- | --- | --- | --- |
-| Brandon Woodruff | Sat Dec 11 2027 | $68.9M (2027 $3.6M, 2028-30 $14.5M each, 2031 $21.8M) | $6.1M | $76.2M over 2027-31 |
-| Nestor Cortes | Sat Dec 11 2027 | $27.3M (2027 $2.1M, then $4.2M a season to 2033) | $0 | $31.5M over 2027-33 |
-| Jesse Winker | Sat Dec 11 2027 | $3.25M (2027 only) | $70K | $9.75M in 2027 |
+| Brandon Woodruff | Sat Dec 11 2027 | $68.9M (2027 $3.6M, 2028-30 $14.5M each, 2031 $21.8M) | $13.2M | $76.2M over 2027-31 |
+| Nestor Cortes | Sat Dec 11 2027 | $27.3M (2027 $2.1M, then $4.2M a season to 2033) | $3.7M | $31.5M over 2027-33 |
+| Jesse Winker | Sat Dec 11 2027 | $3.25M (2027 only) | $170K | $9.75M in 2027 |
 
 - **The date** is the day before FODS rolls into the next league year (it rolled into 2027 on Sat Dec 12 2026 at 2:25
   AM PT): after it, the next season is charged 75%, not 50% (Woodruff: $7.25M more of 2028).
@@ -75,8 +76,9 @@ it saves: a release never trades real production for room.
 - Woodruff is 34, unsigned in real life since he declined his mutual option, and the CBA does not void a contract if he
   retires ("You DO NOT get to void a contract if a player retires"). His 2028-31 money ($130.6M) is the biggest drag on
   the plan; the restructure Kyle approved Dec 11 moved $14.5M of 2027 into 2031, which raised 2031's dead money too.
-- Not on the plan: Peterson ($14.5M to 2032) nets $21.4M released now but gives up $18.4M of production (46%); Cole
-  nets $13.6M but gives up $13.4M; Stephenson, Webb, Semien, Cronenworth and Marte give up more than they save. A trade
+- Not on the plan: Cole saves $27.0M released by Dec 11 2027 but gives up $23.0M of production (85%); Peterson ($14.5M
+  to 2032) saves $25.4M released after 2029 but gives up $22.2M; Musgrove nets $1.4M; Semien, Stephenson, Webb,
+  Cronenworth, Marte and the rest give up more than they save. A trade
   that covers up to 50% (the CBA's Trades) moves more of the current season than a release, but only if a partner wants
   him: the trade agent's job.
 
@@ -94,8 +96,10 @@ same at 29 or younger, 10% less a year at 30-33, 20% less from 34. The plan take
 
 | Extension | Winter | Adds | AAV | Surplus on the model |
 | --- | --- | --- | --- | --- |
-| Ketel Marte | 2028 (Dec 2027 - Opening Day 2028) | 2029-2031 | $22.8M (150% of $15.2M) | $14.3M |
-| Jackson Holliday | 2029 (once his 2029 arbitration salary is set) | 2030-2036 | about $8.7M (150% of an estimated $5.83M) | $17.0M |
+| Ketel Marte | 2028 (Dec 2027 - Opening Day 2028) | 2029-2030 | $22.8M (150% of $15.2M) | $4.6M |
+| Jackson Holliday | 2029 (once his 2029 arbitration salary is set) | 2030-2036 | about $13.1M (150% of an estimated $8.71M) | $28.5M |
+
+Marte's third added season (2031, at 36) is worth less than $22.8M on the model, so the plan stops at two.
 
 Holliday: FODS labels him ARB1-ARB3 for 2027-2029 and a free agent in 2030, a year ahead of real life (he is not in MLB
 Trade Rumors' 2027 arbitration class), so the plan prices 2028 as a first arbitration year and 2029 as a second
@@ -106,15 +110,17 @@ Trade Rumors' 2027 arbitration class), so the plan prices 2028 as a first arbitr
 The CBA: one a year, offseason only, up to 50% of one year's salary moved to another year of the same contract as a
 lump sum, once per contract (Woodruff's and Cole's are used). The plan restructures only to bring a season from 2028
 on under the line without putting another over: none is needed. If every bid lands at its walk-away instead (2027
-$282.3M, 2028 $252.5M), 2028 runs $8.5M over and the 2028 winter's restructure (Arozarena's, $7.74M of 2028 into 2029)
-brings it to $0.8M over.
+$282.3M, $18.3M past Kyle's ceiling), 2028 runs $14.3M over even with the releases, and the 2028 winter's one
+restructure (Arozarena's, $7.74M of 2028 into 2029) brings it only to $6.5M over: then a control year let go or a
+salary traded would have to close the rest.
 
 ## Control years
 
 2027 follows the tender list in force. Later years: kept when his value that season covers the cost (team control = the
 minimum; arbitration = the values model's share of his value, ARB1 30%, ARB2 45%, ARB3 60%, never below the year before
-or the minimum); team control also kept for the depth the tender list keeps. Let go once, gone. Hall, Roupp, Sogard,
-Holliday carry on; Pages, Loftin and Mangum go after 2027; Nunez, Blanco, Lange and Young after 2028.
+or the minimum); team control also kept for the depth the tender list keeps. Let go once, gone. Holliday, Roupp,
+Hall, Sogard, Nunez, Blanco, Young, Loftin and Mangum carry on (2028: ten kept for $15.9M; 2029: nine for $19.6M);
+Pages goes after 2027, Lange after 2028.
 
 ## Questions for Justin (`money-plan.json` questions)
 
@@ -150,6 +156,6 @@ changes, the commissioner answers a question, or MLB's deal sets the line:
 - The values model runs to 2031; later seasons are carried by age. Arbitration salaries are estimates until MLB Trade
   Rumors publishes each class.
 - Strength counts only players under contract: every team falls after 2028 as contracts end, so read the gap and the
-  room, not the totals. The 2029 market is unknown; at the 2026 market's price ($113K a point) $139M of room is far more
-  than two starters cost.
+  room, not the totals. The 2029 market is unknown; at the 2026 market's price ($98K a point on values v3) $128.5M of
+  room buys far more than the 218-point gap to Jacksonville.
 - The plan never trades: salary moved by trade is the trade agent's (each pitch on Kyle's Approve) and the deadline plan's.

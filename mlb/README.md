@@ -37,6 +37,10 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/python studies/fods_points_check.py     # the ruleset against FODS's 2026 point totals
 .venv/bin/python studies/spring_share.py          # the spring plan's MLB playing time: Marcel's floor vs the MLB share
 .venv/bin/python studies/pitcher_rates_v1.py      # pitch-level features vs v0b's pitcher rates (PREREG-pitcher-rates-v1.md)
+.venv/bin/python studies/hitter_rates_v1.py       # batter features vs v0b's 14 batting rates (PREREG-hitter-rates-v1.md)
+.venv/bin/python studies/values_v2.py             # the whole values pipeline out of sample, step by step (PREREG-values-v2.md)
+.venv/bin/python studies/values_v3.py             # replacement from the seasons as they happened (PREREG-values-v3.md)
+.venv/bin/python studies/values_v3.py --replacement 2028   # each new season: models/replacement-<season>.json
 .venv/bin/python -m pytest
 ```
 
@@ -77,6 +81,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/savant.py` | Savant per-player summaries for MLB and Triple-A; pitch-level behind the gate |
 | `src/fa_mlb/pitches.py` | `fa-mlb pitches`: the pull of every pitch (one game day a request, stops on a refusal, resumable), the store in the project files, the season tables (`docs/MLB-PITCHES.md`) |
 | `src/fa_mlb/pitch_features.py` | The pitch features for the pitcher projection and their ridge fit (`studies/PREREG-pitcher-rates-v1.md`); the adopted fit (v1, Dec 16 2026) in `mlb/models/pitcher-rates.json`, put on every projection last by `pt.project` (`project.apply_adopted_pitcher_model`; without the store's pitch tables it uses the no-pitch fit v1L) |
+| `src/fa_mlb/pitch_features.py` (batter side) | The 11 batter features (`BATTER_FEATURES`) for hitter rates v1 (`studies/PREREG-hitter-rates-v1.md`, adopted Dec 16 2026 through `PREREG-values-v3.md`): the fit in `mlb/models/hitter-rates.json`, put on last by `pt.project` after the pitcher fit (`project.apply_adopted_hitter_model`; v1L without the store's batter table) |
 | `src/fa_mlb/crosswalk.py`, `idmaps.py` | The crosswalk rules and its loaders (Chadwick, SFBB, Stats API people, Fantrax) |
 | `src/fa_mlb/transactions.py` | Classify moves, parse retroactive dates, `known_at`, the roster state a move leaves |
 | `src/fa_mlb/schema.sql`, `lake.py`, `pit.py` | The DuckDB lake (every table's grain, including later phases'), loaders, as-of reads |
@@ -86,7 +91,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/project.py` | Projection v0b: Marcel-style rates for every scored stat, Triple-A by MLE factors, Marcel's playing time |
 | `src/fa_mlb/pt.py` | Playing-time model v1: MLB PA / outs 1-3 seasons ahead from lines, 40-man rosters and injured-list moves; `project()` is what every tool reads; the fit in `mlb/models/pt-v1.json` (`docs/BASEBALL-PLAYING-TIME.md`) |
 | `src/fa_mlb/fods.py` | FODS rosters and contracts, the FODS-to-MLBAM linker |
-| `src/fa_mlb/value.py` | Replacement by slot, PAR, $ per PAR, contract surplus, the compete / retool / rebuild weights |
+| `src/fa_mlb/value.py` | Replacement by slot, PAR, $ per PAR, contract surplus, the compete / retool / rebuild weights; `load_replacement` reads the season's realized replacement rates (`mlb/models/replacement-<season>.json`, `FA_MLB_REPL=projected` for the projections' own; `docs/BASEBALL-VALUES.md`) |
 | `src/fa_mlb/report.py` | `fa-mlb values`: the league, Gwinnett and free-agent tables and a summary |
 | `src/fa_mlb/league.py` | Each team's best daily lineup (exact assignment), what a player adds, the 30 teams' strength |
 | `src/fa_mlb/money.py` | The AAA league's money: buy-in, luxury tax by band and offense, room (`leagues/baseball/offseason-2027.json`) |
@@ -97,7 +102,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/payroll.py` | `fa-mlb money`: Gwinnett's payroll 2027-2031 against the line under three readings of it, when to dump salary (releases by league year), extensions, restructures, strength by season, the jobs' fixture (`docs/BASEBALL-MONEY.md`) |
 | `src/fa_mlb/spring.py` | `fa-mlb spring`: Opening Day's 26-man from a simulated season of daily lineups, the depth chart, options, the 40-man and limits, call-up timing, QOs (`docs/BASEBALL-SPRING.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
-| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
+| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py`, `hitter_rates_v1.py`, `values_v2.py`, `values_v3.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
 | `studies/fods_points_check.py` | Descriptive: the ruleset's points against FODS's 2026 totals |
 | `tests/` | pytest, no network |
 
@@ -117,3 +122,13 @@ it rebuilds from the cache or the sources.
 - FODS's 2026 totals match the ruleset with no assist / double-play / triple-play points and an intentional walk at
   0.5 (median gap 0.0 over 456 hitters; the scoring page's way, -9.8).
 - Values: $178K a point above replacement (slope over 257 market contracts); FODS link 3,349 of 3,392.
+
+## Measured (Dec 16-17 2026, values v3; `docs/BASEBALL-VALUES.md`)
+
+- Hitter rates v1 (tests 2024-26): points RMSE of the 14 batting rates v0b 37.70, v1L 35.91, v1 34.74.
+- The pipeline end to end (tests 2025-26, points / PAR RMSE): v0b with Marcel time 86.73 / 28.92; with playing time
+  v1 59.28 / 28.48; with pitcher rates v1 59.05 / 29.42; with hitter rates v1 58.87 / 30.10. Marcel's floor scaled by
+  the MLB share (the spring plan's "M1") 71.22 / 28.71: playing time v1 stays.
+- Replacement (tests 2024-26, 10,713 player-seasons): PAR RMSE 29.07 with the projections' replacement, 27.18 with the
+  realized rates of the two seasons before, 26.89 with hitter rates v1 on top (adopted; bias -0.4, Spearman .52).
+- 2027: replacement per start 8.84 to 7.12 points; $182,649 to $158,018 a point above replacement.
