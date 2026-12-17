@@ -434,15 +434,15 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
 
     from . import project as P, scoring
 
-    projs = P.project_all(lines, people, season)
+    # v0b's rates first: the playing-time fit's quality feature was measured on them. The adopted pitcher-rates fit
+    # (studies/PREREG-pitcher-rates-v1.md) goes on last, over this model's outs.
+    projs = P.project_all(lines, people, season, pitcher_model=None)
     env = os.environ.get("FA_MLB_PT")
-    if env == "off":
-        return projs
-    model = load_model(path or env)
-    if model is None:
-        return projs
-    asof = load_asof(client, season - 1, today)
-    apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
+    model = None if env == "off" else load_model(path or env)
+    if model is not None:
+        asof = load_asof(client, season - 1, today)
+        apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
+    P.apply_adopted_pitcher_model(projs)
     return projs
 
 
@@ -454,7 +454,7 @@ def table(client, lines, people, season: int, rosters: str | None = None, path: 
 
     model = load_model(path)
     rs = scoring.variant(scoring.load_ruleset(), "rule")
-    base = P.project_all(lines, people, season)
+    base = P.project_all(lines, people, season, pitcher_model=None)  # the inputs as the fit saw them
     asof = load_asof(client, season - 1, today)
     qmean = quality_means(base, lines, asof.season, rs)
     fp, _, _ = fods.load_rosters(rosters)

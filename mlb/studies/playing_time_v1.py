@@ -97,7 +97,7 @@ def actual(lines, T: int, pid: int, side: str, rs) -> tuple[float, float]:
 
 
 def build_rows(client, lines, ppl, rs, A: int) -> list[Row]:
-    projs = P.project_all(lines, ppl, A + 1)
+    projs = P.project_all(lines, ppl, A + 1, pitcher_model=None)
     asof = PT.load_asof(client, A)
     qmean = PT.quality_means(projs, lines, A, rs)
     out = []

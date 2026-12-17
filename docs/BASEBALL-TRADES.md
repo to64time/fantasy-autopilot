@@ -103,6 +103,13 @@ salary -$7.4M (Musgrove's $20M goes) but +$11-12.5M a season 2028-31, Gwinnett +
 core player, Rasmussen (Durham) and Reynolds (for Winker + Roupp) together +132 points; v1 values Winker, Gil and Roupp
 far lower, so those are gone. Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's).
 
+Kyle's card on allowing DL Hall (Dec 16, 4:32 PM PST): **"Hold for now"**; the PR stays unmerged. Then main adopted
+pitcher rates v1 (PR #258, 7:08 PM PST), and a rerun on it (not committed: the sheet above stays) no longer counts DL
+Hall as core (core: Marte, Holliday), so Reynolds for Musgrove + Hall becomes an ordinary fair get (+45 lineup points,
+Syracuse 0.84x the talent) with no `allowCore`, and three salary moves send Hall for nothing. Kyle's hold covers
+exactly that deal: before this sheet is rerun and merged, keep Hall out unless he says (put him back in the core, or
+ask). Tables: `/mnt/project-files/mlb-trades/today-pitcher-rates-v1/`.
+
 ## First run (Dec 11 2026, rule scoring)
 
 From the plan in force (1,309 PAR, 7th, 1st in the NL East, $263.7M): five fair gets, all built on Cronenworth at half

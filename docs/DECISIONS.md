@@ -1048,6 +1048,16 @@ Kept verbatim so nothing of the old wording is lost.
   answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
   the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
 
+**Dec 16** (Wed, about 1:46-1:55 PM PST; the project chat, then the thread "Pull the pitch-level history")
+- **"start building them all if you can"**, on the project chat's list of what is left on the baseball side; one is the
+  pitch-level history pull (every MLB pitch since 2015 and Triple-A since 2022, as his Dec 10 card allowed) used to
+  sharpen the pitcher projections.
+- On "Run the pitch history pull on your PC overnight?": **"Pull it from the cloud instead"** (1:55 PM PST; not the
+  recommended "Yes, nightly on my PC"): the thread pulls it while it works, over a few days, into the project's private
+  files (about 1.3 GB, `/mnt/project-files/mlb-pitches/`); his PC is not used. Lives in `mlb/src/fa_mlb/pitches.py`
+  (`fa-mlb pitches`) and `docs/MLB-PITCHES.md`; the use in the projections is decided by
+  `mlb/studies/PREREG-pitcher-rates-v1.md`.
+
 **Dec 16** (Wed, 4:32 PM PST; the thread "Find Gwinnett's next trades")
 - On "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?": **"Hold for now"** (his card). The trade
   agent's round 2 (PR #254: the finder's realism rules, gets only, `coreAllowed` empty, the why line, Rochester's owner)
