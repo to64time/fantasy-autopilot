@@ -1456,6 +1456,27 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `gwinnett-lineup-failed`.
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
 
+### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
+- `@fa/ingest` `mlb/schedule.ts`: `mlbStartsScheduleUrl` (a date range, probables and venues), `parseMlbGames` (every
+  game of every day; `parseMlbSchedule` is it filtered to one `officialDate`), `MlbGame.venueId`, `TeamDay.venues` and
+  `TeamDay.starts` (each probable's opponent, home, venue); `mlb/team-stats.ts`: `mlbTeamSplitsUrl`,
+  `parseMlbTeamSplits` (the 30 clubs' batting vs left and right, in the matchup study's counts).
+- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types, `offenseFeatures` /
+  `matchupContext` / `contextTerm` (the study's features and the adopted arm's term; parity with Python checked on
+  `fixtures/baseball/mlb/matchup-parity.json`), `clubGames`, `projectStarts` (announced probables, then each rotation
+  carried forward, weighted by the study's hit rates), `fillPitcherSlots` (greedy on a transversal matroid, exact),
+  `expectedDay`, `planPitchingWeek` (days, matchup periods, two-start pitchers), `slotAwareGain` (rest-of-season worth to
+  the slots, six counted starters kept), `streamerIdeas`, `pitchingWeekPushText`. `mlb/lineup.ts` `projectPlayerDay` takes
+  a `StartAdjust` (the start's term), `mlb/pickups.ts` `pickupIdeas` a `pitcherGain`.
+- `apps/worker` `lib/gwinnett-pitching.ts`: `matchupFile`, `pitchingUrls` (two more reads in the lineup run's MLB
+  connection), `contextFrom`, `startAdjustFor`, `planPitchers`, `planGwinnettPitching` (snapshot `gwinnett-pitching`
+  each morning), `pitcherGainFor`; `lib/gwinnett.ts` wires them (`pitching` in `leagues/baseball/lineups.json`; a missing
+  file or read leaves the lineup as before) and pushes the week on the pickups weekday (kind `gwinnett-pitching`, info).
+- `apps/web` `/l/gwinnett/lineup` (`components/GwinnettPitching.tsx`): the newest `gwinnett-pitching` snapshot.
+- `mlb/` `starts.py` (MLB's day lines and season schedules into `/mnt/project-files/mlb-pitching/`), `matchups.py`
+  (the study's features, E, arms; `fa-mlb matchups file` writes `fixtures/models/mlb-matchups-<season>.json`),
+  `studies/pitching_matchups_v1.py` (pre-registered).
+
 ### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
 - `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
