@@ -208,6 +208,12 @@ describe("roster moves", () => {
     expect(baseballMoveProblems(roster, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "il", duration: "15" })).toEqual(["hitters go on the 10-day IL, not the 15-day"]);
     expect(baseballMoveProblems(roster, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "activate" })).toContain(`Max Muncy is not on the IL`);
     expect(baseballMoveProblems(roster, rosterHtml, { ownTeamId: "2a0cf61e-53b3-4a94-a9c6-fbdc4888db03", playerId: ID.muncy, move: "option" })[0]).toMatch(/not Gwinnett's own page/);
+    // A counts bar that did not parse is no room (audit B-24): call-ups and activations are refused, an option is not.
+    const noCounts = { ...roster, counts: {} };
+    expect(baseballMoveProblems(noCounts, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.pages, move: "26man" })).toEqual(['the roster page\'s "26-Man" count was not read: the move is not sent without it']);
+    expect(baseballMoveProblems(noCounts, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "activate" })).toEqual(expect.arrayContaining([expect.stringMatching(/"26-Man" count was not read/), expect.stringMatching(/"40-Man" count was not read/)]));
+    expect(baseballMoveProblems({ ...roster, counts: { ...roster.counts, "SP on 26-Man": { n: 6 } } }, rosterHtml, { ownTeamId: GWINNETT, playerId: sp.id, move: "26man" })).toEqual([expect.stringMatching(/"SP on 26-Man" count was not read/)]);
+    expect(baseballMoveProblems(noCounts, rosterHtml, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" })).toEqual([]);
   });
 
   it("sends the page's JSON and confirms from the re-read", async () => {

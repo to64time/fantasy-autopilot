@@ -107,8 +107,12 @@ export class FantraxClient {
     if (!ALLOWED_METHODS.has(method)) throw new ForbiddenMethodError(method);
     const write = WRITE_METHODS.has(method);
     if (write && !this.opts.allowWrites) throw new ForbiddenMethodError(`${method} (writes are off for this client)`);
+    // The league is this client's, whatever the caller's data says (it used to win over `leagueId`), and a write never
+    // carries the commissioner's switch: Kyle is not the commissioner (audit S-07). Refused before anything is sent.
+    if (data.leagueId !== undefined && data.leagueId !== this.leagueId) throw new ForbiddenMethodError(`${method} (for league ${String(data.leagueId).slice(0, 40)}, not this client's)`);
+    if (write && data.adminMode !== undefined && data.adminMode !== false) throw new ForbiddenMethodError(`${method} (adminMode: commissioner controls are never used)`);
     this.calls.push({ method, write });
-    const body = { msgs: [{ method, data: { leagueId: this.leagueId, ...data } }] };
+    const body = { msgs: [{ method, data: { ...data, leagueId: this.leagueId, ...(write ? { adminMode: false } : {}) } }] };
     const res = await this.transport.post(requestUrl(this.leagueId), body);
     if (/\/login|signin/i.test(res.finalUrl)) throw new LoginRequiredError(`redirected to ${res.finalUrl}`);
     if (res.status === 401 || res.status === 403) throw new LoginRequiredError(`status ${res.status}`);

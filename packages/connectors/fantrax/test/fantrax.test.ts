@@ -406,6 +406,19 @@ describe("the client", () => {
     const html = new FantraxClient({ post: async (url) => ({ status: 200, text: '<html><input type="password"></html>', finalUrl: url }) }, LEAGUE);
     await expect(html.call("getTeamRosterInfo")).rejects.toThrow(LoginRequiredError);
   });
+  it("pins the league and adminMode: false inside every write, whatever the caller's data says (audit S-07)", async () => {
+    const t = new RecordedTransport({ confirmOrExecuteTeamRosterChanges: {}, getTeamRosterInfo: {} });
+    const rw = new FantraxClient(t, LEAGUE, { allowWrites: true });
+    await expect(rw.call("confirmOrExecuteTeamRosterChanges", { adminMode: true })).rejects.toThrow(ForbiddenMethodError);
+    await expect(rw.call("confirmOrExecuteTeamRosterChanges", { leagueId: "someoneelses" })).rejects.toThrow(ForbiddenMethodError);
+    await expect(rw.call("getTeamRosterInfo", { leagueId: "someoneelses" })).rejects.toThrow(ForbiddenMethodError);
+    expect(t.posts).toEqual([]);
+    await rw.call("confirmOrExecuteTeamRosterChanges", { fantasyTeamId: "t" });
+    await rw.call("getTeamRosterInfo", { leagueId: LEAGUE });
+    const sent = t.posts.map((p) => (p.body as { msgs: Array<{ data: Record<string, unknown> }> }).msgs[0]!.data);
+    expect(sent[0]).toEqual({ fantasyTeamId: "t", leagueId: LEAGUE, adminMode: false });
+    expect(sent[1]).toEqual({ leagueId: LEAGUE });
+  });
   it("cookie transport posts text/plain JSON with the cookie", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {

@@ -96,6 +96,23 @@ describe("submitFaOffer", () => {
     expect(r).toMatchObject({ outcome: "confirmed", posted: false, status: "WITH AGENT" });
   });
 
+  it("an offer already there with other terms, or a status not known to be open, confirms nothing and posts nothing (audit B-30)", async () => {
+    for (const [page, why] of [
+      [withPhillips("WITH AGENT", 5_000_000, 2), /terms are not the approved ones/],
+      [withPhillips("WITH AGENT", 2_449_421, 1), /terms are not the approved ones/],
+      [withPhillips("LOST"), /not one known to be open/],
+      [withPhillips("CLOSED"), /not one known to be open/],
+    ] as const) {
+      const b = new RecordedBrowser({ [MY_OFFERS_URL]: page, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form });
+      const r = await submitFaOffer(b, offer);
+      expect(b.posts).toEqual([]);
+      expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(why) });
+    }
+    // The form unreadable: nothing to compare the row with.
+    const b = new RecordedBrowser({ [MY_OFFERS_URL]: withPhillips("WITH AGENT"), [freeAgentsUrl("Julian Phillips")]: pool });
+    expect(await submitFaOffer(b, offer)).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/could not be read to compare/) });
+  });
+
   it("an old finalized offer to him does not count as open", async () => {
     const b = browser(withPhillips("PENDING"));
     b.set(MY_OFFERS_URL, withPhillips("REJECTED"));
