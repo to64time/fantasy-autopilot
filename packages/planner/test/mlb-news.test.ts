@@ -277,7 +277,7 @@ describe("ESPN's injury list", () => {
     // The list is back at the next read: nobody is new, nobody rings again.
     const rows = ids.map((id, i) => {
       const w = quiet.watch.watched.find((x) => String(x.mlbam) === id)!;
-      return espnRow({ athleteId: String(i + 1), name: w.name, ...(w.mlbTeam ? { team: w.mlbTeam } : {}), status: "60-Day-IL", date: "2026-03-01T18:00:00.000Z", injury: "Elbow" });
+      return espnRow({ athleteId: String(i + 1), name: w.name, status: "60-Day-IL", date: "2026-03-01T18:00:00.000Z", injury: "Elbow" });
     });
     const back = buildBaseballNews({ ...quiet, previous: outage, now: new Date("2026-07-11T16:30:00Z"), espn: rows });
     expect(back.items).toEqual([]);

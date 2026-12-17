@@ -110,7 +110,7 @@ export const scansDispatch = schedules.task({
         notify: (g) => {
           const alert = composeAlert({
             title: g.title,
-            body: `${g.message}\nOn the to-do until cleared.`,
+            body: `${g.message}${g.detail ? `\n${g.detail}` : ""}\nOn the to-do until cleared.`,
             mode: "info",
             platformUrl: `${env.approvalBaseUrl()}/exceptions`,
             approvalBaseUrl: env.approvalBaseUrl(),

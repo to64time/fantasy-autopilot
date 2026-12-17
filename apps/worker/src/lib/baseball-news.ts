@@ -27,7 +27,6 @@ import {
   mlbScheduleRangeUrl,
   mlbTeamId,
   espnMlbInjuryTeams,
-  espnMlbInjuryTeams,
   parseEspnMlbInjuries,
   parseMlbClubs,
   parseMlbPeople,

@@ -21,7 +21,7 @@ import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
 import type { gwinnettLineup } from "./gwinnett-lineup";
-import { GWINNETT_LINEUP_TASK, gwinnettLineupConfig, gwinnettMorningBooking } from "../lib/gwinnett";
+import { GWINNETT_LINEUP_TASK, gwinnettLineupConfig, gwinnettMorningBooking, gwinnettRanToday } from "../lib/gwinnett";
 import type { lineupLockCheck } from "./lock-check";
 import type { notifyRelease } from "./notify-release";
 import type { weeklyReportTask } from "./weekly-report";
@@ -121,10 +121,12 @@ export const dailyPlanner = schedules.task({
       for (const league of leagueList) {
         if (league.sport !== "mlb") continue;
         try {
-          const b = gwinnettMorningBooking(now, gwinnettLineupConfig());
+          // A planner started again after 8:30 AM PT (audit R-02) books the morning run for now when no lineup run of today
+          // left a heartbeat: the same key as the 8:30 booking, so a run already booked is not booked twice.
+          const b = gwinnettMorningBooking(now, gwinnettLineupConfig(), { late: !(await gwinnettRanToday(db, now)) });
           if (b) {
             const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
-            await tasks.trigger<typeof gwinnettLineup>(GWINNETT_LINEUP_TASK, { kind: "morning", reason: b.reason }, { delay: b.at, idempotencyKey });
+            await tasks.trigger<typeof gwinnettLineup>(GWINNETT_LINEUP_TASK, { kind: "morning", reason: b.reason }, { ...(b.at.getTime() > now.getTime() ? { delay: b.at } : {}), idempotencyKey });
             booked.push({ league: league.id, task: GWINNETT_LINEUP_TASK, at: b.at.toISOString(), reason: b.reason });
           }
         } catch (e) {

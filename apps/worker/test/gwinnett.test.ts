@@ -10,15 +10,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
-import { actions, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbScheduleUrl, mlbTeamSplitsUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  executeGwinnettSubmitted, gwinnettFollowUps, gwinnettMorningBooking, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, executeGwinnettSubmitted, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
+import { recordHeartbeat } from "../src/lib/watchdog";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -394,6 +395,193 @@ describe("the executor", () => {
       const results = await executeGwinnettSubmitted(db, { browser: () => browser, now: NOW, config: cfg, move: async () => { throw new Error("must not run"); } });
       expect(results[0]).toMatchObject({ outcome: "failed" });
       expect(results[0]!.note).toMatch(/needs Kyle's own Approve/);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a lineup whose row ended is made again (audit B-05)", () => {
+  it("saves at the next run after a save FODS did not keep, as the row's next revision", async () => {
+    const h = await setup();
+    const { db, close, deps, browser } = h;
+    try {
+      // The first save is answered "saved" but FODS's page does not change: the re-read fails the row.
+      const lineupUrl = baseballLineupUrl({ teamId: GWINNETT_TEAM_ID, date: DATE });
+      let keep = false;
+      const flaky = {
+        get: (u: string) => browser.get(u),
+        postJson: (u: string, b: unknown) => browser.postJson(u, b),
+        postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => {
+          const before = (await browser.get(lineupUrl)).html;
+          const res = await browser.postForm!(u, f, enc);
+          if (!keep) browser.set(lineupUrl, before);
+          return res;
+        },
+      };
+      const first = await runGwinnettLineup(db, { ...deps, openFods: () => flaky });
+      expect(first.outcome).toBe("failed");
+      keep = true;
+      const later = await runGwinnettLineup(db, { ...deps, now: new Date(NOW.getTime() + 70 * 60_000), kind: "follow-up", openFods: () => flaky });
+      expect(later.outcome).toBe("saved");
+      const rows = await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")));
+      expect(rows.map((r) => r.status).sort()).toEqual(["confirmed", "failed"]);
+      expect(rows.find((r) => r.status === "confirmed")!.idempotencyKey).toMatch(/:r\d+$/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("never after Kyle's own reject, never on a read older than the row's end, nor while the policy would cancel it again", () => {
+    const read = new Date("2027-04-02T17:00:00Z");
+    const before = { at: new Date("2027-04-02T16:00:00Z"), note: "posted; the re-read did not show it" } as never;
+    const after = { at: new Date("2027-04-02T17:30:00Z") } as never;
+    const reopen = gwinnettLineupReopen({ pageReadAt: read, wouldSave: true });
+    expect(reopen({ status: "failed" }, before)).toBe(true);
+    expect(reopen({ status: "expired" }, before)).toBe(true);
+    expect(reopen({ status: "confirmed" }, before)).toBe(true);
+    expect(reopen({ status: "failed" }, after)).toBe(false);
+    expect(reopen({ status: "cancelled" }, { at: new Date("2027-04-02T16:00:00Z"), actor: "kyle:site" } as never)).toBe(false);
+    const stopped = gwinnettLineupReopen({ pageReadAt: read, wouldSave: false });
+    expect(stopped({ status: "cancelled" }, { at: new Date("2027-04-02T16:00:00Z"), actor: "planner:gwinnett-lineup" } as never)).toBe(false);
+    expect(reopen({ status: "cancelled" }, { at: new Date("2027-04-02T16:00:00Z"), actor: "planner:gwinnett-lineup" } as never)).toBe(true);
+  });
+});
+
+describe("the automatic save is held (audit R-03)", () => {
+  it("posts nothing while a blocking exception is open, tells Kyle once, and saves once it is cleared", async () => {
+    const { db, close, deps, browser, pushes } = await setup();
+    try {
+      const ex = await raiseException(db, { leagueId: GWINNETT, kind: "unverified-write", message: "A Gwinnett roster move stopped part way: check the roster page.", blocks: true });
+      const held = await runGwinnettLineup(db, deps);
+      expect(held.outcome).toBe("not-run");
+      expect(held.note).toMatch(/held: an open exception holds automation \(unverified-write\)/);
+      expect(browser.posts.filter((p) => p.url === BASEBALL_LINEUP_SUBMIT_URL)).toEqual([]);
+      expect(await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")))).toEqual([]);
+      await runGwinnettLineup(db, { ...deps, kind: "follow-up", now: new Date(NOW.getTime() + 70 * 60_000) });
+      expect(pushes.filter((p) => p.title === "Gwinnett lineup held")).toHaveLength(1);
+      expect(pushes.find((p) => p.title === "Gwinnett lineup held")!.body).toMatch(/was not saved: an open exception holds automation/);
+      await resolveException(db, ex.id, "looked");
+      const saved = await runGwinnettLineup(db, { ...deps, kind: "follow-up", now: new Date(NOW.getTime() + 140 * 60_000) });
+      expect(saved.outcome).toBe("saved");
+      expect((await db.select().from(exceptions).where(eq(exceptions.kind, "gwinnett-lineup-held"))).map((e) => e.status)).toEqual(["resolved"]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("a run that stops still books the day (audit R-02)", () => {
+  it("books the later slates and a retry, and the push says when the next try is", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      const made: Array<{ at: string; reason: string; kind?: string; attempt?: number }> = [];
+      const run = runGwinnettLineup(db, {
+        ...deps,
+        openFods: () => {
+          throw new Error("Browserless is down");
+        },
+        book: async (b) => void made.push({ at: b.at.toISOString(), reason: b.reason, ...(b.kind ? { kind: b.kind } : {}), ...(b.attempt ? { attempt: b.attempt } : {}) }),
+      });
+      const e = await run.then(
+        () => undefined,
+        (x: unknown) => x,
+      );
+      expect(e).toBeInstanceOf(GwinnettRunError);
+      // The day's two later slates (no page stored yet: every club's), and the morning again 30 minutes on.
+      expect(made.filter((m) => !m.kind)).toHaveLength(2);
+      expect(made.find((m) => m.kind === "morning")).toEqual({ at: "2026-12-11T17:00:00.000Z", reason: "retry 1 of the 08:30 run", kind: "morning", attempt: 2 });
+      const message = gwinnettFailureMessage(e);
+      expect(message).toBe("Gwinnett's lineup run stopped: Browserless is down. Gwinnett's lineup was not set by this run. The next try is at 9:00 AM PT (retry 1 of the 08:30 run).");
+      // The last retry books no other: the next try named is the first later slate.
+      const last = await runGwinnettLineup(db, { ...deps, attempt: 3, openFods: () => { throw new Error("Browserless is down"); } }).then(() => undefined, (x: unknown) => x);
+      expect((last as GwinnettRunError).info.booked.some((b) => b.kind === "morning")).toBe(false);
+      expect(gwinnettFailureMessage(last)).toMatch(/The next try is at \d+:\d\d [AP]M PT \(before the /);
+      // A follow-up with nothing booked after it says so.
+      expect(gwinnettFailureMessage(new GwinnettRunError(new Error("x"), { date: DATE, kind: "follow-up", booked: [] }))).toMatch(/No other run is booked today: the next is tomorrow morning's\.$/);
+      expect(gwinnettFailureMessage(new GwinnettRunError(new Error("x"), { date: DATE, kind: "morning", booked: [], lineup: { outcome: "saved", note: "confirmed from the re-read" } }))).toMatch(/The lineup was saved and confirmed before that/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a planner started after 8:30 books the morning run for now, unless a lineup run of today left a heartbeat", async () => {
+    const { db, close } = await setup();
+    try {
+      const real = { ...cfg, regularSeason: { start: "2027-03-24", end: "2027-09-26" } };
+      const ten = new Date("2027-04-02T17:00:00Z"); // 10:00 AM PDT
+      expect(gwinnettMorningBooking(ten, real)).toBeUndefined();
+      expect(gwinnettMorningBooking(ten, real, { late: true })).toEqual({ at: ten, reason: "08:30 lineup", idempotencyKey: "gwinnett|lineup|2027-04-02T15:30:00.000Z" });
+      // Past 8 PM PT the day's slates are under way: tomorrow's planner books the next.
+      expect(gwinnettMorningBooking(new Date("2027-04-03T03:30:00Z"), real, { late: true })).toBeUndefined();
+      expect(await gwinnettRanToday(db, ten)).toBe(false);
+      await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: GWINNETT, reason: "08:30 lineup", now: new Date("2027-04-02T15:31:00Z"), tz: "America/Los_Angeles" });
+      expect(await gwinnettRanToday(db, ten)).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("what the pushes say is true (audits B-20, B-21, B-06)", () => {
+  it("a lineup saved before the roster page failed is told as saved, with the moves not read (B-20)", async () => {
+    const { db, close, deps, browser, pushes } = await setup();
+    try {
+      const noRoster = {
+        get: async (u: string) => {
+          if (u === baseballUrls.roster(GWINNETT_TEAM_ID)) throw new Error("the roster page timed out");
+          return browser.get(u);
+        },
+        postJson: (u: string, b: unknown) => browser.postJson(u, b),
+        postForm: (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => browser.postForm!(u, f, enc),
+      };
+      const r = await runGwinnettLineup(db, { ...deps, openFods: () => noRoster });
+      expect(r.outcome).toBe("saved");
+      expect(r.movesNote).toMatch(/the roster page timed out/);
+      expect(pushes.find((p) => p.kind === "gwinnett-lineup")!.title).toBe("Gwinnett lineup saved: 14 changes");
+      expect(pushes.filter((p) => p.kind === "gwinnett-moves-not-read").map((p) => p.title)).toEqual(["Gwinnett: IL moves and pickups not looked at"]);
+      expect((await db.select().from(exceptions).where(eq(exceptions.kind, "gwinnett-moves-not-read")))).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a pickup's push promises one bid at the price shown, not an escalator (B-21)", async () => {
+    const { db, close, pushes, deps } = await setup();
+    try {
+      await runGwinnettLineup(db, deps);
+      const body = pushes.find((p) => p.kind === "gwinnett-pickup")!.body;
+      expect(body).toMatch(/Approve and the cloud bids on FODS once, at \$[\d.,]+[kM]?/);
+      expect(body).toMatch(/nothing raises it by itself/);
+      expect(body).not.toMatch(/raises? .* up to/i);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a lineup FODS took although its row ended under the save keeps the row's status and is told (B-06)", async () => {
+    const { db, close, deps, browser, pushes } = await setup();
+    try {
+      // Kyle's Reject lands inside the save: the form goes through, the confirm is refused.
+      const racing = {
+        get: (u: string) => browser.get(u),
+        postJson: (u: string, b: unknown) => browser.postJson(u, b),
+        postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => {
+          const [row] = await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")));
+          await applyDecision(db, { actionIds: [row!.id], decision: "reject", actor: "kyle:site" });
+          return browser.postForm!(u, f, enc);
+        },
+      };
+      await runGwinnettLineup(db, { ...deps, openFods: () => racing });
+      const [row] = await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")));
+      expect(row!.status).toBe("cancelled");
+      const ex = await db.select().from(exceptions).where(eq(exceptions.kind, "wrote-after-end"));
+      expect(ex).toHaveLength(1);
+      expect(ex[0]!.blocks).toBe(false);
+      expect(ex[0]!.message).toMatch(/was saved on FODS although its row was cancelled/);
+      expect((await db.select().from(actionEvents).where(eq(actionEvents.actionId, row!.id))).some((e) => /saved on FODS although/.test(e.note ?? ""))).toBe(true);
+      expect(pushes.find((p) => /a lineup was saved although it was cancelled/.test(p.title))).toBeDefined();
+      expect(pushes.find((p) => /^Gwinnett lineup saved/.test(p.title))).toBeUndefined();
     } finally {
       await close();
     }

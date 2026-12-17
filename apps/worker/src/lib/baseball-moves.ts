@@ -90,6 +90,15 @@ const MOVES_RETRIES = 2;
 /** From this Pacific hour the morning's jobs no longer wait for today's desk read (audit R-12; as the news watch). */
 export const WITHOUT_DESK_FROM_HOUR = 11;
 
+/** Whether the offseason plan still has a moves run on the Pacific day of `at` (the watchdog's next-run mark). */
+export function movesActiveOn(at: Date, plan: () => OffseasonMovesPlan = offseasonMovesConfig): boolean {
+  try {
+    return !offseasonOver(plan(), pacificDay(at));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The Hawks executor's pass starts the morning's run once today's desk read is in and today's run is not; `start` triggers
  * the task with a key for the day in the global scope (a plain string from inside a task is scoped to that run in

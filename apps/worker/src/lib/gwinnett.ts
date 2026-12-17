@@ -46,7 +46,7 @@ import {
   setBaseballLineup,
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type EndingEvent, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
@@ -58,6 +58,7 @@ import { ledgerMoves } from "./baseball-moves";
 import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
 import { repoFile } from "./env";
 import { GWINNETT_PITCHING_KIND, type PitchingConfig, contextFrom, matchupFile, pitcherGainFor, pitchingUrls, pitchingWeekPushText, planGwinnettPitching, startAdjustFor } from "./gwinnett-pitching";
+import { HEARTBEAT_KIND } from "./watchdog";
 import type { MatchupContext } from "@fa/planner/mlb-pitching";
 
 export const GWINNETT = "gwinnett";
@@ -69,6 +70,15 @@ export const MOVES_ACTOR = "planner:gwinnett-moves";
 export const GWINNETT_EXECUTOR = "executor:fods-baseball";
 export const GWINNETT_ROSTER_CHECK_KIND = "gwinnett-roster-check";
 export const GWINNETT_SEASON_DATES = "gwinnett-season-dates";
+/** The automatic lineup save was held by an open blocking exception or a pause (audit R-03): told once a day, holds nothing itself. */
+export const GWINNETT_LINEUP_HELD = "gwinnett-lineup-held";
+/** The roster page could not be read after the lineup was dealt with (audit B-20): told once, holds nothing. */
+export const GWINNETT_MOVES_NOT_READ = "gwinnett-moves-not-read";
+/** A failed morning run is tried again this many times, this far apart (audit R-02). */
+export const MORNING_RETRIES = 2;
+export const MORNING_RETRY_MINUTES = 30;
+/** A planner started after the morning time still books the day's run until this Pacific hour (audit R-02). */
+export const LATE_MORNING_UNTIL_HOUR = 20;
 const OPEN = ["proposed", "awaiting_approval", "alerted", "submitted"] as const;
 
 export interface GwinnettLineupConfig {
@@ -134,33 +144,103 @@ function localInstant(day: string, hhmm: string, tz = "America/Los_Angeles"): Da
   return new Date(guess.getTime() + (utc.getTime() - shown.getTime()));
 }
 
-/** The morning run's booking for today (Pacific): a regular-season day's lineup, or a spring window day's roster check;
- * undefined on any other day or once its time has passed. */
-export function gwinnettMorningBooking(now: Date, cfg: GwinnettLineupConfig): { at: Date; reason: string; idempotencyKey: string } | undefined {
+/** One run to book: when, why (the heartbeat's reason), the global key, and for a retry its kind and attempt. */
+export interface GwinnettBooking {
+  at: Date;
+  reason: string;
+  idempotencyKey: string;
+  kind?: "morning" | "follow-up";
+  attempt?: number;
+}
+
+/**
+ * The morning run's booking for today (Pacific): a regular-season day's lineup, or a spring window day's roster check;
+ * undefined on any other day. Once its time has passed it is undefined too, unless the caller says no run of today is
+ * on record (`opts.late`, audit R-02: a planner started again after 8:30 AM PT): then the run is booked at once, under
+ * the same key and reason as the morning's, so a run already booked is never booked twice.
+ */
+export function gwinnettMorningBooking(now: Date, cfg: GwinnettLineupConfig, opts: { late?: boolean } = {}): GwinnettBooking | undefined {
   const day = pacific(now);
   const spring = inSpringWindow(cfg, day);
   if (!inRegularSeason(cfg, day) && !spring) return undefined;
-  const at = localInstant(day, cfg.morningPT);
-  if (at <= now) return undefined;
-  return { at, reason: `${cfg.morningPT} ${spring ? "spring roster check" : "lineup"}`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` };
+  const morning = localInstant(day, cfg.morningPT);
+  const reason = `${cfg.morningPT} ${spring ? "spring roster check" : "lineup"}`;
+  const idempotencyKey = `${GWINNETT}|lineup|${morning.toISOString()}`;
+  if (morning > now) return { at: morning, reason, idempotencyKey };
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(now));
+  if (!opts.late || hour >= LATE_MORNING_UNTIL_HOUR) return undefined;
+  return { at: now, reason, idempotencyKey };
+}
+
+/** Whether a Gwinnett lineup run of today (Pacific) left a heartbeat: the planner books no late run then. */
+export async function gwinnettRanToday(db: Db, now: Date): Promise<boolean> {
+  const [row] = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${GWINNETT_LINEUP_TASK}`), eq(snapshots.periodKey, pacific(now))))
+    .limit(1);
+  return !!row;
+}
+
+/** The retry of a failed morning run (audit R-02): 30 minutes on, twice at most, keyed on the day and the attempt. */
+export function gwinnettRetryBooking(now: Date, date: string, attempt: number, cfg: Pick<GwinnettLineupConfig, "morningPT">): GwinnettBooking | undefined {
+  if (attempt > MORNING_RETRIES) return undefined;
+  const at = new Date(now.getTime() + MORNING_RETRY_MINUTES * 60_000);
+  return { at, reason: `retry ${attempt} of the ${cfg.morningPT} run`, idempotencyKey: `${GWINNETT}|lineup|retry|${date}|${attempt}`, kind: "morning", attempt: attempt + 1 };
+}
+
+const ptClock = (d: Date) => d.toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
+
+/**
+ * A lineup run that stopped (audit R-02, B-20): the error, what the run had booked by then (the later slates, a retry)
+ * and the lineup's result when the stop came after it. The task's push is built from it (`gwinnettFailureMessage`).
+ */
+export class GwinnettRunError extends Error {
+  readonly signIn: boolean;
+  constructor(
+    cause: unknown,
+    readonly info: { date: string; kind: "morning" | "follow-up"; booked: GwinnettBooking[]; lineup?: Pick<GwinnettLineupSnapshot, "outcome" | "note"> },
+  ) {
+    super((cause as Error)?.message ?? String(cause));
+    this.name = "GwinnettRunError";
+    this.signIn = cause instanceof LoginRequiredError;
+  }
+}
+
+/** What the push says of a run that stopped: what was saved, never "not set" after a save, and when the next try is. */
+export function gwinnettFailureMessage(e: unknown): string {
+  const info = e instanceof GwinnettRunError ? e.info : undefined;
+  const signIn = e instanceof GwinnettRunError ? e.signIn : e instanceof LoginRequiredError;
+  const why = signIn ? "FODS asked for a sign-in the stored login did not get past" : `Gwinnett's lineup run stopped: ${((e as Error)?.message ?? String(e)).slice(0, 300)}`;
+  const lineup = info?.lineup;
+  const done = !lineup
+    ? "Gwinnett's lineup was not set by this run."
+    : lineup.outcome === "saved"
+      ? `The lineup was saved and confirmed before that (${lineup.note}); what came after it was not done.`
+      : lineup.outcome === "unchanged"
+        ? "The lineup on FODS was already the best before that; what came after it was not done."
+        : `The lineup's own result before that: ${lineup.outcome} (${lineup.note}).`;
+  const next = [...(info?.booked ?? [])].sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+  const when = next ? `The next try is at ${ptClock(next.at)} PT (${next.reason}).` : "No other run is booked today: the next is tomorrow morning's.";
+  return `${why}. ${done} ${when}${signIn ? " If it keeps failing, sign in on FODS and check the stored login." : ""}`;
 }
 
 /**
  * The day's later runs: `leadMinutes` before the first pitch of each later slate among Gwinnett's clubs, a slate being the
  * games starting within two hours of its first; only those still ahead by the lead plus 30 minutes, at most `followUps`.
  */
-export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): Array<{ at: Date; reason: string; idempotencyKey: string }> {
+export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): GwinnettBooking[] {
   const lead = cfg.leadMinutes * 60_000;
   const starts = [...new Set([...gwinnettClubs].map((id) => clubs.get(id)?.firstPitch).filter((s): s is string => !!s))]
     .map((s) => new Date(s))
     .filter((d) => d.getTime() - lead > now.getTime() + 30 * 60_000)
     .sort((a, b) => a.getTime() - b.getTime());
-  const out: Array<{ at: Date; reason: string; idempotencyKey: string }> = [];
+  const out: GwinnettBooking[] = [];
   let covered = 0;
   for (const s of starts) {
     if (s.getTime() < covered || out.length >= cfg.followUps) continue;
     const at = new Date(s.getTime() - lead);
-    out.push({ at, reason: `before the ${s.toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` });
+    out.push({ at, reason: `before the ${ptClock(s)} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` });
     covered = s.getTime() + 2 * 3_600_000;
   }
   return out;
@@ -181,6 +261,7 @@ export function gwinnettPlayers(page: BaseballRosterPage, rates: DayRates): Gwin
       ...(rate?.mlbam ? { mlbam: rate.mlbam } : {}),
       // Three option years to start (CBA "Rosters"); a sixth send-down in a season needs waivers.
       optionable: !!opts && opts.years < 3 && opts.thisSeason < 5,
+      positions: p.positions,
     });
   }
   return out;
@@ -229,8 +310,10 @@ export interface GwinnettRunDeps {
   /** The cloud FODS browser with the lineup write (and nothing else) allowed. */
   openFods: () => FodsBrowser & { close?: () => Promise<void> };
   notify: (p: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; kind: string; priority?: 1 | 2 | 3 | 4 | 5 }) => Promise<void>;
-  /** Book a later run (the task's own trigger with a delay and a global key). */
-  book?: (b: { at: Date; reason: string; idempotencyKey: string }) => Promise<void>;
+  /** Book a later run (the task's own trigger with a delay and a global key): a later slate's, or a failed morning's retry. */
+  book?: (b: GwinnettBooking) => Promise<void>;
+  /** Which try of the morning run this is (1 when left out): a failed one books the next, `MORNING_RETRIES` at most. */
+  attempt?: number;
   /** Store the wake token so Approve starts the executor at once. */
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
   config?: GwinnettLineupConfig;
@@ -243,6 +326,10 @@ export interface GwinnettRunResult {
   outcome?: GwinnettLineupSnapshot["outcome"];
   changes?: number;
   booked?: string[];
+  /** The same runs with their reasons, for the task's heartbeat (the watchdog follows each: audit R-04). */
+  bookedRuns?: Array<{ at: string; reason: string }>;
+  /** The roster page was not read after the lineup (audit B-20): why, in a line. The lineup's result stands. */
+  movesNote?: string;
   ilMoves?: string[];
   pickups?: string[];
   callUps?: string[];
@@ -257,11 +344,67 @@ function samePlacement(plan: BaseballLineupPlan, saved: Record<string, string> |
   return plan.lineup.every((a) => saved[a.id] === a.slot);
 }
 
-/** One lineup run: read, plan, save by itself (tier auto), push what changed; in the morning, IL moves and pickups. */
+/** What a run has done so far, kept outside it so a stop part way still says it (audits R-02, B-20). */
+interface RunState {
+  /** MLB's day for each club, once the schedule was read. */
+  clubs?: Map<number, TeamDay>;
+  /** The later slates were booked (from FODS's page): the catch books none again. */
+  followUpsBooked: boolean;
+  booked: GwinnettBooking[];
+  /** The lineup's result, once it was dealt with. */
+  lineup?: Pick<GwinnettLineupSnapshot, "outcome" | "note">;
+}
+
+/** Gwinnett's clubs on a lineup page: the clubs of its players not in the minors or on the IL. */
+const clubsOn = (page: LineupPage): Set<number> => new Set(page.rows.filter((r) => !r.minors && !r.il).map((r) => mlbTeamId(r.mlbTeam)).filter((x): x is number => x !== undefined));
+
+/**
+ * One lineup run: read, plan, save by itself (tier auto), push what changed; in the morning, IL moves and pickups.
+ *
+ * A run that stops throws a `GwinnettRunError` after booking what the day still needs (audit R-02): the later slates
+ * whenever MLB's schedule was read (from FODS's page, else the last page stored, else every club playing), and for a
+ * morning run that set no lineup one retry 30 minutes on. The error carries those bookings and the lineup's result.
+ */
 export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<GwinnettRunResult> {
   const cfg = deps.config ?? gwinnettLineupConfig();
+  const date = easternDay(deps.now);
+  const state: RunState = { followUpsBooked: false, booked: [] };
+  const book = async (list: readonly GwinnettBooking[]) => {
+    for (const b of list) {
+      if (state.booked.some((x) => x.idempotencyKey === b.idempotencyKey)) continue;
+      try {
+        await deps.book?.(b);
+        if (deps.book) state.booked.push(b);
+      } catch (e) {
+        deps.warn?.("gwinnett: a later lineup run was not booked", { at: b.at.toISOString(), error: (e as Error).message });
+      }
+    }
+  };
+  try {
+    const result = await runGwinnettDay(db, deps, cfg, date, state, book);
+    if (state.booked.length) {
+      result.booked = state.booked.map((b) => b.at.toISOString());
+      result.bookedRuns = state.booked.map((b) => ({ at: b.at.toISOString(), reason: b.reason }));
+    }
+    return result;
+  } catch (e) {
+    // The later slates, whatever stopped the run: the same keys as the morning's bookings, so none is booked twice.
+    if (state.clubs && !state.followUpsBooked) {
+      const last = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND).catch(() => undefined);
+      const mine = last ? clubsOn(last.payload.page) : new Set(state.clubs.keys());
+      await book(gwinnettFollowUps(state.clubs, mine.size ? mine : new Set(state.clubs.keys()), deps.now, cfg));
+    }
+    // A morning that set no lineup is tried again; one that saved it and stopped later is not.
+    if (deps.kind === "morning" && !state.lineup) {
+      const retry = gwinnettRetryBooking(deps.now, date, deps.attempt ?? 1, cfg);
+      if (retry) await book([retry]);
+    }
+    throw new GwinnettRunError(e, { date, kind: deps.kind, booked: state.booked, ...(state.lineup ? { lineup: state.lineup } : {}) });
+  }
+}
+
+async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string, state: RunState, book: (list: readonly GwinnettBooking[]) => Promise<void>): Promise<GwinnettRunResult> {
   const { now } = deps;
-  const date = easternDay(now);
   // The morning run first closes Gwinnett's asks Kyle did not approve in time (audit B-02), so the pickups and roster
   // moves read them as lapsed (left alone 3 days: `leftAlone`) and not as waiting. Never fails the run.
   if (deps.kind === "morning") {
@@ -303,6 +446,7 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   const games = playableGames(parseMlbSchedule(schedule.json, date));
   if (!games.length) return { date, note: `no MLB games on ${date}: nothing to set` };
   const clubs = teamDays(games);
+  state.clubs = clubs;
   const tx = got.find((g) => g.url === urls[1]);
   const events = tx?.json ? parseMlbRosterEvents(tx.json) : [];
   if (tx && !tx.json) deps.warn?.("gwinnett: MLB's roster moves were not read; no IL moves this morning", { error: tx.error });
@@ -321,13 +465,40 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
     if (samePlacement(replan, prior.payload.saved)) return { date, note: "the best lineup is the one saved this morning: FODS not opened", outcome: "unchanged", changes: 0 };
   }
 
+  const daysLeft = Math.max(0, Math.round((Date.parse(`${cfg.regularSeason.end}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86_400_000) + 1);
+  const spMax = cfg.callUps?.spMax ?? 6;
+  const pickupsDay = deps.kind === "morning" && pacificWeekday(now) === cfg.pickups.weekday;
+  // The pickups' pitchers are priced before FODS is opened (audit P-11: the step used to run inside the browser's
+  // billed session), on the last lineup page stored; the prices stand when this morning's page has the same pitchers.
+  let priced: { gain: ReturnType<typeof pitcherGainFor>; pool: PickupCandidate[] } | undefined;
+  if (pickupsDay && cfg.pitching) {
+    try {
+      const last = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND);
+      const pool = await freeAgentPool(db, rates);
+      if (last) {
+        const gain = pitcherGainFor({ page: last.payload.page, rates, spCap: last.payload.plan.caps?.SP ?? 2, rpCap: last.payload.plan.caps?.RP ?? 4, daysLeft, spMax });
+        for (const c of pool) gain(c);
+        priced = { gain, pool };
+      }
+    } catch (e) {
+      deps.warn?.("gwinnett pickups: the pitchers were not priced ahead; priced with the page open", { error: (e as Error).message });
+    }
+  }
+
   const browser = deps.openFods();
   const result: GwinnettRunResult = { date, note: "" };
   try {
     const got = await browser.get(baseballLineupUrl({ teamId: GWINNETT_TEAM_ID, date }));
     if (isSignInPage(got)) throw new LoginRequiredError(got.finalUrl);
     if (got.status >= 400) throw new Error(`FODS answered HTTP ${got.status} for the Lineup page`);
+    // The reopen rule compares a row's end with this read (audit B-05): the wall clock, as the ledger's events are.
+    const pageReadAt = new Date();
     const page = toPage(parseBaseballLineupPage(got.html));
+    if (deps.kind === "morning") {
+      // The later slates' runs, before anything else can stop the run.
+      await book(gwinnettFollowUps(clubs, clubsOn(page), now, cfg));
+      state.followUpsBooked = true;
+    }
     const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
     const snap: GwinnettLineupSnapshot = {
       date,
@@ -339,7 +510,8 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
       note: "",
       clubs: [...clubs].map(([teamId, d]) => ({ teamId, games: d.games, firstPitch: d.firstPitch, lineupsPosted: d.lineupsPosted })),
     };
-    const lineup = await saveLineup(db, { browser, page, plan, ruleset, now, date, deps });
+    const lineup = await saveLineup(db, { browser, page, pageReadAt, plan, ruleset, now, date, deps });
+    state.lineup = { outcome: lineup.outcome, note: lineup.note };
     Object.assign(snap, lineup);
     await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: GWINNETT_LINEUP_KIND, periodKey: date, fetchedAt: now, payload: snap });
     result.outcome = snap.outcome;
@@ -347,23 +519,9 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
     result.note = snap.note;
 
     if (deps.kind === "morning") {
-      // The later slates' runs.
-      const mine = new Set(page.rows.filter((r) => !r.minors && !r.il).map((r) => mlbTeamId(r.mlbTeam)).filter((x): x is number => x !== undefined));
-      const later = gwinnettFollowUps(clubs, mine, now, cfg);
-      result.booked = [];
-      for (const b of later) {
-        try {
-          await deps.book?.(b);
-          result.booked.push(b.at.toISOString());
-        } catch (e) {
-          deps.warn?.("gwinnett: a later lineup run was not booked", { at: b.at.toISOString(), error: (e as Error).message });
-        }
-      }
       // The pitching week: the reads already made, nothing opened.
       const spCap = plan.caps.SP ?? 2;
       const rpCap = plan.caps.RP ?? 4;
-      const daysLeft = Math.max(0, Math.round((Date.parse(`${cfg.regularSeason.end}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86_400_000) + 1);
-      const spMax = cfg.callUps?.spMax ?? 6;
       let pitching: ReturnType<typeof planGwinnettPitching> | undefined;
       if (ctx && cfg.pitching && rangeRead?.json) {
         try {
@@ -376,28 +534,38 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
           deps.warn?.("gwinnett pitching: no plan this morning", { error: (e as Error).message });
         }
       } else if (rangeRead && !rangeRead.json) deps.warn?.("gwinnett pitching: MLB's schedule around today was not read; no plan this morning", { error: rangeRead.error });
-      const pickupsDay = pacificWeekday(now) === cfg.pickups.weekday;
-      // IL moves and pickups need the roster page (counts, options, money).
+      // IL moves and pickups need the roster page (counts, options, money). A stop here never undoes what the run said
+      // of the lineup (audit B-20): it is its own note, its own exception and one push.
       try {
         const rp = await browser.get(baseballUrls.roster(GWINNETT_TEAM_ID));
         if (isSignInPage(rp)) throw new LoginRequiredError(rp.finalUrl);
         const roster = parseBaseballRoster(rp.html);
+        const odd = roster.players.filter((p) => p.statusUnrecognised);
+        if (odd.length) deps.warn?.("gwinnett: roster statuses not recognised; those players are left out of the moves", { players: odd.map((p) => `${p.name}: "${p.statusText}"`) });
         const players = gwinnettPlayers(roster, rates);
         const counts = rosterCounts(roster);
-        if (counts && events.length) result.ilMoves = await proposeIlMoves(db, { players, counts, events: ilStates(events), now, date, cfg, deps });
+        const sp = roster.counts["SP on 26-Man"];
+        if (counts && events.length) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStates(events), now, date, cfg, deps });
         if (counts && levels?.size && cfg.callUps) {
           const start = Date.parse(`${cfg.regularSeason.start}T12:00:00Z`);
           const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);
           const restOfSeason = Math.max(0, Math.min(1, (end - now.getTime()) / (end - start)));
-          result.callUps = await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason, now, date, cfg, deps });
+          result.callUps = await proposeCallUps(db, { players, counts, levels, spOnActive: sp?.n, restOfSeason, now, date, cfg, deps });
         }
         if (counts && pickupsDay) {
-          const pitcherGain = cfg.pitching ? pitcherGainFor({ page, rates, roster: players, spCap, rpCap, daysLeft, spMax }) : undefined;
-          result.pickups = await proposePickups(db, { browser, roster, players, counts, rates, ruleset, now, date, cfg, deps, ...(pitcherGain ? { pitcherGain } : {}) });
+          const live = cfg.pitching ? pitcherGainFor({ page, rates, spCap, rpCap, daysLeft, spMax }) : undefined;
+          // The prices made before the browser opened stand when the page has the same pitchers and slots.
+          const pitcherGain = live && priced && priced.gain.signature === live.signature ? priced.gain : live;
+          result.pickups = await proposePickups(db, { browser, roster, players, counts, rates, ruleset, now, date, cfg, deps, ...(priced ? { pool: priced.pool } : {}), ...(pitcherGain ? { pitcherGain } : {}) });
         }
+        await resolveOpenExceptions(db, GWINNETT, GWINNETT_MOVES_NOT_READ, "the roster page was read again").catch(() => undefined);
       } catch (e) {
-        if (e instanceof LoginRequiredError) throw e;
+        const signIn = e instanceof LoginRequiredError;
+        result.movesNote = `IL moves, call-ups and pickups not looked at: ${signIn ? "FODS asked for a sign-in on the roster page" : (e as Error).message.slice(0, 200)}`;
         deps.warn?.("gwinnett: IL moves and pickups not looked at this morning", { error: (e as Error).message });
+        const message = `Gwinnett's ${result.movesNote}. The lineup's own result stands: ${snap.outcome} (${snap.note}). Tomorrow morning's run looks again.`;
+        const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_MOVES_NOT_READ, message, blocks: false, dedupeOn: "Gwinnett's IL moves" }).catch(() => undefined);
+        if (raised?.created) await deps.notify({ title: "Gwinnett: IL moves and pickups not looked at", body: message, mode: "info", kind: "gwinnett-moves-not-read", priority: 3 }).catch(() => undefined);
       }
       if (pitching && pickupsDay) {
         try {
@@ -504,16 +672,51 @@ async function proposeCallUps(
   return out;
 }
 
+/**
+ * When a lineup run records again a lineup whose row has ended (audit B-05, the Hawks' BUG-004 carried over): the row
+ * is made again, as its next revision, when the Lineup page read by this run still differs from the plan and that read
+ * is newer than the row's end (a row that may have reached FODS, failed after a post or confirmed and since changed on
+ * the page, is never sent again on older information). Never a lineup Kyle rejected himself; and a row the run's own
+ * policy cancelled is not made again while the policy would cancel it again (`wouldSave` false: Stop still on).
+ */
+export function gwinnettLineupReopen(opts: { pageReadAt: Date; wouldSave: boolean }): (existing: Pick<Action, "status">, ending: EndingEvent | undefined) => boolean {
+  return (existing, ending) => {
+    if (rejectedByKyle(existing, ending)) return false;
+    if (existing.status === "cancelled" && ending?.actor === LINEUP_ACTOR && !opts.wouldSave) return false;
+    return !ending || opts.pageReadAt.getTime() > ending.at.getTime();
+  };
+}
+
+/** Why the automatic save is held (audit R-03): Stop or a pause, or an open blocking exception; undefined when clear. */
+async function lineupHold(db: Db): Promise<string | undefined> {
+  if (await isPaused(db, GWINNETT, "set_lineup")) return "Stop is on (or Gwinnett's lineups are paused)";
+  const blocking = await openExceptions(db, GWINNETT);
+  if (blocking.length) return `an open exception holds automation (${[...new Set(blocking.map((e) => e.kind))].join(", ")}): clear it on the site once you have looked`;
+  return undefined;
+}
+
 async function saveLineup(
   db: Db,
-  input: { browser: FodsBrowser; page: LineupPage; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps },
+  input: { browser: FodsBrowser; page: LineupPage; pageReadAt: Date; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps },
 ): Promise<Pick<GwinnettLineupSnapshot, "outcome" | "note" | "saved">> {
   const { page, plan, date, deps } = input;
   const current = Object.fromEntries(page.rows.map((r) => [r.id, r.slot]));
   if (!plan.changes.length) return { outcome: "unchanged", note: `the lineup on FODS is already the best (${plan.total} pts projected)`, saved: current };
   const season = Number(date.slice(0, 4));
   const subject = `Gwinnett lineup ${date}: ${plan.changes.length} change${plan.changes.length === 1 ? "" : "s"} (+${Math.round((plan.total - plan.current) * 10) / 10} pts)`;
+  // Stop, a pause or an open blocking exception (the `unverified-write` a roster move that stopped part way raises, or
+  // one that holds every league) holds the save before anything is recorded or posted (audit R-03). One push a day.
+  const hold = await lineupHold(db);
+  if (hold) {
+    const message = `Gwinnett's lineup for ${date} was not saved: ${hold}. ${plan.changes.length} change${plan.changes.length === 1 ? "" : "s"} waiting; the next lineup run tries again.`;
+    const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_LINEUP_HELD, message, blocks: false, dedupeOn: `Gwinnett's lineup for ${date} was not saved` }).catch(() => undefined);
+    if (raised?.created) await deps.notify({ title: "Gwinnett lineup held", body: message, mode: "info", kind: "gwinnett-lineup", priority: 4 }).catch(() => undefined);
+    return { outcome: "not-run", note: `held: ${hold}` };
+  }
   const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
+  const { settings } = await settingsInForce(db, GWINNETT);
+  const level = executionPolicy(settings.automation?.set_lineup);
+  const wouldSave = level !== "never" && (verdict.outcome === "act" || verdict.outcome === "ask");
   const text = lineupPushText(plan, { saved: true });
   const r = await recordIntent(db, {
     leagueId: GWINNETT,
@@ -523,10 +726,18 @@ async function saveLineup(
     actor: LINEUP_ACTOR,
     explanation: { expected: plan.total, currentExpected: plan.current, summary: subject, text: text.body, notes: plan.notes, ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
     approvalExpiresAt: new Date(input.now.getTime() + 8 * 3_600_000),
+    // The plan has changes only when FODS's page, read by this run, differs from it: a row of the same lineup that
+    // ended is made again (audit B-05: a later slate's run used to find the dead row and save nothing, all day).
+    reopenTerminal: gwinnettLineupReopen({ pageReadAt: input.pageReadAt, wouldSave }),
   });
-  if (!r.created && r.action.status !== "proposed") return { outcome: "unchanged", note: `this lineup was already ${r.action.status} (${r.action.id})`, saved: current };
-  const { settings } = await settingsInForce(db, GWINNETT);
-  const level = executionPolicy(settings.automation?.set_lineup);
+  if (!r.created && r.action.status !== "proposed") {
+    const st = r.action.status;
+    // Still open: on Kyle's to-do, or approved and the executor's to save. Nothing more to do here, and no second push.
+    if (st === "awaiting_approval" || st === "alerted") return { outcome: "waiting", note: `this lineup is already waiting on Kyle's Approve (${r.action.id})` };
+    if (st === "submitted") return { outcome: "waiting", note: `this lineup is approved and not saved yet: the executor's next pass saves it (${r.action.id})` };
+    // Ended and not made again: Kyle rejected it, or the policy that cancelled it still stands. Never "unchanged".
+    return { outcome: "not-run", note: `not saved: this lineup's row is ${st} and is not made again (${r.action.id})` };
+  }
   if (verdict.outcome !== "act" || level === "never") {
     if (verdict.outcome === "ask" && level !== "never") {
       await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: verdict.reasons.join("; ") });
@@ -541,20 +752,44 @@ async function saveLineup(
   if (!sub.submitted) return { outcome: "not-run", note: `the row could not be submitted (${r.action.id})` };
   const res = await runLineupRow(db, input.browser, r.action.id, { date, lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), ruleset: input.ruleset });
   if (res.outcome === "confirmed") {
+    await resolveOpenExceptions(db, GWINNETT, GWINNETT_LINEUP_HELD, "a later lineup run saved the lineup").catch(() => undefined);
     await deps.notify({ ...text, mode: "info", kind: "gwinnett-lineup", priority: 3 });
     return { outcome: "saved", note: res.note, saved: res.saved };
+  }
+  if (res.afterEnd) {
+    // FODS has the lineup although the row ended while it was being saved (audit B-06): said as it is.
+    await deps.notify({ ...res.afterEnd, mode: "info", kind: "gwinnett-lineup", priority: 4 });
+    return { outcome: "saved", note: res.note, ...(res.saved ? { saved: res.saved } : {}) };
   }
   await deps.notify({ title: "Gwinnett lineup not saved", body: `${res.posted ? "It was sent to FODS but the re-read did not show it: check the Lineup page." : "Nothing was changed on FODS:"} ${res.note}`, mode: "info", kind: "gwinnett-lineup", priority: 4 });
   return { outcome: "failed", note: res.note };
 }
 
+/** How a row that ended under a save reads in a push ("you cancelled it", "it had expired"). */
+const endedWords = (ended: string) => (ended === "cancelled" ? "it was cancelled" : `it had ${ended}`);
+
 /** Save one submitted lineup row and settle it from FODS's re-read. */
-async function runLineupRow(db: Db, browser: FodsBrowser, actionId: string, p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset }): Promise<{ outcome: "confirmed" | "failed"; note: string; posted: boolean; saved?: Record<string, string> }> {
+async function runLineupRow(
+  db: Db,
+  browser: FodsBrowser,
+  actionId: string,
+  p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset },
+): Promise<{ outcome: "confirmed" | "failed"; note: string; posted: boolean; saved?: Record<string, string>; afterEnd?: { title: string; body: string } }> {
   const res = await setBaseballLineup(browser, { ownTeamId: GWINNETT_TEAM_ID, date: p.date, lineup: p.lineup, ruleset: p.ruleset });
   if (res.outcome === "confirmed") {
     const note = res.posted ? `confirmed from the re-read: ${res.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on FODS (nothing posted)";
-    await transition(db, { actionId, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef: `fods:lineup:${p.date} @ ${res.verifiedAt.toISOString()}` });
-    return { outcome: "confirmed", note, posted: res.posted, saved: Object.fromEntries(res.page.rows.map((r) => [r.id, r.slot])) };
+    const platformRef = `fods:lineup:${p.date} @ ${res.verifiedAt.toISOString()}`;
+    const t = await transition(db, { actionId, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef });
+    const saved = Object.fromEntries(res.page.rows.map((r) => [r.id, r.slot]));
+    if (!t.ok) {
+      // The row ended while the save was under way (Kyle's Reject, an expiry): the ledger keeps that status (B-06).
+      const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+      if (!res.posted) return { outcome: "failed", note: `the row was ${ended}; nothing was posted (the lineup was already in place)`, posted: false, saved };
+      const message = `A Gwinnett lineup for ${p.date} was saved on FODS although its row was ${ended} while it was being saved (${note}). The ledger keeps "${ended}"; set the lineup back on FODS if you did not want it.`;
+      await reportWriteAfterEnd(db, { leagueId: GWINNETT, actionId, actor: GWINNETT_EXECUTOR, note: message, platformRef }).catch(() => undefined);
+      return { outcome: "failed", note: message, posted: true, saved, afterEnd: { title: `Gwinnett: a lineup was saved although ${endedWords(ended)}`, body: message } };
+    }
+    return { outcome: "confirmed", note, posted: res.posted, saved };
   }
   await transition(db, { actionId, from: "submitted", to: "failed", actor: GWINNETT_EXECUTOR, note: res.reason });
   if (res.posted) await raiseException(db, { leagueId: GWINNETT, actionId, kind: "unverified-write", message: `A Gwinnett lineup was sent to FODS but the re-read did not show it: ${res.reason}. Check the Lineup page.`, blocks: false });
@@ -583,11 +818,11 @@ async function leftAlone(db: Db, types: Array<"roster_move" | "fa_bid" | "waiver
 
 async function proposeIlMoves(
   db: Db,
-  input: { players: GwinnettPlayer[]; counts: RosterCounts; events: ReturnType<typeof ilStates>; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
+  input: { players: GwinnettPlayer[]; counts: RosterCounts; spOnActive?: number; spMax?: number; events: ReturnType<typeof ilStates>; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
 ): Promise<string[]> {
   const { now, date, deps } = input;
   const skip = await leftAlone(db, ["roster_move"], now);
-  const ideas = ilMoveIdeas({ roster: input.players, counts: input.counts, mlbIl: input.events, skip });
+  const ideas = ilMoveIdeas({ roster: input.players, counts: input.counts, mlbIl: input.events, skip, ...(input.spOnActive !== undefined ? { spOnActive: input.spOnActive } : {}), ...(input.spMax !== undefined ? { spMax: input.spMax } : {}) });
   const out: string[] = [];
   for (const idea of ideas) out.push(await recordMoveIdea(db, idea, { now, date, cfg: input.cfg, deps }));
   return out;
@@ -625,9 +860,32 @@ async function ownedOnAaa(db: Db): Promise<Set<string> | undefined> {
   return new Set((league.payload.rosters ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
 }
 
+/**
+ * The pickups' candidates, from the database alone (so they can be priced before FODS is opened: audit P-11): every
+ * rated player not on an AAA roster (the desk's newest read of all 30, else the values file's own free agents), and
+ * the players on the desk's newest waivers read.
+ */
+async function freeAgentPool(db: Db, rates: DayRates): Promise<PickupCandidate[]> {
+  const owned = (await ownedOnAaa(db)) ?? new Set<string>();
+  const fas: PickupCandidate[] = [];
+  for (const d of rates.byMlbam.values()) {
+    if (d.pts === undefined) continue;
+    if (owned.size ? d.fodsId && owned.has(d.fodsId) : d.fodsId) continue;
+    fas.push({ name: d.name, ...(d.fodsId ? { fodsId: d.fodsId } : {}), ...(d.mlbam ? { mlbam: d.mlbam } : {}), rate: d, source: "fa" });
+  }
+  const desk = await latestSnapshot<{ waivers?: Array<{ cells: Record<string, string>; playerId?: string }> }>(db, "baseball-desk-read", undefined, null);
+  for (const w of desk?.payload.waivers ?? []) {
+    const rate = w.playerId ? rates.byFods.get(w.playerId) : undefined;
+    if (!rate || !w.playerId) continue;
+    const salary = Number(String(Object.entries(w.cells).find(([k]) => /salary|contract/i.test(k))?.[1] ?? "").replace(/[$,]/g, ""));
+    fas.push({ name: rate.name, fodsId: w.playerId, ...(rate.mlbam ? { mlbam: rate.mlbam } : {}), rate, source: "waivers", ...(Number.isFinite(salary) && salary > 0 ? { salaryM: salary > 1000 ? salary / 1e6 : salary } : {}) });
+  }
+  return fas;
+}
+
 async function proposePickups(
   db: Db,
-  input: { browser: FodsBrowser; roster: BaseballRosterPage; players: GwinnettPlayer[]; counts: RosterCounts; rates: DayRates; ruleset: Ruleset; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps; pitcherGain?: Parameters<typeof pickupIdeas>[0]["pitcherGain"] },
+  input: { browser: FodsBrowser; roster: BaseballRosterPage; players: GwinnettPlayer[]; counts: RosterCounts; rates: DayRates; ruleset: Ruleset; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps; pool?: PickupCandidate[]; pitcherGain?: Parameters<typeof pickupIdeas>[0]["pitcherGain"] },
 ): Promise<string[]> {
   const { now, date, cfg, deps } = input;
   const read = pickupMoney(input.roster, cfg);
@@ -651,22 +909,8 @@ async function proposePickups(
   const payrollNow = Math.round(money.payrollM * 1e6) + outDollars;
   // What this run's own bids have taken of the room so far (each one's walk-away).
   let spent = 0;
-  // Who is on an AAA roster: the desk's newest read of all 30 (else the values file's own free agents).
-  const owned = (await ownedOnAaa(db)) ?? new Set<string>();
-  const fas: PickupCandidate[] = [];
-  for (const d of input.rates.byMlbam.values()) {
-    if (d.pts === undefined) continue;
-    if (owned.size ? d.fodsId && owned.has(d.fodsId) : d.fodsId) continue;
-    fas.push({ name: d.name, ...(d.fodsId ? { fodsId: d.fodsId } : {}), ...(d.mlbam ? { mlbam: d.mlbam } : {}), rate: d, source: "fa" });
-  }
-  // The desk's newest waivers read.
-  const desk = await latestSnapshot<{ waivers?: Array<{ cells: Record<string, string>; playerId?: string }> }>(db, "baseball-desk-read", undefined, null);
-  for (const w of desk?.payload.waivers ?? []) {
-    const rate = w.playerId ? input.rates.byFods.get(w.playerId) : undefined;
-    if (!rate || !w.playerId) continue;
-    const salary = Number(String(Object.entries(w.cells).find(([k]) => /salary|contract/i.test(k))?.[1] ?? "").replace(/[$,]/g, ""));
-    fas.push({ name: rate.name, fodsId: w.playerId, ...(rate.mlbam ? { mlbam: rate.mlbam } : {}), rate, source: "waivers", ...(Number.isFinite(salary) && salary > 0 ? { salaryM: salary > 1000 ? salary / 1e6 : salary } : {}) });
-  }
+  // The same candidates the pitchers were priced on before the browser opened, when they were.
+  const fas = input.pool ?? (await freeAgentPool(db, input.rates));
   const skip = await leftAlone(db, ["fa_bid", "waiver_claim"], now);
   const start = Date.parse(`${cfg.regularSeason.start}T12:00:00Z`);
   const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);
@@ -735,7 +979,7 @@ async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: st
   });
   if (!r.placed) return r.action.id;
   if (ask) await deps.arm?.(r.action.id, expiresAt);
-  const body = [idea.why, ...idea.needs.map((n) => `Needs: ${n}`), ask ? `Approve and the cloud bids on FODS (a raise after an outbid goes up to $${bid!.maxAav.toLocaleString("en-US")}, on your tap).` : "Claim him on FODS yourself."].join("\n");
+  const body = [idea.why, ...idea.needs.map((n) => `Needs: ${n}`), ask ? `Approve and the cloud bids on FODS once, at $${bid!.aav.toLocaleString("en-US")}. If another team outbids it, nothing raises it by itself: a raise (the plan would go to $${bid!.maxAav.toLocaleString("en-US")}) is yours to make on FODS.` : "Claim him on FODS yourself."].join("\n");
   await deps.notify({ title: `Gwinnett pickup: ${subject}`.slice(0, 120), body, mode: ask ? "approve" : "manual", actionId: r.action.id, expiresAt, kind: "gwinnett-pickup", priority: 3 });
   return r.action.id;
 }
@@ -750,6 +994,8 @@ export interface GwinnettExecuteResult {
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the write although the row ended while it was being sent (audit B-06): the push that says so. */
+  afterEnd?: { title: string; body: string };
 }
 
 export async function submittedGwinnett(db: Db): Promise<Action[]> {
@@ -813,7 +1059,7 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
           continue;
         }
         const r = await runLineupRow(db, browser, a.id, { date: p.date, lineup: p.lineup, ruleset: gwinnettRuleset(deps.config ?? gwinnettLineupConfig()) });
-        out.push({ actionId: a.id, type, outcome: r.outcome, note: r.note, posted: r.posted });
+        out.push({ actionId: a.id, type, outcome: r.afterEnd ? "skipped" : r.outcome, note: r.note, posted: r.posted, ...(r.afterEnd ? { afterEnd: r.afterEnd } : {}) });
         continue;
       }
       const p = a.payload as { steps?: RosterMoveStep[] };
@@ -839,8 +1085,17 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
         continue;
       }
       const note = `confirmed from the roster page's re-read: ${done.join("; ")}`;
-      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef: `fods:roster-move @ ${new Date().toISOString()}` });
-      out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note });
+      const platformRef = `fods:roster-move @ ${new Date().toISOString()}`;
+      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef });
+      if (!t.ok) {
+        // The row ended while its steps were being made (Kyle's Reject, an expiry) and FODS has them (audit B-06).
+        const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+        const message = `A Gwinnett roster move was made on FODS although its row was ${ended} while it was being made (${done.join("; ")}). The ledger keeps "${ended}"; undo it on FODS's roster page if you did not want it.`;
+        await reportWriteAfterEnd(db, { leagueId: GWINNETT, actionId: a.id, actor: GWINNETT_EXECUTOR, note: message, platformRef }).catch(() => undefined);
+        out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: { title: `Gwinnett: a roster move was made although ${endedWords(ended)}`, body: message } });
+        continue;
+      }
+      out.push({ actionId: a.id, type, outcome: "confirmed", note });
     } catch (e) {
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
       // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
@@ -853,6 +1108,7 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
 }
 
 export function gwinnettOutcomePush(r: GwinnettExecuteResult, subject: string): { title: string; body: string } | undefined {
+  if (r.afterEnd) return r.afterEnd;
   const what = r.type === "set_lineup" ? "lineup" : "roster move";
   if (r.outcome === "confirmed") return { title: `Gwinnett: ${subject}`.slice(0, 120), body: `Done on FODS, ${r.note}.` };
   if (r.outcome === "failed") return { title: `Gwinnett: ${what} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check the roster page. " : "Nothing was changed on FODS: "}${r.note}.` };
