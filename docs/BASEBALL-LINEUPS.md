@@ -4,7 +4,7 @@ Kyle's card, Fri Dec 11 2026, 8:19 AM PST, on "How should Gwinnett's daily lineu
 season starts?": **"Lineups auto, pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and
 the push lists what changed; every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's 2027
 opening day (Mar 24); nothing runs before it. The ledger: `set_lineup` at `auto`, `fa_bid`, `waiver_claim` and
-`roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`).
+`roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`). **While the ruleset is a draft** (Kyle's card, Dec 17 2026: "Ask me until it's accepted"; audit B-10) each lineup the autopilot would save by itself waits for his Approve instead; the saves start by themselves once `leagues/baseball/ruleset.v1.json` is accepted.
 
 ## The day
 

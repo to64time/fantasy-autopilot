@@ -1111,3 +1111,11 @@ Kept verbatim so nothing of the old wording is lost.
   Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
   kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
   Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
+
+**Dec 17** (Thu; the audit session)
+- "ok lets get to fixing it all", then "ok lets go down to 2 lanes" and, at 1:18 PM PST, "merge": the Dec 17 audit's
+  fixes (PR #271, every batch but 5; `AUDIT.md` "Fix status").
+- On "Decide what Gwinnett's auto lineups do while the baseball ruleset is still a draft" (audit B-10): **"Ask me until
+  it's accepted"** (his card, 1:19 PM PST; not "Accept the ruleset now" or "Keep auto on the draft"). A Gwinnett lineup
+  the autopilot would save by itself waits for his Approve while `leagues/baseball/ruleset.v1.json` `status` is not
+  "accepted" (`apps/worker/src/lib/gwinnett.ts` `DRAFT_RULESET_ASK`); accepting the ruleset is still his.

@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  GwinnettRunError, executeGwinnettSubmitted, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, DRAFT_RULESET_ASK, executeGwinnettSubmitted, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -84,6 +84,8 @@ async function setup(automation: Record<string, string> = { set_lineup: "auto", 
     now: NOW,
     kind: "morning",
     config: cfg,
+    // The real ruleset is a draft, which waits for Approve (audit B-10): the save's own tests run on an accepted copy.
+    ruleset: { ...gwinnettRuleset(cfg), status: "accepted" },
     fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/schedule") ? schedule : tx })),
     openFods: () => browser,
     notify: async (p) => void pushes.push(p),
@@ -124,6 +126,25 @@ describe("bookings", () => {
 });
 
 describe("the morning run", () => {
+  it("a draft ruleset never saves by itself: the lineup waits for Kyle's Approve with the reason (audit B-10)", async () => {
+    const { db, close, browser, pushes, armed, deps } = await setup();
+    try {
+      const draft = gwinnettRuleset(cfg);
+      expect(draft.status).not.toBe("accepted"); // when Kyle accepts the ruleset, this test's premise goes: pass a draft copy then
+      const r = await runGwinnettLineup(db, { ...deps, ruleset: undefined });
+      expect(r).toMatchObject({ date: DATE, outcome: "waiting" });
+      expect(browser.posts.filter((p) => p.url === BASEBALL_LINEUP_SUBMIT_URL)).toHaveLength(0);
+      const [row] = await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")));
+      expect(row!.status).toBe("awaiting_approval");
+      expect(armed).toContain(row!.id);
+      const push = pushes.find((p) => p.kind === "gwinnett-lineup")!;
+      expect(push.mode).toBe("approve");
+      expect(push.body).toContain(DRAFT_RULESET_ASK);
+    } finally {
+      await close();
+    }
+  });
+
   it("saves the best lineup by itself, confirms it from the re-read and pushes what changed", async () => {
     const { db, close, browser, pushes, booked, deps } = await setup();
     try {

@@ -30,6 +30,8 @@ entries as they were written.
   Slack read's rolling copy, the rival tools on the one money source). `pnpm check` on the merged branch: typecheck
   clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
   reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
+- PR #271 merged on Kyle's "merge" (1:18 PM PST). His card on B-10, "Ask me until it's accepted": a Gwinnett lineup
+  save waits for Approve while the ruleset is a draft (`DRAFT_RULESET_ASK`), in a follow-up PR.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
