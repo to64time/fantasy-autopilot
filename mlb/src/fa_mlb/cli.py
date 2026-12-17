@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 from datetime import date, datetime, timedelta
 
 from . import idmaps, lake, pit, savant, statsapi
@@ -363,6 +364,30 @@ def cmd_spring(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def _seasons(spec: str) -> list[int]:
+    out: list[int] = []
+    for part in spec.split(","):
+        a, _, b = part.strip().partition("-")
+        out += list(range(int(a), int(b or a) + 1))
+    return out
+
+
+def cmd_matchups(client: PoliteClient, args) -> None:
+    """The in-season pitching plan's inputs (docs/BASEBALL-PITCHING.md): `pull` MLB's day-by-day pitching lines and
+    season schedules (the study's starts), `file` the matchup file the worker reads
+    (fixtures/models/mlb-matchups-<season>.json; the study's adopted arm, last season's batting by pitcher hand, parks,
+    hands, rotation weights)."""
+    from . import matchups as MU, starts as ST
+
+    if args.action == "pull":
+        ST.pull_lines(client, _seasons(args.seasons), log=print)
+        return
+    out = Path(args.out or MU.HERE.parent / "fixtures" / "models" / f"mlb-matchups-{args.season}.json")
+    data = MU.write_matchup_file(args.season, out)
+    print(f"{out}: arm {data['model']['arm']}, {len(data['teams'])} clubs ({data['priorSeason']}), {len(data['parks'])} parks, "
+          f"{len(data['hands']['L']) + len(data['hands']['R'])} pitchers' hands, probables start {data['rotation']['probableHit']:.1%}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fa-mlb")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -433,6 +458,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--prospects", help="the prospect board's Gwinnett table (default: /mnt/project-files/mlb-prospects/)")
     p.add_argument("--signings", help="planned signings by name, ';'-separated (default: the bid list in force, leagues/baseball/offseason-moves.json, else the offseason plan)")
     p.add_argument("--out", default="/mnt/project-files/mlb-spring/")
+    p = sub.add_parser("matchups")
+    p.add_argument("action", choices=["pull", "file"])
+    p.add_argument("--seasons", default="2015-2026", help="pull: e.g. 2015-2026 or 2024,2025")
+    p.add_argument("--season", type=int, default=2027, help="file: the season it is for")
+    p.add_argument("--out", help="file: default fixtures/models/mlb-matchups-<season>.json")
     p = sub.add_parser("pitches")
     p.add_argument("action", choices=["pull", "pack", "status", "build", "verify"])
     p.add_argument("--root", help="the working folder (default: FA_MLB_PITCHES or data/mlb/pitches)")
@@ -451,7 +481,8 @@ def main(argv: list[str] | None = None) -> None:
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
      "values": cmd_values, "offseason": cmd_offseason, "money": cmd_money, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
-     "prospects": cmd_prospects, "spring": cmd_spring, "pt": cmd_pt, "pitches": cmd_pitches}[args.cmd](
+     "prospects": cmd_prospects, "spring": cmd_spring, "pt": cmd_pt, "pitches": cmd_pitches,
+     "matchups": cmd_matchups}[args.cmd](
         client, args)
 
 

@@ -229,8 +229,12 @@ function isHitterSlot(s: string) {
   return !RESERVE.has(s) && !PITCHER_SLOTS.has(s);
 }
 
+/** A start's context term for today (`@fa/planner/mlb-pitching` `contextTerm`, when the matchup study adopted one):
+ * points added to his points per start, and the line the push shows ("vs MIA, matchup +1.2"). */
+export type StartAdjust = (mlbam: number, day: TeamDay) => { adj: number; note: string } | undefined;
+
 /** One player's expected FODS points today. */
-export function projectPlayerDay(row: LineupPageRow, rate: DayRate | undefined, day: TeamDay | undefined, mlbam?: number): { value: number; why: string; fallback?: boolean } {
+export function projectPlayerDay(row: LineupPageRow, rate: DayRate | undefined, day: TeamDay | undefined, mlbam?: number, adjust?: StartAdjust): { value: number; why: string; fallback?: boolean } {
   const hits = row.options.some(isHitterSlot);
   const pitches = row.options.some((o) => PITCHER_SLOTS.has(o));
   const canStart = row.options.includes("SP");
@@ -260,8 +264,9 @@ export function projectPlayerDay(row: LineupPageRow, rate: DayRate | undefined, 
     const probableToday = id !== undefined && day.probables.includes(id);
     if (r.sp && canStart && probableToday) {
       const n = day.probables.filter((p) => p === id).length;
-      value += n * r.sp.perStart;
-      whys.push("probable starter");
+      const a = adjust?.(id!, day);
+      value += n * Math.max(0, r.sp.perStart + (a?.adj ?? 0));
+      whys.push(a ? `probable starter ${a.note}` : "probable starter");
     } else if (r.sp && canStart && day.probables.length < day.games) {
       value += UNANNOUNCED_START_CHANCE * r.sp.perStart;
       whys.push("starter not announced");
@@ -304,6 +309,8 @@ export interface PlanLineupInput {
   clubs: ReadonlyMap<number, TeamDay>;
   /** MLBAM ids by FODS id, when known beyond the rates file (a crosswalk). */
   mlbamByFods?: ReadonlyMap<string, number>;
+  /** Today's start values beyond points per start (the pitching plan's context term), when the study adopted one. */
+  startAdjust?: StartAdjust;
 }
 
 /** The best legal lineup for the day, what changed and why. */
@@ -324,7 +331,7 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
     const rate = rates.byFods.get(row.id) ?? (known !== undefined ? rates.byMlbam.get(known) : undefined) ?? rates.byName.get(nameKey(row.name));
     const mlbam = known ?? rate?.mlbam;
     const club = mlbTeamId(row.mlbTeam);
-    const p = row.minors || row.il ? { value: 0, why: row.il ? "on the IL" : "in the minors" } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam);
+    const p = row.minors || row.il ? { value: 0, why: row.il ? "on the IL" : "in the minors" } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
     players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
     if (!movable.includes(row)) continue;
     valued.push({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: p.value });
