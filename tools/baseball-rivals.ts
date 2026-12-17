@@ -15,6 +15,7 @@ import type { BaseballDeskRead } from "../packages/planner/src/mlb/desk";
 import { type PlannedBid, type RivalOffer, type RostersSnapshot, buildRivalTracker, parseRivalsConfig } from "../packages/planner/src/mlb/rivals";
 import { MLB_VALUES_FILE, type MlbValuesFile } from "../packages/planner/src/mlb/strength";
 import { fromProjectFile, rolloverLog } from "./lib/baseball-roster-file";
+import { numberArg } from "./lib/cli-args";
 
 const root = resolve(import.meta.dirname, "..");
 const json = (p: string) => JSON.parse(readFileSync(resolve(root, p), "utf8")) as unknown;
@@ -38,7 +39,8 @@ const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedB
 const plan = moves.bids ?? [];
 const planTenders = (moves.tenders?.tender ?? []).reduce((s, t) => s + (t.expected ?? 0), 0);
 const market = arg("market");
-if (market) config.marketFactor = Number(market);
+// A share of the market above 0 (audit H-27): "abc" was NaN in every rival's free-agent reach.
+if (market !== undefined) config.marketFactor = numberArg("market", market, { min: 0.01, max: 10 });
 const offers = ((json("leagues/baseball/trade-offers.json") as { offers?: RivalOffer[] }).offers ?? []) as RivalOffer[];
 
 const t = buildRivalTracker({ now: new Date(), config, values, rosters, ...(desk ? { desk } : {}), plan, offers, planTenders });

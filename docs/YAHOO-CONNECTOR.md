@@ -31,7 +31,7 @@ Approve tap; `auto` → the planner may queue the move itself. The executor enfo
 
        pnpm yahoo:sanitize path/to/saved.html --week 6
 
-   It writes `fixtures/hypeseason/yahoo/team-6-w06.html` with the `crumb` input, every `<script>` body and HTML comment,
+   It writes `fixtures/hypeseason/yahoo/team-6-w06.html` with the `crumb` input, every `<script>` and `<style>` body and HTML comment,
    token-like parameters and attributes (`crumb=`, `ns_guid=`, `data-*crumb*`, `<meta name="crumb">`, quoted, unquoted,
    entity-encoded or escaped JSON) and email addresses blanked, and writes nothing when any survives or when the saved
    page's own crumb still appears anywhere in the result (audit BUG-183); it prints what the parsers read from it: the roster rows, the form's action,

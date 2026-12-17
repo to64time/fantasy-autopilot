@@ -12,10 +12,11 @@
  * Players on no roster are left out (the deadline trades only rostered players); prospects are valued from the values
  * file's prospect board (`mlb-values-<season>.json`).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
+import { modelDateArg } from "./lib/cli-args";
 import type { MlbDynastyFile } from "@fa/planner/mlb-deadline";
 
 const { values: args } = parseArgs({
@@ -44,7 +45,8 @@ const w = summary.directions;
 if (!w.compete || !w.retool || !w.rebuild) throw new Error(`${args.summary}: no directions weights`);
 const file: MlbDynastyFile = {
   season: summary.season,
-  modelDate: args.date ?? new Date().toISOString().slice(0, 10),
+  // The newest input's own day (Pacific) unless --date says otherwise: the same tables give the same file (audit H-27).
+  modelDate: modelDateArg(args.date, [args.values!, args.summary!].map((p) => statSync(p).mtime)),
   model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values): 2027 surplus and the 2027-2031 dynasty readings`,
   source: args.values!,
   pricePerPar: summary.price_per_par,

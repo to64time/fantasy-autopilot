@@ -1633,3 +1633,30 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `held:` and not recorded.
 - `@fa/planner` `mlb/trade-agent.ts` and `apps/worker` `lib/baseball-trades.ts`: `docs/BASEBALL-TRADE-AGENT.md`.
   `@fa/planner` `nba/gm-session.ts` (`GmReplyContext`, `namesATrade`, `boundGmTimes`): `docs/GM-SESSION.md`.
+
+## Audit batch 12 (Dec 17 2026): tooling and tests
+
+- **Migrations check** (`tools/lib/migrations-check.ts`, `pnpm db:check`): the journal's whole set of entries is
+  compared with the applied set, so an entry missing in the middle is reported, and an entry whose `when` is older than
+  an earlier entry's is named (`journalOutOfOrder`; drizzle would skip it). `packages/db/test/journal-order.test.ts`
+  fails on such a journal.
+- **`pnpm check`** also runs `pnpm check:mlb` (`tools/check-mlb.ts`): the Python model's tests when `mlb/.venv` has
+  pytest and the model's packages, a one-line skip otherwise (`--require` makes a missing environment a failure). No
+  Actions minutes: CI stays by hand.
+- **`@fa/db/testing`**: the migrated PGlite database is built once and kept as a file in the system's temp folder,
+  keyed by a hash of the migrations (`migratedCachePath`; `vitest.global-setup.ts` builds it before the workers
+  start; `FA_TEST_PGDATA_CACHE=off` goes back to one build per file). `openMemoryDb({ onQuery })` hands a test every
+  statement, which `packages/db/test/race-guards.test.ts` uses to check the locks in the SQL itself. PGlite runs one
+  transaction at a time, so no test here shows two real sessions racing; the tests' names say which part they cover.
+- **`seedRegistry`** (`packages/db/src/registry.ts`): a stored registry that no longer parses is replaced when
+  `--registry-from-file` is given (`replacedUnreadable` in the result); without the flag the error names the flag.
+- **`pnpm backtest:prospect`**: `--record` is refused once the holdout is scored, `--write-fit` over the shipped fit
+  needs `--force` and a higher `--fit-version`, and the ledger's look is written before the scores are read
+  (`tools/lib/prospect-guard.ts`).
+- **Tool inputs** (`tools/lib/cli-args.ts`): `numberArg` refuses a number that is not finite (`--market`, `--days`);
+  `modelDateArg` stamps a model file with `--date`, else the Pacific day of its newest input file, else today's Pacific
+  day (`pnpm mlb:values`, `pnpm mlb:dynasty`, `pnpm model:fit --date`). A pasted roster (`pnpm roster:import --paste`)
+  names the teams it carried over (`carriedTeams`), their week (`carriedPeriodKey`) and when they were read
+  (`oldestReadAt`).
+- **`pnpm yahoo:sanitize`** empties `<style>` bodies too (13 of the 17 MB of the pages saved so far); the saved pages
+  themselves are unchanged, since the real-page tests read them.

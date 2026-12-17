@@ -14,10 +14,11 @@
  * at once; a name two of them share is left out. `known` lists the first 8 characters of every rostered player's FODS id
  * at the run, so a rostered player is never matched by name.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
+import { modelDateArg } from "./lib/cli-args";
 import { type MlbValue, type MlbValuesFile, playerNameKey } from "@fa/planner/mlb-strength";
 
 const { values: args } = parseArgs({
@@ -98,7 +99,8 @@ for (const [k, entries] of [...unrostered].sort(([a], [b]) => a.localeCompare(b)
   freeAgents[k] = entries.reduce<MlbValue>((m, e) => ({ ...m, ...e.value, elig: m.elig.length ? m.elig : e.value.elig }), { name: entries[0]!.value.name, elig: [] });
 }
 
-const date = args.date ?? new Date().toISOString().slice(0, 10);
+// The newest input's own day (Pacific) unless --date says otherwise: the same tables give the same file (audit H-27).
+const date = modelDateArg(args.date, [args.values!, args.summary!, args.prospects!].map((p) => statSync(p).mtime));
 const file: MlbValuesFile = {
   season: summary.season,
   modelDate: date,
