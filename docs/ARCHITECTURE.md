@@ -900,7 +900,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6k, Dec 10 2026;
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **Values v3** (Dec 16-17 2026, `docs/BASEBALL-VALUES.md`):
+  `pt.project` also puts on hitter rates v1 (`mlb/models/hitter-rates.json`, batter features from the pitch store,
+  after the pitcher fit), and `report.compute` takes each slot's replacement rate from the two seasons before as they
+  happened (`mlb/models/replacement-<season>.json` via `value.load_replacement`; `FA_MLB_REPL=projected` gives the
+  projections' own; a missing file is said and falls back); the summary names `rate_models` and `replacement_source`,
+  and `pnpm mlb:values` carries them into the fixture's `model` line. **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /

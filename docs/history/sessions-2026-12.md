@@ -6,6 +6,31 @@ entries as they were written.
 
 ---
 
+## Session 6v (player values on the new models) — Wed Dec 16, 2026, from about 7:20 PM PST: the PR on `claude/project-thread-m6ksul`
+- Kyle: "lets do all of them. take your time and build them correct" (7:14 PM PST) to the coordinator's list of six
+  baseball builds; this thread's item: rebuild the player values on the playing-time model, the pitch-data pitcher
+  projections and the Triple-A playing-time fix, tested against today's values.
+- Found on main: playing time v1 and pitcher rates v1 already run together in `pt.project`; the Triple-A fix ("M1",
+  Marcel's floor scaled by the MLB share) had already lost to playing time v1 in its own study.
+- Pre-registered before any code (d9af813): hitter rates v1 (11 batter features from the pitch store) and the values
+  pipeline end to end, step by step, refit out of sample. Hitter rates v1 won its own test (points RMSE 37.70 to 34.74)
+  but end to end, PAR RMSE rose with each sharper model (28.48 with playing time v1, 29.42 with pitcher rates, 30.10
+  with hitter rates) while points fell (59.28, 59.05, 58.87). Cause: replacement levels taken from projections, which
+  are shrunk means, sit too high (a start 8.2-9.4 points projected, 6.9-7.4 real), so an ace's PAR was half its real
+  one.
+- Pre-registered next (8556297): replacement from the realized rates of the two seasons before, tests 2024 (unseen),
+  2025, 2026. PAR RMSE 29.07 to 27.18, lower in all three seasons; hitter rates v1 on top 26.89 (adopted).
+  `mlb/models/replacement-2027.json`, `mlb/models/hitter-rates.json`; `report.compute` reads the file for its season
+  (`FA_MLB_REPL=projected` for the old way; a missing file is said); `studies/values_v3.py --replacement <season>` each
+  new season.
+- 2027 on Dec 16 rosters: $182,649 to $158,018 a point above replacement; Gwinnett 675 to 1,092 PAR (18th, 2nd in the
+  NL East); starters gain most (Webb 46 to 85 PAR). The bid list in force on the new values: 1,602 PAR, 5th, 1st in
+  the NL East, every bid below its player's new value; a rewrite (`fa-mlb bids`) would reach 1,577 and 2nd, so the list
+  is left alone. Side-by-side tables in each tool's `values-v3/` folder; `fixtures/models/mlb-values-2027.json` rebuilt
+  from them (rides the pending PC deploy). Doc: `docs/BASEBALL-VALUES.md`.
+
+---
+
 ## The news-watch session — Wed Dec 16, 2026, from about 7:14 PM PST: the PR on `claude/project-thread-bga7zi`
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of what is left for
   baseball; this thread's item 5: a push when a Gwinnett player or a target is hurt, changes role or is called up. His
