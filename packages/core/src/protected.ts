@@ -15,7 +15,7 @@
 const SUFFIXES: ReadonlySet<string> = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 
 /** The words of a name: lower case, no accents, no punctuation, no suffix. "Jaren Jackson Jr." gives ["jaren", "jackson"]. */
-export function playerNameWords(name: string): string[] {
+export function protectedNameWords(name: string): string[] {
   const words = name
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -31,15 +31,15 @@ export function playerNameWords(name: string): string[] {
 }
 
 /** A name's key for comparing two spellings of one player ("jaren jackson"). */
-export const playerNameKey = (name: string): string => playerNameWords(name).join(" ");
+export const protectedNameKey = (name: string): string => protectedNameWords(name).join(" ");
 
 /** A name's last name, the suffix set aside ("jackson" for "Jaren Jackson Jr."). */
-export const playerLastName = (name: string): string => playerNameWords(name).at(-1) ?? "";
+export const protectedLastName = (name: string): string => protectedNameWords(name).at(-1) ?? "";
 
 /** Whether `name` is the player a list entry names (see the module's header). */
 export function matchesProtected(name: string, entry: string): boolean {
-  const n = playerNameWords(name);
-  const e = playerNameWords(entry);
+  const n = protectedNameWords(name);
+  const e = protectedNameWords(entry);
   if (!n.length || !e.length) return false;
   if (n.join(" ") === e.join(" ")) return true;
   if (n.at(-1) !== e.at(-1)) return false;
@@ -66,9 +66,9 @@ export function protectedAmong(names: readonly string[], list: readonly string[]
  */
 export function protectedNamedIn(text: string, list: readonly string[]): string | undefined {
   // A possessive ("Peterson's deal") is still his name.
-  const words = new Set(playerNameWords(text.replace(/['’‘`]s?(?![a-z])/gi, " ")));
+  const words = new Set(protectedNameWords(text.replace(/['’‘`]s?(?![a-z])/gi, " ")));
   return list.find((e) => {
-    const last = playerLastName(e);
+    const last = protectedLastName(e);
     return !!last && words.has(last);
   });
 }

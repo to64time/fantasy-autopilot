@@ -13,7 +13,12 @@ Order on the sheet (`priority`, lower first):
 2. `idea`: the listed gets (best per Gwinnett player and per partner).
 3. `alternative`: the other fair gets (the finder's diversity cut them; they become the fallback after a pass).
 4. `move`: the salary moves (a contract that costs Gwinnett more than it adds, sent with at most one sweetener and up
-   to 50% of the salary covered; up to three homes each).
+   to 50% of the salary covered; up to three homes each), only for players Kyle named (`trade-agent.json` `moveNames`).
+
+Never on the sheet (`protect.screen_offers`, the audit's B-62 and B-63): an offer that gives a player Kyle keeps
+(`offseason-2027.json` `trades.realism.keep`, `deadline-2027.json` `core.named`), whatever table it came from and
+however old that table is, and a salary move for a player he did not name. The sheet carries the kept names (`keep`)
+and each offer's 2027 budget flag (`fits2027Budget`, B-64), so the TypeScript agent refuses by name and by budget too.
 
 Two ways to write it: `from_result` after a finder run (`fa-mlb trades --offers`), and `from_tables` from the finder's
 saved tables plus the FODS rosters read (`fa-mlb offers`), which needs no model run.
@@ -26,6 +31,8 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+
+from . import protect as P
 
 REPO = Path(__file__).resolve().parents[3]
 OFFERS_PATH = REPO / "leagues" / "baseball" / "trade-offers.json"
@@ -82,7 +89,17 @@ def _offer(source: str, team: str, team_id: str | None, direction: str | None, g
         "givesCore": [s.strip() for s in str(row.get("gives_core") or "").split(",") if s.strip()],
         "onTradeBlock": str(row.get("on_trade_block")).lower() == "true",
         **({"partnerSaid": row["partner_said"]} if row.get("partner_said") else {}),
+        **({"fits2027Budget": _flag(row.get("fits_2027_budget"))}
+           if _flag(row.get("fits_2027_budget")) is not None else {}),
     }
+
+
+def _flag(v) -> bool | None:
+    """The finder's `fits_2027_budget` (a bool from a run, "True" / "False" / "" from its CSV): None when not judged."""
+    if isinstance(v, bool):
+        return v
+    t = str(v).strip().lower() if v is not None else ""
+    return True if t == "true" else False if t == "false" else None
 
 
 BASES = {
@@ -92,7 +109,12 @@ BASES = {
 }
 
 
-def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str, base: str | None = None) -> dict:
+def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str, base: str | None = None,
+           keep=None, move_names=None) -> dict:
+    """`keep`: the names never offered (default: Kyle's two lists, `protect.kept_names`); `move_names`: the players a
+    salary move may send (default: `trade-agent.json` `moveNames`)."""
+    kept = tuple(P.kept_names() if keep is None else keep)
+    offers, dropped = P.screen_offers(offers, kept, P.move_names() if move_names is None else move_names)
     seen: set[str] = set()
     out = []
     for o in offers:
@@ -110,6 +132,8 @@ def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str, base: s
         **({"base": BASES.get(base, base)} if base else {}),
         **({"plan": plan} if plan else {}),
         "note": note,
+        "keep": sorted(kept),
+        **({"leftOff": dropped} if dropped else {}),
         "offers": out,
     }
 
@@ -121,7 +145,8 @@ NOTE = ("The trade finder's fair deals, in the order the trade agent pitches the
 
 # --- after a finder run --------------------------------------------------------------------------------------------
 
-def from_result(res: dict, run, as_of: str | None = None, base: str | None = None) -> dict:
+def from_result(res: dict, run, as_of: str | None = None, base: str | None = None, keep=None,
+                move_names=None) -> dict:
     """The sheet from `trades.find`'s result (with `plan` set by the CLI; `base`: "today" or "plan", the roster the
     gets were judged on)."""
     from . import trades as T
@@ -147,7 +172,7 @@ def from_result(res: dict, run, as_of: str | None = None, base: str | None = Non
     listed = {id(i) for i in res["ideas"]}
     offers = (rows(res["package"]["deals"], "package") + rows(res["ideas"], "idea")
               + rows([i for i in res["all_ideas"] if id(i) not in listed], "alternative") + rows(res["moves"], "move"))
-    return _sheet(offers, as_of or date.today().isoformat(), res.get("plan"), NOTE, base)
+    return _sheet(offers, as_of or date.today().isoformat(), res.get("plan"), NOTE, base, keep, move_names)
 
 
 # --- from the saved tables -----------------------------------------------------------------------------------------
@@ -189,8 +214,9 @@ def _read(path: Path) -> list[dict]:
 
 
 def from_tables(trades_dir: str | Path, rosters: str | Path, season: int = 2027, variant: str = "rule",
-                as_of: str | None = None) -> dict:
-    """The sheet from the finder's saved tables (`trades-<season>-<variant>-*.csv` and the summary)."""
+                as_of: str | None = None, keep=None, move_names=None) -> dict:
+    """The sheet from the finder's saved tables (`trades-<season>-<variant>-*.csv` and the summary). The tables may be
+    older than Kyle's lists: the kept names and the move names are read now, not when the tables were written."""
     d = Path(trades_dir)
     pre = f"trades-{season}-{variant}"
     teams, ids = _rosters(rosters)
@@ -214,7 +240,7 @@ def from_tables(trades_dir: str | Path, rosters: str | Path, season: int = 2027,
     offers = rows("package", "package") + rows("ideas", "idea") + alternatives + rows("moves", "move")
     stamp = as_of or (date.fromtimestamp(summary_path.stat().st_mtime).isoformat() if summary_path.exists()
                       else date.today().isoformat())
-    return _sheet(offers, stamp, summary.get("plan"), NOTE)
+    return _sheet(offers, stamp, summary.get("plan"), NOTE, keep=keep, move_names=move_names)
 
 
 def write(sheet: dict, path: str | Path = OFFERS_PATH) -> Path:

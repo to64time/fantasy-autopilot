@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProtectedPlayer, matchesProtected, playerLastName, playerNameKey, protectedAmong, protectedNamedIn } from "../src/index";
+import { isProtectedPlayer, matchesProtected, protectedLastName, protectedNameKey, protectedAmong, protectedNamedIn } from "../src/index";
 
 describe("the protected-player matcher (audit H-17, B-17)", () => {
   const list = ["Darryn Peterson"];
@@ -26,8 +26,8 @@ describe("the protected-player matcher (audit H-17, B-17)", () => {
     expect(matchesProtected("Jaren Jackson III", "Jaren Jackson Jr.")).toBe(true);
     expect(matchesProtected("DL Hall", "D.L. Hall")).toBe(true);
     expect(matchesProtected("De'Aaron Fox", "DeAaron Fox")).toBe(true);
-    expect(playerNameKey("Jaren Jackson Jr.")).toBe("jaren jackson");
-    expect(playerLastName("Jimmy Butler III")).toBe("butler");
+    expect(protectedNameKey("Jaren Jackson Jr.")).toBe("jaren jackson");
+    expect(protectedLastName("Jimmy Butler III")).toBe("butler");
   });
 
   it("a listed last name alone covers every player with it; an initial that could be two players protects both", () => {
