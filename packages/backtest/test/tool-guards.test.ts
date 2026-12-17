@@ -11,6 +11,8 @@ import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normal
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
 import { addLook, pacificToday } from "../../../tools/lib/ledger";
 import { hoursArg, latestDraftYear } from "../../../tools/lib/cli-args";
+import { RuleMergeError, mergeAdoptedRules } from "../../../tools/lib/merge-rules";
+import { DEFAULT_NEWS_CONFIG } from "@fa/planner/mlb-news";
 import { HoldoutError, type MultiplicityLedger } from "../src";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
@@ -234,5 +236,32 @@ describe("the tools' argument checks (audit BUG-230)", () => {
     expect(latestDraftYear(new Date("2027-05-31T20:00:00Z"))).toBe(2026);
     expect(latestDraftYear(new Date("2027-06-01T06:00:00Z"))).toBe(2026); // still May 31 in Pacific time
     expect(latestDraftYear(new Date("2026-11-24T20:00:00Z"))).toBe(2026);
+  });
+});
+
+describe("a study's final rules from its adopted rules (audit B-59)", () => {
+  const D = DEFAULT_NEWS_CONFIG.roles;
+  it("no adopted rule, or one, gives the defaults or that rule, as before", () => {
+    expect(mergeAdoptedRules(D, [])).toEqual(D);
+    const hitter = { ...D, windowDays: D.windowDays + 7, hitter: { ...D.hitter, everyday: 0.85 } };
+    expect(mergeAdoptedRules(D, [hitter])).toEqual(hitter);
+    // The grid's own entry for the rule that was adopted (the hitter rule at the defaults' values) changes nothing.
+    expect(mergeAdoptedRules(D, [{ ...D, hitter: { ...D.hitter } }])).toEqual(D);
+  });
+  it("keeps both rules' values when two adopted rules share a block", () => {
+    const absent = { ...D, hitter: { ...D.hitter, absentGames: D.hitter.absentGames + 1 } };
+    const role = { ...D, minClubGames: D.minClubGames + 2, hitter: { ...D.hitter, everyday: 0.85, leaveEveryday: 0.65 } };
+    const skipped = { ...D, pitcher: { ...D.pitcher, skippedDays: D.pitcher.skippedDays + 2 } };
+    const out = mergeAdoptedRules(D, [role, absent, skipped]);
+    expect(out).toEqual({ ...D, minClubGames: D.minClubGames + 2, hitter: { ...D.hitter, everyday: 0.85, leaveEveryday: 0.65, absentGames: D.hitter.absentGames + 1 }, pitcher: { ...D.pitcher, skippedDays: D.pitcher.skippedDays + 2 } });
+    expect(mergeAdoptedRules(D, [skipped, absent, role])).toEqual(out);
+    expect(D).toEqual(DEFAULT_NEWS_CONFIG.roles);
+  });
+  it("stops when two adopted rules tune one value differently, naming the field", () => {
+    const a = { ...D, pitcher: { ...D.pitcher, reliefInARow: 2, closerSaves: 5 } };
+    const b = { ...D, pitcher: { ...D.pitcher, reliefInARow: 2, closerSaves: 6 } };
+    expect(() => mergeAdoptedRules(D, [a, b])).toThrow(RuleMergeError);
+    expect(() => mergeAdoptedRules(D, [a, b])).toThrow(/pitcher\.closerSaves \(5 and 6\)/);
+    expect(() => mergeAdoptedRules(D, [{ ...D, windowDays: 99 }, { ...D, windowDays: 98 }])).toThrow(/windowDays/);
   });
 });

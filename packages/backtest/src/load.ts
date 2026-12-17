@@ -42,6 +42,8 @@ export interface SeasonData {
   espn: Map<number, Map<string, StatLine>>;
   teamGames: Map<string, TeamGameView>;
   weeks: number[];
+  /** The fantasy weeks with no weekly rank scrape, when the season has ranks at all (audit B-60). Set by `loadAll`. */
+  weeksWithoutRanks?: number[];
   /**
    * The fantasy season's last week (the ruleset's last playoff week, capped at the NFL's last regular-season week): no
    * availability, persistence or IR sample targets a later week (audit BUG-036: week 18, when starters often rest, is no
@@ -116,14 +118,43 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     }
     const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
     const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
-    const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
-    const ros = mapEcrToWeeks(rosAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
+    // A season's scrapes by its game dates, not the year on the stamp (audit B-60): the Friday scrape of Jan 1 ranks
+    // week 17 of the season before.
+    const inSeason = scrapesOfSeason(games, season);
+    const ecr = mapEcrToWeeks(ecrAll.filter((r) => inSeason(r.scrapeDate)), seasonGames, index, facts);
+    const ros = mapEcrToWeeks(rosAll.filter((r) => inSeason(r.scrapeDate)), seasonGames, index, facts);
     const espn = loadEspn(raw, season, weeks, index, facts);
-    const dualListed = dualListedIds(ecrRaw.filter((r) => (r.scrape_date ?? "").startsWith(String(season))), index);
+    const dualListed = dualListedIds(ecrRaw.filter((r) => inSeason(r.scrape_date ?? "")), index);
     const fantasyLast = fantasyLastWeek(ruleset);
-    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, ros, espn, teamGames: teamGames(seasonGames), weeks, dualListed, ...(fantasyLast !== undefined ? { lastWeek: fantasyLast } : {}) });
+    const weeksWithoutRanks = ecr.size ? weeksMissing(ecr, weeks, fantasyLast) : [];
+    if (weeksWithoutRanks.length) console.warn(`backtest: ${season} has no weekly ranks for week${weeksWithoutRanks.length === 1 ? "" : "s"} ${weeksWithoutRanks.join(", ")}`);
+    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, ros, espn, teamGames: teamGames(seasonGames), weeks, dualListed, weeksWithoutRanks, ...(fantasyLast !== undefined ? { lastWeek: fantasyLast } : {}) });
   }
   return { ruleset, index, games, seasons: out };
+}
+
+/**
+ * Whether a rank scrape stamped with a date belongs to a season, by the schedule (audit B-60; a year prefix dropped the
+ * Jan 1 scrape of week 17 from its season and offered it to the next one's week 1). A scrape belongs to the season whose
+ * last regular-season game is the first one after it, read as `chooseWeeklyScrapes` reads it (noon ET): from the last
+ * game of the season before (Jan 1 of the year when that season is not in the schedule) up to this season's last game.
+ */
+export function scrapesOfSeason(games: readonly ScheduleGame[], season: number): (scrapeDate: string) => boolean {
+  const lastKickoff = (yr: number) => {
+    const times = timedGames(games.filter((g) => g.season === yr && g.gameType === "REG")).map((g) => g.kickoff.getTime());
+    return times.length ? Math.max(...times) : undefined;
+  };
+  const from = lastKickoff(season - 1) ?? Date.parse(`${season}-01-01T00:00:00Z`);
+  const to = lastKickoff(season) ?? Date.parse(`${season + 1}-01-01T00:00:00Z`);
+  return (scrapeDate) => {
+    const at = Date.parse(`${scrapeDate}T16:00:00Z`);
+    return Number.isFinite(at) && at >= from && at < to;
+  };
+}
+
+/** The fantasy weeks (to `lastWeek` when set) with no entry in a week-keyed map of ranks. */
+export function weeksMissing(ranks: ReadonlyMap<number, unknown>, weeks: readonly number[], lastWeek?: number): number[] {
+  return weeks.filter((w) => (lastWeek === undefined || w <= lastWeek) && !ranks.has(w));
 }
 
 /** The skill positions' weekly pages: a FantasyPros id on two of them in one scrape is dual-listed. */

@@ -312,6 +312,9 @@ export const MIN_DPE_GAIN = 0.1;
  * nothing sent, and that gains my lineup this season (at least `MIN_DPE_GAIN` a game). Known expiring deals first, then my gain. Page only.
  */
 export function dpePickups(input: BrainstormInput): DpePickups | undefined {
+  return withBeforeValues(() => dpePickupsUncached(input));
+}
+function dpePickupsUncached(input: BrainstormInput): DpePickups | undefined {
   const dpe = input.dpe;
   if (!dpe) return undefined;
   const currentEnd = seasonEnd(input.currentSeason);
@@ -394,7 +397,36 @@ export function seasonDeltas(players: readonly BrainstormAsset[], gives: readonl
   const after = [...players.filter((a) => !out.has(a.id)), ...incoming];
   // My side (`own`) counts each asset as I would (`mine`: past his deal only if he re-signs, build C); theirs by `values`.
   const v = (a: BrainstormAsset, s: number) => ((own ? a.mine : undefined) ?? a.values)[s] ?? 0;
-  return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => v(a, s)) - teamValue(before, lineup, (a) => v(a, s)));
+  const beforeValue = (s: number) => cachedBefore(players, lineup, `${own ? 1 : 0}|${s}|${before.slice(players.length).map((a) => a.id).join(",")}`, () => teamValue(before, lineup, (a) => v(a, s)));
+  return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => v(a, s)) - beforeValue(s));
+}
+
+/**
+ * A roster's value before a trade is the same for every candidate of one search (it changes only with the picks sent,
+ * which join the "before" side), so within one brainstorm call it is worked out once per roster, weights, side, season
+ * and picks sent (audit O-08). The cache lives only while a call of `brainstormTrades`, `inquiryCounters`, `gradeTrade`
+ * or `dpePickups` runs, so nothing is remembered between inputs; the numbers are the same with it off.
+ */
+export const beforeValueCache = { enabled: true };
+let beforeValues: Map<readonly BrainstormAsset[], Map<NbaTradeWeights, Map<string, number>>> | undefined;
+function cachedBefore(players: readonly BrainstormAsset[], lineup: NbaTradeWeights, key: string, compute: () => number): number {
+  if (!beforeValues) return compute();
+  let byLineup = beforeValues.get(players);
+  if (!byLineup) beforeValues.set(players, (byLineup = new Map()));
+  let byKey = byLineup.get(lineup);
+  if (!byKey) byLineup.set(lineup, (byKey = new Map()));
+  let value = byKey.get(key);
+  if (value === undefined) byKey.set(key, (value = compute()));
+  return value;
+}
+function withBeforeValues<T>(run: () => T): T {
+  if (beforeValues || !beforeValueCache.enabled) return run();
+  beforeValues = new Map();
+  try {
+    return run();
+  } finally {
+    beforeValues = undefined;
+  }
 }
 
 export interface Sides {
@@ -694,6 +726,9 @@ function bestForYouOf(input: BrainstormInput, team: BrainstormTeam, cands: reado
 }
 
 export function inquiryCounters(input: BrainstormInput, q: { teamId: string; focusId: string; theirIds?: readonly string[] }): InquiryCounter | undefined {
+  return withBeforeValues(() => inquiryCountersUncached(input, q));
+}
+function inquiryCountersUncached(input: BrainstormInput, q: { teamId: string; focusId: string; theirIds?: readonly string[] }): InquiryCounter | undefined {
   const team = input.teams.find((t) => t.teamId === q.teamId);
   const focus = input.me.players.find((a) => a.id === q.focusId);
   if (!team || !focus) return undefined;
@@ -736,6 +771,9 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
  * undefined when the team is not in the input or a side is empty after that.
  */
 export function gradeTrade(input: BrainstormInput, q: { teamId: string; give: readonly string[]; get: readonly string[]; label?: CounterVersion["label"] }): { version?: CounterVersion; missing: string[] } {
+  return withBeforeValues(() => gradeTradeUncached(input, q));
+}
+function gradeTradeUncached(input: BrainstormInput, q: { teamId: string; give: readonly string[]; get: readonly string[]; label?: CounterVersion["label"] }): { version?: CounterVersion; missing: string[] } {
   const team = input.teams.find((t) => t.teamId === q.teamId);
   if (!team) return { missing: [] };
   const mine = [...input.me.players, ...input.me.picks];
@@ -859,6 +897,9 @@ export function byPicksFirst(a: BuyerRow, b: BuyerRow): number {
 }
 
 export function brainstormTrades(input: BrainstormInput): Brainstorm {
+  return withBeforeValues(() => brainstormTradesUncached(input));
+}
+function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
   const rules = input.rules;
   const perFocus = input.perFocus ?? 3;
   const reactions = input.reactions ?? [];
