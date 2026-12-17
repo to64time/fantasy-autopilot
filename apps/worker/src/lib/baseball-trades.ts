@@ -216,7 +216,12 @@ export interface PlanPitchesDeps {
   config?: TradeAgentConfig;
   /** Pick outside `PICK_HOURS` too (tests, a request by hand). */
   anyHour?: boolean;
+  /** False when `SLACK_BASEBALL_SEND_TOKEN` is not set: each push then says an Approve waits for it. */
+  sendReady?: boolean;
 }
+
+/** The push's line while the send token is missing (Dec 16 2026: none was set, so no approved pitch could go). */
+export const CANNOT_SEND = "Not sendable yet: the Gwinnett pitches token (SLACK_BASEBALL_SEND_TOKEN) is not on Trigger.dev, so an Approve waits until it is added (docs/SETUP.md §17).";
 
 export interface PlanPitchesResult {
   note: string;
@@ -279,7 +284,7 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
       const gains = `Gwinnett +$${(o.gwinnettGainM ?? 0).toFixed(1)}M, ${o.team} +$${(o.partnerGainM ?? 0).toFixed(1)}M of value (the trade finder, ${sheet.asOf})`;
       const workspace = baseballSlackConfig().workspace;
       const payload: PitchPayload = { channel: "slack-dm", to, teamId: o.teamId ?? o.team, team: o.team, text: p.text, ideaKey: o.key, give, get, toUser: p.owner.slackUser, toName, ...(workspace ? { workspace } : {}) };
-      const rec = await recordPitch(db, { leagueId: GWINNETT, payload, day: today, outcome: "ask", now: deps.now, explanation: `${p.line}. ${gains}.`, actor: "baseball-trade-agent" });
+      const rec = await recordPitch(db, { leagueId: GWINNETT, payload, day: today, outcome: "ask", now: deps.now, explanation: `${p.line}. ${gains}.`, actor: "baseball-trade-agent", ...(p.why ? { why: p.why } : {}) });
       if (v.journalId) await recordDecisionResult(db, v.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (rec.created) recorded.push(rec.action.id);
       picks.push({ key: o.key, team: o.team, line: p.line, text: p.text, to, outcome: "ask" });
@@ -288,7 +293,7 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
     await saveAgentSnapshot(db, deps.now, { at: deps.now.toISOString(), sheetAsOf: sheet.asOf, ...(result.stop ? { stop: result.stop } : {}), picks, skipped: result.skipped });
   }
   // The pushes: one per row waiting, once (a push no channel took is tried at the next run).
-  const pushes = await pushWaitingPitches(db, { leagueId: GWINNETT, where: WHERE, now: deps.now, notify: deps.notify, ...(deps.arm ? { arm: deps.arm } : {}) });
+  const pushes = await pushWaitingPitches(db, { leagueId: GWINNETT, where: WHERE, now: deps.now, notify: deps.notify, ...(deps.arm ? { arm: deps.arm } : {}), ...(deps.sendReady === false ? { cannotSend: CANNOT_SEND } : {}) });
   for (const e of pushes.errors) deps.warn?.("baseball pitch push failed", { error: e });
   const note = !result
     ? `outside the pick hours${pushes.pushed.length ? `; ${pushes.pushed.length} pushed` : ""}`

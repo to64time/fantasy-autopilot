@@ -76,13 +76,23 @@ def _offer(source: str, team: str, team_id: str | None, direction: str | None, g
         "mayLookLopsided": lop if isinstance(lop, bool) else str(lop).lower() == "true",
         "salary2027M": _num(row.get("salary_change_2027_m")),
         "lineupPar2027": _num(row.get("lineup_par_2027")),
+        **({"fills2027": row["fills_2027"]} if row.get("fills_2027") else {}),
+        **({"partnerTalentRatio": _num(row["partner_talent_ratio"])}
+           if row.get("partner_talent_ratio") not in (None, "") else {}),
         "givesCore": [s.strip() for s in str(row.get("gives_core") or "").split(",") if s.strip()],
         "onTradeBlock": str(row.get("on_trade_block")).lower() == "true",
         **({"partnerSaid": row["partner_said"]} if row.get("partner_said") else {}),
     }
 
 
-def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str) -> dict:
+BASES = {
+    "today": "Gwinnett as it stands on FODS: the offseason plan's free agents are not signed yet, so a get that fills "
+             "a hole they would fill counts in full (and the free-agent plan then needs one bid fewer)",
+    "plan": "Gwinnett after the offseason plan's free-agent signings (the plan Kyle picked)",
+}
+
+
+def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str, base: str | None = None) -> dict:
     seen: set[str] = set()
     out = []
     for o in offers:
@@ -97,6 +107,7 @@ def _sheet(offers: list[dict], as_of: str, plan: dict | None, note: str) -> dict
         "asOf": as_of,
         "maxAgeDays": MAX_AGE_DAYS,
         "source": "fa-mlb trades (rule scoring)",
+        **({"base": BASES.get(base, base)} if base else {}),
         **({"plan": plan} if plan else {}),
         "note": note,
         "offers": out,
@@ -110,8 +121,9 @@ NOTE = ("The trade finder's fair deals, in the order the trade agent pitches the
 
 # --- after a finder run --------------------------------------------------------------------------------------------
 
-def from_result(res: dict, run, as_of: str | None = None) -> dict:
-    """The sheet from `trades.find`'s result (with `plan` set by the CLI)."""
+def from_result(res: dict, run, as_of: str | None = None, base: str | None = None) -> dict:
+    """The sheet from `trades.find`'s result (with `plan` set by the CLI; `base`: "today" or "plan", the roster the
+    gets were judged on)."""
     from . import trades as T
 
     f = res["finder"]
@@ -125,14 +137,17 @@ def from_result(res: dict, run, as_of: str | None = None) -> dict:
         out = []
         for i, r in zip(ideas, T.idea_rows(ideas, f)):
             t = f.teams[i.partner]
-            out.append(_offer(source, i.partner, ids.get(i.partner), t.direction, side(i.gives, i.retain),
-                              side(i.gets, {}), r))
+            o = _offer(source, i.partner, ids.get(i.partner), t.direction, side(i.gives, i.retain), side(i.gets, {}), r)
+            # A core player Kyle named in `coreAllowed` may be pitched (the agent skips any other core give).
+            if o["givesCore"] and all(n in f.rz.core_allowed for n in o["givesCore"]):
+                o["allowCore"] = True
+            out.append(o)
         return out
 
     listed = {id(i) for i in res["ideas"]}
     offers = (rows(res["package"]["deals"], "package") + rows(res["ideas"], "idea")
               + rows([i for i in res["all_ideas"] if id(i) not in listed], "alternative") + rows(res["moves"], "move"))
-    return _sheet(offers, as_of or date.today().isoformat(), res.get("plan"), NOTE)
+    return _sheet(offers, as_of or date.today().isoformat(), res.get("plan"), NOTE, base)
 
 
 # --- from the saved tables -----------------------------------------------------------------------------------------

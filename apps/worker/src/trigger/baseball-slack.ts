@@ -71,6 +71,7 @@ async function pitches(db: Parameters<typeof planBaseballPitches>[0], reason: st
       notify: (p) => notifyTradeAgent(db, { kind: "baseball-trade-pitch", title: p.title, body: p.body, actionId: p.actionId, mode: "approve", ...(p.expiresAt ? { expiresAt: p.expiresAt } : {}), noticeId: `baseball-trade-pitch-${p.actionId}`, warn: (m, d) => logger.warn(m, d) }),
       arm: (actionId, expiresAt) => armWakeup(db, { actionId, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
+      sendReady: !!env.slackBaseballSendToken(),
     });
     logger.info("gwinnett trade agent", { reason, league: GWINNETT, note: r.note, recorded: r.recorded, pushed: r.pushed });
     return r.note;

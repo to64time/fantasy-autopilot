@@ -22,9 +22,16 @@ out of git): `ideas` (listed gets), `all-ideas`, `moves` (salary trades, up to t
 ## The offer sheet (for the trade agent)
 
 ```bash
-cd mlb && .venv/bin/fa-mlb trades --offers ../leagues/baseball/trade-offers.json   # with the finder's run
+cd mlb && .venv/bin/fa-mlb trades --today --out /mnt/project-files/mlb-trades/today/ \
+  --offers ../leagues/baseball/trade-offers.json                                   # round 2: from today's roster
 cd mlb && .venv/bin/fa-mlb offers --as-of 2026-12-11                              # or from the tables already written
 ```
+
+Since round 2 (Dec 16 2026) the sheet is written from `--today`: the bid plan's free agents are not signed yet (AAA
+free agency opened at the Dec 12 rollover and no bid is placed; the plan is `docs/BASEBALL-FA-BIDS.md`'s), so a get
+that fills a hole they would fill counts in full, and the bid plan then needs one bid fewer at that spot (Rasmussen at
+SP beside Sale, Reynolds in the outfield beside Arozarena and Happ). The sheet says which (`base`). Each get also carries the 2027 lineup slots it fills
+(`fills2027`) and the partner's player-for-player ratio (`partnerTalentRatio`), which the agent's push shows.
 
 `fa-mlb offers` (`mlb/src/fa_mlb/trade_offers.py`) writes `leagues/baseball/trade-offers.json`, the one file the trade
 agent reads (`docs/BASEBALL-TRADE-AGENT.md`): every fair offer in the order to pitch it (the package's deals, the
@@ -38,7 +45,9 @@ Python, so the sheet is committed and reaches the jobs with the next Deploy jobs
 `leagues/baseball/offseason-2027.json` → `trades`: the CBA's trade rules with quotes (cover up to 50%, regular picks
 not tradable, ISBP's 60% cap, FYPD players), what teams said outside FODS's block (Syracuse's rebuild post in Slack,
 Nov 26 2026, and the players it listed), and the realism settings. `budget` and `direction` say which offseason plan is
-in force. FODS's trade block is the recorded page `fixtures/baseball/fods/trade-block-aaa-*.html` (the newest).
+in force. FODS's trade block is the newest recorded read, `fixtures/baseball/fods/trade-block-aaa-*.html` or the
+desk's `*.json` (Dec 16 2026: 38 players from 15 teams; a block note asking for prospects is read per team and per
+player).
 
 ## How it reads a deal (`mlb/src/fa_mlb/trades.py`)
 
@@ -53,8 +62,18 @@ in force. FODS's trade block is the recorded page `fixtures/baseball/fods/trade-
   partner in two (`diversify`). A deal more than $10M apart on the neutral (retool) reading is flagged
   (`may_look_lopsided`), after the CBA's "deemed lopsided" rule.
 - **Gets** (`get_ideas`): targets worth $2M+ in Gwinnett's 2027 lineup and positive over five years (plus every block
-  player near zero), packages of one or two Gwinnett players with or without 50% cover, screened additively, the best
-  ten read exactly.
+  player near zero; the best 120 since round 2), packages of one or two Gwinnett players with or without 50% cover,
+  screened additively, the best twenty read exactly.
+- **Round 2 realism** (Dec 16 2026, `trades.realism`, after none of the ten pitches of Dec 12-16 was tapped and the
+  sheet offered stars on market deals for spare parts): `talentFloor` 0.8 (the partner gets at least 80% of the talent
+  it sends as players, salary aside: `Finder.talent_ratio`, so no Yamamoto for Roupp + Musgrove); `minLineupPar2027`
+  10 (a get must raise Gwinnett's 2027 lineup by 10+ points: the Dec 11 gets of Royce Lewis, Horwitz and Eury Perez
+  lowered it); `coreGives` false (no core player offered, for gets or as a sweetener); `rebuildYouth` with `youngAge`
+  25 (a rebuilding team gets a young player or a minor leaguer as the main piece, a retooling team never swaps its young
+  regular for an older one, and a block note asking for prospects needs a young player in the deal: `unrealistic`).
+  `coreAllowed` names the core players Kyle says may go (`Finder.may_give`; empty until his word): their gets are
+  found, and the sheet marks each such offer `allowCore` so the trade agent may pitch it. `keep` names players never
+  offered, core or not (DL Hall since Kyle's hold of Dec 16 2026); it wins over `coreAllowed`.
 - **Moves** (`moves`, `what_it_takes`, `bad_contracts`): each guaranteed contract that costs more than it adds, with at
   most one sweetener and the cover; where none is fair, the cheapest package any team accepts; and the release instead
   (75% of the current season, 50% of later ones; 2027 taken as current).
@@ -67,6 +86,31 @@ in force. FODS's trade block is the recorded page `fixtures/baseball/fods/trade-
 Not priced: prospects without a projection (the draft and prospect board adds them), ISBP money, and the real tax
 dollars a salary trade saves. Open question for Justin: does a covered share hold for every year of the contract (the
 finder assumes so)?
+
+## Round 2 (Dec 16 2026, rule scoring, today's roster)
+
+The sheet in the branch is on values v3 (PR #269, the night of Dec 16: playing time v1, pitcher rates v1, hitter rates
+v1, replacement from the seasons as they happened) with DL Hall kept (`keep`). Gwinnett as it stands: 1,092 PAR in
+2027 (18th, 8th in the NL, 2nd in the NL East); core: Marte, Holliday. Four fair gets, none sending a core player:
+
+| Get | From | Gwinnett sends | 2027 lineup | 2027 salary | Partner's talent ratio |
+|---|---|---|---|---|---|
+| Bryan Reynolds (OF, 32, $13.34M to 2031, on the block) | Syracuse (rebuild) | Roupp + Musgrove | +44 | -$7.4M (then +$9.8-13.3M a season 2028-31) | 1.12 |
+| Kody Clemens (OF/2B, 31) | Lehigh Valley (rebuild) | Roupp + Musgrove at 50% | +37 | -$1.8M | 1.25 |
+| Grayson Rodriguez (SP/RP, 27, arb) | Reno (retool) | Loftin + Spence | +32 | +$0.4M | 0.96 |
+| Andres Munoz (RP, 28, on the block) | Columbus (retool) | Peterson at 50% + Mazur | +10 | $0.0M | 1.08 |
+
+The agent pitches gets only, two a day, package first: Reynolds, then Munoz and Rodriguez (Clemens shares Roupp and
+Musgrove with Reynolds, and Lehigh Valley's FODS roster page has failed to load since Dec 12, so the agent skips it). The
+package (Reynolds plus two salary moves that cost no 2027 lineup: Schneemann + Nunez to Rochester, Lukes + Spence to
+Norfolk) is +44 lineup points and -$24.0M of 2027 salary. 15 salary moves stay on the sheet but are not pitched.
+
+How it got here, all on Dec 16: before the playing-time model the first run had six gets (Rasmussen and Reynolds,
++132). On playing time v1 (#261) none was fair without a core player, and the only one was Reynolds for Musgrove + DL
+Hall; Kyle's card on allowing Hall said **"Hold for now"** (4:32 PM PST). Pitcher rates v1 (#258) then dropped Hall out
+of the core, so `keep` holds him out until Kyle says; values v3 (#269) raised the depth pieces (Roupp, Loftin, Spence)
+enough for the four gets above. Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's; the pitcher-rates-v1 run
+in `today-pitcher-rates-v1/`).
 
 ## First run (Dec 11 2026, rule scoring)
 

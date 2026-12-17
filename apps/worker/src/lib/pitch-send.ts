@@ -89,11 +89,11 @@ const shortText = (t: string, n: number) => {
 };
 
 /** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string }) {
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; why?: string }) {
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
   const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
-  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
+  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
   if (!rec.created) return rec;
   if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` });
   else if (p.outcome === "act") await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" });
@@ -126,6 +126,8 @@ export async function pushWaitingPitches(
     /** The league whose rows are pushed (default the Hawks) and the Slack it goes from ("your AAA Slack"). */
     leagueId?: string;
     where?: string;
+    /** A line after the message when an Approve cannot send yet (the send token is not set). */
+    cannotSend?: string;
   },
 ): Promise<{ pushed: string[]; errors: string[] }> {
   const rows = await db.select().from(actions).where(and(eq(actions.leagueId, deps.leagueId ?? HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "awaiting_approval")));
@@ -144,7 +146,10 @@ export async function pushWaitingPitches(
       if (a.approvalExpiresAt) await deps.arm?.(a.id, a.approvalExpiresAt);
       // The tank tracker's line (Kyle, Dec 10 2026): a trade that would cost the bottom-3 finish says so before the tap.
       const tank = (a.explanation as { tank?: TankCost } | null)?.tank;
-      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? "the commissioner" : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tank ? `\n\n${tank.line}` : ""}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
+      // Why the agent picked it (Gwinnett's trade agent, round 2, Dec 16 2026) and whether a tap can send it yet.
+      const why = (a.explanation as { why?: string } | null)?.why;
+      const tail = [tank?.line, why, deps.cannotSend].filter(Boolean).map((l) => `\n\n${l}`).join("");
+      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? "the commissioner" : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tail}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);
     } catch (e) {
