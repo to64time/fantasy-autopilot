@@ -22,7 +22,7 @@ start for Gwinnett is no sooner than 3 days after the bid (`firstDayOffset`).
 adds two public reads to it (no Browserless unit more):
 - the 30 clubs' batting this season against left- and right-handed pitchers (`mlbTeamSplitsUrl`, every run): the
   opponent part of each start's value;
-- the schedule from 21 days back to 8 ahead with probables and venues (`mlbScheduleRangeUrl`, mornings): the rotations
+- the schedule from 21 days back to 8 ahead with probables and venues (`mlbStartsScheduleUrl`, mornings): the rotations
   and the week.
 Each morning the plan is saved as the `gwinnett-pitching` snapshot (the site's Lineup tab, under the lineup); on the
 pickups weekday (Monday, `pickups.weekday`) one info push lists the week by matchup period, the two-start pitchers,
@@ -118,7 +118,7 @@ reads it from the bundle).
 
 ## Files
 `packages/planner/src/mlb/pitching.ts` (the plan), `packages/ingest/src/mlb/team-stats.ts` (team splits),
-`packages/ingest/src/mlb/schedule.ts` (`mlbScheduleRangeUrl`, `parseMlbGames`, a TeamDay's `starts`),
+`packages/ingest/src/mlb/schedule.ts` (`mlbStartsScheduleUrl`, `parseMlbGames`, a TeamDay's `starts`),
 `apps/worker/src/lib/gwinnett-pitching.ts` (the worker's part), `apps/web/components/GwinnettPitching.tsx` (the site),
 `mlb/src/fa_mlb/starts.py` (day lines and schedules), `mlb/src/fa_mlb/matchups.py` (features, E, the file),
 `mlb/studies/pitching_matchups_v1.py` (the study), `mlb/studies/results/pitching-matchups-v1-*.json` (its result).

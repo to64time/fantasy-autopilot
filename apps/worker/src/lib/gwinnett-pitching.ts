@@ -8,7 +8,7 @@
  * moves a player: the lineup saves itself (tier auto) and a pickup is still an `fa_bid` row for Kyle's Approve.
  */
 import { readFileSync } from "node:fs";
-import { MLB_TEAMS, type MlbWhere, type TeamDay, mlbScheduleRangeUrl, mlbTeamId, mlbTeamSplitsUrl, parseMlbGames, parseMlbTeamSplits } from "@fa/ingest";
+import { MLB_TEAMS, type MlbWhere, type TeamDay, mlbStartsScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, parseMlbGames, parseMlbTeamSplits } from "@fa/ingest";
 import type { DayRate, DayRates, LineupPage, StartAdjust } from "@fa/planner/mlb-lineup";
 import { nameKey } from "@fa/planner/mlb-lineup";
 import {
@@ -54,7 +54,7 @@ export function matchupFile(path: string, read: (p: string) => string = (p) => r
 
 /** The two reads the plan adds to the lineup run's MLB connection. */
 export function pitchingUrls(date: string, season: number, cfg: PitchingConfig): { range: string; splits: string } {
-  return { range: mlbScheduleRangeUrl(addDays(date, -cfg.lookbackDays), addDays(date, cfg.horizonDays)), splits: mlbTeamSplitsUrl(season) };
+  return { range: mlbStartsScheduleUrl(addDays(date, -cfg.lookbackDays), addDays(date, cfg.horizonDays)), splits: mlbTeamSplitsUrl(season) };
 }
 
 /** The matchup context from the splits read (or last season's alone, before the first game or when the read failed). */

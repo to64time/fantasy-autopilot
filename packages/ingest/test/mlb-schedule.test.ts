@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  batCountsFromStat, firstPitchOf, ilStates, mlbPeopleUrl, mlbScheduleRangeUrl, mlbScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, mlbTransactionsUrl, parseMlbGames, parseMlbPeople,
+  batCountsFromStat, firstPitchOf, ilStates, mlbPeopleUrl, mlbStartsScheduleUrl, mlbScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, mlbTransactionsUrl, parseMlbGames, parseMlbPeople,
   parseMlbRosterEvents, parseMlbSchedule, parseMlbTeamSplits, playableGames, teamDays,
 } from "../src";
 
@@ -74,7 +74,7 @@ describe("MLB's schedule over three weeks (the pitching plan's read, Jul 6-26 20
   const range = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/schedule-range-2026-07-06.json"), "utf8"));
 
   it("asks for a range with the probables and venues, regular season only", () => {
-    const url = mlbScheduleRangeUrl("2026-07-06", "2026-07-26");
+    const url = mlbStartsScheduleUrl("2026-07-06", "2026-07-26");
     expect(url).toContain("startDate=2026-07-06&endDate=2026-07-26");
     expect(url).toContain("gameType=R");
     expect(url).toContain("hydrate=probablePitcher,team");

@@ -25,7 +25,7 @@ export const MLB_SCHEDULE_RANGE_FIELDS =
  * pitching plan's read (docs/BASEBALL-PITCHING.md). For the days already played, MLB's probable is the record of who
  * started (the probable threw his side's first pitch in 98%+ of 2024-2026's games: studies/PREREG-pitching-matchups-v1.md).
  */
-export function mlbScheduleRangeUrl(start: string, end: string): string {
+export function mlbStartsScheduleUrl(start: string, end: string): string {
   return `https://statsapi.mlb.com/api/v1/schedule?sportId=1&gameType=R&startDate=${start}&endDate=${end}&hydrate=probablePitcher,team&fields=${MLB_SCHEDULE_RANGE_FIELDS}`;
 }
 
