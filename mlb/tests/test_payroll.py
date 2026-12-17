@@ -213,9 +213,21 @@ def test_readings_change_the_line_and_minimum():
 
 
 def test_plan_inputs_cite_sources_and_kyles_ceiling():
-    assert PLAN["ceiling"]["2027"] == 264_000_000 and "Kyle" in PLAN["ceiling"]["source"]
+    assert PLAN["ceiling"]["season"] == 2027 and "Kyle" in PLAN["ceiling"]["source"]
+    assert "budget.overMax" in PLAN["ceiling"]["overMaxFrom"]
     for k in ("fods", "owners", "players"):
         assert PLAN["lines"][k]["source"]
     assert all(q["id"] and q["question"] and q["why"] for q in PLAN["questions"])
     assert PLAN["dump"]["minNet"] == 2_000_000 and PLAN["dump"]["maxGiveUpShare"] == 0.25
     assert sum(PLAN["gwinnettRead"]["totalPayroll"].values()) > 0
+
+
+def test_ceiling_follows_kyles_budget_over_max():
+    base = P.readings(PLAN)["fods"]
+    plan = {"ceiling": {"season": 2027}}
+    assert P.ceilings(plan, {"budget": {"overMax": 20e6}}, base) == {2027: 264e6}
+    assert P.ceilings(plan, {"budget": {"overMax": 30e6}}, base) == {2027: 274e6}
+    # A season named outright wins; no budget, no ceiling.
+    assert P.ceilings({"ceiling": {"season": 2027, "2027": 250e6}}, {"budget": {"overMax": 30e6}}, base) == {2027: 250e6}
+    assert P.ceilings(plan, {}, base) == {}
+    assert P.ceilings(PLAN, INPUTS, base)[2027] == base.line_at(2027) + INPUTS["budget"]["overMax"]

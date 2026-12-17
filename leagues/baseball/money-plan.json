@@ -115,8 +115,9 @@
     "rule": "aaa-cba: \"Repeat offenders are defined as any team that has paid a luxury tax fee for two consecutive seasons. If a team goes a full season without crossing the tax threshold, they are no longer considered a repeat offender.\" And Buy-in: \"Each team will be billed on the first day of the league year, after acquiring players via free agency, after acquiring players via trade, and after the draft... You will not be issued a refund for decreasing your payroll amount during the season.\" So a season's bill follows its highest payroll: salary cut in season does not take back a crossing."
   },
   "ceiling": {
-    "2027": 264000000,
-    "source": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\"): the $244M line + $20M.",
+    "season": 2027,
+    "overMaxFrom": "leagues/baseball/offseason-2027.json budget.overMax",
+    "source": "Kyle's ceiling for 2027 is the line plus his budget.overMax in offseason-2027.json (his card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\"; raised on his card of Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" when that PR merges). Read from there so the plan follows his setting.",
     "later": null,
     "laterNote": "Kyle has set no ceiling past 2027. The plan keeps 2028-2031 under the line where that costs no production, and shows what going over would cost."
   },

@@ -3,8 +3,10 @@
 Kyle, Wed Dec 16 2026, 7:14 PM PST, in the project chat: "lets do all of them. take your time and build them correct",
 to the coordinator's list whose item 4 is "Plan money beyond 2027. Map the payroll for 2028 to 2031, with extensions,
 when to dump salary and how much tax room is left." Built on his standing calls: compete for the NL East in 2027 (his
-card, Dec 10 2026), up to $20M over the 2027 tax line (his card, Dec 10 2026, 8:32 PM PST: the $264M ceiling), the
-Woodruff restructure (his card, Dec 11 2026), the bid list and tender list in force (`leagues/baseball/offseason-moves.json`).
+card, Dec 10 2026), his 2027 ceiling over the tax line (the line plus `offseason-2027.json` budget.overMax, read at
+each run: $20M over, $264M, from his card of Dec 10 2026, 8:32 PM PST; $30M over, $274M, from his card of Dec 16 2026,
+8:56 PM PST, once the PR that sets it merges), the Woodruff restructure (his card, Dec 11 2026), the bid list and tender
+list in force (`leagues/baseball/offseason-moves.json`).
 
 What it is: the payroll 2027-2031 season by season against the tax line, and the money moves that shape it (when to
 dump salary, which extensions, which restructure), each with its date. Nothing here is a move: a release, an extension
@@ -14,7 +16,7 @@ or a restructure is Kyle's to make on FODS.
 
 | Part | File |
 | --- | --- |
-| The inputs, each with its source | `leagues/baseball/money-plan.json` (lines, ceiling, control, release rule, questions) |
+| The inputs, each with its source | `leagues/baseball/money-plan.json` (lines, control, release rule, questions; the ceiling from `offseason-2027.json` budget.overMax) |
 | The model | `mlb/src/fa_mlb/payroll.py`, `cd mlb && .venv/bin/fa-mlb money [--write-fixture ../fixtures/models/mlb-money-2027.json]` |
 | Its tables | `/mnt/project-files/mlb-money/` (years, book, releases, extensions, restructures, strength, calendar, rivals, summary) |
 | The plan for the jobs | `fixtures/models/mlb-money-2027.json` (rerun with `--write-fixture` and commit when an input changes) |

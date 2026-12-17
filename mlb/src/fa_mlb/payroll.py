@@ -83,6 +83,18 @@ def load_moves(path: str | Path | None = None) -> dict:
     return json.loads(p.read_text()) if p.exists() else {}
 
 
+def ceilings(plan: dict, inputs: dict, base: "Reading") -> dict[int, float]:
+    """Kyle's payroll ceiling by season: the line plus his budget.overMax (offseason-2027.json), so the plan follows the
+    number his cards set instead of a copy of it. A plan may still name a season's ceiling outright."""
+    c = plan.get("ceiling") or {}
+    out = {int(k): float(v) for k, v in c.items() if k.isdigit()}
+    season = c.get("season")
+    over = (inputs.get("budget") or {}).get("overMax")
+    if season is not None and over is not None and int(season) not in out:
+        out[int(season)] = base.line_at(int(season)) + float(over)
+    return out
+
+
 @dataclass(frozen=True)
 class Reading:
     """One reading of the league's future line and minimum salary (money-plan.json lines)."""
@@ -695,7 +707,7 @@ def build(run: Run, inputs: dict | None = None, plan: dict | None = None, moves:
     deals = book(run, plan, moves, base)
     check_payroll(deals, plan)
     prior = len([y for y in plan["priorOver"]["seasons"] if int(y) == years[0] - 1])
-    ceiling = {int(k): float(v) for k, v in plan["ceiling"].items() if k.isdigit()}
+    ceiling = ceilings(plan, inputs, base)
 
     as_is, parts_as_is = payroll(deals, years)
     rel_rows = release_options(deals, years, inputs, plan)
@@ -735,6 +747,7 @@ def build(run: Run, inputs: dict | None = None, plan: dict | None = None, moves:
         "strength_as_is": st_as_is, "strength": st_planned, "market": market,
         "rival_money": rival_money(run, inputs, years, base),
         "calendar": calendar(deals, years, mv, rel_pick, rs_pick, planned, base, plan),
+        "ceiling": ceiling,
     }
 
 
@@ -911,7 +924,7 @@ def fixture(run: Run, b: dict) -> dict:
         "readings": {k: {"label": r.label, "line": {str(y): r.line_at(y) for y in yrs},
                          "minimum": {str(y): r.min_at(y) for y in yrs}} for k, r in b["readings"].items()},
         "priorOver": [int(y) for y in plan["priorOver"]["seasons"]],
-        "ceiling": {k: v for k, v in plan["ceiling"].items() if k.isdigit()},
+        "ceiling": {str(y): round(v) for y, v in b["ceiling"].items()},
         # Each reading's own minimum salary prices the control years differently: what that moves each season's planned
         # payroll from the baseline's, so the jobs show every reading's room on its own minimum.
         "readingAdjust": {k: {str(r["season"]): round(r["payroll_m"] - base_r["payroll_m"], 2)
