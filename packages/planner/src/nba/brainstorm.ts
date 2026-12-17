@@ -14,6 +14,7 @@
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
 import type { TradeLotteryView } from "./finish-odds";
+import { isProtectedPlayer } from "@fa/core";
 import { type Cap, type CapBand, capBand, stepienGaps, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
@@ -697,7 +698,7 @@ export function inquiryCounters(input: BrainstormInput, q: { teamId: string; foc
   const focus = input.me.players.find((a) => a.id === q.focusId);
   if (!team || !focus) return undefined;
   const base = { teamId: team.teamId, teamName: team.name, timeline: team.timeline, focus: { id: focus.id, name: focus.name } };
-  if (input.rules.untouchable.some((n) => nameKey(n) === nameKey(focus.name))) {
+  if (isProtectedPlayer(focus.name, input.rules.untouchable)) {
     return { ...base, untouchable: true, versions: [], redTeam: [], rebuttal: "", notes: [`${focus.name} is untouchable (front-office.json trades.untouchable): no counter.`] };
   }
   const reactions = input.reactions ?? [];
@@ -861,11 +862,11 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const rules = input.rules;
   const perFocus = input.perFocus ?? 3;
   const reactions = input.reactions ?? [];
-  const untouchable = new Set(rules.untouchable.map(nameKey));
   const sellNames = new Set(rules.sell.names.map(nameKey));
   const currentEnd = seasonEnd(input.currentSeason);
   const expiring = (a: BrainstormAsset) => !!a.through && seasonEnd(a.through) <= currentEnd;
-  const myPlayers = input.me.players.filter((a) => !untouchable.has(nameKey(a.name)));
+  // Never offered: Kyle's untouchables, by the system's one matcher (`@fa/core`; audit H-17).
+  const myPlayers = input.me.players.filter((a) => !isProtectedPlayer(a.name, rules.untouchable));
   const sells = myPlayers.filter((a) => (rules.sell.expiring && expiring(a) && (a.salary ?? 0) > 0) || sellNames.has(nameKey(a.name)));
   const priceFloor = (key: string) => PRICE_STEP * reactions.filter((r) => r.key === key && r.reason === "gives-too-much").length;
   const wrongPlayers = (kind: BrainstormKind, focus: string) => new Set(reactions.filter((r) => r.kind === kind && nameKey(r.focus) === nameKey(focus) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));

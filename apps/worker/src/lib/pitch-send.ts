@@ -38,6 +38,11 @@ const ACTOR = "executor:slack";
 export const SEND_CLAIM_STALE_MS = 3 * 60_000;
 /** The exception (it holds nothing) for a message that went out although its row had ended (audit B-06). */
 export const SENT_AFTER_END = WROTE_AFTER_END;
+/**
+ * How a journal row's result starts when a per-owner limit held a pitch (audit B-22: no row, no push that night): the
+ * trade agent and the deadline board read it as not pitched, so it comes back once the limit allows.
+ */
+export const PITCH_HELD = "held:";
 /** The note on a row once its Approve push went out (the 9 AM run never pushes it again). */
 export const PITCH_PUSHED = "pitch pushed to Kyle";
 const PUSHED = PITCH_PUSHED;
