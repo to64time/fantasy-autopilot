@@ -1111,3 +1111,10 @@ Kept verbatim so nothing of the old wording is lost.
   Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
   kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
   Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
+
+**Dec 17** (Thu, 1:38 PM PST; the thread "Build the baseball GM desk")
+- On "Merge the baseball desk's three small fixes in PR 246?": **"Merge it"** (his card; not "Keep holding"). His Dec 11
+  "Hold for now" on that PR ends: the once-a-day fix itself came with the audit's PR #271, and PR #246 merged with what
+  was left: a team whose roster page fails is kept from the last read (`carriedFrom`), the FYPD lottery page is out of
+  `leagues/baseball/desk.json` `windows`, and `ownedOnAaa` reads the rosters snapshot's `teams`. Live with the next jobs
+  deploy (his PC while Actions is at its limit); no deploy of its own.
