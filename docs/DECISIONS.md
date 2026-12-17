@@ -1057,6 +1057,9 @@ Kept verbatim so nothing of the old wording is lost.
   files (about 1.3 GB, `/mnt/project-files/mlb-pitches/`); his PC is not used. Lives in `mlb/src/fa_mlb/pitches.py`
   (`fa-mlb pitches`) and `docs/MLB-PITCHES.md`; the use in the projections is decided by
   `mlb/studies/PREREG-pitcher-rates-v1.md`.
+- On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST, his card in that thread):
+  PR #258 merged (main 1e82a8a); pitcher rates v1 (`mlb/models/pitcher-rates.json`) is applied last by `pt.project` in
+  every `fa-mlb` run. The bid list in force was not repriced (his call).
 
 **Dec 16** (Wed, about 7:08-7:15 PM PST; the threads "Pull the pitch-level history" and "Plan Gwinnett's free-agent bids", then the project chat and the thread "Rebuild player values on the new models")
 - On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST). Pitcher rates v1 in every
@@ -1081,3 +1084,16 @@ Kept verbatim so nothing of the old wording is lost.
   the ESPN terms he accepted for the Hawks (`espnMlbInjuriesLive` in `packages/ingest/src/sources.ts`,
   `docs/MLB-DATA-SOURCES.md`). The push threshold (priority 3), the role numbers (fixed by the pre-registered study
   `docs/backtest/PREREG-news-roles.md`) and the watch list's makeup are the build's picks, not his.
+
+**Dec 16** (Wed, 7:14 PM PST; the project chat, then the thread "Plan in-season pitching starts")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's list of six more baseball
+  builds; item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms, built on the new pitch
+  data. It would plug into the lineups autopilot." Built read only (`docs/BASEBALL-PITCHING.md`): the week's starts and
+  slot-days in the lineup run (`leagues/baseball/lineups.json` `pitching`), the pickups valuing pitchers by what they add
+  to the slots, free-agent starters shown; a bid is still an `fa_bid` row for his Approve (his Dec 11 card). The matchup
+  term enters a start's value only if the pre-registered study adopts it (`mlb/studies/PREREG-pitching-matchups-v1.md`).
+  The 8-day window, the 3-day first start after a bid and the Monday push are the build's picks: his word changes them.
+- On "Merge the in-season pitching plan (PR 268)?": **"Merge it now"** (about 8:39 PM PST, his card in that thread):
+  PR #268 merged after main (#267) was merged into it; the pre-registered study adopted M2 (opponent, park, home), so
+  the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
+  Live once the one jobs deploy runs (his PC while Actions is at its limit).

@@ -76,8 +76,10 @@ Starters count against the six as FODS counts them (listed at SP alone).
 ## Pickups (`pickupIdeas`, Mondays)
 
 What a player adds to Gwinnett's projected points for the rest of the season, against the man he would replace: a
-hitter, the best season lineup with him less without him; a starter, his points less the fifth-best active starter's;
-a reliever, less the fourth-best active reliever's. Two ideas at most, each worth 15 points or more. Candidates: the
+hitter, the best season lineup with him less without him; a pitcher, what he adds to Gwinnett's SP and RP slot-days
+over the days left, with the six starters FODS counts kept (`slotAwareGain`, the pitching plan:
+`docs/BASEBALL-PITCHING.md`; without the plan's matchup file: his points less the fifth-best active starter's or the
+fourth-best active reliever's). Two ideas at most, each worth 15 points or more. Candidates: the
 rates file's players not on an AAA roster (the desk's Monday read of all 30, `baseball-league-rosters`) and the
 waiver wire (the desk's read). Each free agent is checked on FODS's Player Database first (the model's free-agent list
 is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); one that is not there is skipped.
@@ -95,7 +97,8 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 - **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and
   a refreshed projection are the next step; until then rerun `pnpm baseball:rates` on the projection thread's newer
   files and commit.
-- **Platoons and matchups** (left/right pitcher, park) are not in the day value.
+- **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
+  (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.
 - **The SP count** (1 or 2) waits on Justin.
 - **Two-way players** take the larger of their hitting and pitching value in one slot.
@@ -107,4 +110,5 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 `packages/connectors/fods/src/baseball-lineup.ts`, `baseball-roster-moves.ts`, `baseball-players.ts` (FODS's pages; write
 gate kinds `baseball-lineup` and `baseball-roster-move`), `packages/planner/src/mlb/lineup.ts` and `pickups.ts`,
 `apps/worker/src/lib/gwinnett.ts`, `apps/worker/src/trigger/gwinnett-lineup.ts`, the site's
-`apps/web/components/GwinnettLineup.tsx`.
+`apps/web/components/GwinnettLineup.tsx`. The pitching plan in the same run: `docs/BASEBALL-PITCHING.md`
+(`packages/planner/src/mlb/pitching.ts`, `apps/worker/src/lib/gwinnett-pitching.ts`, `apps/web/components/GwinnettPitching.tsx`).

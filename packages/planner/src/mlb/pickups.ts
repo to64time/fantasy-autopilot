@@ -8,6 +8,9 @@
  * replace, from the projection model's 2027 values (`DayRate.pts`):
  * - a hitter: the best season lineup (C, 1B, 2B, 3B, SS, 3 OF, UT, `@fa/decisions` `optimizeLineup` on season points)
  *   with him, less the best without him;
+ * - a pitcher, when the worker passes `pitcherGain` (`@fa/planner/mlb-pitching` `slotAwareGain`, docs/BASEBALL-PITCHING.md):
+ *   what he adds to Gwinnett's SP and RP slots over the rest of the season, given the slots a day, the six starters FODS
+ *   allows and who makes room; else
  * - a starter: his points less the fifth-best active starter's (a five-man rotation);
  * - a reliever: his points less the fourth-best active reliever's (four RP slots a day).
  * Fixed rules, not a forecast: a free agent is a one-year bid at the league minimum (in-season deals are one year, CBA
@@ -69,6 +72,9 @@ export interface PickupInput {
   skip?: ReadonlySet<string>;
   maxIdeas?: number;
   minGain?: number;
+  /** A pitcher's rest-of-season worth to the slots and who he replaces (already for the season left), or undefined to
+   * use the fifth-starter / fourth-reliever rule. */
+  pitcherGain?: (c: PickupCandidate) => { gain: number; replaces?: { name: string; fodsId: string; pts: number }; why: string } | undefined;
 }
 
 export interface PickupIdea {
@@ -139,7 +145,11 @@ export function pickupIdeas(input: PickupInput): PickupIdea[] {
     if (pts === undefined || !role) continue;
     let gain = 0;
     let replaces: PickupIdea["replaces"];
-    if (role === "H") {
+    const slotAware = role !== "H" ? input.pitcherGain?.(c) : undefined;
+    if (slotAware) {
+      gain = slotAware.gain;
+      replaces = slotAware.replaces;
+    } else if (role === "H") {
       const me = { id: "__candidate", name: c.name, eligible: c.rate.eligible ?? ["UT"], pts };
       const withHim = hitterLineupTotal(ruleset, [...hitters, me]);
       gain = withHim.total - base.total;
@@ -153,7 +163,7 @@ export function pickupIdeas(input: PickupInput): PickupIdea[] {
       const weakest = group[group.length - 1];
       if (weakest) replaces = { name: weakest.name, fodsId: weakest.fodsId, pts: weakest.rate!.pts! };
     }
-    gain = r1(gain * rest);
+    gain = slotAware ? r1(gain) : r1(gain * rest);
     if (gain < minGain) continue;
 
     const needs: string[] = [];
@@ -178,7 +188,7 @@ export function pickupIdeas(input: PickupInput): PickupIdea[] {
       const who = roster.find((p) => p.fodsId === replaces!.fodsId);
       needs.push(`A 26-man spot (${counts.active}/${counts.activeMax}): ${who?.optionable ? `option ${replaces.name} down` : `${replaces.name} off the 26-man`}`);
     }
-    const what = role === "H" ? `adds ${gain} pts to the best lineup` : `${gain} pts over the ${role === "SP" ? "fifth starter" : "fourth reliever"}`;
+    const what = slotAware ? slotAware.why : role === "H" ? `adds ${gain} pts to the best lineup` : `${gain} pts over the ${role === "SP" ? "fifth starter" : "fourth reliever"}`;
     ideas.push({
       name: c.name,
       ...(c.fodsId ? { fodsId: c.fodsId } : {}),
