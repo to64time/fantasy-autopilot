@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type EspnMlbInjury, type MlbAppearance, type MlbGame, type MlbWhere, mlbTeamId, parseEspnMlbInjuries, parseMlbClubs, parseMlbTransactions } from "@fa/ingest";
+import { type EspnMlbInjury, MLB_LEVELS, type MlbAppearance, type MlbGame, type MlbWhere, mlbTeamId, parseEspnMlbInjuries, parseMlbClubs, parseMlbTransactions } from "@fa/ingest";
 import type { BaseballRosterPlayer } from "../src/mlb/desk";
 import {
   type BaseballNews,
@@ -22,6 +22,7 @@ import {
   espnLine,
   hitterRole,
   injuryOf,
+  LEVELS,
   matchEspn,
   newsPush,
   parseNewsConfig,
@@ -76,6 +77,10 @@ describe("what MLB's moves say", () => {
     expect(said(926493)).toEqual({ kind: "lateral", headline: "moved to DSL Rojos (Rookie) from DSL Reds" });
     expect(said(926834)).toEqual({ kind: "winter", headline: "outside affiliated ball: on Tigres de Quintana Roo's reserve list" });
     expect(said(926987)).toEqual({ kind: "winter", headline: "outside affiliated ball: off Tigres de Quintana Roo's reserve list" });
+  });
+
+  it("names the levels as the readers do", () => {
+    expect(LEVELS).toEqual(MLB_LEVELS);
   });
 
   it("leaves out what is not news", () => {

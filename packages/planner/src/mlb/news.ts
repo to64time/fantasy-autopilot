@@ -22,11 +22,23 @@
  * the first read sends one summary instead.
  */
 import type { EspnMlbInjury, MlbAppearance, MlbClub, MlbGame, MlbTransaction, MlbWhere } from "@fa/ingest";
-import { MLB_LEVELS } from "@fa/ingest";
 import type { BaseballRosterPlayer } from "./desk";
 import { playerNameKey } from "./strength";
 
 export const BASEBALL_NEWS_KIND = "baseball-news";
+
+/**
+ * The Stats API's sport ids for the affiliated levels: the same table as `@fa/ingest`'s `MLB_LEVELS` (a test holds them
+ * equal), kept here so the site can read this module without the ingest package.
+ */
+export const LEVELS: Readonly<Record<number, { label: string; rank: number }>> = {
+  1: { label: "MLB", rank: 6 },
+  11: { label: "Triple-A", rank: 5 },
+  12: { label: "Double-A", rank: 4 },
+  13: { label: "High-A", rank: 3 },
+  14: { label: "Single-A", rank: 2 },
+  16: { label: "Rookie", rank: 1 },
+};
 
 /* ------------------------------------------------------------ config ------------------------------------------------------------ */
 
@@ -286,7 +298,7 @@ export interface NewsItem {
 const LIST = /(\d+)-day injured list/i;
 const isMlb = (clubs: ReadonlyMap<number, MlbClub> | undefined, id: number | undefined) => id !== undefined && clubs?.get(id)?.sportId === 1;
 const levelOf = (clubs: ReadonlyMap<number, MlbClub> | undefined, id: number | undefined) => (id !== undefined ? clubs?.get(id)?.sportId : undefined);
-const levelLabel = (sportId: number | undefined) => (sportId !== undefined ? MLB_LEVELS[sportId]?.label : undefined);
+const levelLabel = (sportId: number | undefined) => (sportId !== undefined ? LEVELS[sportId]?.label : undefined);
 const clubWithLevel = (clubs: ReadonlyMap<number, MlbClub> | undefined, t: { id: number; name: string } | undefined) => {
   if (!t) return "";
   const l = levelOf(clubs, t.id);
@@ -410,7 +422,7 @@ function farmMove(t: MlbTransaction, clubs: ReadonlyMap<number, MlbClub> | undef
   const fromLevel = levelOf(clubs, from?.id);
   if (to && toLevel === 1) return { kind: "farm", headline: `assigned to the ${to.name} organization` };
   if (to && toLevel !== undefined && fromLevel !== undefined && from && fromLevel !== 1) {
-    const up = MLB_LEVELS[toLevel]!.rank - MLB_LEVELS[fromLevel]!.rank;
+    const up = LEVELS[toLevel]!.rank - LEVELS[fromLevel]!.rank;
     if (up > 0) return { kind: "farm", headline: `promoted to ${clubWithLevel(clubs, to)} from ${clubWithLevel(clubs, from)}` };
     if (up < 0) return { kind: "farm", headline: `sent down to ${clubWithLevel(clubs, to)} from ${clubWithLevel(clubs, from)}` };
     return { kind: "lateral", headline: `moved to ${clubWithLevel(clubs, to)} from ${from.name}` };
