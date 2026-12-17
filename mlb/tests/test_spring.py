@@ -211,6 +211,21 @@ def test_config_cites_its_sources():
     assert RULES.opening_day.isoformat() == "2027-03-24" and RULES.days == 187
 
 
+def test_the_tender_list_in_force_wins_over_the_planners_call(tmp_path):
+    f = tmp_path / "moves.json"
+    f.write_text('{"tenders": {"tender": [{"player": "Arb Starter", "expected": 1400000}], "nonTender": ["Depth Kid"],'
+                 ' "decline": ["Old Arm"], "matchOrDecline": ["Swing Man"]}}')
+    calls = SP.tender_list(f)
+    assert calls == {"Arb Starter": "Tender", "Depth Kid": "Non-tender", "Old Arm": "Decline", "Swing Man": "Match or decline"}
+    assert SP.tender_list(tmp_path / "missing.json") == {}
+    ms = [hitter("Arb Starter", "SS", 200), hitter("Depth Kid", "OF", 150), hitter("Planner Only", "1B", 100)]
+    planner = [SimpleNamespace(player=SimpleNamespace(name="Arb Starter"), call="Decline", cost=1.4),
+               SimpleNamespace(player=SimpleNamespace(name="Planner Only"), call="Non-tender", cost=0.78)]
+    scs = SP.scenarios(None, ms, planner, [], RULES, calls)
+    tenders = next(sc for sc in scs if sc.key == "tenders")
+    assert [m.name for m in tenders.leaving] == ["Depth Kid", "Planner Only"]  # the list's call; else the planner's
+
+
 def test_signings_come_from_the_bid_list_in_force(tmp_path):
     f = tmp_path / "moves.json"
     f.write_text('{"bids": [{"player": "Chris Sale", "years": 2, "aav": 16530000, "role": "primary"},'

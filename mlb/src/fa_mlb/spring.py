@@ -543,11 +543,14 @@ def keep_gain(sc: Scenario, who: Member, rules: Rules) -> tuple[float, str]:
     return round(best, 1), out
 
 
-def scenarios(run: Run, members: list[Member], tenders: list, signings: list, rules: Rules) -> list[Scenario]:
+def scenarios(run: Run, members: list[Member], tenders: list, signings: list, rules: Rules,
+              in_force: dict[str, str] | None = None) -> list[Scenario]:
+    """`in_force` (`tender_list`): the tender list Kyle sends, which wins over the planner's call for each name in it."""
     calls = {t.player.name: t for t in tenders}
+    in_force = in_force or {}
     for m in members:
         t = calls.get(m.name)
-        m.call = t.call if t else ""
+        m.call = in_force.get(m.name) or (t.call if t else "")
         m.tender_cost = t.cost if t else 0.0
     out = []
 
@@ -558,7 +561,7 @@ def scenarios(run: Run, members: list[Member], tenders: list, signings: list, ru
     out.append(Scenario("today", "As FODS shows it today, everyone tendered, no signings", today, [], forty(today)))
     leave = [m for m in members if m.call in ("Non-tender", "Decline")]
     kept = [m for m in members if m not in leave]
-    out.append(Scenario("tenders", "After the offseason planner's tender calls, no signings", kept, leave, forty(kept)))
+    out.append(Scenario("tenders", "After the tender calls in force (the tender list, else the offseason planner), no signings", kept, leave, forty(kept)))
     plan = kept + signings
     out.append(Scenario("plan", "The plan in force: the tender calls and the planned signings", plan, leave, forty(plan)))
     # The plan with the team-control non-tenders back in the pool (each at about the minimum): the ones the best 26
@@ -580,6 +583,23 @@ def keep_tenders(sc: Scenario) -> list[Member]:
 
 
 BIDS_FILE = REPO / "leagues/baseball/offseason-moves.json"
+
+
+def tender_list(path: Path = BIDS_FILE) -> dict[str, str]:
+    """The offseason autopilot's tender list in force (offseason-moves.json `tenders`: the list pushed to Kyle when
+    FODS's window opens, his own calls in it), as the planner's words: name -> Tender, Non-tender, Decline or Match or
+    decline. The plan follows it rather than the planner's call of the day, as it follows the bid list."""
+    if not path.exists():
+        return {}
+    t = json.loads(path.read_text()).get("tenders") or {}
+    out: dict[str, str] = {}
+    for key, call in (("tender", "Tender"), ("nonTender", "Non-tender"), ("decline", "Decline"),
+                      ("matchOrDecline", "Match or decline")):
+        for x in t.get(key) or []:
+            name = x.get("player") if isinstance(x, dict) else x
+            if name:
+                out[name] = call
+    return out
 
 
 def bid_list(path: Path = BIDS_FILE) -> list[dict]:
@@ -697,7 +717,7 @@ def moves(sc: Scenario, rules: Rules) -> list[dict]:
         kept = (f"; kept, he would add {g:.0f} points in place of {over}" if g >= 1
                 else "; kept, he would not make the 26-man")
         out.append({"step": 1, "move": m.call.lower(), "player": m.name, "now": m.now, "who": "Kyle (FODS's team control / arbitration pages)",
-                    "why": f"the offseason planner's call: {m.call}{kept}", "frees_40": m.now in ON_40,
+                    "why": f"the tender call in force: {m.call}{kept}", "frees_40": m.now in ON_40,
                     "keep_gain": g, "in_place_of": over})
     for m in sc.members:
         if m.now != "active_26" or m.name in act:
@@ -876,7 +896,7 @@ def qo_rows(sc: Scenario, rules: Rules) -> list[dict]:
 
 def build(run: Run, client: PoliteClient | None = None, rules: Rules | None = None, roster: str | None = None,
           prospects: str | None = None, signings: list[str] | None = None, offseason: dict | None = None,
-          lines=None, bids: list[dict] | None = None) -> dict:
+          lines=None, bids: list[dict] | None = None, tenders: dict[str, str] | None = None) -> dict:
     """`lines` (MLB and Triple-A season lines, `lines.load`) scale each player's playing time to MLB time (M1, the
     study's choice); without them the projection's own playing time is used."""
     rules = rules or Rules.load()
@@ -899,7 +919,7 @@ def build(run: Run, client: PoliteClient | None = None, rules: Rules | None = No
         if m.real.get("where", "").startswith("inactive"):
             m.pt_h = m.pt_p = 0.0  # released or retired in real life: no MLB games to score
         day_model(m, rules)
-    scs = scenarios(run, members, b["tenders"], sign, rules)
+    scs = scenarios(run, members, b["tenders"], sign, rules, tender_list() if tenders is None else tenders)
     kept: list[Member] = []
     for sc in scs:
         choose_26(sc, rules)

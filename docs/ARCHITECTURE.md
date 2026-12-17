@@ -1515,3 +1515,33 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
   `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
 - `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's news watch (Dec 16-17 2026; `docs/BASEBALL-NEWS.md`)
+- `@fa/ingest` `mlb/news.ts`: `mlbAllTransactionsUrl` / `parseMlbTransactions` (every level, one row per player and
+  transaction id, the announced `date` and the `effectiveDate` apart; rows with no player left out), `mlbClubsUrl` /
+  `parseMlbClubs` (the 231 affiliated clubs with level and organization; `MLB_LEVELS`), `mlbPitchingLogsUrl` /
+  `parseMlbPitchingLogs` (MLB appearances only: start, save, hold, finish, outs), `mlbScheduleRangeUrl` /
+  `parseMlbScheduleRange` (games over a window with lineups and listed starters, through `parseMlbSchedule`),
+  `mlbPeopleSearchUrl` / `parseMlbPeopleSearch`, `parseEspnMlbInjuries` (ESPN's list, one row a player, undefined when
+  the answer is not the list). SOURCES `espnMlbInjuriesLive`.
+- `@fa/planner` `mlb/news.ts` (subpath `mlb-news`; pure, type-only imports from ingest so the site can read it):
+  `buildWatchList` (candidates → MLBAM ids by their own id, the day rates or a kept name search; tags merged, Gwinnett
+  first), `pickSearchHit`, `classifyTransaction` (code + description + the club's level → kind and headline; clubs
+  outside affiliated ball → `winter`, a move across a level → `lateral`), `PRIORITY` / `priorityOf` (kind × core, depth,
+  farm, target), `readRoles` (hitters' share of the club's starts with a dead band, `absent`; pitchers' appearances →
+  rotation / closer / setup / bullpen, `skipped`; read from games after the last roster move), `matchEspn` (name, the
+  club deciding namesakes), `buildBaseballNews` (MLB's moves each once with re-posts folded (`lastTx`, 3 days), a club
+  change no move explained, ESPN against the last read, roles in the season, ESPN joined to a same-read IL line, notes,
+  `seen` / `recent` kept 30 days, the sections, the push or the first read's summary), `newsPush`.
+- `tools/backtest-news-roles.ts` (`pnpm backtest:news-roles`): the role rules day by day over 2025 and 2026, judged
+  against what followed (`docs/backtest/PREREG-news-roles.md`, `news-roles-2025-2026.json`).
+- `apps/worker` `lib/baseball-news.ts`: `newsSlotDue` (morning from 8:30 AM PT once today's desk read is in, or from 11
+  AM; afternoon from `afternoonPT` in `lineups.json`'s regular season), `startBaseballNewsIfDue` (key
+  `baseball-news-<Pacific day>-<slot>`), `watchCandidates` (desk roster, bid list, fresh trade sheet, deadline pitches,
+  open `fa_bid` rows, `news.json` `extra`), `runBaseballNews` (every URL in one `fetchJsons` call, ESPN's mirror in a
+  second only on failure, clubs kept a week, name searches kept; throws only when nothing was read; a `baseball-news`
+  snapshot, league null, period key `<day>-<slot>`; at most one push: group `intel`, kind `baseball-news`, path
+  `/baseball/news`, notice id `baseball-news-<day>-<slot>`). `trigger/baseball-news.ts` (task `baseball-news`, micro,
+  the `hawks-executor` concurrency slot, 2 attempts, `fetchJsonsInBrowser` with a 75 s budget). Started from
+  `hawks-execute`'s pass with a global idempotency key. About 1 Browserless unit a read.
+- `apps/web` `app/baseball/news/page.tsx`: the newest read, linked from `/baseball`.
