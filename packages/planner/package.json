@@ -42,6 +42,7 @@
     "./mlb-weekly-report": "./src/mlb/weekly-report.ts",
     "./mlb-lineup": "./src/mlb/lineup.ts",
     "./mlb-pickups": "./src/mlb/pickups.ts",
+    "./mlb-pitching": "./src/mlb/pitching.ts",
     "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts",
     "./mlb-rivals": "./src/mlb/rivals.ts",
     "./mlb-deadline": "./src/mlb/deadline.ts",

@@ -61,6 +61,21 @@ describe("pickups", () => {
     expect(pickupIdeas(input({ candidates: [{ ...rocchio, source: "waivers", salaryM: 40 }] }))).toEqual([]);
   });
 
+  it("values a pitcher by the pitching plan's slot-aware gain when the worker passes one", () => {
+    const seen: string[] = [];
+    const ideas = pickupIdeas(input({
+      pitcherGain: (c) => {
+        seen.push(c.name);
+        return c.name === "Luis Medina" ? { gain: 64.2, replaces: { name: "Alex Lange", fodsId: p("Alex Lange").fodsId, pts: 50 }, why: "RP: +64.2 pts to Gwinnett's 2 SP and 4 RP slots a day over the rest of the season" } : { gain: 0, why: "no gain" };
+      },
+      restOfSeason: 0.5,
+    }));
+    expect(seen).not.toContain("Brayan Rocchio"); // hitters keep the lineup's own measure
+    const medina = ideas.find((i) => i.name === "Luis Medina")!;
+    expect(medina).toMatchObject({ gain: 64.2, replaces: { name: "Alex Lange" } }); // not scaled again by the season left
+    expect(medina.why).toContain("RP: +64.2 pts to Gwinnett's 2 SP and 4 RP slots a day");
+  });
+
   it("prices a one-year bid as FODS does", () => {
     expect(oneYearBidPoints(780_000)).toBe(1.56);
     expect(oneYearBidPoints(2_500_000)).toBe(5);
