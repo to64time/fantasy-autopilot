@@ -14,7 +14,7 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type Db, type LeagueSettings, actions, expireLapsed, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -254,6 +254,15 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
   const { db, close } = openPostgres(env.databaseUrl());
   let fx: FantraxSession | undefined;
   try {
+    // Asks Kyle did not approve in time are closed first (audit B-02: they stayed `awaiting_approval` for good and were
+    // read as live). Every league's rows but lineups: the Hawks' lineup rows end with their day (`expirePastLineups`),
+    // and a lineup expired here before a later run of the day would be asked again by that run. Never fails the pass.
+    try {
+      const lapsed = await expireLapsed(db, new Date(), { exceptTypes: ["set_lineup"] });
+      if (lapsed.length) logger.info("expired asks not approved in time", { reason, expired: lapsed });
+    } catch (e) {
+      logger.warn("hawks execute: the sweep of lapsed asks failed", { error: (e as Error).message });
+    }
     const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
     if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
     for (const p of outcomePushes(report)) {
@@ -402,7 +411,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {
       await failStuckReads(db);
-      const started = await startStaleReads(db, (id) => tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: id }, { idempotencyKey: `read-${id}` }));
+      const started = await startStaleReads(db, async (id) => tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: id }, { idempotencyKey: await idempotencyKeys.create(`read-${id}`, { scope: "global" }) }));
       if (started.length) logger.info("started waiting reads", { started });
     } catch (e) {
       logger.warn("hawks execute: waiting reads not started", { error: (e as Error).message });

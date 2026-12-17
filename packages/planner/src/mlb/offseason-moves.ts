@@ -157,7 +157,7 @@ export interface OffseasonState {
   /** The roster page's "Restructures n/max" as how many are left. */
   restructuresLeft?: number;
   /** The ledger's restructure rows this season. */
-  restructureRows: Array<{ status: string; player: string }>;
+  restructureRows: Array<{ status: string; player: string; updatedAt?: Date }>;
   market: MarketEntry[];
   bids: LedgerBid[];
   /** The team-control page's words (the desk's read), when read. */
@@ -351,6 +351,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     const skip = (why: string) => out.waiting.push({ player: `${r.player} (restructure)`, why, holds: 0 });
     if (!r.decided) skip("waiting on your pick of the contract to restructure");
     else if (rows.length) skip(rows.some((x) => x.status === "confirmed") ? "done this offseason" : "waiting on your Approve");
+    else if (state.restructureRows.some((x) => x.status === "expired" && x.updatedAt && now - x.updatedAt.getTime() < EXPIRED_QUIET_MS)) skip("the last ask lapsed without your tap: asked again in two days");
     else if (state.restructuresLeft === undefined) skip("the roster page's restructure count was not read today");
     else if (state.restructuresLeft <= 0) skip("the team's restructure is used this season");
     else if (!c) skip(`${r.player} is not on Gwinnett's roster page`);

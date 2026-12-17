@@ -385,7 +385,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         logger.warn("autopilot decide failed", { error: e instanceof Error ? e.message : String(e) }),
       );
       const auto = await autoSubmit(db, action.id, {
-        start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+        start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
         reason: opts.reason,
         warn: (m, d) => logger.warn(m, d),
       });

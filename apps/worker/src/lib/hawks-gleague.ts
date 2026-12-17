@@ -20,7 +20,7 @@
  */
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import {
@@ -43,7 +43,7 @@ import {
   withFodsAuctions,
 } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import { FODS_PAGE_KIND, scrubCapturedPage } from "./hawks-reads";
@@ -162,7 +162,7 @@ export async function readGleagueFa(db: Db, browser: FodsBrowser, deps: { now: D
   return snapshot;
 }
 
-type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt">;
+type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
 /** The two-way switches still open (proposed, waiting on Kyle, approved): each holds a two-way slot. */
@@ -174,14 +174,19 @@ export async function openTwoWays(db: Db): Promise<Set<string>> {
   return new Set(rows.map(playerOf));
 }
 
-/** Bids planned and not on FODS yet (proposed, waiting on Kyle, approved): name key to amount. The plan holds their spots. */
-export async function waitingBids(db: Db): Promise<Map<string, number>> {
+/**
+ * Bids planned and not on FODS yet (proposed, waiting on Kyle, approved): name key to amount. The plan holds their spots.
+ * With `now`, an ask whose Approve has run out holds nothing (audit B-02: ignored suggestions held spots and budget for
+ * good); the executor's pass expires those rows.
+ */
+export async function waitingBids(db: Db, now?: Date): Promise<Map<string, number>> {
   const rows = await db
-    .select({ payload: actions.payload })
+    .select({ payload: actions.payload, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "gleague_bid"), inArray(actions.status, ["proposed", "awaiting_approval", "alerted", "submitted"])));
   const out = new Map<string, number>();
   for (const r of rows) {
+    if (now && (r.status === "proposed" || r.status === "awaiting_approval") && r.approvalExpiresAt && r.approvalExpiresAt < now) continue;
     const p = r.payload as { player?: string; amount?: number };
     if (p.player) out.set(nameKey(p.player), Math.max(out.get(nameKey(p.player)) ?? 0, Number(p.amount ?? 0)));
   }
@@ -227,12 +232,14 @@ export async function knownValues(db: Db, now: Date): Promise<Map<string, { valu
 /** Players the plan leaves alone now: a row open, a recent failure, a recent refusal by Kyle. */
 export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
   const rows: Row[] = await db
-    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt })
+    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...GLEAGUE_TYPES]), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
   const out = new Set<string>();
   for (const r of rows) {
-    const age = now.getTime() - r.updatedAt.getTime();
+    // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
+    const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
+    const age = now.getTime() - endedAt.getTime();
     if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
     else if (r.status === "failed" || r.status === "expired") {
       // FODS's "already been won" (a released two-way stays won: Tobi Lawal, Dec 6 2026) is no passing refusal.
@@ -295,7 +302,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     pendingTwoWays: await openTwoWays(db),
     knownValues: await knownValues(db, now),
     dropping: await dropsInFlight(db, myTeamRead?.fetchedAt),
-    pendingBids: await waitingBids(db),
+    pendingBids: await waitingBids(db, now),
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
@@ -304,23 +311,24 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   const newRows: string[] = [];
   const period = { season, date: plan.date };
   const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false) => {
-    const r = await recordIntent(db, { leagueId: HAWKS, period, type, payload, actor: GLEAGUE_ACTOR, explanation, approvalExpiresAt: expiresAt });
-    recorded.push(r.action.id);
-    if (!r.created) return;
-    newRows.push(r.action.id);
     const level = settings.automation?.[type];
     const policyNow = executionPolicy(level);
     // An outbid on a player the Hawks already bid on is answered by itself, inside the cap (Kyle's scope pick, Dec 6
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
-    if (policyNow === "auto" || (autoRaise && policyNow !== "never")) {
-      await autoSubmit(db, r.action.id, { ...(deps.start ? { start: deps.start } : {}), reason: String(explanation.text ?? ""), ...(deps.warn ? { warn: deps.warn } : {}) });
-    } else if (policyNow === "after-approval") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-    } else {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): make it on FODS, then Done` });
-    }
+    const auto = policyNow === "auto" || (autoRaise && policyNow !== "never");
+    // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
+    const firstStep: FirstStep = auto
+      ? autoFirstStep(String(explanation.text ?? ""))
+      : policyNow === "after-approval"
+        ? { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" }
+        : { to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): make it on FODS, then Done` };
+    const r = await recordIntent(db, { leagueId: HAWKS, period, type, payload, actor: GLEAGUE_ACTOR, explanation, approvalExpiresAt: expiresAt, firstStep });
+    recorded.push(r.action.id);
+    if (!r.placed) return;
+    newRows.push(r.action.id);
+    if (auto) await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
   };
   for (const b of plan.bids) {
     // A raise must be placed before the auction it answers closes (15 minutes' margin); any bid within 20 hours.

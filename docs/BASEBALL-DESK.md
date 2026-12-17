@@ -7,9 +7,16 @@ the league, nothing acts for it, and nothing is posted in its Slack.
 
 ## When it runs
 - The task `baseball-desk` has no schedule of its own, so the free plan's 10 schedules are unchanged. The first hourly
-  `hawks-slack` run at or after `readAfterHour` (8 AM Pacific, in `leagues/baseball/desk.json`) starts it. Its
-  idempotency key is `baseball-desk-<Pacific date>`, so it runs once a day. `hawks-slack` fires up to an hour after its
-  cron time, so the read lands between about 8 and 9:30 AM PT.
+  `hawks-slack` run at or after `readAfterHour` (8 AM Pacific, in `leagues/baseball/desk.json`) that finds no
+  `baseball-desk-read` of today's Pacific day stored starts it (`deskStartIfDue`), with the key
+  `baseball-desk-<Pacific date>-h<hour>` in Trigger.dev's **global** scope (a plain string from inside a task is scoped
+  to that run in v4, which made the desk read every hour until Dec 17 2026: audit B-01). So it reads once a day.
+  `hawks-slack` fires up to an hour after its cron time, so the read lands between about 8 and 9:30 AM PT.
+- A morning whose read failed is started again by each of the next three hourly runs (four starts at most, the last in
+  the 11 AM hour), then left until tomorrow. From 11 AM PT the offseason moves and the rival tracker run on the last
+  stored read and say so (audit R-12).
+- A second start the same day opens nothing on FODS: `runBaseballDesk` answers "already read today" unless the payload
+  asks `{"force": true}` or `{"rosters": true}`.
 - It starts only when `BROWSERLESS_TOKEN` is set. It takes the same concurrency slot as the Hawks' FODS reads
   (`hawksExecutorLimit`), so only one Browserless browser is open at a time.
 - **Every Sunday** (`rostersWeekday` 0; Monday until Dec 11 2026, moved so the Sunday 6 PM Gwinnett report,

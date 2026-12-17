@@ -10,7 +10,11 @@ and pitch stays where it was (Kyle's Approve, or his own hand on FODS).
 - Once a morning, **after the GM desk's read**: the Hawks executor's pass (every 15 minutes, 9 AM-7 PM PT) starts the
   `baseball-rivals` task when today's `baseball-desk-read` is in and today's tracker is not (key
   `baseball-rivals-<Pacific day>`, a global idempotency key), so about 9 AM PT. No schedule of its own, no Browserless unit, no site, no
-  secret, no migration.
+  secret, no migration. From 11 AM PT it starts without today's desk read, on the stored reads, and its note says which
+  day's read it used (audit R-12).
+- The deadline plan is the same run's second half. When it fails, the tracker stands, one non-blocking exception
+  (`baseball-deadline-failed`) and one push say so, and the executor's pass starts the run again each hour for three
+  hours (key `baseball-rivals-<day>-deadline-h<hour>`); that run builds only the plan (audit R-13).
 - By hand: Trigger.dev → Tasks → `baseball-rivals` → Test with `{"force": true}` builds it again today (it compares
   with yesterday's, never with today's own).
 - From a session, on any rosters file: `pnpm baseball:rivals --rosters <file> [--desk <file>] [--market <share>]

@@ -1,7 +1,9 @@
 /**
  * The baseball GM desk, once a morning (Kyle, Dec 10 2026: "and start on 1"; docs/BASEBALL-DESK.md; lib/baseball-desk.ts).
- * A task of its own, started by the first hourly `hawks-slack` run at or after `readAfterHour` Pacific with a key for
- * the day (no schedule of its own: the free plan's 10 stay as they are). One Browserless browser at a time with the
+ * A task of its own, started by the first hourly `hawks-slack` run at or after `readAfterHour` Pacific that finds no
+ * read of today stored (`deskStartIfDue`: a global key for the day and hour, up to four tries on a failed morning; a
+ * second start the same day opens nothing unless `force` or `rosters` is asked; no schedule of its own: the free
+ * plan's 10 stay as they are). One Browserless browser at a time with the
  * Hawks' reads (the same concurrency slot as `hawks-read`). Reads only: FODS's `/baseball/` pages in the read-only cloud
  * browser; one push when something matters.
  */
@@ -20,7 +22,7 @@ export const baseballDesk = task({
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
   maxDuration: 600,
-  run: async (payload: { reason?: string; rosters?: boolean } | undefined) => {
+  run: async (payload: { reason?: string; rosters?: boolean; force?: boolean } | undefined) => {
     const { db, close } = openPostgres(env.databaseUrl());
     const notify = (p: { title: string; body: string }) =>
       push(
@@ -30,8 +32,8 @@ export const baseballDesk = task({
         { warn: (m, d) => logger.warn(m, d) },
       ).then(() => undefined);
     try {
-      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods(), notify, ...(payload?.rosters ? { rosters: true } : {}) });
-      logger.info("baseball desk", { reason: payload?.reason, note: r.note, matters: r.desk.matters });
+      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods(), notify, ...(payload?.rosters ? { rosters: true } : {}), ...(payload?.force ? { force: true } : {}) });
+      logger.info("baseball desk", { reason: payload?.reason, note: r.note, matters: r.desk?.matters });
       return { note: r.note };
     } catch (e) {
       const f = await baseballDeskFailed(db, e, { notify });

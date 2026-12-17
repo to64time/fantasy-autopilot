@@ -23,7 +23,7 @@ import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
 import type { Cap } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
@@ -137,20 +137,22 @@ export function pickupRoster(page: MyTeamPage | undefined, cards: readonly Card[
   return { main, payroll, apron1: cap.bands.apron1, taxLine: cap.bands.luxuryTax, ...(feePerMillion !== undefined ? { feePerMillion } : {}), players };
 }
 
-type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt">;
+type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
 /** The ledger's offers: players left alone (open, a recent failure, Kyle's no), rows open, and rows made this week. */
 export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
   const rows: Row[] = await db
-    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt })
+    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "fa_offer"), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
   const pending = new Set<string>();
   let open = 0;
   let week = 0;
   for (const r of rows) {
-    const age = now.getTime() - r.updatedAt.getTime();
+    // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
+    const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
+    const age = now.getTime() - endedAt.getTime();
     if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) {
       pending.add(playerOf(r));
       if (r.status === "submitted") open++;
@@ -240,6 +242,8 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     verdicts.push({ player: o.player, outcome: v.outcome });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") continue;
     const expiresAt = new Date(now.getTime() + APPROVAL_HOURS * 3_600_000);
+    const level = executionPolicy(settings.automation?.fa_offer);
+    const how: "auto" | "ask" | "hand" = v.outcome === "act" && level === "auto" ? "auto" : (v.outcome === "ask" || v.outcome === "act") && level !== "never" ? "ask" : "hand";
     const r = await recordIntent(db, {
       leagueId: HAWKS,
       period: { season, date: plan.date },
@@ -248,18 +252,20 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       actor: PICKUP_ACTOR,
       explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
       approvalExpiresAt: expiresAt,
+      // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
+      firstStep:
+        how === "auto"
+          ? autoFirstStep(o.why)
+          : how === "ask"
+            ? { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to send it on FODS" }
+            : { to: "alerted", actor: "notifier", note: "by hand: send it on FODS, then Done" },
     });
     recorded.push(r.action.id);
-    if (!r.created) continue;
-    const level = executionPolicy(settings.automation?.fa_offer);
-    if (v.outcome === "act" && level === "auto") {
-      await autoSubmit(db, r.action.id, { ...(deps.start ? { start: deps.start } : {}), reason: o.why, ...(deps.warn ? { warn: deps.warn } : {}) });
-    } else if ((v.outcome === "ask" || v.outcome === "act") && level !== "never") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to send it on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-      asked.push(o);
+    if (!r.placed) continue;
+    if (how === "auto") {
+      await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
     } else {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: "by hand: send it on FODS, then Done" });
+      if (how === "ask") await deps.arm?.(r.action.id, expiresAt);
       asked.push(o);
     }
   }

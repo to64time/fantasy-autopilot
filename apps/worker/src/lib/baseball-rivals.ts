@@ -11,6 +11,8 @@ import { type Db, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead, type BaseballRosterPage } from "@fa/planner/mlb-desk";
 import { BASEBALL_RIVALS_KIND, type PlannedBid, type RivalOffer, type RivalTracker, type RostersSnapshot, buildRivalTracker, parseRivalsConfig } from "@fa/planner/mlb-rivals";
+import { pacificHour } from "@fa/autopilot";
+import { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { repoFile } from "./env";
@@ -82,15 +84,34 @@ export async function deskReadIn(db: Db, now: Date): Promise<boolean> {
   return !!r && pacificDay(r.fetchedAt) === pacificDay(now);
 }
 
+/** The deadline plan's snapshot kind (built in this task's run). */
+const DEADLINE_KIND = BASEBALL_DEADLINE_KIND;
+/** From this Pacific hour the tracker no longer waits for today's desk read (audit R-12; as the news watch). */
+const WITHOUT_DESK_FROM_HOUR = 11;
+/** A deadline plan that failed after the tracker was saved is tried again each hour for this long (audit R-13). */
+const DEADLINE_RETRY_MS = 3 * 3_600_000;
+
 /**
- * The Hawks executor's pass starts the morning's tracker once today's desk read is in and today's tracker is not;
- * `start` triggers the task with a key for the day in the global scope (PR #246: a plain string from inside a task is
- * scoped to that run).
+ * The Hawks executor's pass starts the morning's run once today's desk read is in (from 11 AM PT without it, on the
+ * stored reads: audit R-12) and today's tracker or today's deadline plan is not built (audit R-13: the plan is built
+ * after the tracker in the same run, and the run skips the half already saved). `start` triggers the task with a key in
+ * the global scope (PR #246: a plain string from inside a task is scoped to that run): the day's key for the first run;
+ * a key for the hour when only the deadline plan is missing, for three hours after the tracker was saved.
  */
 export async function startBaseballRivalsIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>): Promise<string | undefined> {
-  if (await rivalsBuiltToday(db, now)) return undefined;
-  if (!(await deskReadIn(db, now))) return undefined;
-  const key = `baseball-rivals-${pacificDay(now)}`;
+  const day = pacificDay(now);
+  const hour = pacificHour(now);
+  const [tracker] = await newest<unknown>(db, BASEBALL_RIVALS_KIND);
+  let key: string;
+  if (tracker?.periodKey === day) {
+    const [plan] = await newest<unknown>(db, DEADLINE_KIND);
+    if (plan?.periodKey === day) return undefined;
+    if (now.getTime() - tracker.fetchedAt.getTime() > DEADLINE_RETRY_MS) return undefined;
+    key = `baseball-rivals-${day}-deadline-h${hour}`;
+  } else {
+    if (!(await deskReadIn(db, now)) && hour < WITHOUT_DESK_FROM_HOUR) return undefined;
+    key = `baseball-rivals-${day}`;
+  }
   await start(key);
   return key;
 }
@@ -142,7 +163,12 @@ export interface RunRivalsDeps {
 export async function runBaseballRivals(db: Db, deps: RunRivalsDeps): Promise<{ note: string; tracker?: RivalTracker; pushed: boolean }> {
   const day = pacificDay(deps.now);
   if (!deps.force && (await rivalsBuiltToday(db, deps.now))) return { note: `already built today (${day})`, pushed: false };
-  const tracker = buildRivalTracker(await gatherRivals(db, deps.now, deps.read, deps.warn));
+  const gathered = await gatherRivals(db, deps.now, deps.read, deps.warn);
+  // Said in the note and the log when the run stands on an earlier day's desk read (audit R-12: from 11 AM PT).
+  const deskDay = gathered.desk?.readAt ? pacificDay(new Date(gathered.desk.readAt)) : undefined;
+  const deskNote = deskDay === day ? "" : deskDay ? `; today's desk read is missing: used the read of ${deskDay}` : "; no desk read is stored";
+  if (deskNote) deps.warn?.(`rivals${deskNote.slice(1)}`);
+  const tracker = buildRivalTracker(gathered);
   await saveSnapshot(db, { source: "worker", kind: BASEBALL_RIVALS_KIND, periodKey: day, fetchedAt: deps.now, payload: tracker });
   let pushed = false;
   let pushNote = "";
@@ -156,5 +182,5 @@ export async function runBaseballRivals(db: Db, deps: RunRivalsDeps): Promise<{ 
   }
   const r = tracker.race;
   const note = r ? `${tracker.teams.length} teams; ${r.myPos === 1 ? `you lead by ${Math.round(-r.gap)}` : `${Math.round(r.gap)} behind ${r.leader}`}${r.margin !== undefined ? `; plan vs ${r.threat?.team} ${Math.round(r.margin)}` : ""}; ${tracker.matters.length} thing(s) that matter${pushed ? ", pushed" : ""}${pushNote}` : tracker.sections[0]?.lines[0] ?? "no tracker";
-  return { note, tracker, pushed };
+  return { note: `${note}${deskNote}`, tracker, pushed };
 }

@@ -45,7 +45,7 @@ import {
   setBaseballLineup,
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
@@ -259,6 +259,16 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   const cfg = deps.config ?? gwinnettLineupConfig();
   const { now } = deps;
   const date = easternDay(now);
+  // The morning run first closes Gwinnett's asks Kyle did not approve in time (audit B-02), so the pickups and roster
+  // moves read them as lapsed (left alone 3 days: `leftAlone`) and not as waiting. Never fails the run.
+  if (deps.kind === "morning") {
+    try {
+      const lapsed = await expireLapsed(db, now, { leagueId: GWINNETT });
+      if (lapsed.length) deps.warn?.("gwinnett: asks not approved in time were expired", { expired: lapsed });
+    } catch (e) {
+      deps.warn?.("gwinnett: the sweep of lapsed asks failed; the run goes on", { error: (e as Error).message });
+    }
+  }
   if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date);
   if (!inRegularSeason(cfg, date)) return { date, note: `${date} is not a regular-season day (${cfg.regularSeason.start} to ${cfg.regularSeason.end}): nothing read` };
   const ruleset = gwinnettRuleset(cfg);
@@ -551,14 +561,16 @@ async function runLineupRow(db: Db, browser: FodsBrowser, actionId: string, p: {
 /** Players (FODS ids, MLBAM ids, names) in an open row of these types, or one Kyle turned down in the last 30 days. */
 async function leftAlone(db: Db, types: Array<"roster_move" | "fa_bid" | "waiver_claim">, now: Date): Promise<Set<string>> {
   const rows = await db
-    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt })
+    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, GWINNETT), inArray(actions.type, types), gte(actions.updatedAt, new Date(now.getTime() - 30 * 86_400_000))));
   const out = new Set<string>();
   for (const r of rows) {
     const p = r.payload as { player?: string; fodsId?: string; mlbam?: number; steps?: RosterMoveStep[] };
     const keys = [p.player, p.fodsId, p.mlbam !== undefined ? String(p.mlbam) : undefined, ...(p.steps ?? []).map((s) => s.playerId)].filter((k): k is string => !!k);
-    const recent = now.getTime() - r.updatedAt.getTime() < 3 * 86_400_000;
+    // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
+    const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
+    const recent = now.getTime() - endedAt.getTime() < 3 * 86_400_000;
     let keep = (OPEN as readonly string[]).includes(r.status) || ((r.status === "failed" || r.status === "expired" || r.status === "confirmed") && recent);
     if (r.status === "cancelled") keep = recent || isKyleActor((await history(db, r.id)).at(-1)?.actor);
     if (keep) for (const k of keys) out.add(k);
@@ -584,6 +596,7 @@ async function recordMoveIdea(db: Db, idea: IlMoveIdea, ctx: { now: Date; date: 
   const subject = idea.steps.length ? idea.steps.map((s) => `${s.move === "26man" ? "call up" : s.move === "40man" ? "add to the 40-man" : s.move === "il" ? `IL (${s.duration}-day)` : s.move} ${s.player}`).join(", then ") : idea.why;
   const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind: "roster_move", subject, legal: "legal" }, { source: kind, actionType: "roster_move", facts: idea, warn: deps.warn });
   const expiresAt = new Date(now.getTime() + (ctx.approvalHours ?? ctx.cfg.ilMoves.approvalHours) * 3_600_000);
+  const ask = idea.steps.length > 0 && (verdict.outcome === "ask" || verdict.outcome === "act");
   const r = await recordIntent(db, {
     leagueId: GWINNETT,
     period: { season: Number(date.slice(0, 4)), date },
@@ -592,10 +605,10 @@ async function recordMoveIdea(db: Db, idea: IlMoveIdea, ctx: { now: Date; date: 
     actor: MOVES_ACTOR,
     explanation: { summary: subject, text: idea.why, needs: idea.needs, ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
     approvalExpiresAt: expiresAt,
+    // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
+    firstStep: { to: ask ? "awaiting_approval" : "alerted", actor: "notifier", note: ask ? "on Kyle's to-do: Approve to make it on FODS" : "by hand on FODS" },
   });
-  if (!r.created) return r.action.id;
-  const ask = idea.steps.length > 0 && (verdict.outcome === "ask" || verdict.outcome === "act");
-  await transition(db, { actionId: r.action.id, from: "proposed", to: ask ? "awaiting_approval" : "alerted", actor: "notifier", note: ask ? "on Kyle's to-do: Approve to make it on FODS" : "by hand on FODS" });
+  if (!r.placed) return r.action.id;
   if (ask) await deps.arm?.(r.action.id, expiresAt);
   const body = [idea.why, ...idea.needs.map((n) => `Needs: ${n}`), ask ? "Approve and the cloud makes it on FODS, each step confirmed from the roster page." : "Make it on FODS yourself."].join("\n");
   await deps.notify({ title: `Gwinnett: ${subject}`.slice(0, 120), body, mode: ask ? "approve" : "manual", actionId: r.action.id, expiresAt, kind, priority: 4 });
@@ -672,6 +685,7 @@ async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: st
   const subject = bid ? `Bid on ${idea.name}: 1 yr at $${bid.aav.toLocaleString("en-US")} (${bid.points} pts)` : `Claim ${idea.name} off waivers`;
   const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind, subject, legal: "legal" }, { source: "gwinnett-pickups", actionType: kind, facts: idea, warn: deps.warn });
   const expiresAt = new Date(now.getTime() + cfg.pickups.approvalHours * 3_600_000);
+  const ask = !!bid && (verdict.outcome === "ask" || verdict.outcome === "act");
   const r = await recordIntent(db, {
     leagueId: GWINNETT,
     period: { season: Number(date.slice(0, 4)), date },
@@ -682,10 +696,10 @@ async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: st
     actor: MOVES_ACTOR,
     explanation: { summary: subject, text: idea.why, gain: idea.gain, replaces: idea.replaces, needs: idea.needs, ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
     approvalExpiresAt: expiresAt,
+    // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
+    firstStep: { to: ask ? "awaiting_approval" : "alerted", actor: "notifier", note: ask ? "on Kyle's to-do: Approve to bid on FODS" : "by hand on FODS" },
   });
-  if (!r.created) return r.action.id;
-  const ask = !!bid && (verdict.outcome === "ask" || verdict.outcome === "act");
-  await transition(db, { actionId: r.action.id, from: "proposed", to: ask ? "awaiting_approval" : "alerted", actor: "notifier", note: ask ? "on Kyle's to-do: Approve to bid on FODS" : "by hand on FODS" });
+  if (!r.placed) return r.action.id;
   if (ask) await deps.arm?.(r.action.id, expiresAt);
   const body = [idea.why, ...idea.needs.map((n) => `Needs: ${n}`), ask ? `Approve and the cloud bids on FODS (a raise after an outbid goes up to $${bid!.maxAav.toLocaleString("en-US")}, on your tap).` : "Claim him on FODS yourself."].join("\n");
   await deps.notify({ title: `Gwinnett pickup: ${subject}`.slice(0, 120), body, mode: ask ? "approve" : "manual", actionId: r.action.id, expiresAt, kind: "gwinnett-pickup", priority: 3 });

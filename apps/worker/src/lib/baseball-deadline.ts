@@ -8,7 +8,7 @@
  * (`deadlinePitches`), each still a DM on Kyle's Approve. Reads no site and uses no Browserless unit.
  */
 import { readFileSync } from "node:fs";
-import { type Db, snapshots } from "@fa/db";
+import { type Db, exceptions, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import {
   BASEBALL_DEADLINE_KIND,
@@ -131,8 +131,28 @@ export async function runBaseballDeadline(db: Db, deps: RunDeadlineDeps): Promis
       pushNote = `; the push failed (${(e as Error).message})`;
     }
   }
+  const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_DEADLINE_EXCEPTION), eq(exceptions.status, "open")));
+  for (const o of open) await resolveException(db, o.id, "the deadline plan was built again");
   const note = `${plan.phase}, deadline ${plan.deadline.date} (${plan.deadline.daysLeft} days); ${plan.posture}; ${plan.buy.length} buy, ${plan.sell.length} sell, ${plan.pitch.length} to pitch${pushed ? ", pushed" : ""}${pushNote}`;
   return { note, plan, pushed };
+}
+
+export const BASEBALL_DEADLINE_EXCEPTION = "baseball-deadline-failed";
+
+/**
+ * A deadline plan that could not be built (audit R-13: it was only logged, and the trade agent lost the day's deadline
+ * pitches with no word): one non-blocking exception and one push while it lasts; the next plan built closes it. The
+ * executor's pass starts the run again for the next three hours.
+ */
+export async function baseballDeadlineFailed(db: Db, error: unknown, deps: { notify: (p: { title: string; body: string; noticeId: string }) => Promise<void>; now: Date }): Promise<{ message: string; raised: boolean }> {
+  const message = (error as Error).message ?? String(error);
+  const r = await raiseException(db, { kind: BASEBALL_DEADLINE_EXCEPTION, message: `Gwinnett's deadline plan was not built: ${message}`, blocks: false, dedupeOn: "Gwinnett's deadline plan was not built" });
+  if (r.created) {
+    await deps
+      .notify({ title: "Gwinnett: the deadline plan was not built", body: `${message}\nIt is tried again each hour for the next three hours. Until it is built, the trade agent has no deadline pitches today. Nothing else is affected.`, noticeId: `baseball-deadline-failed-${pacificDay(deps.now)}` })
+      .catch(() => undefined);
+  }
+  return { message, raised: r.created };
 }
 
 /** Today's deadline pitches for the trade agent (none before the plan's morning build, or outside the pitch phases). */

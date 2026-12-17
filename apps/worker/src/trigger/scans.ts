@@ -132,7 +132,7 @@ export const scansDispatch = schedules.task({
       // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
       try {
         for (const r of await stalePendingReads(db, { now })) {
-          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: `read-${r.id}` }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
+          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: await idempotencyKeys.create(`read-${r.id}`, { scope: "global" }) }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
         }
       } catch (e) {
         logger.warn("waiting reads not checked", { error: (e as Error).message });

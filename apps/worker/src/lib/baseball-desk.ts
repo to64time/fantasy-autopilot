@@ -81,6 +81,34 @@ export function deskStartKey(now: Date, config: Pick<BaseballDeskSettings, "read
   return `baseball-desk-${now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}`;
 }
 
+/** Hours after `readAfterHour` in which a morning with no stored read is tried again (4 starts at most a day). */
+export const DESK_RETRY_HOURS = 3;
+
+const pacificDayOf = (now: Date) => now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+/** Whether a desk read of today's Pacific day is stored (its `periodKey` is the day it was read for). */
+export async function deskReadStoredToday(db: Db, now: Date): Promise<boolean> {
+  const [row] = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, pacificDayOf(now))))
+    .limit(1);
+  return !!row;
+}
+
+/**
+ * The desk's start for the hourly run (`hawks-slack`), decided from what is stored (audit B-01: a plain key alone made a
+ * read every hour): a key only from `readAfterHour` Pacific, while no read of today is stored, and within
+ * `DESK_RETRY_HOURS` of that hour, so a failed morning is tried again each hour up to four times and then left until
+ * tomorrow (audit R-12). The key carries the hour; the caller creates it in the global scope.
+ */
+export async function deskStartIfDue(db: Db, now: Date, config: Pick<BaseballDeskSettings, "readAfterHour">): Promise<string | undefined> {
+  const hour = pacificHour(now);
+  if (hour < config.readAfterHour || hour > config.readAfterHour + DESK_RETRY_HOURS) return undefined;
+  if (await deskReadStoredToday(db, now)) return undefined;
+  return `baseball-desk-${pacificDayOf(now)}-h${hour}`;
+}
+
 /** The window pages by key (`desk.json` windows). */
 function windowUrl(key: string, leagueId: string): string | undefined {
   switch (key) {
@@ -231,17 +259,24 @@ export interface RunBaseballDeskDeps {
   config?: BaseballDeskSettings;
   /** Read all the rosters whatever the day (a request). */
   rosters?: boolean;
+  /** Read again though a read of today is stored (a request). */
+  force?: boolean;
 }
 
 export interface RunBaseballDeskResult {
   note: string;
-  desk: BaseballDesk;
+  /** Absent when nothing was read (`skipped`). */
+  desk?: BaseballDesk;
   pushed: boolean;
+  /** True when a read of today was already stored: FODS was not opened. */
+  skipped?: boolean;
 }
 
 /** One morning's desk (see the module's header). Throws when FODS stops the read or nothing at all could be read. */
 export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promise<RunBaseballDeskResult> {
   const config = deps.config ?? baseballDeskConfig();
+  // One read a Pacific day (audit B-01): a second start the same day opens nothing unless it was asked for.
+  if (!deps.force && deps.rosters === undefined && (await deskReadStoredToday(db, deps.now))) return { note: "already read today: FODS not opened (force reads again)", pushed: false, skipped: true };
   const previous = deskBaseline(await recentReads(db));
   const lastRosters = await latest<{ readAt: string }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
   const withRosters = deps.rosters ?? rostersDue(deps.now, config, lastRosters?.payload.readAt);
@@ -293,7 +328,7 @@ export async function baseballDeskFailed(db: Db, error: unknown, deps: { notify:
   const r = await raiseException(db, { kind: BASEBALL_DESK_EXCEPTION, message: `The baseball desk's FODS read stopped: ${message}`, blocks: false, dedupeOn: "The baseball desk's FODS read stopped" });
   if (r.created) {
     await deps
-      .notify({ title: "Baseball desk: the FODS read stopped", body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in." : "It tries again tomorrow morning."} Nothing else is affected.` })
+      .notify({ title: "Baseball desk: the FODS read stopped", body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in." : "It tries again in the next hours of the morning, then tomorrow."} Nothing else is affected.` })
       .catch(() => undefined);
   }
   return { message, raised: r.created };

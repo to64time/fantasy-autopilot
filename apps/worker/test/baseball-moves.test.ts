@@ -12,7 +12,7 @@ import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, RecordedBrowse
 import { actions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, bidPayloadProblem, executeBaseballSubmitted, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -119,6 +119,90 @@ describe("the morning moves run", () => {
     await db.insert(snapshots).values({ id: `s${++n}`, leagueId: "gwinnett", source: "worker", kind: MOVES_PLAN_KIND, periodKey: "2026-12-11", fetchedAt: NOW, sha256: "y", payload: {} as never });
     expect(await startBaseballMovesIfDue(db, NOW, async (k) => void keys.push(k))).toBeUndefined();
     expect(keys).toEqual(["baseball-moves-2026-12-11"]);
+  });
+
+  it("from 11 AM PT starts on yesterday's desk read when today's is missing, and says so (audit R-12)", async () => {
+    const { db } = await setup();
+    const keys: string[] = [];
+    const start = async (k: string) => void keys.push(k);
+    // Dec 12, no read of the day: nothing at 10:30 AM PST; at 11:00 the run starts on the read of Dec 11 (26 hours old).
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T18:30:00Z"), start)).toBeUndefined();
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12");
+    // A read past the run's 30-hour limit starts nothing.
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBeUndefined();
+    const warned: string[] = [];
+    const r = await runBaseballMoves(db, { now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
+    expect(r.recorded).toHaveLength(1);
+    expect(warned).toContain("baseball moves: today's desk read is missing: this run used the read of 2026-12-11");
+    const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, MOVES_PLAN_KIND)));
+    expect(plans.every((p) => (p.payload as { deskNote?: string }).deskNote === "today's desk read is missing: this run used the read of 2026-12-11")).toBe(true);
+  });
+
+  it("a pass that stops part way is not the day's run: the next pass finishes it and pushes each row once (audit B-19)", async () => {
+    const { db } = await setup();
+    const pushes: Array<{ title: string; mode: string }> = [];
+    const notify = async (p: { title: string; mode: string }) => void pushes.push(p);
+    const open = () => market({ search: arozarenaSearch, page: arozarenaPage });
+    const keys: string[] = [];
+    const start = async (k: string) => void keys.push(k);
+    // The first pass records the bid, then dies before the restructure and the push.
+    await expect(runBaseballMoves(db, { now: NOW, openFods: open, notify, arm: async () => Promise.reject(new Error("the database connection dropped")) })).rejects.toThrow(/connection dropped/);
+    expect((await rows(db)).map((a) => [a.type, a.status])).toEqual([["fa_bid", "awaiting_approval"]]);
+    expect(pushes).toEqual([]);
+    // Not done: the executor's pass starts it again under its own key, and the second pass finishes the day.
+    expect(await startBaseballMovesIfDue(db, NOW, start)).toBe("baseball-moves-2026-12-11-r1");
+    const armed: string[] = [];
+    const second = await runBaseballMoves(db, { now: new Date(NOW.getTime() + 900_000), openFods: open, notify, arm: async (id) => void armed.push(id) });
+    expect(second.skipped).toBeUndefined();
+    const made = await rows(db);
+    expect(made.map((a) => [a.type, a.status]).sort()).toEqual([["fa_bid", "awaiting_approval"], ["restructure", "awaiting_approval"]]);
+    expect([...armed].sort()).toEqual(made.map((a) => a.id).sort());
+    expect(pushes).toEqual([expect.objectContaining({ mode: "info", title: "Gwinnett: 2 offseason moves for your Approve" })]);
+    // Done now: nothing more starts, and a forced third pass pushes neither row again.
+    expect(await startBaseballMovesIfDue(db, new Date(NOW.getTime() + 1_800_000), start)).toBeUndefined();
+    expect((await runBaseballMoves(db, { now: new Date(NOW.getTime() + 1_800_000), openFods: open, notify })).skipped).toMatch(/done/);
+    await runBaseballMoves(db, { now: new Date(NOW.getTime() + 2_700_000), openFods: open, notify, force: true });
+    expect(pushes).toHaveLength(1);
+    expect(await rows(db)).toHaveLength(2);
+  });
+
+  it("an ask Kyle never tapped is expired by the sweep and asked again only after two days (audit B-02)", async () => {
+    const { db } = await setup();
+    const open = () => market({ search: arozarenaSearch, page: arozarenaPage });
+    const deskRead = (iso: string) => db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: iso.slice(0, 10), fetchedAt: new Date(iso), sha256: iso, payload: { readAt: iso, myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(teamControl) } } as never });
+    const run = (iso: string) => runBaseballMoves(db, { now: new Date(iso), openFods: open, notify: async () => undefined });
+    const first = await run(NOW.toISOString());
+    expect(first.recorded).toHaveLength(2);
+    // Dec 12, inside the 30 hours: both still wait, and the plan holds the bid's money.
+    await deskRead("2026-12-12T16:45:00Z");
+    const waiting = await run("2026-12-12T17:30:00Z");
+    expect(waiting.recorded).toEqual([]);
+    expect(waiting.outcome?.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ holds: 18_270_000 });
+    expect((await rows(db)).map((a) => a.status)).toEqual(["awaiting_approval", "awaiting_approval"]);
+    // Dec 14: the 30 hours ran out on Dec 12, 3:30 PM PST. The run's sweep closes both rows, and for two days from
+    // the lapse nothing is asked again.
+    await deskRead("2026-12-14T16:45:00Z");
+    const quiet = await run("2026-12-14T17:30:00Z");
+    expect(quiet.recorded).toEqual([]);
+    expect((await rows(db)).map((a) => a.status)).toEqual(["expired", "expired"]);
+    expect(quiet.outcome?.waiting.filter((w) => /lapsed without your tap/.test(w.why)).map((w) => w.player)).toEqual(["Randy Arozarena", "Brandon Woodruff (restructure)"]);
+    // Dec 15, two days after the lapse: both are asked again, as new rows.
+    await deskRead("2026-12-15T16:45:00Z");
+    const again = await run("2026-12-15T17:30:00Z");
+    expect(again.recorded).toHaveLength(2);
+    expect((await rows(db)).map((a) => a.status).sort()).toEqual(["awaiting_approval", "awaiting_approval", "expired", "expired"]);
+  });
+
+  it("the run closes lapsed asks before it plans, and reads one not yet swept as lapsed, never as waiting (audit B-02)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    expect((await rows(db)).map((a) => a.status)).toEqual(["awaiting_approval"]);
+    // Unswept, two days on: the ledger's read already says expired, dated at the lapse.
+    const later = new Date("2026-12-13T17:30:00Z");
+    expect((await ledgerMoves(db, later)).restructures).toEqual([{ status: "expired", player: "Brandon Woodruff", updatedAt: new Date(NOW.getTime() + 30 * 3_600_000) }]);
+    const over = { ...offseasonMovesConfig(), activeUntil: "2026-12-10" };
+    await runBaseballMoves(db, { now: later, plan: over, openFods: () => market(), notify: async () => undefined });
+    expect((await rows(db)).map((a) => a.status)).toEqual(["expired"]);
   });
 
   it("stops after the plan's last offseason day (the season's first pitch)", async () => {

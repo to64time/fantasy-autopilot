@@ -4,7 +4,7 @@
  * and never twice after a pass that died mid-send.
  */
 import { describe, expect, it } from "vitest";
-import { actions, leagues, recordNote, transition } from "@fa/db";
+import { actions, leagues, recordIntent, recordNote, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { SentDm, SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
@@ -60,6 +60,20 @@ describe("a pitch behind Kyle's Approve", () => {
     expect(a.created).toBe(true);
     expect(b.created).toBe(false);
     expect((await status(db, a.action.id)).status).toBe("awaiting_approval");
+    await close();
+  });
+  it("a row an earlier run left proposed is put behind his Approve by the next one, and pushed (audit R-01)", async () => {
+    const { db, close } = await setup();
+    // The strand: the row recorded, the run dead before its first step (two transactions before the fix).
+    const stranded = await recordIntent(db, { leagueId: "hawks", period: { season: 2026, date: "2026-12-07" }, type: "trade_propose", payload, actor: "trade-agent" });
+    expect(stranded.action.status).toBe("proposed");
+    const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: NOON, explanation: "x" });
+    expect(rec).toMatchObject({ created: false, placed: true });
+    expect(rec.action.id).toBe(stranded.action.id);
+    expect((await status(db, rec.action.id)).status).toBe("awaiting_approval");
+    const pushes: string[] = [];
+    const r = await pushWaitingPitches(db, { now: NOON, notify: async (p: { title: string }) => void pushes.push(p.title) });
+    expect(r.pushed).toEqual([rec.action.id]);
     await close();
   });
   it("is pushed once, with the exact message, and armed so his tap sends it", async () => {

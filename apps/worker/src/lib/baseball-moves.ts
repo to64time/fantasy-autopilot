@@ -18,9 +18,9 @@
  */
 import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
-import type { Policy } from "@fa/autopilot";
-import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, type NoticeGroup, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Policy, pacificHour } from "@fa/autopilot";
+import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
+import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
 import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
@@ -74,21 +74,42 @@ async function latestOwn<T>(db: Db, kind: string): Promise<{ payload: T; fetched
   return row ? { payload: row.payload as T, fetchedAt: new Date(row.fetchedAt), periodKey: row.periodKey ?? "" } : undefined;
 }
 
-/** Whether this morning's moves run has been made (its plan saved for today's Pacific day). */
+/**
+ * Whether this morning's moves run has been made: its plan saved for today's Pacific day and marked complete (audit
+ * B-19: the plan is saved first with `complete: false` and again once the rows are recorded and the push attempted, so
+ * a run that stopped part way is made again). A plan saved before the flag existed counts as complete.
+ */
 export async function movesRunToday(db: Db, now: Date): Promise<boolean> {
-  return (await latestOwn(db, MOVES_PLAN_KIND))?.periodKey === pacificDay(now);
+  const plan = await latestOwn<{ complete?: boolean }>(db, MOVES_PLAN_KIND);
+  return plan?.periodKey === pacificDay(now) && plan.payload.complete !== false;
 }
+
+/** Passes after one that stopped part way, a day (each reads FODS's market again: 1-2 Browserless units). */
+const MOVES_RETRIES = 2;
+/** From this Pacific hour the morning's jobs no longer wait for today's desk read (audit R-12; as the news watch). */
+export const WITHOUT_DESK_FROM_HOUR = 11;
 
 /**
  * The Hawks executor's pass starts the morning's run once today's desk read is in and today's run is not; `start` triggers
  * the task with a key for the day in the global scope (a plain string from inside a task is scoped to that run in
- * Trigger.dev v4: the desk's hourly runs, PR #246).
+ * Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without today's read (audit R-12: one failed
+ * desk read no longer stops the day's bids) when an earlier read is still inside the run's 30-hour limit. A pass that
+ * stopped part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
  */
 export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>, plan: () => OffseasonMovesPlan = offseasonMovesConfig): Promise<string | undefined> {
-  if (offseasonOver(plan(), pacificDay(now))) return undefined;
-  if (await movesRunToday(db, now)) return undefined;
-  if (!(await deskReadToday(db, now))) return undefined;
-  const key = `baseball-moves-${pacificDay(now)}`;
+  const day = pacificDay(now);
+  if (offseasonOver(plan(), day)) return undefined;
+  // Today's passes so far: one that finished ends the day; one that stopped part way (its plan saved, not marked
+  // complete: audit B-19) is followed by another, with its own key, twice at most.
+  const passes = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_PLAN_KIND), eq(snapshots.periodKey, day)));
+  if (passes.some((p) => (p.payload as { complete?: boolean } | null)?.complete !== false)) return undefined;
+  if (passes.length > MOVES_RETRIES) return undefined;
+  if (!(await deskReadToday(db, now))) {
+    if (pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
+    const last = await latestDeskRead(db);
+    if (!last || now.getTime() - last.fetchedAt.getTime() > DESK_MAX_AGE_MS) return undefined;
+  }
+  const key = passes.length ? `baseball-moves-${day}-r${passes.length}` : `baseball-moves-${day}`;
   await start(key);
   return key;
 }
@@ -106,20 +127,24 @@ function teamControlText(read: DeskReadLike | undefined): string | undefined {
   return [w.title, w.text, w.words, ...(Array.isArray((w as { tables?: unknown }).tables) ? [JSON.stringify((w as { tables: unknown }).tables)] : [])].filter((x) => typeof x === "string").join(" ");
 }
 
-type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "createdAt">;
+type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 
 /** The ledger's free-agent bids and restructures for Gwinnett (any source), with Kyle's no on a cancelled one. */
-export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[]; restructures: Array<{ status: string; player: string }> }> {
+export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[]; restructures: Array<{ status: string; player: string; updatedAt?: Date }> }> {
   const rows: Row[] = await db
-    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt })
+    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, GWINNETT), inArray(actions.type, ["fa_bid", "restructure"]), gte(actions.createdAt, new Date(now.getTime() - LEDGER_DAYS * 86_400_000))));
   const bids: LedgerBid[] = [];
-  const restructures: Array<{ status: string; player: string }> = [];
-  for (const r of rows) {
+  const restructures: Array<{ status: string; player: string; updatedAt?: Date }> = [];
+  for (const row of rows) {
+    // An ask whose Approve ran out reads as expired even before the sweep closes it (audit B-02: it was read as live).
+    // The two days before it is asked again count from the lapse itself, whenever the sweep closed the row.
+    const lapsed = (row.status === "proposed" || row.status === "awaiting_approval") && !!row.approvalExpiresAt && row.approvalExpiresAt < now;
+    const r = lapsed ? { ...row, status: "expired" as const, updatedAt: row.approvalExpiresAt! } : row.status === "expired" && row.approvalExpiresAt && row.approvalExpiresAt < row.updatedAt ? { ...row, updatedAt: row.approvalExpiresAt } : row;
     const p = r.payload as { player?: string; aav?: number; years?: number; points?: number; source?: string };
     if (r.type === "restructure") {
-      restructures.push({ status: r.status, player: String(p.player ?? "") });
+      restructures.push({ status: r.status, player: String(p.player ?? ""), updatedAt: r.updatedAt });
       continue;
     }
     const events = r.status === "cancelled" || r.status === "failed" ? await history(db, r.id) : [];
@@ -196,11 +221,22 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   const { now } = deps;
   const day = pacificDay(now);
   if (!deps.force && (await movesRunToday(db, now))) return { skipped: "this morning's moves run is done", recorded: [], pushed: 0 };
+  // Asks Kyle did not approve in time are closed first, so the plan reads them as lapsed and not as waiting (B-02).
+  try {
+    const lapsed = await expireLapsed(db, now, { leagueId: GWINNETT });
+    if (lapsed.length) deps.warn?.("baseball moves: asks not approved in time were expired", { expired: lapsed });
+  } catch (e) {
+    deps.warn?.("baseball moves: the sweep of lapsed asks failed; the run goes on", { error: (e as Error).message });
+  }
   const plan = deps.plan ?? offseasonMovesConfig();
   if (offseasonOver(plan, day)) return { skipped: `the offseason is over (the plan's activeUntil, ${plan.activeUntil})`, recorded: [], pushed: 0 };
   const desk = await latestDeskRead(db);
   if (!desk || now.getTime() - desk.fetchedAt.getTime() > DESK_MAX_AGE_MS || !desk.payload.myTeam) return { skipped: "no fresh desk read of Gwinnett's roster (the morning desk)", recorded: [], pushed: 0 };
   const team = desk.payload.myTeam;
+  // Said in the plan and the log when the run stands on an earlier day's read (audit R-12: from 11 AM PT).
+  const deskDay = pacificDay(desk.fetchedAt);
+  const deskNote = deskDay === day ? undefined : `today's desk read is missing: this run used the read of ${deskDay}`;
+  if (deskNote) deps.warn?.(`baseball moves: ${deskNote}`, { deskReadAt: desk.fetchedAt.toISOString() });
   const ledger = await ledgerMoves(db, now);
   // Targets Kyle turned down are not read again.
   const declined = new Set(ledger.bids.filter((b) => b.byKyle).map((b) => nameKey(b.player)));
@@ -223,7 +259,11 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     bids: ledger.bids,
     ...(teamControlText(desk.payload) ? { teamControlText: teamControlText(desk.payload)! } : {}),
   });
-  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: now, payload: { ...outcome, market, deskReadAt: desk.payload.readAt, generatedAt: now.toISOString() } });
+  // Saved now for the site, and again with `complete: true` once the rows are recorded and the push attempted (B-19).
+  const planPayload = { ...outcome, market, deskReadAt: desk.payload.readAt, ...(deskNote ? { deskNote } : {}), generatedAt: now.toISOString() };
+  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: now, payload: { ...planPayload, complete: false } });
+  // Rows already pushed (`row:<id>`) and the tenders' push (`tenders:<season>`): a second pass never pushes one twice.
+  const pushedIds = new Set((await latestOwn<{ ids: string[] }>(db, MOVES_PUSHED_KIND))?.payload.ids ?? []);
 
   const ap = deps.autopilot ?? autopilotPolicy();
   const { settings } = await settingsInForce(db, GWINNETT);
@@ -233,16 +273,13 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   const record = async (input: { kind: "offseason_bid" | "restructure"; type: "fa_bid" | "restructure"; subject: string; payrollAfter?: number; payload: Record<string, unknown>; facts: unknown; summary: string; text: string; todo: string }) => {
     const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") return;
-    const r = await recordIntent(db, { leagueId: GWINNETT, period: { season: plan.season, date: day }, type: input.type, payload: input.payload, actor: MOVES_ACTOR, explanation: { summary: input.summary, text: input.text, todo: input.todo, ...(v.journalId ? { journalId: v.journalId } : {}) }, approvalExpiresAt: expiresAt });
-    if (!r.created) return;
     const level = executionPolicy(settings.automation?.[input.type]);
-    if (level === "never") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: "by hand: make it on FODS, then Done" });
-    } else {
-      // Every offseason move waits for Kyle's Approve, even at a level of auto (his words: each one before it goes in).
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-    }
+    // Every offseason move waits for Kyle's Approve, even at a level of auto (his words: each one before it goes in).
+    // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
+    const firstStep: FirstStep = level === "never" ? { to: "alerted", actor: "notifier", note: "by hand: make it on FODS, then Done" } : { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" };
+    const r = await recordIntent(db, { leagueId: GWINNETT, period: { season: plan.season, date: day }, type: input.type, payload: input.payload, actor: MOVES_ACTOR, explanation: { summary: input.summary, text: input.text, todo: input.todo, ...(v.journalId ? { journalId: v.journalId } : {}) }, approvalExpiresAt: expiresAt, firstStep });
+    if (!r.placed) return;
+    if (r.action.status === "awaiting_approval") await deps.arm?.(r.action.id, expiresAt);
     recorded.push({ id: r.action.id, title: input.summary, body: input.text });
   };
   for (const b of outcome.bids) {
@@ -272,11 +309,31 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
       todo: `Restructure on FODS yourself (${r.player}'s page → Contract Restructure: from ${r.fromYear} to ${r.toYear}, ${r.amount}), then tap Done.`,
     });
   }
+  // Rows an earlier pass of today put on the to-do and never pushed (it stopped part way: audit B-19): the plan reads
+  // them as waiting and proposes nothing for them, so they are found here, armed again and pushed with this pass's.
+  const today = await db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.leagueId, GWINNETT), inArray(actions.type, ["fa_bid", "restructure"]), eq(actions.periodKey, periodKey({ season: plan.season, date: day })), inArray(actions.status, ["awaiting_approval", "alerted"])));
+  let earlier = 0;
+  for (const a of today) {
+    if (recorded.some((x) => x.id === a.id) || pushedIds.has(`row:${a.id}`)) continue;
+    if (a.type === "fa_bid" && (a.payload as { source?: string }).source !== "offseason") continue;
+    const e = (a.explanation ?? {}) as { summary?: string; text?: string };
+    if (!e.summary || !e.text) continue;
+    if (a.status === "awaiting_approval") await deps.arm?.(a.id, a.approvalExpiresAt ?? expiresAt);
+    recorded.push({ id: a.id, title: e.summary, body: e.text });
+    earlier++;
+  }
 
   let pushed = 0;
   try {
     if (recorded.length === 1) {
       await deps.notify({ title: recorded[0]!.title, body: `${recorded[0]!.body}\nIt goes on FODS only after your Approve.`, actionId: recorded[0]!.id, mode: "approve", expiresAt });
+      pushed++;
+    } else if (recorded.length > 1 && earlier) {
+      // With a row of an earlier pass among them the plan's own summary would leave it out: one line each instead.
+      await deps.notify({ title: `Gwinnett: ${recorded.length} offseason moves for your Approve`, body: `${recorded.map((x) => `• ${x.title.replace(/^Gwinnett: /, "")}`).join("\n")}\nEach goes on FODS only after your Approve.`, mode: "info" });
       pushed++;
     } else if (recorded.length > 1) {
       const p = offseasonMovesPush({ ...outcome, bids: outcome.bids.filter((b) => recorded.some((x) => x.title.includes(b.player))), ...(r && recorded.some((x) => x.title.includes("restructure")) ? {} : { restructure: undefined }) });
@@ -285,17 +342,23 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
         pushed++;
       }
     }
+    if (pushed) for (const x of recorded) pushedIds.add(`row:${x.id}`);
     // The tenders: one push per season when FODS opens the window.
-    const done = new Set((await latestOwn<{ ids: string[] }>(db, MOVES_PUSHED_KIND))?.payload.ids ?? []);
     const tenderId = `tenders:${plan.tenders.season}`;
-    if (outcome.tenders.open && !done.has(tenderId)) {
+    if (outcome.tenders.open && !pushedIds.has(tenderId)) {
       await deps.notify({ title: "Gwinnett: the tender window is open on FODS", body: `${outcome.tenders.lines.join("\n")}\nSend them on FODS's Team Control page yourself (the system has not seen that form yet). TC = the league's TC salary.`, mode: "info" });
       pushed++;
-      await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PUSHED_KIND, periodKey: day, fetchedAt: now, payload: { ids: [...done, tenderId].slice(-50) } });
+      pushedIds.add(tenderId);
     }
   } catch (e) {
     deps.warn?.("baseball moves: a push failed; the rows wait on the to-do", { error: (e as Error).message });
   }
+  // The tenders' id is kept whatever else is noted (it is once a season; the rows' ids only matter for a day).
+  const tenderIds = [...pushedIds].filter((id) => id.startsWith("tenders:"));
+  const rowIds = [...pushedIds].filter((id) => !id.startsWith("tenders:")).slice(-(50 - tenderIds.length));
+  if (pushed) await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PUSHED_KIND, periodKey: day, fetchedAt: now, payload: { ids: [...tenderIds, ...rowIds] } });
+  // The run is done: only now does `movesRunToday` answer yes. `fetchedAt` a millisecond on, so this is the newest.
+  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: new Date(now.getTime() + 1), payload: { ...planPayload, complete: true } });
   return { outcome, recorded: recorded.map((x) => x.id), pushed };
 }
 

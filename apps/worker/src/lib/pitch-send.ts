@@ -10,7 +10,7 @@
  * dies mid-send never sends again: the next pass finds the note and closes the row failed for Kyle to check.
  */
 import { AUTO_ACTOR, type ActionType } from "@fa/core";
-import { type Db, actions, history, isPaused, recordIntent, recordNote, transition } from "@fa/db";
+import { type Db, type FirstStep, actions, history, isPaused, recordIntent, recordNote, transition } from "@fa/db";
 import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
@@ -93,11 +93,14 @@ export async function recordPitch(db: Db, p: { payload: PitchPayload; day: strin
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
   const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
-  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}` });
-  if (!rec.created) return rec;
-  if (p.outcome === "ask") await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` });
-  else if (p.outcome === "act") await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" });
-  else await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: `trade pitch on veto: sent at ${p.dueAt?.toISOString()} unless Kyle stops it` });
+  // The row's first step, in the insert's transaction; a row an earlier run left `proposed` takes it now (audit R-01).
+  const firstStep: FirstStep =
+    p.outcome === "ask"
+      ? { to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` }
+      : p.outcome === "act"
+        ? { to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" }
+        : { to: "awaiting_approval", actor: "notifier", note: `trade pitch on veto: sent at ${p.dueAt?.toISOString()} unless Kyle stops it` };
+  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
   return rec;
 }
 

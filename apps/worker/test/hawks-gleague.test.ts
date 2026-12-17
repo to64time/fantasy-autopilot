@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, leagues, snapshots, transition } from "@fa/db";
+import { actions, expireLapsed, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
@@ -90,6 +90,35 @@ describe("the G-League run", () => {
       // The waiting bid holds its spot and its money in the next hour's plan.
       expect(again.plan?.spots).toMatchObject({ waiting: 1 });
       expect(again.plan?.money).toMatchObject({ waiting: 1_000 });
+    } finally {
+      await close();
+    }
+  });
+
+  it("a bid Kyle never tapped stops holding its spot, is expired by the sweep, and is asked again only after the quiet days (audit B-02)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: string[] = [];
+      const at = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+      const run = (hours: number) => planGleagueRun(db, { now: at(hours), policy, messages: [], notify: async (p: { title: string }) => void pushes.push(p.title) });
+      await run(0);
+      expect((await bids(db)).map((b) => b.status)).toEqual(["awaiting_approval"]);
+      // A day on, the 20 hours to approve have run out and no sweep has run yet: the bid holds no spot and no money
+      // any more, and the player is still left alone (his row is open).
+      const lapsed = await run(24);
+      expect(lapsed.plan?.spots.waiting ?? 0).toBe(0);
+      expect(lapsed.plan?.money.waiting ?? 0).toBe(0);
+      expect(lapsed.plan?.bids).toEqual([]);
+      // The executor's sweep closes it; a row already alerted (by hand) or approved is never swept.
+      expect(await expireLapsed(db, at(24))).toHaveLength(1);
+      expect((await bids(db)).map((b) => b.status)).toEqual(["expired"]);
+      // Inside three days of the lapse nothing is asked again; after them the bid comes back as a new row, one push.
+      expect((await run(48)).plan?.bids).toEqual([]);
+      expect(await bids(db)).toHaveLength(1);
+      const back = await run(20 + 73);
+      expect(back.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
+      expect((await bids(db)).map((b) => b.status).sort()).toEqual(["awaiting_approval", "expired"]);
+      expect(pushes).toEqual(["Hawks G League: 1 bid to approve", "Hawks G League: 1 bid to approve"]);
     } finally {
       await close();
     }

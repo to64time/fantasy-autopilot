@@ -6,7 +6,7 @@
  * Kyle). Reads only: nothing is posted. A trade in the site's feed starts a same-day refresh of the league map (build B,
  * Dec 3 2026; lib/hawks-refresh.ts `autoRefresh`: at most 2 a day, in `hawks-read`'s Browserless slot).
  */
-import { logger, schedules, tasks } from "@trigger.dev/sdk";
+import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { SlackUserClient } from "@fa/connector-slack";
 import { openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
@@ -29,7 +29,7 @@ import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
 import { BASEBALL_SLACK_TASK, type baseballSlack } from "./baseball-slack";
 import { BASEBALL_DESK_TASK, type baseballDesk } from "./baseball-desk";
-import { baseballDeskConfig, deskStartKey } from "../lib/baseball-desk";
+import { baseballDeskConfig, deskStartIfDue } from "../lib/baseball-desk";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
 
@@ -40,22 +40,29 @@ export const hawksSlack = schedules.task({
   run: async () => {
     // The baseball league's own workspace (Kyle, Dec 9 2026): read by its own task, started here once an hour when its
     // token is set, so it needs no schedule of its own and its failures never touch this read.
+    // Every key below is created in the global scope: a plain string from inside a task is scoped to this run in
+    // Trigger.dev v4 and dedupes nothing across the hourly runs (audit B-01).
     if (env.slackBaseballToken()) {
-      await tasks
-        .trigger<typeof baseballSlack>(BASEBALL_SLACK_TASK, { reason: "hourly" }, { idempotencyKey: `baseball-slack-${new Date().toISOString().slice(0, 13)}` })
-        .catch((e: unknown) => logger.warn("baseball slack not started", { error: (e as Error).message }));
+      try {
+        await tasks.trigger<typeof baseballSlack>(BASEBALL_SLACK_TASK, { reason: "hourly" }, { idempotencyKey: await idempotencyKeys.create(`baseball-slack-${new Date().toISOString().slice(0, 13)}`, { scope: "global" }) });
+      } catch (e) {
+        logger.warn("baseball slack not started", { error: (e as Error).message });
+      }
     }
+    const { db, close } = openPostgres(env.databaseUrl());
     // The baseball GM desk (Kyle, Dec 10 2026: "and start on 1"): once a Pacific day, started by the first run at or after
-    // its hour (leagues/baseball/desk.json readAfterHour), in its own task so its FODS read never touches this one.
+    // its hour (leagues/baseball/desk.json readAfterHour) that finds no read of today stored, and again each hour up to
+    // three more times when the morning's read failed (lib/baseball-desk.ts deskStartIfDue). In its own task and its own
+    // try, so its FODS read never touches the Slack read and a Slack fault never skips it.
     try {
-      const key = deskStartKey(new Date(), baseballDeskConfig());
-      if (key && process.env.BROWSERLESS_TOKEN) {
-        await tasks.trigger<typeof baseballDesk>(BASEBALL_DESK_TASK, { reason: "morning" }, { idempotencyKey: key }).catch((e: unknown) => logger.warn("baseball desk not started", { error: (e as Error).message }));
+      const key = process.env.BROWSERLESS_TOKEN ? await deskStartIfDue(db, new Date(), baseballDeskConfig()) : undefined;
+      if (key) {
+        await tasks.trigger<typeof baseballDesk>(BASEBALL_DESK_TASK, { reason: "morning" }, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) });
+        logger.info("started the baseball desk", { key });
       }
     } catch (e) {
       logger.warn("baseball desk not started", { error: (e as Error).message });
     }
-    const { db, close } = openPostgres(env.databaseUrl());
     try {
       const token = env.slackUserToken();
       if (!token) throw new MissingSlackTokenError();
@@ -123,7 +130,7 @@ export const hawksSlack = schedules.task({
           });
           refresh = a.note;
           // The same idempotency key as the site's start, so the quarter-hour pass never starts it twice.
-          if (a.requestId) await tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: a.requestId }, { idempotencyKey: `read-${a.requestId}` });
+          if (a.requestId) await tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: a.requestId }, { idempotencyKey: await idempotencyKeys.create(`read-${a.requestId}`, { scope: "global" }) });
         } catch (e) {
           refresh = `refresh not started: ${(e as Error).message}`;
         }
@@ -160,7 +167,7 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
     const r: GleagueRunResult = await planGleagueRun(db, {
       now: new Date(),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });
@@ -168,7 +175,7 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
     const drops = await recordGleagueDrops(db, {
       now: new Date(),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague-drop", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     }).catch((e: unknown) => ({ recorded: [] as string[], pushed: 0, notes: [`drops failed: ${(e as Error).message.slice(0, 200)}`] }));
@@ -194,7 +201,7 @@ export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], rea
       ruleset,
       ...(cap ? { cap } : {}),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-pickups", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });
