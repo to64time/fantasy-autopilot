@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 6t (Gwinnett's 2027 trade deadline plan) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-l8csee`
+- Kyle: "start building them all if you can" to the coordinator's next list of baseball builds; this thread's item 3:
+  "In-season trade deadline plan for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker".
+- Read: the CBA's Trades (deadline "roughly two months before our regular season ends", per-game salaries, the 48-hour
+  review, lopsided trades reversed, regular picks not tradable), FODS's 2026 calendar (Wed Jul 15), MLB's 2027 season
+  (Mar 24 - Sep 26, All-Star Jul 13): working deadline Wed Jul 14. FODS's standings pages read from the cloud
+  (`fods-page` captures, 1:55 PM PST): 2027 counts 0 matchups; **2026 counted 858 matchups as 15 wins, 15 losses and
+  the rest ties** (W-L-T 1-0-56 and so on), so the plan reads a table of ties as no race.
+- Built: `leagues/baseball/deadline-2027.json` (every rule with its source), `@fa/planner` `mlb/deadline.ts` (phases,
+  the luck rule for buy / hold / sell, buy and sell offers with the trade finder's realism, no salary dumps, salary sent
+  back under Kyle's $264M ceiling, the core never offered), `pnpm mlb:dynasty` (`fixtures/models/mlb-dynasty-2027.json`,
+  1,763 rostered players from the Dec 11 model), `parseBaseballStandings` + the desk's in-season standings read, the
+  morning run in `baseball-rivals`, the trade agent's feed (`withDeadlinePitches`), `/baseball/deadline`,
+  `pnpm baseball:deadline`, tests (planner 13, worker 3, connector 1), `docs/BASEBALL-DEADLINE.md`.
+- First reads, Dec 10 rosters with the bid plan: $263.9M against $264M ($87K of room), so each buy sends salary back
+  (Rasmussen, Contreras, Rutschman as rentals); if out of the race, Sale to El Paso for two prospects. The first run found
+  no offer at all until the talent floor counted only years under control, salaried pieces joined the pool and a
+  package had to make the lineup better (it had been offering Cole as a salary dump).
+- Needs: merge, then the one Deploy jobs (worker, packages, leagues, fixtures changed; GitHub refused runs on Dec 16 for
+  the account's spending limit: a PC deploy or Jan 1) and Vercel for the page. Nothing posted to the league.
+
+---
+
 ## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
 - Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect
   call-up timing, and the 40-man and AAA roster limits for Opening Day on Mar 24 2027, under the CBA).
@@ -93,9 +116,19 @@ entries as they were written.
   NL East 2nd → 1st (967 → 1,436 PAR). The rival tracker found Sale is Jacksonville's best buy; Kyle's card there
   (1:01 PM PST): "Swap Sale in for Luzardo" (`bidStrategy.must`). Plan in force: Sale 2y $16.53M and Arozarena now;
   Happ, Bednar, Bohm, Okert answer; Hernandez, Ward, Luzardo backups; $54.96M (prices counted in FODS's $10,000
-  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged, one Deploy jobs. `docs/BASEBALL-FA-BIDS.md`.
-- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed. Needs Kyle's merge and one Deploy jobs (`leagues/`, `packages/`,
-  `apps/worker` changed).
+  steps), 1,453 PAR. Kyle's card "Merge and deploy now": PR #256 merged (main 5d4fa7c). `docs/BASEBALL-FA-BIDS.md`.
+- Deploy jobs (run 49905036389, 1:07 PM PST, this repo at 1,499 minutes) was refused by GitHub in 3 s: "recent account
+  payments have failed or your spending limit needs to be increased" (the account's $0 Actions budget). Not live; the
+  PC deploy offered on a card.
+- Checks: `pnpm check` (278 files, 2,668 tests) and the model's 86 tests passed; after the Sale swap the bid tests (47)
+  and the model's 86 again.
+- Refit (about 2:15 PM PST) for Kyle's "Tender all four" (the spring thread's card, 1:32 PM PST): tenders $9.2M, room
+  $51.93M. The spring thread's run picked Kyle Leahy, who is not on AAA's MLB free-agent list: all six pages (546
+  players) read at 2:08 PM PST, and five more unrostered players the model values are missing too. New
+  `bidStrategy.notInPool` keeps them out (the worker finds a bid on that list; one never found would hold its price
+  forever). Plan: Sale and Arozarena now; Happ, Bednar, Hernandez, Civale answer; Bohm, Crawford, Yandy Diaz backups;
+  $51.45M, 1,429 PAR (5th, 1st NL East). Built on PR #257's branch (its tender list). `pnpm check` (280 files, 2,693
+  tests) and the model's tests passed.
 
 ---
 

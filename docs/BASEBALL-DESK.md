@@ -38,9 +38,10 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 | Waivers | `/baseball/waivers?league_id=` | `parseWaivers` |
 | Trade block | `/baseball/trade-block?league_id=` | `parseTradeBlock`: team, player, contract, notes |
 | Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
+| Standings, March-October (the deadline plan's race) | `/baseball/standings?league_id=&year=` | `parseBaseballStandings` |
 | Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5 | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
 
-That is 13 pages a morning (14 until Dec 15 2026: the FYPD lottery page, `/baseball/fypd-lottery`, has answered HTTP
+That is 13 pages a morning, 14 from March to October with the standings (one more until Dec 15 2026: the FYPD lottery page, `/baseball/fypd-lottery`, has answered HTTP
 404 since FODS's 2027 rollover on Dec 12 and is gone from FODS's menu, so it left `windows`; `windowsNote` says to add
 it back if it returns), plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
 the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).

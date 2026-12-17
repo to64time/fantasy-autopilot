@@ -6,12 +6,17 @@
  * moving, a new division leader, a rival leading a bid, a rival trade or signing, a trade pitch that would help a rival
  * past the plan); the first run sends one summary. Also by hand: Trigger.dev → Tasks → baseball-rivals → Test with
  * `{ "force": true }` builds it again.
+ *
+ * The same run builds Gwinnett's 2027 trade deadline plan after the tracker (lib/baseball-deadline.ts,
+ * docs/BASEBALL-DEADLINE.md: the same stored reads), saved for /baseball/deadline and the trade agent, with its own push
+ * when something matters; a failure there leaves the tracker's run standing.
  */
 import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
 import { push } from "../lib/push";
 import { BASEBALL_RIVALS_TASK, runBaseballRivals } from "../lib/baseball-rivals";
+import { runBaseballDeadline } from "../lib/baseball-deadline";
 
 export const baseballRivals = task({
   id: BASEBALL_RIVALS_TASK,
@@ -35,7 +40,28 @@ export const baseballRivals = task({
         ...(payload?.force ? { force: true } : {}),
       });
       logger.info("nl east rivals", { reason: payload?.reason, note: r.note, matters: r.tracker?.matters });
-      return { note: r.note };
+      let deadline: string;
+      try {
+        const d = await runBaseballDeadline(db, {
+          now: new Date(),
+          notify: async (p) => {
+            await push(
+              db,
+              { leagueId: null, group: "intel", kind: "baseball-deadline", path: "/baseball/deadline" },
+              { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the deadline plan.`, priority: 3, tags: ["baseball"] } },
+              { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
+            );
+          },
+          warn: (m, d) => logger.warn(m, d),
+          ...(payload?.force ? { force: true } : {}),
+        });
+        deadline = d.note;
+        logger.info("gwinnett deadline plan", { note: d.note, matters: d.plan?.matters });
+      } catch (e) {
+        deadline = `failed: ${(e as Error).message}`;
+        logger.error("gwinnett deadline plan failed", { error: (e as Error).message });
+      }
+      return { note: r.note, deadline };
     } finally {
       await close();
     }

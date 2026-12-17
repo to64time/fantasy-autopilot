@@ -24,6 +24,7 @@ import { SlackSender, type SlackIdentity, type SlackMessage, type SlackUser } fr
 import { type Db, actions, leagues, recordDecisionResult, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
+import { withDeadlinePitches } from "@fa/planner/mlb-deadline";
 import {
   type AgentSnapshot,
   BASEBALL_TRADE_AGENT_KIND,
@@ -52,6 +53,7 @@ import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-sl
 import { env, repoFile } from "./env";
 import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
+import { deadlinePitches } from "./baseball-deadline";
 
 export const GWINNETT = "gwinnett";
 export { BASEBALL_TRADE_AGENT_KIND, BASEBALL_TRADE_TALKS_KIND };
@@ -226,7 +228,8 @@ export interface PlanPitchesResult {
 /** One pick run (see the module's header, step 1). Never sends anything. */
 export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promise<PlanPitchesResult> {
   if (!(await gwinnettRegistered(db))) return { note: "the gwinnett league is not registered yet: no pitches", recorded: [], pushed: [] };
-  const sheet = deps.sheet ?? loadTradeSheet();
+  // The deadline plan's pitches for today come first (its deal and last-call phases; docs/BASEBALL-DEADLINE.md).
+  const sheet = withDeadlinePitches(deps.sheet ?? loadTradeSheet(), await deadlinePitches(db, deps.now), pacificDay(deps.now));
   const config = deps.config ?? loadTradeAgentConfig();
   const recorded: string[] = [];
   const outcomes: string[] = [];
