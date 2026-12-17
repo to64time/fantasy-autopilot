@@ -38,6 +38,24 @@ entries as they were written.
 
 ---
 
+## Session: Gwinnett's spring roster plan, rerun on v1 — Wed Dec 16, 2026, about 4:10 PM PST: the branch `claude/project-thread-pwpjhd` (restarted from main bbfef98)
+- PR #257 merged 3:24 PM PST on Kyle's card "Merge now" (the refit bid list #259 and the playing-time model #261
+  after it; one deploy from Kyle's PC carries them, run by the bids thread).
+- `fa-mlb spring` on main (fitted playing time v1; the bid list rewritten with it on Kyle's card "Rewrite it with v1":
+  Sale, Laureano, Happ, Arozarena, Bohm, Bednar, King): plan 5,661 points (FODS today 4,712; v1 gives fringe and
+  injured players less MLB time, so every total is lower than on Marcel's), 17 H / 9 P, 6/6 SP, 40-man 33/40, options
+  Loftin, Gil, Lange; call-ups Schneemann, Raley, Pages. Woodruff ($14.51M) drops to the 40-man's minors (about 58
+  points expected on v1); Peterson is the seventh starter.
+- Found: the plan took the offseason planner's tender calls of the day, which v1 changed (Blanco declined, McArthur
+  kept for depth), not the tender list in force that Kyle sends (Blanco tendered at $1.4M, McArthur declined). Now
+  `tender_list` reads `offseason-moves.json` `tenders` and wins over the planner for each name on it. Whether the
+  tender list itself should follow v1 is the tender list owner's call (told the bids thread).
+- After #258 (pitcher rates v1, 7:08 PM PST) merged: rerun gives 5,556 (FODS today 4,658), the same 26 and limits;
+  the rotation is Sale, King, Webb, Cole, Roupp, Peterson with Martinez seventh. The bids thread keeps the tender list
+  as it is (Blanco's depth over McArthur's for about $0.6M).
+
+---
+
 ## Session 6r (the baseball playing-time model) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-xsodj5`
 - Kyle: "start building them all if you can" to the coordinator's list of what is left on baseball; this thread's is
   item 1, the playing-time model (the projection's biggest weakness: exact playing time removes 61-71% of its points
