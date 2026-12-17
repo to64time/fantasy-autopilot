@@ -4,7 +4,7 @@
  * through its deals (the site's feed) listed with them, and its filter showing those posts.
  */
 import { describe, expect, it } from "vitest";
-import { actions, leagues } from "@fa/db";
+import { actions, leagues, recordIntent } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import type { TalkPost, TeamTalk } from "@fa/planner/nba-league-talk";
@@ -87,5 +87,35 @@ describe("league talk on the site", () => {
     expect(dealText(trade)).toBe("Traded Spencer Jones to Portland Trail Blazers for Ja Morant");
     expect(dealText({ at: trade.at, text: "Call up Javon Small", players: ["Javon Small"], postId: "c1" })).toBe("Javon Small");
     expect(dealText({ at: trade.at, text: "Call up Pierre", players: [], postId: "c2" })).toBe("Call up Pierre");
+  });
+});
+
+/**
+ * A database holding the move `like` drafts as a row stranded in `proposed` (audit B-31: recorded, and the step to the
+ * to-do never made). The row is copied from a scratch database where `like` ran, with no first step.
+ */
+async function stranded(like: (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) => Promise<{ actionId?: string }>, league: typeof leagues.$inferInsert) {
+  const scratch = await openMemoryDb();
+  await scratch.db.insert(leagues).values(league);
+  const made = await like(scratch.db);
+  const [row] = await scratch.db.select().from(actions).where(eq(actions.id, made.actionId!));
+  await scratch.close();
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values(league);
+  const r = await recordIntent(h.db, { leagueId: row!.leagueId, period: { season: Number(row!.periodKey.slice(0, 4)), date: row!.periodKey.slice(5) }, type: row!.type, payload: row!.payload, explanation: row!.explanation, actor: "kyle:site" });
+  return { ...h, strandedId: r.action.id };
+}
+
+describe("a thumbs-up on a post whose step to the to-do never happened (audit B-31)", () => {
+  it("puts the stranded row on the to-do, the same night or a later one", async () => {
+    for (const date of ["2026-10-28", "2026-10-29"]) {
+      const like = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], on = "2026-10-28") => likeTalkPost(db, { leagueId: "hawks", post, idea: idea("murray", "Keegan Murray", 0.9), myName: "Atlanta Hawks", season: 2027, date: on });
+      const { db, close, strandedId } = await stranded(like, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      const r = await like(db, date);
+      expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("the reply is drafted on your to-do") });
+      expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "alerted" }]);
+      expect((await like(db, date)).text).toBe("Already on your to-do.");
+      await close();
+    }
   });
 });

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type LeagueSettings, actionEvents, actions, leagues, transition } from "@fa/db";
+import { type LeagueSettings, actionEvents, actions, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { LeagueIdea } from "@fa/planner/nba-league";
@@ -176,5 +176,41 @@ describe("filters and deadlines", () => {
     // After the CBA's trade deadline only the season's end is left: the last day for a waiver's pull-forward (the
     // assistant commissioner's answer of Nov 30 2026) and the rosters' lock, both Feb 10 (period 62, Fantrax's settings).
     expect(deadlinesFrom(cal, "2027-01-16").map((x) => x.id)).toEqual(["waiver-pull-forward-deadline", "regular-season-ends"]);
+  });
+});
+
+/**
+ * A database holding the move `like` drafts as a row stranded in `proposed` (audit B-31: recorded, and the step to the
+ * to-do never made). The row is copied from a scratch database where `like` ran, with no first step.
+ */
+async function stranded(like: (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) => Promise<{ actionId?: string }>, league: typeof leagues.$inferInsert) {
+  const scratch = await openMemoryDb();
+  await scratch.db.insert(leagues).values(league);
+  const made = await like(scratch.db);
+  const [row] = await scratch.db.select().from(actions).where(eq(actions.id, made.actionId!));
+  await scratch.close();
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values(league);
+  const r = await recordIntent(h.db, { leagueId: row!.leagueId, period: { season: Number(row!.periodKey.slice(0, 4)), date: row!.periodKey.slice(5) }, type: row!.type, payload: row!.payload, explanation: row!.explanation, actor: "kyle:site" });
+  return { ...h, strandedId: r.action.id };
+}
+
+describe("a 👍 whose step to the to-do never happened (audit B-31)", () => {
+  const like = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], date = "2026-10-28") => likeLeagueIdea(db, { leagueId: "hawks", idea: idea(), myName: "Atlanta Hawks", season: 2027, date });
+  it("the same night: the next 👍 puts the stranded row on the to-do and says so, then answers already", async () => {
+    const { db, close, strandedId } = await stranded(like, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const r = await like(db);
+    expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("the draft is on your to-do") });
+    expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "alerted" }]);
+    expect((await db.select().from(actionEvents).where(eq(actionEvents.actionId, strandedId))).map((e) => e.toStatus)).toEqual(["proposed", "alerted"]);
+    expect((await like(db)).text).toBe("Already on your to-do.");
+    await close();
+  });
+  it("a later night: the row found live and still proposed is placed, never a second draft", async () => {
+    const { db, close, strandedId } = await stranded(like, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const r = await like(db, "2026-10-29");
+    expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("the draft is on your to-do") });
+    expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "alerted" }]);
+    await close();
   });
 });

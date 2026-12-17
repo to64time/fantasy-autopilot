@@ -11,12 +11,12 @@ import deskFile from "../../../leagues/hawks/admin-desk.json" with { type: "json
 import calendarFile from "../../../leagues/hawks/calendar.json" with { type: "json" };
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, type DeskDecisionRecord, actions, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { type Db, type DeskDecisionRecord, type FirstStep, actions, leagues, recordIntent, snapshots } from "@fa/db";
 import { type AdminDesk, type DeskApplication, type DeskBoard, type DeskFee, type RulingCandidate, askMemphisText, commissionerDm, deskBoard, parseAdminDesk } from "@fa/planner/nba-admin-desk";
 import { parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { liveDraft } from "./drafts";
+import { finishDraft, liveDraft } from "./drafts";
 
 export const DESK_CANDIDATES_KIND = "admin-desk-candidates";
 const OPEN_ROWS = ["proposed", "awaiting_approval", "alerted", "submitted"] as const;
@@ -96,26 +96,28 @@ export async function askMemphis(db: Db, input: { leagueId: string; ids: readonl
   if (sends && !to) return { ok: false, text: "No DM with the commissioner in the league talk yet, so there is nowhere to send it. Send it yourself in Slack." };
   const payload = { channel: "slack-dm", ...(to ? { to } : {}), teamId: "commissioner", team: desk.commissioner.team, text: message, ideaKey: `ask:${ask.join(",")}`, give: [] as string[], get: [] as string[], ask };
   const live = await liveDraft(db, input.leagueId, "league_message", payload, input.date);
-  if (live) return { ok: true, text: live.status === "reported_done" || live.status === "confirmed" ? "Already sent." : "Already on your to-do.", actionId: live.id };
+  // The row and its step to the to-do are one transaction; a row found still `proposed` takes the step now (B-31).
+  const step: FirstStep = sends
+    ? { to: "awaiting_approval", actor: SITE_ACTOR, note: "Ask Memphis: Approve sends it as Kyle" }
+    : { to: "alerted", actor: SITE_ACTOR, note: "Ask Memphis: drafted; Kyle sends it himself" };
+  const drafted = sends ? "Drafted. Approve it on your to-do to send it from your Slack." : "Drafted on your to-do. Send it to Memphis in Slack yourself, then tap Done.";
+  if (live) {
+    const f = await finishDraft(db, live, step);
+    return { ok: true, text: f.placed ? drafted : f.status === "reported_done" || f.status === "confirmed" ? "Already sent." : "Already on your to-do.", actionId: live.id };
+  }
   const rec = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: input.date },
     type: "league_message",
     payload,
     actor: SITE_ACTOR,
+    firstStep: step,
     note: "Ask Memphis on the Admin tab",
     ...(sends ? { approvalExpiresAt: new Date(Date.now() + 24 * 3_600_000) } : {}),
     explanation: sends
       ? { summary: `Questions to the commissioner (${ask.length})`, message, text: "Approve sends this from your Slack, as you, to the commissioner." }
       : { summary: `Send the commissioner ${ask.length === 1 ? "a rules question" : `${ask.length} rules questions`}`, message, todo: `Send this DM to Memphis yourself, then tap Done:\n\n${message}` },
   });
-  if (!rec.created) return { ok: true, text: "Already on your to-do.", actionId: rec.action.id };
-  await transition(db, sends
-    ? { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: SITE_ACTOR, note: "Ask Memphis: Approve sends it as Kyle" }
-    : { actionId: rec.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Ask Memphis: drafted; Kyle sends it himself" });
-  return {
-    ok: true,
-    text: sends ? "Drafted. Approve it on your to-do to send it from your Slack." : "Drafted on your to-do. Send it to Memphis in Slack yourself, then tap Done.",
-    actionId: rec.action.id,
-  };
+  if (!rec.placed) return { ok: true, text: "Already on your to-do.", actionId: rec.action.id };
+  return { ok: true, text: drafted, actionId: rec.action.id };
 }

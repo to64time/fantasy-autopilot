@@ -4,7 +4,7 @@
  * in both), once per day, plus an "up" reaction; a thumbs-down stores one reason the next night's ideas follow.
  */
 import { describe, expect, it } from "vitest";
-import { type LeagueSettings, actions, leagues } from "@fa/db";
+import { type LeagueSettings, actions, leagues, recordIntent } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { BrainstormIdea } from "@fa/planner/nba-brainstorm";
 import { eq } from "drizzle-orm";
@@ -94,5 +94,37 @@ describe("the Brainstorm page's buttons", () => {
     const [l] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, "hawks"));
     expect((l!.settings as LeagueSettings).tradeReactions!.map((x) => [x.reason, x.player ?? ""])).toEqual([["wrong-player", "Nikola Jovic"], ["not-now", ""]]);
     await close();
+  });
+});
+
+/**
+ * A database holding the move `like` drafts as a row stranded in `proposed` (audit B-31: recorded, and the step to the
+ * to-do never made). The row is copied from a scratch database where `like` ran, with no first step.
+ */
+async function stranded(like: (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) => Promise<{ actionId?: string }>, league: typeof leagues.$inferInsert) {
+  const scratch = await openMemoryDb();
+  await scratch.db.insert(leagues).values(league);
+  const made = await like(scratch.db);
+  const [row] = await scratch.db.select().from(actions).where(eq(actions.id, made.actionId!));
+  await scratch.close();
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values(league);
+  const r = await recordIntent(h.db, { leagueId: row!.leagueId, period: { season: Number(row!.periodKey.slice(0, 4)), date: row!.periodKey.slice(5) }, type: row!.type, payload: row!.payload, explanation: row!.explanation, actor: "kyle:site" });
+  return { ...h, strandedId: r.action.id };
+}
+
+describe("a 👍 on a version whose step to the to-do never happened (audit B-31)", () => {
+  it("puts the stranded row on the to-do, the same night or a later one", async () => {
+    const { version } = findVersion(snap, idea.key, "expected")!;
+    const nextDay = new Date(new Date(`${snap.date}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+    for (const date of [snap.date, nextDay]) {
+      const like = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], on = snap.date) => likeBrainstormVersion(db, { leagueId: "hawks", snap: { ...snap, date: on }, idea, version, season: 2027 });
+      const { db, close, strandedId } = await stranded(like, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      const r = await like(db, date);
+      expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("the drafts are on your to-do") });
+      expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "alerted" }]);
+      expect((await like(db, date)).text).toBe("Already on your to-do.");
+      await close();
+    }
   });
 });
