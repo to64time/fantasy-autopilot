@@ -387,6 +387,7 @@ entries as they were written.
 - Thu Dec 17: the audit's PR #271 merged its own once-a-day fix (`deskStartIfDue`, audit B-01); this branch took
   main's version of the start and the guard, so PR #246 now holds only the missed-roster carry, the lottery page out and
   `ownedOnAaa`'s key (`teams`; #268's pitching plan reads it too). The desk read 16 times a day Dec 11-16.
+- Kyle's card Dec 17, 1:38 PM PST: "Merge it". PR #246 merged; live with the next jobs deploy.
 
 ---
 
