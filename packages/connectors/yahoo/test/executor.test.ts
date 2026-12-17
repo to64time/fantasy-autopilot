@@ -114,6 +114,69 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
+  it("the running PC loop clears the sign-in exception once Yahoo shows the team page signed in again, and runs the waiting move in the same pass (audit R-24)", async () => {
+    const { db, close } = await setup();
+    // The sign-in page first: the exception opens and the move waits.
+    const signedOut = new RecordedBrowser({ [url]: renderTeamPage([], index, { login: true }) });
+    expect(await runPass(ctx(db, signedOut, "pc:host:1"), { week: 5 })).toMatchObject({ outcome: "login-required" });
+    expect((await db.select().from(exceptions)).map((e) => ({ kind: e.kind, status: e.status }))).toEqual([{ kind: "login-challenge", status: "open" }]);
+    // Still signed out on the next pass: one page load, nothing posted, the exception stays open.
+    const again = new RecordedBrowser({ [url]: renderTeamPage([], index, { login: true }), [teamPageUrl(ref, 6)]: renderTeamPage([], index, { login: true }) });
+    expect(await runPass(ctx(db, again, "pc:host:1"), { week: 5 })).toMatchObject({ outcome: "login-required" });
+    expect(again.posts).toEqual([]);
+    expect((await db.select().from(exceptions)).map((e) => e.status)).toEqual(["open"]);
+    // The cloud never clears the PC's exception (its own sign-in state is its session's): the move stays blocked.
+    const cloud = browserThatSaves();
+    const blocked = await runPass({ ...ctx(db, cloud, "cloud:run_1"), loginBlocks: false }, { week: 5 });
+    expect(blocked).toMatchObject({ outcome: "done", report: { results: [{ outcome: "skipped", note: expect.stringMatching(/login-challenge/) }] } });
+    expect(cloud.posts).toEqual([]);
+    // Kyle signed in again in the loop's own window: the next PC pass sees the team page, resolves it, and saves.
+    const back = new RecordedBrowser({ [url]: renderTeamPage(team6, index), [teamPageUrl(ref, 6)]: renderTeamPage(team6, index) }, (_u, _b, pages) => {
+      pages.set(url, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+    });
+    const lines: string[] = [];
+    const r = await runPass(ctx(db, back, "pc:host:1", lines), { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "confirmed" }] } });
+    expect((await db.select().from(exceptions)).map((e) => ({ status: e.status, resolution: e.resolution }))).toEqual([{ status: "resolved", resolution: expect.stringMatching(/signed in again/) }]);
+    expect(lines.join("\n")).toMatch(/resolved 1 sign-in exception/);
+    expect((await db.select().from(actions))[0]!.status).toBe("confirmed");
+    await close();
+  });
+
+  it("a successful roster read on the PC clears the sign-in exception too (audit R-24)", async () => {
+    const { db, close } = await setup();
+    await raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked to sign in" });
+    expect(await readPass(ctx(db, browserThatSaves(), "pc:host:1"), 5)).toMatchObject({ outcome: "done" });
+    expect((await db.select().from(exceptions)).map((e) => e.status)).toEqual(["resolved"]);
+    await close();
+  });
+
+  it("after a confirmed lineup save the pass reads my team's page again, not every team's (audit O-07)", async () => {
+    const { db, close } = await setup();
+    const teams = [...new Set(scrape.map((r) => r.team))].sort((a, b) => a - b);
+    const all = (rows: ScrapeRow[]) => Object.fromEntries(teams.map((t) => [teamPageUrl(ref, t, 5), renderTeamPage(rows.filter((r) => r.team === t), index)]));
+    const browser = new RecordedBrowser(all(scrape), (_u, _b, pages) => {
+      pages.set(url, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+    });
+    const loads: string[] = [];
+    const get = browser.get.bind(browser);
+    browser.get = async (u) => (loads.push(u), get(u));
+    // A full import of the week first (the loop's own read), then the save.
+    expect(await readPass({ ...ctx(db, browser, "pc:host:1"), teams }, 5)).toMatchObject({ outcome: "done" });
+    expect(loads).toHaveLength(12);
+    loads.length = 0;
+    const lines: string[] = [];
+    const r = await runPass({ ...ctx(db, browser, "pc:host:1", lines), teams }, { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", imported: 1, report: { results: [{ type: "set_lineup", outcome: "confirmed" }] } });
+    // The save's own read and re-read of my page, then one more for the import: no other team's page.
+    expect(new Set(loads)).toEqual(new Set([url]));
+    expect(lines.join("\n")).toMatch(/imported 12 rosters \(my team's page read again, 11 carried over from the last import\)/);
+    const imports = (await db.select().from(snapshots)).filter((x) => x.kind === "roster-import").sort((a, b) => new Date(a.fetchedAt).getTime() - new Date(b.fetchedAt).getTime());
+    expect(imports).toHaveLength(2);
+    expect(Object.keys((imports[1]!.payload as { rosters: Record<string, unknown> }).rosters)).toHaveLength(12);
+    await close();
+  });
+
   it("a sign-in page before the save: nothing posted, the move stays approved, and only the PC opens the league exception", async () => {
     for (const loginBlocks of [true, false]) {
       const { db, close } = await setup();
@@ -176,7 +239,7 @@ describe("executor pass (PC and cloud)", () => {
     const get = quiet.get.bind(quiet);
     let loads = 0;
     quiet.get = async (u) => (loads++, get(u));
-    expect(await runPass(ctx(db, quiet, "pc:host:1"), { week: 5, now: at(5) })).toMatchObject({ report: { results: [{ outcome: "skipped", note: expect.stringMatching(/^held .*next try after/) }] } });
+    expect(await runPass(ctx(db, quiet, "pc:host:1"), { week: 5, now: at(5) })).toMatchObject({ report: { results: [{ outcome: "skipped", note: expect.stringMatching(/^held .*next try after \w{3} \d+, \d+:\d\d [AP]M P[SD]T$/) }] } });
     expect(loads).toBe(0);
     // Tried again after the wait: held twice more.
     for (const min of [11, 22]) expect(await runPass(ctx(db, errorPage(), "pc:host:1"), { week: 5, now: at(min) })).toMatchObject({ report: { results: [{ outcome: "held" }] } });

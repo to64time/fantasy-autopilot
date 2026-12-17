@@ -83,7 +83,7 @@ When a change alters what a section below says, update the section in the same c
   validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
   `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
-  (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
+  (all teams -> roster-import snapshot; slot changes the ledger did not make are logged, not stored; my team's page only after a lineup save, the rest carried over with their read times; refused when my team's rows mostly do not resolve), `verified.ts` (`REAL_PAGE_VERIFIED`: the write kinds checked on a real page; a kind not listed, both trade kinds today, is refused before anything is posted, and a waiver claim is never read confirmed from the uncaptured pending-claims block), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read; **a planner row makes only its own changes** on top of Yahoo's lineup
   now, Kyle's own edits since the plan's roster read kept (Kyle, Nov 2 2026, after Week 8's save failed on a locked row):
   `planBase` reads the plan's `previousLineup` through the row's provenance, `lineup-merge.ts` `mergeApprovedLineup`;

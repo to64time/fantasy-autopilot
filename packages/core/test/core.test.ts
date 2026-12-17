@@ -108,3 +108,14 @@ describe("strictNumber (audits BUG-213, H-13)", () => {
     for (const v of ["0x10", "abc", "1,234", "Infinity", "1e999", "NaN", "1 2"]) expect(strictNumber(v), String(v)).toBe("invalid");
   });
 });
+
+describe("pacificStamp (audit B-39)", () => {
+  it("writes a moment in Pacific time with its zone, never UTC", async () => {
+    const { pacificStamp } = await import("../src/index");
+    expect(pacificStamp(new Date("2026-12-14T17:05:12.345Z"))).toBe("Dec 14, 9:05 AM PST");
+    expect(pacificStamp(new Date("2026-12-14T17:05:12.345Z"), { seconds: true })).toBe("Dec 14, 9:05:12 AM PST");
+    // Past midnight UTC is still the evening before in Pacific; summer is PDT.
+    expect(pacificStamp(new Date("2027-07-05T02:30:00Z"))).toBe("Jul 4, 7:30 PM PDT");
+    expect(pacificStamp(new Date("nope"))).toBe("unknown time");
+  });
+});
