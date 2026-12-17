@@ -12,16 +12,23 @@ export interface Chip {
   leagueId: string | null;
   tone: Tone;
   text: string;
-  /** The longer explanation, shown on hover and read by screen readers. */
+  /**
+   * The longer explanation. The strip prints it under the chips when the chip is amber or red (audit U-02: a phone
+   * has no hover, and the red chip's only instruction lived here); screen readers always get it.
+   */
   title?: string;
 }
 
 export interface FreshnessInput {
-  leagues: ReadonlyArray<{ id: string; name: string; platform: string }>;
+  leagues: ReadonlyArray<{ id: string; name: string; platform: string; sport?: string }>;
   /** The latest roster read per league (Yahoo `roster-import`; Fantrax `fantrax-roster`). */
   rosterReads: ReadonlyMap<string, Date>;
   /** The latest plan per league (`plan`; `hawks-plan`). */
   plans: ReadonlyMap<string, Date>;
+  /** A baseball league's newest GM desk read (`baseball-desk-read`), the job that reads it every morning. */
+  deskReads?: ReadonlyMap<string, Date>;
+  /** A baseball league's newest lineup run (`gwinnett-lineup`), written only in MLB's season. */
+  lineupRuns?: ReadonlyMap<string, Date>;
   leases: ReadonlyArray<{ leagueId: string; holder: string; expiresAt: Date; lastPassAt: Date | null }>;
   cloud?: { lastCheck: string | null; lastCheckedAt: Date | null };
   now: Date;
@@ -37,6 +44,29 @@ const PLAN_OLD_MS = 36 * 3_600_000;
 /** A Yahoo league plans at each T-90, the Sunday plan and the waiver evening: four days without one is late, eight is stopped. */
 const NFL_PLAN_LATE_MS = 4 * 86_400_000;
 const NFL_PLAN_GONE_MS = 8 * 86_400_000;
+
+/** The desk reads each morning and the lineup run each game day: a day and a half without one is late. */
+const BASEBALL_READ_OLD_MS = 36 * 3_600_000;
+/** A lineup run older than this is last season's (or spring's): the offseason has no lineup chip at all. */
+const LINEUP_SEASON_MS = 7 * 86_400_000;
+
+/**
+ * A baseball league's chips (audit B-33): it has no plan kind, so until Dec 17 2026 it showed an amber "no plan yet"
+ * for ever. Its freshness is what its jobs really write: the morning desk read and, in season, the lineup run. With
+ * neither on record there is no chip, never a warning about a plan that no job makes.
+ */
+export function baseballChips(l: { id: string; name: string }, desk: Date | undefined, lineup: Date | undefined, now: Date): Chip[] {
+  const chips: Chip[] = [];
+  if (desk) {
+    const old = now.getTime() - desk.getTime() > BASEBALL_READ_OLD_MS;
+    chips.push({ key: `desk:${l.id}`, leagueId: l.id, tone: old ? "warn" : "ok", text: `${l.name} desk read ${when(desk, now)}${old ? ` (${ago(desk, now)})` : ""}`, title: old ? "The GM desk reads FODS every morning and has not for over a day: check the notices on the to-do and Trigger.dev's runs." : undefined });
+  }
+  if (lineup && now.getTime() - lineup.getTime() <= LINEUP_SEASON_MS) {
+    const old = now.getTime() - lineup.getTime() > BASEBALL_READ_OLD_MS;
+    chips.push({ key: `lineup:${l.id}`, leagueId: l.id, tone: old ? "warn" : "ok", text: `${l.name} lineup run ${when(lineup, now)}${old ? ` (${ago(lineup, now)})` : ""}`, title: old ? "No lineup run for over a day in the season: check the notices on the to-do and Trigger.dev's runs." : undefined });
+  }
+  return chips;
+}
 
 function who(holder: string): string {
   return holder.startsWith("pc:") ? "your PC" : holder.startsWith("cloud:") ? "the cloud browser" : holder;
@@ -62,7 +92,9 @@ export function describeFreshness(input: FreshnessInput): Chip[] {
   for (const l of input.leagues) {
     const read = input.rosterReads.get(l.id);
     const plan = input.plans.get(l.id);
-    if (l.platform === "yahoo") {
+    if (l.sport === "mlb") {
+      chips.push(...baseballChips(l, input.deskReads?.get(l.id), input.lineupRuns?.get(l.id), now));
+    } else if (l.platform === "yahoo") {
       chips.push(executorChip(l.id, input.leases.find((x) => x.leagueId === l.id), now));
       if (read) {
         // The age in the text, not only on hover, and red once the plans hold on it (audit BUG-083: an 8-day-old read

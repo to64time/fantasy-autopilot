@@ -181,8 +181,8 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
   - `app/manifest.ts` (Autopilot, start `/inbox`, full screen, icons in `public/icons/`), Apple's touch icon and
     web-app metadata.
   - `public/sw.js` shows a push, sets the badge, and opens or focuses the app on the push's page.
-  - The middleware lets the manifest, the service worker and the icons through without a sign-in. Every page still
-    needs one.
+  - The proxy (`apps/web/proxy.ts`, `middleware.ts` until Dec 17 2026) lets the manifest, the service worker and the
+    icons through without a sign-in. Every page still needs one.
   - `/devices` ("Phone notifications", linked from the inbox):
     - `components/EnablePush.tsx` says what is missing (the keys; the Home Screen on an iPhone; iOS permission), asks
       on a tap, subscribes, and posts to `/api/push/subscribe` (this site's posts only).

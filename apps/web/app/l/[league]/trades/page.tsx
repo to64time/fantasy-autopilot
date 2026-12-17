@@ -6,7 +6,7 @@ import { requireRuleset } from "@fa/rules";
 import { DecisionButtons } from "@/components/DecisionButtons";
 import { Flash } from "@/components/Flash";
 import { HawksTrades } from "@/components/HawksTrades";
-import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields, leagueOr404, teamName } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderCheck } from "@/lib/decide";
 import { signed, statusLabel, when } from "@/lib/format";
@@ -29,7 +29,7 @@ type Incoming = {
   hold?: string;
   matched?: { kind: "declined" | "pending"; note: { date?: string; note?: string } };
 };
-type PlanSnap = { periodKey: string; generatedAt: string; tradeOffers?: Incoming[] };
+type PlanSnap = { generatedAt: string; tradeOffers?: Incoming[] };
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -38,17 +38,23 @@ export default async function Trades({ params, searchParams }: { params: Promise
   const l = await leagueOr404(league);
   const q = await searchParams;
   if (l.sport === "nba") return <><Flash sp={q as { flash?: string; tone?: string }} /><HawksTrades l={l} q={q} /></>;
-  const snap = (await latestSnapshot<Snapshot>(l.id, "trade-ideas"))?.payload;
-  const plan = (await latestSnapshot<PlanSnap>(l.id, "plan"))?.payload;
-  const rows = await tradeRows(db(), l.id);
-  const flash = <Flash sp={q as { flash?: string; tone?: string }} />;
+  // Read together (audit P-08), and of the plan only the two fields this page shows (audit P-06).
   // A reply row still waiting on Kyle gets Approve only while trade replies are on the ladder (audit BUG-012: the waiver
   // run leaves the plan's replies `proposed`, and an Approve while trades were off the ladder held the league).
-  const repliesRun = (await ladderCheck(db(), [l.id]))(l.id, "trade_respond");
+  const [ideasSnap, planSnap, rows, canRun, [row]] = await Promise.all([
+    latestSnapshot<Snapshot>(l.id, "trade-ideas"),
+    latestSnapshotFields<PlanSnap, "generatedAt" | "tradeOffers">(l.id, "plan", ["generatedAt", "tradeOffers"]),
+    tradeRows(db(), l.id),
+    ladderCheck(db(), [l.id]),
+    db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id)),
+  ]);
+  const snap = ideasSnap?.payload;
+  const plan = planSnap?.payload as PlanSnap | undefined;
+  const flash = <Flash sp={q as { flash?: string; tone?: string }} />;
+  const repliesRun = canRun(l.id, "trade_respond");
   const incoming = <IncomingOffers plan={plan} l={l} rows={rows} repliesRun={repliesRun} />;
   const past = <TradeHistory l={l} rows={rows} />;
   if (!snap) return <>{flash}{incoming}<p className="empty">No trade ideas yet: the Tuesday job stores them once the worker runs.</p>{past}</>;
-  const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
   const settings = (row?.settings ?? {}) as LeagueSettings;
   const protectedIds = settings.protectedPlayerIds ?? snap.protectedPlayerIds;
   // The trade center (item 7): every idea not liked or declined since the snapshot, then the filters.
@@ -144,7 +150,7 @@ export default async function Trades({ params, searchParams }: { params: Promise
           </label>
           <label className="row" style={{ gap: 6 }}><input type="checkbox" name="fgain" value="1" defaultChecked={!!filters.theyGain} /> They gain +{THEY_GAIN_PER_WEEK}/week or more</label>
           <button className="btn" type="submit">Filter</button>
-          {filterQuery(filters) ? <a href={base}>Clear</a> : null}
+          {filterQuery(filters) ? <a className="btn" href={base}>Clear</a> : null}
         </form>
         {snap.ideas.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>None clear the bar (helps me by 1.5+ points a week without hurting the other side; one-for-one and two-for-one).</p> : shown.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>No idea matches these filters.</p> : (
           <ul className="prows">

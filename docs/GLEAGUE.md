@@ -75,6 +75,13 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **Never twice:** a drop in flight (a row open, or made since My Team's last read) is off the unit already
   (`dropsInFlight` → `planGleague` `dropping`), so the next hour plans no second drop.
 
+### Checks added by the audit (Batch 2, Dec 17 2026)
+- **Every drop is checked again when it is sent** (`dropBlocked`), the plan's own and one Kyle named: My Team's last
+  read must be no older than two days, list the player with his tags, in the G-League unit, and not as a rookie, a
+  rookie deal or Peterson. A player not on that read (won since, or spelled another way) is not dropped until it is.
+- **A round that ended with no signing posted is over** once a new round for the same player begins: it holds no money
+  and no spot, FODS's page row goes to the new round, and no raise answers a window whose clock has passed.
+
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
 one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget

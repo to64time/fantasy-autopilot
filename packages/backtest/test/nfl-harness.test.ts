@@ -9,7 +9,7 @@ import { type EcrRow, type Game, teamGames } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { healthySamples } from "../src/availability";
-import { type SeasonData, chooseWeeklyScrapes, fantasyLastWeek, targetLastWeek } from "../src/load";
+import { type SeasonData, chooseWeeklyScrapes, fantasyLastWeek, scrapesOfSeason, targetLastWeek, weeksMissing } from "../src/load";
 import { persistenceSamples } from "../src/persistence";
 import { lastSeasonCurve, missingBlockPages } from "../src/roster-value";
 import { backtestSeasons, calibrationPriorSeasons } from "../src/run";
@@ -78,6 +78,41 @@ describe("the week's consensus scrape (audit BUG-078)", () => {
   });
   it("with no scrape before the first kickoff, the week's earliest", () => {
     expect(chooseWeeklyScrapes(["2024-11-29", "2024-12-02"], weeks).get(13)).toBe("2024-11-29");
+  });
+});
+
+describe("a season's rank scrapes by its game dates (audit B-60)", () => {
+  const g = (season: number, week: number, iso: string): Game => ({ gameId: `${season}_${week}_BUF_KC`, season, week, gameType: "REG", gameday: iso.slice(0, 10), gametime: "13:00", kickoff: new Date(iso), home: "KC", away: "BUF" });
+  // 2025 ends on Sun Jan 4 2026; 2026 opens Thu Sep 10 2026, plays week 17 on Jan 3 2027 and ends Jan 10 2027.
+  const games = [g(2025, 18, "2026-01-04T21:25:00Z"), g(2026, 1, "2026-09-11T00:20:00Z"), g(2026, 16, "2026-12-27T18:00:00Z"), g(2026, 17, "2027-01-03T18:00:00Z"), g(2026, 18, "2027-01-10T18:00:00Z"), g(2027, 1, "2027-09-10T00:20:00Z"), g(2027, 18, "2028-01-09T18:00:00Z")];
+  it("the Jan 1 scrape of week 17 stays with its season and is not offered to the next one", () => {
+    const in2026 = scrapesOfSeason(games, 2026);
+    const in2027 = scrapesOfSeason(games, 2027);
+    expect(in2026("2027-01-01")).toBe(true);
+    expect(in2027("2027-01-01")).toBe(false);
+    // The scrapes a year prefix kept are kept: the preseason, the season, late December.
+    for (const d of ["2026-01-09", "2026-06-05", "2026-09-04", "2026-11-13", "2026-12-25"]) expect(in2026(d), d).toBe(true);
+    // The season before's last week and anything after this season's last game belong elsewhere.
+    expect(in2026("2026-01-02")).toBe(false);
+    expect(scrapesOfSeason(games, 2025)("2026-01-02")).toBe(true);
+    expect(in2026("2027-01-15")).toBe(false);
+    expect(in2027("2027-01-15")).toBe(true);
+    expect(in2026("not a date")).toBe(false);
+  });
+  it("with no schedule for the season before, the year starts the season as it did", () => {
+    const only = scrapesOfSeason(games.filter((x) => x.season === 2026), 2026);
+    expect(only("2026-01-02")).toBe(true);
+    expect(only("2025-12-26")).toBe(false);
+    expect(only("2027-01-01")).toBe(true);
+  });
+  it("the Jan 1 scrape ranks week 17", () => {
+    const weeks = [16, 17, 18].map((week) => ({ week, firstKickoff: games.find((x) => x.season === 2026 && x.week === week)!.kickoff, lastKickoff: games.find((x) => x.season === 2026 && x.week === week)!.kickoff }));
+    const dates = ["2026-12-25", "2027-01-01", "2027-01-08"].filter(scrapesOfSeason(games, 2026));
+    expect([...chooseWeeklyScrapes(dates, weeks)]).toEqual([[16, "2026-12-25"], [17, "2027-01-01"], [18, "2027-01-08"]]);
+  });
+  it("names the fantasy weeks with no ranks", () => {
+    expect(weeksMissing(new Map([[1, {}], [2, {}], [4, {}]]), [1, 2, 3, 4, 17, 18], 17)).toEqual([3, 17]);
+    expect(weeksMissing(new Map([[1, {}]]), [1, 2])).toEqual([2]);
   });
 });
 

@@ -126,6 +126,16 @@ describe("placeGleagueBid", () => {
     }
   });
 
+  it("posts nothing when the budget table is missing or a cell is not dollars (audit B-27)", async () => {
+    for (const page of [lawal.replace("Your G-League Budget", "Your Budget"), lawal.replace(/(Your G-League Budget[\s\S]*?<tbody>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>)[\s\S]*?(<\/td>)/, "$1n/a$2")]) {
+      expect(parseGleagueFaPage(page).budget).toBeUndefined();
+      const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: page });
+      const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+      expect(b.posts).toEqual([]);
+      expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/budget table could not be read/) });
+    }
+  });
+
   it("posts nothing when free agency is closed, the player is missing, or the page bids for another team", async () => {
     for (const [page, name, why] of [
       [lawal.replace("● PERIOD OPEN", "● PERIOD CLOSED"), "Tobi Lawal", /closed/],

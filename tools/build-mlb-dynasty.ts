@@ -12,10 +12,12 @@
  * Players on no roster are left out (the deadline trades only rostered players); prospects are valued from the values
  * file's prospect board (`mlb-values-<season>.json`).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
+import { modelDateArg } from "./lib/cli-args";
+import { modelStampProblems, readJsonIfThere } from "./lib/model-stamp";
 import type { MlbDynastyFile } from "@fa/planner/mlb-deadline";
 
 const { values: args } = parseArgs({
@@ -44,7 +46,8 @@ const w = summary.directions;
 if (!w.compete || !w.retool || !w.rebuild) throw new Error(`${args.summary}: no directions weights`);
 const file: MlbDynastyFile = {
   season: summary.season,
-  modelDate: args.date ?? new Date().toISOString().slice(0, 10),
+  // The newest input's own day (Pacific) unless --date says otherwise: the same tables give the same file (audit H-27).
+  modelDate: modelDateArg(args.date, [args.values!, args.summary!].map((p) => statSync(p).mtime)),
   model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values${summary.playing_time ? `, playing time ${summary.playing_time}` : ""}${summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : ""}${summary.replacement_source ? `, replacement ${summary.replacement_source}` : ""}): 2027 surplus and the 2027-2031 dynasty readings`,
   source: args.values!,
   pricePerPar: summary.price_per_par,
@@ -52,6 +55,15 @@ const file: MlbDynastyFile = {
   columns: ["age", "surplus2027M", "competeM", "retoolM", "rebuildM", "talentRetoolM"],
   players: Object.fromEntries(Object.entries(players).sort(([a], [b]) => a.localeCompare(b))),
 };
+if (!kept) throw new Error(`${args.values}: no rostered player with a dynasty reading; nothing written`);
 const out = resolve(args.out ?? `fixtures/models/mlb-dynasty-${summary.season}.json`);
 writeFileSync(out, `${JSON.stringify(file)}\n`);
 console.log(`${out}: ${kept} rostered players; price per PAR $${summary.price_per_par.toLocaleString("en-US")}`);
+// Are the values file and the deadline plan's price from this model too (audit B-15)? Said, never changed here.
+const read = (p: string) => readFileSync(p, "utf8");
+for (const problem of modelStampProblems({
+  values: readJsonIfThere(resolve(`fixtures/models/mlb-values-${summary.season}.json`), read),
+  dynasty: file,
+  deadlinePrice: readJsonIfThere<{ value?: { pricePerPar?: number } }>(resolve(`leagues/baseball/deadline-${summary.season}.json`), read)?.value?.pricePerPar,
+  summaryPrice: summary.price_per_par,
+})) console.error(`OUT OF STEP: ${problem}`);

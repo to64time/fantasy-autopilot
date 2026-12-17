@@ -66,7 +66,9 @@ first read is the baseline (its players are listed under "Hurt now", not pushed)
   games with their posted lineups and the watched pitchers' game logs. About 1 unit a read: about 30 a month in the
   offseason, 60 in the season.
 - A read that gets nothing at all fails (the task retries once); a part it misses is listed on the page under "Not read
-  this time" and its state carries over (ESPN's list, where each player is).
+  this time" and its state carries over (ESPN's list, where each player is). An empty ESPN list is taken as not read
+  unless the answer lists the clubs and an earlier read had players on it; when more than half of at least three watched
+  players leave the list in one read, the change is held one read before anyone is told "off the list" (audit B-58).
 - Saves a `baseball-news` snapshot (league null) and pushes Kyle once a read when something rings (`intel`, kind
   `baseball-news`, `/baseball/news`, the inbox row's id `baseball-news-<day>-<slot>`). The first read sends one summary
   instead ("Gwinnett news watch is on": how many are watched, who is hurt now, who has no club, the loud items of the

@@ -14,7 +14,7 @@ export interface LineupResult {
   starters: SlotAssignment[];
   total: number;
   violations: ReturnType<typeof validateLineup>;
-  /** Why the lineup is not the plain optimum: the previous lineup kept (`total` NaN), or a bench over its count allowed (audit BUG-072). */
+  /** Why the lineup is not the plain optimum: the previous lineup kept (`total` NaN), a bench over its count allowed (audit BUG-072), or a player left in an IR slot he is no longer eligible for (audit B-51). */
   note?: string;
 }
 
@@ -84,19 +84,45 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
   };
   dfs(0, 0, 0);
 
-  const lineup: SlotAssignment[] = [];
+  // A player sitting in an IR slot who is no longer IR-eligible (activated in real life) and is not chosen to start goes
+  // to the bench while the bench has room. With no room he stays where he is: that was already true of the previous
+  // lineup, so it is told as a note asking for a roster move, never a reason to throw the optimum away (audit B-51).
+  const irNow = (p: ValuedPlayer) => !!p.status && rs.roster.ir.eligibleStatuses.includes(p.status);
+  const staleIr = roster.filter((p) => !fixed.has(p.id) && !best.assign.has(p.id) && prev.get(p.id) === INJURED_RESERVE && !irNow(p));
+  const stale = new Set(staleIr.map((p) => p.id));
+  const slotOf = new Map<string, string>();
   for (const p of roster) {
-    const slot = fixed.get(p.id) ?? best.assign.get(p.id) ?? (prev.get(p.id) === INJURED_RESERVE ? INJURED_RESERVE : BENCH);
-    lineup.push({ slot, playerId: p.id });
+    if (stale.has(p.id)) continue;
+    slotOf.set(p.id, fixed.get(p.id) ?? best.assign.get(p.id) ?? (prev.get(p.id) === INJURED_RESERVE ? INJURED_RESERVE : BENCH));
   }
+  let benchRoom = rs.roster.bench - [...slotOf.values()].filter((slot) => slot === BENCH).length;
+  const stuckOnIr: string[] = [];
+  for (const p of staleIr) {
+    if (benchRoom > 0) {
+      slotOf.set(p.id, BENCH);
+      benchRoom--;
+    } else {
+      slotOf.set(p.id, INJURED_RESERVE);
+      stuckOnIr.push(p.id);
+    }
+  }
+  const lineup: SlotAssignment[] = roster.map((p) => ({ slot: slotOf.get(p.id)!, playerId: p.id }));
   const starters = lineup.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE);
   const byId = new Map(roster.map((p) => [p.id, p]));
   const total = starters.reduce((s, a) => s + (byId.get(a.playerId)?.value ?? 0), 0);
-  const violations = validateLineup(rs, roster, lineup, { previous: opts.previous });
+  const stuck = new Set(stuckOnIr);
+  const irNote = stuckOnIr.length
+    ? `Roster move needed: ${stuckOnIr.join(", ")} ${stuckOnIr.length === 1 ? "is" : "are"} in an IR slot but no longer IR-eligible, and the bench is full. The lineup around ${stuckOnIr.length === 1 ? "him" : "them"} is still the best one.`
+    : undefined;
+  const violations = validateLineup(rs, roster, lineup, { previous: opts.previous }).map((v) =>
+    v.code === "ir-ineligible" && v.playerId && stuck.has(v.playerId)
+      ? { ...v, severity: "warning" as const, message: `${v.message} He was there already and the bench is full: make a roster move.` }
+      : v,
+  );
   // A starter slot no player on the roster can fill (no K at all) sends its spot to the bench: the bench then runs over
   // its count while the roster still fits. That is not an illegal lineup to throw away (audit BUG-072).
   const overflow = emptySlotOverflow(rs, roster, lineup, violations, fixed);
-  if (overflow) return { lineup, starters, total, violations: overflow.violations, note: overflow.note };
+  if (overflow) return { lineup, starters, total, violations: overflow.violations, note: [overflow.note, irNote].filter(Boolean).join(" ") };
   if (hasErrors(violations)) {
     // Never return an illegal lineup: fall back to the previous lineup when one exists, and say why.
     if (opts.previous) {
@@ -104,7 +130,7 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
       return { lineup: [...opts.previous], starters: opts.previous.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE), total: NaN, violations, note: `Lineup kept as it was: the best lineup broke a rule (${why})` };
     }
   }
-  return { lineup, starters, total, violations };
+  return { lineup, starters, total, violations, ...(irNote ? { note: irNote } : {}) };
 }
 
 /**

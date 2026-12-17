@@ -64,10 +64,18 @@ export function baseballMoveProblems(page: BaseballRosterPage, html: string, inp
   // The page must be Gwinnett's own: only the owner's page carries the move buttons with his team's id.
   const own = new RegExp(`'${input.playerId}',\\s*'${input.ownTeamId}'`, "i");
   if (!own.test(html)) return [`the roster page shows no move buttons for ${p.name} on team ${input.ownTeamId}: not Gwinnett's own page`];
+  // A status FODS words in a way this reader does not know is never moved on a guess (audit B-28).
+  if (p.statusUnrecognised) return [`${p.name}'s status was not recognised ("${p.statusText}" under "${p.section}"): the move is not sent`];
   const out: string[] = [];
   const roster26 = count(page, "26-Man");
   const roster40 = count(page, "40-Man");
   const sp26 = count(page, "SP on 26-Man");
+  // A count the page does not show (a renamed label, a changed bar) is no room, never room (audit B-24): FODS zeroes
+  // the whole lineup on a refused activation, so the move is not sent on a guess.
+  const full = (c: { n: number; max?: number } | undefined, label: string, what: (n: number, max: number) => string) => {
+    if (c?.max === undefined) out.push(`the roster page's "${label}" count was not read: the move is not sent without it`);
+    else if (c.n >= c.max) out.push(what(c.n, c.max));
+  };
   switch (input.move) {
     case "option": {
       if (p.status !== "active") out.push(`${p.name} is not on the 26-man (${p.statusText})`);
@@ -81,12 +89,12 @@ export function baseballMoveProblems(page: BaseballRosterPage, html: string, inp
     }
     case "26man":
       if (p.status !== "forty-minors") out.push(`${p.name} is not on the 40-man's minors (${p.statusText})`);
-      if (roster26?.max !== undefined && roster26.n >= roster26.max) out.push(`the 26-man is full (${roster26.n}/${roster26.max})`);
-      if (isStarter(p) && sp26?.max !== undefined && sp26.n >= sp26.max) out.push(`the 26-man already has ${sp26.n} starting pitchers (max ${sp26.max})`);
+      full(roster26, "26-Man", (n, max) => `the 26-man is full (${n}/${max})`);
+      if (isStarter(p)) full(sp26, "SP on 26-Man", (n, max) => `the 26-man already has ${n} starting pitchers (max ${max})`);
       break;
     case "40man":
       if (p.status !== "minors") out.push(`${p.name} is not in the minors off the 40-man (${p.statusText})`);
-      if (roster40?.max !== undefined && roster40.n >= roster40.max) out.push(`the 40-man is full (${roster40.n}/${roster40.max})`);
+      full(roster40, "40-Man", (n, max) => `the 40-man is full (${n}/${max})`);
       break;
     case "il": {
       if (p.status === "il") out.push(`${p.name} is already on the IL`);
@@ -99,9 +107,9 @@ export function baseballMoveProblems(page: BaseballRosterPage, html: string, inp
     case "activate":
       if (p.status !== "il") out.push(`${p.name} is not on the IL`);
       // FODS: a refused activation zeroes the whole lineup until he is off the IL. Both units must have room.
-      if (roster26?.max !== undefined && roster26.n >= roster26.max) out.push(`the 26-man is full (${roster26.n}/${roster26.max}): make room before activating`);
-      if (roster40?.max !== undefined && roster40.n >= roster40.max) out.push(`the 40-man is full (${roster40.n}/${roster40.max}): make room before activating`);
-      if (isStarter(p) && sp26?.max !== undefined && sp26.n >= sp26.max) out.push(`the 26-man already has ${sp26.n} starting pitchers (max ${sp26.max})`);
+      full(roster26, "26-Man", (n, max) => `the 26-man is full (${n}/${max}): make room before activating`);
+      full(roster40, "40-Man", (n, max) => `the 40-man is full (${n}/${max}): make room before activating`);
+      if (isStarter(p)) full(sp26, "SP on 26-Man", (n, max) => `the 26-man already has ${n} starting pitchers (max ${max})`);
       break;
   }
   return out;

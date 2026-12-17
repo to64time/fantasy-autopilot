@@ -86,7 +86,12 @@ describe("the Slack read", () => {
     const stored2 = await kinds(db, SLACK_MESSAGES_KIND);
     expect(stored2).toHaveLength(2);
     expect((stored2.find((s) => s.fetchedAt.getTime() === now2.getTime())!.payload as SlackMessagesSnapshot).messages.map((m) => m.id)).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
-    expect(((await kinds(db, TALK_PUSHED_KIND))[0]!.payload as { ids: string[] }).ids).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
+    expect(((await kinds(db, TALK_PUSHED_KIND)).sort((x, y) => y.fetchedAt.getTime() - x.fetchedAt.getTime())[0]!.payload as { ids: string[] }).ids).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
+    // The directories are stored with the first batch only: the second read found them unchanged (audit P-05).
+    const batch2 = stored2.find((x) => x.fetchedAt.getTime() === now2.getTime())!.payload as SlackMessagesSnapshot;
+    expect(batch2.users).toBeUndefined();
+    expect(batch2.conversations).toBeUndefined();
+    expect(batch2.directory).toBe((stored1[0]!.payload as SlackMessagesSnapshot).directory);
 
     // A quiet hour: nothing new, nothing saved, nothing pushed.
     const r3 = await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack2, notify, config, days: 30 });
@@ -124,6 +129,31 @@ describe("the Slack read", () => {
     expect(pushes.map((p) => p.title)).toEqual(["League talk: Portland Trail Blazers is shopping Keegan Murray"]);
     expect(await latest()).toEqual({ ids: [POST] });
     // And never again.
+    const r4 = await readSlack(db, { now: new Date("2026-10-28T16:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(r4.pushed).toEqual([]);
+    expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("a read that throws after storing its messages loses no push: the next read sends it, once (audit R-06)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const POST = "C0TRADEBLOCK01:1793194269.000100";
+    // Portland's new post is stored, then the read dies while building the talk (before any push is worked out).
+    const broken = { nicknames: config.nicknames, get owners(): Record<string, string> { throw new Error("a bug after a deploy"); } };
+    await expect(readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, config: broken, days: 30 })).rejects.toThrow("a bug after a deploy");
+    expect((await kinds(db, SLACK_MESSAGES_KIND)).flatMap((x) => (x.payload as SlackMessagesSnapshot).messages.map((m) => m.id))).toContain(POST);
+    expect(pushes).toEqual([]);
+    const latest = async () => (await kinds(db, TALK_PUSHED_KIND)).sort((a, b) => b.fetchedAt.getTime() - a.fetchedAt.getTime())[0]!.payload;
+    expect(await latest()).toEqual({ ids: [], pending: [{ id: POST, since: "2026-10-28T14:00:00.000Z", unread: true }] });
+    // The next hour the post is no longer new, but it is still owed its push: the talk is rebuilt with it and it goes out.
+    const r3 = await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(r3.fresh).toBe(0);
+    expect(r3.pushed).toEqual([POST]);
+    expect(pushes.map((p) => p.title)).toEqual(["League talk: Portland Trail Blazers is shopping Keegan Murray"]);
+    expect(await latest()).toEqual({ ids: [POST] });
     const r4 = await readSlack(db, { now: new Date("2026-10-28T16:00:00Z"), client: slack, notify, config, days: 30 });
     expect(r4.pushed).toEqual([]);
     expect(pushes).toHaveLength(1);

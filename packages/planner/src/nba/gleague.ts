@@ -113,6 +113,11 @@ export interface Auction {
   hawksIn: boolean;
   /** FODS's player uuid, when FODS's live table listed him. */
   fodsId?: string;
+  /**
+   * A later round for the same player began after this one's window passed with no signing posted (audit B-11): this
+   * round is over, whoever took it. It holds no money and no spot, and no bid answers it.
+   */
+  superseded?: boolean;
 }
 
 /** Where a player under contract sits after the feed: signed to the G League, converted to two-way, called up. */
@@ -144,7 +149,8 @@ export function gleagueBoard(events: readonly GleagueEvent[], now: Date, myTeam 
         }
         a.hawksIn ||= e.team === myTeam;
       } else {
-        if (a) done.push(a);
+        // The earlier round's window passed with no signing in the feed: it is over, and this bid opens a new one.
+        if (a) done.push({ ...a, status: "closing", superseded: true });
         open.set(key, { player: e.player, key, high: bid, closesAt: e.closesAt, bids: [bid], status: "open", hawksIn: e.team === myTeam });
       }
       released.delete(key);
@@ -196,7 +202,18 @@ export function withFodsAuctions(
   const lastBidAt = (a: Auction) => Math.max(...a.bids.map((b) => Date.parse(b.at)));
   const withId = (a: Auction, id?: string): Auction => (id ? { ...a, fodsId: id } : a);
   const auctions: Auction[] = [];
+  // The page's row belongs to the newest round of a player that is not settled, never to an earlier one (audit B-11).
+  const newest = new Map<string, Auction>();
   for (const a of board.auctions) {
+    if (a.status === "won" || a.superseded) continue;
+    const seen = newest.get(a.key);
+    if (!seen || lastBidAt(a) >= lastBidAt(seen)) newest.set(a.key, a);
+  }
+  for (const a of board.auctions) {
+    if (a.status !== "won" && newest.get(a.key) !== a) {
+      auctions.push({ ...a, status: "closing", superseded: true });
+      continue;
+    }
     const r = byKey.get(a.key);
     if (a.status === "won") {
       // The page's row is this round's when the page was read before the signing, or its clock ran out by then.
@@ -510,10 +527,11 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   if (leaving.length) notes.push(`On the way out (a drop made or waiting): ${leaving.map((p) => p.name).join(", ")}; not counted on the unit.`);
   for (const p of unit.players) if (!p.id) p.id = byKey.get(nameKey(p.name))?.fodsId ?? "";
   const onRoster = new Set(unit.players.map((p) => nameKey(p.name)));
-  const live = board.auctions.filter((a) => a.status !== "won");
+  // A round a later one replaced is over: out of the live list (its money and spot) and out of the standing.
+  const live = board.auctions.filter((a) => a.status !== "won" && !a.superseded);
   const standing: GleaguePlan["standing"] = [];
   for (const a of board.auctions) {
-    if (!a.hawksIn) continue;
+    if (!a.hawksIn || a.superseded) continue;
     const m = mine(a)!;
     if (a.status === "won") standing.push({ player: a.player, status: a.winner?.team === me ? "won" : "lost", high: a.winner?.amount ?? a.high.amount, mine: m.amount, closesAt: a.closesAt });
     else standing.push({ player: a.player, status: a.high.team === me ? "leading" : "outbid", high: a.high.amount, mine: m.amount, closesAt: a.closesAt });
@@ -588,6 +606,8 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   // chose the player when he approved the first bid, so only his own rule-outs and the 82-game line stop a raise.
   for (const a of live) {
     if (a.status !== "open" || !a.hawksIn || a.high.team === me) continue;
+    // Never into a window that has passed, whatever its status says, and one answer a player (audit B-11).
+    if (Date.parse(a.closesAt) <= now.getTime() || bids.some((b) => b.key === a.key)) continue;
     const c = byKey.get(a.key);
     const amount = a.high.amount + policy.raiseStep;
     const s = standing.find((x) => x.player === a.player);

@@ -54,9 +54,12 @@ def _setup(tmp_path):
     return d, rp
 
 
+MOVERS = ("Jesse Winker", "Nick Sogard")  # named by Kyle for a salary move (trade-agent.json moveNames)
+
+
 def test_sheet_from_tables_orders_and_dedupes(tmp_path):
     d, rp = _setup(tmp_path)
-    s = TO.from_tables(d, rp, as_of="2026-12-11")
+    s = TO.from_tables(d, rp, as_of="2026-12-11", keep=(), move_names=MOVERS)
     assert s["version"] == 1 and s["asOf"] == "2026-12-11" and s["plan"] == {"direction": "compete"}
     assert [(o["source"], o["team"]) for o in s["offers"]] == [
         ("package", "Durham Bulls"), ("package", "Memphis Red Birds"), ("alternative", "Durham Bulls"),
@@ -146,7 +149,8 @@ def test_an_offer_giving_a_core_player_kyle_named_may_be_pitched():
     def sheet(rz):
         f = SimpleNamespace(teams={"Syracuse Mets": team}, rz=rz, run=run, budget_2027=None)
         res = {"finder": f, "package": {"deals": []}, "ideas": [deal], "all_ideas": [deal], "moves": []}
-        return TO.from_result(res, run, as_of="2026-12-16")["offers"][0]
+        # `keep=()`: this is the day Kyle lifts his hold on Hall and names him in `coreAllowed` instead.
+        return TO.from_result(res, run, as_of="2026-12-16", keep=())["offers"][0]
 
     assert sheet(T.Realism(core_gives=False))["givesCore"] == ["DL Hall"]
     assert "allowCore" not in sheet(T.Realism(core_gives=False))
@@ -166,3 +170,19 @@ def test_the_sheet_says_which_roster_the_gets_were_judged_on():
     sheet = TO._sheet([], "2026-12-16", None, TO.NOTE, "today")
     assert sheet["base"].startswith("Gwinnett as it stands on FODS")
     assert "base" not in TO._sheet([], "2026-12-16", None, TO.NOTE)
+
+
+def test_an_alternative_is_judged_on_its_own_row_when_a_row_before_it_is_skipped(tmp_path):
+    """Audit B-68: the offers were paired with the raw rows by position, so one skipped row shifted every later test."""
+    d, rp = _setup(tmp_path)
+    listed = _row("get", "Durham Bulls", "Drew Rasmussen", "Jesse Winker")
+    other = _row("get", "Durham Bulls", "Drew Rasmussen", "Nick Sogard")
+    _write(d / "trades-2027-rule-package.csv", [])
+    _write(d / "trades-2027-rule-moves.csv", [])
+    _write(d / "trades-2027-rule-ideas.csv", [listed])
+    # A row the sheet skips (no partner) sits first; then the idea already listed; then a real alternative.
+    _write(d / "trades-2027-rule-all-ideas.csv", [_row("together", "", "", ""), listed, other])
+    s = TO.from_tables(d, rp, as_of="2026-12-11", keep=(), move_names=())
+    alts = [o for o in s["offers"] if o["source"] == "alternative"]
+    assert [[p["name"] for p in o["give"]] for o in alts] == [["Nick Sogard"]]
+    assert sum(1 for o in s["offers"] if [p["name"] for p in o["give"]] == ["Jesse Winker"]) == 1

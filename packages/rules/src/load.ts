@@ -47,6 +47,16 @@ function overlaps(a: readonly string[], b: readonly string[]): boolean {
   return a.includes(ANY_POSITION) || b.includes(ANY_POSITION) || a.some((x) => b.includes(x));
 }
 
+/**
+ * The position words a player of each sport can carry (what the connectors read off the platforms). A slot or a scoring
+ * rule naming any other token is a typo the loader refuses (audit H-12); add a token here when a platform uses a new one.
+ */
+export const SPORT_POSITIONS: Record<Ruleset["sport"], ReadonlySet<string>> = {
+  nfl: new Set(["QB", "RB", "WR", "TE", "K", "DEF", "DL", "LB", "DB"]),
+  nba: new Set(["PG", "SG", "G", "SF", "PF", "F", "C"]),
+  mlb: new Set(["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "OF", "DH", "UT", "SP", "RP", "P"]),
+};
+
 export function checkRuleset(rs: Ruleset): RulesetIssue[] {
   const issues: RulesetIssue[] = [];
   const sourceIds = new Set(rs.sources.map((s) => s.id));
@@ -147,6 +157,8 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
       issues.push({ severity: "error", code: "unknown-provision", message: `trades.disputedEarlierDeadline names provision "${disputed.provision}", which is not in this ruleset's provisions.`, ids: [disputed.provision] });
     }
   }
+  if (rs.trades.seasonEnds) refs.push(["trades.seasonEnds", rs.trades.seasonEnds.source]);
+  if (rs.trades.reopens) refs.push(["trades.reopens", rs.trades.reopens.source]);
   if (rs.playoffs) refs.push(["playoffs", rs.playoffs.source]);
   if (rs.cap) {
     const c = rs.cap;
@@ -167,6 +179,22 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
       issues.push({ severity: "warning", code: "cap-tax-start", message: `The first tax tier starts at ${starts[0]}, not at the soft cap (${b.softCap}).` });
     }
   }
+  // Every other citation in the file (audit H-12): the list above names the blocks it knows, so a block added later
+  // (the cap's mid-level, DPE, G-League cash, sign-and-trade, contract limits, reversal) was never checked. Walk the
+  // whole ruleset for a `source` that is a citation and check any the list missed, named by its path.
+  const listed = new Set<unknown>(refs.map(([, ref]) => ref));
+  const walk = (node: unknown, path: string): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach((v, i) => walk(v, `${path}[${i}]`));
+    for (const [k, v] of Object.entries(node)) {
+      const at = path ? `${path}.${k}` : k;
+      if (k === "source" && v && typeof v === "object" && typeof (v as SourceRef).source === "string") {
+        if (!listed.has(v)) refs.push([path || "ruleset", v as SourceRef]);
+      } else walk(v, at);
+    }
+  };
+  const { sources: _docs, ...body } = rs;
+  walk(body, "");
   for (const [id, ref] of refs) {
     if (!sourceIds.has(ref.source)) {
       issues.push({
@@ -192,6 +220,25 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
   }
   if (new Set(slotNames).size !== slotNames.length) {
     issues.push({ severity: "error", code: "duplicate-slot", message: "Starter slot names must be unique; use count for repeats." });
+  }
+
+  // A position no player of the sport can have (audit H-12): a slot naming only such tokens can never be filled, and a
+  // scoring rule naming one never applies.
+  const known = SPORT_POSITIONS[rs.sport];
+  for (const s of rs.roster.starters) {
+    const bad = s.eligible.filter((t) => !known.has(t));
+    if (bad.length) issues.push({ severity: "error", code: "unknown-position", message: `Slot ${s.slot} lists ${bad.map((t) => `"${t}"`).join(", ")}, which no ${rs.sport.toUpperCase()} player can be (known: ${[...known].join(", ")}).`, ids: [s.slot] });
+  }
+  if (rs.scoring.kind === "points") {
+    for (const r of [...rs.scoring.rules, ...rs.scoring.brackets, ...rs.scoring.bonuses]) {
+      const bad = r.appliesTo.filter((t) => t !== ANY_POSITION && !known.has(t));
+      if (bad.length) issues.push({ severity: "error", code: "unknown-position", message: `${r.id} applies to ${bad.map((t) => `"${t}"`).join(", ")}, which no ${rs.sport.toUpperCase()} player can be.`, ids: [r.id] });
+    }
+  }
+  // The cap block's season is the league year the ruleset is in force for (audit B-42): an NBA season is keyed by the
+  // year it ends in, so "2026-27" belongs to effective.season 2027. A warning: a stored ruleset still loads.
+  if (rs.cap && Number(rs.cap.season.slice(0, 4)) + 1 !== rs.effective.season) {
+    issues.push({ severity: "warning", code: "cap-season", message: `The cap block is for ${rs.cap.season}, but effective.season is ${rs.effective.season}: a season that spans two years is keyed by the year it ends in (${Number(rs.cap.season.slice(0, 4)) + 1}).` });
   }
 
   const w = rs.waivers;
@@ -227,6 +274,12 @@ function periodSortKey(sport: Ruleset["sport"], p: Period): string {
 /**
  * Pick the accepted ruleset version in force for a period: the latest version whose
  * effective start is at or before the period. Two versions starting at the same time is an error.
+ *
+ * The period's season must be keyed as the ruleset's `effective.season` is: the NFL by the year the season starts in,
+ * the NBA by the year it ends in (2027 = 2026-27, as `nbaSeasonOfDay` in @fa/models counts it), MLB by its calendar year.
+ *
+ * NOT WIRED (audit B-42): every loader still reads `ruleset.v1.json` by path (the worker's `rulesetPath`, the site's
+ * static import), so adding a `ruleset.v2.json` changes nothing until the loaders read every version and call this.
  */
 export function selectRuleset(versions: readonly Ruleset[], period: Period): Ruleset {
   const accepted = versions.filter((v) => v.status === "accepted");

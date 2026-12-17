@@ -39,7 +39,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .http import write_atomic
 from . import league as LG
+from . import protect as P
 from . import value as V
 from .money import load_inputs
 from .offseason import DIRS, GWINNETT, _csv, division_of, m, ranks, weights
@@ -76,6 +78,8 @@ class Realism:
     core_allowed: tuple[str, ...] = ()
     # Players never offered, core or not, until Kyle says (his card of Dec 16 2026 held a pitch sending DL Hall).
     keep: tuple[str, ...] = ()
+    # The core Kyle named for the deadline plan (`deadline-2027.json` `core.named`): never offered either.
+    core_named: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, inputs: dict) -> "Realism":
@@ -93,7 +97,8 @@ class Realism:
                    rebuild_youth=bool(r.get("rebuildYouth", False)), core_gives=bool(r.get("coreGives", True)),
                    young_age=int(r.get("youngAge", 25)),
                    core_allowed=tuple(str(n) for n in r.get("coreAllowed", [])),
-                   keep=tuple(str(n) for n in r.get("keep", [])))
+                   keep=tuple(str(n) for n in r.get("keep", [])),
+                   core_named=P.deadline_named())
 
     @property
     def retain(self) -> tuple[float, ...]:
@@ -410,9 +415,11 @@ class Finder:
         return max(MIN_GAIN, self.rz.premium * sum(max(0.0, surplus_view(p, d)) for p in gets))
 
     def may_give(self, p: V.PlayerValue) -> bool:
-        """A core player goes only with `coreGives` on or by name in `coreAllowed` (Kyle's word); a player in `keep`
-        never goes."""
-        if p.name in self.rz.keep:
+        """A core player goes only with `coreGives` on or by name in `coreAllowed` (Kyle's word); a player in `keep`,
+        or named core for the deadline plan, never goes (matched as `protect.matches`: another spelling of his name
+        is still him). Every place a Gwinnett player is put in a package asks here: the gets, the salary moves (the
+        contract itself and its sweetener), the young-talent packages and "what it takes"."""
+        if P.is_protected(p.name, self.rz.keep) or P.is_protected(p.name, self.rz.core_named):
             return False
         return self.rz.core_gives or id(p) not in self.core or self.core[id(p)] in self.rz.core_allowed
 
@@ -538,7 +545,7 @@ class Finder:
         """Gwinnett's contracts that cost more than they add: the best homes for each, with the least sweetener (one
         other Gwinnett player) and salary cover that make the other team come out ahead by both its readings."""
         bad = [p for p, r in self.gives if r == 0.0 and p.seasons[0].status == "guaranteed" and salary(p, 0) >= 2e6
-               and self.alone[(id(p), 0.0)] > MIN_GAIN]
+               and self.alone[(id(p), 0.0)] > MIN_GAIN and self.may_give(p)]
         out = []
         for p in bad:
             per_team = []
@@ -595,6 +602,8 @@ class Finder:
                 for combo in itertools.combinations(self.gives, k):
                     if len({id(p) for p, _ in combo}) < k or not self.consolidates([x], combo):
                         continue
+                    if not all(self.may_give(p) for p, _ in combo):
+                        continue
                     sur = receive_view(list(combo), t.direction, self.rz) - surplus_view(x, t.direction) * age_factor(
                         x, t.direction, self.rz)
                     if sur < need:
@@ -625,7 +634,9 @@ class Finder:
         """For a contract no fair move was found for: the cheapest package (him at full cover, plus one or two other
         Gwinnett players) that some team would accept by both its readings, even if Gwinnett comes out behind."""
         best: Idea | None = None
-        others = [q for q, rq in self.gives if q is not p and not rq]
+        if not self.may_give(p):
+            return None
+        others = [q for q, rq in self.gives if q is not p and not rq and self.may_give(q)]
         for t in self.teams.values():
             if t.name == GWINNETT:
                 continue
@@ -687,7 +698,7 @@ class Finder:
             rows.append({"player": p.name, "age": int(p.age) if p.age else None, "role": p.role,
                          "contract": contract_text(p), "salary_2027_m": m(salary(p, 0)),
                          "years_left": sum(1 for yi in range(YEARS) if on_contract(p, yi)),
-                         "core": id(p) in self.core,
+                         "core": id(p) in self.core, "may_go": self.may_give(p),
                          "gwinnett_keeps_compete_m": m(-self.alone[(id(p), 0.0)]),
                          **{f"market_{d}_m": m(surplus_view(p, d)) for d in DIRS}})
         rows.sort(key=lambda r: -(r["market_retool_m"] or 0))
@@ -758,10 +769,11 @@ def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
 
     d = inputs.get("direction", {}).get("chosen", "compete")
     label = inputs.get("budget", {}).get("chosen", "under the line")
-    over = next(o for lab, _, o in O.BUDGETS if lab == label)
-    use_rs = next(r for lab, r, _ in O.BUDGETS if lab == label)
+    budgets = O.budgets_for(inputs)
+    over = next(o for lab, _, o in budgets if lab == label)
+    use_rs = next(r for lab, r, _ in budgets if lab == label)
     rs = b["best_restructure"] if use_rs else None
-    budget = b["room_after_tenders"] + over + (rs["room_2027_m"] * 1e6 if rs else 0.0)
+    budget = b["room_after_tenders"] + over + (O.restructure_dollars(rs, "room_2027") if rs else 0.0)
     gives = {id(p) for c in pk["deals"] for p in c.gives}
     gets = [p for c in pk["deals"] for p in c.gets]
     roster = [p for p in LG.roster(run.players, GWINNETT, 0) if id(p) not in gives] + gets
@@ -880,6 +892,6 @@ def write(run: Run, res: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, P
         "note": "Ideas only: nothing is proposed or posted. League data stays out of git.",
     }
     p = out / f"{pre}-summary.json"
-    p.write_text(json.dumps(summary, indent=2) + "\n")
+    write_atomic(p, json.dumps(summary, indent=2) + "\n")
     paths["summary"] = p
     return paths

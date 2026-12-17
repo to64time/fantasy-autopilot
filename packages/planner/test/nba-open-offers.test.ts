@@ -357,3 +357,89 @@ describe("a post that answers an offer (Dec 6 2026: the commissioner's fee chat 
     expect(aboutTheOffer(post("No rush!"), undefined, OFFER_AT)).toBe(false);
   });
 });
+
+describe("a row's key and its closes do not depend on the other offers in the conversation (audit B-48)", () => {
+  const version = (give: string[], get: string[]) => ({ give: give.map((g) => g.toLowerCase()), get: get.map((g) => g.toLowerCase()), givePicks: [], getPicks: [], giveNames: give, getNames: get, unresolvedPicks: [] });
+  const offer = (id: string, at: string, team: OfferTeam, channel: { id: string; kind: "dm" | "group-dm" | "channel" }, versions = [version(["Matisse Thybulle"], ["Zach Collins"])]) =>
+    ({ id, at, channel, kind: channel.kind === "channel" ? "trade-block" : "dm", teamId: team.teamId, teamName: team.name, author: `${team.name} (Owner)`, text: "an offer", versions, notes: [], unresolved: [] }) as never as ReturnType<typeof detectTradeOffers>[number];
+  const G1 = { id: "G1", kind: "group-dm" as const };
+  const bos = offer("G1:1.0", "2026-11-20T18:00:00Z", boston, G1);
+  const den = offer("G1:2.0", "2026-12-01T18:00:00Z", denver, G1);
+  const now = new Date("2026-12-02T18:00:00Z");
+  const keyOf = (offers: Array<typeof bos>, teamId: string) => offerThreads([], offers, []).find((t) => t.teamId === teamId)!.key;
+
+  it("keys a group DM or channel thread row by conversation and team, a one-to-one DM by the conversation alone", () => {
+    expect(keyOf([bos, den], DEN)).toBe(`G1|${DEN}`);
+    expect(keyOf([bos, den], BOS)).toBe(`G1|${BOS}`);
+    // Boston's older offer leaves the talk window: Denver's key is the same as before.
+    expect(keyOf([den], DEN)).toBe(`G1|${DEN}`);
+    expect(offerThreads([], [offer("D_DEN:1.0", "2026-12-01T18:00:00Z", denver, { id: "D_DEN", kind: "dm" })], [])[0]!.key).toBe("D_DEN");
+    const thread = offer("C_BLOCK:5.0", "2026-12-01T18:00:00Z", denver, { id: "C_BLOCK", kind: "channel" });
+    expect(offerThreads([], [thread], [])[0]!.key).toBe(`C_BLOCK:5.0|${DEN}`);
+  });
+
+  it("a Dead stored while two teams' offers were in the conversation still holds when the older one is gone", () => {
+    const both = offerThreads([], [bos, den], []);
+    const closes: OfferClose[] = [{ key: both.find((t) => t.teamId === DEN)!.key, offerId: den.id, teamId: DEN, teamName: "Denver Nuggets", how: "dead", at: "2026-12-02T00:00:00Z", by: "site" }];
+    expect(offerRows({ threads: both, offers: [bos, den], sent: [], closes, now }).find((r) => r.thread.teamId === DEN)!.status).toBe("dead");
+    const later = offerThreads([], [den], []);
+    expect(offerRows({ threads: later, offers: [den], sent: [], closes, now }).find((r) => r.thread.teamId === DEN)!.status).toBe("dead");
+  });
+
+  it("closes stored under either old key form still match, and never another team's row", () => {
+    const threads = offerThreads([], [bos, den], []);
+    const close = (key: string, teamId: string, offerId: string): OfferClose => ({ key, offerId, teamId, teamName: "x", how: "done", at: "2026-12-02T00:00:00Z", by: "site" });
+    const status = (closes: OfferClose[], teamId: string) => offerRows({ threads, offers: [bos, den], sent: [], closes, now }).find((r) => r.thread.teamId === teamId)!.status;
+    // The old forms: the first team's row was the bare conversation, the second team's carried the suffix.
+    expect(status([close("G1", BOS, bos.id)], BOS)).toBe("done");
+    expect(status([close(`G1|${DEN}`, DEN, den.id)], DEN)).toBe("done");
+    // The renamed form the bug produced (Denver's row keyed "G1" once Boston's offer was gone).
+    expect(status([close("G1", DEN, den.id)], DEN)).toBe("done");
+    // Boston's close under the bare key is not Denver's.
+    expect(status([close("G1", BOS, bos.id)], DEN)).toBe("open");
+    // Another conversation with the same team is not this row.
+    expect(status([close("G2", DEN, den.id)], DEN)).toBe("open");
+  });
+});
+
+describe("a feed trade closes a row only when it settles every version, and only for the row's own teams (audit B-50)", () => {
+  const version = (give: string[], get: string[]) => ({ give: give.map((g) => g.toLowerCase()), get: get.map((g) => g.toLowerCase()), givePicks: [], getPicks: [], giveNames: give, getNames: get, unresolvedPicks: [] });
+  const rowOf = (team: OfferTeam, versions: ReturnType<typeof version>[], key = `D_${team.shortName}`) => {
+    const offer = { id: `${key}:1.0`, at: "2026-12-03T18:00:00Z", channel: { id: key, kind: "dm" }, kind: "dm", teamId: team.teamId, teamName: team.name, author: "Atlanta Hawks", text: "", versions, notes: [], unresolved: [], sent: true } as never;
+    return { thread: { key, teamId: team.teamId, teamName: team.name, channel: { id: key, kind: "dm" as const }, offers: [{ id: `${key}:1.0`, at: "2026-12-03T18:00:00Z", by: "me" as const }], last: { id: `${key}:1.0`, at: "2026-12-03T18:00:00Z", by: "me" as const, text: "" } }, offer, by: "me" as const, status: "open" as const, move: "them" as const, conflicts: [] };
+  };
+  const trade = (teams: FeedTrade["teams"], line = "a trade"): FeedTrade => ({ postId: "C_WOJ:1", at: "2026-12-04T03:00:00Z", line, teams });
+  const thybulleSold = trade([{ teamId: ATL, name: "Atlanta Hawks", sent: ["Matisse Thybulle"] }, { teamId: BOS, name: "Boston Celtics", sent: ["Lonzo Ball"] }]);
+
+  it("an offer of alternatives stays open while one version is untouched, and is Dead once every version lost a player", () => {
+    // "Thybulle for Edey, or Kuzma for Edey", to Charlotte.
+    const either = rowOf(charlotte, [version(["Matisse Thybulle"], ["Zach Edey"]), version(["Kyle Kuzma"], ["Zach Edey"])]);
+    expect(feedCloses({ rows: [either], trades: [thybulleSold], myTeamId: ATL })).toEqual([]);
+    // Edey himself traded away: both versions name him.
+    const edeyGone = trade([{ teamId: CHA, name: "Charlotte Hornets", sent: ["Zach Edey"] }, { teamId: DEN, name: "Denver Nuggets", sent: [] }]);
+    expect(feedCloses({ rows: [either], trades: [edeyGone], myTeamId: ATL }).map((c) => [c.how, c.moved])).toEqual([["dead", ["Zach Edey"]]]);
+    // A one-version offer closes as before.
+    const one = rowOf(charlotte, [version(["Matisse Thybulle"], ["Zach Edey"])]);
+    expect(feedCloses({ rows: [one], trades: [thybulleSold], myTeamId: ATL }).map((c) => c.how)).toEqual(["dead"]);
+  });
+
+  it("the deal with the partner is Done in whichever version it took", () => {
+    const withBoston = rowOf(boston, [version(["Matisse Thybulle"], ["Lonzo Ball"]), version(["Kyle Kuzma"], ["Lonzo Ball"])]);
+    // Kuzma stayed: version two's Ball moved too, so both versions are touched; and a version nobody touched would
+    // still be Done, because the deal with this partner went through.
+    const kuzmaOnly = rowOf(boston, [version(["Matisse Thybulle"], ["Lonzo Ball"]), version(["Kyle Kuzma"], ["Precious Achiuwa"])]);
+    expect(feedCloses({ rows: [withBoston], trades: [thybulleSold], myTeamId: ATL }).map((c) => c.how)).toEqual(["done"]);
+    expect(feedCloses({ rows: [kuzmaOnly], trades: [thybulleSold], myTeamId: ATL }).map((c) => c.how)).toEqual(["done"]);
+  });
+
+  it("a player of the same name traded between two other teams closes nothing", () => {
+    const row = rowOf(charlotte, [version(["Matisse Thybulle"], ["Zach Edey"])]);
+    // Another "Zach Edey Jr." moves from Denver to Indiana: the suffix is stripped, so the name alone would match.
+    const elsewhere = trade([{ teamId: DEN, name: "Denver Nuggets", sent: ["Zach Edey Jr."] }, { teamId: IND, name: "Indiana Pacers", sent: [] }]);
+    expect(playerNameKey("Zach Edey Jr.")).toBe(playerNameKey("Zach Edey"));
+    expect(feedCloses({ rows: [row], trades: [elsewhere], myTeamId: ATL })).toEqual([]);
+    // Sent by the row's own team, he is the player.
+    const fromCharlotte = trade([{ teamId: CHA, name: "Charlotte Hornets", sent: ["Zach Edey Jr."] }, { teamId: IND, name: "Indiana Pacers", sent: [] }]);
+    expect(feedCloses({ rows: [row], trades: [fromCharlotte], myTeamId: ATL }).map((c) => c.how)).toEqual(["dead"]);
+  });
+});

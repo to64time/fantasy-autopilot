@@ -14,16 +14,18 @@
  *
  * Never a call-up, never a commissioner control, never the race room (the write gate refuses all three).
  */
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, actions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
 import type { Cap } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
@@ -137,20 +139,22 @@ export function pickupRoster(page: MyTeamPage | undefined, cards: readonly Card[
   return { main, payroll, apron1: cap.bands.apron1, taxLine: cap.bands.luxuryTax, ...(feePerMillion !== undefined ? { feePerMillion } : {}), players };
 }
 
-type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt">;
+type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
 /** The ledger's offers: players left alone (open, a recent failure, Kyle's no), rows open, and rows made this week. */
 export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
   const rows: Row[] = await db
-    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt })
+    .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "fa_offer"), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
   const pending = new Set<string>();
   let open = 0;
   let week = 0;
   for (const r of rows) {
-    const age = now.getTime() - r.updatedAt.getTime();
+    // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
+    const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
+    const age = now.getTime() - endedAt.getTime();
     if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) {
       pending.add(playerOf(r));
       if (r.status === "submitted") open++;
@@ -240,6 +244,8 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     verdicts.push({ player: o.player, outcome: v.outcome });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") continue;
     const expiresAt = new Date(now.getTime() + APPROVAL_HOURS * 3_600_000);
+    const level = executionPolicy(settings.automation?.fa_offer);
+    const how: "auto" | "ask" | "hand" = v.outcome === "act" && level === "auto" ? "auto" : (v.outcome === "ask" || v.outcome === "act") && level !== "never" ? "ask" : "hand";
     const r = await recordIntent(db, {
       leagueId: HAWKS,
       period: { season, date: plan.date },
@@ -248,18 +254,20 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       actor: PICKUP_ACTOR,
       explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
       approvalExpiresAt: expiresAt,
+      // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
+      firstStep:
+        how === "auto"
+          ? autoFirstStep(o.why)
+          : how === "ask"
+            ? { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to send it on FODS" }
+            : { to: "alerted", actor: "notifier", note: "by hand: send it on FODS, then Done" },
     });
     recorded.push(r.action.id);
-    if (!r.created) continue;
-    const level = executionPolicy(settings.automation?.fa_offer);
-    if (v.outcome === "act" && level === "auto") {
-      await autoSubmit(db, r.action.id, { ...(deps.start ? { start: deps.start } : {}), reason: o.why, ...(deps.warn ? { warn: deps.warn } : {}) });
-    } else if ((v.outcome === "ask" || v.outcome === "act") && level !== "never") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to send it on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-      asked.push(o);
+    if (!r.placed) continue;
+    if (how === "auto") {
+      await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
     } else {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: "by hand: send it on FODS, then Done" });
+      if (how === "ask") await deps.arm?.(r.action.id, expiresAt);
       asked.push(o);
     }
   }
@@ -304,10 +312,14 @@ export function offerStatusLines(offers: readonly MyOfferRow[], done: ReadonlySe
 }
 
 export interface PickupExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the move although the row had ended under the send (audit B-06): the status the ledger keeps. */
+  afterEnd?: string;
 }
 
 export async function submittedPickups(db: Db): Promise<Action[]> {
@@ -315,7 +327,7 @@ export async function submittedPickups(db: Db): Promise<Action[]> {
 }
 
 /** Send each approved offer on FODS. A stop (sign-in, Browserless) leaves the rest approved for the next pass. */
-export async function executePickupsSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: PickupPolicy; send?: typeof submitFaOffer }): Promise<PickupExecuteResult[]> {
+export async function executePickupsSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: PickupPolicy; send?: typeof submitFaOffer; canStart?: () => boolean }): Promise<PickupExecuteResult[]> {
   const now = deps.now ?? new Date();
   const policy = deps.policy ?? pickupPolicy();
   const send = deps.send ?? submitFaOffer;
@@ -325,12 +337,18 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
   const blocking = await openExceptions(db, HAWKS);
   const { settings } = await settingsInForce(db, HAWKS);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const skip = (note: string) => out.push({ actionId: a.id, outcome: "skipped", note });
     const fail = async (note: string, posted = false) => {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: PICKUP_EXECUTOR, note });
       out.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;
@@ -344,7 +362,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       await fail(`not run: the level for fa_offer is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (executionPolicy(level) === "after-approval" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
@@ -370,11 +388,22 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads My Offers again before anything.
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `The approved offer to ${String((a.payload as { player?: string }).player ?? "a player")}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
     if (r.outcome === "confirmed") {
-      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: PICKUP_EXECUTOR, note: r.note, platformRef: `fods:offer:${r.offerId ?? r.playerId} @ ${r.verifiedAt.toISOString()}` });
-      out.push({ actionId: a.id, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+      const platformRef = `fods:offer:${r.offerId ?? r.playerId} @ ${r.verifiedAt.toISOString()}`;
+      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: PICKUP_EXECUTOR, note: r.note, platformRef });
+      if (!t.ok && r.posted) {
+        // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+        // ledger keeps that status, the write is recorded on the row and told.
+        const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+        const message = `An offer to ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; withdraw it on My Offers if you did not want it.`;
+        await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: PICKUP_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+        out.push({ actionId: a.id, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+      } else out.push({ actionId: a.id, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
     } else {
       await fail(r.reason, r.posted);
       if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `An offer to ${p.player} was sent to FODS but My Offers did not show it: ${r.reason}. Check My Offers on FODS.`, blocks: false });
@@ -385,6 +414,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
 
 /** Kyle's push for each settled offer. */
 export function pickupOutcomePush(r: PickupExecuteResult, player: string): { title: string; body: string } | undefined {
+  if (r.afterEnd) return { title: `Hawks pickups: the offer to ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: `Hawks pickups: offer sent to ${player}'s agency`, body: `FODS shows it on My Offers: ${r.note}. The agency accepts, rejects or counters; the nightly read pushes the answer.` };
   if (r.outcome === "failed") return { title: `Hawks pickups: offer to ${player} not sent`, body: `${r.posted ? "It was sent to FODS but not confirmed: check My Offers. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;

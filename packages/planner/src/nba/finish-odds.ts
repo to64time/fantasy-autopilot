@@ -275,6 +275,12 @@ export function simulateFinish(input: FinishInput): FinishResult {
   }
 
   const score = (mu: number, f: number): number => Math.max(0, mu * f * (1 + input.c * gaussian(rnd)));
+  // A tied game's coin (audit B-47). It is the game's own, from the seed, the run, the period and the two teams, and
+  // takes nothing from the main stream: whether a game ties depends on the μ (two scores clamped to 0), so a coin
+  // drawn from `rnd` would shift every later draw in one of the two seasons `tradeFinishEffect` compares, and the
+  // gap between them would carry the draw's noise. A season with no tied game draws exactly the numbers it always did.
+  const tieCoin = (run: number, period: number, a: number, b: number): boolean =>
+    seededRandom((seed ^ Math.imul(run + 1, 0x9e3779b1) ^ Math.imul(period + 1, 0x85ebca6b) ^ Math.imul(a * n + b + 1, 0xc2b2ae35)) >>> 0)() < 0.5;
   // The watched game (the tank tracker): both teams must be in the season, and the period must be one left.
   const wa = input.watch ? index.get(input.watch.teamId) : undefined;
   const wb = input.watch ? index.get(input.watch.opponentId) : undefined;
@@ -315,7 +321,7 @@ export function simulateFinish(input: FinishInput): FinishResult {
         const sb = score(teams[b]!.mu[p] ?? 0, f[b]!);
         pf[a]! += sa;
         pf[b]! += sb;
-        const aWon = sa > sb || (sa === sb && rnd() < 0.5);
+        const aWon = sa > sb || (sa === sb && tieCoin(s, p, a, b));
         if (aWon) {
           wins[a]! += 1;
           losses[b]! += 1;
@@ -334,7 +340,8 @@ export function simulateFinish(input: FinishInput): FinishResult {
       const b = index.get(y)!;
       const sa = score(avgMu[a]!, f[a]!);
       const sb = score(avgMu[b]!, f[b]!);
-      return sa > sb || (sa === sb && rnd() < 0.5) ? [x, y] : [y, x];
+      // The play-in's games sit past the last period in the coin's key.
+      return sa > sb || (sa === sb && tieCoin(s, periods, a, b)) ? [x, y] : [y, x];
     };
     const sevenEightLosers: string[] = [];
     const playoffTeams = new Set<string>();
@@ -620,7 +627,7 @@ export function rostersAfterTrade(rosters: Readonly<Record<string, readonly Fini
 /**
  * A trade played out: the season with tonight's rosters and with the two teams' rosters after it, on the same seed and
  * the same number of runs, so the difference is the trade's and not the draw's (every run draws the same random numbers
- * in the same order whatever the μ). The two teams' μ are rebuilt from their rosters (each keeps its own manager's
+ * in the same order whatever the μ: a tied game's coin is the game's own and takes nothing from the stream, audit B-47). The two teams' μ are rebuilt from their rosters (each keeps its own manager's
  * habit ratio); every other team keeps tonight's. Facts beside the grade, never in it.
  */
 export function tradeFinishEffect(input: { inputs: FinishInputs; ruleset: Ruleset; c: number; tau: number; trade: FinishTrade; sims?: number; seed?: number; alignment?: Alignment }): { before: FinishResult; after: FinishResult } {

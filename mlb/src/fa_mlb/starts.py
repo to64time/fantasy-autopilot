@@ -54,8 +54,8 @@ def store_dir() -> Path:
     return Path(env) if env else Path("/mnt/project-files/mlb-pitching")
 
 
-def _open(day: date) -> timedelta | None:
-    return None if day < date.today() - timedelta(days=3) else timedelta(hours=6)
+def _open(day: date) -> dict:
+    return statsapi._open(day)
 
 
 def day_lines(client: PoliteClient, day: date, sport_id: int = 1) -> list[dict]:
@@ -64,7 +64,7 @@ def day_lines(client: PoliteClient, day: date, sport_id: int = 1) -> list[dict]:
         SOURCE, "backfill", f"{statsapi.BASE}/stats",
         {"stats": "byDateRange", "group": "pitching", "sportId": sport_id, "startDate": day.isoformat(),
          "endDate": day.isoformat(), "gameType": "R", "playerPool": "ALL", "limit": 10000, "fields": DAY_FIELDS},
-        max_age=_open(day),
+        **_open(day),
     )
     data = f.json().get("stats") or []
     out = []
@@ -84,7 +84,7 @@ def season_games(client: PoliteClient, season: int, sport_id: int = 1) -> list[d
     f = client.get(
         SOURCE, "summary", f"{statsapi.BASE}/schedule",
         {"sportId": sport_id, "season": season, "gameType": "R", "hydrate": "probablePitcher", "fields": GAME_FIELDS},
-        max_age=statsapi._open(date(season, 11, 30)),
+        **statsapi._open(date(season, 11, 30)),
     )
     out: list[dict] = []
     for d in f.json().get("dates", []):

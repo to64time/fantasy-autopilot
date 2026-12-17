@@ -6,16 +6,16 @@
  * remaining moves still approved; a page Yahoo will not show holds only the move that needed it. On the PC a sign-in page
  * opens a `login-challenge` exception; nothing ever tries to sign in.
  */
-import type { MarketSnapshot } from "@fa/core";
-import { type Db, LeaseLostError, raiseException, snapshots, withLease } from "@fa/db";
+import { type MarketSnapshot, pacificStamp } from "@fa/core";
+import { type Db, LeaseLostError, openExceptions, raiseException, resolveOpenExceptions, snapshots, withLease } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { OutOfTimeError, executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
-import { importRosters, latestImportStamp } from "./roster";
-import type { YahooLeagueRef } from "./urls";
+import { fetchTeamPage, importRosters, latestImportStamp } from "./roster";
+import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 export interface PassContext {
   db: Db;
@@ -49,6 +49,9 @@ export interface PassContext {
   error: (line: string) => void;
 }
 
+/** The time on each console line, as Kyle reads it on his PC: Pacific (audit B-39). */
+const stamp = () => pacificStamp(new Date(), { seconds: true });
+
 const pastDeadline = (ctx: PassContext) => !!ctx.deadline && Date.now() >= ctx.deadline.getTime();
 /**
  * A save may still go out this long past the deadline (the move's page loads took a while), and no later: from the save
@@ -65,14 +68,41 @@ export type PassResult =
   | { outcome: "page-unavailable"; message: string };
 
 /** Import every team's roster for `week` (the roster-import snapshot the planner reads), logging what was found. */
-export async function readRosters(ctx: PassContext, week: number): Promise<void> {
-  const r = await importRosters(ctx.db, ctx.browser, { ref: ctx.ref, teams: ctx.teams, leagueId: ctx.leagueId, period: { season: ctx.season, week }, ruleset: ctx.ruleset, index: ctx.index });
-  ctx.log(`imported ${r.teams} rosters -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
+export async function readRosters(ctx: PassContext, week: number, opts: { onlyMyTeam?: boolean } = {}): Promise<void> {
+  const r = await importRosters(ctx.db, ctx.browser, { ref: ctx.ref, teams: ctx.teams, leagueId: ctx.leagueId, period: { season: ctx.season, week }, ruleset: ctx.ruleset, index: ctx.index, onlyMyTeam: opts.onlyMyTeam });
+  ctx.log(`imported ${r.teams} rosters${r.carried.length ? ` (my team's page read again, ${r.carried.length} carried over from the last import)` : ""} -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
+  // Every page of the read came back signed in (a sign-in page throws before this line).
+  await signedInAgain(ctx, "a roster read");
   for (const p of r.problems) ctx.error(`  team ${p.team}: ${JSON.stringify(p.unresolved)} ${JSON.stringify(p.violations)}`);
   for (const o of r.detectedOverrides) ctx.log(`  override: ${o.playerId} ${o.from} -> ${o.to}`);
   for (const c of r.confirmed) ctx.log(`  confirmed from the page: ${c.type} ${c.actionId}`);
   ctx.log(`  ${r.tradeOffers.length} trade offer(s) pending on the team page${r.tradeOffers.length ? " (the next plan grades them)" : ""}`);
   for (const o of r.tradeOffers) ctx.log(`  offer ${o.id}: team ${o.otherTeam ?? "?"} give ${o.give.join(", ") || "-"} get ${o.get.join(", ") || "-"}${o.unresolved.length ? ` unresolved ${o.unresolved.join(", ")}` : ""}${o.reviewUrl ? "" : " (no review link)"}`);
+}
+
+/** The exception a sign-in page opens on the PC; it stops every executor and the plan alerts until Kyle signs in. */
+const LOGIN_CHALLENGE = "login-challenge";
+
+/**
+ * A signed-in Yahoo page just loaded in this executor's own browser: the sign-in a `login-challenge` exception was
+ * waiting for has happened, so it is resolved (audit R-24: only `login` and `export-session` did, and the running loop
+ * never learned that Kyle had signed in again in its own window). PC only: the cloud's sign-in state is its session's.
+ */
+async function signedInAgain(ctx: PassContext, how: string): Promise<void> {
+  if (ctx.loginBlocks === false) return;
+  const n = await resolveOpenExceptions(ctx.db, ctx.leagueId, LOGIN_CHALLENGE, `signed in again: ${how} loaded signed in on the PC`);
+  if (n) ctx.log(`${stamp()} resolved ${n} sign-in exception(s): Yahoo shows the team page signed in again; the waiting moves run now`);
+}
+
+/**
+ * While a `login-challenge` is open on the PC, load my team page once: signed in again resolves it, so this pass runs
+ * the moves; a sign-in page throws LoginRequiredError as before (the pass ends "login-required", the exception stays).
+ */
+async function recheckSignIn(ctx: PassContext): Promise<void> {
+  if (ctx.loginBlocks === false) return;
+  if (!(await openExceptions(ctx.db, ctx.leagueId)).some((e) => e.kind === LOGIN_CHALLENGE)) return;
+  await fetchTeamPage(ctx.browser, teamPageUrl(ctx.ref, ctx.ref.team));
+  await signedInAgain(ctx, "my team page");
 }
 
 /** The week the planner is working on: the latest recorded plan's, when it is this season's. */
@@ -92,7 +122,7 @@ export async function reimportIfStale(ctx: PassContext, week: number | undefined
   const key = `${ctx.season}-w${String(week).padStart(2, "0")}`;
   const ageHours = latest ? (Date.now() - latest.fetchedAt.getTime()) / 3_600_000 : Infinity;
   if (latest && latest.periodKey === key && ageHours < hours) return false;
-  ctx.log(`${new Date().toISOString()} re-importing rosters for week ${week}: latest import ${latest ? `${latest.periodKey} ${ageHours.toFixed(1)} h old` : "none"}`);
+  ctx.log(`${stamp()} re-importing rosters for week ${week}: latest import ${latest ? `${latest.periodKey} ${ageHours.toFixed(1)} h old` : "none"}`);
   await readRosters(ctx, week);
   return true;
 }
@@ -106,30 +136,31 @@ async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Prom
   try {
     const r = await withLease(ctx.db, ctx.leagueId, ctx.holder, fn, { runsMoves: opts.runsMoves });
     if (!r.ran) {
-      ctx.log(`${new Date().toISOString()} another executor (${r.holder}) holds the lease until ${r.expiresAt.toISOString()}; nothing done`);
+      ctx.log(`${stamp()} another executor (${r.holder}) holds the lease until ${pacificStamp(r.expiresAt, { seconds: true })}; nothing done`);
       return { outcome: "busy", holder: r.holder, expiresAt: r.expiresAt };
     }
     return r.value;
   } catch (e) {
     // Each of these stops the pass before its next move: the moves not yet run stay approved for the next pass.
     if (e instanceof LeaseLostError) {
-      ctx.log(`${new Date().toISOString()} ${e.message}`);
+      ctx.log(`${stamp()} ${e.message}`);
       return { outcome: "busy", holder: e.holder };
     }
     if (e instanceof OutOfTimeError) {
-      ctx.log(`${new Date().toISOString()} ${e.message}`);
+      ctx.log(`${stamp()} ${e.message}`);
       return { outcome: "out-of-time", message: e.message };
     }
     if (e instanceof ProviderUnavailableError) {
-      ctx.error(`${new Date().toISOString()} the browser is unavailable: ${e.message}`);
+      ctx.error(`${stamp()} the browser is unavailable: ${e.message}`);
       return { outcome: "unavailable", message: e.message };
     }
     if (e instanceof PageUnavailableError) {
-      ctx.error(`${new Date().toISOString()} Yahoo did not show a page: ${e.message}`);
+      ctx.error(`${stamp()} Yahoo did not show a page: ${e.message}`);
       return { outcome: "page-unavailable", message: e.message };
     }
     if (!(e instanceof LoginRequiredError)) throw e;
-    if (ctx.loginBlocks !== false) await raiseException(ctx.db, { leagueId: ctx.leagueId, kind: "login-challenge", message: e.message });
+    // One open sign-in exception per league, whichever page met the sign-in (the recheck loads another address).
+    if (ctx.loginBlocks !== false) await raiseException(ctx.db, { leagueId: ctx.leagueId, kind: LOGIN_CHALLENGE, message: e.message, dedupeOn: "Yahoo asked for a login" });
     ctx.error(e.message);
     return { outcome: "login-required", message: e.message };
   }
@@ -151,7 +182,7 @@ export async function readPass(ctx: PassContext, week: number, market?: MarketSn
 /**
  * `run`: execute the approved (submitted) moves. With `reimportHours`, first re-import stale rosters (a bad Yahoo page
  * must not stop the moves; a sign-in page or a browser that is gone does). After any confirmed move the rosters are
- * re-read, so the next plan (a T-90 an hour later) starts from what Yahoo shows, not from the import taken before the
+ * re-read (my team's page only when every confirmed move was a lineup save), so the next plan (a T-90 an hour later) starts from what Yahoo shows, not from the import taken before the
  * save. `report` is filled as the moves run, so a caller still has their results when the pass stops early.
  */
 export async function runPass(
@@ -165,10 +196,17 @@ export async function runPass(
         if (await reimportIfStale(ctx, opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season)), opts.reimportHours)) imported++;
       } catch (e) {
         if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
-        ctx.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
+        ctx.error(`${stamp()} roster re-import failed, continuing: ${(e as Error).message}`);
       }
     }
     const week = opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season));
+    // A sign-in exception still open (the re-import above did not run, or failed): one page load settles it.
+    try {
+      await recheckSignIn(ctx);
+    } catch (e) {
+      if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
+      ctx.error(`${stamp()} could not check whether Yahoo is signed in again, continuing: ${(e as Error).message}`);
+    }
     const beforeMove = async () => {
       if (pastDeadline(ctx)) throw new OutOfTimeError();
       await renew();
@@ -181,18 +219,21 @@ export async function runPass(
       await renew();
     };
     const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost, beforeWrite: renew, report: opts.report, now: opts.now });
-    ctx.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
+    ctx.log(`${stamp()} considered ${report.considered} approved move(s)`);
     for (const r of report.results) ctx.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
     // Before the roster re-read, which can take a while: the cloud pushes what Kyle must hear about now.
     await opts.onMovesDone?.(report);
-    if (week && report.results.some((r) => r.outcome === "confirmed") && !pastDeadline(ctx)) {
+    const confirmedMoves = report.results.filter((r) => r.outcome === "confirmed");
+    if (week && confirmedMoves.length && !pastDeadline(ctx)) {
       try {
         await renew();
-        await readRosters(ctx, week);
+        // A lineup save changes only my team: my page alone is read again and the other teams are carried over from the
+        // last import (audit O-07). A pickup, drop or trade changes who is available, so every team is read.
+        await readRosters(ctx, week, { onlyMyTeam: confirmedMoves.every((r) => r.type === "set_lineup") });
         imported++;
       } catch (e) {
         if (e instanceof LoginRequiredError) throw e;
-        ctx.error(`${new Date().toISOString()} roster re-read after the save failed, continuing: ${(e as Error).message}`);
+        ctx.error(`${stamp()} roster re-read after the save failed, continuing: ${(e as Error).message}`);
       }
     }
     return { outcome: "done", report, imported };

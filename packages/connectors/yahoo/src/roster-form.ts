@@ -8,7 +8,8 @@
  * not depend on how Yahoo names the controls. Option values are matched by value first, then by
  * label, against our ruleset's slot names (QB, RB, WR, TE, W/T, W/R, K, DEF, BN, IR).
  *
- * UNVERIFIED against a saved real page: see docs/YAHOO-CONNECTOR.md for how to record one.
+ * Checked against the real team pages saved from Kyle's browser (`fixtures/hypeseason/yahoo/team-6-w05.html`,
+ * `team-6-w13.html`; `test/real-page.test.ts`).
  */
 import { normalizeSlot } from "@fa/connector-manual";
 import { HTMLElement, parse } from "node-html-parser";
