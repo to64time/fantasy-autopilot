@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
-import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
+import { actions, applyDecision, history, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
@@ -547,6 +547,25 @@ describe("the Hawks' day", () => {
       expect(report.results[0]).toMatchObject({ outcome: "failed" });
       expect(report.results[0]!.note).toMatch(/game already started for Jordan Poole/);
       expect(transport.posts).toEqual([]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("a lineup whose approval ran out is failed unsent, with the time in Pacific on the row (audit B-39)", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "051p8" }], fantraxPeriod: 2, teamId: "ey8ec4urmo1jpsti" }, actor: "planner:hawks", explanation: {}, approvalExpiresAt: new Date("2026-10-21T23:00:00Z") });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+      const transport = new RecordedTransport({});
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "x", { allowWrites: true }), now: new Date("2026-10-21T23:30:00Z") });
+      expect(report.results[0]).toMatchObject({ outcome: "failed", note: "approval expired before execution" });
+      expect(transport.posts).toEqual([]);
+      const events = await history(db, rec.action.id);
+      expect(events.at(-1)!.note).toBe("approval expired at Oct 21, 4:00 PM PDT before execution");
     } finally {
       await handle.close();
     }

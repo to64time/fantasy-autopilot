@@ -1,3 +1,4 @@
+import { Why } from "@/components/Why";
 import { CAP_BAND_LABEL } from "@fa/rules";
 import type { BrainstormIdea, BrainstormTag } from "@fa/planner/nba-brainstorm";
 import { lotteryIdeaLine } from "@fa/planner/nba-finish-odds";
@@ -105,11 +106,9 @@ function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; lea
               <td>{v.getNames.join(" + ")}</td>
               <td className="r">
                 {signed(v.mePerGame, 2)}
-                <div className="muted" title="By today's weights: each season × 0.9 of the one before">today {signed(v.mePerGameToday, 2)}</div>
+                <div><Why note="By today's weights: each season × 0.9 of the one before."><span className="muted">today {signed(v.mePerGameToday, 2)}</span></Why></div>
                 {v.mePerGameNet !== undefined ? (
-                  <div className={v.mePerGameNet >= 0 ? "good" : "warn"} title={`Salary weighed at the league's going rate, each season by your trade weights (${v.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${v.salaryUnknown?.length ? `; not known: ${v.salaryUnknown.join(", ")}` : ""}`}>
-                    after salary {signed(v.mePerGameNet, 2)}
-                  </div>
+                  <div><Why note={`Salary weighed at the league's going rate, each season by your trade weights (${v.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${v.salaryUnknown?.length ? `; not known: ${v.salaryUnknown.join(", ")}` : ""}`}><span className={v.mePerGameNet >= 0 ? "good" : "warn"}>after salary {signed(v.mePerGameNet, 2)}</span></Why></div>
                 ) : null}
                 {nextSummerLine(offseason, v.salaryBySeason) ? <div className="muted" style={{ fontSize: 13, maxWidth: 260 }}>{nextSummerLine(offseason, v.salaryBySeason)}</div> : null}
               </td>

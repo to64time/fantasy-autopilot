@@ -70,3 +70,28 @@ describe("a refused lineup's choices (audit U-06)", () => {
     expect(parseLineupChoices("x".repeat(3000)).size).toBe(0);
   });
 });
+
+describe("the fonts are the site's own files (audit O-05)", () => {
+  const layout = readFileSync(join(import.meta.dirname, "..", "app", "layout.tsx"), "utf8");
+  it("asks Google for nothing on a page load: no stylesheet link, no preconnect", () => {
+    expect(layout).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|rel="stylesheet"/);
+    expect(layout).toMatch(/from "next\/font\/google"/);
+    // Both families, Archivo with its italic (the display numbers), set on the page as the variables the styles read.
+    expect(layout).toMatch(/Archivo\(\{[^}]*style: \["normal", "italic"\][^}]*variable: "--font-archivo"/);
+    expect(layout).toMatch(/Inter\(\{[^}]*variable: "--font-inter"/);
+    expect(layout).toMatch(/<html lang="en" className=\{`\$\{archivo\.variable\} \$\{inter\.variable\}`\}>/);
+  });
+  it("the styles read them through those variables, with the old names as the fallback", () => {
+    expect(css).toMatch(/--display: var\(--font-archivo\), "Archivo",/);
+    expect(css).toMatch(/--body: var\(--font-inter\), "Inter",/);
+  });
+});
+
+describe("reasons a phone can open (audit U-02)", () => {
+  const page = (...p: string[]) => readFileSync(join(import.meta.dirname, "..", ...p), "utf8");
+  it("no reason is left in a hover title on the Plan, Scorecard, Brainstorm, Trades and Contracts views", () => {
+    for (const p of [["app", "l", "[league]", "plan", "page.tsx"], ["app", "l", "[league]", "scorecard", "page.tsx"], ["components", "HawksTrades.tsx"], ["components", "ContractsBoard.tsx"]]) expect(page(...p), p.join("/")).not.toMatch(/\btitle=/);
+    // Brainstorm keeps one title, the Like button's hint, which its aria-label and the page's text also say.
+    expect(page("app", "l", "[league]", "brainstorm", "page.tsx").match(/\btitle=/g)).toHaveLength(1);
+  });
+});

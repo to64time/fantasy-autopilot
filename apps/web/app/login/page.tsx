@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
 import { noteFailedSignIn } from "@/lib/login-guard";
 import { SESSION_COOKIE_OPTIONS, safeNext, sitePath } from "@/lib/session";
-import { LOST_TAP_TEXT, loginUrl } from "@/lib/sign-in";
+import { LOST_TAP_TEXT, bouncedAct, loginUrl } from "@/lib/sign-in";
+import { recordBouncedTap } from "@/lib/taps";
 
 async function signIn(formData: FormData) {
   "use server";
@@ -25,9 +26,12 @@ async function signIn(formData: FormData) {
   redirect(next);
 }
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; tap?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; tap?: string; act?: string }> }) {
   const sp = await searchParams;
   const lostTap = sp.tap === "1";
+  // The turned-away post leaves its row on the tap trail here (audit S-08): the proxy holds no database. Not after a
+  // wrong password, which comes back to this page for the same tap.
+  if (lostTap && !sp.error) await recordBouncedTap({ name: bouncedAct(sp.act), back: safeNext(sp.next) });
   return (
     <main className="wrap">
       <form action={signIn} className="card stack-sm" style={{ maxWidth: 400, margin: "24px auto" }}>

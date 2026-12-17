@@ -44,6 +44,15 @@ describe("Gwinnett's money ceiling", () => {
     const wrong = Object.entries(copies).filter(([, [have, want]]) => have !== want).map(([where, [have, want]]) => `${where} is ${have}, ${GWINNETT_MONEY_SOURCE} says ${want}`);
     expect(wrong).toEqual([]);
   });
+  it("the command-line tools and the rival tracker's defaults carry no copy: they read this file", () => {
+    const text = (p: string) => readFileSync(new URL(p, root), "utf8");
+    for (const tool of ["tools/baseball-rivals.ts", "tools/baseball-deadline.ts"]) {
+      expect(text(tool), tool).toMatch(/gwinnettMoney\(json\(GWINNETT_MONEY_SOURCE\)/);
+      expect(text(tool), tool).not.toMatch(/24[_,]?4[_,]?000[_,]?000|20[_,]000[_,]000|264/);
+    }
+    const defaults = text("packages/planner/src/mlb/rivals.ts").split("const DEFAULTS")[1]!.split("};")[0]!;
+    expect(defaults).not.toMatch(/taxLine:|myOverMax:/);
+  });
   it("the budget note names the restructure Kyle chose (Woodruff), not the plan's first idea", () => {
     const plan = read(GWINNETT_MONEY_SOURCE);
     expect(plan.budget.note).not.toMatch(/Cole restructure/);

@@ -57,6 +57,7 @@ describe("pruneSnapshots", () => {
       row("hb-moves-last", "job-heartbeat", 60, null, "worker:baseball-moves"), row("hb-daily-old", "job-heartbeat", 15, "hawks", "worker:hawks-daily"), row("hb-daily-new", "job-heartbeat", 0, "hawks", "worker:hawks-daily"),
       // The baseball copies: no league, or Gwinnett's.
       row("dig-old", "baseball-slack-digest", 8, null), row("dig-new", "baseball-slack-digest", 0, null),
+      row("win-old", "baseball-slack-window", 3, null), row("win-new", "baseball-slack-window", 1, null),
       row("news-old", "baseball-news", 46, null), row("news-new", "baseball-news", 0, null),
       row("riv-old", "baseball-rivals", 46, null), row("riv-new", "baseball-rivals", 0, null),
       row("dl-old", "baseball-deadline", 46, null), row("dl-new", "baseball-deadline", 0, null),
@@ -69,10 +70,10 @@ describe("pruneSnapshots", () => {
       row("rosters-old", "baseball-league-rosters", 10, null),
     ]);
     const gone = await pruneSnapshots(db, "hawks", now);
-    expect(gone).toEqual({ "hawks-gleague-plan": 1, "hawks-gleague-pushed": 1, "hawks-pickups-plan": 1, "held-pushed": 1, "fods-page": 1, "job-heartbeat": 2, "baseball-slack-digest": 1, "baseball-news": 1, "baseball-rivals": 1, "baseball-deadline": 1, "baseball-moves-plan": 1, "gwinnett-pitching": 1, "baseball-desk-read": 1 });
+    expect(gone).toEqual({ "hawks-gleague-plan": 1, "hawks-gleague-pushed": 1, "hawks-pickups-plan": 1, "held-pushed": 1, "fods-page": 1, "job-heartbeat": 2, "baseball-slack-digest": 1, "baseball-slack-window": 1, "baseball-news": 1, "baseball-rivals": 1, "baseball-deadline": 1, "baseball-moves-plan": 1, "gwinnett-pitching": 1, "baseball-desk-read": 1 });
     const left = new Set((await db.select({ id: snapshots.id }).from(snapshots)).map((r) => r.id));
-    for (const id of ["gl-old", "glp-old", "pick-old", "held-old", "page-old", "hb-desk-old", "hb-daily-old", "dig-old", "news-old", "riv-old", "dl-old", "mv-old", "pit-old", "desk-old"]) expect(left.has(id), id).toBe(false);
-    for (const id of ["pick-mid", "held-nfl-only", "hb-moves-last", "hb-desk-new", "bslack-old", "slack-old", "roster-old", "map-old", "lineup-old", "plan-old", "grade-old", "odds-old", "rosters-old"]) expect(left.has(id), id).toBe(true);
+    for (const id of ["gl-old", "glp-old", "pick-old", "held-old", "page-old", "hb-desk-old", "hb-daily-old", "dig-old", "win-old", "news-old", "riv-old", "dl-old", "mv-old", "pit-old", "desk-old"]) expect(left.has(id), id).toBe(false);
+    for (const id of ["pick-mid", "held-nfl-only", "hb-moves-last", "hb-desk-new", "win-new", "bslack-old", "slack-old", "roster-old", "map-old", "lineup-old", "plan-old", "grade-old", "odds-old", "rosters-old"]) expect(left.has(id), id).toBe(true);
     expect(await pruneSnapshots(db, "hawks", now)).toEqual({});
     // The desk's own prune is the same table.
     await db.insert(snapshots).values([row("desk2-old", "baseball-desk", 50, null), row("desk2-new", "baseball-desk", 0, null)]);

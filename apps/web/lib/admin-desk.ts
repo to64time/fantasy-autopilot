@@ -44,14 +44,22 @@ export interface AdminView {
 /** Everything the Admin tab shows, read in one go. */
 export async function adminView(db: Db, leagueId: string, today: string): Promise<AdminView> {
   const desk = deployedDesk();
-  const [snap] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, DESK_CANDIDATES_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  const [league] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
+  // The four reads are independent: together, not one after another (audit P-08).
+  const [[snap], [league], feeRows, draftRows] = await Promise.all([
+    db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, DESK_CANDIDATES_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1),
+    db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId)),
+    db
+      .select({ id: actions.id, status: actions.status, explanation: actions.explanation, createdAt: actions.createdAt })
+      .from(actions)
+      .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "contract"), inArray(actions.status, [...OPEN_ROWS]), sql`${actions.payload} ? 'fee'`))
+      .orderBy(desc(actions.createdAt)),
+    db
+      .select({ id: actions.id, status: actions.status, payload: actions.payload, createdAt: actions.createdAt })
+      .from(actions)
+      .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "league_message"), inArray(actions.status, [...OPEN_ROWS])))
+      .orderBy(desc(actions.createdAt)),
+  ]);
   const decisions: DeskDecisionRecord[] = league?.settings?.deskDecisions ?? [];
-  const feeRows = await db
-    .select({ id: actions.id, status: actions.status, explanation: actions.explanation, createdAt: actions.createdAt })
-    .from(actions)
-    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "contract"), inArray(actions.status, [...OPEN_ROWS]), sql`${actions.payload} ? 'fee'`))
-    .orderBy(desc(actions.createdAt));
   const fees: DeskFee[] = feeRows.map((r) => {
     const ex = (r.explanation ?? {}) as { summary?: string; fee?: { deadline?: string } };
     return { id: r.id, summary: ex.summary ?? "League fee", status: r.status, ...(ex.fee?.deadline ? { due: ex.fee.deadline } : {}), at: r.createdAt.toISOString() };
@@ -59,11 +67,6 @@ export async function adminView(db: Db, leagueId: string, today: string): Promis
   const applications: DeskApplication[] = (league?.settings?.dpes ?? [])
     .filter((d) => d.status !== "used" && !(d.until && today > d.until))
     .map((d) => ({ what: `Disabled Player Exception for ${d.player}`, status: d.status === "approved" ? "approved by Memphis" : "not sent (apply on the Cap tab)", ...(d.amount !== undefined ? { amount: d.amount } : {}), ...(d.until ? { until: d.until } : {}) }));
-  const draftRows = await db
-    .select({ id: actions.id, status: actions.status, payload: actions.payload, createdAt: actions.createdAt })
-    .from(actions)
-    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "league_message"), inArray(actions.status, [...OPEN_ROWS])))
-    .orderBy(desc(actions.createdAt));
   const board = deskBoard({
     desk,
     today,
