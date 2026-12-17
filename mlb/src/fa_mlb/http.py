@@ -64,6 +64,14 @@ def canonical_url(base: str, params: dict | None) -> str:
     return f"{base}?{urlencode(items, safe='|,:')}"
 
 
+class HTTPStatusError(RuntimeError):
+    """A request that still failed after the retries; `status` is the last answer (-1: no connection)."""
+
+    def __init__(self, url: str, status: int, tries: int):
+        super().__init__(f"GET {url} -> {status} after {tries} tries")
+        self.url, self.status = url, status
+
+
 class PoliteClient:
     def __init__(
         self,
@@ -107,16 +115,20 @@ class PoliteClient:
         base: str,
         params: dict | None = None,
         max_age: timedelta | None = None,
+        store: bool = True,
     ) -> Fetched:
         """GET base?params. max_age None means a cached copy never expires (closed historical windows);
-        pass a timedelta for anything that can still change (today's lineups, the current roster)."""
+        pass a timedelta for anything that can still change (today's lineups, the current roster).
+        store=False keeps the body out of the cache (and skips the cache read): for bulk pulls whose rows are kept in
+        their own files (pitch-level Statcast), so the bytes are not stored twice. The fetch log line is still written,
+        with the body's SHA-256."""
         src = check_allowed(source_id, kind, self.policy)
         url = canonical_url(base, params)
         host = urlsplit(url).hostname or ""
         if host not in src.hosts:
             raise ValueError(f"{url} is not on {src.name}'s hosts {src.hosts}")
-        body_p, meta_p = self._paths(url)
-        if body_p.exists() and meta_p.exists():
+        body_p, meta_p = self._paths(url) if store else (None, None)
+        if store and body_p.exists() and meta_p.exists():
             meta = json.loads(meta_p.read_text())
             fetched_at = datetime.fromisoformat(meta["fetched_at"])
             if max_age is None or self.now() - fetched_at <= max_age:
@@ -150,7 +162,8 @@ class PoliteClient:
         with self.log_path.open("a") as f:
             f.write(json.dumps(rec) + "\n")
         if status != 200:
-            raise RuntimeError(f"GET {url} -> {status} after {self.max_tries} tries")
-        body_p.write_bytes(body)
-        meta_p.write_text(json.dumps(rec))
+            raise HTTPStatusError(url, status, self.max_tries)
+        if store:
+            body_p.write_bytes(body)
+            meta_p.write_text(json.dumps(rec))
         return Fetched(url, status, body, fetched_at, False, sha, fetch_id)

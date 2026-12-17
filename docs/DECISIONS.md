@@ -1036,3 +1036,78 @@ Kept verbatim so nothing of the old wording is lost.
   the four moved to `leagues/baseball/offseason-moves.json` `tenders.tender`, and `bidStrategy.gwinnett.tenders`
   $9.2M: the bids' room under the $264M ceiling falls from $55.05M to $51.93M (the bid list's refit is the bids
   thread's).
+
+**Dec 16** (Wed, about 1:46 PM-3:00 PM PST; the project chat, then the thread "Build the playing-time model")
+- **"start building them all if you can"**, on the coordinator's list of what is left on baseball; item 1 is the
+  playing-time model (`mlb/src/fa_mlb/pt.py`, `docs/BASEBALL-PLAYING-TIME.md`): pre-registered, it won all six
+  decisions, so every `fa-mlb` tool projects MLB playing time through `mlb/models/pt-v1.json` (`FA_MLB_PT=off` for
+  Marcel's).
+- On "Rewrite Gwinnett's free-agent bid list with the new playing-time model?": **"Rewrite it with v1"** (3:00 PM PST,
+  his card in that thread). `fa-mlb bids --write-plan` on v1 over the refit's settings (his four depth tenders, $51.93M):
+  `leagues/baseball/offseason-moves.json` `bids` (Sale, Laureano, Happ, Arozarena, Bohm now; Bednar, Michael King
+  answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
+  the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
+
+**Dec 16** (Wed, about 1:46-1:55 PM PST; the project chat, then the thread "Pull the pitch-level history")
+- **"start building them all if you can"**, on the project chat's list of what is left on the baseball side; one is the
+  pitch-level history pull (every MLB pitch since 2015 and Triple-A since 2022, as his Dec 10 card allowed) used to
+  sharpen the pitcher projections.
+- On "Run the pitch history pull on your PC overnight?": **"Pull it from the cloud instead"** (1:55 PM PST; not the
+  recommended "Yes, nightly on my PC"): the thread pulls it while it works, over a few days, into the project's private
+  files (about 1.3 GB, `/mnt/project-files/mlb-pitches/`); his PC is not used. Lives in `mlb/src/fa_mlb/pitches.py`
+  (`fa-mlb pitches`) and `docs/MLB-PITCHES.md`; the use in the projections is decided by
+  `mlb/studies/PREREG-pitcher-rates-v1.md`.
+- On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST, his card in that thread):
+  PR #258 merged (main 1e82a8a); pitcher rates v1 (`mlb/models/pitcher-rates.json`) is applied last by `pt.project` in
+  every `fa-mlb` run. The bid list in force was not repriced (his call).
+
+**Dec 16** (Wed, 4:32 PM PST; the thread "Find Gwinnett's next trades")
+- On "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?": **"Hold for now"** (his card). The trade
+  agent's round 2 (PR #254: the finder's realism rules, gets only, `coreAllowed` empty, the why line, Rochester's owner)
+  stays unmerged; the live agent keeps the Dec 11 sheet until it stops (Jan 1), and no Approve can send while
+  `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
+  Musgrove + Hall); `trades.realism.coreAllowed` stays empty.
+
+**Dec 16** (Wed, about 7:08-7:15 PM PST; the threads "Pull the pitch-level history" and "Plan Gwinnett's free-agent bids", then the project chat and the thread "Rebuild player values on the new models")
+- On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST). Pitcher rates v1 in every
+  `fa-mlb` tool (`mlb/models/pitcher-rates.json`, `docs/MLB-PITCHES.md`).
+- On repricing the bid list after pitcher rates v1: **"Keep the current list"** (7:15 PM PST, his card in the bids
+  thread): `leagues/baseball/offseason-moves.json` `bids` stays as written on Dec 16 with v1 playing time.
+- **"lets do all of them. take your time and build them correct"** (7:14 PM PST), on the coordinator's list of six
+  baseball builds. Item 1, the values rebuild (`docs/BASEBALL-VALUES.md`): by pre-registered tests, hitter rates v1
+  (`mlb/models/hitter-rates.json`) and replacement levels from the seasons as they happened
+  (`mlb/models/replacement-2027.json`) go into every tool; Marcel's share-scaled Triple-A floor does not (playing time
+  v1 beats it). The bid list in force is not rewritten without his word (it scores better than a rewrite on the new
+  values).
+
+**Dec 16** (Wed, 7:14-7:25 PM PST; the project chat, then the thread "Watch injuries and news for Gwinnett")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's list of what is left for
+  baseball; item 5 is the news watch ("Watch injuries and news. Get a push when a Gwinnett player or a target gets hurt,
+  changes role or gets called up"): the `baseball-news` task (`apps/worker/src/lib/baseball-news.ts`,
+  `packages/planner/src/mlb/news.ts`, `docs/BASEBALL-NEWS.md`), read from MLB's Stats API, telling only, never moving
+  anyone.
+- On "Add ESPN's injury notes to Gwinnett's news watch?": **"Yes, add ESPN's notes"** (7:25 PM PST, his card in that
+  thread): ESPN's MLB injury list (status, return date, offseason surgery notes) in the same Browserless read, under
+  the ESPN terms he accepted for the Hawks (`espnMlbInjuriesLive` in `packages/ingest/src/sources.ts`,
+  `docs/MLB-DATA-SOURCES.md`). The push threshold (priority 3), the role numbers (fixed by the pre-registered study
+  `docs/backtest/PREREG-news-roles.md`) and the watch list's makeup are the build's picks, not his.
+
+**Dec 16** (Wed, 7:14 PM PST; the project chat, then the thread "Plan in-season pitching starts")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's list of six more baseball
+  builds; item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms, built on the new pitch
+  data. It would plug into the lineups autopilot." Built read only (`docs/BASEBALL-PITCHING.md`): the week's starts and
+  slot-days in the lineup run (`leagues/baseball/lineups.json` `pitching`), the pickups valuing pitchers by what they add
+  to the slots, free-agent starters shown; a bid is still an `fa_bid` row for his Approve (his Dec 11 card). The matchup
+  term enters a start's value only if the pre-registered study adopts it (`mlb/studies/PREREG-pitching-matchups-v1.md`).
+  The 8-day window, the 3-day first start after a bid and the Monday push are the build's picks: his word changes them.
+- On "Merge the in-season pitching plan (PR 268)?": **"Merge it now"** (about 8:39 PM PST, his card in that thread):
+  PR #268 merged after main (#267) was merged into it; the pre-registered study adopted M2 (opponent, park, home), so
+  the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
+  Live once the one jobs deploy runs (his PC while Actions is at its limit).
+
+**Dec 16** (Wed, 10:10 PM PST; the thread "Find Gwinnett's next trades")
+- On "Merge trade agent round 2 now that Reynolds is available without DL Hall?": **"Merge it, gets only"** (his card;
+  not "Merge, salary moves too" or "Keep holding"). PR #254 merged: the sheet on values v3 (four gets, no core player,
+  Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
+  kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
+  Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.

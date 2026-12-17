@@ -6,6 +6,225 @@ entries as they were written.
 
 ---
 
+## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball
+  builds (7:14 PM PST); this thread's item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms,
+  built on the new pitch data. It would plug into the lineups autopilot." The coordinator: backtest the matchup
+  adjustment before relying on it.
+- Read first: the AAA league's matchups are 1-2 days (Mon/Tue, Wed/Thu, Fri, Sat, Sun), so the plan works in SP
+  slot-days, with the Mon-Sun two-start pitchers shown; in-season free agency is a 48-hour auction for one-year deals and
+  a release costs 75% of the season, so "streaming" is a rest-of-season gain with the first start 3 days out.
+- Pre-registered the matchup study before any run (07b297e): B0 (the pitcher's own shrunk points per start) vs M1
+  (+ park, home) vs M2 (+ opponent wOBA and K against his hand), tests 2024-26 rolling origin. Pulled MLB's day lines for
+  2015-2026 from the cloud (`fa-mlb matchups pull`, about 2,000 day requests, `/mnt/project-files/mlb-pitching/`).
+  Checks: 100% of 55,244 starts joined; 2025 team PA, K and HR equal MLB's exactly; points equal `scoring.py`'s.
+  Result: M2 adopted (pooled RMSE 7.235 → 7.195, ΔMSE 0.568 ± 0.106, lower in all three seasons, same-day picks +0.58
+  pts); M1 passed too. The term is small (SD 0.89 pts) and well calibrated. Rotation rule hit rate 70% next game, 53%
+  six or seven games out.
+- Built: `@fa/planner/mlb-pitching` (start values, projected starts, the exact slot fill, the week, slot-aware worth,
+  free-agent starters, the push), two more reads in the lineup run's MLB connection, the `gwinnett-pitching` snapshot and
+  the Lineup tab's section, the lineup's start values with the term, the pickups valuing pitchers slot-aware;
+  `fa-mlb matchups file` writes `fixtures/models/mlb-matchups-2027.json`. Found on a real week (Jul 20-26 2026, today's
+  staff): at the CBA's 2 SP slots, 8 of 14 SP slot-days have no start (FODS's 1 slot: 2 of 7).
+- Fixed on the way: the free-agent filter in the plan (a rates row with a FODS id is rostered); an opener stays a
+  reliever. `pnpm check` and the mlb tests pass (numbers in the PR). Not deployed (Actions budget): rides the PC deploy.
+- Kyle's card "Merge it now" (about 8:39 PM PST, "Merge the in-season pitching plan (PR 268)?"): main had moved
+  (#267, the news watch, then #269, values v3), so main was merged into the branch twice (both kept in `packages/ingest/src/mlb/index.ts`,
+  CLAUDE.md, the handoff and the decisions), checked again, then merged.
+
+---
+
+## Session 6v (player values on the new models) — Wed Dec 16, 2026, from about 7:20 PM PST: the PR on `claude/project-thread-m6ksul`
+- Kyle: "lets do all of them. take your time and build them correct" (7:14 PM PST) to the coordinator's list of six
+  baseball builds; this thread's item: rebuild the player values on the playing-time model, the pitch-data pitcher
+  projections and the Triple-A playing-time fix, tested against today's values.
+- Found on main: playing time v1 and pitcher rates v1 already run together in `pt.project`; the Triple-A fix ("M1",
+  Marcel's floor scaled by the MLB share) had already lost to playing time v1 in its own study.
+- Pre-registered before any code (d9af813): hitter rates v1 (11 batter features from the pitch store) and the values
+  pipeline end to end, step by step, refit out of sample. Hitter rates v1 won its own test (points RMSE 37.70 to 34.74)
+  but end to end, PAR RMSE rose with each sharper model (28.48 with playing time v1, 29.42 with pitcher rates, 30.10
+  with hitter rates) while points fell (59.28, 59.05, 58.87). Cause: replacement levels taken from projections, which
+  are shrunk means, sit too high (a start 8.2-9.4 points projected, 6.9-7.4 real), so an ace's PAR was half its real
+  one.
+- Pre-registered next (8556297): replacement from the realized rates of the two seasons before, tests 2024 (unseen),
+  2025, 2026. PAR RMSE 29.07 to 27.18, lower in all three seasons; hitter rates v1 on top 26.89 (adopted).
+  `mlb/models/replacement-2027.json`, `mlb/models/hitter-rates.json`; `report.compute` reads the file for its season
+  (`FA_MLB_REPL=projected` for the old way; a missing file is said); `studies/values_v3.py --replacement <season>` each
+  new season.
+- 2027 on Dec 16 rosters: $182,649 to $158,018 a point above replacement; Gwinnett 675 to 1,092 PAR (18th, 2nd in the
+  NL East); starters gain most (Webb 46 to 85 PAR). The bid list in force on the new values: 1,602 PAR, 5th, 1st in
+  the NL East, every bid below its player's new value; a rewrite (`fa-mlb bids`) would reach 1,577 and 2nd, so the list
+  is left alone. Side-by-side tables in each tool's `values-v3/` folder; `fixtures/models/mlb-values-2027.json` rebuilt
+  from them (rides the pending PC deploy). Doc: `docs/BASEBALL-VALUES.md`.
+
+---
+
+## The news-watch session — Wed Dec 16, 2026, from about 7:14 PM PST: the PR on `claude/project-thread-bga7zi`
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of what is left for
+  baseball; this thread's item 5: a push when a Gwinnett player or a target is hurt, changes role or is called up. His
+  card (7:25 PM PST): "Yes, add ESPN's notes" (ESPN's MLB injury list in the same read, under his Hawks ESPN terms).
+- Measured first, from the container: MLB's Stats API answers; a transaction's `date` is the announcement and its
+  `effectiveDate` can be earlier (retroactive IL) or later (a 60-day transfer); typeCode DFA is declared free agency,
+  DES designated for assignment; MLB re-posts moves (Kurtz's IL placement Jul 10 and Jul 11 2026, Teng's rehab twice);
+  all-level transactions about 100 KB a day in season.
+- Built: the readers (`packages/ingest/src/mlb/news.ts`: transactions at every level, clubs, pitching logs, schedule,
+  people search, ESPN's MLB injury list and its mirror), the news rules (`packages/planner/src/mlb/news.ts`: the watch
+  list from the desk's roster, the bid list, the trade agent's and deadline plan's targets, pending pickups and
+  `leagues/baseball/news.json`; the kinds and their priority by group; outside-affiliated clubs and level-to-level
+  moves at priority 1; re-posts folded; roles from box scores; the push), the `baseball-news` task started by the
+  Hawks executor's pass (morning after the desk's read, afternoon in season), `/baseball/news`.
+- `docs/backtest/PREREG-news-roles.md` committed before the study; `pnpm backtest:news-roles` on 2025 and 2026 (raw
+  reads in `/mnt/project-files/mlb-news/calibration/`): hitter roles tuned (21-day window, 10 club games, leave
+  everyday below 0.5) 75.1% / 70.6% confirmed, absence default 52.9% / 58.7% explained: both ring. Rotation (59.1% /
+  47.6%), closer (51.2% / 44.8%) and skipped starts (17.2% / 48.5%) missed the bar and ride along at priority 2. Two
+  notes written into the study's result: an item counts once by its key, as the watch does; a tuned value had to meet
+  the bar in 2025 too.
+- `pnpm check` passed in the container; the first read on Dec 16's data (6 watched players in the test) said Teng on
+  the 60-day IL, Muncy out after knee surgery (ESPN, back about Feb 1), King signed with San Diego.
+
+---
+
+## Session 6l, round 2 (Gwinnett's trade agent aimed at 2027 needs) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-t93sre`
+- Kyle: "lets start all of these" to the project chat's four baseball builds; this one is "Trade agent round 2":
+  refresh the offer sheet, aim it at Gwinnett's 2027 needs, keep each offer realistic for the other GM.
+- What the first week did: ten `trade_propose` pitches Dec 12-16, two a day, every push sent (Slack and the app), none
+  tapped (eight expired, two wait until Dec 17 9:43 AM). Six were salary moves for nothing back; most gets lowered the
+  2027 lineup (Royce Lewis -15, Eury Perez -22). `SLACK_BASEBALL_SEND_TOKEN` is not on Trigger.dev Production (its
+  variable names read Dec 16 in Kyle's browser pane), so no Approve could have sent.
+- Why the old sheet missed: gains were mostly salary, and the surplus-only partner reading made stars on market deals
+  look free (Yamamoto for Roupp + Musgrove). The Dec 10 roster baseline reproduced the committed 34-offer sheet
+  exactly before any change.
+- Built (`mlb/src/fa_mlb/trades.py`, `offseason-2027.json` `trades.realism`): the player-for-player floor
+  (`talentFloor` 0.8), the 2027 need (`minLineupPar2027` 10), no core gives (`coreGives` false), youth for rebuilders
+  and retoolers (`rebuildYouth`, `youngAge` 25), block notes asking for prospects; the trade block read from the desk's
+  JSON (Dec 16: 38 players, 15 teams); 120 targets (80 missed Rasmussen); the sheet's `base`, `fills2027`,
+  `partnerTalentRatio`. The agent: `kinds` (gets only), `pitchWhy` in each push, the no-token line (`CANNOT_SEND`).
+- First run (today's roster, no AAA trades since Dec 10): 6 gets, 23 salary moves. Rasmussen (Durham, for Sogard +
+  Luis Gil, +78) and Reynolds (Syracuse, for Winker + Roupp, +51) fit together: +132 lineup points in 2027.
+- Then main merged the playing-time model v1 (PR #261) and the rerun on it found **no fair get without a core player**:
+  Winker, Gil, Musgrove are worth under 1 PAR in 2027 on v1, Sogard 6, Roupp 7, so no partner takes them at the 0.8
+  floor (0.6 and 0.7 find none either). The sheet (asOf Dec 17 UTC) is 11 salary moves; gets only means no pitch.
+  Added `coreAllowed` (`Finder.may_give`, the sheet's `allowCore`): Kyle names a core player who may go. With DL Hall:
+  one get, Reynolds for Musgrove + Hall (+43, 2027 -$7.4M, +$11-12.5M a season 2028-31). Asked Kyle on a card.
+- Owners: Rochester set to Brandon (U0C3VNNDLFN) from Justin's #general post of Sep 22 2026, "New redwings owner"
+  (found by the Justin-questions thread in the stored digest); Sacramento still waits on Kyle.
+- Kyle's card "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?" (4:32 PM PST): **"Hold for now"**. PR
+  #254 stays open and unmerged; the Dec 11 sheet keeps running until Jan 1.
+- Merged main again after PR #258 (pitcher rates v1, 7:08 PM PST). A rerun on it: Hall no longer core, so Reynolds
+  for Musgrove + Hall is an ordinary get (+45, 0.84x) and three moves dump Hall. Not committed (his hold covers the
+  Hall deal); the committed sheet stays the 11 moves. Tables in `/mnt/project-files/mlb-trades/today-pitcher-rates-v1/`.
+- Merged main again (news watch #267, spring rerun #263, values v3 #269). Added `trades.realism.keep` (["DL Hall"],
+  `Finder.may_give`: never offered, wins over `coreAllowed`), so Kyle's hold stands now that Hall is not core. Sheet
+  rebuilt on v3: 4 gets, no core player: Reynolds (Syracuse) for Roupp + Musgrove (+44, 2027 -$7.4M, ratio 1.12),
+  Clemens (Lehigh Valley, skipped: its roster page 404s), Rodriguez (Reno) for Loftin + Spence (+32), Munoz (Columbus)
+  for Peterson at 50% + Mazur (+10); 15 moves not pitched. `pitchWhy` prints a near-zero salary as $0.0M. Asked Kyle
+  again on a card whether to merge.
+- Kyle's card (10:10 PM PST): **"Merge it, gets only"**. PR #254 merged; live with the jobs deploy from his PC (the
+  free-agent bids thread is arranging it; Actions is at its spending limit).
+
+---
+
+## Session 6u (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
+- Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this
+  thread's item: pull every pitch since 2015 (allowed by his Dec 10 card, "Pitch-level history too, private") and use
+  it to sharpen the pitcher projections. His card (1:55 PM PST) on where to run it: "Pull it from the cloud instead"
+  (not the recommended "Yes, nightly on my PC").
+- Measured first: Savant answers the cloud, one game day is 4,000-5,000 pitches, about 10 seconds and 2.6-3 MB of CSV,
+  about 0.4 MB packed. 3,111 game days (MLB 2015-2026 with the postseason, Triple-A 2022-2026): about 7-8 hours.
+- Built: `fa-mlb pitches pull | pack | status | build | verify` (`pitches.py`, `docs/MLB-PITCHES.md`): days from the
+  season schedule only, one request at a time, CSV not cached, a 403/429 or three failures stop the run, resumable
+  manifest, lock, packing every 30 minutes into `/mnt/project-files/mlb-pitches/` (one Parquet per level and season),
+  the pitcher / pitch-type / batter season tables. `statsapi.season_schedule`; `http.py` `store=False`,
+  `HTTPStatusError`; game types on the Savant searches. 17 tests.
+- `studies/PREREG-pitcher-rates-v1.md` committed and pushed (e03683a) before the study runs: 13 pitch features vs v0b's
+  five pitcher rates, v1L as the no-pitch control, rolling origin on 2024-26, the rule fixed. `pitch_features.py`,
+  `studies/pitcher_rates_v1.py`; `project_all(pitcher_model="auto")` applies an adopted fit from
+  `mlb/models/pitcher-rates.json` (none yet).
+- The pull started at 1:56 PM PST from this thread, newest season first; from 2:50 PM two runs shared the store
+  (2021-2026 and MLB 2015-2020, then Triple-A 2022-2023), each with its own working folder. It ended about 6:20 PM PST:
+  3,116 game days, 11.7M pitches, 1.2 GB; every level and season matches Savant's per-pitcher totals and every played
+  game is stored. Fixed on the way: a lock whose process is gone is stale (the cloud session restarted twice), a
+  cut-off body is a failed day, the header alone is an empty day (2023-10-02), and a working folder with a manifest
+  learns the days another run packed (a last pass had started pulling Triple-A 2022 again; stopped after a few
+  minutes, the repacked days are the same rows).
+- The study (6:35 PM PST): points RMSE of the five rates, tests 2024-26, v0b 21.38, v1L 19.30, v1 18.64 (v1 lower in
+  all three seasons); v1 adopted by the rule (`mlb/models/pitcher-rates.json`). Merged main (#257, #259-#261): the fit
+  goes on after the playing-time model in `pt.project` (its quality feature was fit on v0b's rates); `pt.table` and
+  the playing-time and spring studies keep v0b. Values re-run beside the live ones
+  (`/mnt/project-files/mlb-valuation/pitcher-rates-v1/`) and the values fixture rebuilt from them; `pnpm check` 2,711
+  passed, mlb pytest passed.
+
+---
+
+## Session: Gwinnett's spring roster plan, rerun on v1 — Wed Dec 16, 2026, about 4:10 PM PST: the branch `claude/project-thread-pwpjhd` (restarted from main bbfef98)
+- PR #257 merged 3:24 PM PST on Kyle's card "Merge now" (the refit bid list #259 and the playing-time model #261
+  after it; one deploy from Kyle's PC carries them, run by the bids thread).
+- `fa-mlb spring` on main (fitted playing time v1; the bid list rewritten with it on Kyle's card "Rewrite it with v1":
+  Sale, Laureano, Happ, Arozarena, Bohm, Bednar, King): plan 5,661 points (FODS today 4,712; v1 gives fringe and
+  injured players less MLB time, so every total is lower than on Marcel's), 17 H / 9 P, 6/6 SP, 40-man 33/40, options
+  Loftin, Gil, Lange; call-ups Schneemann, Raley, Pages. Woodruff ($14.51M) drops to the 40-man's minors (about 58
+  points expected on v1); Peterson is the seventh starter.
+- Found: the plan took the offseason planner's tender calls of the day, which v1 changed (Blanco declined, McArthur
+  kept for depth), not the tender list in force that Kyle sends (Blanco tendered at $1.4M, McArthur declined). Now
+  `tender_list` reads `offseason-moves.json` `tenders` and wins over the planner for each name on it. Whether the
+  tender list itself should follow v1 is the tender list owner's call (told the bids thread).
+- After #258 (pitcher rates v1, 7:08 PM PST) merged: rerun gives 5,556 (FODS today 4,658), the same 26 and limits;
+  the rotation is Sale, King, Webb, Cole, Roupp, Peterson with Martinez seventh. The bids thread keeps the tender list
+  as it is (Blanco's depth over McArthur's for about $0.6M).
+
+---
+
+## Session 6r (the baseball playing-time model) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-xsodj5`
+- Kyle: "start building them all if you can" to the coordinator's list of what is left on baseball; this thread's is
+  item 1, the playing-time model (the projection's biggest weakness: exact playing time removes 61-71% of its points
+  RMSE). Sibling threads started with it: the pitch-level pull, the Gwinnett deadline plan, the questions for Justin.
+- Pre-registered first (`mlb/studies/PREREG-playing-time-v1.md`, pushed in d787be3 before any fit; the study code in
+  96e37ff before its run). Data: MLB and Triple-A lines 2009-2026, the 30 clubs' 40-man rosters at each season's end
+  and on Dec 1, MLB transactions (~1,200 Stats API summary requests). Found on the way: the Stats API files the
+  Mexican League under Triple-A through 2019; `lines.affiliated` drops it (opt-in; the prospects model's 2010-2016
+  Triple-A seasons still include it, a follow-up for that model).
+- Built `mlb/src/fa_mlb/pt.py` (features as of Dec 15, a hurdle-linear and a boosted-trees arm, trees as JSON walked
+  in numpy, the model file with a checksum, `apply` / `project` / `table`), `fa-mlb pt`, `value.py` reading 2028-2031
+  from it, every `fa-mlb` command projecting through it (`FA_MLB_PT=off` for Marcel), 11 tests.
+- Result (test 2025-2026, RMSE, everyone projected, zeros in): hitters next season PA 200.8 Marcel / 139.4 share
+  floor / **105.3** v1, points 110.6 / 89.8 / **73.0**; pitchers outs 130.9 / 89.4 / **73.7**, points 53.8 / 44.7 /
+  **38.6**; 2-3 seasons ahead points: hitters 163.5-222.1 → 80.7-86.0, pitchers 74.1-94.9 → 43.8-45.2. Cross-validation
+  picked the hurdle arm over the trees on all six. All six decisions adopt v1; refitted through 2026 into
+  `mlb/models/pt-v1.json` (checksum 9d82feae148a6637).
+- Fed through: values (Gwinnett 715 PAR, still 18th and 2nd in the NL East; Jacksonville 1,026), offseason, bids,
+  trades, rebuilt in `/mnt/project-files/mlb-playing-time/`; `fixtures/models/mlb-values-2027.json` rebuilt from the v1
+  values. The bid plan in force scores 1,151 under v1; `fa-mlb bids` under v1 picks a different list (1,217 for $1.9M
+  less): not written to `offseason-moves.json`, Kyle's card. Not touched: PRs #246, #252, #254, #257.
+- PR #261. Kyle's card (3:00 PM PST): "Rewrite it with v1". After #257 (3:24 PM) and #259 (about 3:33 PM) merged, main
+  came into the branch twice; `cmd_spring` now projects through v1 (the spring thread's guard skips its M1 scaling for
+  v1 projections); `fa-mlb bids --write-plan` on v1 over the refit's settings: Sale 2y $15.10M, Laureano, Happ,
+  Arozarena, Bohm now, Bednar and Michael King on an answer, backups Luzardo, Newcomb, Vesia; $50.74M likely; 1,199 PAR on
+  v1 against the refit list's 1,119. The model's eighth pick, Drew Sommers, is on none of the six FODS free-agent pages
+  read at 2:08 PM, so he went into `notInPool`. Decisions and the bid doc updated.
+
+## Session 6t (Gwinnett's 2027 trade deadline plan) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-l8csee`
+- Kyle: "start building them all if you can" to the coordinator's next list of baseball builds; this thread's item 3:
+  "In-season trade deadline plan for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker".
+- Read: the CBA's Trades (deadline "roughly two months before our regular season ends", per-game salaries, the 48-hour
+  review, lopsided trades reversed, regular picks not tradable), FODS's 2026 calendar (Wed Jul 15), MLB's 2027 season
+  (Mar 24 - Sep 26, All-Star Jul 13): working deadline Wed Jul 14. FODS's standings pages read from the cloud
+  (`fods-page` captures, 1:55 PM PST): 2027 counts 0 matchups; **2026 counted 858 matchups as 15 wins, 15 losses and
+  the rest ties** (W-L-T 1-0-56 and so on), so the plan reads a table of ties as no race.
+- Built: `leagues/baseball/deadline-2027.json` (every rule with its source), `@fa/planner` `mlb/deadline.ts` (phases,
+  the luck rule for buy / hold / sell, buy and sell offers with the trade finder's realism, no salary dumps, salary sent
+  back under Kyle's $264M ceiling, the core never offered), `pnpm mlb:dynasty` (`fixtures/models/mlb-dynasty-2027.json`,
+  1,763 rostered players from the Dec 11 model), `parseBaseballStandings` + the desk's in-season standings read, the
+  morning run in `baseball-rivals`, the trade agent's feed (`withDeadlinePitches`), `/baseball/deadline`,
+  `pnpm baseball:deadline`, tests (planner 13, worker 3, connector 1), `docs/BASEBALL-DEADLINE.md`.
+- First reads, Dec 10 rosters with the bid plan: $263.9M against $264M ($87K of room), so each buy sends salary back
+  (Rasmussen, Contreras, Rutschman as rentals); if out of the race, Sale to El Paso for two prospects. The first run found
+  no offer at all until the talent floor counted only years under control, salaried pieces joined the pool and a
+  package had to make the lineup better (it had been offering Cole as a salary dump).
+- Needs: merge, then the one Deploy jobs (worker, packages, leagues, fixtures changed; GitHub refused runs on Dec 16 for
+  the account's spending limit: a PC deploy or Jan 1) and Vercel for the page. Nothing posted to the league.
+
+---
+
 ## Session: Gwinnett's spring roster plan — Wed Dec 16, 2026, from about 12:10 PM PST: the branch `claude/project-thread-pwpjhd`
 - Kyle: "lets start all of these" (the project chat's four baseball builds; this thread: the depth chart, prospect
   call-up timing, and the 40-man and AAA roster limits for Opening Day on Mar 24 2027, under the CBA).

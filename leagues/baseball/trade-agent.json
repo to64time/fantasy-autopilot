@@ -1,5 +1,7 @@
 {
   "note": "Gwinnett's trade agent (docs/BASEBALL-TRADE-AGENT.md; Kyle, Dec 11 2026: \"all of them if you can\" to \"Trade agent. Sends fair offers from the trade finder to the right GMs and tracks their replies.\"; his card \"Slack DM as you\"). Read by apps/worker/src/lib/baseball-trades.ts. The picker's limits are the build's picks: Kyle's word changes them.",
+  "kinds": ["get"],
+  "kindsNote": "Round 2 (Dec 16 2026): gets only. None of the ten pitches of Dec 12-16 was tapped, six of them salary moves for nothing back, and every salary move on the sheet lowers Gwinnett's 2027 lineup, against the NL East plan (Kyle's card, Dec 10 2026). Add \"move\" back on Kyle's word.",
   "pitchesPerDay": 2,
   "minGainM": 1,
   "lopsidedM": 10,
@@ -157,6 +159,14 @@
       "evidence": "FODS owner Matt; Slack \"Reno Aces - Matt\""
     },
     {
+      "team": "Rochester Red Wings",
+      "teamId": "4de4a4c7-cd5a-4128-9f9d-362005cb9dd6",
+      "slackUser": "U0C3VNNDLFN",
+      "slackName": "Red Wings (Brandon)",
+      "fodsOwner": "Birddawg41",
+      "evidence": "Justin (commissioner) in #general, Sep 22 2026: \"New redwings owner @Red Wings (Brandon)\" (read Dec 16 2026 from the stored baseball-slack-digest); \"Rochester Red Wings (Kev)\" (U07RKS4RS69) still carries the team in his Slack name, read as the owner before him. Each pitch's push names who gets it, so Kyle sees it before his Approve."
+    },
+    {
       "team": "Round Rock Express",
       "teamId": "923e81ac-d996-4cfd-9306-6c802db53efd",
       "slackUser": "U069PAGMSLE",
@@ -230,10 +240,6 @@
     }
   ],
   "noOwner": [
-    {
-      "team": "Rochester Red Wings",
-      "why": "FODS names the owner Birddawg41; two live Slack members name Rochester (Rochester Red Wings (Kev), Red Wings (Brandon)): Kyle says which."
-    },
     {
       "team": "Sacramento River Cats",
       "why": "FODS names the owner Joe; the only Joe in the Slack (Joe Henderson) names no team: Kyle confirms."

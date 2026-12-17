@@ -19,8 +19,10 @@ Point in time: a projection for season T reads only seasons T-3..T-1 (and MLE fa
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import qs as QS
 from .lines import Person, SeasonLine, season_age
@@ -59,6 +61,13 @@ class Projection:
     era: float = 0.0
     start_share: float = 0.0  # share of outs pitched in starts
     pa_per_g: float = 4.0
+    # Playing time two and three seasons ahead (h -> PA or outs) where playing-time model v1 set it (`pt.apply`);
+    # empty means `value.py`'s rule. `pt_model` names who set this season's time ("" = Marcel's).
+    pa_ahead: dict[int, float] = field(default_factory=dict)
+    outs_ahead: dict[int, float] = field(default_factory=dict)
+    pt_model: str = ""
+    # The adopted rate fits applied after v0b ("pitcher-v1", "hitter-v1L", ...; empty = v0b's rates as projected).
+    rate_models: list[str] = field(default_factory=list)
 
 
 def _hit_counts(ln: SeasonLine) -> dict[str, float]:
@@ -351,9 +360,56 @@ def pitcher_line(rates: dict[str, float], outs: float, start_share: float, ipgs:
 # (studies/PREREG-projection-v0.md; results in studies/results/backtest-v0-2026-12-11.json, pooled RMSE 90.0 vs 91.1).
 LEVEL_TARGET = True
 
+# Pitcher rates (studies/PREREG-pitcher-rates-v1.md): when that study adopts a model, its fit is written here and
+# replaces v0b's five rates per out (strikeouts, walks, hit batters, home runs, earned runs). No file: v0b as is.
+PITCHER_MODEL_FILE = Path(__file__).resolve().parents[2] / "models" / "pitcher-rates.json"
+RATE_TARGETS = ("p_so", "p_bbni", "p_hbp", "p_hr", "p_er")
+RATE_INPUTS = ("p_so", "p_bbni", "p_hbp", "p_hr", "p_er", "p_h")
+
+
+def load_pitcher_model(path: Path | None = None) -> dict | None:
+    p = path or PITCHER_MODEL_FILE
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def apply_pitcher_model(projs: dict[int, "Projection"], model: dict, pitch_table: dict | None = None,
+                        warn=print) -> str:
+    """Replace each pitcher's five rates with the adopted model's and rebuild his line (same outs, role and starts).
+    A pitch-feature model ("v1") needs the pitch tables (`pitches.load_pitcher_season`); without them it falls back to
+    the same regression without the features ("v1L", stored beside it) and says so. Returns the model used."""
+    import numpy as np
+
+    from . import pitch_features as PF
+
+    name = model["adopted"]
+    if name == "v1" and pitch_table is None:
+        warn("pitcher rates: no pitch tables here, so the v1L fit (no pitch features) is used instead of v1")
+        name = "v1L"
+    fits = {k: PF.Ridge.from_json(v) for k, v in model["fits"][name].items()}
+    means = PF.level_means(pitch_table) if name == "v1" else {}
+    byp = PF.by_pitcher(pitch_table) if name == "v1" else {}
+    for pr in projs.values():
+        if not pr.pit_rates or not pr.pitcher:
+            continue
+        x = [pr.pit_rates[k] for k in RATE_INPUTS] + [(pr.age if pr.age is not None else 28.0) - 28.0]
+        if name == "v1":
+            f = PF.features(byp.get(pr.mlbam_id, []), pr.season, means)
+            x += [f[c] for c in PF.NAMES]
+        X = np.array([x], float)
+        for k in RATE_TARGETS:
+            pr.pit_rates[k] = float(fits[k].predict(X)[0])
+        pr.era = 27 * pr.pit_rates["p_er"]
+        pr.pitcher = pitcher_line(pr.pit_rates, pr.pitcher["p_outs"], pr.start_share, pr.ip_per_gs)
+        pr.rate_models.append(f"pitcher-{name}")
+    return name
+
 
 def project_all(lines, people: dict[int, Person], season: int,
-                level_target: bool = LEVEL_TARGET) -> dict[int, Projection]:
+                level_target: bool = LEVEL_TARGET, pitcher_model: dict | str | None = "auto",
+                pitch_table: dict | None = None) -> dict[int, Projection]:
+    """Every projection for `season`. pitcher_model "auto" applies the adopted pitcher-rates fit when there is one
+    (`models/pitcher-rates.json`, with the pitch tables from the store when the fit needs them); None is v0b as
+    committed (the studies pass None so they stay reproducible)."""
     ctx = build_context(lines, season, level_target)
     hist: dict[int, list[SeasonLine]] = defaultdict(list)
     for (s, _lvl), ls in lines.items():
@@ -365,4 +421,82 @@ def project_all(lines, people: dict[int, Person], season: int,
         pr = project_player(pid, h, people.get(pid), ctx)
         if pr:
             out[pid] = pr
+    apply_adopted_pitcher_model(out, pitcher_model, pitch_table)
     return out
+
+
+def apply_adopted_pitcher_model(projs: dict[int, Projection], pitcher_model: dict | str | None = "auto",
+                                pitch_table: dict | None = None) -> str | None:
+    """The adopted pitcher-rates fit ("auto": `models/pitcher-rates.json` if there is one) on finished projections,
+    with the pitch tables from the store when the fit needs them. Run it after anything that reads v0b's rates as an
+    input it was fit on (the playing-time model's quality feature: `pt.project` calls this last). Returns the model
+    used, or None."""
+    model = load_pitcher_model() if pitcher_model == "auto" else pitcher_model
+    if not model:
+        return None
+    if pitch_table is None and model.get("adopted") == "v1":
+        from . import pitches as PX
+
+        path = PX.store_dir() / "derived" / "pitcher_season.parquet"
+        pitch_table = PX.load_pitcher_season(path) if path.exists() else None
+    return apply_pitcher_model(projs, model, pitch_table)
+
+
+# Hitter rates (studies/PREREG-hitter-rates-v1.md, PREREG-values-v2.md decision 3): when both studies adopt a model, its
+# fit is written here and replaces v0b's 14 scored batting rates per PA. No file: v0b's hitting rates as they are.
+HITTER_MODEL_FILE = Path(__file__).resolve().parents[2] / "models" / "hitter-rates.json"
+HIT_TARGETS = ("b_1b", "b_2b", "b_3b", "b_hr", "b_bbni", "b_ibb", "b_hbp", "b_so", "b_sf", "b_gidp", "b_sb", "b_cs",
+               "b_r", "b_rbi")
+
+
+def load_hitter_model(path: Path | None = None) -> dict | None:
+    p = path or HITTER_MODEL_FILE
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def apply_hitter_model(projs: dict[int, "Projection"], model: dict, batter_table: dict | None = None,
+                       warn=print) -> str:
+    """Replace each hitter's 14 scored batting rates with the adopted model's and rebuild his line at the same PA
+    (fielding stays v0b's). A batter-feature model ("v1") needs the batter tables (`pitches.load_batter_season`);
+    without them it falls back to the same regression without the features ("v1L", stored beside it) and says so.
+    Returns the model used."""
+    import numpy as np
+
+    from . import pitch_features as PF
+
+    name = model["adopted"]
+    if name == "v1" and batter_table is None:
+        warn("hitter rates: no batter tables here, so the v1L fit (no batter features) is used instead of v1")
+        name = "v1L"
+    fits = {k: PF.Ridge.from_json(v) for k, v in model["fits"][name].items()}
+    means = PF.level_means(batter_table, PF.BATTER_FEATURES) if name == "v1" else {}
+    byp = PF.by_pitcher(batter_table) if name == "v1" else {}
+    for pr in projs.values():
+        if not pr.hit_rates or not pr.hitter:
+            continue
+        x = [pr.hit_rates[k] for k in HIT_RATES] + [(pr.age if pr.age is not None else 28.0) - 28.0]
+        if name == "v1":
+            f = PF.batter_features(byp.get(pr.mlbam_id, []), pr.season, means)
+            x += [f[c] for c in PF.BATTER_NAMES]
+        X = np.array([x], float)
+        new = {k: float(fits[k].predict(X)[0]) for k in HIT_TARGETS}
+        pr.hit_rates.update(new)
+        pr.hitter = hitter_line(pr.hit_rates, pr.hitter["b_pa"])
+        pr.rate_models.append(f"hitter-{name}")
+    return name
+
+
+def apply_adopted_hitter_model(projs: dict[int, Projection], hitter_model: dict | str | None = "auto",
+                               batter_table: dict | None = None) -> str | None:
+    """The adopted hitter-rates fit ("auto": `models/hitter-rates.json` if there is one) on finished projections, with
+    the batter tables from the store when the fit needs them. Like the pitcher fit, it goes on after the playing-time
+    model (`pt.project` calls this last). Returns the model used, or None."""
+    model = load_hitter_model() if hitter_model == "auto" else hitter_model
+    if not model:
+        return None
+    if batter_table is None and model.get("adopted") == "v1":
+        from . import pitches as PX
+
+        path = PX.store_dir() / "derived" / "batter_season.parquet"
+        batter_table = PX.load_batter_season(path) if path.exists() else None
+    return apply_hitter_model(projs, model, batter_table)

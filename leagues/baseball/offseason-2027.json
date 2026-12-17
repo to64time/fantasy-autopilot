@@ -342,7 +342,21 @@
       "maxPerGive": 2,
       "maxPerPartner": 2,
       "lopsided": 10000000,
-      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged."
+      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged.",
+      "talentFloor": 0.8,
+      "talentFloorNote": "Round 2 (Dec 16 2026): a GM also weighs what he gives and gets as players, salary aside (the values model's talent: each season's value, weighted his team's way). He must get back at least 80% of what he gives by that reading. The two readings above count salary, so a star on a market contract looked free to trade (Yamamoto or Crochet for two spare parts): no GM does that. Kyle tapped none of the 10 pitches made Dec 12-16 2026.",
+      "rebuildYouth": true,
+      "rebuildYouthNote": "Round 2: a rebuilding team's main incoming player must be under rebuildAge: it trades veterans away for youth, not for other veterans.",
+      "youngAge": 25,
+      "youngAgeNote": "Round 2: a team whose FODS block note asks for prospects (\"ONLY want very good or top prospects near MLB\", \"Prospects\", \"looking for SP specs\") gets an offer only if Gwinnett sends a player this young or a minor leaguer.",
+      "coreGives": false,
+      "coreGivesNote": "Round 2: the gets never offer a core player (the trade agent never pitches one), so each target's best deal without one is found.",
+      "keep": ["DL Hall"],
+      "keepNote": "Never offered, core or not, until Kyle says: his card of Dec 16 2026 (4:32 PM PST) answered \"Hold for now\" to \"Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?\". Since pitcher rates v1 (#258) the model no longer counts Hall as core, so without this the finder would offer him.",
+      "coreAllowed": [],
+      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On values v3 (Dec 16 2026, night) the four fair gets send no core player.",
+      "minLineupPar2027": 10,
+      "minLineupPar2027Note": "Round 2: Kyle's direction is \"Compete for the NL East\" in 2027. A get must raise Gwinnett's 2027 lineup by at least 10 points above replacement (about $1.8M of value) after what Gwinnett sends: the 2027 holes (3B, then the sixth starter and catcher on the plan's roster), not a salary saving that lowers the lineup. Of the five gets of Dec 11, three lowered it (Royce Lewis -15, Spencer Horwitz -15, Eury Perez -22)."
     }
   },
   "budget": {
@@ -372,7 +386,7 @@
     "backups": 3,
     "must": ["Chris Sale"],
     "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply).",
-    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez"],
-    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST. The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
+    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
+    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
   }
 }

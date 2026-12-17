@@ -67,7 +67,7 @@ def main() -> None:
           f"{int(qs.sum())} QS = {qs.sum() / gs.sum():.1%})")
 
     # Test on 2026 with the point-in-time projection (v0b, from 2023-25).
-    proj = P.project_all(data, ppl, 2026)
+    proj = P.project_all(data, ppl, 2026, pitcher_model=None)
     rows = []
     for pid, c in counts[2026].items():
         pr = proj.get(pid)

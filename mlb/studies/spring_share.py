@@ -39,7 +39,7 @@ def band(s: float) -> str:
 def rows(data, ppl) -> list[dict]:
     out = []
     for T in TARGETS:
-        projs = P.project_all(data, ppl, T, level_target=True)
+        projs = P.project_all(data, ppl, T, level_target=True, pitcher_model=None)
         actual = data.get((T, "MLB"), {})
         for pid, pr in projs.items():
             a = actual.get(pid)
