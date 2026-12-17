@@ -1,0 +1,196 @@
+{
+ "study": "fypd-v1",
+ "prereg": "studies/PREREG-fypd-v1.md",
+ "run": "2026-12-17",
+ "inputs": {
+  "summary": "/mnt/project-files/mlb-valuation/values-2027-rule-summary.json",
+  "season": 2027,
+  "variant": "rule",
+  "playing_time": "pt-v1",
+  "price_per_par": 182649.0,
+  "replacement": {
+   "C": 1.813,
+   "SS": 1.981,
+   "2B": 1.968,
+   "3B": 2.075,
+   "1B": 1.926,
+   "OF": 1.947,
+   "UT": 2.075,
+   "SP": 8.841,
+   "RP": 1.838
+  }
+ },
+ "curve_picks_signed": 9777,
+ "test_rows": 2603,
+ "curve_m": [
+  {
+   "bucket": "1-5",
+   "HS": 41.729,
+   "college": 54.341
+  },
+  {
+   "bucket": "6-10",
+   "HS": 23.684,
+   "college": 31.531
+  },
+  {
+   "bucket": "11-20",
+   "HS": 15.568,
+   "college": 22.68
+  },
+  {
+   "bucket": "21-30",
+   "HS": 9.769,
+   "college": 9.933
+  },
+  {
+   "bucket": "31-50",
+   "HS": 10.93,
+   "college": 8.285
+  },
+  {
+   "bucket": "51-75",
+   "HS": 5.031,
+   "college": 8.53
+  },
+  {
+   "bucket": "76-100",
+   "HS": 2.286,
+   "college": 7.208
+  },
+  {
+   "bucket": "101-150",
+   "HS": 2.439,
+   "college": 4.491
+  },
+  {
+   "bucket": "151-200",
+   "HS": 2.637,
+   "college": 2.424
+  },
+  {
+   "bucket": "201-300",
+   "HS": 0.843,
+   "college": 2.44
+  },
+  {
+   "bucket": "301+",
+   "HS": 1.176,
+   "college": 0.436
+  }
+ ],
+ "primary": {
+  "pooled": {
+   "n": 1040,
+   "share_with_value": 0.2154,
+   "C0": {
+    "spearman": 0.3257,
+    "top10_share": 0.5403
+   },
+   "C1": {
+    "spearman": 0.3345,
+    "top10_share": 0.515
+   }
+  },
+  "2017": {
+   "n": 348,
+   "share_with_value": 0.1897,
+   "C0": {
+    "spearman": 0.273,
+    "top10_share": 0.4631
+   },
+   "C1": {
+    "spearman": 0.3112,
+    "top10_share": 0.451
+   }
+  },
+  "2018": {
+   "n": 343,
+   "share_with_value": 0.242,
+   "C0": {
+    "spearman": 0.3546,
+    "top10_share": 0.4331
+   },
+   "C1": {
+    "spearman": 0.3393,
+    "top10_share": 0.4346
+   }
+  },
+  "2019": {
+   "n": 349,
+   "share_with_value": 0.2149,
+   "C0": {
+    "spearman": 0.3435,
+    "top10_share": 0.6837
+   },
+   "C1": {
+    "spearman": 0.3525,
+    "top10_share": 0.6585
+   }
+  }
+ },
+ "all_signed": {
+  "pooled": {
+   "n": 2603,
+   "share_with_value": 0.1106,
+   "C0": {
+    "spearman": 0.3243,
+    "top10_share": 0.6443
+   },
+   "C1": {
+    "spearman": 0.3287,
+    "top10_share": 0.6142
+   }
+  },
+  "2017": {
+   "n": 916,
+   "share_with_value": 0.0961,
+   "C0": {
+    "spearman": 0.2974,
+    "top10_share": 0.6011
+   },
+   "C1": {
+    "spearman": 0.3049,
+    "top10_share": 0.6013
+   }
+  },
+  "2018": {
+   "n": 839,
+   "share_with_value": 0.1216,
+   "C0": {
+    "spearman": 0.3609,
+    "top10_share": 0.5986
+   },
+   "C1": {
+    "spearman": 0.3628,
+    "top10_share": 0.5486
+   }
+  },
+  "2019": {
+   "n": 848,
+   "share_with_value": 0.1156,
+   "C0": {
+    "spearman": 0.314,
+    "top10_share": 0.7024
+   },
+   "C1": {
+    "spearman": 0.3181,
+    "top10_share": 0.6746
+   }
+  }
+ },
+ "pipeline_rank": {
+  "n": 470,
+  "spearman_vs_v": 0.3201,
+  "C0_same_rows": 0.3989,
+  "C1_same_rows": 0.3801
+ },
+ "c1_minus_c0": 0.0088,
+ "years_c1_at_least_c0": 2,
+ "chosen": "pick",
+ "moved": {
+  "n": 882,
+  "up": 376,
+  "down": 506
+ }
+}
