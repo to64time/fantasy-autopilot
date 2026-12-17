@@ -234,3 +234,19 @@ def test_scoring_matches_the_shared_golden_fixture():
     rs = scoring.load_ruleset(scoring.REPO / golden["ruleset"])
     for line in golden["lines"]:
         assert rs.score(line["stats"], golden["position"]) == pytest.approx(line["points"], abs=1e-6), line["name"]
+
+
+def test_replacement_file_by_reading_and_the_switch_back(tmp_path, monkeypatch):
+    """PREREG-values-v3.md: a season's replacement file gives each reading's rates; none, or FA_MLB_REPL=projected,
+    leaves the projections' own (None)."""
+    import json
+
+    body = {"season": 2027, "seasons": [2026, 2025],
+            "readings": {"rule": {"rates": {"C": 1.5, "SP": 7.0}}, "observed": {"rates": {"C": 1.4, "SP": 7.0}}}}
+    f = tmp_path / "replacement-2027.json"
+    f.write_text(json.dumps(body))
+    got = V.load_replacement(2027, "observed", f)
+    assert got["rates"]["C"] == 1.4 and got["seasons"] == [2026, 2025] and got["source"] == f.name
+    assert V.load_replacement(2027, "rule", tmp_path / "none.json") is None
+    monkeypatch.setenv("FA_MLB_REPL", "projected")
+    assert V.load_replacement(2027, "rule", f) is None
