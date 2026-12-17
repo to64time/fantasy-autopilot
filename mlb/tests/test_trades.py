@@ -185,6 +185,23 @@ def test_a_block_note_asking_for_prospects_needs_a_young_player_in_the_deal():
     assert T.Finder.unrealistic(lv, "P", [], [vet]) == "its block note asks for prospects"
 
 
+def test_a_core_player_goes_only_by_name_on_kyles_word():
+    hall = player("DL Hall", {"RP"}, 100, "G", [("TC", 1e6)] * 5, age=28.0)
+    marte = player("Ketel Marte", {"2B"}, 500, "G", [("guaranteed", 15e6)] * 5, age=33.0)
+    spare = player("Spare", {"C"}, 50, "G", [("TC", 1e6)] * 5, age=28.0)
+    core = {id(hall): "DL Hall", id(marte): "Ketel Marte"}
+
+    def may(rz, p):
+        return T.Finder.may_give(SimpleNamespace(rz=rz, core=core), p)
+
+    off = T.Realism(core_gives=False)
+    assert not may(off, hall) and not may(off, marte) and may(off, spare)
+    named = T.Realism(core_gives=False, core_allowed=("DL Hall",))
+    assert may(named, hall) and not may(named, marte)
+    assert may(T.Realism(), marte)  # coreGives on (the default): every player may go
+    assert T.Realism.of({"trades": {"realism": {"coreGives": False, "coreAllowed": ["DL Hall"]}}}).core_allowed == ("DL Hall",)
+
+
 # --- inputs --------------------------------------------------------------------------------------------------------
 
 def test_trade_inputs_quote_their_sources():

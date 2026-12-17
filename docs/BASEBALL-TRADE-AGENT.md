@@ -34,8 +34,9 @@ The sheet in its order (the trade finder's package deals first, then its listed 
    CBA's "deemed lopsided" rule). No core player (the finder's `givesCore`) unless the sheet's offer says `allowCore`,
    set on Kyle's word only.
 3. **The right GM**: the team's owner in `trade-agent.json` `owners` (Slack user id, matched from the AAA Slack's names
-   and FODS's owners, Dec 11 2026), not gone from the Slack. Rochester and Sacramento have none yet (`noOwner`): Kyle
-   says who owns them.
+   and FODS's owners, Dec 11 2026), not gone from the Slack. Rochester is Brandon (U0C3VNNDLFN) since round 2, from
+   the commissioner's #general post of Sep 22 2026 ("New redwings owner"); Sacramento has none yet (`noOwner`): Kyle
+   says who owns it.
 4. **Not twice**: an offer waiting for Approve or the send, sent, or failed is never picked again; one Kyle rejected waits
    30 days, one he let expire 7.
 5. **One talk a team**: no new offer to a team with an open talk; a player in an open offer is in no other; after a pass
@@ -47,8 +48,8 @@ Each pick then goes through the autopilot (`leagues/autopilot.json` `gwinnett` `
 day per owner, 48 hours between messages, quiet 11 PM-8 AM) and is journaled. Whatever the tier says, a pitch is only
 ever recorded to wait for Kyle's Approve: a Gwinnett `trade_propose` row (`leagues/leagues.json` `gwinnett`
 `automation.trade_propose`: approve), good for 24 hours, and **one push** with Approve / Reject showing the exact words
-and who gets them, then why it was picked (`pitchWhy`, round 2): "Gwinnett: Bryan Reynolds starts at OF in 2027, +51
-lineup points in 2027, 2027 salary -$0.4M. Syracuse Mets: +$8.0M of value by their own reading, 1.08x the talent they
+and who gets them, then why it was picked (`pitchWhy`, round 2): "Gwinnett: Bryan Reynolds starts at OF in 2027, +43
+lineup points in 2027, 2027 salary -$7.4M. Syracuse Mets: +$13.1M of value by their own reading, 0.87x the talent they
 send, salary aside, he is on their trade block." While `SLACK_BASEBALL_SEND_TOKEN` is not set, the push ends with a
 line saying an Approve waits for it (`CANNOT_SEND`).
 
@@ -98,14 +99,17 @@ The first week (Dec 12-16) made ten pitches, two a day, all pushed (Slack and th
 but the two of Dec 16. Six were salary moves for nothing back; most gets lowered Gwinnett's 2027 lineup. And
 `SLACK_BASEBALL_SEND_TOKEN` was never set on Trigger.dev (Production's variables read Dec 16: names only), so no
 Approve could have sent. Round 2: the finder's new realism rules and needs (`docs/BASEBALL-TRADES.md` → Round 2), a
-sheet of Dec 16 from today's roster, gets only, and the why line in each push.
+sheet from today's roster, gets only, and the why line in each push. On the playing-time model v1 the sheet has no fair
+get without a core player (11 salary moves only), so the agent pitches nothing until one appears or Kyle names a core
+player who may go (`offseason-2027.json` `trades.realism.coreAllowed`, then `fa-mlb trades --today --offers`): with DL
+Hall, Reynolds from Syracuse for Musgrove + DL Hall.
 
 ## Open
 
 - **The send token**: Kyle pastes the "Gwinnett pitches" app's user token (app A0CRW72GA76, OAuth & Permissions) into
   Trigger.dev Production as `SLACK_BASEBALL_SEND_TOKEN` himself (SETUP §17). Until then no pitch can go.
-- Owners for Rochester (FODS "Birddawg41"; Slack "Rochester Red Wings (Kev)" U07RKS4RS69 or "Red Wings (Brandon)"
-  U0C3VNNDLFN?) and Sacramento (FODS "Joe"; Slack "Joe Henderson" U09L2DNGXB9 names no team): Kyle's word.
+- The owner for Sacramento (FODS "Joe"; Slack "Joe Henderson" U09L2DNGXB9 names no team): Kyle's word. Rochester is
+  Brandon ("Red Wings (Brandon)", U0C3VNNDLFN) from Justin's #general post of Sep 22 2026; Kyle's word overrides it.
 - The reply words are a first set: a reply read wrong is still pushed with its words, so Kyle sees it either way.
 - From the 2027 deal phase (Jun 16 by the working dates), the deadline plan's pitches come first, ahead of this sheet,
   through the same picker and Approve (`withDeadlinePitches`; docs/BASEBALL-DEADLINE.md).

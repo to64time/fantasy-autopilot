@@ -72,6 +72,8 @@ class Realism:
     rebuild_youth: bool = False
     core_gives: bool = True
     young_age: int = 25
+    # Core players Kyle has said may go (by name), even with `coreGives` off; the sheet marks their offers `allowCore`.
+    core_allowed: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, inputs: dict) -> "Realism":
@@ -87,7 +89,8 @@ class Realism:
                    talent_floor=float(r.get("talentFloor", 0.0)),
                    min_lineup_2027=None if lineup is None else float(lineup),
                    rebuild_youth=bool(r.get("rebuildYouth", False)), core_gives=bool(r.get("coreGives", True)),
-                   young_age=int(r.get("youngAge", 25)))
+                   young_age=int(r.get("youngAge", 25)),
+                   core_allowed=tuple(str(n) for n in r.get("coreAllowed", [])))
 
     @property
     def retain(self) -> tuple[float, ...]:
@@ -403,6 +406,10 @@ class Finder:
         d = self.teams[team].direction
         return max(MIN_GAIN, self.rz.premium * sum(max(0.0, surplus_view(p, d)) for p in gets))
 
+    def may_give(self, p: V.PlayerValue) -> bool:
+        """A core player goes only with `coreGives` on or by name in `coreAllowed` (Kyle's word)."""
+        return self.rz.core_gives or id(p) not in self.core or self.core[id(p)] in self.rz.core_allowed
+
     def is_young(self, p: V.PlayerValue) -> bool:
         return (p.age is not None and p.age <= self.rz.young_age) or bool(p.fods and getattr(p.fods, "milb", False))
 
@@ -476,7 +483,7 @@ class Finder:
         player is offered; `unrealistic` drops the deals a GM would laugh at."""
         ideas: list[Idea] = []
         rz = self.rz
-        gives = [(p, r) for p, r in self.gives if rz.core_gives or id(p) not in self.core]
+        gives = [(p, r) for p, r in self.gives if self.may_give(p)]
         for g_free, x in self.targets(max_targets, min_add):
             t = self.teams[x.fods.team]
             need = self.needs(t.name, [x])
@@ -537,7 +544,7 @@ class Finder:
                     if (id(p), r) not in self.alone:
                         continue
                     for q in [None] + [q for q, rq in self.gives if q is not p and not rq
-                                       and (self.rz.core_gives or id(q) not in self.core)]:
+                                       and self.may_give(q)]:
                         combo = [(p, r)] + ([(q, 0.0)] if q else [])
                         if self.unrealistic(t.name, [], [c[0] for c in combo]):
                             continue

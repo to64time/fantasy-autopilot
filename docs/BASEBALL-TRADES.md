@@ -71,6 +71,8 @@ player).
   lowered it); `coreGives` false (no core player offered, for gets or as a sweetener); `rebuildYouth` with `youngAge`
   25 (a rebuilding team gets a young player or a minor leaguer as the main piece, a retooling team never swaps its young
   regular for an older one, and a block note asking for prospects needs a young player in the deal: `unrealistic`).
+  `coreAllowed` names the core players Kyle says may go (`Finder.may_give`; empty until his word): their gets are
+  found, and the sheet marks each such offer `allowCore` so the trade agent may pitch it.
 - **Moves** (`moves`, `what_it_takes`, `bad_contracts`): each guaranteed contract that costs more than it adds, with at
   most one sweetener and the cover; where none is fair, the cheapest package any team accepts; and the release instead
   (75% of the current season, 50% of later ones; 2027 taken as current).
@@ -86,14 +88,20 @@ finder assumes so)?
 
 ## Round 2 (Dec 16 2026, rule scoring, today's roster)
 
-Gwinnett as it stands: 967 PAR in 2027 (18th); its holes, by what a starter adds, are 3B, the outfield, then the sixth
-SP and C. Six fair gets (five listed), every one raising the 2027 lineup and each partner getting 0.83-1.13x the talent
-it sends: Drew Rasmussen from Durham for Sogard + Luis Gil (+78 points, SP), Bryan Reynolds from Syracuse for Winker +
-Roupp (+51, OF, on Syracuse's block), Andy Pages (Indianapolis), Byron Buxton (Toledo), Heliot Ramos (Nashville), Jake
-McCarthy (Oklahoma City, on its block). The first two fit together: +132 lineup points in 2027 for $6.0M more 2027
-salary. 23 salary moves remain on the sheet, every one lowering the 2027 lineup; the agent pitches gets only
-(`leagues/baseball/trade-agent.json` `kinds`). From the plan's roster (signings made) one get is left (Rasmussen).
-Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's) and `/mnt/project-files/mlb-trades/` (the plan's).
+On the playing-time model v1 (PR #261, merged the same afternoon; `docs/BASEBALL-PLAYING-TIME.md`): Gwinnett as it
+stands is 715 PAR in 2027 (18th, 8th in the NL, 2nd in the NL East). **No fair get exists without a core player**
+(Marte, Holliday, DL Hall): the new playing time leaves Gwinnett's spare parts with almost no talent a partner would
+take (Winker, Luis Gil, Musgrove under 1 PAR of 2027 value, Sogard 6, Roupp 7), so every get fails the 0.8 floor or
+the +10 lineup points. Looser floors (0.6, 0.7) find none either. The sheet holds 11 salary moves, every one lowering
+the 2027 lineup by 12-68 points; the agent pitches gets only (`leagues/baseball/trade-agent.json` `kinds`), so it
+pitches nothing until a fair get appears or Kyle says otherwise.
+
+With DL Hall allowed (`coreAllowed: ["DL Hall"]`, tried Dec 16, not in force): one get, Bryan Reynolds (OF, 32, $13.34M
+through 2031, on Syracuse's block; Syracuse rebuilds) for Joe Musgrove + DL Hall: +43 lineup points in 2027, 2027
+salary -$7.4M (Musgrove's $20M goes) but +$11-12.5M a season 2028-31, Gwinnett +$8.8M of value, Syracuse +$13.1M and
+0.87x the talent it sends. Before the playing-time model (the first run of the day) the finder had six gets with no
+core player, Rasmussen (Durham) and Reynolds (for Winker + Roupp) together +132 points; v1 values Winker, Gil and Roupp
+far lower, so those are gone. Tables: `/mnt/project-files/mlb-trades/today/` (the sheet's).
 
 ## First run (Dec 11 2026, rule scoring)
 

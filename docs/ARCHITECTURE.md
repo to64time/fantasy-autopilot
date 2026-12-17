@@ -882,7 +882,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
-  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time); `qs.py` quality starts (v1, fit on
+  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time, replaced in every tool by
+  `pt.py` playing-time model v1 (Session 6r, Dec 16 2026, `docs/BASEBALL-PLAYING-TIME.md`: MLB PA / outs 1-3 seasons
+  ahead from the lines, the 40-man rosters at the season's end and on Dec 1, injured-list days and elbow placements; a
+  hurdle model per side and horizon, fit in `mlb/models/pt-v1.json` with a checksum; `pt.project` is what `fa-mlb`
+  commands read, `FA_MLB_PT=off` gives Marcel's back; `value.py` takes 2028-2031 from it; `lines.affiliated` drops the
+  Mexican League rows the Stats API files under Triple-A through 2019, opt-in)); `qs.py` quality starts (v1, fit on
   exact 2025 counts from `statsapi.day_stats`); `fods.py` FODS rosters (from the project files, never git) and the
   FODS-to-MLBAM linker; `value.py` replacement by slot (scarcest first, 10 left over, utility never below a position),
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
@@ -1377,7 +1382,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `base`, `fills2027` and `partnerTalentRatio`; the settings' `kinds` (an offer of another kind skips first);
   `pitchWhy` (the 2027 slot, lineup points and salary for Gwinnett, the partner's gain, ratio and block) on each pick.
 - `mlb/src/fa_mlb/trades.py`, round 2: `Realism` `talent_floor`, `min_lineup_2027`, `core_gives`, `rebuild_youth`,
-  `young_age`; `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
+  `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
+  offer `allowCore`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
   `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
 - `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
   `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:

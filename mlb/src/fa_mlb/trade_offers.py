@@ -137,8 +137,11 @@ def from_result(res: dict, run, as_of: str | None = None, base: str | None = Non
         out = []
         for i, r in zip(ideas, T.idea_rows(ideas, f)):
             t = f.teams[i.partner]
-            out.append(_offer(source, i.partner, ids.get(i.partner), t.direction, side(i.gives, i.retain),
-                              side(i.gets, {}), r))
+            o = _offer(source, i.partner, ids.get(i.partner), t.direction, side(i.gives, i.retain), side(i.gets, {}), r)
+            # A core player Kyle named in `coreAllowed` may be pitched (the agent skips any other core give).
+            if o["givesCore"] and all(n in f.rz.core_allowed for n in o["givesCore"]):
+                o["allowCore"] = True
+            out.append(o)
         return out
 
     listed = {id(i) for i in res["ideas"]}

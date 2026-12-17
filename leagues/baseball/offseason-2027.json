@@ -351,6 +351,8 @@
       "youngAgeNote": "Round 2: a team whose FODS block note asks for prospects (\"ONLY want very good or top prospects near MLB\", \"Prospects\", \"looking for SP specs\") gets an offer only if Gwinnett sends a player this young or a minor leaguer.",
       "coreGives": false,
       "coreGivesNote": "Round 2: the gets never offer a core player (the trade agent never pitches one), so each target's best deal without one is found.",
+      "coreAllowed": [],
+      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On the playing-time model v1 (Dec 16 2026) no fair get exists without one; with DL Hall allowed: Bryan Reynolds from Syracuse for Joe Musgrove + DL Hall.",
       "minLineupPar2027": 10,
       "minLineupPar2027Note": "Round 2: Kyle's direction is \"Compete for the NL East\" in 2027. A get must raise Gwinnett's 2027 lineup by at least 10 points above replacement (about $1.8M of value) after what Gwinnett sends: the 2027 holes (3B, then the sixth starter and catcher on the plan's roster), not a salary saving that lowers the lineup. Of the five gets of Dec 11, three lowered it (Royce Lewis -15, Spencer Horwitz -15, Eury Perez -22)."
     }
@@ -382,7 +384,7 @@
     "backups": 3,
     "must": ["Chris Sale"],
     "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply).",
-    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez"],
-    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST. The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
+    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
+    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
   }
 }

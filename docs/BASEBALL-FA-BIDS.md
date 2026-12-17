@@ -51,7 +51,29 @@ that length (the offseason planner's).
   walk-away), and opens at the plan's price from **`lateFrom` (Feb 1 2027)** if nobody bids. A waiting primary keeps
   its price in the budget.
 
-## The plan (Dec 16 2026: Kyle's Sale swap, refit for his four depth tenders)
+## The plan (Dec 16 2026: on the playing-time model v1, Kyle's card "Rewrite it with v1")
+| | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
+|---|---|---|---|---|---|---|
+| 1 | Chris Sale, SP | now (Kyle's pick: `bidStrategy.must`) | 2 | $15.10M (54.3) | $23.48M (84.5) | Oklahoma City 86.0 |
+| 2 | Ramon Laureano, OF | now (no rival tops the walk-away) | 5 | $1.52M (9.1) | $2.59M (15.6) | Columbus 13.0 |
+| 3 | Ian Happ, OF | now (no rival tops the walk-away) | 5 | $6.79M (40.7) | $11.29M (67.8) | Indianapolis 64.1 |
+| 4 | Randy Arozarena, OF | now (scarce) | 5 | $9.70M (58.2) | $15.47M (92.9) | Indianapolis 92.2 |
+| 5 | Alec Bohm, 3B | now (scarce) | 5 | $7.97M (47.8) | $12.28M (73.7) | Toledo 75.5 |
+| 6 | David Bednar, RP | answer | 5 | $4.28M (25.6) | $6.57M (39.4) | Toledo 39.7 |
+| 7 | Michael King, SP | answer | 5 | $5.38M (32.3) | $7.53M (45.2) | Oklahoma City 50.4 |
+| b1 | Jesus Luzardo, SP | now | 5 | $11.01M | $16.06M | Oklahoma City 104.9 |
+| b2 | Sean Newcomb, RP/SP | answer | 3 | $4.41M | $6.36M | El Paso 32.5 |
+| b3 | Alex Vesia, RP | answer | 5 | $2.36M | $3.17M | El Paso 21.2 |
+
+The seven primaries cost **$50.74M at the likely prices**, $79.25M at the walk-aways (the budget stops a bid that
+would pass $264M). On v1's playing time Gwinnett's best 2027 lineup goes from 715 to 1,199 points above replacement:
+**5th of 30, 3rd in the NL, 1st in the NL East**. The refit's list below scores 1,119 on v1 (6th, 4th in the NL, 1st
+in the NL East) for $0.71M more. v1 (`docs/BASEBALL-PLAYING-TIME.md`) gives older regulars less time than Marcel's
+rule, so values and prices fall for veterans and the same room buys more players. Drew Sommers (RP), the model's pick
+for the eighth spot, is not on AAA's free-agent list and is in `notInPool`. Caveat: the 0.62 market factor was set on
+Marcel-era values and the other teams do not price with v1, so the walk-aways matter more than before.
+
+### The refit before it (Dec 16 2026: Kyle's Sale swap, refit for his four depth tenders; replaced the same day)
 | | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
 |---|---|---|---|---|---|---|
 | 1 | Chris Sale, SP | now (Kyle's pick: `bidStrategy.must`) | 2 | $16.53M (59.5) | $24.64M (88.7) | Oklahoma City 94.3 |
@@ -65,8 +87,8 @@ that length (the offseason planner's).
 | b3 | Yandy Diaz, 1B/DH | now | 3 | $12.30M | $18.23M | Buffalo 93.6 |
 
 The six primaries cost **$51.45M at the likely prices** (FODS's $10,000 steps counted), $78.7M if every one went to
-its walk-away, which the budget stops: a bid waits when it would pass $264M. With them Gwinnett's best 2027 lineup goes
-from 967 to 1,429 points above replacement: **5th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd).
+its walk-away, which the budget stops: a bid waits when it would pass $264M. With them (on Marcel's playing time)
+Gwinnett's best 2027 lineup goes from 967 to 1,429 points above replacement: **5th of 30, 3rd in the NL, 1st in the NL East** (from 18th, 8th and 2nd).
 **Kyle's swap** (his card, Dec 16 1:01 PM PST, "Swap Sale in for Luzardo"): the model's own pick was Luzardo (29, five
 years); Sale (38, two years) costs the same, adds more in 2027 and is Jacksonville's best buy, and his walk-away (88.7
 points) is past what Jacksonville can bid for two years by the rival tracker's count (69). **The refit** (Kyle's card

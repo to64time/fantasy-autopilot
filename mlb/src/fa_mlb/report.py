@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fods, idmaps, lines as L, project as P, scoring, value as V
+from . import fods, idmaps, lines as L, pt as PT, scoring, value as V
 from .http import PoliteClient
 
 
@@ -30,7 +30,7 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
             projections: dict | None = None, people=None) -> Run:
     if projections is None:
         data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
-        projections = P.project_all(data, ppl, season)
+        projections = PT.project(client, data, ppl, season)
     fp, teams, meta = fods.load_rosters(rosters)
     if people is None:
         people, _ = idmaps.stats_people(client, [season - 3, season - 2, season - 1])
@@ -122,6 +122,8 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
         "market_contracts": run.price["n"],
         "link": {k: (len(v) if isinstance(v, list) else v) for k, v in run.link.items()},
         "directions": V.DIRECTIONS, "arb_share": V.ARB_SHARE,
+        # Who set the projections' playing time: "pt-v1" (pt.py, studies/PREREG-playing-time-v1.md) or Marcel's.
+        "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
     }
     p = out / f"values-{tag}-summary.json"
     p.write_text(json.dumps(summary, indent=2, ensure_ascii=False))

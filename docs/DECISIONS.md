@@ -1036,3 +1036,14 @@ Kept verbatim so nothing of the old wording is lost.
   the four moved to `leagues/baseball/offseason-moves.json` `tenders.tender`, and `bidStrategy.gwinnett.tenders`
   $9.2M: the bids' room under the $264M ceiling falls from $55.05M to $51.93M (the bid list's refit is the bids
   thread's).
+
+**Dec 16** (Wed, about 1:46 PM-3:00 PM PST; the project chat, then the thread "Build the playing-time model")
+- **"start building them all if you can"**, on the coordinator's list of what is left on baseball; item 1 is the
+  playing-time model (`mlb/src/fa_mlb/pt.py`, `docs/BASEBALL-PLAYING-TIME.md`): pre-registered, it won all six
+  decisions, so every `fa-mlb` tool projects MLB playing time through `mlb/models/pt-v1.json` (`FA_MLB_PT=off` for
+  Marcel's).
+- On "Rewrite Gwinnett's free-agent bid list with the new playing-time model?": **"Rewrite it with v1"** (3:00 PM PST,
+  his card in that thread). `fa-mlb bids --write-plan` on v1 over the refit's settings (his four depth tenders, $51.93M):
+  `leagues/baseball/offseason-moves.json` `bids` (Sale, Laureano, Happ, Arozarena, Bohm now; Bednar, Michael King
+  answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
+  the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
