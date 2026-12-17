@@ -75,7 +75,11 @@
   "teamControl": {
     "salary": null,
     "assumed": 780000,
-    "source": "FODS /baseball/team-control (Dec 10): \"The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work.\" Accept = the league's TC salary for the season; non-tender = free agent with no dead cap (aaa-cba Team Control). The planner assumes the 2027 minimum until Justin sets it."
+    "source": "FODS /baseball/team-control (Dec 10): \"The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work.\" Accept = the league's TC salary for the season; non-tender = free agent with no dead cap (aaa-cba Team Control). The planner assumes the 2027 minimum until Justin sets it.",
+    "kyleTenders": {
+      "players": ["Pedro Pages", "Alex Lange", "Jake Mangum", "Jared Young"],
+      "decided": "Kyle's card, Wed Dec 16 2026 1:32 PM PST: \"Tender all four\" on \"Tender Pages, Lange, Mangum and Young for depth instead of letting them go?\" (the spring plan, fa-mlb spring: +104-112 simulated points for about $3.12M; Pages the only real backup catcher)"
+    }
   },
   "arbitration": {
     "rule": "aaa-cba Arbitration: the player's real-life arbitration salary; accept it or decline (he becomes a free agent). Non-Tendered Players: if his MLB club non-tendered him, Gwinnett still controls him through his control years and may match the contract he signs in real life, or decline.",
@@ -355,8 +359,8 @@
     "gwinnett": {
       "payroll": 202873067,
       "payrollSource": "FODS 2027 Total Payroll on Gwinnett's roster page, the desk's read of Wed Dec 16 2026 (after the Woodruff restructure: 2027 $14,514,448, 2031 $43,514,448; 'Restructures 1/1')",
-      "tenders": 6080000,
-      "tendersSource": "the planner's tender calls (offseason-moves.json tenders: Holliday, Hall, Roupp, Sogard, Nunez, Loftin at the $780,000 minimum, Blanco $1.4M); FODS carries them at $0 until tendered"
+      "tenders": 9200000,
+      "tendersSource": "the tender list (offseason-moves.json tenders: Holliday, Hall, Roupp, Sogard, Nunez, Loftin, and Kyle's four depth tenders of Dec 16 2026, Pages, Lange, Mangum, Young, at the $780,000 minimum; Blanco $1.4M); FODS carries them at $0 until tendered"
     },
     "rivalRoom": "Each rival's 2027 room = the $244M line - FODS's 2027 Total Payroll (Dec 10/13 2026 reads; the sum of its guaranteed salaries where FODS shows none) - its team-control and arbitration starters' estimated cost. A team over the 2026 line may go over again by as much as it did; one under stays under.",
     "rivalDirection": "The trade finder's: what a team said (trades.directions), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).",
@@ -367,6 +371,8 @@
     "maxSignings": 8,
     "backups": 3,
     "must": ["Chris Sale"],
-    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply)."
+    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply).",
+    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
+    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
   }
 }

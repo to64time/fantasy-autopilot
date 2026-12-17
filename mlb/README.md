@@ -19,18 +19,22 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb txns --start 2024-01-01 --end 2025-12-31
 .venv/bin/fa-mlb asof --at 2025-07-02T13:00:00-04:00 --team 113
 .venv/bin/fa-mlb callups --season 2025
+.venv/bin/fa-mlb pt                               # playing time (Marcel, share floor, model v1 h = 1-3): /mnt/project-files/mlb-playing-time/
 .venv/bin/fa-mlb values                           # player values: tables in /mnt/project-files/mlb-valuation/
 .venv/bin/fa-mlb offseason                        # Gwinnett's 2027 offseason plan: tables in /mnt/project-files/mlb-offseason/
 .venv/bin/fa-mlb trades                           # Gwinnett's trade finder: tables in /mnt/project-files/mlb-trades/
 .venv/bin/fa-mlb bids                             # Gwinnett's free-agent bids (--write-plan for the autopilot): /mnt/project-files/mlb-bids/
 .venv/bin/fa-mlb prospects                        # draft and prospect board: tables in /mnt/project-files/mlb-prospects/
+.venv/bin/fa-mlb spring                           # Gwinnett's Opening Day roster plan: tables in /mnt/project-files/mlb-spring/
 .venv/bin/fa-mlb pitches pull --minutes 600       # every MLB pitch since 2015 and Triple-A since 2022 (docs/MLB-PITCHES.md)
 .venv/bin/fa-mlb pitches status | pack | build | verify   # what is kept; fold into the store; the season tables; a check
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
 .venv/bin/python studies/backtest_v0.py           # projection v0/v0b vs last season and a 3-year average
+.venv/bin/python studies/playing_time_v1.py       # playing-time model v1 vs Marcel (needs the fit extra: uv pip install -e '.[fit]')
 .venv/bin/python studies/qs_v1.py                 # quality-start model v1 vs v0 (exact counts, ~400 day requests)
 .venv/bin/python studies/prospects_v1.py          # prospect values: minor-league line vs level and age; the draft curve
 .venv/bin/python studies/fods_points_check.py     # the ruleset against FODS's 2026 point totals
+.venv/bin/python studies/spring_share.py          # the spring plan's MLB playing time: Marcel's floor vs the MLB share
 .venv/bin/python studies/pitcher_rates_v1.py      # pitch-level features vs v0b's pitcher rates (PREREG-pitcher-rates-v1.md)
 .venv/bin/python -m pytest
 ```
@@ -78,7 +82,8 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/lines.py` | Stats API season lines per level as `b_*` / `p_*` / `f_*` counts (fielding, catching, pickoffs, inherited runners) |
 | `src/fa_mlb/scoring.py` | The league's points ruleset in Python; readings `rule` and `observed` |
 | `src/fa_mlb/qs.py` | Quality starts: the QS share model (v1 in use) and exact counts from day-by-day lines |
-| `src/fa_mlb/project.py` | Projection v0b: Marcel-style rates for every scored stat, Triple-A by MLE factors, playing time |
+| `src/fa_mlb/project.py` | Projection v0b: Marcel-style rates for every scored stat, Triple-A by MLE factors, Marcel's playing time |
+| `src/fa_mlb/pt.py` | Playing-time model v1: MLB PA / outs 1-3 seasons ahead from lines, 40-man rosters and injured-list moves; `project()` is what every tool reads; the fit in `mlb/models/pt-v1.json` (`docs/BASEBALL-PLAYING-TIME.md`) |
 | `src/fa_mlb/fods.py` | FODS rosters and contracts, the FODS-to-MLBAM linker |
 | `src/fa_mlb/value.py` | Replacement by slot, PAR, $ per PAR, contract surplus, the compete / retool / rebuild weights |
 | `src/fa_mlb/report.py` | `fa-mlb values`: the league, Gwinnett and free-agent tables and a summary |
@@ -88,8 +93,9 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/bids.py` | `fa-mlb bids`: each free agent priced against the other 29 teams' room and need, the likely and high prices, Gwinnett's walk-aways, now or answer, the autopilot's bid list (`--write-plan`; `docs/BASEBALL-FA-BIDS.md`) |
 | `src/fa_mlb/trades.py` | `fa-mlb trades`: fair gets, salary moves, bad contracts, young talent, the package and its re-spend (`docs/BASEBALL-TRADES.md`) |
 | `src/fa_mlb/prospects.py` | `fa-mlb prospects`: prospect values (M1), the draft curve, the 2026 class, Gwinnett's six picks in the bonus pool, farms, MiLB free agents (`docs/BASEBALL-DRAFT.md`) |
+| `src/fa_mlb/spring.py` | `fa-mlb spring`: Opening Day's 26-man from a simulated season of daily lineups, the depth chart, options, the 40-man and limits, call-up timing, QOs (`docs/BASEBALL-SPRING.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
-| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `pitcher_rates_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
+| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
 | `studies/fods_points_check.py` | Descriptive: the ruleset's points against FODS's 2026 totals |
 | `tests/` | pytest, no network |
 

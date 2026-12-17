@@ -61,6 +61,11 @@ class Projection:
     era: float = 0.0
     start_share: float = 0.0  # share of outs pitched in starts
     pa_per_g: float = 4.0
+    # Playing time two and three seasons ahead (h -> PA or outs) where playing-time model v1 set it (`pt.apply`);
+    # empty means `value.py`'s rule. `pt_model` names who set this season's time ("" = Marcel's).
+    pa_ahead: dict[int, float] = field(default_factory=dict)
+    outs_ahead: dict[int, float] = field(default_factory=dict)
+    pt_model: str = ""
 
 
 def _hit_counts(ln: SeasonLine) -> dict[str, float]:
@@ -413,12 +418,22 @@ def project_all(lines, people: dict[int, Person], season: int,
         pr = project_player(pid, h, people.get(pid), ctx)
         if pr:
             out[pid] = pr
-    model = load_pitcher_model() if pitcher_model == "auto" else pitcher_model
-    if model:
-        if pitch_table is None and model.get("adopted") == "v1":
-            from . import pitches as PX
-
-            path = PX.store_dir() / "derived" / "pitcher_season.parquet"
-            pitch_table = PX.load_pitcher_season(path) if path.exists() else None
-        apply_pitcher_model(out, model, pitch_table)
+    apply_adopted_pitcher_model(out, pitcher_model, pitch_table)
     return out
+
+
+def apply_adopted_pitcher_model(projs: dict[int, Projection], pitcher_model: dict | str | None = "auto",
+                                pitch_table: dict | None = None) -> str | None:
+    """The adopted pitcher-rates fit ("auto": `models/pitcher-rates.json` if there is one) on finished projections,
+    with the pitch tables from the store when the fit needs them. Run it after anything that reads v0b's rates as an
+    input it was fit on (the playing-time model's quality feature: `pt.project` calls this last). Returns the model
+    used, or None."""
+    model = load_pitcher_model() if pitcher_model == "auto" else pitcher_model
+    if not model:
+        return None
+    if pitch_table is None and model.get("adopted") == "v1":
+        from . import pitches as PX
+
+        path = PX.store_dir() / "derived" / "pitcher_season.parquet"
+        pitch_table = PX.load_pitcher_season(path) if path.exists() else None
+    return apply_pitcher_model(projs, model, pitch_table)

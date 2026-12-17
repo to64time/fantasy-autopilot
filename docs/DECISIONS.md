@@ -1014,7 +1014,39 @@ Kept verbatim so nothing of the old wording is lost.
   rival tracker's card). `leagues/baseball/offseason-2027.json` `bidStrategy.must` ["Chris Sale"]; Luzardo stays a
   backup.
 - On "Merge the free-agent bid plan (PR 256) and put it live?": **"Merge and deploy now"** (1:01 PM PST). PR #256
-  merged with the Sale swap and one Deploy jobs run.
+  merged with the Sale swap (main 5d4fa7c); GitHub refused the Deploy jobs run for the account's spending limit, so the
+  deploy waits on the PC deploy or the Jan 1 reset.
+- On "Deploy the bid plan from your PC, since GitHub refused the deploy?": **"Deploy from my PC"** (3:00 PM PST). The
+  first Remote Control session opened in his PDS folder (the only folder it served) and was stopped before it ran the
+  deploy; it needs the fantasy-autopilot folder added to Remote Control.
+- On "Merge the refit bid list (PR 259) right after the spring plan's PR 257?": **"Yes, merge after 257"** (3:00 PM
+  PST). The refit fits the $51.93M left after his four depth tenders; `bidStrategy.notInPool` skips players missing from
+  AAA's free-agent list.
+
+**Dec 16** (Wed, 12:05 PM PST; the project chat, then the thread "Plan Gwinnett's Opening Day roster")
+- **"lets start all of these"**, on the project chat's card of four baseball builds (the rival tracker, trade agent
+  round 2, FA bid strategy and the spring roster plan: the depth chart, prospect call-up timing, and the 40-man and AAA
+  roster limits for Opening Day on Mar 24 2027, under the CBA). The plan: `fa-mlb spring` (`docs/BASEBALL-SPRING.md`,
+  `leagues/baseball/spring-2027.json`); the call-ups in the lineups autopilot, each on his Approve as his Dec 11 card
+  says (`leagues/baseball/lineups.json` `spring`, `callUps`). The 15-point bar, three ideas a morning, the seven spring
+  mornings and FODS's way of counting starters are the build's picks: his word changes them.
+- On "Tender Pages, Lange, Mangum and Young for depth instead of letting them go?": **"Tender all four"** (1:32 PM PST,
+  his card in that thread; the spring plan's +104-112 simulated points for about $3.12M, Pages the only real backup
+  catcher). `leagues/baseball/offseason-2027.json` `teamControl.kyleTenders` (the offseason planner's calls follow it),
+  the four moved to `leagues/baseball/offseason-moves.json` `tenders.tender`, and `bidStrategy.gwinnett.tenders`
+  $9.2M: the bids' room under the $264M ceiling falls from $55.05M to $51.93M (the bid list's refit is the bids
+  thread's).
+
+**Dec 16** (Wed, about 1:46 PM-3:00 PM PST; the project chat, then the thread "Build the playing-time model")
+- **"start building them all if you can"**, on the coordinator's list of what is left on baseball; item 1 is the
+  playing-time model (`mlb/src/fa_mlb/pt.py`, `docs/BASEBALL-PLAYING-TIME.md`): pre-registered, it won all six
+  decisions, so every `fa-mlb` tool projects MLB playing time through `mlb/models/pt-v1.json` (`FA_MLB_PT=off` for
+  Marcel's).
+- On "Rewrite Gwinnett's free-agent bid list with the new playing-time model?": **"Rewrite it with v1"** (3:00 PM PST,
+  his card in that thread). `fa-mlb bids --write-plan` on v1 over the refit's settings (his four depth tenders, $51.93M):
+  `leagues/baseball/offseason-moves.json` `bids` (Sale, Laureano, Happ, Arozarena, Bohm now; Bednar, Michael King
+  answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
+  the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
 
 **Dec 16** (Wed, about 1:46-1:55 PM PST; the project chat, then the thread "Pull the pitch-level history")
 - **"start building them all if you can"**, on the project chat's list of what is left on the baseball side; one is the

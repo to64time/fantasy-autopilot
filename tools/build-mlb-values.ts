@@ -35,7 +35,12 @@ const PITCHER_SLOTS = new Set(["SP", "RP", "SP(relief)", "RP(starts)"]);
 const n = (s: string | undefined) => (s === undefined || s.trim() === "" ? undefined : Number(s));
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; replacement_points_per_opportunity: Record<string, number> };
+const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as {
+  season: number;
+  variant?: string;
+  playing_time?: string;
+  replacement_points_per_opportunity: Record<string, number>;
+};
 const rate = summary.replacement_points_per_opportunity;
 const players: Record<string, MlbValue> = {};
 const known = new Set<string>();
@@ -95,7 +100,10 @@ const date = args.date ?? new Date().toISOString().slice(0, 10);
 const file: MlbValuesFile = {
   season: summary.season,
   modelDate: date,
-  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values) and the prospect board (fa-mlb prospects)`,
+  model:
+    `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values` +
+    (summary.playing_time && summary.playing_time !== "marcel" ? `, playing time ${summary.playing_time}` : "") +
+    `) and the prospect board (fa-mlb prospects)`,
   sources: { values: args.values!, summary: args.summary!, prospects: args.prospects! },
   replacement: rate,
   players: Object.fromEntries(Object.entries(players).sort(([a], [b]) => a.localeCompare(b))),

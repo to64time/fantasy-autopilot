@@ -63,6 +63,7 @@ class Strategy:
     max_signings: int = 8
     backups: int = 3
     must: tuple[str, ...] = ()  # targets Kyle wants first, in this order, at the likely price (then the greedy rest)
+    not_in_pool: tuple[str, ...] = ()  # unrostered players missing from AAA's MLB free-agent list: no bid can reach them
 
     @classmethod
     def from_inputs(cls, inputs: dict) -> "Strategy":
@@ -79,6 +80,7 @@ class Strategy:
             max_signings=int(s.get("maxSignings", 8)),
             backups=int(s.get("backups", 3)),
             must=tuple(s.get("must", ())),
+            not_in_pool=tuple(s.get("notInPool", ())),
         )
 
 
@@ -304,7 +306,7 @@ def targets(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: S
     mults = O.mult(inputs)
     lo = money.minimum(run.season)
     fas = O.free_agents(run, inputs, money, gw_players, factor=1.0, min_value=strat.min_value, exclude=exclude)
-    fas = [f for f in fas if f.gw_2027 > 0][: strat.max_targets]
+    fas = [f for f in fas if f.gw_2027 > 0 and f.player.name not in strat.not_in_pool][: strat.max_targets]
     ts = [target(f, rv, run, mults, lo, strat, cache) for f in fas]
     time_targets(ts)
     return ts

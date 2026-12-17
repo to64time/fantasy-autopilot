@@ -169,10 +169,19 @@ def tender_calls(run: Run, inputs: dict, money: Money) -> list[Tender]:
             t.keep[d] = k
         t.needed = id(p) in needed
         out.append(t)
+    kyle = kyle_tenders(inputs)
     for t in out:
         t.call, t.why = call_for(t, "compete", money.minimum(years[0]))
+        if t.player.name.casefold() in kyle and not t.call.startswith("Tender"):
+            t.call, t.why = "Tender (Kyle)", kyle[t.player.name.casefold()]
     out.sort(key=lambda t: -t.keep["compete"])
     return out
+
+
+def kyle_tenders(inputs: dict) -> dict[str, str]:
+    """The team-control players Kyle chose to tender over the planner's call (teamControl.kyleTenders), name -> why."""
+    k = (inputs.get("teamControl") or {}).get("kyleTenders") or {}
+    return {n.casefold(): k.get("decided", "Kyle's call") for n in k.get("players", [])}
 
 
 DEPTH_COST = 1.3  # a depth tender is worth it only near the minimum: anyone else at the minimum fills the spot

@@ -887,7 +887,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
-  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time); `qs.py` quality starts (v1, fit on
+  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time, replaced in every tool by
+  `pt.py` playing-time model v1 (Session 6r, Dec 16 2026, `docs/BASEBALL-PLAYING-TIME.md`: MLB PA / outs 1-3 seasons
+  ahead from the lines, the 40-man rosters at the season's end and on Dec 1, injured-list days and elbow placements; a
+  hurdle model per side and horizon, fit in `mlb/models/pt-v1.json` with a checksum; `pt.project` is what `fa-mlb`
+  commands read, `FA_MLB_PT=off` gives Marcel's back; `value.py` takes 2028-2031 from it; `lines.affiliated` drops the
+  Mexican League rows the Stats API files under Triple-A through 2019, opt-in)); `qs.py` quality starts (v1, fit on
   exact 2025 counts from `statsapi.day_stats`); `fods.py` FODS rosters (from the project files, never git) and the
   FODS-to-MLBAM linker; `value.py` replacement by slot (scarcest first, 10 left over, utility never below a position),
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
@@ -1409,16 +1414,24 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   position-swap refused); `remote-browser.ts` posts JSON only for a named write.
 - `@fa/ingest` `mlb/schedule.ts` (MLB Stats API schedule with probables and posted orders: `parseMlbSchedule` by
   `officialDate`, `teamDays`, `firstPitchOf`), `mlb/transactions.ts` (`parseMlbRosterEvents`: IL placed, transferred,
-  activated, optioned, called up, DFA, released; trades left out), both under `SOURCES.mlbStatsApi`'s terms.
+  activated, optioned, called up, DFA, released; trades left out; `mlbPeopleUrl` / `parseMlbPeople`: where MLB has a
+  player now from his current roster entries, an MLB club's A/D*/MIN-RM, else a farm or winter club, else none), both
+  under `SOURCES.mlbStatsApi`'s terms.
 - `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
   appearance), `readDayRates`, `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
   probable, an RP by appearance rate), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
   caps; FODS's `BENCH` is the rules' `BN`), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
   (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
   the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a
-  call-up; an activation options someone first).
+  call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
+  (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, never one
+  of the last two catchers for a non-catcher (also on an IL activation), the
+  starters counted as FODS counts them by `fodsSpCounts`; option, 40-man, call-up; a player who cannot be optioned is
+  a need, no steps; `docs/BASEBALL-SPRING.md`).
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
-  `gwinnettMorningBooking` (booked by `daily-planner`), `gwinnettFollowUps` (2-hour slates, 40 min ahead),
+  `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
+  `runGwinnettSpring`, the call-ups only, snapshot `gwinnett-roster-check`, MLB's Opening Day checked against the
+  config, exception `gwinnett-season-dates`), `gwinnettFollowUps` (2-hour slates, 40 min ahead),
   `runGwinnettLineup` (MLB first, so a later slate whose plan matches the saved one opens no browser; `set_lineup` through
   `decideAndRecord` at `auto`, `autoSubmit`, `setBaseballLineup`, snapshot `gwinnett-lineup`; the morning run proposes
   `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver
@@ -1470,3 +1483,33 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `baseball-rivals`, path `/baseball/rivals`, notice id `baseball-rivals-<day>`). Started from `hawks-execute`'s pass
   with a global idempotency key. No Browserless unit.
 - `apps/web` `app/baseball/rivals/page.tsx`: the newest tracker, linked from `/baseball`.
+
+### Gwinnett's 2027 trade deadline plan (Dec 16 2026; `docs/BASEBALL-DEADLINE.md`)
+- `@fa/planner` `mlb/deadline.ts` (subpath `mlb-deadline`; pure): `parseDeadlineConfig`
+  (`leagues/baseball/deadline-2027.json` + `desk.json`), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
+  season over the working date), `phaseDays` / `phaseOf` (preview, early, scout, deal, last call, closed, over),
+  `racesOf` (each team's division and last-wildcard gaps on FODS's standings, a tie half a win; posture buy within
+  `buyWithinSd` luck-widths, sell beyond `sellBeyondSd` on every route with `sellMaxGamesLeft` or fewer left, hold
+  between and before `minGamesPlayed`), `assetsOf` (each rostered player: rest-of-season PAR and value, the model's
+  dynasty row from `fixtures/models/mlb-dynasty-<season>.json`, rental, years after, salary, 26-man / 40-man / rights),
+  `futureM` / `talentM` (controlled years only) / `neutralM`, `coreOf`, `buyOffers` / `sellOffers` (singles and pairs
+  from a pool of the 25 best-value pieces and the `ballast` cheapest salaried ones; floors: both gain, the partner's
+  share, the talent floor, the neutral gap, Kyle's ceiling and the $40M penalty, no future dumps, the package read
+  exactly; even split; `pickOffers` caps a team and a player; `why` counts what each floor turned down),
+  `buildDeadlinePlan` (the preview reads Gwinnett with the bid plan's primaries and money; in season roles from the
+  standings, a table of ties read as no race), the sections and `mattersOf` (the push), `deadlineSheetOffers` and
+  `withDeadlinePitches` (the trade agent's sheet with the day's pitches first; a stale finder sheet keeps only them).
+- `@fa/connector-fods` `baseball.ts`: `baseballUrls.standings`, `parseBaseballStandings` (Division view: league and
+  division from the headings, columns by header, T when shown, "—" as 0 GB, team logo id, seed class). The desk's
+  morning read (`apps/worker` `lib/baseball-desk.ts`) reads it March to October into `BaseballDeskRead.standings`.
+- `tools/build-mlb-dynasty.ts` (`pnpm mlb:dynasty`): the values model's league table into the dynasty file (per FODS
+  id: age, 2027 surplus, compete / retool / rebuild readings, retool talent). `tools/baseball-deadline.ts`
+  (`pnpm baseball:deadline`): the plan on a rosters file, with `--standings`, `--payroll`, `--as-of`.
+  `tools/lib/baseball-roster-file.ts`: the project file's rosters into the desk's shape (shared with the rival tool).
+- `apps/worker` `lib/baseball-deadline.ts`: `deskWithStandings` (a standings read up to 3 days old when the morning
+  missed the page), `gatherDeadline`, `runBaseballDeadline` (one a day unless `force`; a `baseball-deadline` snapshot,
+  league null, period key the day; at most one push: group `intel`, kind `baseball-deadline`, path
+  `/baseball/deadline`, notice id `baseball-deadline-<day>`), `deadlinePitches` (today's `pitch`). Run in
+  `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
+  `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
+- `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.
