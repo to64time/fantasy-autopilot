@@ -9,10 +9,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
-import { actions, exceptions, leagues, snapshots, transition } from "@fa/db";
+import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -261,6 +261,43 @@ describe("the executor", () => {
     const settled = await rows(db);
     expect(settled.every((a) => a.status === "confirmed")).toBe(true);
     expect(settled.find((a) => a.type === "fa_bid")!.platformRef).toMatch(/^fods:bid:0a0a0a0a-1111-4222-8333-444444444444:109\.62 @ /);
+  });
+
+  it("a bid FODS took although Kyle's Reject landed under the send keeps the row cancelled and is told (audit B-06)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await approved(db);
+    const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
+    const fods = new RecordedBrowser(
+      {
+        [baseballFreeAgentsUrl(AAA, "Randy Arozarena")]: arozarenaSearch,
+        [baseballPendingBidsUrl(AAA)]: emptyPending,
+        [baseballPlayerUrl(AROZARENA)]: arozarenaPage,
+        [`${FODS_ORIGIN}/baseball/roster/${GWINNETT_ID}`]: roster,
+        [baseballPlayerUrl(WOODRUFF)]: woodruff,
+      },
+      (url, _body, p) => {
+        if (url === BASEBALL_BID_URL) p.set(baseballPlayerUrl(AROZARENA), withGwinnettBid(arozarenaPage, 5, 18_270_000, 109.62));
+      },
+    );
+    // His Reject lands inside the send: the bid form goes through, the confirm is refused.
+    const reject = async (url: string) => {
+      if (url === BASEBALL_BID_URL) await applyDecision(db, { actionIds: [bid.id], decision: "reject", actor: "kyle:site" });
+    };
+    const racing = {
+      get: (u: string) => fods.get(u),
+      postJson: async (u: string, b: unknown) => (await reject(u), fods.postJson(u, b)),
+      postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => (await reject(u), fods.postForm(u, f, enc)),
+    };
+    const results = await executeBaseballSubmitted(db, { browser: () => racing, now: NOW });
+    const r = results.find((x) => x.type === "fa_bid")!;
+    expect(r).toMatchObject({ outcome: "skipped", posted: true, afterEnd: "cancelled" });
+    expect(r.note).toMatch(/^Gwinnett's bid on Randy Arozarena went through on FODS although its row was cancelled/);
+    expect((await rows(db)).find((a) => a.id === bid.id)!.status).toBe("cancelled");
+    const raised = await db.select().from(exceptions).where(eq(exceptions.kind, "wrote-after-end"));
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toMatchObject({ actionId: bid.id, blocks: false });
+    expect(baseballMoveOutcomePush(r)).toEqual({ title: "Gwinnett: the bid on Randy Arozarena went through although it was cancelled", body: r.note });
   });
 
   it("fails a row, posting nothing, when its price is over the plan's walk-away (the plan lowered since)", async () => {

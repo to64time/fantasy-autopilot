@@ -18,7 +18,7 @@ import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
@@ -317,6 +317,8 @@ export interface PickupExecuteResult {
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the move although the row had ended under the send (audit B-06): the status the ledger keeps. */
+  afterEnd?: string;
 }
 
 export async function submittedPickups(db: Db): Promise<Action[]> {
@@ -385,8 +387,16 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       break;
     }
     if (r.outcome === "confirmed") {
-      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: PICKUP_EXECUTOR, note: r.note, platformRef: `fods:offer:${r.offerId ?? r.playerId} @ ${r.verifiedAt.toISOString()}` });
-      out.push({ actionId: a.id, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+      const platformRef = `fods:offer:${r.offerId ?? r.playerId} @ ${r.verifiedAt.toISOString()}`;
+      const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: PICKUP_EXECUTOR, note: r.note, platformRef });
+      if (!t.ok && r.posted) {
+        // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+        // ledger keeps that status, the write is recorded on the row and told.
+        const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+        const message = `An offer to ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; withdraw it on My Offers if you did not want it.`;
+        await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: PICKUP_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+        out.push({ actionId: a.id, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+      } else out.push({ actionId: a.id, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
     } else {
       await fail(r.reason, r.posted);
       if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `An offer to ${p.player} was sent to FODS but My Offers did not show it: ${r.reason}. Check My Offers on FODS.`, blocks: false });
@@ -397,6 +407,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
 
 /** Kyle's push for each settled offer. */
 export function pickupOutcomePush(r: PickupExecuteResult, player: string): { title: string; body: string } | undefined {
+  if (r.afterEnd) return { title: `Hawks pickups: the offer to ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: `Hawks pickups: offer sent to ${player}'s agency`, body: `FODS shows it on My Offers: ${r.note}. The agency accepts, rejects or counters; the nightly read pushes the answer.` };
   if (r.outcome === "failed") return { title: `Hawks pickups: offer to ${player} not sent`, body: `${r.posted ? "It was sent to FODS but not confirmed: check My Offers. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;

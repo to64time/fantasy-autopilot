@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
-import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
 import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
@@ -383,6 +383,8 @@ export interface BaseballExecuteResult {
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the move although the row had ended under the send (audit B-06): the status the ledger keeps. */
+  afterEnd?: string;
 }
 
 export async function submittedBaseballMoves(db: Db): Promise<Action[]> {
@@ -514,7 +516,14 @@ export async function executeBaseballSubmitted(
     if (r.outcome === "confirmed") {
       const ref = "points" in r ? `fods:bid:${r.playerId}:${r.points} @ ${r.verifiedAt.toISOString()}` : `fods:restructure:${r.playerId}:${r.from.year}->${r.to.year} @ ${r.verifiedAt.toISOString()}`;
       const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: MOVES_EXECUTOR, note: r.note, platformRef: ref });
-      out.push({ actionId: a.id, type, player, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+      if (!t.ok && r.posted) {
+        // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+        // ledger keeps that status, the write is recorded on the row and told.
+        const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+        const message = `Gwinnett's ${type === "fa_bid" ? "bid on" : "restructure of"} ${player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see ${player}'s page on FODS if you did not want it.`;
+        await reportWriteAfterEnd(db, { leagueId: GWINNETT, actionId: a.id, actor: MOVES_EXECUTOR, note: message, platformRef: ref }).catch(() => undefined);
+        out.push({ actionId: a.id, type, player, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+      } else out.push({ actionId: a.id, type, player, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
     } else {
       await fail(r.reason, r.posted);
       if (r.posted) await raiseException(db, { leagueId: GWINNETT, actionId: a.id, kind: "unverified-write", message: `A ${type === "fa_bid" ? "bid on" : "restructure of"} ${player} was sent to FODS but the re-read did not show it: ${r.reason}. Check ${player}'s page on FODS.`, blocks: false });
@@ -526,6 +535,7 @@ export async function executeBaseballSubmitted(
 /** Kyle's push for each settled move. */
 export function baseballMoveOutcomePush(r: BaseballExecuteResult): { title: string; body: string } | undefined {
   const what = r.type === "fa_bid" ? `bid on ${r.player}` : `restructure of ${r.player}`;
+  if (r.afterEnd) return { title: `Gwinnett: the ${what} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: `Gwinnett: ${what} ${r.posted ? "placed" : "already in"}`, body: `${r.note}.${r.type === "fa_bid" ? " The auction ends 48 hours after the last legal bid (CBA) or at FODS's clock; an outbid comes back as a raise for your Approve." : ""}` };
   if (r.outcome === "failed") return { title: `Gwinnett: ${what} not placed`, body: `${r.posted ? "It was sent to FODS but not confirmed: check his page. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;

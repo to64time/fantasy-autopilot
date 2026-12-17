@@ -21,7 +21,7 @@
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import {
@@ -418,6 +418,8 @@ export interface GleagueExecuteResult {
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the move although the row had ended under the send (audit B-06): the status the ledger keeps. */
+  afterEnd?: string;
 }
 
 /** The approved G-League rows: any there? (The executor opens a browser only then.) */
@@ -487,8 +489,16 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         }
         const r = await placeGleagueBid(browser, { ownTeamId: HAWKS_TEAM_ID, ownTeamName: HAWKS_FRANCHISE, name: p.player, amount: p.amount, maxAmount: cap, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:gleague-fa:${r.playerId} @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:gleague-fa:${r.playerId} @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `A G-League bid on ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see FODS's G-League page if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `A G-League bid on ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check FODS's G-League page.`, blocks: false });
@@ -512,8 +522,16 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: FODS_PAGE_KIND, periodKey: page.path, fetchedAt: now, payload: { path: page.path, status: page.status, html: scrubCapturedPage(page.html, undefined), actionId: a.id } }).catch(() => undefined);
         }
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `The drop of ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see My Team on FODS if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
           // A waive that may or may not have gone through holds the Hawks' automation until Kyle has looked (audits
@@ -531,8 +549,16 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         }
         const r = await switchToTwoWay(browser, { playerId: p.fodsId, name: p.player });
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:player:${p.fodsId}:two-way @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:player:${p.fodsId}:two-way @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `The two-way switch for ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see his FODS page if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The two-way switch for ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check his FODS page.`, blocks: false });
@@ -573,6 +599,7 @@ export async function dropBlocked(db: Db, player: string, now: Date = new Date()
 
 /** Kyle's push for each settled G-League row. */
 export function gleagueOutcomePush(r: GleagueExecuteResult, player: string): { title: string; body: string } | undefined {
+  if (r.afterEnd) return { title: `Hawks G League: the ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : r.type === "gleague_drop" ? `Hawks G League: ${player} dropped` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
   if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;
