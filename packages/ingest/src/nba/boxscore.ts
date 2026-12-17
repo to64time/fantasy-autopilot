@@ -7,7 +7,7 @@
  * scores a line against the ruleset. `dnp` marks a player on the roster who did not play (reason given).
  */
 import type { StatLine } from "@fa/core";
-import { type Row, num, num0 } from "../csv";
+import { type Row, num, num0, requireColumns, requireSomeRows } from "../csv";
 import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
 export const NBA_STAT_KEYS = ["min", "pts", "reb", "oreb", "dreb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg_miss", "fg3m", "fg3a", "ftm", "fta", "ft_miss", "pf", "plus_minus"] as const;
@@ -36,9 +36,14 @@ function bool(v: string | undefined): boolean {
   return (v ?? "").toLowerCase() === "true";
 }
 
+/** The box-score file's columns the parser cannot work without. */
+export const NBA_PLAYER_BOX_COLUMNS = ["game_id", "athlete_id", "game_date", "minutes", "points"] as const;
+
 export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
   const out: NbaPlayerGame[] = [];
+  let seen = 0;
   for (const r of rows) {
+    if (seen++ === 0) requireColumns("the NBA box scores (sportsdataverse)", r, NBA_PLAYER_BOX_COLUMNS);
     if (!r.game_id || !r.athlete_id) continue;
     const teamId = num(r, "team_id");
     const oppId = num(r, "opponent_team_id");
@@ -91,5 +96,7 @@ export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
       stats,
     });
   }
+  // Rows came in and none was a player's game: a renamed column value, never "nobody has played" (audit R-28).
+  requireSomeRows("the NBA box scores (sportsdataverse)", seen, out.length);
   return out;
 }

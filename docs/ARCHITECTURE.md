@@ -39,7 +39,10 @@ When a change alters what a section below says, update the section in the same c
   NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
   band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
   under the cap, two-ways out of matching, the deadline, the offseason-signing reminder (Dec 1 in 2026-27, the commissioner's; the CBA's Nov 15), Stepien and the apron #2 pick freeze,
-  the main-roster limit; open points come back `unclear` or as a note, never guessed). **Withheld salary** (Kyle's
+  the main-roster limit; open points come back `unclear` or as a note, never guessed; a salary, payroll or date that is
+  not a real number or an ISO day answers `unknown`, never `legal`; after the ruleset's `trades.seasonEnds` the deadline
+  answer is `unclear` until a `trades.reopens` date is cited; a pick sent is checked against the giving team's pick
+  list when one is passed, `unknown` when not, and refused from a draft already held: audit B-40 to B-43). **Withheld salary** (Kyle's
   build A, Dec 3 2026; provision `withheld-salary`): `CapContract.withheld` is year-1 salary the sender keeps (up to
   `withholdMaxShare`; more is illegal; on a two-way or G-League contract it changes nothing, said); the payrolls after
   follow the league's books (the kept part stays on the sender's payroll this season, the rest moves); the matching
@@ -302,6 +305,11 @@ When a change alters what a section below says, update the section in the same c
   since the latest pass, `@fa/db` `approvedSinceLastPass`, and runs a pass at once; re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log; `loop.ts`: a failed pass is logged and retried, a `SetupError` ends the loop), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
   psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
+- `packages/ingest` fetch guards (audit R-26 to R-28, S-12): a URL no declared source matches is refused (the terms gate
+  is closed by default); an empty body, JSON that does not parse or a file missing a source's columns is never cached; one
+  retry on a network error, 5xx or 429, then the cached copy within the source's max age, marked `stale`; the NFL
+  schedule's unreadable kickoff is unknown (`ScheduleGame`, `timedGames`; `daily-planner` alerts), an injury word not
+  known is flagged (`statusUnknown`) and noted on the plan.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
@@ -672,7 +680,9 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   themselves** (Kyle, Dec 3 2026: "Mine + others' trades", "Push if not my trade"; docs/SLACK-INTEL.md → Offers that
   close themselves): in the same step, before the pushes, `planFeedCloses` runs `@fa/planner` `feedCloses` once per
   feed trade (marked `offers` in the state): Kyle's trade closes its partner's row Done and every other open row naming
-  a player who moved Dead, another team's trade such a row Dead; `recordOfferClose` (actor `auto:feed-trade`, the trade
+  a player who moved Dead, another team's trade such a row Dead (only when every version of the row's newest offer
+  names a moved player, and the player was sent by Kyle's team or the row's: audit B-50; a row is keyed by its
+  conversation and, outside a DM, its team, and a close matches on both: B-48); `recordOfferClose` (actor `auto:feed-trade`, the trade
   in `note`) records them after the lock; `feedClosePush` pushes once for another team's trade (none for his own or a
   trade seen before build B's first read), and the trade's refresh push does not follow. **The fee after a trade**
   (Kyle, Dec 3 2026: "Fee after a trade", "Trade + FODS", "Push + 12h-left nudge"; ruleset provision

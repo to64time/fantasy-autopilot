@@ -123,6 +123,41 @@ export function quoteFound(quote: string, text: string): boolean {
   return quoteMatch(quote, text) !== "missing";
 }
 
+export interface RulesetQuoteReport {
+  /** Quotes whose source has its text in `texts`. */
+  checked: number;
+  /** Quotes whose source has no text here: counted, never taken as found. */
+  unchecked: number;
+  /** Quotes that are not in their source word for word: where in the ruleset, the source and the quote. */
+  notVerbatim: Array<{ at: string; source: string; quote: string }>;
+}
+
+/**
+ * The intake's word-for-word check for a ruleset (audit H-15): every citation's quote against its source document's
+ * text (`texts`: source id to full text). A paraphrase presented as a quote is listed, never passed; the admin desk
+ * shows these quotes to Kyle as the league's wording.
+ */
+export function checkRulesetQuotes(rs: Ruleset, texts: ReadonlyMap<string, string>): RulesetQuoteReport {
+  const report: RulesetQuoteReport = { checked: 0, unchecked: 0, notVerbatim: [] };
+  const walk = (node: unknown, path: string): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach((v, i) => walk(v, `${path}[${(v as { id?: string } | null)?.id ?? i}]`));
+    const o = node as Record<string, unknown>;
+    if (typeof o.source === "string" && typeof o.quote === "string") {
+      const text = texts.get(o.source);
+      if (text === undefined) report.unchecked++;
+      else {
+        report.checked++;
+        if (!quoteFound(o.quote, text)) report.notVerbatim.push({ at: path, source: o.source, quote: o.quote });
+      }
+    }
+    for (const [k, v] of Object.entries(o)) walk(v, path ? `${path}.${k}` : k);
+  };
+  const { sources: _docs, ...body } = rs;
+  walk(body, "");
+  return report;
+}
+
 // ─── answer shapes ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 const ANSWER_SCHEMAS: Record<FieldKind, z.ZodType> = {

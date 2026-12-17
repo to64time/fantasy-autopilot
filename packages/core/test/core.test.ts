@@ -95,3 +95,16 @@ describe("approval decisions", () => {
     expect(APPROVAL_TRANSITIONS.reject.some((s) => s.from === "submitted")).toBe(true);
   });
 });
+
+describe("strictNumber (audits BUG-213, H-13)", () => {
+  it("reads only plain decimals", async () => {
+    const { strictNumber } = await import("../src/index");
+    expect(strictNumber("12")).toBe(12);
+    expect(strictNumber(" -0.5 ")).toBe(-0.5);
+    expect(strictNumber(".5")).toBe(0.5);
+    expect(strictNumber("2e2")).toBe(200);
+    expect(strictNumber(7)).toBe(7);
+    for (const v of [undefined, null, "", "  ", "NA"]) expect(strictNumber(v)).toBe("missing");
+    for (const v of ["0x10", "abc", "1,234", "Infinity", "1e999", "NaN", "1 2"]) expect(strictNumber(v), String(v)).toBe("invalid");
+  });
+});

@@ -138,7 +138,7 @@ export function planInputAt(data: Loaded, season: number, W0: number, fit: Plann
   if (!page) throw new Error(`${season} week ${W0}: no consensus page`);
   const prior: EcrRow[] = [];
   for (const [w, rows] of s.ecr) if (w < W0) prior.push(...pageRows(rows.values()));
-  const kickoffs = [...s.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(W0).padStart(2, "0")}`)).map((g) => g.kickoff.getTime());
+  const kickoffs = [...s.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(W0).padStart(2, "0")}`)).flatMap((g) => (g.kickoff ? [g.kickoff.getTime()] : []));
   const now = new Date((kickoffs.length ? Math.min(...kickoffs) : Date.UTC(season, 8, 1)) - 36 * 3_600_000); // the Friday before the week's first kickoff
   return {
     leagueId: "hypeseason",

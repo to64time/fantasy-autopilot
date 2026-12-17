@@ -11,7 +11,7 @@
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
-import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule } from "@fa/ingest";
+import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
 import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
@@ -137,12 +137,21 @@ export const dailyPlanner = schedules.task({
       // The NFL leagues, each on its own (audit BUG-080): a failure is told by the watchdog through the heartbeat below,
       // instead of ending the run with every later league unbooked and nothing said.
       const nflLeagues = leagueList.filter((l) => l.sport === "nfl"); // the Hawks have their own jobs (hawks-daily, hawks-execute)
-      let games: ReturnType<typeof parseGames> | undefined;
+      let games: ReturnType<typeof timedGames> | undefined;
       if (nflLeagues.length) {
         try {
           const season = env.season(now);
           const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
-          games = parseGames(parseCsv(schedule.text), season);
+          const all = parseGames(parseCsv(schedule.text), season);
+          // Bookings need a kickoff: a game the schedule has not timed yet (a flexed or final-week game) gets no T-90 and
+          // no lock check, and Kyle is told so rather than a 1:00 PM guess being booked (audit R-27).
+          games = timedGames(all);
+          const untimed = untimedGamesSoon(all, now);
+          if (untimed.length) {
+            const list = untimed.map((g) => `${g.away}@${g.home} (${g.gameday})`).join(", ");
+            logger.error("NFL games with no kickoff time in the schedule", { season, games: list });
+            errors.push({ message: `the NFL schedule gives no kickoff time yet for ${list}: no plan run or lock check can be booked for ${untimed.length > 1 ? "those games" : "that game"}, so check the lineup by hand before ${untimed.length > 1 ? "they lock" : "it locks"}` });
+          }
           // No game ahead from August to January is the wrong season, not a quiet day (audit BUG-226): the watchdog tells it.
           const gap = noGameAheadError(games, now, env.timezone(), season);
           if (gap) {

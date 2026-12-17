@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
-import { type BuyerRow, type Candidate, byPicksFirst, firstLegal, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
+import { type BuyerRow, type Candidate, beforeValueCache, byPicksFirst, dpePickups, firstLegal, gradeTrade, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -342,6 +342,40 @@ describe("the Hawks' trade brainstorm", () => {
     for (const keys of Object.values(b.groups)) {
       expect(keys.length).toBeLessThanOrEqual(3);
       for (const k of keys) expect(b.ideas.some((i) => i.key === k)).toBe(true);
+    }
+  });
+});
+
+describe("the before-trade values worked out once per call (audit O-08)", () => {
+  it("gives the same brainstorm, counters, grade and DPE list as working each one out again", () => {
+    const inputs = [base(), base({ salaryCost: { perPoint: 1_000_000, rank: true, salary: () => [10_000_000, 10_000_000] } }), base({ dpe: { amount: 20_000_000 } as BrainstormInput["dpe"], salary: () => ({ verdict: "legal" }) as never })];
+    const run = (input: BrainstormInput) => {
+      const b = brainstormTrades(input);
+      const sell = b.ideas.find((i) => i.kind === "sell");
+      const counters = sell ? inquiryCounters(input, { teamId: sell.teamId, focusId: sell.focus.id }) : undefined;
+      const v = sell?.versions[0];
+      const grade = sell && v ? gradeTrade(input, { teamId: sell.teamId, give: v.give, get: v.get }) : undefined;
+      return JSON.stringify({ b, counters, grade, dpe: dpePickups(input) });
+    };
+    for (const input of inputs) {
+      const cached = run(input);
+      beforeValueCache.enabled = false;
+      try {
+        expect(run(input)).toBe(cached);
+      } finally {
+        beforeValueCache.enabled = true;
+      }
+      expect(JSON.parse(cached).b.ideas.length).toBeGreaterThan(0);
+      // Nothing is remembered between calls: the same input again, and after a roster's values change, is worked out anew.
+      expect(run(input)).toBe(cached);
+      const changed = { ...input, me: { ...input.me, players: input.me.players.map((a) => ({ ...a, values: a.values.map((x) => x * 2) })) } };
+      const again = run(changed);
+      beforeValueCache.enabled = false;
+      try {
+        expect(run(changed)).toBe(again);
+      } finally {
+        beforeValueCache.enabled = true;
+      }
     }
   });
 });

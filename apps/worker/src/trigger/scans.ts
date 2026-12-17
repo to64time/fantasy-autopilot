@@ -8,7 +8,7 @@
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
-import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
+import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
@@ -39,7 +39,7 @@ export const scansRun = task({
         plan: async () => {
           const season = env.season();
           const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
-          const week = upcomingWeek(parseGames(parseCsv(schedule.text), season), now);
+          const week = upcomingWeek(timedGames(parseGames(parseCsv(schedule.text), season)), now);
           if (!week) throw new Error("no regular-season game left");
           const input = await buildPlanInput(db, planLeague(entry), week, now);
           const fresh = checkFreshness(input.inputAges, now);
