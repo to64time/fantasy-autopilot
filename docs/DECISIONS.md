@@ -1057,3 +1057,12 @@ Kept verbatim so nothing of the old wording is lost.
   files (about 1.3 GB, `/mnt/project-files/mlb-pitches/`); his PC is not used. Lives in `mlb/src/fa_mlb/pitches.py`
   (`fa-mlb pitches`) and `docs/MLB-PITCHES.md`; the use in the projections is decided by
   `mlb/studies/PREREG-pitcher-rates-v1.md`.
+
+**Dec 16** (Wed, about 7:14 PM PST; the project chat, then the thread "Build the rookie draft day board")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's six baseball builds; item 6 is
+  the rookie draft day board ("A live board that updates as picks are made and suggests trading up or down";
+  `packages/planner/src/mlb/draft-day.ts`, `apps/worker/src/lib/baseball-draft.ts`, `docs/BASEBALL-DRAFT-DAY.md`).
+  Kyle makes each pick on FODS; the only trade it can suggest under the CBA is for another team's competitive-balance
+  pick, sent as his DM only after his Approve (the trade agent, his Dec 11 card "Slack DM as you"). Its readings until
+  Justin answers (slot 24 of 19-28, a straight order, the real draft's slot values as the pool, a CB pick bringing its
+  slot money) are the build's picks in `leagues/baseball/draft.json`: his word or Justin's changes them.

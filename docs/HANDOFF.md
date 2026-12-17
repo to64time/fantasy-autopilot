@@ -1,4 +1,4 @@
-# Handoff — Wed Dec 16, 2026, about 7 PM PST (Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 on `claude/project-thread-xg4y4o`; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Wed Dec 16, 2026, about 8 PM PST (Gwinnett's rookie draft day board, the PR on `claude/project-thread-eu2oa8`; about 7 PM PST: Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 on `claude/project-thread-xg4y4o`; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,17 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **Gwinnett's rookie draft day board** (Dec 16 evening, the PR on `claude/project-thread-eu2oa8`; live once merged,
+  the jobs deploy (a PC deploy while Actions is at its limit) and Vercel builds; no migration, no new secret;
+  `docs/BASEBALL-DRAFT-DAY.md`). Kyle: "lets do all of them. take your time and build them correct" (item 6). The CBA
+  trades no regular pick, so "trading up or down" is only another team's competitive-balance pick (both sides gaining,
+  through the trade agent on his Approve, never sent once the pick is made). `scans-dispatch` starts `baseball-draft`:
+  the morning board from the desk's read of FODS's draft room (closed on Dec 16: a plan for each slot 19-28, slot 24
+  $37.6M of value for $6.96M of an assumed $8.18M pool); once the room opens, live reads hourly 7 AM-11 PM PT, every 15
+  minutes near Gwinnett's pick, the pick to make over simulated drafts inside the pool, pushes at 3, 1 and 0 picks
+  away. Values: the draft curve at the pick (study fypd-v1: the real bonus did not rank better); class file
+  `fixtures/models/mlb-fypd-2026.json` (`fa-mlb fypd`). `/baseball/draft`. The room's layout is unknown until it opens:
+  an unreadable room is kept as `baseball-draft-room-html` for a session to fit `readDraftRoom`.
 - **The pitch-level history and pitcher rates v1** (Session 6u, PR #258 on `claude/project-thread-xg4y4o`; live for every
   `fa-mlb` run once merged; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the next
   deploy; `docs/MLB-PITCHES.md`). Kyle: "start building them all if you can" (item 2), his card "Pull it from the cloud
@@ -322,6 +333,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The draft day board**: merge its PR, then one jobs deploy (PC deploy or Jan 1) and Vercel. Justin's answers on the
+  draft (start, FODS's room, the pick clock, Gwinnett's slot, straight or snake, the pool table, CB picks and their
+  money, leftover pool) are Q10 of the unsent questions; set `leagues/baseball/draft.json` `order.slot` /
+  `pool.amount` / `cbPicks.addPool` by hand when he answers.
 - **Gwinnett's deadline plan** (Session 6t): merge PR #260, then one jobs deploy (a PC deploy while Actions is at its
   limit; it misses the one that carries #256, #257 and #259 unless merged first), and Vercel for `/baseball/deadline`. The ceiling stays his $20M over; raising it for a
   deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the

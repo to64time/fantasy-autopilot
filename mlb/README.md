@@ -26,6 +26,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/fa-mlb bids                             # Gwinnett's free-agent bids (--write-plan for the autopilot): /mnt/project-files/mlb-bids/
 .venv/bin/fa-mlb prospects                        # draft and prospect board: tables in /mnt/project-files/mlb-prospects/
 .venv/bin/fa-mlb spring                           # Gwinnett's Opening Day roster plan: tables in /mnt/project-files/mlb-spring/
+.venv/bin/fa-mlb fypd --year 2026                 # the draft day board's class file: fixtures/models/mlb-fypd-2026.json
 .venv/bin/fa-mlb pitches pull --minutes 600       # every MLB pitch since 2015 and Triple-A since 2022 (docs/MLB-PITCHES.md)
 .venv/bin/fa-mlb pitches status | pack | build | verify   # what is kept; fold into the store; the season tables; a check
 .venv/bin/python studies/pt_vs_rate.py            # Phase 1 evidence: playing time vs rate error
@@ -36,6 +37,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/python studies/fods_points_check.py     # the ruleset against FODS's 2026 point totals
 .venv/bin/python studies/spring_share.py          # the spring plan's MLB playing time: Marcel's floor vs the MLB share
 .venv/bin/python studies/pitcher_rates_v1.py      # pitch-level features vs v0b's pitcher rates (PREREG-pitcher-rates-v1.md)
+.venv/bin/python studies/fypd_v1.py               # a pick's real bonus vs its draft slot as its value (PREREG-fypd-v1.md)
 .venv/bin/python -m pytest
 ```
 
@@ -93,9 +95,10 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/bids.py` | `fa-mlb bids`: each free agent priced against the other 29 teams' room and need, the likely and high prices, Gwinnett's walk-aways, now or answer, the autopilot's bid list (`--write-plan`; `docs/BASEBALL-FA-BIDS.md`) |
 | `src/fa_mlb/trades.py` | `fa-mlb trades`: fair gets, salary moves, bad contracts, young talent, the package and its re-spend (`docs/BASEBALL-TRADES.md`) |
 | `src/fa_mlb/prospects.py` | `fa-mlb prospects`: prospect values (M1), the draft curve, the 2026 class, Gwinnett's six picks in the bonus pool, farms, MiLB free agents (`docs/BASEBALL-DRAFT.md`) |
+| `src/fa_mlb/fypd.py` | `fa-mlb fypd`: the FYPD class file for the draft day board (each signed pick's bonus, slot and value, the slot table) and the fypd-v1 study's rows (`docs/BASEBALL-DRAFT-DAY.md`) |
 | `src/fa_mlb/spring.py` | `fa-mlb spring`: Opening Day's 26-man from a simulated season of daily lineups, the depth chart, options, the 40-man and limits, call-up timing, QOs (`docs/BASEBALL-SPRING.md`) |
 | `studies/pt_vs_rate.py` | Descriptive: how much of a Marcel-style projection's error is playing time |
-| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
+| `studies/backtest_v0.py`, `qs_v1.py`, `prospects_v1.py`, `spring_share.py`, `playing_time_v1.py`, `pitcher_rates_v1.py`, `fypd_v1.py` | Pre-registered studies (`PREREG-*.md`), results in `studies/results/` |
 | `studies/fods_points_check.py` | Descriptive: the ruleset's points against FODS's 2026 totals |
 | `tests/` | pytest, no network |
 
