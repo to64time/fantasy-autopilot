@@ -1390,14 +1390,23 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   > other, fixed words), `trackTalks` (a DM's messages after the pitch's ts; "mine" = not from the owner's user id;
   pass closes, a FODS "Trade" row after the send naming a player closes as traded, `quietAfterDays` closes), `talkPushes`
   (one per talk with new answers, titled by the newest that says something), `talkPostIds`, the snapshot kinds
-  `baseball-trade-agent` and `baseball-trade-talks` and their shapes.
-- `apps/worker` `lib/pitch-send.ts`: `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
+  `baseball-trade-agent` and `baseball-trade-talks` and their shapes. Round 2 (Dec 16 2026): the sheet's optional
+  `base`, `fills2027` and `partnerTalentRatio`; the settings' `kinds` (an offer of another kind skips first);
+  `pitchWhy` (the 2027 slot, lineup points and salary for Gwinnett, the partner's gain, ratio and block) on each pick.
+- `mlb/src/fa_mlb/trades.py`, round 2: `Realism` `talent_floor`, `min_lineup_2027`, `core_gives`, `rebuild_youth`,
+  `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
+  offer `allowCore`), `keep` (never offered, core or not; wins over `core_allowed`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
+  `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
+- `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
+  `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:
+  `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
   (default `hawks`); `PitchPayload` gains `workspace`, `toUser`, `toName`; the send skips a row whose `workspace` is not
   the sender's (`opts.workspace`), and says `opts.noSender` when there is no sender.
 - `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` (nothing before the `gwinnett` league row; picks only
   in `PICK_HOURS` 9-19 Pacific; `decideAndRecord` kind `trade_pitch` with the counterparty's rows today and last send;
   every pick recorded as `ask` (24 h) whatever the tier; the run's snapshot saved only when it changed in the day;
-  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack"), `sendBaseballPitches` (only when a row is submitted;
+  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack", with `CANNOT_SEND` when `sendReady` is false: the
+  `baseball-slack` task passes whether `SLACK_BASEBALL_SEND_TOKEN` is set), `sendBaseballPitches` (only when a row is submitted;
   `auth.test` of `SLACK_BASEBALL_SEND_TOKEN` must name `slack.json` `workspace`, else nothing is sent),
   `trackBaseballTalks` (sent pitches from confirmed rows' `platformRef`, the desk's transaction log; told post ids kept
   in the talks snapshot; returns the post ids it covers), `notifyTradeAgent` (`composeAlert` with Approve / Reject or
