@@ -23,10 +23,33 @@ describe("wakeExecutors", () => {
     const r = await wakeExecutors(db, [a, b, c], { fetch: fakeFetch, apiUrl: "https://api.example/" });
     expect(r).toEqual({ woken: [a], failed: [b] });
     expect(calls.map((x) => x.url)).toEqual(["https://api.example/api/v1/tasks/hawks-execute-now/trigger", "https://api.example/api/v1/tasks/hawks-execute-now/trigger"]);
-    expect(calls[0]).toMatchObject({ auth: "Bearer jwt-a", body: { payload: JSON.stringify({ actionIds: [a] }), options: { payloadType: "application/json", idempotencyKey: `wake-${a}` } } });
+    expect(calls[0]).toMatchObject({ auth: "Bearer jwt-a", body: { payload: JSON.stringify({ actionIds: [a] }), options: { payloadType: "application/json", idempotencyKey: `wake-${a}`, priority: 3_600 } } });
     // Taken: a second tap (Slack after ntfy) triggers nothing.
     expect(await wakeExecutors(db, [a], { fetch: fakeFetch })).toEqual({ woken: [], failed: [] });
     expect(calls).toHaveLength(2);
+    await close();
+  });
+
+  it("sends the wakes together: six slow ones take one wait, not six (audit R-20)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const ids: string[] = [];
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      const id = (await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-24" }, type: "set_lineup", payload: { n }, actor: "planner:hawks" })).action.id;
+      await saveWakeup(db, { actionId: id, taskId: "hawks-execute-now", token: `jwt-${n}`, expiresAt: new Date(Date.now() + 3_600_000) });
+      ids.push(id);
+    }
+    let open = 0;
+    let most = 0;
+    const slowFetch = (async () => {
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 20));
+      open--;
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await wakeExecutors(db, ids, { fetch: slowFetch, apiUrl: "https://api.example/" });
+    expect(r.woken.sort()).toEqual([...ids].sort());
+    expect(most).toBe(6);
     await close();
   });
 

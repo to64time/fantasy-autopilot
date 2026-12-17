@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
-import { type Move, type Policy, decide, inQuietHours, isUntouchable, loadPolicy, tierOf } from "../src/index";
+import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, decide, gleagueBidLimits, inQuietHours, isUntouchable, loadPolicy, tierOf } from "../src/index";
 
 const NOON_PT = new Date("2026-12-07T20:00:00Z"); // 12:00 PM PST
 const MIDNIGHT_PT = new Date("2026-12-08T08:30:00Z"); // 12:30 AM PST
@@ -14,7 +14,9 @@ const policy: Policy = loadPolicy({
     },
   },
 });
-const base = { now: NOON_PT, paused: false };
+// The state every caller is expected to read: a count or a spend left out is not zero (audit H-03).
+const base = { now: NOON_PT, paused: false, autoMovesToday: 0, gleagueMonthSpent: 0, gleagueBudgetUsed: 0 };
+const unread = { now: NOON_PT, paused: false };
 const bid = (amount: number): Move => ({ leagueId: "hawks", kind: "gleague_bid", subject: `Bid $${amount}`, amount });
 const pitch = (extra: Partial<Move> = {}): Move => ({ leagueId: "hawks", kind: "trade_pitch", subject: "Pitch", counterparty: "Sam", outgoing: ["Precious Achiuwa"], valueDelta: 3, legal: "legal", ...extra });
 
@@ -131,10 +133,61 @@ describe("helpers", () => {
     expect(isUntouchable("Nikola Jokić", ["nikola jokic"])).toBe(true);
     expect(isUntouchable("Peterson Smith", ["Peterson"])).toBe(false);
   });
+  it("refuses another spelling of an untouchable's name (audit B-17)", () => {
+    const real = { ...policy, leagues: { hawks: { ...policy.leagues.hawks!, limits: { ...policy.leagues.hawks!.limits, untouchable: ["Darryn Peterson"] } } } };
+    for (const name of ["Darryn Peterson", "D. Peterson", "Darryn Peterson Jr.", "darryn peterson", "Peterson"]) {
+      const v = decide(real, pitch({ outgoing: ["Achiuwa", name] }), base);
+      expect(v.outcome, name).toBe("refuse");
+      expect(v.reasons.at(-1)).toBe(`${name} is untouchable`);
+    }
+    // Another Peterson, and anyone else, still goes to his Approve as before.
+    expect(decide(real, pitch({ outgoing: ["Marcus Peterson"] }), base).outcome).toBe("ask");
+    expect(decide(real, pitch({ outgoing: ["Achiuwa"] }), base).outcome).toBe("ask");
+    expect(isUntouchable("Jaren Jackson", ["Jaren Jackson Jr."])).toBe(true);
+    expect(isUntouchable("Nikola Jokic Jr.", ["Nikola Jokić"])).toBe(true);
+  });
   it("wraps quiet hours past midnight", () => {
     expect(inQuietHours(23, [23, 8])).toBe(true);
     expect(inQuietHours(7, [23, 8])).toBe(true);
     expect(inQuietHours(8, [23, 8])).toBe(false);
     expect(inQuietHours(13, [12, 14])).toBe(true);
+  });
+});
+
+describe("limits whose state nobody read (audit H-03)", () => {
+  const real = loadPolicy(policyFile);
+  it("holds a move for Approve when the day's count or the G-League spend is missing, and says so", () => {
+    const v = decide(policy, bid(1000), unread);
+    expect(v.outcome).toBe("ask");
+    expect(v.reasons.join(" ")).toMatch(/count of automatic moves is not known/);
+    const counted = decide(policy, bid(1000), { ...unread, autoMovesToday: 0 });
+    expect(counted.outcome).toBe("ask");
+    expect(counted.reasons.join(" ")).toMatch(/budget's spend is not known/);
+    expect(decide(policy, bid(1000), { ...unread, autoMovesToday: 0, gleagueBudgetUsed: 0 }).reasons.join(" ")).toMatch(/month's G-League bids are not known/);
+  });
+  it("never counts or holds a lineup or a read: Kyle's lineups save themselves at every run", () => {
+    const lineup: Move = { leagueId: "hawks", kind: "set_lineup", subject: "Lineup" };
+    expect(decide(real, lineup, unread).outcome).toBe("act");
+    expect(decide(real, lineup, { ...unread, autoMovesToday: 9 }).outcome).toBe("act");
+    expect([...DAILY_CAP_EXEMPT].sort()).toEqual(["late_swap", "read_refresh", "set_lineup"]);
+  });
+  it("holds the fourth automatic move of a day that is not a lineup", () => {
+    const auto = loadPolicy({ version: 1, leagues: { hawks: { tiers: { fa_offer: "auto" }, limits: { autoMovesPerDay: 3 } } } });
+    const offer: Move = { leagueId: "hawks", kind: "fa_offer", subject: "Offer" };
+    expect(decide(auto, offer, { ...unread, autoMovesToday: 2 }).outcome).toBe("act");
+    expect(decide(auto, offer, { ...unread, autoMovesToday: 3 }).outcome).toBe("ask");
+    expect(decide(auto, offer, unread).outcome).toBe("ask");
+  });
+  it("gives the G-League plan the same money limits on Kyle's real file", () => {
+    const limits = real.leagues.hawks!.limits;
+    expect(gleagueBidLimits(limits, 15_000, { gleagueBudgetUsed: 80_000, gleagueMonthSpent: 80_000 })).toEqual({ lifts: [] });
+    expect(gleagueBidLimits(limits, 16_000, { gleagueBudgetUsed: 0, gleagueMonthSpent: 0 }).lifts.join(" ")).toMatch(/bid over \$15,000/);
+    expect(gleagueBidLimits(limits, 15_000, { gleagueBudgetUsed: 90_000, gleagueMonthSpent: 0 }).refuse).toMatch(/over the G-League budget of \$100,000/);
+    expect(gleagueBidLimits(limits, 15_000, { gleagueBudgetUsed: 0, gleagueMonthSpent: 90_000 }).lifts.join(" ")).toMatch(/this month/);
+    expect(gleagueBidLimits(limits, 2_000, {}).lifts).toHaveLength(2);
+  });
+  it("names the limits no code checks, each one still in the schema", () => {
+    expect(Object.keys(NOT_ENFORCED)).toEqual(["addDropsPerWeek"]);
+    expect(real.leagues.hypeseason!.limits.addDropsPerWeek).toBe(2);
   });
 });

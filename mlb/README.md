@@ -13,6 +13,7 @@ they score without a mapping. `scoring.py` scores them in Python from the same r
 ```bash
 cd mlb
 uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'
+# or the pinned versions of uv.lock (the ones a refit should use): uv sync --extra dev [--extra fit]
 .venv/bin/fa-mlb probe                            # which sources answer, and what the policy allows
 .venv/bin/fa-mlb ids --seasons 2024,2025,2026    # the player id crosswalk into the lake, with coverage
 .venv/bin/fa-mlb seed --date 2024-01-01           # the 30 clubs' 40-man rosters on a date (where state starts)

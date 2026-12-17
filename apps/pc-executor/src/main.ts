@@ -35,6 +35,7 @@ import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, r
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
+import { parseExecutorArgs } from "./args";
 import { SetupError, type Wake, loopEvery } from "./loop";
 import { outcomeNotifier, passWithPushes } from "./outcomes";
 
@@ -59,7 +60,9 @@ const { positionals, values } = parseArgs({
   },
 });
 const command = positionals[0] ?? "run";
-const season = Number(values.season);
+// Checked before the league file, the browser or the database is opened: a typo stops here (audit R-25).
+const args = parseExecutorArgs(command, values);
+const season = args.season;
 const leagueCfg = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; myTeam: number; rulesetPath: string }> }).leagues.find((l) => l.id === values.league);
 if (!leagueCfg) throw new Error(`league ${values.league} is not in leagues/leagues.json`);
 const ref = { leagueId: process.env.YAHOO_LEAGUE_ID ?? "751011", team: leagueCfg.myTeam };
@@ -114,7 +117,7 @@ async function releaseOwnStoppedLease(db: Db): Promise<void> {
 }
 
 function passContext(db: Db): PassContext {
-  const teams = Array.from({ length: Number(values.teams) }, (_, i) => i + 1);
+  const teams = Array.from({ length: args.teams }, (_, i) => i + 1);
   return { db, browser, leagueId: leagueCfg!.id, ref, season, ruleset, index, teams, holder, log: (l) => console.log(l), error: (l) => console.error(l) };
 }
 
@@ -124,8 +127,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
     await releaseOwnStoppedLease(db);
     const ctx = passContext(db);
     if (command === "read") {
-      if (!values.week) throw new Error("--week is required for read");
-      const week = Number(values.week);
+      const week = args.week!;
       // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
       const market = values["market-psv"] ? resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "atmfl-psv" }) : undefined;
       const r = await readPass(ctx, week, market);
@@ -137,7 +139,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
       const notify = outcomeNotifier(db, { env: process.env, leagueId: ctx.leagueId, error: (l) => console.error(l) });
       const r = await passWithPushes(
         notify,
-        (report, onMovesDone) => runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined, report, onMovesDone }),
+        (report, onMovesDone) => runPass(ctx, { week: args.week, reimportHours: opts.loop ? args.reimportHours : undefined, report, onMovesDone }),
         (l) => console.error(l),
       );
       if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
@@ -154,7 +156,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
  */
 let wakeHandle: ReturnType<typeof openPostgres> | undefined;
 function approvalWake(): Wake | undefined {
-  const every = Number(values["wake-seconds"]);
+  const every = args.wakeSeconds;
   const url = process.env.DATABASE_URL;
   if (command !== "run" || !(every > 0) || !url) return undefined;
   return { everySeconds: every, check: () => approvedSinceLastPass((wakeHandle ??= openPostgres(url)).db, leagueCfg!.id) };
@@ -218,7 +220,7 @@ try {
   } else if (command === "export-session") {
     await exportSession();
   } else if (command === "read" || command === "run") {
-    const every = values.loop ? Number(values.loop) : 0;
+    const every = args.loop;
     // A one-shot command fails loudly; the loop logs a pass that throws and tries again (loop.ts).
     if (every > 0) await loopEvery(every, () => once({ loop: true }), { wake: approvalWake() });
     else await once();

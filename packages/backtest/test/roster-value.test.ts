@@ -74,7 +74,7 @@ describe("planInputAt", () => {
     expect(new Set(input.ecr.map((r) => r.scrapeDate))).toEqual(new Set(["2023-09-06"]));
     expect(input.ecr.every((r) => r.fantasyprosId === "")).toBe(true); // resolved by name against the rosters, never the 2026 crosswalk
     expect(Math.max(...input.priorEcr!.map((r) => Number(r.scrapeDate.slice(-2))))).toBe(5);
-    expect(input.now.getTime()).toBeLessThan(input.teamGames.get("2023|6|BUF")!.kickoff.getTime());
+    expect(input.now.getTime()).toBeLessThan(input.teamGames.get("2023|6|BUF")!.kickoff!.getTime());
     expect(teamAt(data.seasons.get(2023)!, data.seasons.get(2022), "p1", 6)).toBe("BUF");
   });
   it("deals 12 rosters from the union of the two pages, identically for the same seed", () => {

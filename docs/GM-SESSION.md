@@ -29,6 +29,14 @@ session follows the new text; the scheduled task itself never changes.
     guessed owner), answering a post of theirs from the last **72 hours** that Kyle has not answered since; words that
     speak as Kyle (no Claude, assistant, bot or autopilot; no mentions, pings or links); at most **300 characters**; a
     `dm_reply` that reads as a trade ("Would you do…", "how about…", a pick) is refused: a trade goes as a trade kind.
+    The words are checked too (audit S-02, B-45; `GmReplyContext`: the untouchable list and the two rosters' names):
+    no message of any kind names an untouchable player; a `dm_reply` or `offer_decline` whose words set a player or
+    pick against another ("Smith for Jones", "I'd send you… ", "straight up") is refused (`namesATrade`); a trade
+    kind's message names every graded player by last name (a suffix like Jr. set aside), every graded pick by year and
+    round, and no other player of the two rosters and no other pick or year.
+  - The hand-off's times (`boundGmTimes`, audit B-46): a `ranAt` in the future or over 48 hours old refuses the output
+    whole; a `readThrough` later than now, than `ranAt` or than the newest stored post is brought down to it, with the
+    reason in the record's `timeNotes`. `pnpm gm:check` refuses both, so the session fixes them before it submits.
   - A trade (`trade_counter`, `trade_accept`): the names matched on the two rosters of the Brainstorm's input (never
     guessed), graded by the Brainstorm's own `gradeTrade` with the CBA's salary check, then `@fa/autopilot` decide:
     illegal or unclear refused, Peterson untouchable, the value floor (0); a counter that costs the other team more than

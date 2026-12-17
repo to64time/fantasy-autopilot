@@ -1,3 +1,4 @@
+import { Why } from "@/components/Why";
 import { latestSnapshot, leagueOr404, snapshotsOf } from "@/lib/data";
 import { signed } from "@/lib/format";
 import { siteDay } from "@/lib/site-time";
@@ -50,9 +51,10 @@ export default async function Scorecard({ params }: { params: Promise<{ league: 
       </section>
     );
   }
-  const grades = await snapshotsOf<Grade>(l.id, "grade", 30);
-  const recs = (await latestSnapshot<RecSnapshot>(l.id, "recommendations"))?.payload;
-  const review = (await latestSnapshot<{ periodKey: string; text?: string[] }>(l.id, "week-review"))?.payload;
+  // Read together (audit P-08).
+  const [grades, recSnap, reviewSnap] = await Promise.all([snapshotsOf<Grade>(l.id, "grade", 30), latestSnapshot<RecSnapshot>(l.id, "recommendations"), latestSnapshot<{ periodKey: string; text?: string[] }>(l.id, "week-review")]);
+  const recs = recSnap?.payload;
+  const review = reviewSnap?.payload;
   const withSources = grades.filter((g) => g.sources);
   const tally = withSources[0]?.sources?.summary;
   const f = (x: number | undefined, d = 2) => (x === undefined || Number.isNaN(x) ? "—" : x.toFixed(d));
@@ -83,7 +85,7 @@ export default async function Scorecard({ params }: { params: Promise<{ league: 
                 <thead><tr><th scope="col">Week</th><th scope="col">Recommendation</th><th scope="col">Outcome</th><th scope="col" className="r">Weeks</th><th scope="col" className="r">Per week</th><th scope="col" className="r">Total</th><th scope="col" className="r">Won</th><th scope="col" className="r">Expected</th><th scope="col" className="r">No box</th></tr></thead>
                 <tbody>{[...recs.records].sort((a, b) => a.week - b.week || a.kind.localeCompare(b.kind)).map((r) => (
                   <tr key={r.key} className={r.outcome === "not_sent" ? "dim" : undefined}>
-                    <td>{r.week}{r.repeats.length ? ` (+${r.repeats.length})` : ""}</td><td className="wrap-text">{r.summary}</td><td title={r.evidence}>{words(r.outcome)}</td><td className="r">{r.weeks.length}</td><td className="r">{r.weeks.length ? signed(r.perWeek) : "—"}</td><td className="r">{r.weeks.length ? signed(r.cumulative) : "—"}</td><td className="r">{r.weeks.length ? `${r.winWeeks}/${r.weeks.length}` : "—"}</td><td className="r">{signed(r.expectedPerWeek)}</td><td className="r">{r.noBoxScore || ""}</td>
+                    <td>{r.week}{r.repeats.length ? ` (+${r.repeats.length})` : ""}</td><td className="wrap-text">{r.summary}</td><td><Why note={r.evidence}><span>{words(r.outcome)}</span></Why></td><td className="r">{r.weeks.length}</td><td className="r">{r.weeks.length ? signed(r.perWeek) : "—"}</td><td className="r">{r.weeks.length ? signed(r.cumulative) : "—"}</td><td className="r">{r.weeks.length ? `${r.winWeeks}/${r.weeks.length}` : "—"}</td><td className="r">{signed(r.expectedPerWeek)}</td><td className="r">{r.noBoxScore || ""}</td>
                   </tr>
                 ))}</tbody>
               </table>

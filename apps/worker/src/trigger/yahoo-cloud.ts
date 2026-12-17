@@ -11,7 +11,7 @@
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { holdState } from "@fa/connector-yahoo";
-import { actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
+import { type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -77,6 +77,15 @@ export const yahooCloud = task({
   },
 });
 
+/** Every approved move waiting on a Yahoo league (the `actions_status` index, then the league's platform). */
+export async function yahooQueue(db: Db): Promise<Array<{ id: string; type: (typeof actions.$inferSelect)["type"]; leagueId: string }>> {
+  return db
+    .select({ id: actions.id, type: actions.type, leagueId: actions.leagueId })
+    .from(actions)
+    .innerJoin(leagues, eq(leagues.id, actions.leagueId))
+    .where(and(eq(actions.status, "submitted"), eq(leagues.platform, "yahoo")));
+}
+
 export const yahooCloudDispatch = schedules.task({
   id: "yahoo-cloud-dispatch",
   cron: "*/10 * * * *",
@@ -87,11 +96,16 @@ export const yahooCloudDispatch = schedules.task({
     try {
       const started: string[] = [];
       const skipped: Record<string, string> = {};
+      // One query first (audit O-03): the approved Yahoo moves waiting, for every Yahoo league. With none, which is
+      // nearly every one of the day's 144 passes, the pass ends here: `dispatchDecision` starts nothing without one, so
+      // the session, the holds, the pauses and the exceptions need not be read. An Approve is seen as soon as before.
+      const queue = await yahooQueue(db);
+      if (!queue.length) return { started, skipped: "no approved Yahoo move is waiting" };
       // No usable session: nothing to start (the pass that found it already pushed Kyle once).
       const session = await loadBrowserSession(db, "yahoo");
       const now = new Date();
       for (const l of await db.select({ id: leagues.id }).from(leagues).where(eq(leagues.platform, "yahoo"))) {
-        const waiting = await db.select({ id: actions.id, type: actions.type }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.status, "submitted")));
+        const waiting = queue.filter((w) => w.leagueId === l.id);
         const decision = dispatchDecision({
           session,
           waiting: await Promise.all(

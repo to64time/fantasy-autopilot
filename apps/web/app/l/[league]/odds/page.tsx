@@ -1,6 +1,6 @@
 import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
-import { chance, finishLine, oddsByConference, oddsNotes, pickSummary } from "@/lib/finish-odds";
+import { chance, finishLine, oddsByConference, oddsNotes, pickSummary, slotChances } from "@/lib/finish-odds";
 import { when } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +55,7 @@ export default async function Odds({ params }: { params: Promise<{ league: strin
                     ))}
                   </div>
                 ) : null}
+                {(p.pLottery ?? 0) > 0 ? <details><summary className="muted" style={{ fontSize: 13 }}>Each pick&apos;s chance</summary><p className="notes">{slotChances(dist)}</p></details> : null}
               </div>
             );
           })

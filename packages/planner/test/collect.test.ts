@@ -177,6 +177,29 @@ describe("collectRecommendations by season (audit BUG-071)", () => {
   });
 });
 
+describe("collectRecommendations reads one season in SQL (audit P-02)", () => {
+  it("finds the newest season from a snapshot alone, skips keys with no season or week, and reads only my team's import rows", async () => {
+    const { db } = handle;
+    const S = "p02";
+    await db.insert(leagues).values({ id: S, name: "P02", sport: "nfl", platform: "yahoo" });
+    await recordIntent(db, { leagueId: S, period: { season: 2025, week: 5 }, type: "add", payload: { add: "old5", drop: null, position: "WR" }, actor: "planner", explanation: { summary: "add old5" } });
+    const idea = (get: string) => ({ ideas: [{ team: 3, offer: { give: ["c"], get: [get] }, giveNames: ["c"], getNames: [get], grade: grade(2) }] });
+    const at = (ms: number) => new Date(Date.now() - ms);
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", periodKey: "2026-w02", fetchedAt: at(9000), payload: idea("idea2") });
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", periodKey: "2026-w09", fetchedAt: at(8000), payload: idea("idea9") });
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", fetchedAt: at(7000), payload: idea("noKey") });
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", periodKey: "20260-w01", fetchedAt: at(6000), payload: idea("fiveDigits") });
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", periodKey: "2026-w03", fetchedAt: at(5500), payload: {} });
+    // A later import that shows idea2's trade on my team (team 1) and the same player on another team's rows only.
+    await saveSnapshot(db, { leagueId: S, source: "manual-import", kind: "roster-import", periodKey: "2026-w03", fetchedAt: at(5000), payload: { rosters: { "1": [{ id: "idea2", name: "idea2", position: "WR", slot: "BN" }], "2": [{ id: "idea9", name: "idea9", position: "WR", slot: "BN" }] } } });
+    const recs = await collectRecommendations(db, { id: S, myTeam: 1 }, 6);
+    expect(recs.map((r) => [r.add[0], r.season, r.week, r.outcome])).toEqual([["idea2", 2026, 2, "taken_by_hand"]]);
+    expect((await collectRecommendations(db, { id: S, myTeam: 1 }, 17)).map((r) => [r.add[0], r.outcome])).toEqual([["idea2", "taken_by_hand"], ["idea9", "not_sent"]]);
+    expect((await collectRecommendations(db, { id: S, myTeam: 1 }, 17, { season: 2025 })).map((r) => r.add[0])).toEqual(["old5"]);
+    expect(await collectRecommendations(db, { id: "nobody-here", myTeam: 1 }, 17)).toEqual([]);
+  });
+});
+
 describe("recordPlan with expected gains", () => {
   it("keeps `expected` in the explanation so the idempotency key, and the row, do not change when a forecast does", async () => {
     const { db } = handle;

@@ -10,6 +10,8 @@
 export interface RosterImportRow<P> {
   id: string;
   periodKey: string | null;
+  /** When that import was saved; the carried teams are no newer than this. */
+  fetchedAt?: Date;
   payload: { rosters: Record<string, P[]>; [key: string]: unknown };
 }
 
@@ -49,7 +51,8 @@ export function latestFullImport<P>(rows: ReadonlyArray<RosterImportRow<P>>, tea
 
 /**
  * The pasted team on top of the latest full import: every other team's roster, the standings and the trade offers come
- * from it (`mergedFrom` names it, `pasted` the team replaced). A refusal (no full import, or one from another season)
+ * from it (`mergedFrom` names it, `pasted` the team replaced, `carriedTeams` the teams carried over, `carriedPeriodKey`
+ * their own week and `oldestReadAt` when they were read). A refusal (no full import, or one from another season)
  * says why; the tool then saves nothing.
  */
 export function mergePastedTeam<P>(base: RosterImportRow<P> | undefined, team: string, players: P[], opts: { season: number; teams: number | undefined }): { payload: Record<string, unknown> & { rosters: Record<string, P[]> }; note: string } | { refusal: string } {
@@ -62,6 +65,20 @@ export function mergePastedTeam<P>(base: RosterImportRow<P> | undefined, team: s
   // row resolved): they go, the other teams' stay.
   const { [team]: _stale, ...unresolved } = (base.payload.unresolved ?? {}) as Record<string, unknown>;
   const { unresolved: _base, ...rest } = base.payload;
-  const payload = { ...rest, rosters: { ...base.payload.rosters, [team]: players }, ...(Object.keys(unresolved).length ? { unresolved } : {}), mergedFrom: base.id, pasted: team };
+  // The other teams are that import's, not this week's read (audit H-27): they are named with the week and time they
+  // were read, in the keys the executor's own one-team read uses (`carriedTeams`, `oldestReadAt`), so a reader of the
+  // snapshot does not take them for rosters read at the paste.
+  const carriedTeams = Object.keys(base.payload.rosters).filter((t) => t !== team).sort((a, b) => Number(a) - Number(b));
+  const oldest = typeof base.payload.oldestReadAt === "string" ? base.payload.oldestReadAt : base.fetchedAt?.toISOString();
+  const payload = {
+    ...rest,
+    rosters: { ...base.payload.rosters, [team]: players },
+    ...(Object.keys(unresolved).length ? { unresolved } : {}),
+    mergedFrom: base.id,
+    pasted: team,
+    carriedTeams,
+    ...(base.periodKey ? { carriedPeriodKey: base.periodKey } : {}),
+    ...(oldest ? { oldestReadAt: oldest } : {}),
+  };
   return { payload, note: `team ${team} pasted onto the full import ${base.id} (${base.periodKey ?? "no period"}): ${Object.keys(payload.rosters).length} teams, the other rosters, standings and offers as of that import` };
 }

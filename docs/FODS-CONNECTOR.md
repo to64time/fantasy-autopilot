@@ -173,3 +173,24 @@ desk refuses any path outside `/baseball`. Leagues by `league_id`: MLB `1111…`
   the FYPD lottery): mostly a state sentence ("The commissioner hasn't set …", "Draft Room is Closed") with forms
   for the owner; `baseballPageState` keeps the words and tables without the forms, buttons and countdowns.
 - The cloud's `fods-page` read (a page kept whole) takes these paths too, stored with no league.
+
+## Sign-in, the write gate and posts after the audit (Batch 2, Dec 17 2026)
+- **The login is typed only on FODS's sign-in path** (`/login` on FODS's origin). A page elsewhere that shows a password
+  field is not typed into: the browser goes to `/login`, and stops if that does not open a sign-in page. A page with a
+  sign-out link is never read as a sign-in page.
+- **A refusal is remembered** (`apps/worker/src/lib/fods-session.ts`): the open `fods-login-required` exception carries
+  a short keyed tag of the login that was tried (never the login). While it is open no job types that login again;
+  it clears when Kyle resolves it on the site, when the stored login changes, or when a read gets in. A sign-in stop
+  while an approved move is being sent raises the same exception and one push naming the move.
+- **The signed-in session is kept**: with `YAHOO_SESSION_KEY` set, the cookie jar after a sign-in is sealed into
+  `browser_sessions` (platform `fods`) and the next run starts from it; a jar FODS no longer takes is deleted.
+- **The write gate checks what is sent**: no query string or fragment on a gated POST, and only the field names that
+  form is known to take (`WRITE_FIELDS`). In-page POSTs time out after 15 seconds and a form POST does not follow a
+  redirect (it is reported as a 302 and the re-read decides).
+- **Money and counts that do not parse stop the write**: no G-League bid without the budget table read whole, no
+  baseball call-up or activation without the roster page's counts.
+- **A waive is confirmed only from what the pages show**: his page is read before the post (his, and the Hawks'), and
+  after it must be his page without the Hawks' banner, or the waive page must list the request as pending for him and
+  the Hawks. A post with no answer, or a page that is not his, is `failed` as unverified and holds the Hawks'
+  automation until Kyle has looked (a blocking `unverified-write`). An open offer counts as an offer already made only
+  when its status is a known open one and its years and salary match.

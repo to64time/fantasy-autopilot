@@ -30,3 +30,7 @@ data/mlb/
 mlb/.venv/
 mlb/**/__pycache__/
 mlb/.pytest_cache/
+
+# The daily GM session's output (other owners' DMs and draft replies; docs/GM-SESSION.md: never committed)
+gm-out.json
+gm-out.sql

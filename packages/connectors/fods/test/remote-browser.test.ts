@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BrowserFodsBrowser, type FodsBrowser, capTableUrl, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, scrubLogin, signInForm } from "../src/index";
+import { BrowserFodsBrowser, FODS_SIGN_IN_URL, type FodsBrowser, ForbiddenWriteError, assertAllowedWrite, capTableUrl, isSignInPage, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, scrubLogin, signInForm } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
@@ -346,18 +346,48 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     expect(asksForCode('<h1>Enter your verification code</h1><form><input type="text" name="code" maxlength="6"><button>Verify</button></form>')).toBe(true);
   });
 
-  it("signs in on a form FODS shows in place (not on /login): waits for the form to go, not for the URL (audit #5)", async () => {
-    const { connect, log } = fakeFods({ inline: true, slowSubmitMs: 30 });
-    const b = new BrowserFodsBrowser({ connect, login, clock: () => 0, pollMs: 5 });
+  it("a sign-in form FODS shows in place is never typed into: the login goes to /login only (audit S-06)", async () => {
+    const { connect, log } = fakeFods({ inline: true, slowSubmitMs: 5 });
+    const b = new BrowserFodsBrowser({ connect, login, clock: () => 0 });
     const page = await b.get(MY_TEAM_URL);
     expect(page.html).toBe(myTeam);
     expect(b.signIns).toBe(1);
-    expect(log.typed.map((t) => t.url)).toEqual([MY_TEAM_URL, MY_TEAM_URL]);
-    // A wrong password in place: the form stays, refused once the wait runs out.
+    expect(b.signInSeen).toBe(true);
+    expect(log.typed.map((t) => t.url)).toEqual([FODS_SIGN_IN_URL, FODS_SIGN_IN_URL]);
+    expect(b.sessionCookies()).toEqual([{ name: "sessionid", value: "fresh" }]);
+    // A wrong password there: refused, once.
     const wrong = fakeFods({ inline: true, slowSubmitMs: 5, password: "other" });
-    const w = new BrowserFodsBrowser({ connect: wrong.connect, login, clock: () => 0, pollMs: 5, timeoutMs: 100 });
+    const w = new BrowserFodsBrowser({ connect: wrong.connect, login, clock: () => 0, timeoutMs: 100 });
     await expect(w.get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInRefusedError);
     expect(wrong.log.submits).toBe(1);
+    expect(w.sessionCookies()).toBeUndefined();
+  });
+
+  it("a signed-in page with a password field (a change-password form) is no sign-in page; one without a sign-out link is (audit S-06)", () => {
+    const at = (html: string, finalUrl = MY_TEAM_URL) => isSignInPage({ html, finalUrl, status: 200, fetchedAt: new Date() });
+    const changePassword = `<html><body><header><a href="/logout">Sign out</a></header><form action="/account/password"><input type="password" name="new_password"><input type="password" name="confirm"></form></body></html>`;
+    expect(at(changePassword)).toBe(false);
+    expect(at(loginPage())).toBe(true);
+    expect(at(changePassword, LOGIN_URL)).toBe(true);
+    expect(at(myTeam)).toBe(false);
+  });
+
+  it("stops, typing nothing, when FODS's sign-in page does not open as one (audit S-06)", async () => {
+    // Signed out in place, and /login answers with a page that is not on the sign-in path.
+    const pages = { [MY_TEAM_URL]: { status: 200, html: loginPage() }, [FODS_SIGN_IN_URL]: { status: 200, html: loginPage(), finalUrl: "https://frontofficedynastysports.com/account/password" } };
+    const { connect } = fakeRemote(pages);
+    const b = new BrowserFodsBrowser({ connect, login, clock: () => 0 });
+    const e = await b.get(MY_TEAM_URL).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(FodsSignInStoppedError);
+    expect((e as Error).message).toMatch(/sign-in page did not open/);
+  });
+
+  it("a stored cookie jar is used in place of FODS_COOKIE", async () => {
+    const { connect, log } = fakeRemote({ [MY_TEAM_URL]: { status: 200, html: myTeam } });
+    const b = new BrowserFodsBrowser({ connect, cookie: "old=1", cookies: [{ name: "sessionid", value: "kept" }] });
+    await b.get(MY_TEAM_URL);
+    expect(log.cookies.map((c) => `${c.name}=${c.value}`)).toEqual(["sessionid=kept"]);
+    expect(b.signInSeen).toBe(false);
   });
 
   it("signs in on FODS's own form when the page bounces to it, once, and keeps the session for the next connections", async () => {
@@ -468,5 +498,85 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     const { connect, log } = fakeFods();
     await expect(new BrowserFodsBrowser({ connect, cookie: "sessionid=stale" }).get(MY_TEAM_URL)).rejects.toBeInstanceOf(LoginRequiredError);
     expect(log.typed).toEqual([]);
+  });
+});
+
+describe("writes from inside FODS's page (audits R-18, S-07)", () => {
+  const WAIVE = "https://frontofficedynastysports.com/nba/waive";
+  const BID = "https://frontofficedynastysports.com/baseball/bid";
+  function writable(answer: (url: string, init: RequestInit) => Partial<Response> & { type?: string }) {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const connect = async (): Promise<FodsRemoteBrowser> => ({
+      newContext: async () => ({
+        addCookies: async () => undefined,
+        cookies: async () => [],
+        newPage: async () => {
+          let current = "";
+          return {
+            ...noForm,
+            goto: async (url) => ((current = url), { status: () => 200 }),
+            url: () => current,
+            content: async () => myTeam,
+            evaluate: async <R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> => {
+              const real = globalThis.fetch;
+              globalThis.fetch = (async (url: string, init: RequestInit) => {
+                calls.push({ url, init });
+                return { status: 200, url, type: "basic", text: async () => "ok", ...answer(url, init) };
+              }) as never;
+              try {
+                return await fn(arg);
+              } finally {
+                globalThis.fetch = real;
+              }
+            },
+          };
+        },
+      }),
+      close: async () => undefined,
+    });
+    return { connect, calls };
+  }
+
+  it("a form POST is never followed on a redirect and carries a time limit", async () => {
+    const { connect, calls } = writable(() => ({ status: 0, type: "opaqueredirect", url: "" }));
+    const b = new BrowserFodsBrowser({ connect, cookie: "s=1", writes: ["gleague-waive"] });
+    await b.get(MY_TEAM_URL);
+    const r = await b.postForm(WAIVE, { player_id: "x", notes: "", dm_2026: "0" }, "urlencoded");
+    expect(r).toMatchObject({ status: 302, html: "", finalUrl: WAIVE });
+    expect(calls[0]!.init.redirect).toBe("manual");
+    expect(calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("a JSON POST carries a time limit too, and a FODS that never answers ends the write as an error", async () => {
+    const hang = writable((_u, init) => ({ text: () => new Promise<string>((_res, rej) => init.signal!.addEventListener("abort", () => rej(new Error("The operation timed out")))) }));
+    const b = new BrowserFodsBrowser({ connect: hang.connect, cookie: "s=1", writes: ["baseball-roster-move"], postTimeoutMs: 20 });
+    await b.get(MY_TEAM_URL);
+    await expect(b.postJson("https://frontofficedynastysports.com/baseball/roster/move/option", { player_id: "p", team_id: "t" })).rejects.toThrow(/timed out/);
+    expect(hang.calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("refuses a query string on a write path, a field that is not the form's (FODS's MiLB switch), and a body that is no form", async () => {
+    const { connect, calls } = writable(() => ({}));
+    const b = new BrowserFodsBrowser({ connect, cookie: "s=1", writes: ["baseball-bid", "gleague-waive", "baseball-roster-move"] });
+    await b.get(MY_TEAM_URL);
+    await expect(b.postForm(`${BID}?milb=1`, { player_id: "p", years: "1", aav: "780000" }, "urlencoded")).rejects.toBeInstanceOf(ForbiddenWriteError);
+    await expect(b.postForm(BID, { player_id: "p", years: "1", aav: "780000", milb: "1" }, "urlencoded")).rejects.toBeInstanceOf(ForbiddenWriteError);
+    await expect(b.postForm(`${WAIVE}?player=x`, { player_id: "x", notes: "" }, "urlencoded")).rejects.toBeInstanceOf(ForbiddenWriteError);
+    await expect(b.postJson("https://frontofficedynastysports.com/baseball/roster/move/option", ["p"])).rejects.toBeInstanceOf(ForbiddenWriteError);
+    expect(calls).toEqual([]);
+    await b.postForm(BID, { player_id: "p", years: "1", aav: "780000", st_invite: "1" }, "urlencoded");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("the gate itself: every form's own fields pass, a stray one or a query does not", () => {
+    expect(() => assertAllowedWrite(BID, ["baseball-bid"], ["player_id", "years", "aav"])).not.toThrow();
+    expect(() => assertAllowedWrite(BID, ["baseball-bid"], ["player_id", "years", "aav", "milb"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(`${BID}?x=1`, ["baseball-bid"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(`${BID}#x`, ["baseball-bid"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(WAIVE, ["gleague-waive"], ["player_id", "notes", "dm_2026", "dm_2027"])).not.toThrow();
+    expect(() => assertAllowedWrite(WAIVE, ["gleague-waive"], ["player_id", "notes", "force"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite("https://frontofficedynastysports.com/baseball/lineup/submit", ["baseball-lineup"], ["team_id", "date", "slot[7f559d1d-0890-4042-8e28-d909b034f6ee]"])).not.toThrow();
+    expect(() => assertAllowedWrite("https://frontofficedynastysports.com/nba/lineup/submit", ["lineup"], ["team_id", "date", "slots", "admin"])).toThrow(ForbiddenWriteError);
+    expect(() => assertAllowedWrite(BID, ["baseball-bid"], null)).toThrow(ForbiddenWriteError);
   });
 });

@@ -405,3 +405,50 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(p.notes.join(" ")).toMatch(/11 of 10 and 1 more drop cannot be chosen by itself/);
   });
 });
+
+describe("a round that closed with no signing posted, then a new round for the same player (audit B-11)", () => {
+  const H = "Atlanta Hawks";
+  const bid = (id: string, team: string, amount: number, at: string) => ({ kind: "bid" as const, id, team, player: "Stale Round", amount, at, closesAt: new Date(Date.parse(at) + 24 * 3_600_000).toISOString() });
+  // Hawks $2,000, Lakers $4,000 an hour later, nothing posted; the Celtics open a new round 40 hours after that.
+  const events = [bid("1", H, 2_000, "2026-12-04T10:00:00Z"), bid("2", "Los Angeles Lakers", 4_000, "2026-12-04T11:00:00Z"), bid("3", "Boston Celtics", 2_000, "2026-12-06T03:00:00Z")];
+  const at = new Date("2026-12-06T04:00:00Z");
+
+  it("the first round is over and the new one is its own auction, which the Hawks are not in", () => {
+    const b = gleagueBoard(events, at);
+    expect(b.auctions.map((a) => [a.high.team, a.status, a.hawksIn, a.superseded ?? false])).toEqual([
+      ["Los Angeles Lakers", "closing", true, true],
+      ["Boston Celtics", "open", false, false],
+    ]);
+  });
+
+  it("no raise rides on the stale round, with the feed alone or with FODS's page laid over", () => {
+    const feed = gleagueBoard(events, at);
+    const paged = withFodsAuctions(feed, [{ id: "p1", name: "Stale Round", high: 2_000, leader: "Boston Celtics", expires: "2026-12-07T03:00:00Z" }], H, { readAt: "2026-12-06T03:30:00Z", now: at });
+    // The page's row is the new round's, never the old one's.
+    expect(paged.auctions.map((a) => [a.high.team, a.status, a.hawksIn, a.fodsId])).toEqual([
+      ["Los Angeles Lakers", "closing", true, undefined],
+      ["Boston Celtics", "open", false, "p1"],
+    ]);
+    for (const board of [feed, paged]) {
+      const p = plan({ board, now: at });
+      expect(p.bids.filter((x) => x.kind === "raise")).toEqual([]);
+      expect(p.standing.filter((x) => x.player === "Stale Round")).toEqual([]);
+    }
+  });
+
+  it("a stale round the Hawks led holds no money and no spot once a new round began", () => {
+    const led = [bid("1", H, 6_000, "2026-12-04T10:00:00Z"), bid("3", "Boston Celtics", 2_000, "2026-12-06T03:00:00Z")];
+    const p = plan({ board: gleagueBoard(led, at), now: at });
+    expect(p.money.leading).toBe(0);
+    expect(p.spots.leading).toBe(0);
+  });
+
+  it("never answers an open auction whose clock has passed, and never twice for one player", () => {
+    const b = gleagueBoard([bid("1", H, 2_000, "2026-12-05T10:00:00Z"), bid("2", "Los Angeles Lakers", 4_000, "2026-12-05T11:00:00Z")], new Date("2026-12-05T12:00:00Z"));
+    // The board was built an hour into the window; the plan is made after it closed.
+    expect(b.auctions[0]?.status).toBe("open");
+    expect(plan({ board: b, now: new Date("2026-12-06T12:00:00Z") }).bids).toEqual([]);
+    const twice = { ...b, auctions: [b.auctions[0]!, { ...b.auctions[0]! }] };
+    expect(plan({ board: twice, now: new Date("2026-12-05T12:00:00Z") }).bids.filter((x) => x.kind === "raise")).toHaveLength(1);
+  });
+});

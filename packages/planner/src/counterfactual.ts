@@ -15,7 +15,7 @@ import { saveSnapshot } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, like, max, sql } from "drizzle-orm";
 import type { ExpectedGain, Plan } from "./index";
 import type { TradeIdeasSnapshot } from "./trades";
 
@@ -176,6 +176,27 @@ export function collapseRecommendations(recs: readonly Recommendation[]): Recomm
   return [...byKey.values()];
 }
 
+/** A JSON part selected with an operator: parsed by the driver, or still text with a driver that leaves it so. */
+function jsonPart<T>(v: unknown): T | undefined {
+  if (v === null || v === undefined) return undefined;
+  return (typeof v === "string" ? JSON.parse(v) : v) as T;
+}
+
+/**
+ * The newest season the league's recommendation rows and plan / trade-ideas snapshots carry, 0 when none (audit
+ * BUG-071), from three one-row queries: a period key starts with its four-digit season, so the greatest key is the
+ * newest season's.
+ */
+async function newestSeason(db: Db, leagueId: string, types: ActionType[]): Promise<number> {
+  const seasonKey = sql`~ '^[0-9]{4}-'`;
+  const [a] = await db.select({ key: max(actions.periodKey) }).from(actions).where(and(eq(actions.leagueId, leagueId), inArray(actions.type, types), sql`${actions.periodKey} ${seasonKey}`));
+  const [s] = await db
+    .select({ key: max(snapshots.periodKey) })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), inArray(snapshots.kind, ["trade-ideas", "plan"]), sql`${snapshots.periodKey} ${seasonKey}`));
+  return Math.max(0, seasonOf(a?.key) ?? 0, seasonOf(s?.key) ?? 0);
+}
+
 /**
  * Every recommendation for the league through `throughWeek` of one season: the planner's ledger rows (any status),
  * the top three ideas of each trade-ideas snapshot and the incoming offers held for Kyle's call, with
@@ -183,23 +204,56 @@ export function collapseRecommendations(recs: readonly Recommendation[]): Recomm
  * newest season the league's rows and snapshots carry (audit BUG-071: filtered by week alone, last season's rows mixed in).
  */
 export async function collectRecommendations(db: Db, league: { id: string; myTeam: number }, throughWeek: number, opts: { ideasPerSnapshot?: number; season?: number } = {}): Promise<Recommendation[]> {
-  const allRows = (await db.select().from(actions).where(eq(actions.leagueId, league.id))).filter((a) => RECOMMENDATION_TYPES.has(a.type));
-  const allIdeaSnaps = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "trade-ideas"))).orderBy(asc(snapshots.fetchedAt));
-  const allPlanSnaps = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(asc(snapshots.fetchedAt));
-  const season = opts.season ?? Math.max(0, ...[...allRows, ...allIdeaSnaps, ...allPlanSnaps].map((r) => seasonOf(r.periodKey) ?? 0));
+  // Season and kind are filtered in SQL and only the fields read here are fetched (audit P-02): every action row and
+  // every plan, trade-ideas and roster-import payload of the league, all seasons, used to come over each Tuesday.
+  const types = [...RECOMMENDATION_TYPES];
+  const season = opts.season ?? (await newestSeason(db, league.id, types));
+  const ofSeason = `${season}-%`;
   const inScope = (periodKey: string | null) => seasonOf(periodKey) === season && (weekOf(periodKey) ?? Infinity) <= throughWeek;
-  const rows = allRows.filter((a) => inScope(a.periodKey));
-  const events = rows.length ? await db.select().from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))).orderBy(asc(actionEvents.at)) : [];
+  const rows = (
+    await db
+      .select({ id: actions.id, type: actions.type, periodKey: actions.periodKey, payload: actions.payload, explanation: actions.explanation, status: actions.status, createdAt: actions.createdAt })
+      .from(actions)
+      .where(and(eq(actions.leagueId, league.id), inArray(actions.type, types), like(actions.periodKey, ofSeason)))
+  ).filter((a) => inScope(a.periodKey));
+  const snapsOf = async (kind: "trade-ideas" | "plan", field: "ideas" | "tradeOffers") =>
+    (
+      await db
+        .select({ id: snapshots.id, periodKey: snapshots.periodKey, fetchedAt: snapshots.fetchedAt, part: sql<unknown>`jsonb_extract_path(${snapshots.payload}, ${field})` })
+        .from(snapshots)
+        .where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, kind), like(snapshots.periodKey, ofSeason)))
+        .orderBy(asc(snapshots.fetchedAt))
+    ).filter((s) => inScope(s.periodKey));
+  const ideaSnaps = await snapsOf("trade-ideas", "ideas");
+  const planSnaps = await snapsOf("plan", "tradeOffers");
+  const events = rows.length
+    ? await db
+        .select({ actionId: actionEvents.actionId, fromStatus: actionEvents.fromStatus, toStatus: actionEvents.toStatus, actor: actionEvents.actor, note: actionEvents.note, at: actionEvents.at })
+        .from(actionEvents)
+        .where(inArray(actionEvents.actionId, rows.map((r) => r.id)))
+        .orderBy(asc(actionEvents.at))
+    : [];
   const eventsOf = new Map<string, typeof events>();
   for (const e of events) {
     if (!eventsOf.has(e.actionId)) eventsOf.set(e.actionId, []);
     eventsOf.get(e.actionId)!.push(e);
   }
-  const importRows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "roster-import"))).orderBy(asc(snapshots.fetchedAt));
+  // Every import of the league still counts (a move shows on any later one), but only my team's rows are fetched.
+  const team = String(league.myTeam);
+  const importRows = await db
+    .select({
+      id: snapshots.id,
+      periodKey: snapshots.periodKey,
+      fetchedAt: snapshots.fetchedAt,
+      roster: sql<unknown>`jsonb_extract_path(${snapshots.payload}, 'rosters', ${team})`,
+      unresolved: sql<unknown>`jsonb_extract_path(${snapshots.payload}, 'unresolved', ${team})`,
+    })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "roster-import")))
+    .orderBy(asc(snapshots.fetchedAt));
   const imports: RosterImport[] = importRows.map((s) => {
-    const payload = s.payload as { rosters?: Record<string, ImportedPlayer[]>; unresolved?: Record<string, unknown[]> };
-    const unresolved = payload.unresolved?.[String(league.myTeam)];
-    return { id: s.id, periodKey: s.periodKey, fetchedAt: s.fetchedAt, roster: payload.rosters?.[String(league.myTeam)] ?? [], ...(unresolved?.length ? { unresolved } : {}) };
+    const unresolved = jsonPart<unknown[]>(s.unresolved);
+    return { id: s.id, periodKey: s.periodKey, fetchedAt: s.fetchedAt, roster: jsonPart<ImportedPlayer[]>(s.roster) ?? [], ...(unresolved?.length ? { unresolved } : {}) };
   });
 
   const out: Recommendation[] = [];
@@ -241,11 +295,9 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     });
   }
 
-  const ideaSnaps = allIdeaSnaps.filter((s) => inScope(s.periodKey));
   const top = opts.ideasPerSnapshot ?? 3;
   for (const s of ideaSnaps) {
-    const snap = s.payload as Pick<TradeIdeasSnapshot, "ideas">;
-    for (const idea of (snap.ideas ?? []).slice(0, top)) {
+    for (const idea of (jsonPart<TradeIdeasSnapshot["ideas"]>(s.part) ?? []).slice(0, top)) {
       const add = [...idea.offer.get];
       const drop = [...idea.offer.give];
       const payload = { team: idea.team, give: drop, get: add };
@@ -259,10 +311,8 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     }
   }
 
-  const planSnaps = allPlanSnaps.filter((s) => inScope(s.periodKey));
   for (const s of planSnaps) {
-    const plan = s.payload as Pick<Plan, "tradeOffers">;
-    for (const o of plan.tradeOffers ?? []) {
+    for (const o of jsonPart<NonNullable<Plan["tradeOffers"]>>(s.part) ?? []) {
       if (o.decision || !o.graded || o.offer.otherTeam === undefined) continue;
       const add = [...o.offer.get];
       const drop = [...o.offer.give];

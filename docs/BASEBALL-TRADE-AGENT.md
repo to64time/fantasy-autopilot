@@ -29,6 +29,13 @@ The sheet in its order (the trade finder's package deals first, then its listed 
 1. The sheet is under 21 days old and Gwinnett's roster was read by the desk in the last 9 days (else nothing at all).
    Only the kinds `trade-agent.json` `kinds` names: **gets only since round 2** (Dec 16 2026; a salary move skips with
    "salary moves are not pitched"). Kyle's word adds "move" back.
+   **Checked in code whatever `kinds` says** (audit B-14, B-62 to B-64; `parseTradeProtections` reads
+   `offseason-2027.json` `trades.realism.keep` and `deadline-2027.json` `core.named`, the files the finder reads): an
+   offer that gives a kept or named core player is never pitched; a salary move (or any offer with nothing back) is
+   pitched only when every player it gives is in `trade-agent.json` `moveNames` (empty: Kyle's word names them); an
+   offer the sheet flags `fits2027Budget: false` is skipped; an offer that adds 2027 salary is skipped when the
+   payroll is not known or the payroll, the open bids and the added salary pass the ceiling ($264M: the 2027 tax line
+   plus `budget.overMax`). When those two files cannot be read, nothing is picked that day.
 2. **Fair** (Kyle, of the Hawks' asks, Dec 6 and 8: "way too much"): both sides gain at least $1M of value by the
    finder's reading (`minGainM`), and the deal is not more than $10M apart on the neutral reading (`lopsidedM`, the
    CBA's "deemed lopsided" rule). No core player (the finder's `givesCore`) unless the sheet's offer says `allowCore`,
@@ -69,13 +76,21 @@ other than `leagues/baseball/slack.json` `workspace` sends nothing. Then the sam
 (`pitch-send.ts`): a "sending" note first (a pass that dies mid-send never sends again), the DM opened with the owner's
 user id, the post re-read before the row reads **confirmed** (platformRef `<DM id>:<ts>`), one outcome push. Paused by
 the Stop button like every move; an approved pitch inside quiet hours waits for the morning.
+Since the audit's batch 3: a row is sent only when its history holds Kyle's own Approve (S-03); the "sending" note is
+a claim taken in one step, so two passes never both send (R-10); when Slack gives no answer (a timeout, a 5xx) the DM is
+re-read: the message found there confirms the row, else the row ends failed with "posted, maybe" and the push says
+"may have been sent: check the DM", never a resend (B-08); the re-read compares the text with Slack's escaping set
+aside (B-09); a message that went out although the row was cancelled meanwhile is recorded on the row, raised as an
+exception and pushed (B-06).
 
 ## The answers (`trackBaseballTalks`)
 
 Every hour the Slack read hands its stored messages (120 days) to the tracker. For each confirmed pitch, the messages
 after it in that DM are its talk; theirs are read by fixed words (`readReply`): **counter** ("would you do… instead",
 "how about"), **pass** ("pass", "no thanks", "not interested"), **yes** ("deal", "yes", "I'd do that", "let's do it"),
-**question** (a "?"), else "answered". The newest of theirs that says something sets the talk's status. One push per
+**question** (a "?"), else "answered". A refusal or a hedge is read first ("no deal", "I can't do that", "not sure
+that works" are never a yes; "no problem, deal" is), and a reply answers only the latest pitch before it in that DM
+(audit B-12, B-13). The newest of theirs that says something sets the talk's status. One push per
 new answer, its words, the pitch, and the next step:
 
 - yes: make it on FODS yourself (their team page, Propose Trade). Nothing is done for you.

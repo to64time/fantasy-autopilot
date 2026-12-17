@@ -35,22 +35,18 @@ export default async function Settings({ params, searchParams }: { params: Promi
   const { league } = await params;
   const sp = await searchParams;
   const l = await leagueOr404(league);
-  const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
+  // Read together (audit P-08): five reads in a row were five round trips.
+  // The scans table arrives with migration 0008 (Set up database); a page read before that shows the note instead.
+  const [[row], paused, scans, roster] = await Promise.all([
+    db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id)),
+    activePauses(db(), l.id),
+    l.sport === "nfl" ? listScans(db(), l.id).catch((): Scan[] | undefined => undefined) : Promise.resolve<Scan[] | undefined>(undefined),
+    l.sport === "nfl" ? myRoster(l.id, l.registry?.myTeam) : Promise.resolve([]),
+  ]);
   const stored = (row?.settings ?? {}) as LeagueSettings;
   // The levels in force: the after-first-save block applies once a lineup the executor saved reads confirmed.
   const { settings: s, firstSave } = await settingsInForce(db(), l.id, stored);
   const after = Object.entries(stored.automationAfterFirstSave ?? {});
-  const paused = await activePauses(db(), l.id);
-  // The scans table arrives with migration 0008 (Set up database); a page read before that shows the note instead.
-  let scans: Scan[] | undefined;
-  if (l.sport === "nfl") {
-    try {
-      scans = await listScans(db(), l.id);
-    } catch {
-      scans = undefined;
-    }
-  }
-  const roster = l.sport === "nfl" ? await myRoster(l.id, l.registry?.myTeam) : [];
   const protectedIds = new Set(stored.protectedPlayerIds ?? []);
   const protectable = [...(stored.protectedPlayers ?? []).filter((p) => !roster.some((x) => x.id === p.id)).map((p) => ({ id: p.id, name: p.name, position: undefined as string | undefined })), ...roster];
   const siteEdited = [...(stored.siteEdits?.automation ?? []).map(actionLabel), ...(stored.siteEdits?.preferences ?? [])];

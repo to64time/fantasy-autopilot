@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { loadRuleset } from "@fa/rules";
 import { readDayRates, type DayRatesFile } from "../src/mlb/lineup";
-import { callUpIdeas, fodsIlDuration, fodsSpCounts, ilMoveIdeas, oneYearBidPoints, pickupIdeas, type CallUpInput, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
+import { callUpIdeas, fodsIlDuration, fodsSpCounts, ilMoveIdeas, oneYearBidPoints, pickupIdeas, pickupRoomM, type CallUpInput, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
@@ -54,6 +54,9 @@ describe("pickups", () => {
 
   it("stays inside the money Kyle allowed; a waiver claim is his own tap on FODS", () => {
     expect(pickupIdeas(input({ money: { payrollM: 263.5, taxLineM: 244, overAllowedM: 20, minAav: 780_000 } }))).toEqual([]);
+    // The bids already out use the same room (audit B-56): $235M of payroll with $28.5M out leaves $0.5M, under the minimum.
+    expect(pickupRoomM({ payrollM: 235, taxLineM: 244, overAllowedM: 20, minAav: 780_000, outM: 28.5 })).toBeCloseTo(0.5);
+    expect(pickupIdeas(input({ money: { payrollM: 235, taxLineM: 244, overAllowedM: 20, minAav: 780_000, outM: 28.5 } }))).toEqual([]);
     const rocchio = free.find((c) => c.name === "Brayan Rocchio")!;
     const [claim] = pickupIdeas(input({ candidates: [{ ...rocchio, source: "waivers", salaryM: 3 }] }));
     expect(claim!.bid).toBeUndefined();
@@ -112,16 +115,43 @@ describe("IL moves", () => {
   it("back from MLB's IL: option the weakest of his role first when the 26-man is full, never a blind activation", () => {
     const onIl = roster.map((x): GwinnettPlayer => (x.name === "Brandon Woodruff" ? { ...x, status: "il" } : x));
     const off = { on: false, date: "2027-06-01", description: "activated" };
-    const full = ilMoveIdeas({ roster: onIl, counts: { ...counts, active: 26 }, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    // Room on the 40-man and under the six starters (the sender checks both before it posts: audit B-52).
+    const counts = { active: 25, activeMax: 26, forty: 39, fortyMax: 40 };
+    const sp = { spOnActive: 5, spMax: 6 };
+    const full = ilMoveIdeas({ roster: onIl, counts: { ...counts, active: 26 }, ...sp, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
     expect(full[0]!.steps.map((s) => [s.move, s.player])).toEqual([
       ["option", "Luis Gil"],
       ["activate", "Brandon Woodruff"],
     ]);
-    const room = ilMoveIdeas({ roster: onIl, counts, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    const room = ilMoveIdeas({ roster: onIl, counts, ...sp, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
     expect(room[0]!.steps.map((s) => s.move)).toEqual(["activate"]);
-    const stuck = ilMoveIdeas({ roster: onIl.map((x) => ({ ...x, optionable: false })), counts: { ...counts, active: 26 }, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
+    const stuck = ilMoveIdeas({ roster: onIl.map((x) => ({ ...x, optionable: false })), counts: { ...counts, active: 26 }, ...sp, mlbIl: new Map([[p("Brandon Woodruff").mlbam!, off]]) });
     expect(stuck[0]!.steps).toEqual([]);
     expect(stuck[0]!.needs[0]).toMatch(/A 26-man spot/);
+  });
+
+  it("an activation is one tap only with room on the 40-man and under the six starters (audit B-52)", () => {
+    const onIl = roster.map((x): GwinnettPlayer => (x.name === "Brandon Woodruff" ? { ...x, status: "il" } : x));
+    const off = { on: false, date: "2027-06-01", description: "activated" };
+    const mlbIl = new Map([[p("Brandon Woodruff").mlbam!, off]]);
+    const open = { active: 25, activeMax: 26, forty: 39, fortyMax: 40 };
+    // 25/26 and 40/40: FODS's sender refuses it, so the idea has no steps and says the room it needs.
+    const fortyFull = ilMoveIdeas({ roster: onIl, counts: { ...open, forty: 40 }, spOnActive: 5, spMax: 6, mlbIl });
+    expect(fortyFull[0]!.steps).toEqual([]);
+    expect(fortyFull[0]!.needs).toEqual([expect.stringMatching(/A 40-man spot \(40\/40\)/)]);
+    // Six starters already on the 26-man: a starter's activation waits; a starter optioned down for him makes the room.
+    const sixth = ilMoveIdeas({ roster: onIl, counts: open, spOnActive: 6, spMax: 6, mlbIl });
+    expect(sixth[0]!.steps).toEqual([]);
+    expect(sixth[0]!.needs).toEqual([expect.stringMatching(/A starter's spot \(6\/6/)]);
+    const swap = ilMoveIdeas({ roster: onIl, counts: { ...open, active: 26 }, spOnActive: 6, spMax: 6, mlbIl });
+    expect(swap[0]!.steps.map((s) => [s.move, s.player])).toEqual([["option", "Luis Gil"], ["activate", "Brandon Woodruff"]]);
+    expect(fodsSpCounts(p("Luis Gil").rate)).toBe(true);
+    // The starters' count not read: never a clean one-tap idea for a starter; a hitter needs no such count.
+    const unknown = ilMoveIdeas({ roster: onIl, counts: open, mlbIl });
+    expect(unknown[0]!.steps).toEqual([]);
+    expect(unknown[0]!.needs[0]).toMatch(/starting pitcher count was not read/);
+    const hitter = roster.map((x): GwinnettPlayer => (x.name === "Nathan Lukes" ? { ...x, status: "il" } : x));
+    expect(ilMoveIdeas({ roster: hitter, counts: open, mlbIl: new Map([[p("Nathan Lukes").mlbam!, off]]) })[0]!.steps.map((s) => s.move)).toEqual(["activate"]);
   });
 
   it("maps MLB's lists to FODS's lengths and skips open moves", () => {

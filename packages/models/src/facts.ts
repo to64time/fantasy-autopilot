@@ -5,7 +5,7 @@
 import type { StatLine } from "@fa/core";
 import { type CsvRow, defensiveFumbleReturnTds, playerWeekStats, teamDefenseStats } from "@fa/data-nflverse";
 import { type FantasyPosition, type NflTeam, normalizeName, normalizePosition, normalizeTeam } from "@fa/players";
-import { type ExpectedPointsRow, type Game, type SnapRow } from "@fa/ingest";
+import { type ExpectedPointsRow, type ScheduleGame, type SnapRow } from "@fa/ingest";
 
 export interface PlayerWeekFact {
   season: number;
@@ -50,9 +50,9 @@ export function playerFacts(rows: readonly CsvRow[], season: number): PlayerWeek
   return out;
 }
 
-export function defenseFacts(teamRows: readonly CsvRow[], playerRows: readonly CsvRow[], games: readonly Game[], season: number): PlayerWeekFact[] {
+export function defenseFacts(teamRows: readonly CsvRow[], playerRows: readonly CsvRow[], games: readonly ScheduleGame[], season: number): PlayerWeekFact[] {
   const out: PlayerWeekFact[] = [];
-  const finals = new Map<string, Game>();
+  const finals = new Map<string, ScheduleGame>();
   for (const g of games) if (g.season === season && g.gameType === "REG" && g.homeScore !== undefined) {
     finals.set(`${g.week}|${g.home}`, g);
     finals.set(`${g.week}|${g.away}`, g);

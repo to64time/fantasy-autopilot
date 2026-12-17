@@ -45,6 +45,14 @@ export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
 /** The task an Approve tap starts (hawks-execute.ts); its id lives here so the alert and the executor agree on it. */
 export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
+/**
+ * The queue priority of a run that saves (audit R-14): a lineup save the plan submitted itself, and a move Kyle just
+ * approved. One Browserless browser at a time is deliberate (the unit budget, one cookie, FODS politeness), so a save
+ * waits in the same slot as the long reads (`hawks-read` up to 12 minutes, the nightly sweep, the baseball desk).
+ * Trigger.dev's `priority` is a head start in seconds: with an hour, a save goes ahead of every read queued in the
+ * hour before it. It cannot interrupt the read already running.
+ */
+export const EXECUTE_NOW_PRIORITY = 3_600;
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
 export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
 
@@ -385,7 +393,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         logger.warn("autopilot decide failed", { error: e instanceof Error ? e.message : String(e) }),
       );
       const auto = await autoSubmit(db, action.id, {
-        start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+        start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY }),
         reason: opts.reason,
         warn: (m, d) => logger.warn(m, d),
       });

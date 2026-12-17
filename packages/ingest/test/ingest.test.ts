@@ -44,7 +44,7 @@ describe("schedule and lines", () => {
     const opener = games.find((g) => g.week === 1 && g.home === "SEA");
     expect(opener).toMatchObject({ away: "NE", homeScore: 13, awayScore: 10, spread: 3, total: 44.5 });
     // 20:20 Eastern on Sep 9 (EDT, UTC-4) = 00:20 UTC on Sep 10.
-    expect(opener!.kickoff.toISOString()).toBe("2026-09-10T00:20:00.000Z");
+    expect(opener!.kickoff!.toISOString()).toBe("2026-09-10T00:20:00.000Z");
   });
   it("derives implied totals per team with nflverse's spread sign", () => {
     const tg = teamGames(games);
@@ -246,18 +246,18 @@ describe("fetchText", () => {
       return new Response("a,b\n1,2\n", { status: 200, headers: { "last-modified": "Fri, 16 Oct 2026 17:00:00 GMT" } });
     }) as typeof fetch;
     try {
-      const f = await fetchText("https://example.test/injuries_2026.csv", { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
+      const f = await fetchText(SOURCES.nflverseRosters.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
       expect(f.fromCache).toBe(false);
       expect(f.lastModified).toEqual(new Date("2026-10-16T17:00:00Z"));
       // A cache hit still knows it.
-      const again = await fetchText("https://example.test/injuries_2026.csv", { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
+      const again = await fetchText(SOURCES.nflverseRosters.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
       expect(again.fromCache).toBe(true);
       expect(again.lastModified).toEqual(new Date("2026-10-16T17:00:00Z"));
       expect(calls).toBe(1);
       // No header: none (the download time stands in, as before).
       globalThis.fetch = (async () => new Response("x", { status: 200 })) as typeof fetch;
-      expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
-      expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
+      expect((await fetchText(SOURCES.nflverseSnapCounts.url({ season: 2026 }), { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
+      expect((await fetchText(SOURCES.nflverseSnapCounts.url({ season: 2026 }), { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
       expect(parseLastModified("not a date")).toBeUndefined();
     } finally {
       globalThis.fetch = real;
@@ -287,7 +287,7 @@ describe("fetchText", () => {
       await expect(fetchBytes(SOURCES.ffopportunity.url({ season: 2027 }))).rejects.toThrow(/terms are unchecked/);
       expect(calls).toBe(0);
       // A source whose terms are checked is fetched as before.
-      expect((await fetchText(SOURCES.nflverseInjuries.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 0 })).text).toBe("a,b\n1,2\n");
+      expect((await fetchText(SOURCES.nflverseRosters.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 0 })).text).toBe("a,b\n1,2\n");
       expect(calls).toBe(1);
     } finally {
       globalThis.fetch = real;
@@ -304,22 +304,22 @@ describe("fetchText", () => {
     let body = "a,b\n1,2\n";
     globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;
     try {
-      await fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 60_000 });
+      await fetchText(SOURCES.sdvNbaRosters.url({ season: 2027 }), { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 60_000 });
       // Only the file and its meta: no temp file left behind.
       expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
       // A 200 that is an error page (a proxy, a rate limit, GitHub's outage page): refused, the good copy kept.
       body = "﻿  <!DOCTYPE html><html><body>Unicorn!</body></html>";
-      await expect(fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the CSV/);
+      await expect(fetchText(SOURCES.sdvNbaRosters.url({ season: 2027 }), { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the CSV/);
       expect(read(join(dir, "box.csv"), "utf8")).toBe("a,b\n1,2\n");
       expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
-      await expect(fetchText("https://example.test/api/data.json?x=1", { cacheDir: dir, cacheName: "data", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the JSON/);
+      await expect(fetchText(SOURCES.sleeperNbaPlayers.url({ season: 2027 }), { cacheDir: dir, cacheName: "data.json", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the JSON/);
       // A source that is a page (no .csv / .json) is not checked.
-      expect((await fetchText("https://example.test/wiki/2026_NBA_draft", { cacheDir: dir, cacheName: "draft.html", maxAgeMs: 0 })).text).toMatch(/Unicorn/);
+      expect((await fetchText(SOURCES.wikipediaNbaDrafts.url({ season: 2026 }), { cacheDir: dir, cacheName: "draft.html", maxAgeMs: 0 })).text).toMatch(/Unicorn/);
       // An error page cached before the check: a miss, fetched again.
       const { writeFileSync: write } = await import("node:fs");
       write(join(dir, "old.csv"), "<html>error</html>");
       body = "a,b\n3,4\n";
-      const again = await fetchText("https://example.test/old.csv", { cacheDir: dir, cacheName: "old.csv", maxAgeMs: 60_000 });
+      const again = await fetchText(SOURCES.dynastyprocessIds.url({ season: 2026 }), { cacheDir: dir, cacheName: "old.csv", maxAgeMs: 60_000 });
       expect(again).toMatchObject({ fromCache: false, text: "a,b\n3,4\n" });
     } finally {
       globalThis.fetch = real;

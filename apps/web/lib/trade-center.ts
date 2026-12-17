@@ -10,10 +10,11 @@ import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { KnownPlayer } from "@fa/connector-manual/roster-check";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
-import { type Db, type LeagueSettings, type TradeNote, actions, appendTradeNote, settingsInForce, snapshots } from "@fa/db";
+import { type Db, type LeagueSettings, type TradeNote, actions, appendTradeNote, settingsInForce } from "@fa/db";
 import { matchesNote } from "@fa/planner/trade-notes";
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { statusLabel } from "./format";
+import { myRosterImportsSince } from "./roster-imports";
 import { recordOwnMove } from "./own-moves";
 import { siteDay } from "./site-time";
 
@@ -227,14 +228,5 @@ export function filterQuery(f: IdeaFilters): string {
 
 /** My roster in each import since `since`, oldest first (the history's "went through"). */
 export async function myRosterImports(db: Db, leagueId: string, myTeam: number, since: Date): Promise<Import[]> {
-  const found = await db
-    .select({
-      fetchedAt: snapshots.fetchedAt,
-      roster: sql<Import["roster"] | null>`${snapshots.payload}->'rosters'->(${String(myTeam)}::text)`,
-      unresolved: sql<unknown[] | null>`${snapshots.payload}->'unresolved'->(${String(myTeam)}::text)`,
-    })
-    .from(snapshots)
-    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"), gt(snapshots.fetchedAt, since)))
-    .orderBy(asc(snapshots.fetchedAt));
-  return found.map((f) => ({ fetchedAt: f.fetchedAt, roster: f.roster ?? [], ...(f.unresolved?.length ? { unresolved: f.unresolved } : {}) }));
+  return (await myRosterImportsSince(db, leagueId, myTeam, since)) as unknown as Import[];
 }

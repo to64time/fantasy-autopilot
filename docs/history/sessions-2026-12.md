@@ -6,6 +6,33 @@ entries as they were written.
 
 ---
 
+## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
+- Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
+  all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each
+  finding, the production database read only; 175 findings (1 critical, 4 high, 27 medium, 143 low).
+- Batch 1 (B-01, R-12, R-13, B-02, R-01, B-19, B-31) and Batch 6 (the site, 30 findings) fixed in two lanes and
+  merged on `claude/project-thread-8mp39g`; `pnpm check` passes (292 files, 2,826 tests, 3 skipped). No migration.
+- Batches 2 (money and FODS write safety, 17) and 3 (messages sent as Kyle and the trade agents, 18) fixed the same
+  way and added to the PR; `pnpm check` passes (295 files, 2,975 tests, 3 skipped). No migration.
+- Batches 4 (Gwinnett's automatic lineups, 15; B-10 on Kyle's card), 8 (rules and data intake, 13) and 9 (the
+  planner's smaller bugs, 9) added to the PR; `pnpm check` passes (300 files, 3,076 tests, 3 skipped).
+- Batches 7 (the Hawks jobs' reliability and housekeeping, 16: heartbeats for the Slack read and the league map, one
+  pruning table `SNAPSHOT_KEEP`, the executor pass's time budget, the autopilot's limits counted where their state is),
+  11 (Yahoo, 14: `REAL_PAGE_VERIFIED` gates trades and the pending-claims page, guards fail closed, an import with an
+  unresolved team is refused) and 12 (tooling and tests: the migrations check compares the whole journal, the test
+  database is built once, `pnpm check:mlb`). `pnpm check` after the merge: typecheck clean, 3,146 of 3,150 tests passed
+  with 1 failure (a new race-guard test asserted its read was the transaction's first statement, which Batch 7's lock
+  timeouts moved; test corrected, its file re-run and passing), 3 skipped. H-23 to H-25 wait on Kyle (a lockfile change).
+- Batch 10 (the Python model, 17 of 19: the cache at a window's close, atomic writes, the bid plan's rewrite guard,
+  exact dollars, `mlb/uv.lock`, quoted SQL literals; no fitted file or output regenerated; B-66 and P-12 skipped) and
+  the leftovers (the site's snapshot cache and own fonts, a tap-trail row for a tap while signed out, the baseball
+  Slack read's rolling copy, the rival tools on the one money source). `pnpm check` on the merged branch: typecheck
+  clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
+  reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
+- Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
+---
+
 ## Session: Gwinnett's rookie draft day board — Wed Dec 16, 2026, from about 7:15 PM PST: the branch `claude/project-thread-eu2oa8`
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's six baseball builds; this
   thread's item: "Rookie draft day. A live board that updates as picks are made and suggests trading up or down".

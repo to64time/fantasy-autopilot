@@ -15,6 +15,7 @@
  * offer (two GMs must never be able to say yes to the same player), a team that passed waits `afterPassDays` for the
  * next offer and gets none after `passesToStop` passes, and at most `pitchesPerDay` new pitches wait on Kyle a day.
  */
+import { protectedAmong } from "@fa/core";
 import { z } from "zod";
 
 /* ------------------------------------------------------------ the offer sheet ------------------------------------------------------------ */
@@ -56,6 +57,8 @@ const sheetOffer = z.object({
   priority: z.number().int().positive(),
   /** A core player may go in this deal (set by hand on Kyle's word only). */
   allowCore: z.boolean().optional(),
+  /** The finder's 2027 budget flag (audit B-64): false = the deal adds more 2027 salary than the plan leaves. */
+  fits2027Budget: z.boolean().nullable().optional(),
 });
 const sheet = z.object({
   version: z.literal(1),
@@ -66,6 +69,8 @@ const sheet = z.object({
   /** Which Gwinnett the readings start from (round 2: today's roster on FODS, or the offseason plan's). */
   base: z.string().optional(),
   note: z.string().optional(),
+  /** The names Kyle holds, as the finder read them when it wrote the sheet (audit B-62): refused here by name too. */
+  keep: z.array(z.string()).optional(),
   offers: z.array(sheetOffer),
 });
 export type TradeSheetPlayer = z.infer<typeof sheetPlayer>;
@@ -106,6 +111,12 @@ const agentConfig = z.object({
    */
   kinds: z.array(z.enum(["get", "move"])).min(1).optional(),
   kindsNote: z.string().optional(),
+  /**
+   * The only players a salary move (nothing back) may send, by name, on Kyle's word (audit B-63: the finder's moves
+   * pick the best contracts, Logan Webb among them, because a large salary reads as negative surplus). Empty or
+   * absent: no salary move is ever pitched, whatever `kinds` says.
+   */
+  moveNames: z.array(z.string().min(1)).optional(),
   pitchesPerDay: z.number().int().nonnegative(),
   minGainM: z.number().nonnegative(),
   lopsidedM: z.number().positive(),
@@ -133,6 +144,43 @@ export function parseTradeAgentConfig(raw: unknown): TradeAgentConfig {
     users.set(o.slackUser, o.team);
   }
   return r.data;
+}
+
+/* ------------------------------------------------------------ who is never offered, and the ceiling ------------------------------------------------------------ */
+
+/**
+ * What the picker must hold to whatever the sheet says (audit B-14, B-62, B-64): the names Kyle keeps (never offered
+ * until he says), the core he named, and the 2027 payroll ceiling. Read from the same files the Python finder and the
+ * deadline plan read, so one edit by Kyle's word reaches every side.
+ */
+export interface TradeProtections {
+  /** `offseason-2027.json` `trades.realism.keep` (DL Hall, Kyle's card of Dec 16 2026: "Hold for now"). */
+  keep: string[];
+  /** `deadline-2027.json` `core.named`. */
+  core: string[];
+  /** The 2027 tax line plus what Kyle allows over it (`money.taxLine`, `budget.overMax`): $264M on Dec 17 2026. */
+  ceiling: number;
+  season: number;
+}
+
+const names = z.array(z.string().min(1));
+const offseasonFile = z.object({
+  season: z.number().int(),
+  money: z.object({ taxLine: z.record(z.string(), z.number().positive()) }),
+  budget: z.object({ overMax: z.number().nonnegative() }),
+  trades: z.object({ realism: z.object({ keep: names.optional() }) }),
+});
+const deadlineFile = z.object({ core: z.object({ named: names }) });
+
+/** Parse the two files; throws with every problem named (an unreadable list pitches nothing, never everything). */
+export function parseTradeProtections(offseasonRaw: unknown, deadlineRaw: unknown): TradeProtections {
+  const o = offseasonFile.safeParse(offseasonRaw);
+  if (!o.success) throw new Error(`offseason plan: ${o.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  const d = deadlineFile.safeParse(deadlineRaw);
+  if (!d.success) throw new Error(`deadline plan: ${d.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  const line = o.data.money.taxLine[String(o.data.season)] ?? o.data.money.taxLine.later;
+  if (line === undefined) throw new Error(`offseason plan: money.taxLine has no ${o.data.season} line`);
+  return { keep: o.data.trades.realism.keep ?? [], core: d.data.core.named, ceiling: line + o.data.budget.overMax, season: o.data.season };
 }
 
 /* ------------------------------------------------------------ the message ------------------------------------------------------------ */
@@ -228,6 +276,14 @@ export interface PickInput {
   rosters: readonly RosterView[];
   /** Slack users who left the workspace (no pitch goes to them). */
   goneUsers?: ReadonlySet<string>;
+  /** Kyle's kept and named-core players and the ceiling (`parseTradeProtections`): held to whatever the sheet says. */
+  protect?: Pick<TradeProtections, "keep" | "core"> & { ceiling?: number };
+  /**
+   * Gwinnett's 2027 money for the ceiling test (audit B-64): FODS's payroll from the desk's read and what the open
+   * bids hold. With `protect.ceiling` set, an offer that adds 2027 salary is pitched only when the payroll is known
+   * and stays under the ceiling with it.
+   */
+  money?: { payroll2027?: number; heldBids?: number };
 }
 
 export interface PitchPick {
@@ -315,6 +371,26 @@ export function pickPitches(input: PickInput): PickResult {
     const skip = (why: string) => skipped.push({ key: o.key, team: o.team, line, why });
     // The deal itself.
     if (c.kinds && !c.kinds.includes(o.kind)) { skip(o.kind === "move" ? "salary moves are not pitched (trade-agent.json kinds)" : "gets are not pitched (trade-agent.json kinds)"); continue; }
+    // In code, whatever the sheet or `kinds` says (audit B-14, B-62, B-63): never a player Kyle keeps or named core,
+    // and a salary move (nothing back) only for a player he named.
+    const giveNames = o.give.map((p) => p.name);
+    const kept = protectedAmong(giveNames, [...(input.protect?.keep ?? []), ...(s.keep ?? [])]);
+    if (kept) { skip(`${kept} is kept: never offered until Kyle says (offseason-2027.json trades.realism.keep)`); continue; }
+    const named = protectedAmong(giveNames, input.protect?.core ?? []);
+    if (named) { skip(`${named} is core by Kyle's word (deadline-2027.json core.named)`); continue; }
+    if (o.kind === "move" || !o.get.length) {
+      const unnamed = giveNames.find((n) => !protectedAmong([n], c.moveNames ?? []));
+      if (unnamed) { skip(`a salary move (nothing back) is pitched only for a player Kyle named, and ${unnamed} is not one (trade-agent.json moveNames)`); continue; }
+    }
+    // The 2027 budget (audit B-64): the finder's own flag, then the ceiling on FODS's payroll with the open bids.
+    if (o.fits2027Budget === false) { skip("adds more 2027 salary than the plan leaves (the trade finder's budget)"); continue; }
+    const adds = (o.salary2027M ?? 0) * 1e6;
+    if (input.protect?.ceiling !== undefined && adds > 0) {
+      const pay = input.money?.payroll2027;
+      if (pay === undefined) { skip("adds 2027 salary, and Gwinnett's 2027 payroll is not known (the desk's read): not pitched until it is"); continue; }
+      const after = pay + (input.money?.heldBids ?? 0) + adds;
+      if (after > input.protect.ceiling) { skip(`would take 2027 payroll to $${(after / 1e6).toFixed(1)}M with the open bids, over the $${(input.protect.ceiling / 1e6).toFixed(1)}M ceiling`); continue; }
+    }
     if (!((o.gwinnettGainM ?? 0) >= c.minGainM)) { skip(`Gwinnett gains under $${c.minGainM}M`); continue; }
     if (!((o.partnerGainM ?? 0) >= c.minGainM)) { skip(`${o.team} gains under $${c.minGainM}M: not an offer they should take`); continue; }
     if ((o.neutralBalanceM ?? 0) > c.lopsidedM) { skip(`looks one-sided for Gwinnett on a neutral reading ($${o.neutralBalanceM}M): the commissioner could reverse it`); continue; }
@@ -365,20 +441,57 @@ export type ReplyKind = "yes" | "pass" | "counter" | "question" | "other";
 
 const lower = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const COUNTER = /\b(how about|what about|would you (?:do|take|consider|be open)|if you (?:add|throw|include|swap|take)|(?:can|could) you (?:add|throw|include|do|take)|throw in|instead|counter|i'?d (?:rather|want|need)|i would (?:rather|want|need)|you'?d have to|need (?:more|a bit more)|for (?:him|them|that) i'?d want)\b/;
-const PASS = /(^(?:no|nah|nope)\b)|\b(no thanks|no thank you|no deal|pass|passing|not interested|not for me|i'?m good|im good|hard pass|not really|not a fit|not looking|i'?ll keep|i will keep|gonna keep|going to keep|decline|not gonna|not going to|don'?t think so|meh)\b/;
-const YES = /\b(deal|done|accept(?:ed)?|i'?d do (?:that|it|this)|i would do (?:that|it|this)|i'?ll do (?:that|it|this)|yes|yep|yup|yeah|yea|sure|sounds good|let'?s do (?:it|that|this)|lets do (?:it|that|this)|works for me|i'?m in|im in|send it|propose it|happy to|absolutely)\b/;
+/** A "no" that is an acceptance or says nothing either way: taken out before the refusals are read. */
+const NO_AS_YES = /\bno[- ]brainer\b|\bno way i(?:'?d| would) (?:turn|pass)(?: (?:that|this|it))?(?: down| up)?\b/g;
+const NO_AS_NOTHING = /\bno (?:problem|worries|rush|doubt|question|complaints)\b/g;
+/**
+ * A refusal: read before any acceptance word, so "I can't accept that", "I don't think that works for me", "not a
+ * great deal for me" and "I'm done trading for the winter" are passes, never a yes on "accept", "works for me", "deal"
+ * or "done". The bare word "pass" is not one ("he's my best pass rusher").
+ */
+const REFUSE = new RegExp(
+  [
+    "^(?:no|nah|nope)\\b",
+    "\\b(?:no thanks|no thank you|no deal|not interested|not for me|not a fit|not looking|not really|not enough|not happening|not gonna|not going to|hard pass|decline|declining|meh)\\b",
+    "\\b(?:i'?ll|i will|i'?m gonna|im gonna|gonna|going to|have to|gotta|i'?d|i would|i) pass\\b",
+    "\\bpass(?:ing)? on\\b",
+    "\\bpassing\\b",
+    "\\b(?:i'?m|im) good\\b",
+    "\\b(?:i'?ll|i will|gonna|going to) keep\\b",
+    "\\b(?:don'?t|do not|doesn'?t|does not|didn'?t) (?:think|like|love|work|want)\\b",
+    "\\b(?:can'?t|cannot|can not|won'?t|will not|wouldn'?t|would not) (?:accept|do|make|take|swing)\\b",
+    "\\bnot (?:a|an|the) (?:[a-z]+ )?(?:deal|offer|trade|match|fit)\\b",
+    "\\bnot (?:good|great|fair|close|enough)\\b",
+    "\\b(?:done|finished) (?:trading|dealing|making (?:deals|trades)|with)\\b",
+    "\\btoo (?:much|rich|steep|little|light)\\b",
+  ].join("|"),
+);
+/** Words that put a decision off or leave it open: never a yes, whatever else the message says. */
+const HEDGE = /\b(?:not sure|unsure|let me (?:think|look|check|see|sleep|get back|run)|i'?ll (?:think|look|check|get back|let you know)|i will (?:think|look|check|get back|let you know)|think (?:about|on) it|thinking (?:about|on) it|maybe|might|possibly|perhaps|get back to you|give me (?:a|some|til|till|until)|need (?:some |more )?time|sleep on it|(?:a |pretty )?big deal|already (?:made|have|did|got) a (?:deal|trade)|made a deal with|we'?ll see|depends|on the fence|tempting|interesting)\b/;
+/** A clear acceptance: an acceptance word that opens or ends the message, or a phrase that says it outright. */
+const YES_OPENS = /^(?:yes|yep|yup|yeah|yea|sure|deal|done|absolutely|definitely|agreed)\b/;
+const YES_SAYS = /\b(?:i accept|i'?ll accept|accepted|i'?d do (?:that|it|this)|i would do (?:that|it|this)|i'?ll do (?:that|it|this)|sounds good|let'?s do (?:it|that|this)|lets do (?:it|that|this)|works for me|i'?m in|im in|send it|propose it|happy to|it'?s a deal|its a deal|we have a deal|you(?:'ve| have)? got a deal|you have a deal)\b|\b(?:deal|done)[.! ]*$/;
+/** Any negation left once the refusals and the hedges are out: a yes beside one is not a clear yes. */
+const NEGATED = /\b(?:not|never|no|nor|cannot|without)\b|n't\b|\b(?:dont|cant|wont|doesnt|isnt|wouldnt)\b/;
 
 /**
- * What a GM's reply says, by fixed words (the push always quotes him, so Kyle reads it himself): a counter (another
- * deal named: "how about", "if you add") beats a pass, a pass beats a yes ("yeah no thanks"), a yes beats a question.
+ * What a GM's reply says, by fixed words (the push always quotes him, so Kyle reads it himself). In order (audit
+ * B-13): a counter (another deal named: "how about", "if you add"); a refusal, negations first ("yeah no thanks", "I
+ * can't accept that"); a hedge ("not sure", "let me think") is never a yes: a question when it asks one, else "other";
+ * a clear acceptance ("Deal", "no brainer, done", "send it") with no negation beside it; then a question. Anything
+ * unclear is "other", which keeps the talk open and counts no pass: Kyle reads the quote.
  */
 export function readReply(text: string): ReplyKind {
-  const t = lower(text);
-  if (!t) return "other";
-  if (COUNTER.test(t)) return "counter";
-  if (PASS.test(t)) return "pass";
-  if (YES.test(t)) return "yes";
-  if (t.includes("?")) return "question";
+  const raw = lower(text);
+  if (!raw) return "other";
+  if (COUNTER.test(raw)) return "counter";
+  const accepts = raw.search(NO_AS_YES) >= 0;
+  const t = raw.replace(NO_AS_YES, " ").replace(NO_AS_NOTHING, " ").replace(/\s+/g, " ").replace(/^[\s,.!-]+/, "").trim();
+  if (REFUSE.test(t)) return "pass";
+  const asks = t.includes("?");
+  if (HEDGE.test(t)) return asks ? "question" : "other";
+  if ((accepts || YES_OPENS.test(t) || YES_SAYS.test(t)) && !NEGATED.test(t)) return "yes";
+  if (asks) return "question";
   return "other";
 }
 
@@ -455,13 +568,16 @@ export const talkStatusWords = (s: TalkStatus) => STATUS_WORDS[s];
 const tsAfter = (a: string, b: string) => Number(a) > Number(b);
 
 /**
- * Each sent pitch's talk: the DM's messages after it, theirs read by `readReply`. The newest reply that says something
+ * Each sent pitch's talk: the DM's messages after it and before the next pitch sent there, theirs read by `readReply`. The newest reply that says something
  * (not "other") sets the status; a pass closes the talk at once, a trade on FODS naming its players closes it as
  * traded, and any talk whose last message is `quietAfterDays` old closes (`quiet` when they never answered).
  */
 export function trackTalks(pitches: readonly SentPitch[], messages: readonly TalkMessage[], o: { now: Date; me?: string; quietAfterDays: number; activity?: readonly TalkActivity[] }): Talk[] {
   return pitches.map((p) => {
-    const after = messages.filter((x) => x.channelId === p.channel && tsAfter(x.ts, p.ts)).sort((a, b) => Number(a.ts) - Number(b.ts));
+    // A reply answers the newest pitch before it (audit B-12): this talk's messages stop at the next pitch sent in
+    // the same DM, so one "no thanks" is never read as the answer to every earlier pitch there.
+    const next = pitches.filter((q) => q.channel === p.channel && tsAfter(q.ts, p.ts)).sort((a, b) => Number(a.ts) - Number(b.ts))[0];
+    const after = messages.filter((x) => x.channelId === p.channel && tsAfter(x.ts, p.ts) && (!next || tsAfter(next.ts, x.ts))).sort((a, b) => Number(a.ts) - Number(b.ts));
     const seen = new Set<string>();
     const replies: TalkReply[] = [];
     for (const x of after) {
