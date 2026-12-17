@@ -329,6 +329,51 @@ export async function recordNote(db: Db, input: { actionId: string; status: Acti
   });
 }
 
+export type ClaimResult =
+  | { claimed: true }
+  /** The row is no longer in the status the caller expected. */
+  | { claimed: false; reason: "status-mismatch"; current: ActionStatus | null }
+  /** Another pass holds the claim: when it was written (the database's clock) and by whom. */
+  | { claimed: false; reason: "claimed"; at: Date; actor: string };
+
+/**
+ * A claim on a row (audit R-10): the note is written only while the row is in `status` AND no event with the same note
+ * in that status is on it yet, checked and written under the row's lock in one transaction. Two passes that both want
+ * to send the same row get one winner; the loser learns when the claim was made. `recordNote` alone is not a claim: it
+ * checks only the status, so two passes could both write it and both send.
+ */
+export async function claimNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<ClaimResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
+    if (row?.status !== input.status) return { claimed: false as const, reason: "status-mismatch" as const, current: row?.status ?? null };
+    const [held] = await tx
+      .select({ at: actionEvents.at, actor: actionEvents.actor })
+      .from(actionEvents)
+      .where(and(eq(actionEvents.actionId, input.actionId), eq(actionEvents.note, input.note), eq(actionEvents.fromStatus, input.status), eq(actionEvents.toStatus, input.status)))
+      .orderBy(actionEvents.at)
+      .limit(1);
+    if (held) return { claimed: false as const, reason: "claimed" as const, at: new Date(held.at), actor: held.actor };
+    await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: input.status, toStatus: input.status, actor: input.actor, note: input.note, data: input.data ?? null });
+    return { claimed: true as const };
+  });
+}
+
+/**
+ * The platform took a write on a row that ended while the executor was sending it (audit B-06: Kyle's Reject, or the
+ * period's expiry, landed inside the save, so the executor's `submitted → confirmed` was refused). The row keeps the
+ * status it ended in (the lifecycle allows nothing else) and gets an event that says what the platform shows, with the
+ * platform's reference in `data`, so the ledger no longer reads as if nothing went out. Written only on an ended row;
+ * the caller also raises a non-blocking exception and tells Kyle.
+ */
+export async function recordWriteAfterEnd(db: Db, input: { actionId: string; actor: string; note: string; platformRef: string }): Promise<{ recorded: boolean; status: ActionStatus | null }> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
+    if (!row || !TERMINAL_STATUSES.has(row.status)) return { recorded: false, status: row?.status ?? null };
+    await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: row.status, toStatus: row.status, actor: input.actor, note: input.note, data: { wroteAfterEnd: true, platformRef: input.platformRef } });
+    return { recorded: true, status: row.status };
+  });
+}
+
 /** The database's clock, which stamps every ledger event: compare event times with this, not with a PC's own clock. */
 export async function databaseNow(db: Db): Promise<Date> {
   // postgres-js answers with the rows themselves, PGlite (tests) with { rows }.

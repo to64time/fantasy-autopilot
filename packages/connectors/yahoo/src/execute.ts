@@ -6,7 +6,7 @@
  * without the platform showing it.
  */
 import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
-import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
@@ -396,8 +396,11 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
     // whole-lineup save, which is the base as a whole.
     const baseSlot = base ? new Map(base.map((x) => [x.playerId, normalizeSlot(x.slot)])) : undefined;
     const changed = baseSlot ? payload.lineup.filter((x) => baseSlot.get(x.playerId) !== normalizeSlot(x.slot)).map((x) => x.playerId) : undefined;
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}`, data: { after: result.after, ...(changed ? { changed } : {}) } });
+    const platformRef = `${result.url} @ ${result.verifiedAt.toISOString()}`;
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef, data: { after: result.after, ...(changed ? { changed } : {}) } });
     if (r.ok) return { outcome: "confirmed", note };
+    // The row ended while the save was under way and Yahoo took it (audit B-06): the ledger says so, on the ended row.
+    if (result.posted) await reportWriteAfterEnd(db, { leagueId: input.leagueId, actionId: a.id, actor, note: `A lineup was saved on Yahoo although its row had ended while it was being saved (${r.reason === "status-mismatch" ? r.current : r.reason}): ${note}. Set it back on Yahoo if you did not want it.`, platformRef }).catch(() => undefined);
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
   }
   const note = failureNote(result);
@@ -508,6 +511,8 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
       await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `After the ${a.type}, starting the added player at ${payload.slot} was posted but the re-read did not confirm it: ${started.note}. Check the team page before anything else runs.`.slice(0, 2000) });
     }
     if (r.ok) return { outcome: "confirmed", note: fullNote };
+    // The row ended while the save was under way and Yahoo took it (audit B-06): the ledger says so, on the ended row.
+    if (result.posted) await reportWriteAfterEnd(db, { leagueId: input.leagueId, actionId: a.id, actor, note: `A ${a.type} went through on Yahoo although its row had ended while it was being sent (${r.reason === "status-mismatch" ? r.current : r.reason}): ${note}. Undo it on Yahoo if you did not want it.`, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` }).catch(() => undefined);
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };
   }
   const note = failureNote(result);
