@@ -111,3 +111,11 @@ and back-end starters gain; starters with 60+ innings lose 3.5 points on average
 (Webb 63 to 46, Cole 53 to 41, Nick Martinez 24 to 0; Peterson, Roupp, Blanco up), hitters unchanged. Bid targets:
 Sale $25.7M to $22.6M of 2027 value, Michael King $9.9M to $8.2M, Bednar unchanged, Luzardo up; each bid's yearly
 salary in the list in force stays below the player's 2027 value. That list is not rewritten without Kyle's word.
+
+## The batter side: hitter rates v1 (Dec 16-17 2026)
+`batter_season.parquet` feeds 11 batter features (`pitch_features.BATTER_FEATURES`: whiff, chase, zone swing and
+contact, ground-ball / fly-ball / pop-up shares, barrels, hard-hit, exit velocity, xwOBA on contact), shrunk toward the
+level mean like the pitcher features. `studies/PREREG-hitter-rates-v1.md`: points RMSE of v0b's 14 batting rates 37.70,
+v1L 35.91, v1 34.74 (tests 2024-26). Adopted through the end-to-end test (`PREREG-values-v3.md`, with the realized
+replacement levels): `mlb/models/hitter-rates.json`, put on after the pitcher fit in `pt.project`. The whole values
+rebuild: `docs/BASEBALL-VALUES.md`.

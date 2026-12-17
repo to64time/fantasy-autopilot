@@ -121,11 +121,12 @@ from scout on begins, the posture changes in season, or a new best pitch leads i
 
 ## First reads (Dec 16 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
 
-On the playing-time v1 and pitcher-rates v1 values (`fixtures/models/mlb-dynasty-2027.json` rebuilt Dec 16 from
-`values-2027-rule`, $182,649 per PAR) and the v1 bid list: deadline Wed Jul 14 (working); scout May 30, deal Jun 16,
-last call Jul 7; buy (Kyle's direction); $262.8M with the plan, $1.2M under the ceiling. On paper Gwinnett 1,125 lineup
-PAR with the plan, Jacksonville 1,062. Buys (each sends salary back): Norfolk's Jo Adell (rental) for Avinson Pinto +
-Nathan Lukes; Albuquerque's Joe Ryan (rental) for Wilfredo Lara + Lukes; Memphis's Dylan Dodd (signed past 2027) for
-Lara + Yunior Tur. If it came to selling: Chris Sale to Toledo for Kyle Lodise + Mason White (prospects). The first
-read, on the Marcel-era values and the first bid plan, had Rasmussen, Contreras and Rutschman. The lists change with
-every roster read; in July they will be read on July's rosters and standings.
+On values v3 (`fixtures/models/mlb-dynasty-2027.json` rebuilt Dec 16 from `values-2027-rule`: playing time v1,
+hitter and pitcher rates v1, replacement from the 2025-26 seasons as they happened; $158,018 per PAR) and the v1 bid
+list: deadline Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $262.8M with
+the plan, $1.2M under the ceiling. On paper Gwinnett 1,602 lineup PAR with the plan, Jacksonville 1,580. Buys (each
+sends salary back): Norfolk's Jo Adell (rental) for Wilfredo Lara + Joe Musgrove; Iowa's Lars Nootbaar (rental) for
+Alexander Albertus + Musgrove; Albuquerque's Adley Rutschman (rental) for Jared Young + Jesse Winker. If it came to
+selling: Chris Sale to El Paso for Jace Bohrofen + Rio Foster (prospects). The first read, on the Marcel-era values
+and the first bid plan, had Rasmussen, Contreras and Rutschman. The lists change with every roster read; in July they
+will be read on July's rosters and standings.
