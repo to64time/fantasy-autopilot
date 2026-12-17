@@ -13,6 +13,8 @@ entries as they were written.
   finding, the production database read only; 175 findings (1 critical, 4 high, 27 medium, 143 low).
 - Batch 1 (B-01, R-12, R-13, B-02, R-01, B-19, B-31) and Batch 6 (the site, 30 findings) fixed in two lanes and
   merged on `claude/project-thread-8mp39g`; `pnpm check` passes (292 files, 2,826 tests, 3 skipped). No migration.
+- Batches 2 (money and FODS write safety, 17) and 3 (messages sent as Kyle and the trade agents, 18) fixed the same
+  way and added to the PR; `pnpm check` passes (295 files, 2,975 tests, 3 skipped). No migration.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged

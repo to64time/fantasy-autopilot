@@ -14,6 +14,8 @@ Earlier audits (`AUDIT-REPORT.md` BUG-001..078, `AUDIT-2026-11.md` BUG-079..158,
 |---|---|---|
 | 1 | B-01, R-12, R-13, B-02, R-01, B-19, B-31 | Fixed on `claude/project-thread-8mp39g` (Dec 17 2026). B-02 leaves `alerted` by-hand rows unswept (Kyle's rule needed); the executor's sweep leaves out `set_lineup`. |
 | 6 | S-08, S-10, S-11, H-06, S-09, R-19, R-20, R-21, R-22, B-32, B-33, B-34, P-01, P-06, P-07, P-08, P-09, P-10, O-06, H-07, H-08, U-01 to U-09 | Fixed on the same branch. Partly: S-08 (no tap-trail row for a bounced post), S-10 (no server-side revocation, no secret-length check), P-06 (two pages still read the whole plan), P-08 (`lib/admin-desk.ts`, `waitingOnKyleCount`), U-02 (hover titles left on Brainstorm, Plan, Scorecard, Odds/Draft, ContractsBoard, three HawksTrades cells), U-04 (tabs not grouped). Not started: O-01, O-05. |
+| 2 | B-04, S-04, B-56, B-54, B-55, B-03, B-26, B-27, B-07, B-11, B-24, B-30, R-05, S-06, S-07, R-18, O-04 | Fixed on the same branch (Dec 17 2026). B-07: an empty tag list on a fresh My Team read is still droppable (failing on it would stop every drop; Kyle's call). |
+| 3 | B-08, B-09, R-10, B-06, B-12, B-13, H-17, B-17, B-14, B-62, B-63, B-64, B-22, S-02, S-03, B-45, B-46, H-18 | Fixed on the same branch. Partly: B-06 (`reportWriteAfterEnd` is not yet called by the Gwinnett, G-League, pickups and baseball-moves executors); B-14 (`deadline.ts` `coreOf` does not read `keep` itself; DL Hall is in `core.named` and the trade agent refuses him in code). `leagues/baseball/trade-offers.json` needs a rerun of `fa-mlb trades` and `fa-mlb offers`. |
 
 ## 1. Summary
 
