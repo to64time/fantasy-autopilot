@@ -5,7 +5,7 @@
  */
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { signInFirst } from "../lib/sign-in";
+import { bouncedAct, loginUrl, signInFirst } from "../lib/sign-in";
 import { GET } from "../app/api/act/[name]/route";
 
 const SITE = "https://fa.example.com";
@@ -29,6 +29,20 @@ describe("signInFirst", () => {
     // Marked as a lost tap, so the sign-in page says the tap was not recorded (audit S-08); a page load is not.
     expect(new URL(res.headers.get("location")!).searchParams.get("tap")).toBe("1");
     expect(new URL(signInFirst(req("/l/hawks")).headers.get("location")!).searchParams.get("tap")).toBeNull();
+  });
+  it("names the button a turned-away post was for, so the sign-in page can leave the tap trail's row (audit S-08)", () => {
+    const act = (res: Response) => new URL(res.headers.get("location")!).searchParams.get("act");
+    expect(act(signInFirst(req("/api/act/decideMove", "POST", `${SITE}/l/hawks`)))).toBe("decideMove");
+    expect(act(signInFirst(req("/api/act/stopAutopilot", "POST")))).toBe("stopAutopilot");
+    // Never for a page load, a GET of the post's address, or a name that is not one.
+    expect(act(signInFirst(req("/l/hawks")))).toBeNull();
+    expect(act(signInFirst(req("/api/act/decideMove")))).toBeNull();
+    expect(act(signInFirst(req("/api/act/a%26b=c", "POST")))).toBeNull();
+    expect(act(signInFirst(req("/api/slack/other", "POST")))).toBeNull();
+    expect(loginUrl("/l/hawks", true, "decideMove")).toBe("/login?next=%2Fl%2Fhawks&tap=1&act=decideMove");
+    expect(loginUrl("/l/hawks", false, "decideMove")).toBe("/login?next=%2Fl%2Fhawks");
+    expect(loginUrl("/l/hawks", true, "x&next=/evil")).toBe("/login?next=%2Fl%2Fhawks&tap=1");
+    expect([bouncedAct("decideMove"), bouncedAct("a b"), bouncedAct(""), bouncedAct(undefined), bouncedAct(["x"]), bouncedAct("x".repeat(61))]).toEqual(["decideMove", undefined, undefined, undefined, undefined, undefined]);
   });
   it("never sends it back to the post's own URL, an API path, the sign-in page or another site", () => {
     expect(next(signInFirst(req("/api/act/decideMove", "POST")))).toBe("/");

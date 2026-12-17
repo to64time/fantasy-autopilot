@@ -1,3 +1,4 @@
+import { Why } from "@/components/Why";
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type RegisteredLeague, dpeInForce } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
@@ -610,7 +611,7 @@ export function Books({ books, competeSeason }: { books: BooksRow[]; competeSeas
             <td>{b.season}{b.season === compete ? " (compete)" : ""}</td>
             <td className="r">{b.out ? money(b.out) : "—"}</td>
             <td className="r">{b.in ? money(b.in) : "—"}</td>
-            <td className="r">{b.known ? <b className={b.net > 0 ? "warn" : "good"}>{booksChange(b)}</b> : <span className="muted" title={b.unknown.map((u) => `${u.name}: ${u.why}`).join("; ")}>unknown</span>}</td>
+            <td className="r">{b.known ? <b className={b.net > 0 ? "warn" : "good"}>{booksChange(b)}</b> : <Why note={b.unknown.map((u) => `${u.name}: ${u.why}`).join("; ")}><span className="muted">unknown</span></Why>}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -761,7 +762,7 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
                 return (
                   <tr key={side + a.id}>
                     <td>{side === "give" ? "I give" : "I get"}: {a.name}</td>
-                    {(a.mine ?? a.values).map((v, i) => <td key={i} className="r">{a.mine && a.mine[i] !== a.values[i] ? <span className="muted" title={`${a.values[i]!.toFixed(0)} if he re-signed`}>{v.toFixed(0)}*</span> : v.toFixed(0)}</td>)}
+                    {(a.mine ?? a.values).map((v, i) => <td key={i} className="r">{a.mine && a.mine[i] !== a.values[i] ? <Why note={`${a.values[i]!.toFixed(0)} if he re-signed`}><span className="muted">{v.toFixed(0)}*</span></Why> : v.toFixed(0)}</td>)}
                     <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? `by its round; ${timelineOf(undefined, a.name.replace(/.*\(([^)]+)\).*/, "$1"))}` : "")}</td>
                     <td className="wrap-text">{a.kind === "pick" ? "rookie scale (CBA Pg. 11)" : c?.found ? `${c.salary != null ? money(c.salary) : "—"} this season${c.through ? `, through ${c.through}` : ""}${c.flags.length ? ` (${c.flags.join(", ")})` : ""}` : "not read"}</td>
                   </tr>
@@ -788,7 +789,7 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
               <tr key={f.season}>
                 <td>{f.season}</td>
                 <td className="r">{money(f.payrollBefore)}</td>
-                <td className="r">{f.known ? money(f.payrollAfter) : <span className="muted" title="A traded salary is unknown for this season: see the note below">unknown</span>}</td>
+                <td className="r">{f.known ? money(f.payrollAfter) : <Why note="A traded salary is unknown for this season: see the note below."><span className="muted">unknown</span></Why>}</td>
                 <td className="r">${f.feeBefore.toFixed(2)}</td>
                 <td className="r">{f.known ? `$${f.feeAfter.toFixed(2)}` : <span className="muted">unknown</span>}</td>
               </tr>

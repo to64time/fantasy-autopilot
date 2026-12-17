@@ -1,7 +1,7 @@
 /** The Hawks' daily plan: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
 import { and, desc, eq, like } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
-import { latestSnapshotFields } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields } from "@/lib/data";
 import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";
 import { siteClock, siteStamp } from "@/lib/site-time";
@@ -75,10 +75,10 @@ async function lineupRowOf(leagueId: string, date: string): Promise<HawksView["a
 }
 
 export async function latestHawksPlan(leagueId = "hawks"): Promise<HawksView | undefined> {
-  const rows = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "hawks-plan"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  const snap = rows[0];
+  // Through the site's payload cache (audit O-01): a warm server asks only which plan is newest.
+  const snap = await latestSnapshot<HawksPlanPayload>(leagueId, "hawks-plan");
   if (!snap) return undefined;
-  const plan = snap.payload as HawksPlanPayload;
+  const plan = snap.payload;
   return { plan, fetchedAt: snap.fetchedAt, action: await lineupRowOf(leagueId, plan.date) };
 }
 

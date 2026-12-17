@@ -85,17 +85,20 @@ export async function markPushResults(db: Db, results: readonly PushResult[], no
  */
 export async function waitingOnKyleCount(db: Db, now: Date = new Date()): Promise<number> {
   const count = sql<number>`count(*)::int`;
-  const [x] = await db.select({ n: count }).from(exceptions).where(eq(exceptions.status, "open"));
-  const [a] = await db
-    .select({ n: count })
-    .from(actions)
-    .where(or(eq(actions.status, "alerted"), and(eq(actions.status, "awaiting_approval"), or(isNull(actions.approvalExpiresAt), gt(actions.approvalExpiresAt, now)))));
-  let hits = 0;
-  try {
-    const [h] = await db.select({ n: count }).from(scanHits).where(isNull(scanHits.clearedAt));
-    hits = Number(h?.n ?? 0);
-  } catch {
-    hits = 0;
-  }
+  // The three counts are independent: asked together, not one after another (audit P-08). The scan findings keep
+  // their own fallback (a database without that table yet has none), so they stay a statement of their own.
+  const [[x], [a], hits] = await Promise.all([
+    db.select({ n: count }).from(exceptions).where(eq(exceptions.status, "open")),
+    db
+      .select({ n: count })
+      .from(actions)
+      .where(or(eq(actions.status, "alerted"), and(eq(actions.status, "awaiting_approval"), or(isNull(actions.approvalExpiresAt), gt(actions.approvalExpiresAt, now))))),
+    db
+      .select({ n: count })
+      .from(scanHits)
+      .where(isNull(scanHits.clearedAt))
+      .then(([h]) => Number(h?.n ?? 0))
+      .catch(() => 0),
+  ]);
   return Number(x?.n ?? 0) + Number(a?.n ?? 0) + hits;
 }

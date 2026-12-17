@@ -25,8 +25,8 @@
   --bar-ink: #F1F4FA;
   --team: #C8102E;
   --radius: 8px;
-  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
-  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --display: var(--font-archivo), "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 

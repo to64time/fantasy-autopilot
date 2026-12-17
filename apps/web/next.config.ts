@@ -4,8 +4,8 @@ import type { NextConfig } from "next";
  * Headers on every response (audit S-11, Dec 17 2026): no other site may frame a page, no address leaves the site in
  * a Referer, no content sniffing. The Referer stays on for the site's own requests (`same-origin`): the sign-in gate
  * reads it to bring Kyle back to the page a button was on (lib/sign-in.ts). An approval link sends none at all. The Content-Security-Policy holds only the parts that cannot break a page (framing, `<base>`,
- * plugins); a script and style policy waits for the fonts to be served from the site itself (audit O-05) and a nonce
- * for Next's inline scripts.
+ * plugins); the fonts are the site's own files since Dec 17 2026 (audit O-05), and a script and style policy still
+ * waits for a nonce for Next's inline scripts.
  */
 export const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },

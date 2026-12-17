@@ -1694,3 +1694,38 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   (`oldestReadAt`).
 - **`pnpm yahoo:sanitize`** empties `<style>` bodies too (13 of the 17 MB of the pages saved so far); the saved pages
   themselves are unchanged, since the real-page tests read them.
+
+## Audit leftovers (Dec 17 2026)
+
+- **Write after end** (B-06): every executor that posts calls `reportWriteAfterEnd` when its confirm is refused after
+  a post (Yahoo, the Hawks' lineups, pitches, Gwinnett's lineups and roster moves, the G-League, the pickups, the
+  baseball moves); each has a test where Kyle's Reject lands under the send.
+- **Times on the ledger** (B-39): the Hawks executor's "approval expired at" note is in Pacific (`pacificStamp`).
+- **Stale rosters** (O-07): `latestRosterImport` (`apps/worker/src/lib/context.ts`) returns `oldestReadAt`, the oldest
+  team page in the import, and the plan's stale check ages the roster read by it. After a lineup-only re-read the other
+  teams are carried over, so the snapshot's own time no longer hides a league read that is too old. The sources log
+  still shows when the import was written.
+- **`manual_overrides`**: unused; the schema comment says so. No migration.
+- **Gwinnett's ceiling** (H-14): `parseRivalsConfig` takes the tax line and the allowance as an argument (the worker
+  and `pnpm baseball:rivals` pass `gwinnettMoney`'s numbers; `rivals.json`'s copy is the fallback) and has no built-in
+  default for either: with neither it throws. `pnpm baseball:deadline` overrides its file's copy the same way.
+- **The baseball Slack read** (P-04): one rolling copy, kind `baseball-slack-window` (no league), holds the message
+  batches of the last 120 days with the time of the newest archive row it covers (`through`). An hourly read loads
+  that row instead of every `baseball-slack-messages` row; a copy that is missing or behind the archive is rebuilt
+  from the archive on that read. It is written when a batch is stored and pruned after 2 days (`SNAPSHOT_KEEP`); the
+  archive is never touched.
+- **The site's snapshot cache** (O-01, `apps/web/lib/snapshot-cache.ts`): `latestSnapshot`, `latestSnapshotWithList`,
+  `latestTeamSnapshot` and `latestHawksPlan` ask the database which row is newest (id and times), then take the
+  payload from the server process's cache by that id, or download it once. Kept as JSON text and parsed per call
+  (a page cannot change what the next request reads); 24 MB of text in all, 6 MB a payload, two rows a kind. Only
+  snapshots: the to-do, the ledger and the buttons are read every time.
+- **Fonts** (O-05): Archivo and Inter come through `next/font/google` (downloaded when the site is built, served from
+  the site); the styles read `--font-archivo` / `--font-inter`. Links are still plain anchors (client navigation
+  waits for a test on the phone across a deploy).
+- **A tap turned away for the sign-in** (S-08): the proxy's redirect names the button (`act`), and the sign-in page
+  leaves a `site-tap` row with outcome `signin` (`recordBouncedTap`, at most 20 an hour since the page is public).
+- **Reads together** (P-08): the Admin tab's four reads and `waitingOnKyleCount`'s three counts run in one
+  `Promise.all` each.
+- **Reasons on a phone** (U-02): the hover titles on Plan, Scorecard, Brainstorm, the Trades tables and the contracts
+  board are `<Why>` notes or page text; the Odds and Draft charts have an "Each pick's chance" list under them.
+

@@ -120,7 +120,9 @@ describe("the baseball Slack read", () => {
     expect(archiveReads()).toBe(1);
     expect(r2.fresh).toBe(0);
     expect(r2.digest!.posts.map((p) => p.id)).toEqual(r1.digest!.posts.map((p) => p.id));
-    expect(r2.digest!.pinned).toEqual(r1.digest!.pinned);
+    // The pins come from the copy too (they are read from Slack once a day).
+    expect(r1.digest!.pins).toHaveLength(1);
+    expect(r2.digest!.pins).toEqual(r1.digest!.pins);
     expect(await windows()).toHaveLength(1);
     expect(await rows(db, BASEBALL_SLACK_MESSAGES_KIND)).toHaveLength(1);
 
