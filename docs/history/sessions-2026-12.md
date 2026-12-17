@@ -6,6 +6,31 @@ entries as they were written.
 
 ---
 
+## The news-watch session — Wed Dec 16, 2026, from about 7:14 PM PST: the PR on `claude/project-thread-bga7zi`
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of what is left for
+  baseball; this thread's item 5: a push when a Gwinnett player or a target is hurt, changes role or is called up. His
+  card (7:25 PM PST): "Yes, add ESPN's notes" (ESPN's MLB injury list in the same read, under his Hawks ESPN terms).
+- Measured first, from the container: MLB's Stats API answers; a transaction's `date` is the announcement and its
+  `effectiveDate` can be earlier (retroactive IL) or later (a 60-day transfer); typeCode DFA is declared free agency,
+  DES designated for assignment; MLB re-posts moves (Kurtz's IL placement Jul 10 and Jul 11 2026, Teng's rehab twice);
+  all-level transactions about 100 KB a day in season.
+- Built: the readers (`packages/ingest/src/mlb/news.ts`: transactions at every level, clubs, pitching logs, schedule,
+  people search, ESPN's MLB injury list and its mirror), the news rules (`packages/planner/src/mlb/news.ts`: the watch
+  list from the desk's roster, the bid list, the trade agent's and deadline plan's targets, pending pickups and
+  `leagues/baseball/news.json`; the kinds and their priority by group; outside-affiliated clubs and level-to-level
+  moves at priority 1; re-posts folded; roles from box scores; the push), the `baseball-news` task started by the
+  Hawks executor's pass (morning after the desk's read, afternoon in season), `/baseball/news`.
+- `docs/backtest/PREREG-news-roles.md` committed before the study; `pnpm backtest:news-roles` on 2025 and 2026 (raw
+  reads in `/mnt/project-files/mlb-news/calibration/`): hitter roles tuned (21-day window, 10 club games, leave
+  everyday below 0.5) 75.1% / 70.6% confirmed, absence default 52.9% / 58.7% explained: both ring. Rotation (59.1% /
+  47.6%), closer (51.2% / 44.8%) and skipped starts (17.2% / 48.5%) missed the bar and ride along at priority 2. Two
+  notes written into the study's result: an item counts once by its key, as the watch does; a tuned value had to meet
+  the bar in 2025 too.
+- `pnpm check` passed in the container; the first read on Dec 16's data (6 watched players in the test) said Teng on
+  the 60-day IL, Muncy out after knee surgery (ESPN, back about Feb 1), King signed with San Diego.
+
+---
+
 ## Session 6v (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: the PR on `claude/project-thread-iawaib`
 - Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
   coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
@@ -24,6 +49,8 @@ entries as they were written.
   no restructure needed (the walk-away case would use Arozarena's in the 2028 winter). Holliday's FODS labels run a
   year ahead of real life (priced as real life). A release before the bids land would also take $9M off 2027's bill:
   a question for Justin with four others.
+
+---
 
 ## Session 6u (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
 - Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this

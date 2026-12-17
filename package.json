@@ -24,6 +24,7 @@
     "backtest:availability": "tsx tools/backtest-availability.ts",
     "backtest:breakouts": "tsx tools/backtest-breakouts.ts",
     "backtest:later-rank": "tsx tools/backtest-later-rank.ts",
+    "backtest:news-roles": "tsx tools/backtest-news-roles.ts",
     "backtest:later-rank:decide": "tsx tools/backtest-later-rank-decide.ts",
     "later-rank:dry-run": "tsx tools/later-rank-dry-run.ts",
     "backtest:nba": "tsx tools/backtest-nba.ts",
