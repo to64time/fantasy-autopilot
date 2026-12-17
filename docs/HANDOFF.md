@@ -334,7 +334,8 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **The tank tracker** (Session 6e): the guard's levels (1 win, 2 points of bottom-3 chance) and the push thresholds
   are the build's picks (`leagues/autopilot.json`, `front-office.json` `tank`): his word changes them.
 - **The baseball GM desk** (Session 6g): merge the once-a-day fix, PR #246 (his card Dec 11: "Hold for now"), then
-  Deploy jobs. The hour (after 8 AM PT), the Sunday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
+  one jobs deploy (from his PC while GitHub refuses Deploy jobs for the $0 Actions budget, or with the next batch's PC
+  deploy if it merges first; it also carries the report's fill-in, PR #253). The hour (after 8 AM PT), the Sunday rosters and what counts as mattering are the build's picks: his word changes them (`leagues/baseball/desk.json`).
 - **The baseball league**: direction decided (compete for the NL East; up to $20M over the tax line: his cards Dec
   10); ask Justin the deep dive's questions (what he owes and when, Cole's minus $18M in 2029, "Extensions 3/2",
   the draft slot and date, 2026 QOs, free agency on FODS); accept the draft ruleset (`leagues/baseball/ruleset.v1.json`)
