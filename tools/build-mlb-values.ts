@@ -39,6 +39,8 @@ const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as {
   season: number;
   variant?: string;
   playing_time?: string;
+  rate_models?: string[];
+  replacement_source?: string;
   replacement_points_per_opportunity: Record<string, number>;
 };
 const rate = summary.replacement_points_per_opportunity;
@@ -103,6 +105,10 @@ const file: MlbValuesFile = {
   model:
     `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values` +
     (summary.playing_time && summary.playing_time !== "marcel" ? `, playing time ${summary.playing_time}` : "") +
+    (summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : "") +
+    (summary.replacement_source && summary.replacement_source !== "projections"
+      ? `, replacement ${summary.replacement_source}`
+      : "") +
     `) and the prospect board (fa-mlb prospects)`,
   sources: { values: args.values!, summary: args.summary!, prospects: args.prospects! },
   replacement: rate,

@@ -66,6 +66,8 @@ class Projection:
     pa_ahead: dict[int, float] = field(default_factory=dict)
     outs_ahead: dict[int, float] = field(default_factory=dict)
     pt_model: str = ""
+    # The adopted rate fits applied after v0b ("pitcher-v1", "hitter-v1L", ...; empty = v0b's rates as projected).
+    rate_models: list[str] = field(default_factory=list)
 
 
 def _hit_counts(ln: SeasonLine) -> dict[str, float]:
@@ -398,6 +400,7 @@ def apply_pitcher_model(projs: dict[int, "Projection"], model: dict, pitch_table
             pr.pit_rates[k] = float(fits[k].predict(X)[0])
         pr.era = 27 * pr.pit_rates["p_er"]
         pr.pitcher = pitcher_line(pr.pit_rates, pr.pitcher["p_outs"], pr.start_share, pr.ip_per_gs)
+        pr.rate_models.append(f"pitcher-{name}")
     return name
 
 
@@ -479,6 +482,7 @@ def apply_hitter_model(projs: dict[int, "Projection"], model: dict, batter_table
         new = {k: float(fits[k].predict(X)[0]) for k in HIT_TARGETS}
         pr.hit_rates.update(new)
         pr.hitter = hitter_line(pr.hit_rates, pr.hitter["b_pa"])
+        pr.rate_models.append(f"hitter-{name}")
     return name
 
 
