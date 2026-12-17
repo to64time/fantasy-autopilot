@@ -108,15 +108,30 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Write a league's registry from its leagues.json entry (see the file comment for which keys the file wins). Returns
  * the keys whose stored value changed and the site-edited keys that were kept.
  */
-export async function seedRegistry(db: Db, entry: RegistryFileEntry, opts: { overwrite?: boolean; now?: Date } = {}): Promise<{ registry: LeagueRegistry; changed: string[]; kept: string[] }> {
+export async function seedRegistry(db: Db, entry: RegistryFileEntry, opts: { overwrite?: boolean; now?: Date } = {}): Promise<{ registry: LeagueRegistry; changed: string[]; kept: string[]; replacedUnreadable?: string }> {
   const fromFile = parseRegistry(entry, entry.id);
   // In one transaction holding the league's row, so a site edit saved at the same moment is not overwritten (audit BUG-050).
   return db.transaction(async (tx) => {
     const [row] = await tx.select({ registry: leagues.registry }).from(leagues).where(eq(leagues.id, entry.id)).for("update");
     if (!row) throw new RegistryError(`league ${entry.id} is not in the database`);
-    const out = registrySeeded(row.registry ? parseRegistry(row.registry, entry.id) : undefined, fromFile, opts);
+    // A stored registry the current code rejects (a field renamed in a later release, a hand edit): with `overwrite`
+    // (`--registry-from-file`) it is replaced by the file's values, the tool meant to put them back (audit B-18; it used
+    // to throw before the overwrite was looked at, and the way out was hand SQL). Without it the seed still stops, and
+    // says which flag repairs it: site-edited names in that row would be lost, so it is never done unasked.
+    let stored: LeagueRegistry | undefined;
+    let replacedUnreadable: string | undefined;
+    if (row.registry) {
+      try {
+        stored = parseRegistry(row.registry, entry.id);
+      } catch (e) {
+        if (!(e instanceof RegistryError)) throw e;
+        if (!opts.overwrite) throw new RegistryError(`${e.message} (the registry stored for ${entry.id} no longer parses; --registry-from-file replaces it with the file's values, and any names edited on the site in it are lost)`);
+        replacedUnreadable = e.message;
+      }
+    }
+    const out = registrySeeded(stored, fromFile, opts);
     if (out.write) await tx.update(leagues).set({ registry: out.registry }).where(eq(leagues.id, entry.id));
-    return { registry: out.registry, changed: out.changed, kept: out.kept };
+    return { registry: out.registry, changed: out.changed, kept: out.kept, ...(replacedUnreadable ? { replacedUnreadable } : {}) };
   });
 }
 
