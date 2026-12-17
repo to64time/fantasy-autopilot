@@ -291,7 +291,7 @@ a.needs-strip:hover { color: #FFFFFF; }
 .sb-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--bar); font-size: 12px; font-weight: 700; color: var(--muted); }
 ul.prows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .prow { display: flex; align-items: center; gap: clamp(6px, 2.6vw, 10px); background: var(--surface); border-radius: var(--radius); padding: 10px clamp(8px, 3vw, 12px); }
-.prow.dim { opacity: 0.55; }
+/* A dimmed row is dimmed by color (the end of this file), not by opacity. */
 .prow .slot { width: clamp(30px, 10vw, 40px); flex: none; font-family: var(--display); font-style: italic; font-weight: 900; color: var(--go); }
 .prow .who { flex: 1; min-width: 0; }
 .prow .who b { display: block; font-weight: 600; }
@@ -342,3 +342,16 @@ details.why > p { margin: 4px 0 0; font-size: 13px; color: var(--muted); font-we
 
 /* A tab strip that scrolls sideways fades at its right edge, so it shows there is more (the scrollbar is hidden). */
 .tabs { padding-right: 32px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+
+/* A button that is off (a read under way, a tap being sent) looks off. */
+.btn:disabled, .btn[aria-busy="true"] { background: var(--surface); border-color: var(--line-soft); color: var(--muted); cursor: default; filter: none; }
+.btn.go:disabled, .btn.go[aria-busy="true"] { background: var(--go-soft); border-color: var(--go-soft); color: var(--go); }
+
+/* Dimmed by color, not opacity: muted text still passes 4.5:1 on its ground (0.55 opacity came to about 3.5:1). */
+.prow.dim, .prow.dim .slot, .prow.dim .proj, .prow.dim .who b { color: var(--muted); }
+.prow.dim .bar { opacity: 0.5; }
+.tile.dim, .tile.dim .slot-l, .tile.dim .num-l { color: var(--muted); }
+
+/* A text link beside buttons gets a finger-sized target. */
+a.tap { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+details.why { display: inline-block; vertical-align: middle; }

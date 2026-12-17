@@ -263,21 +263,21 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
               </label>
             ) : null}
             <label className="field">I keep (salary withheld)
-              <select name="keep" defaultValue={keepId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="keepm" inputMode="decimal" placeholder="$M this season, e.g. 12.15" defaultValue={keepAmount ? String(keepAmount / 1e6) : ""} />
+              <select name="keep" aria-label="The player whose salary I keep" defaultValue={keepId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="keepm" inputMode="decimal" aria-label="Salary I keep, in $M this season" placeholder="$M this season, e.g. 12.15" defaultValue={keepAmount ? String(keepAmount / 1e6) : ""} />
             </label>
             <label className="field">They keep (salary withheld)
-              <select name="tkeep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="tkeepm" inputMode="decimal" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
+              <select name="tkeep" aria-label="The player whose salary they keep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tkeepm" inputMode="decimal" aria-label="Salary they keep, in $M this season" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
             </label>
             {/* No G-League cash fields: cash is no trade asset in this league (Kyle, Dec 6 2026); an old link's cash is still checked (illegal). */}
             <label className="field">Sign-and-trade: I sign and send (offseason)
-              <select name="st" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="stm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
+              <select name="st" aria-label="The player I sign and send" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="stm" inputMode="decimal" aria-label="My sign-and-trade's new salary, in $M, first year" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
             </label>
             <label className="field">Sign-and-trade: they sign and send
-              <select name="tst" defaultValue={tstId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="tstm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={tstAmount ? String(tstAmount / 1e6) : ""} />
+              <select name="tst" aria-label="The player they sign and send" defaultValue={tstId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tstm" inputMode="decimal" aria-label="Their sign-and-trade's new salary, in $M, first year" placeholder="new salary $M, first year" defaultValue={tstAmount ? String(tstAmount / 1e6) : ""} />
             </label>
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>

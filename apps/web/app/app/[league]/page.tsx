@@ -274,7 +274,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
           return (
             <div key={p.id} className="box" style={{ gap: 6, padding: 12 }}>
               <div className="note-line good">{(news.aboutMe ? KIND_LABEL[p.kind] : `Latest · ${KIND_LABEL[p.kind]}`).toUpperCase()} · {(p.teamName ?? p.author).toUpperCase()} · {when(p.at).toUpperCase()}</div>
-              <div>{t.length > 240 ? `${t.slice(0, 239)}…` : t}{p.permalink ? <> <a href={p.permalink}>open</a></> : null}</div>
+              <div>{t.length > 240 ? `${t.slice(0, 239)}…` : t}{p.permalink ? <> <a className="tap" href={p.permalink}>open</a></> : null}</div>
             </div>
           );
         }) : null}

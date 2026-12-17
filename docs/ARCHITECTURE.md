@@ -1142,6 +1142,22 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `not-a-form`), the page, the form's `kind`, the next page without its flash. Best effort; `runFormAction` returns the
   outcome. The nightly prune (`apps/worker/src/lib/prune.ts`) keeps 30 days. To check a tap:
   `select fetched_at, payload from snapshots where kind = 'site-tap' order by fetched_at desc`.
+- **The site's sign-in gate (audit fixes, Dec 17 2026)**: `apps/web/proxy.ts` (Next 16's name for `middleware.ts`)
+  checks the session cookie on every path but `/login`, `/a/<token>` and Slack's webhook, and sets a valid cookie
+  again (90 days from the last visit). A button's post without a session is not run: the sign-in page (`tap=1`) and
+  the page he returns to say the tap was not recorded; it leaves no tap-trail row. The root layout
+  (`lib/auth.ts` `mayRenderPage`), `/n/<id>` and `/api/push/subscribe` check the session themselves. A wrong password
+  answers a second late and leaves a `site-tap` row (`name: signIn`, `outcome: refused`); the fifth in an hour puts one
+  held `site-login-failed` warning in the inbox, which the worker's 15-minute sweep rings (`lib/login-guard.ts`).
+  `next.config.ts` sets the security headers; `/a/<token>` and `/api/act` answers are `no-store`. No file under
+  `app/` but the sign-in page may hold a `"use server"` directive (`test/no-server-actions.test.ts`).
+- **The site's reads (audit fixes, Dec 17 2026)**: the freshness strip probes the newest row per (league, kind) and
+  gives a baseball league chips from its desk read and, in season, its lineup run (`lib/freshness.ts`
+  `baseballChips`); the app's start page (`/app/hawks`, the manifest's `start_url`) and Home's cards read only the
+  snapshot fields they show (`latestSnapshotFields`, `lib/hawks.tsx` `latestHawksPlanFields`); claim states and trade
+  history load the first and last roster import of each run of unchanged reads (`lib/roster-imports.ts`); Activity
+  (100) and the inbox (50) page with `?before=<time>` (`lib/paging.ts`). A tapped button reads "Working…"
+  (`components/PendingButtons.tsx`); a form's flash leaves the address once shown (`components/ScrollToHash.tsx`).
 - **"Stale sources" closes itself**: `hawks-daily` `closeStaleSourcesIfClear` resolves the open notices when a run
   finds no source problem and fewer than two missing box-score days.
 - **An offer row's "answered" push** (`replyGroups` in `hawks-slack.ts`) counts only posts about the offer

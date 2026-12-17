@@ -56,7 +56,7 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
                   <td className="nw" data-label="When">{when(e.at, now)}</td>
                   <td data-label="Step">{e.fromStatus === null ? `recorded: ${statusLabel(e.toStatus)}` : e.fromStatus === e.toStatus ? `note (still ${statusLabel(e.toStatus)})` : `${statusLabel(e.fromStatus)} → ${statusLabel(e.toStatus)}`}</td>
                   <td data-label="By">{actorLabel(e.actor)}</td>
-                  <td className="wrap-text" title={e.note ?? undefined}>{e.note ? readableNote(e.note, 600) : ""}</td>
+                  <td className="wrap-text">{e.note ? (readableNote(e.note, 600) === e.note ? e.note : <details className="why"><summary>{readableNote(e.note, 600)}</summary><p>{e.note}</p></details>) : ""}</td>
                 </tr>
               ))}
             </tbody>

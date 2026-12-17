@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
+import { PendingButtons } from "@/components/PendingButtons";
 import { mayRenderPage } from "@/lib/auth";
 import "./globals.css";
 
@@ -33,6 +34,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,700..900&family=Inter:wght@400;500;600;700;800&display=swap" />
       </head>
       <body>
+        <a className="skip" href="#content">Skip to content</a>
+        <PendingButtons />
         <header className="topbar">
           <div className="wrap">
             <a className="brand" href="/">
@@ -44,7 +47,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </nav>
           </div>
         </header>
-        <a className="skip" href="#content">Skip to content</a>
         <div id="content">
           {allowed ? children : <main className="wrap"><p className="flash bad" role="alert">You are signed out. <a href="/login">Sign in</a> to see this page.</p></main>}
         </div>

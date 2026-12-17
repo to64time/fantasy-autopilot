@@ -150,7 +150,7 @@ export default async function Trades({ params, searchParams }: { params: Promise
           </label>
           <label className="row" style={{ gap: 6 }}><input type="checkbox" name="fgain" value="1" defaultChecked={!!filters.theyGain} /> They gain +{THEY_GAIN_PER_WEEK}/week or more</label>
           <button className="btn" type="submit">Filter</button>
-          {filterQuery(filters) ? <a href={base}>Clear</a> : null}
+          {filterQuery(filters) ? <a className="btn" href={base}>Clear</a> : null}
         </form>
         {snap.ideas.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>None clear the bar (helps me by 1.5+ points a week without hurting the other side; one-for-one and two-for-one).</p> : shown.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>No idea matches these filters.</p> : (
           <ul className="prows">
