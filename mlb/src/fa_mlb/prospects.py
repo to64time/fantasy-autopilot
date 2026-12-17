@@ -24,6 +24,7 @@ from datetime import date
 
 import numpy as np
 
+from .http import atomic_open, write_atomic
 from . import qs as Q, value as V
 from .lines import SeasonLine, season_age
 from .scoring import Ruleset
@@ -41,7 +42,7 @@ PSEUDO_M1, PSEUDO_CURVE = 20, 10
 BUCKETS = ((1, 5), (6, 10), (11, 20), (21, 30), (31, 50), (51, 75), (76, 100), (101, 150), (151, 200), (201, 300),
            (301, 10_000))
 HS_AGE = 19.5
-RELIEF_OUTS = 3.3
+from .project import RELIEF_OUTS  # noqa: E402 (one copy, audit H-28)
 OF_POS = ("LF", "CF", "RF", "OF")
 
 
@@ -549,13 +550,19 @@ def load_history(client, mlb_years, minor_years) -> History:
 def presence(client, years) -> dict[int, set[int]]:
     """{year: ids seen in a player list of MLB or any minor level that year}: who signed (question 2)."""
     from . import statsapi
+    from .http import HTTPStatusError
     out: dict[int, set[int]] = {}
     for y in years:
         ids: set[int] = set()
         for sid in SIGNED_SPORTS:
             try:
                 ids |= {p["id"] for p in statsapi.players(client, sid, y)}
-            except Exception:  # noqa: BLE001 - a level with no list that year
+            except HTTPStatusError as e:
+                # A level with no list that year answers 4xx. A timeout, a 429 or a 5xx is not "nobody signed":
+                # skipping it would mark that year's draftees unsigned and move the pick curve (audit R-33).
+                if not (400 <= e.status < 500 and e.status != 429):
+                    raise
+            except KeyError:  # an answer with no "people" list: the same
                 continue
         out[y] = ids
     return out
@@ -739,7 +746,7 @@ def write_board(b: dict, out_dir) -> dict:
 
     def put(name, rows):
         p = out / name
-        with p.open("w", newline="") as f:
+        with atomic_open(p) as f:
             if rows:
                 w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
                 w.writeheader()
@@ -792,6 +799,6 @@ def write_board(b: dict, out_dir) -> dict:
                   for s, pl in b["plans"].items()},
     }
     p = out / "summary.json"
-    p.write_text(json.dumps(summary, indent=2, default=str))
+    write_atomic(p, json.dumps(summary, indent=2, default=str))
     paths["summary"] = p
     return paths

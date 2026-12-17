@@ -5,12 +5,21 @@
  * playwright-core is imported on the first connect only, so a job that never connects (the 4 AM planner) never loads it.
  */
 import type { Browser } from "playwright-core";
-import { browserlessEndpoint } from "./cloud-browser";
+import { browserlessEndpoint, scrubBrowserlessError } from "./cloud-browser";
 import { env } from "./env";
 
-export async function connectBrowserless(): Promise<Browser> {
-  const { chromium } = await import("playwright-core");
-  return chromium.connectOverCDP(browserlessEndpoint(env.browserlessUrl(), env.browserlessToken()));
+/**
+ * Every job's connection. A failure is rethrown with the token cut from its text (audit S-05): this is the one place
+ * the endpoint with the token is used, so no caller's stored or logged error can carry it.
+ */
+export async function connectBrowserless(deps: { connect?: (endpoint: string) => Promise<Browser>; url?: string; token?: string } = {}): Promise<Browser> {
+  const token = deps.token ?? env.browserlessToken();
+  try {
+    const connect = deps.connect ?? (async (endpoint: string) => (await import("playwright-core")).chromium.connectOverCDP(endpoint));
+    return await connect(browserlessEndpoint(deps.url ?? env.browserlessUrl(), token));
+  } catch (e) {
+    throw scrubBrowserlessError(e, token);
+  }
 }
 
 /** The slice of a Playwright page `readJsonInBrowser` uses (a fake in tests). */

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
-import { type BuyerRow, type Candidate, byPicksFirst, firstLegal, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
+import { type BuyerRow, type Candidate, beforeValueCache, byPicksFirst, dpePickups, firstLegal, gradeTrade, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -145,6 +145,22 @@ describe("the Hawks' trade brainstorm", () => {
     expect(cost(decayWeights(0.9, 5))).toBeGreaterThan(3 * cost(decayWeights(0.5, 5)));
     // By the timeline alone Kuzma for that first was a gain for them; the brainstorm no longer counts it so.
     expect(byTimeline).toBeGreaterThan(0);
+  });
+
+  it("never offers an untouchable whose name is spelled another way on the platform (audit H-17)", () => {
+    // Fantrax carries a suffix and no accent; the front office's list an accent and no suffix.
+    const fx = me();
+    const renamed = { ...fx, players: fx.players.map((p) => (p.name === "Kyle Kuzma" ? { ...p, name: "Kyle Kuzma Jr." } : p)) };
+    const listed = { ...rules, untouchable: ["Darryn Peterson", "Kylé Kuzma"] };
+    const b = brainstormTrades(base({ me: renamed, rules: listed }));
+    const given = b.ideas.flatMap((i) => i.versions.flatMap((v) => v.giveNames));
+    expect(given).not.toContain("Kyle Kuzma Jr.");
+    expect(b.ideas.filter((i) => i.kind === "sell").map((i) => i.focus.name)).not.toContain("Kyle Kuzma Jr.");
+    // Without his name on the list he is sold, as the test below shows: the list is what holds him.
+    expect(brainstormTrades(base({ me: renamed })).ideas.some((i) => i.focus.name === "Kyle Kuzma Jr.")).toBe(true);
+    // An inquiry about him gets no counter either.
+    const kuz = renamed.players.find((p) => p.name === "Kyle Kuzma Jr.")!;
+    expect(inquiryCounters(base({ me: renamed, rules: listed }), { teamId: base().teams[0]!.teamId, focusId: kuz.id })).toMatchObject({ untouchable: true, versions: [] });
   });
 
   it("never offers Darryn Peterson, and sells the contracts ending this season plus Cam Thomas by name", () => {
@@ -326,6 +342,40 @@ describe("the Hawks' trade brainstorm", () => {
     for (const keys of Object.values(b.groups)) {
       expect(keys.length).toBeLessThanOrEqual(3);
       for (const k of keys) expect(b.ideas.some((i) => i.key === k)).toBe(true);
+    }
+  });
+});
+
+describe("the before-trade values worked out once per call (audit O-08)", () => {
+  it("gives the same brainstorm, counters, grade and DPE list as working each one out again", () => {
+    const inputs = [base(), base({ salaryCost: { perPoint: 1_000_000, rank: true, salary: () => [10_000_000, 10_000_000] } }), base({ dpe: { amount: 20_000_000 } as BrainstormInput["dpe"], salary: () => ({ verdict: "legal" }) as never })];
+    const run = (input: BrainstormInput) => {
+      const b = brainstormTrades(input);
+      const sell = b.ideas.find((i) => i.kind === "sell");
+      const counters = sell ? inquiryCounters(input, { teamId: sell.teamId, focusId: sell.focus.id }) : undefined;
+      const v = sell?.versions[0];
+      const grade = sell && v ? gradeTrade(input, { teamId: sell.teamId, give: v.give, get: v.get }) : undefined;
+      return JSON.stringify({ b, counters, grade, dpe: dpePickups(input) });
+    };
+    for (const input of inputs) {
+      const cached = run(input);
+      beforeValueCache.enabled = false;
+      try {
+        expect(run(input)).toBe(cached);
+      } finally {
+        beforeValueCache.enabled = true;
+      }
+      expect(JSON.parse(cached).b.ideas.length).toBeGreaterThan(0);
+      // Nothing is remembered between calls: the same input again, and after a roster's values change, is worked out anew.
+      expect(run(input)).toBe(cached);
+      const changed = { ...input, me: { ...input.me, players: input.me.players.map((a) => ({ ...a, values: a.values.map((x) => x * 2) })) } };
+      const again = run(changed);
+      beforeValueCache.enabled = false;
+      try {
+        expect(run(changed)).toBe(again);
+      } finally {
+        beforeValueCache.enabled = true;
+      }
     }
   });
 });

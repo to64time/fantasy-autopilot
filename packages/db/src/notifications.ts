@@ -378,12 +378,14 @@ export async function noticeById(db: Db, id: string): Promise<Notification | und
 
 /**
  * The inbox keeps a league's season (Kyle, Nov 5 2026): rows made before `before` (the league's season start) are
- * removed. Returns how many.
+ * removed. Returns how many. `null` is the notices of no league (the watchdog's, the baseball Slack's, the weekly
+ * reports'): nothing cleared those (audit P-03), so the planner clears them before the earliest of the leagues' season
+ * starts.
  */
-export async function clearNoticesBefore(db: Db, leagueId: string, before: Date): Promise<number> {
+export async function clearNoticesBefore(db: Db, leagueId: string | null, before: Date): Promise<number> {
   const out = await db
     .delete(notifications)
-    .where(and(eq(notifications.leagueId, leagueId), lt(notifications.createdAt, before)))
+    .where(and(leagueId === null ? isNull(notifications.leagueId) : eq(notifications.leagueId, leagueId), lt(notifications.createdAt, before)))
     .returning();
   return out.length;
 }

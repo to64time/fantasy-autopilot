@@ -140,6 +140,11 @@ export interface BaseballDeskRead {
   missed: Array<{ page: string; error: string }>;
   /** When the 30 rosters were read with it (stored apart, `baseball-league-rosters`). */
   rostersReadAt?: string;
+  /**
+   * The calendar countdown marks already told, by date (`<year>|<event>|<date>` → the nearest mark told, in days), so a
+   * mark missed on a morning the desk did not run is told at the next read, once (audit R-29).
+   */
+  countdownTold?: Record<string, number>;
 }
 
 export interface BaseballDeskSlackPost {
@@ -170,6 +175,8 @@ export interface BaseballDesk {
   matters: string[];
   sections: BaseballDeskSection[];
   push?: { title: string; body: string };
+  /** The countdown marks told up to and with this desk: stored on the read for the next one (audit R-29). */
+  countdownTold?: Record<string, number>;
   /** Numbers for the site and the next read. */
   team?: { counts: BaseballRosterPage["counts"]; payroll: Record<string, number>; taxLine: Record<string, number>; taxSpace: Record<string, number> };
 }
@@ -361,27 +368,31 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
   const waivers = read.waivers ?? [];
   const block = read.tradeBlock ?? [];
   const idOf = (r: BaseballTableRow) => r.playerId ?? r.cells.Player ?? "";
-  if (bids.length) {
+  // A page that was not read says so here (audit B-57): "none" is only ever said of a page that was read, and a part
+  // is compared only with a read that had it.
+  if (!read.bids) market.push(`${config.league}'s pending free-agent bids: not read this morning.`);
+  else if (bids.length) {
     market.push(`${bids.length} pending free-agent bid${bids.length === 1 ? "" : "s"} in ${config.league}:`);
     market.push(...bids.slice(0, 10).map((b) => `${b.cells.Player ?? "?"} (${b.cells.Position ?? "?"}): ${b.cells["High Bidder"] ?? "?"}, ${b.cells.Years ?? "?"} yr at ${b.cells.AAV ?? "?"}${b.cells["Time Remaining"] ? `, ${b.cells["Time Remaining"]}` : ""}`));
   } else market.push(`No pending free-agent bids in ${config.league}.`);
-  if (!first) {
-    const had = new Set((previous!.bids ?? []).map(idOf));
+  if (!first && read.bids && previous!.bids) {
+    const had = new Set(previous!.bids.map(idOf));
     const newBids = bids.filter((b) => !had.has(idOf(b)));
     if (newBids.length) matters.push(`Free agency: ${newBids.length} new bid${newBids.length === 1 ? "" : "s"} (${newBids.slice(0, 3).map((b) => b.cells.Player).join(", ")}${newBids.length > 3 ? ", …" : ""})`);
   }
-  if (waivers.length) market.push(`On waivers: ${waivers.map((w) => `${w.cells.Player ?? "?"} (${w.cells.Position ?? "?"}, ${w.cells["MLB Team"] ?? "?"}, ${w.cells.Expires ?? "?"})`).join("; ")}`);
+  if (!read.waivers) market.push(`${config.league}'s waiver wire: not read this morning.`);
+  else if (waivers.length) market.push(`On waivers: ${waivers.map((w) => `${w.cells.Player ?? "?"} (${w.cells.Position ?? "?"}, ${w.cells["MLB Team"] ?? "?"}, ${w.cells.Expires ?? "?"})`).join("; ")}`);
   else market.push(`Nobody on ${config.league}'s waiver wire.`);
-  if (!first) {
-    const had = new Set((previous!.waivers ?? []).map(idOf));
+  if (!first && read.waivers && previous!.waivers) {
+    const had = new Set(previous!.waivers.map(idOf));
     const newW = waivers.filter((w) => !had.has(idOf(w)));
     if (newW.length) matters.push(`On waivers: ${newW.map((w) => `${w.cells.Player} (${w.cells.Position ?? "?"})`).join(", ")}`);
   }
   const blockKey = (e: BaseballTradeBlockEntry) => `${e.team}|${e.playerId ?? e.name}`;
   const blockTeams = new Set(block.map((e) => e.team));
-  market.push(`Trade block: ${block.length} player${block.length === 1 ? "" : "s"} from ${blockTeams.size} team${blockTeams.size === 1 ? "" : "s"}.`);
-  if (!first) {
-    const had = new Set((previous!.tradeBlock ?? []).map(blockKey));
+  market.push(read.tradeBlock ? `Trade block: ${block.length} player${block.length === 1 ? "" : "s"} from ${blockTeams.size} team${blockTeams.size === 1 ? "" : "s"}.` : "Trade block: not read this morning.");
+  if (!first && read.tradeBlock && previous!.tradeBlock) {
+    const had = new Set(previous!.tradeBlock.map(blockKey));
     const added = block.filter((e) => !had.has(blockKey(e)));
     if (added.length) market.push(`New on the block: ${added.map((e) => `${e.name} (${e.team}${e.notes ? `: "${e.notes}"` : ""})`).join("; ")}`);
   }
@@ -409,6 +420,12 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
 
   // The calendar.
   const cal: string[] = [];
+  // The countdown marks, nearest last (7, 3, 1, 0 days). A date is told when it reaches a mark; a mark the desk missed
+  // (no run that morning) is told at the first read on or after it, once (audit R-29). A baseline from before the marks
+  // were kept is seeded without a push, so the first read after the change does not ring for every date within a week.
+  const marks = [...new Set([config.deadlineDays, 3, 1, 0])].sort((a, b) => b - a);
+  const toldBefore = previous?.countdownTold;
+  const told: Record<string, number> = {};
   const prevKeys = new Set((previous?.calendars ?? []).flatMap(calendarKey));
   for (const c of read.calendars ?? []) {
     if (!c.dates.length) {
@@ -423,7 +440,15 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
       const passed = /passed/i.test(d.when) || (away !== undefined && away < 0);
       if (passed) continue;
       cal.push(`${d.event}: ${d.date}${c.year ? ` ${c.year}` : ""}${away !== undefined ? ` (${away === 0 ? "today" : away === 1 ? "tomorrow" : `in ${away} days`})` : ""}`);
-      if (away !== undefined && (away === config.deadlineDays || away === 3 || away === 1 || away === 0)) matters.push(`${away === 0 ? "Today" : away === 1 ? "Tomorrow" : `In ${away} days`}: ${d.event} (${d.date})`);
+      if (away === undefined) continue;
+      const key = `${c.year ?? "?"}|${d.event}|${d.date}`;
+      const before = toldBefore?.[key];
+      if (before !== undefined) told[key] = before;
+      const reached = marks.filter((m) => m >= away).at(-1);
+      if (reached === undefined || (before !== undefined && before <= reached)) continue;
+      told[key] = reached;
+      const exact = away === reached;
+      if (exact || first || toldBefore) matters.push(`${away === 0 ? "Today" : away === 1 ? "Tomorrow" : `In ${away} days`}: ${d.event} (${d.date})`);
     }
     if (c.dates.every((d) => /passed/i.test(d.when))) cal.push(`${c.year}: every date has passed (${c.dates.map((d) => `${d.event} ${d.date}`).join(", ")})`);
   }
@@ -464,6 +489,8 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
     matters,
     sections,
     ...(push ? { push } : {}),
+    // The calendar not read keeps the marks as they were.
+    countdownTold: read.calendars?.length ? told : { ...(toldBefore ?? {}) },
     ...(team ? { team: teamNumbers(team) } : {}),
   };
 }
@@ -476,7 +503,7 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
 export function deskBaseline(reads: BaseballDeskRead[]): BaseballDeskRead | undefined {
   const [newest, ...older] = reads;
   if (!newest) return undefined;
-  const base: BaseballDeskRead = { ...newest, windows: { ...(newest.windows ?? {}) }, calendars: [...(newest.calendars ?? [])] };
+  const base: BaseballDeskRead = { ...newest, ...(newest.countdownTold ? { countdownTold: { ...newest.countdownTold } } : {}), windows: { ...(newest.windows ?? {}) }, calendars: [...(newest.calendars ?? [])] };
   for (const r of older) {
     if (!base.myTeam && r.myTeam) base.myTeam = r.myTeam;
     if (!base.activity && r.activity) base.activity = r.activity;
@@ -485,6 +512,11 @@ export function deskBaseline(reads: BaseballDeskRead[]): BaseballDeskRead | unde
     if (!base.tradeBlock && r.tradeBlock) base.tradeBlock = r.tradeBlock;
     for (const [k, s] of Object.entries(r.windows ?? {})) if (!base.windows![k]) base.windows![k] = s;
     for (const c of r.calendars ?? []) if (!base.calendars!.some((b) => b.year === c.year)) base.calendars!.push(c);
+    // The nearest mark told for each date in any kept read (a read whose calendar failed carries none of its own).
+    for (const [k, m] of Object.entries(r.countdownTold ?? {})) {
+      base.countdownTold ??= {};
+      if (base.countdownTold[k] === undefined || m < base.countdownTold[k]!) base.countdownTold[k] = m;
+    }
   }
   return base;
 }

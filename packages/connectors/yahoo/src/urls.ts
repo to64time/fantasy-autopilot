@@ -20,11 +20,6 @@ export function teamPageUrl(ref: Pick<YahooLeagueRef, "leagueId">, team: number,
   return `${leagueUrl(ref)}/${team}${week !== undefined ? `?week=${week}` : ""}`;
 }
 
-/** Where the roster edit form posts (ATMFL's README: `/f1/<league>/<team>/editroster`). */
-export function editRosterUrl(ref: YahooLeagueRef): string {
-  return `${leagueUrl(ref)}/${ref.team}/editroster`;
-}
-
 /** Resolve a form action (absolute, root-relative or relative) against the page it came from. */
 export function resolveUrl(pageUrl: string, action: string | undefined): string {
   if (!action) return pageUrl;
@@ -32,12 +27,11 @@ export function resolveUrl(pageUrl: string, action: string | undefined): string 
 }
 
 /**
- * Transactions. Verified on the real Week 5 team page: the team's "Drop Player" action links to
- * `/f1/<league>/<team>/dropplayer`. UNVERIFIED (Yahoo's long-standing addresses; a saved page will
- * confirm or correct them, see docs/YAHOO-CONNECTOR.md): the available-players list at
- * `/f1/<league>/players?status=A&pos=<POS>` and the add confirmation at
- * `/f1/<league>/<team>/addplayer?apid=<yahooId>[&dpid=<yahooId>]`. The connector prefers the add link
- * the players page itself carries over `addPlayerUrl`.
+ * Transactions. Verified on real pages: the team's "Drop Player" action links to `/f1/<league>/<team>/dropplayer`
+ * (the Week 5 team page), the available-players list is `/f1/<league>/players?status=A&pos=<POS>`
+ * (`players-w06.html`), and the add and drop confirmation forms post to `/f1/<league>/<team>/addplayer` and
+ * `.../dropplayer` (`add-w13.html`, `drop-w13.html`, saved Dec 6 2026). The connector prefers the add link the
+ * players page itself carries over `addPlayerUrl`.
  */
 export type PlayerListStatus = "A" | "FA" | "W";
 

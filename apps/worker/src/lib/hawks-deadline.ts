@@ -15,6 +15,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { myPicksOf } from "./hawks-brainstorm";
 import type { BuildContext } from "./hawks-brainstorm";
 import { repoFile } from "./env";
+import { PITCH_HELD } from "./pitch-send";
 
 export const DEADLINE_KIND = "hawks-deadline";
 const HAWKS = "hawks";
@@ -35,12 +36,13 @@ const PITCHED = ["ask", "act", "veto", "wait"];
 /** Every deadline pitch the trade agent journaled for Kyle, by its key, with the day (PT) of the first. */
 export async function deadlinePitches(db: Db): Promise<Map<string, string>> {
   const rows = await db
-    .select({ key: sql<string>`${autopilotDecisions.facts}->>'ideaKey'`, at: autopilotDecisions.createdAt })
+    .select({ key: sql<string>`${autopilotDecisions.facts}->>'ideaKey'`, at: autopilotDecisions.createdAt, result: autopilotDecisions.result })
     .from(autopilotDecisions)
     .where(and(eq(autopilotDecisions.leagueId, HAWKS), eq(autopilotDecisions.kind, "trade_pitch"), like(sql`${autopilotDecisions.facts}->>'ideaKey'`, "deadline|%"), inArray(autopilotDecisions.outcome, PITCHED)));
   const out = new Map<string, string>();
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
-  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key)) out.set(r.key, day(r.at));
+  // A pitch a per-owner limit held (audit B-22) was never put in front of Kyle: its target stays due.
+  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key) && !r.result?.startsWith(PITCH_HELD)) out.set(r.key, day(r.at));
   return out;
 }
 
@@ -73,7 +75,8 @@ export function offerState(rows: readonly OfferRow[], now: Date): { busyTeams: S
 export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number }): DeadlineSnapshot {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   const myOwned = myPicksOf(ctx.capRead?.payload.page.picks, mine?.picks).map((p) => ({ year: p.year, round: p.round, from: p.from }));
-  const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
+  // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
+  const ownedOf = new Map(ctx.values.filter((v) => v.picks).map((v) => [v.teamId, v.picks!.map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const piece = (name: string): CheckPiece => {
     const pick = parsePickName(name);
     return pick ? { id: `pick:${pick.year}|${pick.round}|${pick.from}`, name, kind: "pick", pick } : { id: `name:${nbaNameKey(name)}`, name, kind: "player" };
@@ -101,7 +104,7 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
       if (!ctx.myBook) return undefined;
       const theirs = ctx.bookFor(teamId);
       if (!theirs) return undefined;
-      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ownedPicks: ownedOf.get(teamId) ?? [] }, give.map(piece), get.map(piece));
+      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece));
       return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) };
     },
     ...(o.max !== undefined ? { max: o.max } : {}),

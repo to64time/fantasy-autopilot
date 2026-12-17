@@ -2,7 +2,7 @@
  * Write part, transactions: add a free agent, drop a player, add+drop, or claim a player on
  * waivers, and verify by re-reading the team page. `confirmed` only when the re-read shows the
  * added player on the roster and the dropped one gone; a waiver claim is `confirmed` as a claim
- * only when a pending-claims block names the player (the claim itself resolves when Yahoo runs
+ * only when a pending-claims block names the player and that block is trusted (the claim itself resolves when Yahoo runs
  * waivers; the next roster import shows the outcome). An approved add or add_drop whose player
  * the list shows on waivers is filed as that claim when the caller says so (`claimIfOnWaivers`: a
  * rest-of-season pickup, as the waiver alert says); a move for
@@ -12,8 +12,10 @@
  * A move the first read already shows done (an earlier save of it whose ledger write was cut off,
  * or Kyle's own) is confirmed from that read with nothing posted (audit BUG-043).
  *
- * The pages behind this (available players, addplayer / dropplayer confirmation) are UNVERIFIED
- * until Kyle saves them; see docs/YAHOO-CONNECTOR.md. Every step refuses rather than guesses.
+ * The pages behind this are checked on real pages (the available-players list, the add and drop
+ * confirmation forms: `test/real-page.test.ts`), except two: a later page of the list, and the
+ * pending-claims block, which is why a claim is not read `confirmed` unless `trustPendingClaims` is
+ * set (`verified.ts`, audit R-07). Every step refuses rather than guesses.
  */
 import type { Period } from "@fa/core";
 import type { PlayerIndex } from "@fa/players";
@@ -27,6 +29,7 @@ import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import { buildTransactionBody, parseTransactionForm } from "./transaction-form";
 import { addPlayerUrl, dropPlayerUrl, playersUrl, resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
+import { NOT_VERIFIED_REASON } from "./verified";
 
 export type TransactionKind = "add" | "drop" | "add_drop" | "waiver_claim";
 
@@ -66,6 +69,14 @@ export interface TransactionInput {
    */
   expectedRosterSize?: number;
   /**
+   * Whether the team page's pending-claims block counts as proof (`parsePendingClaims`). It was never checked on a
+   * real page with a claim pending, so the executor passes `REAL_PAGE_VERIFIED.pendingClaims` (false) and a claim is
+   * never read `confirmed` from it (audit R-07): a claim that was posted ends "posted, unverified: check Yahoo", and a
+   * claim the block seems to show before any post is refused with nothing posted (still never filed twice). Not set
+   * counts as false.
+   */
+  trustPendingClaims?: boolean;
+  /**
    * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
    * (the executor renews its lease and re-checks the move is still approved).
    */
@@ -87,9 +98,15 @@ export type TransactionResult =
     }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
 
-/** Yahoo's available-players list: players a page, and how many pages a move reads at most (100 players). */
+/**
+ * Yahoo's available-players list: players a page, and how many pages a move reads at most. The search ends when the
+ * player is found or the list does (a short page, an empty one, a repeat); the bound only stops a list that never
+ * ends. It was 4 pages (100 players), which a breakout WR or RB with a poor Yahoo rank can sit below (audit B-37);
+ * 10 pages (250) is deeper than any position's rosterable players, and a K or DEF list ends long before it.
+ */
 const LIST_PAGE_SIZE = 25;
-const LIST_PAGES = 4;
+export const AVAILABLE_LIST_PAGES = 10;
+const LIST_PAGES = AVAILABLE_LIST_PAGES;
 
 function fail(url: string, posted: boolean, reason: string, detail?: unknown): TransactionResult {
   return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
@@ -126,7 +143,9 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
   // The week Yahoo shows must be the move's: its locks are that week's (audit, Nov 24 2026).
-  if (parsed.week !== undefined && parsed.week !== input.period.week) return fail(url, false, `Yahoo shows week ${parsed.week}, not week ${input.period.week}; nothing posted`);
+  // A page whose week cannot be read is refused too (audit B-36): the guard must not pass when Yahoo's markup changes.
+  if (parsed.week === undefined) return fail(url, false, `could not read the week on Yahoo's team page (asked for week ${input.period.week}); nothing posted`);
+  if (parsed.week !== input.period.week) return fail(url, false, `Yahoo shows week ${parsed.week}, not week ${input.period.week}; nothing posted`);
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
 
@@ -147,6 +166,9 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const pendingClaimFor = (addId?: string): TransactionResult | undefined => {
     if (!pendingOnPage.some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || (addId !== undefined && k === addId))) return undefined;
     if (input.claimedByOtherMoves?.includes(input.add!)) return fail(url, false, `a waiver claim for ${addName} is already pending on Yahoo (an earlier move); nothing posted`);
+    // The block is a guess until a real page with a claim pending is captured: enough to refuse a second post, never
+    // enough to call the claim confirmed (audit R-07).
+    if (!input.trustPendingClaims) return fail(url, false, `a waiver claim for ${addName} seems to be pending on Yahoo already (read from a block that is ${NOT_VERIFIED_REASON}); nothing posted. Check Yahoo's pending claims`);
     return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, claim: true, alreadyPending: true };
   };
 
@@ -192,8 +214,8 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     if (onRoster(input.add!)) return fail(url, false, `${addName} is already on the roster`);
     const position = input.add!.startsWith("DEF:") ? "DEF" : rec!.position;
     // Yahoo lists 25 available players a page (audit BUG-170): a wanted player further down is looked for on the next
-    // pages (`count=25, 50, 75`), one at a time (the browser spaces its loads), until he is found, a page comes back short,
-    // a page repeats one already read (the offset ignored), or after LIST_PAGES pages. The second page's markup is
+    // pages (`count=25, 50, 75, ...`), one at a time (the browser spaces its loads), until he is found, a page comes back
+    // short, a page repeats one already read (the offset ignored), or after LIST_PAGES pages (audit B-37). The second page's markup is
     // UNVERIFIED (never captured; assumed to be the first page's, tested on a synthetic two-page list).
     const seen = new Set<string>();
     let listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
@@ -289,6 +311,11 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     // Only the re-read is proof (audit BUG-189): the post's own answer can be the claim page again with an error, naming him.
     const claims = new Set(parsePendingClaims(check.html));
     const named = [...claims].some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId);
+    // Posted from the verified add page, but the block that would prove the claim is a guess (audit R-07): never
+    // `confirmed` from it. The row fails as any unverified write does, and Kyle checks Yahoo's pending claims.
+    if (!input.trustPendingClaims) {
+      return fail(url, true, `posted, unverified: the waiver claim for ${addName} was sent, but the block of Yahoo's team page that lists pending claims is ${NOT_VERIFIED_REASON} (it ${named ? "seems to name him" : "does not name him"}). Check Yahoo's pending claims`, { claims: [...claims] });
+    }
     if (!named) return fail(url, true, "no pending claim names the player after the post", { claims: [...claims] });
     return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: input.add, dropped: input.drop, claim: true };
   }

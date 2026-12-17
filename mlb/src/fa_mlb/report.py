@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import fods, idmaps, lines as L, pt as PT, scoring, value as V
-from .http import PoliteClient
+from .http import atomic_open, PoliteClient, write_atomic
 
 
 @dataclass
@@ -114,12 +114,15 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rs = rows(run)
+    if not rs:
+        # `pnpm mlb:values` would turn an empty league table into a fixture with no values.
+        raise ValueError("the values run has no players: nothing written, the tables of the last run stay")
     paths = {}
     tag = f"{run.season}-{run.variant}"
     for name, sel in (("league", rs), ("gwinnett", [r for r in rs if r["fantasy_team"] == fods.GWINNETT]),
                       ("free-agents", [r for r in rs if r["roster_status"] == "unrostered" and r["rank"]][:300])):
         p = out / f"values-{tag}-{name}.csv"
-        with p.open("w", newline="") as f:
+        with atomic_open(p) as f:
             w = csv.DictWriter(f, fieldnames=COLUMNS)
             w.writeheader()
             w.writerows(sel)
@@ -139,6 +142,6 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
         "rate_models": sorted({m for p in run.players if p.proj for m in p.proj.rate_models}),
     }
     p = out / f"values-{tag}-summary.json"
-    p.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    write_atomic(p, json.dumps(summary, indent=2, ensure_ascii=False))
     paths["summary"] = p
     return paths

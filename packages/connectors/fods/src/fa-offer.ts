@@ -166,6 +166,13 @@ export interface MyOfferRow {
 /** Statuses after which an offer is over (anything else is open: with the agent, countered). */
 export const CLOSED_OFFER = /^(FINALIZED|SIGNED|ACCEPTED|REJECTED|DECLINED|WITHDRAWN|EXPIRED|CANCELL?ED|VOID)/i;
 
+/**
+ * Statuses that say an offer stands with the agency (audit B-30): only these let a row already on My Offers stand in
+ * for the offer about to be sent. A status in neither list ("LOST", "CLOSED", a new word of FODS's) is unknown, and an
+ * unknown row confirms nothing.
+ */
+export const OPEN_OFFER = /^(PENDING|SUBMITTED|WITH AGENT|COUNTER(ED)?|OPEN)\b/i;
+
 export function parseMyOffers(html: string): MyOfferRow[] {
   const out: MyOfferRow[] = [];
   for (const c of bodyRows(html)) {
@@ -241,10 +248,24 @@ export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Prom
   const openFor = (rows: MyOfferRow[], id: string) => rows.filter((r) => r.playerId === id && !CLOSED_OFFER.test(r.status));
   if (!playerId) return { outcome: "failed", posted: false, reason: `${input.name} is not in FODS's free-agent pool (signed, or another name); nothing was posted` };
   const already = openFor(before, playerId)[0];
+  const form = parseOfferForm(
+    await read(browser, offerFormUrl(playerId), "the offer form").catch((e) => {
+      // With a row of his already on My Offers the form is only read to compare the terms: a failed read fails below.
+      if (already && !(e instanceof LoginRequiredError)) return "";
+      throw e;
+    }),
+  );
   if (already) {
-    return { outcome: "confirmed", posted: false, playerId, salary: already.starting ?? 0, years: already.years ?? 0, status: already.status, ...(already.offerId ? { offerId: already.offerId } : {}), verifiedAt: new Date(), note: `an offer to ${input.name} is already open on My Offers (${already.status}; nothing posted)` };
+    // An offer already there stands in for this one only when it is known to be open and its terms are the ones
+    // approved: the years, and the minimum salary the form gives (audit B-30). Anything else is shown, nothing posted.
+    const shows = `${already.status}, ${already.years ?? "?"} yr, ${already.starting !== undefined ? `$${already.starting.toLocaleString("en-US")}` : "no salary shown"}`;
+    const sameTerms = already.years === input.years && already.starting !== undefined && !!form.minSalary && already.starting === form.minSalary && form.minSalary <= input.maxSalary;
+    if (OPEN_OFFER.test(already.status) && sameTerms) {
+      return { outcome: "confirmed", posted: false, playerId, salary: already.starting!, years: already.years!, status: already.status, ...(already.offerId ? { offerId: already.offerId } : {}), verifiedAt: new Date(), note: `an offer to ${input.name} with these terms is already open on My Offers (${already.status}; nothing posted)` };
+    }
+    const why = !OPEN_OFFER.test(already.status) ? "its status is not one known to be open" : !form.minSalary ? "the offer form could not be read to compare the terms" : `its terms are not the approved ones (${input.years} yr at the minimum, $${form.minSalary.toLocaleString("en-US")})`;
+    return { outcome: "failed", posted: false, playerId, reason: `My Offers already shows an offer to ${input.name} (${shows}), and ${why}; nothing was posted`, detail: already };
   }
-  const form = parseOfferForm(await read(browser, offerFormUrl(playerId), "the offer form"));
   const no = (reason: string): FaOfferResult => ({ outcome: "failed", posted: false, playerId, reason: `${reason}; nothing was posted` });
   if (form.playerId !== playerId) return no(`the offer form is for ${form.playerId ?? "no player"}, not ${input.name}`);
   if (form.playerName && offerNameKey(form.playerName) !== offerNameKey(input.name)) return no(`the offer form names ${form.playerName}, not ${input.name}`);

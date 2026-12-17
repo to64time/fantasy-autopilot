@@ -1,7 +1,7 @@
 import type { RegisteredLeague } from "@fa/db";
-import { latestSnapshot, teamName } from "@/lib/data";
+import { latestSnapshotFields, teamName } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
-import { latestHawksPlan } from "@/lib/hawks";
+import { latestHawksPlanFields } from "@/lib/hawks";
 import { type NflPlan, opponentOf, ordinal, playoffTable } from "@/lib/nfl";
 import { hawksPlanView, shortDate, teamColor, teamLabel } from "@/lib/today";
 
@@ -28,9 +28,14 @@ function Head({ l, waiting, sub }: { l: RegisteredLeague; waiting: number; sub: 
   );
 }
 
+/** The fields of each plan the cards show (audit P-06). */
+const NFL_CARD_FIELDS = ["period", "periodKey", "myTotal", "opponentTotal", "winProbability", "playoffs"] as const;
+const HAWKS_CARD_FIELDS = ["date", "games", "moves", "expected", "currentExpected", "matchup", "record", "rank"] as const;
+
 async function NflCard({ l, waiting }: { l: RegisteredLeague; waiting: number }) {
-  const snap = await latestSnapshot<NflPlan>(l.id, "plan");
-  const plan = snap?.payload;
+  // Only what the card shows (audit P-06): the whole plan carries every forecast, the free agents and the ruleset.
+  const snap = await latestSnapshotFields<NflPlan, (typeof NFL_CARD_FIELDS)[number]>(l.id, "plan", NFL_CARD_FIELDS);
+  const plan = snap?.payload as Pick<NflPlan, (typeof NFL_CARD_FIELDS)[number]> | undefined;
   const teams = Object.keys(l.registry?.teamNames ?? {}).length;
   const myTeam = l.registry?.myTeam ?? null;
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, myTeam ? `team ${myTeam}${teams ? ` of ${teams}` : ""}` : undefined].filter(Boolean).join(" · ");
@@ -62,7 +67,7 @@ async function NflCard({ l, waiting }: { l: RegisteredLeague; waiting: number })
 }
 
 async function HawksCard({ l, waiting }: { l: RegisteredLeague; waiting: number }) {
-  const hawks = await latestHawksPlan(l.id);
+  const hawks = await latestHawksPlanFields(l.id, HAWKS_CARD_FIELDS);
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, "dynasty · H2H points"].join(" · ");
   if (!hawks) {
     return (

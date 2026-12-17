@@ -158,7 +158,7 @@ def level_season(client: PoliteClient, sport_id: int, season: int,
     f = client.get(statsapi.SOURCE, "summary", f"{statsapi.BASE}/stats",
                    {"stats": "season", "group": "catching", "sportId": sport_id, "season": season,
                     "playerPool": "ALL", "limit": 10000},
-                   max_age=statsapi._open(date(season, 11, 30)))
+                   **statsapi._open(date(season, 11, 30)))
     data = f.json().get("stats") or []
     for r in (data[0]["splits"] if data else []):
         if not keep(r):

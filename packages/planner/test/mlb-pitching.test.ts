@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BAT_COUNT_KEYS, type BatCounts, parseMlbGames, parseMlbTeamSplits } from "@fa/ingest";
-import type { DayRate } from "../src/mlb/lineup";
+import { type DayRate, FALLBACK_RATES, projectPlayerDay } from "../src/mlb/lineup";
 import {
   type MatchupFile,
   type PlanPitcher,
@@ -264,11 +264,18 @@ describe("Gwinnett's week", () => {
     expect(push.title).toMatch(/^Gwinnett pitching week: about \d+ starts for 14 SP slots$/);
     expect(push.body).toContain("Two starts:");
     expect(push.body.split("\n")[0]).toMatch(/^Mon\/Tue 7\/20: /);
-    // A reliever MLB lists as the probable (an opener) is not counted as a start: he stays a reliever that day.
-    const opener = starts.find((x) => x.pitcher === ids[0])!;
+    // A reliever MLB names as the probable (an opener, a spot start) is valued as the day's lineup values him (audit
+    // B-53): a replacement start, never less than his bullpen day; a start the plan only projected is not his.
+    const opener = starts.find((x) => x.pitcher === ids[0] && x.announced) ?? starts.find((x) => x.pitcher === ids[0])!;
     const asReliever = pitchers.map((p) => (p.mlbam === ids[0] ? { ...p, sp: false, rp: true, rate: rate({ pts: 80, rp: { perApp: 2, appRate: 0.4 } }) } : p));
     const w2 = planPitchingWeek({ today, horizonDays: 7, pitchers: asReliever, starts, byClub, ctx, spCap: 2, rpCap: 4 });
-    expect(w2.days.find((d) => d.date === opener.date)!.starts.some((x) => x.id === "sp0")).toBe(false);
+    const openerStart = w2.days.find((d) => d.date === opener.date)!.starts.find((x) => x.id === "sp0");
+    if (opener.announced) {
+      expect(openerStart).toMatchObject({ base: FALLBACK_RATES.sp.sp!.perStart, value: FALLBACK_RATES.sp.sp!.perStart });
+      expect(openerStart!.note).toMatch(/rated a reliever: a replacement start/);
+      expect(projectPlayerDay({ id: "sp0", name: "x", slot: "RP", options: ["RP"], mlbam: ids[0] } as never, asReliever.find((p) => p.mlbam === ids[0])!.rate, { games: 1, postedGames: 0, lineup: new Set(), probables: [ids[0]!] } as never, ids[0]).value).toBe(openerStart!.value);
+    } else expect(openerStart).toBeUndefined();
+    for (const d of w2.days) for (const x of d.starts.filter((y) => y.id === "sp0")) expect(x.announced).toBe(true);
     const flat = planPitchingWeek({ today, horizonDays: 7, pitchers, starts, byClub, spCap: 1, rpCap: 4 });
     expect(flat.arm).toBe("none");
     expect(flat.notes.join(" ")).toMatch(/allows 1 SP a day/);

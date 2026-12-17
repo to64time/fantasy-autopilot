@@ -137,6 +137,9 @@ export function buildTransactionBody(form: TransactionForm, wanted: { drop?: str
     const dpid = form.fields.find((f) => /dpid/i.test(f.name) && f.value);
     if (dpid) problems.push(`the form carries dpid=${dpid.value}, but no drop was wanted`);
   }
+  // No submit control found: nothing is posted (audit B-38). Yahoo reads the submit's name to know which button was
+  // pressed, so a body without it would most likely be ignored and end as a save the re-read cannot confirm.
   if (form.submit) body.append(form.submit.name, form.submit.value);
+  else problems.push("no submit control on the confirmation form");
   return { ok: problems.length === 0, body, problems };
 }

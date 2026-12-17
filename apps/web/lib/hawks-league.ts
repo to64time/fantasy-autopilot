@@ -6,7 +6,7 @@
  * comes back. Nothing is sent anywhere from here.
  */
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, type LeagueSettings, actions, appendTradeNote, recordIntent, transition } from "@fa/db";
+import { type Db, type FirstStep, type LeagueSettings, actions, appendTradeNote, recordIntent } from "@fa/db";
 import type { HawksCalendar, UpcomingDeadline } from "@fa/planner/nba-calendar";
 import { daysUntil } from "@fa/planner/nba-calendar";
 import { type LeagueIdea, type LeagueTeamView, draftTradePost } from "@fa/planner/nba-league";
@@ -15,7 +15,7 @@ import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
 import { siteDay, siteStamp } from "./site-time";
-import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, finishDraft, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 export interface HawksLeagueSnapshot {
   date: string;
@@ -159,7 +159,13 @@ export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: Le
   const payload = { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] };
   // The same idea liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
   const live = await liveDraft(db, input.leagueId, "trade_propose", payload, input.date);
-  if (live) return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
+  // The row and its step to the to-do are one transaction; a row found still `proposed` takes the step now (B-31).
+  const step: FirstStep = { to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post; Kyle posts it and makes the trade on Fantrax himself" };
+  const drafted = `${summary}: the draft is on your to-do and on this page. Edit it, post it on WordPress, make the trade on Fantrax, then tap Done.`;
+  if (live) {
+    const f = await finishDraft(db, live, step);
+    return { ok: true, text: f.placed ? drafted : alreadyDraftedText(f.status, live), actionId: live.id };
+  }
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: input.date },
@@ -167,12 +173,12 @@ export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: Le
     payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
+    firstStep: step,
     note: "liked on the League tab",
     explanation: { summary, draft, trade: { mePerGame: idea.mePerGame, themPerGame: idea.themPerGame, timeline: idea.timeline, salary: idea.salary } },
   });
-  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post; Kyle posts it and makes the trade on Fantrax himself" });
-  return { ok: true, text: `${summary}: the draft is on your to-do and on this page. Edit it, post it on WordPress, make the trade on Fantrax, then tap Done.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
+  if (!recorded.placed) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
+  return { ok: true, text: `${drafted}${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 
 /** 👎: a declined note (no team number: matched by the players' names), so the idea never comes back. Dated by Kyle's Pacific day, not UTC's (audit BUG-041). */

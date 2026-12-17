@@ -113,10 +113,27 @@ def inferred_known_at(txn_date: date) -> datetime:
     return datetime.combine(txn_date + timedelta(days=1), time(0, 0), tzinfo=ET)
 
 
+class Dateless(ValueError):
+    """A transaction with neither a date nor an effective date: it cannot be placed in time."""
+
+
+def parse_all(raws: list[dict], observed_at: datetime | None = None) -> tuple[list[Txn], int]:
+    """Every transaction that has a date, and how many were left out for having none: one bad row never aborts a
+    whole load (audit R-33)."""
+    out, skipped = [], 0
+    for raw in raws:
+        try:
+            out.append(parse(raw, observed_at))
+        except Dateless:
+            skipped += 1
+    return out, skipped
+
+
 def parse(raw: dict, observed_at: datetime | None = None) -> Txn:
     kind, il_days = classify(raw.get("typeCode", ""), raw.get("description", ""))
     txn_date = _d(raw.get("date")) or _d(raw.get("effectiveDate"))
-    assert txn_date is not None, raw
+    if txn_date is None:
+        raise Dateless(f"transaction {raw.get('id')} has no date")
     known = observed_at if observed_at is not None else inferred_known_at(txn_date)
     return Txn(
         txn_id=raw["id"],

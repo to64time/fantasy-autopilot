@@ -36,6 +36,17 @@ describe("talk of joining another league", () => {
       "The league needs a new commissioner rule on buyouts",
     ]) expect(otherLeagueOf(post(t)), t).toBeUndefined();
   });
+  it("matches the recruiting words as whole words only (audit B-49)", () => {
+    for (const t of [
+      "Buying a wing. Best guard in a 30 team league is available for the right price",
+      "Per spotrac he is overpaid, and Yahoo's ranking has him 40th in a dynasty league",
+      "Joint statement: my guys are available, a great young core in a dynasty league",
+      "He was invited to the draft combine, a new league record",
+      // A recruiting word in one sentence and "a ... league" in another is this league's own talk.
+      "Anyone want Kuzma? He is the best wing in a 30 team league",
+    ]) expect(otherLeagueOf(post(t)), t).toBeUndefined();
+    for (const t of ["Join my league, draft is Sunday", "Buyin is $50 for another league I run, signup by Friday", "Who wants to take over a team in my league?"]) expect(otherLeagueOf(post(t)), t).toBeDefined();
+  });
   it("never reads a DM, the site's feeds or Kyle's own post", () => {
     const t = "Need 2 more owners for a Sleeper football league";
     expect(otherLeagueOf(post(t, { kind: "dm" }))).toBeUndefined();

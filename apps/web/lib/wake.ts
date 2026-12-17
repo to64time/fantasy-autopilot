@@ -9,6 +9,13 @@ import { siteStamp } from "./site-time";
 
 const TRIGGER_API = "https://api.trigger.dev";
 
+/**
+ * An approved move's run goes ahead of the reads queued for the same browser slot (audit R-14): Trigger.dev's
+ * `priority` is a head start in seconds, here an hour (the worker's own saves use the same: `EXECUTE_NOW_PRIORITY`,
+ * apps/worker/src/trigger/hawks-daily.ts). It cannot interrupt the read already running.
+ */
+export const WAKE_PRIORITY = 3_600;
+
 export async function wakeExecutors(db: Db, actionIds: readonly string[], deps: { fetch?: typeof fetch; apiUrl?: string; timeoutMs?: number } = {}): Promise<{ woken: string[]; failed: string[] }> {
   const doFetch = deps.fetch ?? fetch;
   const api = (deps.apiUrl ?? process.env.TRIGGER_API_URL ?? TRIGGER_API).replace(/\/$/, "");
@@ -21,25 +28,29 @@ export async function wakeExecutors(db: Db, actionIds: readonly string[], deps: 
     console.error(`wake: reading the tokens failed: ${(e as Error).message}`);
     return { woken, failed: [...actionIds] };
   }
-  for (const w of wakeups) {
-    try {
-      const res = await doFetch(`${api}/api/v1/tasks/${encodeURIComponent(w.taskId)}/trigger`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${w.token}` },
-        // The SDK's own shape: the payload as a JSON string with its type.
-        body: JSON.stringify({ payload: JSON.stringify({ actionIds: [w.actionId] }), options: { payloadType: "application/json", idempotencyKey: `wake-${w.actionId}` } }),
-        signal: AbortSignal.timeout(deps.timeoutMs ?? 5_000),
-      });
-      if (res.ok) woken.push(w.actionId);
-      else {
+  // All at once (audit R-20): one after another, an alert with six moves and a slow Trigger.dev outlasted the function
+  // after the tokens were already taken, and the answer to Kyle waited for every one. Now the worst case is one timeout.
+  await Promise.all(
+    wakeups.map(async (w) => {
+      try {
+        const res = await doFetch(`${api}/api/v1/tasks/${encodeURIComponent(w.taskId)}/trigger`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${w.token}` },
+          // The SDK's own shape: the payload as a JSON string with its type.
+          body: JSON.stringify({ payload: JSON.stringify({ actionIds: [w.actionId] }), options: { payloadType: "application/json", idempotencyKey: `wake-${w.actionId}`, priority: WAKE_PRIORITY } }),
+          signal: AbortSignal.timeout(deps.timeoutMs ?? 5_000),
+        });
+        if (res.ok) woken.push(w.actionId);
+        else {
+          failed.push(w.actionId);
+          console.error(`wake: ${w.taskId} for ${w.actionId} answered ${res.status}`);
+        }
+      } catch (e) {
         failed.push(w.actionId);
-        console.error(`wake: ${w.taskId} for ${w.actionId} answered ${res.status}`);
+        console.error(`wake: ${w.taskId} for ${w.actionId} failed: ${(e as Error).message}`);
       }
-    } catch (e) {
-      failed.push(w.actionId);
-      console.error(`wake: ${w.taskId} for ${w.actionId} failed: ${(e as Error).message}`);
-    }
-  }
+    }),
+  );
   return { woken, failed };
 }
 

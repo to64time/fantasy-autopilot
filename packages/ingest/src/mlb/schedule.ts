@@ -189,8 +189,14 @@ export function playableGames(day: MlbScheduleDay, types: readonly string[] = ["
 export interface TeamDay {
   /** Games the club plays today (2 on a doubleheader). */
   games: number;
-  /** First pitch of its first game (ISO UTC). */
+  /**
+   * First pitch of its first game with a set time (ISO UTC). A game MLB lists with `startTimeTBD` carries a placeholder
+   * time, never read as a first pitch (audit B-44): a club whose games are all TBD gets the slate's earliest known
+   * start, and "" when no game of the slate has a time.
+   */
   firstPitch: string;
+  /** True when none of the club's games has a set time: `firstPitch` is then the slate's, or "". */
+  firstPitchTbd?: boolean;
   /** MLBAM ids of today's probable starters for the club, in game order. */
   probables: number[];
   /** MLBAM ids in a posted batting order (any of its games), and whether every one of its games has posted one. */
@@ -210,14 +216,15 @@ export interface TeamDay {
 export function teamDays(games: readonly MlbGame[]): Map<number, TeamDay> {
   const out = new Map<number, TeamDay>();
   const sorted = [...games].sort((a, b) => a.start.localeCompare(b.start) || a.gameNumber - b.gameNumber);
+  const known = new Map<number, string>();
   for (const g of sorted) {
     for (const [side, other, home] of [
       [g.away, g.home, false],
       [g.home, g.away, true],
     ] as const) {
-      const t = out.get(side.teamId) ?? { games: 0, firstPitch: g.start, probables: [], lineup: new Set<number>(), lineupsPosted: true, postedGames: 0, opponents: [], home: [], venues: [], starts: [] };
+      const t: TeamDay = out.get(side.teamId) ?? { games: 0, firstPitch: "", probables: [], lineup: new Set<number>(), lineupsPosted: true, postedGames: 0, opponents: [], home: [], venues: [], starts: [] };
       t.games++;
-      if (g.start && g.start < t.firstPitch) t.firstPitch = g.start;
+      if (g.start && !g.startTimeTbd && (!known.has(side.teamId) || g.start < known.get(side.teamId)!)) known.set(side.teamId, g.start);
       if (side.probable) {
         t.probables.push(side.probable.id);
         t.starts!.push({ pitcher: side.probable.id, opponent: other.teamId, home, ...(g.venueId ? { venueId: g.venueId } : {}) });
@@ -232,10 +239,16 @@ export function teamDays(games: readonly MlbGame[]): Map<number, TeamDay> {
       out.set(side.teamId, t);
     }
   }
+  const slate = firstPitchOf(games) ?? "";
+  for (const [id, t] of out) {
+    const own = known.get(id);
+    t.firstPitch = own ?? slate;
+    if (!own) t.firstPitchTbd = true;
+  }
   return out;
 }
 
-/** The day's first pitch (ISO UTC) among the given games, or undefined on an off day. */
+/** The day's first pitch with a set time (ISO UTC) among the given games; undefined on an off day or when every time is TBD. */
 export function firstPitchOf(games: readonly MlbGame[]): string | undefined {
-  return games.map((g) => g.start).filter(Boolean).sort()[0];
+  return games.filter((g) => g.start && !g.startTimeTbd).map((g) => g.start).sort()[0];
 }

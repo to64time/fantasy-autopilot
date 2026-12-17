@@ -208,6 +208,12 @@ export function baseballLineupProblems(page: BaseballLineupPage, wanted: readonl
   const problems: string[] = [];
   const byId = new Map(page.rows.map((r) => [r.id, r]));
   const after = new Map(page.rows.map((r) => [r.id, r.slot]));
+  // One slot a player (audit B-29): the form keeps the last slot given, the move list both, and the save would read as
+  // failed after it went through. A list naming a player twice is refused whole.
+  const named = new Map<string, number>();
+  for (const w of wanted) named.set(w.playerId, (named.get(w.playerId) ?? 0) + 1);
+  for (const [id, n] of named) if (n > 1) problems.push(`${byId.get(id)?.name ?? `player ${id}`} is named ${n} times in the wanted lineup: one slot a player`);
+  if (problems.length) return problems;
   for (const w of wanted) {
     const r = byId.get(w.playerId);
     if (!r) {
@@ -315,8 +321,11 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   if (reply.status >= 400 || flash.error) return { outcome: "failed", posted: true, url, reason: `FODS refused the lineup: ${flash.error ?? `status ${reply.status}`}` };
 
   let after: BaseballLineupPage;
+  // The cloud browser does not follow the form's redirect (audit R-18), so FODS's flash message shows on this read.
+  let said: { ok?: string; error?: string } = {};
   try {
     const got = await browser.get(baseballLineupUrl({ teamId: before.teamId, date: before.date }));
+    said = lineupFlash(got.html);
     after = parseBaseballLineupPage(got.html);
   } catch (e) {
     return { outcome: "failed", posted: true, url, reason: `posted, but the re-read failed: ${(e as Error).message}` };
@@ -324,6 +333,6 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   if (after.teamId !== before.teamId || after.date !== before.date) return { outcome: "failed", posted: true, url, reason: `posted, but the re-read shows ${after.teamId} on ${after.date}` };
   const now = new Map(after.rows.map((r) => [r.id, r.slot]));
   const missing = moves.filter((m) => now.get(m.playerId) !== m.to);
-  if (missing.length) return { outcome: "failed", posted: true, url, reason: "posted, but the re-read does not show every wanted slot", detail: missing.map((m) => ({ ...m, shows: now.get(m.playerId) ?? "(gone)" })) };
+  if (missing.length) return { outcome: "failed", posted: true, url, reason: said.error ? `FODS refused the lineup: ${said.error}` : "posted, but the re-read does not show every wanted slot", detail: missing.map((m) => ({ ...m, shows: now.get(m.playerId) ?? "(gone)" })) };
   return { outcome: "confirmed", posted: true, url, moves, verifiedAt: new Date(), page: after };
 }

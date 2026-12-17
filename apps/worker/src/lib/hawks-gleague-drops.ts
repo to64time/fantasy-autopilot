@@ -11,11 +11,11 @@
  * commissioner's force-drop (the write gate refuses `/nba/player/<id>/drop`).
  */
 import { executionPolicy } from "@fa/core";
-import { type Db, actions, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Db, actions, recordIntent, settingsInForce, snapshots } from "@fa/db";
 import { nbaSeasonOfDay } from "@fa/models";
 import { nameKey, pacificDay } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { autoSubmit } from "./auto";
+import { autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { GLEAGUE_ACTOR, GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, type GleagueFaSnapshot, HAWKS, pendingPlayers, rosterFrom } from "./hawks-gleague";
 
@@ -148,14 +148,18 @@ export async function recordGleagueDrops(db: Db, deps: DropRunDeps): Promise<{ r
         todo: `Waive ${d.player} on FODS yourself (My Team → Actions → Waive, no stretch), then tap Done.`,
       },
       approvalExpiresAt: expiresAt,
+      // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
+      firstStep:
+        policyNow === "auto"
+          ? autoFirstStep(`named drop: ${d.source}`)
+          : policyNow === "after-approval"
+            ? { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to drop him on FODS" }
+            : { to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): waive him on FODS, then Done` },
     });
     recorded.push(r.action.id);
-    if (!r.created) continue;
-    if (policyNow === "auto") await autoSubmit(db, r.action.id, { ...(deps.start ? { start: deps.start } : {}), reason: `named drop: ${d.source}`, ...(deps.warn ? { warn: deps.warn } : {}) });
-    else if (policyNow === "after-approval") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to drop him on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-    } else await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): waive him on FODS, then Done` });
+    if (!r.placed) continue;
+    if (policyNow === "auto") await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
     fresh.push(d.player);
   }
   let pushed = 0;

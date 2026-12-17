@@ -176,20 +176,50 @@ export function planGwinnettPitching(input: PitchingPlanInput): PitchingPlanSnap
   };
 }
 
-/** The pickups' pitcher worth (`pickupIdeas` `pitcherGain`): slot-aware, for the season left. */
-export function pitcherGainFor(input: { page: LineupPage; rates: DayRates; roster: readonly GwinnettPlayer[]; spCap: number; rpCap: number; daysLeft: number; spMax: number }) {
+/** A free-agent starter is priced slot-aware only with at least this share of the weakest active starter's season points (audit P-11). */
+export const STARTER_PRICE_MARGIN = 0.75;
+
+type PitcherGainResult = { gain: number; replaces?: { name: string; fodsId: string; pts: number }; why: string } | undefined;
+
+/**
+ * The pickups' pitcher worth (`pickupIdeas` `pitcherGain`): slot-aware, for the season left.
+ *
+ * Only a starter the plan could use is priced this way (audit P-11: every unowned pitcher of the rates file used to be,
+ * 2^n start combinations each, with the FODS browser open): a free agent FODS lists at SP, with a start rate, whose
+ * season points reach `STARTER_PRICE_MARGIN` of the weakest active starter's. A starter below that adds nothing to
+ * the slots and is answered at once (gain 0); a reliever goes by the fourth-reliever rule (undefined here). Each
+ * answer is kept, so the prices can be made before the browser is opened and read again after: `signature` names what
+ * they were made on (the page's pitchers, the slots, the days left), and a run uses them only on the same signature.
+ */
+export function pitcherGainFor(input: { page: LineupPage; rates: DayRates; roster?: readonly GwinnettPlayer[]; spCap: number; rpCap: number; daysLeft: number; spMax: number }): ((c: PickupCandidate) => PitcherGainResult) & { signature: string; priced: () => number } {
   const pitchers = planPitchers(input.page, input.rates);
   const activeFull = input.page.rows.filter((r) => !r.minors && !r.il).length >= 26;
-  return (c: PickupCandidate) => {
+  const starters = pitchers.filter((p) => p.sp && p.rate?.sp && p.rate.pts !== undefined).map((p) => p.rate!.pts!);
+  const floor = starters.length ? Math.min(...starters) * STARTER_PRICE_MARGIN : 0;
+  const memo = new Map<string, PitcherGainResult>();
+  let priced = 0;
+  const gain = (c: PickupCandidate): PitcherGainResult => {
     const r: DayRate = c.rate;
     const elig = r.eligible ?? [r.role ?? ""];
     const sp = elig.includes("SP");
     const rp = elig.includes("RP");
-    if (!sp && !rp) return undefined;
-    const cand: PlanPitcher = { id: c.fodsId ?? `mlbam:${c.mlbam ?? c.name}`, name: c.name, ...(c.mlbam !== undefined ? { mlbam: c.mlbam } : {}), sp, rp, rate: r, countsAsSp: sp && !rp };
-    const g = slotAwareGain(pitchers, cand, { spCap: input.spCap, rpCap: input.rpCap, daysLeft: input.daysLeft, spMax: input.spMax, activeFull });
-    return { gain: g.gain, why: g.why, ...(g.replaces ? { replaces: { name: g.replaces.name, fodsId: g.replaces.id, pts: g.replaces.pts ?? 0 } } : {}) };
+    // Not a starter the slots could use as one: the pickups' own reliever rule values him.
+    if (!sp || !r.sp) return undefined;
+    const id = c.fodsId ?? `mlbam:${c.mlbam ?? c.name}`;
+    if (memo.has(id)) return memo.get(id);
+    let out: PitcherGainResult;
+    if ((r.pts ?? 0) < floor) out = { gain: 0, why: `SP: his ${Math.round(r.pts ?? 0)} projected points are well under Gwinnett's weakest active starter's` };
+    else {
+      priced++;
+      const cand: PlanPitcher = { id, name: c.name, ...(c.mlbam !== undefined ? { mlbam: c.mlbam } : {}), sp, rp, rate: r, countsAsSp: sp && !rp };
+      const g = slotAwareGain(pitchers, cand, { spCap: input.spCap, rpCap: input.rpCap, daysLeft: input.daysLeft, spMax: input.spMax, activeFull });
+      out = { gain: g.gain, why: g.why, ...(g.replaces ? { replaces: { name: g.replaces.name, fodsId: g.replaces.id, pts: g.replaces.pts ?? 0 } } : {}) };
+    }
+    memo.set(id, out);
+    return out;
   };
+  const signature = JSON.stringify([pitchers.map((p) => [p.id, p.sp, p.rp, p.countsAsSp, p.rate?.pts ?? null]).sort(), input.spCap, input.rpCap, input.daysLeft, input.spMax, activeFull, input.rates.version ?? ""]);
+  return Object.assign(gain, { signature, priced: () => priced });
 }
 
 export { pitchingWeekPushText };
