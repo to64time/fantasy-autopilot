@@ -50,6 +50,9 @@ entries as they were written.
   kept for depth), not the tender list in force that Kyle sends (Blanco tendered at $1.4M, McArthur declined). Now
   `tender_list` reads `offseason-moves.json` `tenders` and wins over the planner for each name on it. Whether the
   tender list itself should follow v1 is the tender list owner's call (told the bids thread).
+- After #258 (pitcher rates v1, 7:08 PM PST) merged: rerun gives 5,556 (FODS today 4,658), the same 26 and limits;
+  the rotation is Sale, King, Webb, Cole, Roupp, Peterson with Martinez seventh. The bids thread keeps the tender list
+  as it is (Blanco's depth over McArthur's for about $0.6M).
 
 ---
 
