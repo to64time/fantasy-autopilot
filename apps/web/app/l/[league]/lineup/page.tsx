@@ -35,8 +35,7 @@ export default async function Lineup({ params, searchParams }: { params: Promise
 }
 
 async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPosition?: string }) {
-  const snap = await latestSnapshot<NflPlan & OwnMovesPlan>(leagueId, "plan");
-  const breakouts = await latestBreakouts(leagueId);
+  const [snap, breakouts] = await Promise.all([latestSnapshot<NflPlan & OwnMovesPlan>(leagueId, "plan"), latestBreakouts(leagueId)]);
   const plan = snap?.payload;
   if (!plan) return <p className="empty">No plan recorded yet.</p>;
   const moved = new Map((plan.changes ?? []).map((c) => [c.playerId, c.from]));
@@ -157,10 +156,13 @@ async function PickupPicker({ leagueId, plan, position }: { leagueId: string; pl
 }
 
 async function HawksLineup({ leagueId }: { leagueId: string }) {
-  const latest = await latestHawksPlan(leagueId);
+  // Read together (audit P-08).
+  const [latest, grades, ledger] = await Promise.all([
+    latestHawksPlan(leagueId),
+    snapshotsOf<HawksGradePayload>(leagueId, "hawks-grade", 60),
+    db().select().from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"))).orderBy(desc(actions.createdAt)).limit(14),
+  ]);
   if (!latest) return <p className="empty">No daily plan recorded yet. The hawks-daily job writes one at 9 AM and 3 PM Pacific once the Fantrax cookie is in place (docs/SETUP.md §8).</p>;
-  const grades = await snapshotsOf<HawksGradePayload>(leagueId, "hawks-grade", 60);
-  const ledger = await db().select().from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"))).orderBy(desc(actions.createdAt)).limit(14);
   const plan: HawksPlanPayload = latest.plan;
   const rows = rosterRows(plan, playerRecords(grades));
   const ros = new Map((plan.ros ?? []).map((r) => [r.id, r]));

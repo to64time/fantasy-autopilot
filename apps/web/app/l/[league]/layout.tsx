@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { Strip } from "@/components/Strip";
 import { leagueOr404 } from "@/lib/data";
@@ -53,7 +53,10 @@ export default async function LeagueLayout({ children, params }: { children: Rea
         </div>
       </div>
       <main className="wrap stack">
-        <Strip leagueId={l.id} />
+        {/* The strip's reads do not hold the band and the tabs back (audit P-07): they are on screen at once. */}
+        <Suspense fallback={<ul className="strip chips" aria-hidden="true"><li><span className="pill"><span className="dot" />Checking the data…</span></li></ul>}>
+          <Strip leagueId={l.id} />
+        </Suspense>
         {children}
       </main>
     </>

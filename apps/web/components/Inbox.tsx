@@ -1,4 +1,4 @@
-import { type InboxItem, inboxNotices, unreadNoticeCounts, waitingOnKyleCount } from "@fa/db";
+import { type InboxItem, unreadNoticeCounts, waitingOnKyleCount } from "@fa/db";
 import { AppBadge } from "@/components/EnablePush";
 import { Flash } from "@/components/Flash";
 import { NavLinks } from "@/components/NavLinks";
@@ -8,20 +8,27 @@ import { allLeagues, todo } from "@/lib/data";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 import { tabLabel, tabOrder, teamLabel } from "@/lib/today";
-import { deliveryText, groupLabel, groupTone, moveStateText, noticeHref } from "@/lib/inbox";
+import { deliveryText, groupLabel, groupTone, inboxPage, moveStateText, noticeHref } from "@/lib/inbox";
+import { INBOX_PAGE, pageOf, parseBefore } from "@/lib/paging";
 
 /**
  * The inbox (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): every push the system made, newest first, under what still
  * waits on Kyle; an All tab and one per league. A row opens its page through `/n/<id>`, which marks it read.
  */
-export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?: string; tone?: string } }) {
+export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?: string; tone?: string; before?: string | string[] } }) {
   const leagues = await allLeagues();
   const names = new Map(leagues.map((l) => [l.id, teamLabel(l.name)]));
   const here = leagueId ? `/inbox/${encodeURIComponent(leagueId)}` : "/inbox";
+  // 50 alerts a page, "Older" for the ones before (audit U-05: the newest 200 rendered on every open, with no way to
+  // anything older and a count that read as the total).
+  const before = parseBefore(sp.before);
   let rows: InboxItem[] | undefined;
+  let older: string | undefined;
   let unread = new Map<string | null, number>();
   try {
-    [rows, unread] = await Promise.all([inboxNotices(db(), { leagueId, limit: 200 }), unreadNoticeCounts(db())]);
+    const [read, counts] = await Promise.all([inboxPage(db(), { leagueId, before, limit: INBOX_PAGE + 1 }), unreadNoticeCounts(db())]);
+    ({ rows, older } = pageOf(read, INBOX_PAGE, here));
+    unread = counts;
   } catch {
     rows = undefined; // the table arrives with migration 0009 (Set up database)
   }
@@ -55,8 +62,8 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
       <TodoList needsYou={items.needsYou} fyi={[]} emptyText={leagueId ? `Nothing in ${names.get(leagueId) ?? leagueId} is waiting on you.` : "Nothing is waiting on you in any league."} back={here} />
       <section aria-labelledby="all" className="stack-sm">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 id="all" className="sec-h">Earlier{rows ? ` · ${rows.length}` : ""}</h2>
-          {rows?.some((r) => !r.readAt) ? (
+          <h2 id="all" className="sec-h">{before ? `Before ${when(before, now)}` : "Earlier"}{rows ? ` · ${older || before ? `${rows.length} shown` : rows.length}` : ""}</h2>
+          {(leagueId ? unread.get(leagueId) : total) ? (
             <form action={actUrl("markInboxRead")} method="post">
               {leagueId ? <input type="hidden" name="league" value={leagueId} /> : null}
               <input type="hidden" name="back" value={here} />
@@ -67,7 +74,7 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
         {rows === undefined ? (
           <p className="empty">The inbox starts once the database is updated: GitHub → Actions → Set up database (migration 0009).</p>
         ) : rows.length === 0 ? (
-          <p className="empty">No alerts yet{leagueId ? " for this league" : ""}.</p>
+          <p className="empty">{before ? "No older alerts" : "No alerts yet"}{leagueId ? " for this league" : ""}.</p>
         ) : (
           <ul className="cards-list">
             {rows.map((n) => (
@@ -94,6 +101,7 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
             ))}
           </ul>
         )}
+        {older || before ? <p className="row" style={{ gap: 8 }}>{older ? <a className="btn" href={older}>Older alerts</a> : null}{before ? <a className="btn" href={here}>Newest alerts</a> : null}</p> : null}
       </section>
     </main>
     </>
