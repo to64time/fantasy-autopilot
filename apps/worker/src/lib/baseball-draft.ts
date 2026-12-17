@@ -258,7 +258,9 @@ export async function runBaseballDraft(db: Db, deps: RunDraftDeps): Promise<RunD
     room = await deskRoom(db, deps.now, g.config);
   }
   const board = buildDraftBoard({ ...g, ...(room ? { room } : {}) });
-  await saveSnapshot(db, { source: "worker", kind: BASEBALL_DRAFT_KIND, periodKey: day, fetchedAt: deps.now, payload: board });
+  // The push before the board is stored (the Dec 17 audit's B-19): a push that failed leaves its events untold, so the
+  // next read tells them; a board that then fails to store pushes again under the same notice id, which the inbox
+  // sends once.
   let pushed = false;
   let pushNote = "";
   if (board.push) {
@@ -267,9 +269,12 @@ export async function runBaseballDraft(db: Db, deps: RunDraftDeps): Promise<RunD
       await deps.notify({ title: board.push.title, body: board.push.body, noticeId: `baseball-draft-${board.draftYear}-${board.push.keys[0]}`, urgent });
       pushed = true;
     } catch (e) {
-      pushNote = `; the push failed (${(e as Error).message})`;
+      pushNote = `; the push failed (${(e as Error).message}), told again at the next read`;
+      const untold = new Set(board.push.keys);
+      board.told = board.told.filter((k) => !untold.has(k));
     }
   }
+  await saveSnapshot(db, { source: "worker", kind: BASEBALL_DRAFT_KIND, periodKey: day, fetchedAt: deps.now, payload: board });
   return { note: `${draftSummary(board)}${pushed ? " Pushed." : ""}${pushNote}`, board, pushed };
 }
 

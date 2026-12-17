@@ -180,6 +180,28 @@ describe("a live read", () => {
     }
   });
 
+  it("tells an event again at the next read when its push failed (the board is stored after the push)", async () => {
+    const h = await setup();
+    try {
+      await runBaseballDraft(h.db, { now: at("09:00"), notify: h.notify });
+      const failing = async () => {
+        throw new Error("inbox down");
+      };
+      const r = await runBaseballDraft(h.db, { now: at("19:00"), notify: failing, openFods: () => new Browser({ [baseballUrls.draftRoom()]: openRoomHtml(21) }) });
+      expect(r.pushed).toBe(false);
+      expect(r.note).toMatch(/the push failed \(inbox down\), told again at the next read/);
+      expect(r.board?.told).not.toContain("open");
+      expect(h.pushes).toHaveLength(0);
+      const again = await runBaseballDraft(h.db, { now: at("20:00"), notify: h.notify, openFods: () => new Browser({ [baseballUrls.draftRoom()]: openRoomHtml(21) }) });
+      expect(again.pushed).toBe(true);
+      expect(h.pushes).toHaveLength(1);
+      expect(h.pushes[0]).toMatchObject({ noticeId: "baseball-draft-2026-open" });
+      expect(again.board?.told).toContain("open");
+    } finally {
+      await h.close();
+    }
+  });
+
   it("marks a failed read (the cadence counts it) and tells it once a day while the room is open", async () => {
     const h = await setup();
     try {

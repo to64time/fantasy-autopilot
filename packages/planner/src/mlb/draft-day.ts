@@ -957,7 +957,7 @@ function playerLine(p: BoardPlayer): string {
 }
 
 /** At most one push a build: the most important event not told yet (the room opening, Gwinnett near the clock, its pick made, the draft over). */
-export function draftPush(b: DraftBoard, previous: DraftBoard | undefined, c: Pick<DraftConfig, "pushPicksAway">): DraftBoard["push"] {
+export function draftPush(b: DraftBoard, _previous: DraftBoard | undefined, c: Pick<DraftConfig, "pushPicksAway">): DraftBoard["push"] {
   const told = new Set(b.told);
   const lines: string[] = [];
   const keys: string[] = [];
@@ -971,7 +971,9 @@ export function draftPush(b: DraftBoard, previous: DraftBoard | undefined, c: Pi
     title ||= b.pool.left < 0 ? "Gwinnett's pick puts the pool under $0" : `Gwinnett took ${m.player}`;
     lines.push(`No. ${m.overall}: ${m.player}${m.bonus !== undefined ? ` (${money(m.bonus)})` : ""}.`);
   }
-  if (b.status === "open" && previous?.status !== "open" && !told.has("open")) {
+  // Told once by its key (carried from the last board), not by the last board's status: an opening whose push failed
+  // is told at the next read.
+  if (b.status === "open" && !told.has("open")) {
     keys.push("open");
     title ||= "The draft room is open";
     lines.push(b.order.note);

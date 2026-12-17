@@ -66,7 +66,9 @@ Each build reads the room (a live read or the desk's morning read) and:
 The room opening; Gwinnett 3 picks away, 1 away and on the clock (the pick, two backups in order with each one's
 chance of lasting, one very likely to last when the first three might not, and why); Gwinnett's pick made (or "puts the
 pool under $0"); the room open but unreadable; the draft over. On the clock and a pick made ring even in the quiet
-hours (due within the hour). A failed live read is pushed once a day while the room is open.
+hours (due within the hour). A failed live read is pushed once a day while the room is open. Each event is told by
+its key: the push goes out before the board is stored, and a push that fails leaves its events untold, so the next read
+tells them (Dec 17, after the audit's B-19).
 
 ## Reads (Browserless budget)
 A live read is one read-only browser session at FODS's `/baseball/draft-room` only (about 1 unit). `scans-dispatch`

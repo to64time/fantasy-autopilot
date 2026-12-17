@@ -1613,7 +1613,8 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `lib/baseball-desk.ts`, now exported: `/baseball/draft-room` only), `runBaseballDraft` (a `baseball-draft` snapshot,
   league null, period key the day, `source` room or desk; the room's HTML as `baseball-draft-room-html` once a day, or
   hourly while unreadable; at most one push, notice id `baseball-draft-<year>-<first key>`, urgent for the clock and a
-  pick made; a failed live read pushed once a day while open), `draftPitches` (the newest open board's ideas, at most 2
+  pick made, sent before the board is stored and its events left untold when it fails (the Dec 17 audit's B-19 pattern);
+  a failed live read pushed once a day while open), `draftPitches` (the newest open board's ideas, at most 2
   hours old) and `draftPitchStillGood` (board under 3 hours old, room open, the pick not made or passed).
   `trigger/baseball-draft.ts`: task `baseball-draft` (`{ live }`; the FODS concurrency slot; `push` group `intel`, kind
   `baseball-draft`, path `/baseball/draft`, `dueBy` an hour out when urgent).
