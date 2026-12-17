@@ -75,7 +75,7 @@ it rebuilds from the cache or the sources.
 | `src/fa_mlb/statsapi.py` | Stats API: season and date-range summaries per level, players, teams, cross-reference ids, transactions by month, rosters on a date, schedules with lineups and probables |
 | `src/fa_mlb/savant.py` | Savant per-player summaries for MLB and Triple-A; pitch-level behind the gate |
 | `src/fa_mlb/pitches.py` | `fa-mlb pitches`: the pull of every pitch (one game day a request, stops on a refusal, resumable), the store in the project files, the season tables (`docs/MLB-PITCHES.md`) |
-| `src/fa_mlb/pitch_features.py` | The pitch features for the pitcher projection and their ridge fit (`studies/PREREG-pitcher-rates-v1.md`) |
+| `src/fa_mlb/pitch_features.py` | The pitch features for the pitcher projection and their ridge fit (`studies/PREREG-pitcher-rates-v1.md`); the adopted fit (v1, Dec 16 2026) in `mlb/models/pitcher-rates.json`, put on every projection last by `pt.project` (`project.apply_adopted_pitcher_model`; without the store's pitch tables it uses the no-pitch fit v1L) |
 | `src/fa_mlb/crosswalk.py`, `idmaps.py` | The crosswalk rules and its loaders (Chadwick, SFBB, Stats API people, Fantrax) |
 | `src/fa_mlb/transactions.py` | Classify moves, parse retroactive dates, `known_at`, the roster state a move leaves |
 | `src/fa_mlb/schema.sql`, `lake.py`, `pit.py` | The DuckDB lake (every table's grain, including later phases'), loaders, as-of reads |

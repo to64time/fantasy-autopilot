@@ -22,7 +22,19 @@ entries as they were written.
   five pitcher rates, v1L as the no-pitch control, rolling origin on 2024-26, the rule fixed. `pitch_features.py`,
   `studies/pitcher_rates_v1.py`; `project_all(pitcher_model="auto")` applies an adopted fit from
   `mlb/models/pitcher-rates.json` (none yet).
-- The pull started at 1:56 PM PST from this thread, newest season first.
+- The pull started at 1:56 PM PST from this thread, newest season first; from 2:50 PM two runs shared the store
+  (2021-2026 and MLB 2015-2020, then Triple-A 2022-2023), each with its own working folder. It ended about 6:20 PM PST:
+  3,116 game days, 11.7M pitches, 1.2 GB; every level and season matches Savant's per-pitcher totals and every played
+  game is stored. Fixed on the way: a lock whose process is gone is stale (the cloud session restarted twice), a
+  cut-off body is a failed day, the header alone is an empty day (2023-10-02), and a working folder with a manifest
+  learns the days another run packed (a last pass had started pulling Triple-A 2022 again; stopped after a few
+  minutes, the repacked days are the same rows).
+- The study (6:35 PM PST): points RMSE of the five rates, tests 2024-26, v0b 21.38, v1L 19.30, v1 18.64 (v1 lower in
+  all three seasons); v1 adopted by the rule (`mlb/models/pitcher-rates.json`). Merged main (#257, #259-#261): the fit
+  goes on after the playing-time model in `pt.project` (its quality feature was fit on v0b's rates); `pt.table` and
+  the playing-time and spring studies keep v0b. Values re-run beside the live ones
+  (`/mnt/project-files/mlb-valuation/pitcher-rates-v1/`) and the values fixture rebuilt from them; `pnpm check` 2,711
+  passed, mlb pytest passed.
 
 ---
 

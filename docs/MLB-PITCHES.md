@@ -80,3 +80,34 @@ toward average; a weighted ridge regression per rate (strikeouts, walks, hit bat
 on v0b's rates, age and the features (v1), against the same regression without the features (v1L) and v0b itself.
 Rolling-origin test on 2024, 2025 and 2026; the decision rule is fixed in the pre-registration. Code:
 `mlb/src/fa_mlb/pitch_features.py`, `mlb/studies/pitcher_rates_v1.py`; results in `mlb/studies/results/`.
+
+### Result (run Dec 16 2026, about 6:35 PM PST, on the whole pull)
+The pull ended at about 6:20 PM PST: 3,116 game days, about 11.7 million pitches, 1.2 GB. Every level and season
+(MLB 2015-2026, Triple-A 2022-2026) matches Savant's own per-pitcher pitch totals exactly, and every played game is in.
+Two runs shared the store for about 5 hours; the cloud session restarted twice and nothing was lost.
+
+Points RMSE of the five rates (rate x actual outs), 1,842 test pitcher-seasons:
+
+| Test season | v0b | v1L (no pitch data) | v1 (pitch features) |
+| --- | --- | --- | --- |
+| 2024 | 21.59 | 18.53 | 18.13 |
+| 2025 | 20.89 | 19.38 | 18.83 |
+| 2026 | 21.66 | 19.95 | 18.93 |
+| Pooled | 21.38 | 19.30 | 18.64 |
+
+Spearman of those points .455 (v0b), .568 (v1L), .602 (v1). Every rate improves; the most in earned runs (per-out RMSE
+.0534 to .0466) and home runs (.0187 to .0169). Pitchers with no MLB innings in the last three seasons: 23.1 to 15.0.
+With quality starts added (secondary): 37.3 to 34.4. Bias +1.2 points (v0b -1.8). By the rule, **v1 is adopted**:
+`mlb/models/pitcher-rates.json` (fit on 2017-2026 without 2020, 5,361 pitcher-seasons), every number in
+`mlb/studies/results/pitcher-rates-v1-2026-12-17.json`.
+
+Where it applies: `pt.project` (what every `fa-mlb` tool reads) puts it on last, after the playing-time model, whose
+quality feature was fit on v0b's rates; the studies keep v0b (`pitcher_model=None`). It needs the store's
+`derived/pitcher_season.parquet`; where that is missing (a PC checkout) it uses v1L and says so.
+
+What it changes for 2027 (values re-run beside the live ones, `/mnt/project-files/mlb-valuation/pitcher-rates-v1/`):
+v1 pulls pitchers toward average, so the aces lose points (Skenes 375 to 346, Skubal 382 to 363, Yamamoto 356 to 324)
+and back-end starters gain; starters with 60+ innings lose 3.5 points on average. Gwinnett's pitcher PAR 244 to 222
+(Webb 63 to 46, Cole 53 to 41, Nick Martinez 24 to 0; Peterson, Roupp, Blanco up), hitters unchanged. Bid targets:
+Sale $25.7M to $22.6M of 2027 value, Michael King $9.9M to $8.2M, Bednar unchanged, Luzardo up; each bid's yearly
+salary in the list in force stays below the player's 2027 value. That list is not rewritten without Kyle's word.
