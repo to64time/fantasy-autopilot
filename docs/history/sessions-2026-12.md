@@ -24,6 +24,12 @@ entries as they were written.
   database is built once, `pnpm check:mlb`). `pnpm check` after the merge: typecheck clean, 3,146 of 3,150 tests passed
   with 1 failure (a new race-guard test asserted its read was the transaction's first statement, which Batch 7's lock
   timeouts moved; test corrected, its file re-run and passing), 3 skipped. H-23 to H-25 wait on Kyle (a lockfile change).
+- Batch 10 (the Python model, 17 of 19: the cache at a window's close, atomic writes, the bid plan's rewrite guard,
+  exact dollars, `mlb/uv.lock`, quoted SQL literals; no fitted file or output regenerated; B-66 and P-12 skipped) and
+  the leftovers (the site's snapshot cache and own fonts, a tap-trail row for a tap while signed out, the baseball
+  Slack read's rolling copy, the rival tools on the one money source). `pnpm check` on the merged branch: typecheck
+  clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
+  reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
