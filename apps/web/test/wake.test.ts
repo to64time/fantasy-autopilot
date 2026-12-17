@@ -23,7 +23,7 @@ describe("wakeExecutors", () => {
     const r = await wakeExecutors(db, [a, b, c], { fetch: fakeFetch, apiUrl: "https://api.example/" });
     expect(r).toEqual({ woken: [a], failed: [b] });
     expect(calls.map((x) => x.url)).toEqual(["https://api.example/api/v1/tasks/hawks-execute-now/trigger", "https://api.example/api/v1/tasks/hawks-execute-now/trigger"]);
-    expect(calls[0]).toMatchObject({ auth: "Bearer jwt-a", body: { payload: JSON.stringify({ actionIds: [a] }), options: { payloadType: "application/json", idempotencyKey: `wake-${a}` } } });
+    expect(calls[0]).toMatchObject({ auth: "Bearer jwt-a", body: { payload: JSON.stringify({ actionIds: [a] }), options: { payloadType: "application/json", idempotencyKey: `wake-${a}`, priority: 3_600 } } });
     // Taken: a second tap (Slack after ntfy) triggers nothing.
     expect(await wakeExecutors(db, [a], { fetch: fakeFetch })).toEqual({ woken: [], failed: [] });
     expect(calls).toHaveLength(2);

@@ -29,6 +29,7 @@
  * Never a commissioner control, a DFA, a release or a waiver (the write gate refuses them); never a blind retry.
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
 import {
   type BaseballLineupPage,
@@ -1006,7 +1007,7 @@ export async function submittedGwinnett(db: Db): Promise<Action[]> {
  * Each approved Gwinnett roster move (its steps in order) and approved lineup still for today. A stop before FODS
  * answered (sign-in, Browserless) leaves the rest approved for the next pass; nothing is retried blindly.
  */
-export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; config?: GwinnettLineupConfig; move?: typeof moveBaseballPlayer }): Promise<GwinnettExecuteResult[]> {
+export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; config?: GwinnettLineupConfig; move?: typeof moveBaseballPlayer; canStart?: () => boolean }): Promise<GwinnettExecuteResult[]> {
   const move = deps.move ?? moveBaseballPlayer;
   const now = deps.now ?? new Date();
   const out: GwinnettExecuteResult[] = [];
@@ -1023,6 +1024,11 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GWINNETT_EXECUTOR, note });
       out.push({ actionId: a.id, type, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;

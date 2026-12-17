@@ -19,6 +19,7 @@
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
@@ -452,7 +453,7 @@ export async function submittedGleague(db: Db): Promise<Action[]> {
  * Run each approved G-League row on FODS. A stop (sign-in, Browserless) leaves the rest approved for the next pass.
  * Each settled row is one result; the caller pushes them.
  */
-export async function executeGleagueSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: GleaguePolicy }): Promise<GleagueExecuteResult[]> {
+export async function executeGleagueSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: GleaguePolicy; canStart?: () => boolean }): Promise<GleagueExecuteResult[]> {
   const now = deps.now ?? new Date();
   const policy = deps.policy ?? gleaguePolicy();
   const out: GleagueExecuteResult[] = [];
@@ -467,6 +468,11 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GLEAGUE_EXECUTOR, note });
       out.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;

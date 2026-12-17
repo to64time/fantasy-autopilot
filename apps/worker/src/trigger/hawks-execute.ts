@@ -24,7 +24,8 @@ import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
-import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
 import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
@@ -256,10 +257,23 @@ export async function exceptionPushes(db: Db, report: HawksExecuteReport, deps: 
   return { pushed: pushed + (held.pushed ? 1 : 0) };
 }
 
+/** Passes started one after another for work a pass had no time left for, at most. */
+export const MAX_CONTINUED = 2;
+
+/** The pass to start for what one pass left over (audit R-15), or nothing once `MAX_CONTINUED` have run in a row. */
+export function continuation(leftOver: readonly string[], continued: number): { payload: { actionIds: string[]; continued: number }; key: (now: Date) => string } | undefined {
+  if (!leftOver.length || continued >= MAX_CONTINUED) return undefined;
+  // One a minute at most, whoever asks.
+  return { payload: { actionIds: [], continued: continued + 1 }, key: (now) => `hawks-execute-continue-${now.toISOString().slice(0, 16)}` };
+}
+
 /** One executor at a time for the Hawks, shared by the scheduled pass and the runs an Approve tap starts. */
 export const hawksExecutorLimit = concurrencyLimit({ name: "hawks-executor", total: 1 });
 
-async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
+async function runHawksExecute(reason: string, continued = 0): Promise<HawksExecuteReport> {
+  // The pass's time (audit R-15): a section, and each row in it, starts only while the time left covers it. What is
+  // not started stays approved, and one more pass is started for it at the end (lib/pass-budget.ts).
+  const budget = passBudget();
   const { db, close } = openPostgres(env.databaseUrl());
   // A FODS sign-in that stopped a section of the pass: the reads' own push, once, when its exception is new (R-05).
   const pushFodsSignIn = async (results: ReadonlyArray<{ fodsSignIn?: FodsSignInNotice }>) => {
@@ -297,12 +311,12 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
     // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.
     try {
-      if ((await submittedGleague(db)).length) {
+      if ((await submittedGleague(db)).length && budget.start("the G-League moves", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
         // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
         const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"], state })) });
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"], state })), canStart: () => budget.start("the G-League moves", FODS_ROW_ROOM_MS) });
           await pushFodsSignIn(results);
           logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
@@ -323,12 +337,12 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // (lib/gwinnett.ts; Kyle's card Dec 11 2026, "Lineups auto, pickups on Approve").
     try {
       const rows = await submittedGwinnett(db);
-      if (rows.length) {
+      if (rows.length && budget.start("Gwinnett's roster moves", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
         // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
         const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"], state })) });
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"], state })), canStart: () => budget.start("Gwinnett's roster moves", FODS_ROW_ROOM_MS) });
           await pushFodsSignIn(results);
           logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
@@ -344,12 +358,12 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       logger.error("gwinnett execute failed; the rows stay approved", { error: (e as Error).message });
     }
     try {
-      if ((await submittedPickups(db)).length) {
+      if ((await submittedPickups(db)).length && budget.start("the free-agent offers", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
         // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
         const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"], state })) });
+          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"], state })), canStart: () => budget.start("the free-agent offers", FODS_ROW_ROOM_MS) });
           await pushFodsSignIn(results);
           logger.info("hawks pickups execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
@@ -367,12 +381,12 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // Gwinnett's approved bids and restructure (Kyle, Dec 11 2026: "Offseason autopilot", each on his Approve): on FODS's
     // baseball pages in a Browserless browser opened for those two writes only, confirmed from the re-read. Never fails the pass.
     try {
-      if ((await submittedBaseballMoves(db)).length) {
+      if ((await submittedBaseballMoves(db)).length && budget.start("Gwinnett's bids", FODS_ROW_ROOM_MS)) {
         let fods: ReturnType<typeof openFods> | undefined;
         // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
         const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"], state })) });
+          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"], state })), canStart: () => budget.start("Gwinnett's bids", FODS_ROW_ROOM_MS) });
           await pushFodsSignIn(results);
           logger.info("gwinnett moves execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           for (const r of results) {
@@ -414,7 +428,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     try {
       const token = env.slackSendToken();
       const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
-      const sent = await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {});
+      const sent = budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS) ? await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {}) : [];
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
@@ -427,7 +441,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     // from his AAA Slack with the baseball send token (lib/baseball-trades.ts). Never fails the pass.
     try {
       const quiet = autopilotPolicy().leagues[GWINNETT]?.limits.quietHoursPT;
-      const sent = await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) });
+      const sent = budget.start("Gwinnett's approved pitches", SLACK_SEND_ROOM_MS) ? await sendBaseballPitches(db, { now: new Date(), token: env.slackBaseballSendToken(), ...(quiet ? { quietHoursPT: quiet } : {}) }) : [];
       if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
@@ -443,6 +457,19 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       if (started.length) logger.info("started waiting reads", { started });
     } catch (e) {
       logger.warn("hawks execute: waiting reads not started", { error: (e as Error).message });
+    }
+    // What this pass did not start for want of time: one more pass now, rather than at the next quarter hour (or, after
+    // 7:45 PM PT, in the morning). At most `MAX_CONTINUED` in a row, so a pass that keeps running long cannot loop.
+    if (budget.leftOver.length) {
+      logger.warn("hawks execute: near the time limit; left for the next pass", { reason, leftOver: budget.leftOver, continued });
+      const next = continuation(budget.leftOver, continued);
+      if (next) {
+        try {
+          await tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, next.payload, { idempotencyKey: await idempotencyKeys.create(next.key(new Date()), { scope: "global" }), priority: EXECUTE_NOW_PRIORITY });
+        } catch (e) {
+          logger.warn("hawks execute: the next pass was not started; the scheduled pass takes it", { error: (e as Error).message });
+        }
+      }
     }
     return report;
   } finally {
@@ -466,5 +493,5 @@ export const hawksExecuteNow = task({
   id: HAWKS_EXECUTE_NOW,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
-  run: async (payload: { actionIds?: string[] }) => runHawksExecute(`approved ${(payload?.actionIds ?? []).join(", ")}`.trim()),
+  run: async (payload: { actionIds?: string[]; continued?: number }) => runHawksExecute(payload?.continued ? `continued (${payload.continued})` : `approved ${(payload?.actionIds ?? []).join(", ")}`.trim(), payload?.continued ?? 0),
 });

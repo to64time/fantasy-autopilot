@@ -156,7 +156,14 @@ describe("the G-League run", () => {
         pages.set(gleagueFaUrl("Tobi Lawal"), led);
         return JSON.stringify({ message: "Bid placed" });
       });
-      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      // A pass near its time limit does not start the row: no browser, nothing posted, the bid still approved (audit R-15).
+      let opened = 0;
+      const late = await executeGleagueSubmitted(db, { browser: () => (opened++, browser), now: NOW, policy, canStart: () => false });
+      expect(late).toEqual([{ actionId: row!.id, type: "gleague_bid", outcome: "skipped", note: "left for the next pass: this one is near its time limit" }]);
+      expect(opened).toBe(0);
+      expect(browser.posts).toEqual([]);
+      expect((await bids(db))[0]?.status).toBe("submitted");
+      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy, canStart: () => true });
       expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
       expect(browser.posts).toEqual([{ url: GLEAGUE_BID_URL, body: { player_id: "29af8f2a-a889-4b82-b1b8-f802ad41896d", team_id: HAWKS_TEAM_ID, amount: "1000", encoding: "multipart" } }]);
       expect((await bids(db))[0]?.status).toBe("confirmed");

@@ -17,6 +17,7 @@
  * Never an extension, a tender, a MiLB signing or a commissioner control: the write gate refuses them.
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
@@ -434,7 +435,7 @@ export async function bidOverCeilingNow(db: Db, plan: OffseasonMovesPlan, bid: {
 /** Send each approved bid and restructure on FODS. A stop (sign-in, Browserless) leaves the rest approved for the next pass. */
 export async function executeBaseballSubmitted(
   db: Db,
-  deps: { browser: () => FodsBrowser; now?: Date; plan?: OffseasonMovesPlan; bid?: typeof submitBaseballBid; restructure?: typeof submitBaseballRestructure },
+  deps: { browser: () => FodsBrowser; now?: Date; plan?: OffseasonMovesPlan; bid?: typeof submitBaseballBid; restructure?: typeof submitBaseballRestructure; canStart?: () => boolean },
 ): Promise<BaseballExecuteResult[]> {
   const now = deps.now ?? new Date();
   const out: BaseballExecuteResult[] = [];
@@ -452,6 +453,11 @@ export async function executeBaseballSubmitted(
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: MOVES_EXECUTOR, note });
       out.push({ actionId: a.id, type, player, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold Gwinnett's moves: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;

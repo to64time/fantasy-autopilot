@@ -25,7 +25,7 @@ import { planPickupRun } from "../lib/hawks-pickups";
 import { hawksConfig } from "../lib/hawks";
 import { armWakeup } from "../lib/wake";
 import { withHeartbeat } from "../lib/watchdog";
-import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
 import { BASEBALL_SLACK_TASK, type baseballSlack } from "./baseball-slack";
@@ -199,7 +199,7 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
     const r: GleagueRunResult = await planGleagueRun(db, {
       now: new Date(),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });
@@ -207,7 +207,7 @@ export async function runGleaguePlan(db: Parameters<typeof planGleagueRun>[0], r
     const drops = await recordGleagueDrops(db, {
       now: new Date(),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-gleague-drop", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     }).catch((e: unknown) => ({ recorded: [] as string[], pushed: 0, notes: [`drops failed: ${(e as Error).message.slice(0, 200)}`] }));
@@ -233,7 +233,7 @@ export async function runPickupPlan(db: Parameters<typeof planPickupRun>[0], rea
       ruleset,
       ...(cap ? { cap } : {}),
       notify: (p) => notifyHawks(db, { group: "decision", kind: "hawks-pickups", title: p.title, body: p.body, mode: "info", ...(p.path ? { path: p.path } : {}), expiresAt: new Date(Date.now() + 86_400_000) }),
-      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }) }),
+      start: async (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: await idempotencyKeys.create(`auto-${id}`, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY }),
       arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
       warn: (m, d) => logger.warn(m, d),
     });

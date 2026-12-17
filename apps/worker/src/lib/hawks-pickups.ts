@@ -15,6 +15,7 @@
  * Never a call-up, never a commissioner control, never the race room (the write gate refuses all three).
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
@@ -326,7 +327,7 @@ export async function submittedPickups(db: Db): Promise<Action[]> {
 }
 
 /** Send each approved offer on FODS. A stop (sign-in, Browserless) leaves the rest approved for the next pass. */
-export async function executePickupsSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: PickupPolicy; send?: typeof submitFaOffer }): Promise<PickupExecuteResult[]> {
+export async function executePickupsSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: PickupPolicy; send?: typeof submitFaOffer; canStart?: () => boolean }): Promise<PickupExecuteResult[]> {
   const now = deps.now ?? new Date();
   const policy = deps.policy ?? pickupPolicy();
   const send = deps.send ?? submitFaOffer;
@@ -342,6 +343,11 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: PICKUP_EXECUTOR, note });
       out.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;
