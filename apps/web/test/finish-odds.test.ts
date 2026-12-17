@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FinishOdds, FinishSnapshot } from "@fa/planner/nba-finish-odds";
-import { chance, finishLine, moved, oddsByConference, oddsNotes, pickSummary, tradeLotteryView } from "../lib/finish-odds";
+import { chance, finishLine, moved, oddsByConference, oddsNotes, pickSummary, slotChances, tradeLotteryView } from "../lib/finish-odds";
 
 const odds = (teamId: string, conference: string, expectedWins: number, over: Partial<FinishOdds> = {}): FinishOdds => ({
   teamId,
@@ -74,5 +74,13 @@ describe("a trade's lottery effect on the Trades page", () => {
     expect(v.picks.map((p) => [p.label, p.side])).toEqual([["2027 1st (ATL)", "yours"], ["2027 1st (CLE)", "you give"], ["2027 1st (OKC)", "you get"]]);
     expect(moved(v.picks[2]!.firstPick)).toBe("6%");
     expect(v.sims).toBe(6000);
+  });
+});
+
+describe("a pick chart's bars in words (audit U-02)", () => {
+  it("lists every slot with a chance, from the chart's first slot, and says so when there is none", () => {
+    expect(slotChances([0.5, 0.003, 0, 0.497])).toBe("#1 50%, #2 <1%, #4 50%");
+    expect(slotChances([0, 1], 30)).toBe("#32 100%");
+    expect(slotChances([0, 0])).toBe("no chance at any of these picks");
   });
 });

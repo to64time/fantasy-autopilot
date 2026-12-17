@@ -47,6 +47,7 @@ export function sleeperStatsToCanonical(stats: Record<string, number | null | un
   return out;
 }
 
+/** Not wired (audit H-16): no job calls this; kept, with its test, for the day a Sleeper projection source is added back (Sleeper leagues are out of scope). */
 export function parseSleeper(json: unknown): SleeperRow[] {
   if (!Array.isArray(json)) throw new Error("Sleeper payload is not an array");
   const out: SleeperRow[] = [];

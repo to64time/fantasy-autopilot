@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .http import atomic_open
 from . import statsapi
 from .lines import SeasonLine, season_age
 from .project import Projection, hitter_line, pitcher_line
@@ -140,7 +141,7 @@ def load_asof(client, season: int, today: date | None = None) -> AsOf:
     """Rosters and transactions for as-of season A (cached for good once a date is past)."""
     today = today or date.today()
     f = client.get(statsapi.SOURCE, "summary", f"{statsapi.BASE}/seasons/{season}", {"sportId": 1},
-                   max_age=statsapi._open(date(season, 11, 30)))
+                   **statsapi._open(date(season, 11, 30)))
     info = f.json()["seasons"][0]
     start = _d(info["regularSeasonStartDate"])
     end = _d(info["regularSeasonEndDate"])
@@ -372,6 +373,22 @@ def predict(m: dict, X: np.ndarray, side: str) -> np.ndarray:
 
 # --- the model file and the tools --------------------------------------------------------------------------------
 
+def library_versions() -> dict[str, str]:
+    """The versions of the libraries a fit's numbers depend on, written into a model file when it is fitted: the
+    boosted trees and DuckDB's aggregation are version-sensitive, and a fit date alone does not say what made the
+    file (audit H-29). A library that is not installed is left out."""
+    import platform
+    from importlib import metadata
+
+    out = {"python": platform.python_version()}
+    for lib in ("numpy", "duckdb", "pyarrow", "scikit-learn"):
+        try:
+            out[lib] = metadata.version(lib)
+        except metadata.PackageNotFoundError:
+            continue
+    return out
+
+
 def checksum(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -495,7 +512,7 @@ def write_table(rows: list[dict], season: int, out_dir: str | Path) -> dict[str,
     paths = {}
     for name, sel in (("league", rows), ("gwinnett", [r for r in rows if r["fantasy_team"] == GWINNETT])):
         p = out / f"playing-time-{season}-{name}.csv"
-        with p.open("w", newline="") as f:
+        with atomic_open(p) as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["name"])
             w.writeheader()
             w.writerows(sel)

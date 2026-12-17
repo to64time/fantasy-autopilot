@@ -125,7 +125,9 @@ def test_write_plan_keeps_everything_but_the_bids(tmp_path):
     t.timing, t.why = "answer", "test"
     b = {"picks": [B.Pick(t, "primary", 20e6)], "strategy": B.Strategy(late_from="2027-02-01"),
          "gwinnett": {"payroll": 202_873_067, "tenders": 6.08e6, "ceiling": 264e6, "budget": 55.05e6}}
-    B.write_plan(b, path)
+    with pytest.raises(B.PlanRefused, match="keeps only"):  # one target for the file's long list
+        B.write_plan(b, path)
+    B.write_plan(b, path, force=True, say=lambda m: None)
     out = json.loads(path.read_text())
     assert [x["player"] for x in out["bids"]] == ["Randy Arozarena"]
     assert out["lateFrom"] == "2027-02-01"
@@ -153,3 +155,58 @@ def test_must_reads_kyles_targets_from_the_inputs():
     assert st.must == ("Chris Sale",)
     assert B.Strategy.from_inputs({}).must == ()
 
+
+
+def _plan(tmp_path, bids):
+    path = tmp_path / "offseason-moves.json"
+    path.write_text(json.dumps({"season": 2027, "budget": {"taxLine": 244e6, "overMax": 20e6}, "bids": bids}))
+    return path
+
+
+def _b(names, must=()):
+    picks = []
+    for n in names:
+        t = target(20e6, [100.0], name=n)
+        t.timing, t.why = "now", "test"
+        picks.append(B.Pick(t, "primary", 20e6))
+    return {"picks": picks, "strategy": B.Strategy(must=tuple(must)),
+            "gwinnett": {"payroll": 200e6, "tenders": 6e6, "ceiling": 264e6, "budget": 58e6}}
+
+
+def test_write_plan_refuses_an_empty_or_gutted_list_and_leaves_the_file_whole(tmp_path):
+    old = [{"player": n, "years": 2, "aav": 5_000_000, "walkAwayAav": 6_000_000, "role": "primary", "open": "now"}
+           for n in ("A One", "B Two", "C Three", "D Four")]
+    path = _plan(tmp_path, old)
+    before = path.read_text()
+    with pytest.raises(B.PlanRefused, match="no bids"):
+        B.write_plan(_b([]), path)
+    with pytest.raises(B.PlanRefused, match="keeps only 1 of the file's 4"):
+        B.write_plan(_b(["A One", "New Guy"]), path)
+    with pytest.raises(B.PlanRefused, match="drops B Two"):  # Kyle's must target, in the file, gone from the run
+        B.write_plan(_b(["A One", "C Three", "D Four"], must=["B Two"]), path)
+    assert path.read_text() == before and not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob(".*.tmp"))
+
+
+def test_write_plan_says_what_changed_and_writes_by_rename(tmp_path):
+    old = [{"player": n, "years": 2, "aav": 5_000_000, "walkAwayAav": 6_000_000, "role": "primary", "open": "now"}
+           for n in ("A One", "B Two")]
+    path = _plan(tmp_path, old)
+    said = []
+    B.write_plan(_b(["A One", "New Guy"]), path, say=said.append)
+    assert any("added New Guy" in m for m in said) and any("dropped B Two" in m for m in said)
+    assert any("changed A One" in m for m in said)
+    out = json.loads(path.read_text())
+    assert [r["player"] for r in out["bids"]] == ["A One", "New Guy"] and out["budget"]["overMax"] == 20e6
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_a_bid_row_the_workers_schema_would_refuse_is_never_written_even_with_force():
+    ok = {"player": "A One", "years": 2, "aav": 5_000_000, "walkAwayAav": 6_000_000, "role": "primary", "open": "now"}
+    B.check_plan_bids([ok])
+    for bad, why in (({**ok, "years": 6}, "years"), ({**ok, "aav": 700_000}, "aav"),
+                     ({**ok, "walkAwayAav": 4_000_000}, "walkAwayAav"), ({**ok, "role": "maybe"}, "role"),
+                     ({**ok, "open": "later"}, "open")):
+        with pytest.raises(B.PlanRefused, match=why):
+            B.check_plan_bids([bad])
+    with pytest.raises(B.PlanRefused, match="twice"):
+        B.check_plan_bids([ok, {**ok, "player": "a one"}])

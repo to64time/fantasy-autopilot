@@ -627,3 +627,23 @@ describe("cloudPass", () => {
     await close();
   });
 });
+
+describe("the Browserless token never reaches error text (audit S-05)", () => {
+  it("is cut from a connect failure whatever the address's scheme", async () => {
+    const { connectBrowserless } = await import("../src/lib/browserless");
+    const { scrubBrowserlessToken } = await import("../src/lib/cloud-browser");
+    const token = "s3cr3t/t0k+en";
+    for (const url of ["https://production-sfo.browserless.io", "http://localhost:3000/chromium", "wss://production-sfo.browserless.io"]) {
+      const err = await connectBrowserless({ url, token, connect: async (endpoint) => Promise.reject(new Error(`browserType.connectOverCDP: Unexpected status 401 when connecting to ${endpoint}\nCall log:\n  - <ws preparing> retrieving websocket url from ${endpoint}`)) }).catch((e: Error) => e);
+      expect(err).toBeInstanceOf(Error);
+      const text = `${(err as Error).message}\n${(err as Error).stack}`;
+      expect(text, url).not.toContain(token);
+      expect(text, url).not.toContain(encodeURIComponent(token));
+      expect(text, url).toContain("token=[token]");
+      expect(text).toContain("Unexpected status 401");
+    }
+    // Any token parameter goes, also one that is not the configured value; other text is left alone.
+    expect(scrubBrowserlessToken("GET https://x.test/a?b=1&token=abc123&c=2 failed", undefined)).toBe("GET https://x.test/a?b=1&token=[token]&c=2 failed");
+    expect(scrubBrowserlessToken("no secrets here", "tok")).toBe("no secrets here");
+  });
+});

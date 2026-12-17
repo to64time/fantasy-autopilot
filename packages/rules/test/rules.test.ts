@@ -161,3 +161,55 @@ describe("lineup legality (HypeSeason)", () => {
     );
   });
 });
+
+describe("the loader's wider checks (audit H-12, B-42)", () => {
+  const rawHawks = JSON.parse(readFileSync(new URL("leagues/hawks/ruleset.v1.json", root), "utf8"));
+  const rawBaseball = JSON.parse(readFileSync(new URL("leagues/baseball/ruleset.v1.json", root), "utf8"));
+
+  it("the three committed rulesets still load with no error", () => {
+    for (const raw of [rawHype, rawHawks, rawBaseball]) expect(loadRuleset(raw).issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("an unknown source on any cap block is refused, each block in turn", () => {
+    const blocks = ["bands", "tax", "picks", "match", "apron1Share", "apron2NoAggregation", "underCapRoom", "bandAfterTrade", "twoWaysInMatching", "withholdMaxShare", "withheldMatching", "offseasonSignedTradeableFrom", "apron2FrozenPickYearsOut", "rookieOptionsDue", "mleTradeException", "mleAmount", "dpe", "gLeagueCashMin", "gLeagueCashTradeable", "signAndTrade", "contracts", "reversal"];
+    for (const k of blocks) {
+      const r = clone(rawHawks);
+      expect(r.cap[k]?.source, k).toBeDefined();
+      r.cap[k].source.source = "no-such-source";
+      const res = loadRuleset(r);
+      expect(res.ok, k).toBe(false);
+      expect(res.issues.filter((i) => i.code === "unknown-source").map((i) => i.ids), k).toEqual([[`cap.${k}`]]);
+    }
+  });
+
+  it("every citation in the file is walked: a source nested anywhere", () => {
+    const r = clone(rawHawks);
+    r.trades.seasonEnds.source.source = "nope";
+    expect(loadRuleset(r).issues.filter((i) => i.code === "unknown-source").map((i) => i.ids)).toEqual([["trades.seasonEnds"]]);
+    const b = clone(rawBaseball);
+    b.roster.minors.source.source = "nope";
+    expect(loadRuleset(b).issues.filter((i) => i.code === "unknown-source")).toHaveLength(1);
+  });
+
+  it("a position no player of the sport can have is refused, in a slot and in a scoring rule", () => {
+    const slot = clone(rawHawks);
+    slot.roster.starters[0].eligible = ["NOPE"];
+    expect(loadRuleset(slot)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-position", ids: ["G"] })]) });
+    const rule = clone(rawHype);
+    rule.scoring.rules[0].appliesTo = ["QB", "Q8"];
+    expect(loadRuleset(rule)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-position", ids: [rule.scoring.rules[0].id] })]) });
+  });
+
+  it("the NBA season is keyed by the year it ends in: the cap block and effective.season must agree", () => {
+    const hawks = requireRuleset(rawHawks);
+    expect(hawks.effective.season).toBe(2027);
+    expect(hawks.cap!.season).toBe("2026-27");
+    expect(selectRuleset([hawks], { season: 2027, date: "2026-12-17" }).version).toBe(1);
+    expect(selectRuleset([hawks], { season: 2027, date: "2026-10-20" }).version).toBe(1);
+    // The starting year is not the key: it fails loudly, never picks a version silently.
+    expect(() => selectRuleset([hawks], { season: 2026, date: "2026-12-17" })).toThrow(/No ruleset for hawks is in force/);
+    const wrong = clone(rawHawks);
+    wrong.effective.season = 2026;
+    expect(loadRuleset(wrong)).toMatchObject({ ok: true, issues: expect.arrayContaining([expect.objectContaining({ code: "cap-season" })]) });
+  });
+});

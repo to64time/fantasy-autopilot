@@ -2,7 +2,7 @@
  * sportsdataverse espn_nba_schedules/nba_schedule_<season>.csv -> one row per game with its tip-off instant.
  * `game_date` is the Eastern calendar day (the NBA's and FODS's day), `date` the UTC instant.
  */
-import { type Row, num } from "../csv";
+import { type Row, num, requireColumns, requireSomeRows } from "../csv";
 import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
 export interface NbaGame {
@@ -39,9 +39,14 @@ function teamOf(r: Row, side: "home" | "away"): NbaTeam | undefined {
   return (id !== undefined && ESPN_TEAM_IDS[id]) || normalizeNbaTeam(r[`${side}_abbreviation`]);
 }
 
+/** The schedule file's columns the parser cannot work without (a list: any one of the spellings). */
+export const NBA_SCHEDULE_COLUMNS = [["id", "game_id"], ["date", "start_date"], ["home_id", "home_abbreviation"], ["away_id", "away_abbreviation"]] as const;
+
 export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
   const out: NbaGame[] = [];
+  let seen = 0;
   for (const r of rows) {
+    if (seen++ === 0) requireColumns("the NBA schedule (sportsdataverse)", r, NBA_SCHEDULE_COLUMNS);
     const id = r.id ?? r.game_id;
     const home = teamOf(r, "home");
     const away = teamOf(r, "away");
@@ -68,6 +73,8 @@ export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
       ...(status ? { status } : {}),
     });
   }
+  // Rows came in and none was a game: a renamed value or the wrong file, never "no games" (audit R-28).
+  requireSomeRows("the NBA schedule (sportsdataverse)", seen, out.length);
   out.sort((a, b) => a.tipoff.getTime() - b.tipoff.getTime() || a.id.localeCompare(b.id));
   return out;
 }

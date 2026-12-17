@@ -10,11 +10,13 @@ import {
   type TalkPost,
   type TradeOffer,
   acceptMismatch,
+  boundGmTimes,
   checkGmReply,
   gmReplyPush,
   gmSubmitSql,
   gmSummaryPush,
   gmWeek,
+  namesATrade,
   parseGmSession,
   resolveAssets,
 } from "../src";
@@ -119,6 +121,94 @@ describe("checkGmReply", () => {
     const r = reply({ kind: "trade_counter", text: "Would you do Achiuwa for Poeltl?", give: ["Precious Achiuwa"], get: ["Jakob Poeltl", "Bruce Brown", "2032 2nd (DEN)"] });
     expect(checkGmReply({ conv: DM }, r, posts, NOW).reasons.join(" ")).toMatch(/does not name every player.*brown/);
     expect(checkGmReply({ conv: DM }, { ...r, get: ["Jakob Poeltl", "2032 2nd (DEN)"], text: "Would you do Achiuwa for Poeltl and your 2032 2nd?" }, posts, NOW).ok).toBe(true);
+  });
+});
+
+describe("checkGmReply on the words themselves (audit S-02, B-45)", () => {
+  const reply = (over: object = {}) => ({ replyTo: theirs.id, kind: "dm_reply" as const, text: "Not right now, thanks.", give: [] as string[], get: [] as string[], ...over });
+  const ctx = { untouchable: ["Darryn Peterson"], rosterNames: ["Darryn Peterson", "Precious Achiuwa", "Jalen Smith", "Jakob Poeltl", "Paolo Banchero", "Tre Jones", "Jaren Jackson Jr.", "Onyeka Okongwu"] };
+  const check = (r: ReturnType<typeof reply>, c: object = ctx) => checkGmReply({ conv: DM }, r, posts, NOW, c);
+
+  it("refuses any message that names a protected player, whatever its kind", () => {
+    for (const text of ["I'd send you Darryn Peterson for Banchero straight up, let me know", "Peterson for Banchero and it's done", "Peterson's not going anywhere."]) {
+      expect(check(reply({ text })).reasons.join(" "), text).toMatch(/untouchable/);
+    }
+    expect(check(reply({ kind: "offer_decline", text: "No thanks, but I'd send you Peterson and a first for Banchero" })).reasons.join(" ")).toMatch(/untouchable/);
+    const counter = reply({ kind: "trade_counter", text: "I'll give you Smith and Darryn Peterson for Jones", give: ["Jalen Smith"], get: ["Tre Jones"] });
+    expect(check(counter).reasons.join(" ")).toMatch(/untouchable/);
+  });
+
+  it("refuses a reply or a decline whose words propose a trade", () => {
+    const trades = [
+      "I'd send you Smith for Jones straight up, let me know",
+      "Smith for Jones and it's done",
+      "No thanks, but I'd send you Smith and a first for Banchero",
+      "Not that one. Achiuwa for a 2031 2nd?",
+      "I could do Achiuwa and a second for Poeltl",
+    ];
+    for (const text of trades) {
+      expect(namesATrade(text, ctx.rosterNames), text).toBe(true);
+      expect(check(reply({ kind: "offer_decline", text })).ok, text).toBe(false);
+      expect(check(reply({ text })).ok, text).toBe(false);
+    }
+    // With no roster at hand a capital word inside a sentence stands for a player.
+    expect(check(reply({ kind: "offer_decline", text: "No thanks, but I'd send you Smith for Jones" }), {}).ok).toBe(false);
+  });
+
+  it("lets plain words through, a player named or not", () => {
+    const fine = [
+      "Not right now, thanks. I'll circle back after the weekend.",
+      "Thanks for asking about Achiuwa. I'm holding him for now.",
+      "That's more than I can do.",
+      "I like Poeltl, just not at that price. Let me think on it.",
+      "Give me a day to look at it.",
+    ];
+    for (const text of fine) {
+      expect(namesATrade(text, ctx.rosterNames), text).toBe(false);
+      expect(check(reply({ kind: "offer_decline", text })).ok, text).toBe(true);
+    }
+  });
+
+  it("holds a counter's words to the graded trade: no other roster player, every pick by year and round", () => {
+    const base = reply({ kind: "trade_counter", text: "Would you do Smith for Jones?", give: ["Jalen Smith"], get: ["Tre Jones"] });
+    expect(check(base).ok).toBe(true);
+    expect(check({ ...base, text: "I'll give you Smith and Achiuwa for Jones" }).reasons.join(" ")).toMatch(/names a player the graded trade does not have \(Precious Achiuwa\)/);
+    expect(check({ ...base, text: "Would you do Smith and my 2030 1st for Jones?" }).reasons.join(" ")).toMatch(/names a pick/);
+    const withPick = { ...base, get: ["Tre Jones", "2032 2nd (DEN)"] };
+    expect(check({ ...withPick, text: "Would you do Smith for Jones and your 2032 2nd?" }).ok).toBe(true);
+    expect(check({ ...withPick, text: "Would you do Smith for Jones and a pick?" }).reasons.join(" ")).toMatch(/every pick in the trade by its year and round/);
+    expect(check({ ...withPick, text: "Would you do Smith for Jones and your 2030 2nd?" }).ok).toBe(false);
+    expect(check({ ...withPick, text: "Would you do Smith for Jones, your 2032 2nd and your 2030 2nd?" }).reasons.join(" ")).toMatch(/a year the graded picks do not have \(2030\)/);
+  });
+
+  it("reads a last name with the suffix set aside", () => {
+    const r = reply({ kind: "trade_counter", text: "Okongwu for Jackson works for me", give: ["Onyeka Okongwu"], get: ["Jaren Jackson Jr."] });
+    expect(check(r)).toMatchObject({ ok: true, reasons: [] });
+    // "iii" in the words is not a name.
+    expect(check({ ...r, get: ["Trey Murphy III"], text: "Okongwu for option iii works" }).reasons.join(" ")).toMatch(/does not name every player.*murphy/);
+  });
+});
+
+describe("boundGmTimes (audit B-46)", () => {
+  const s = (over: Partial<GmSession> = {}) => parseGmSession(session(over)).session!;
+  it("takes times that fit the clock and the talk as they are", () => {
+    const r = boundGmTimes(s(), NOW, posts);
+    expect(r).toMatchObject({ refuse: [], notes: [] });
+    expect(r.session.readThrough).toBe("2026-12-09T05:00:00Z");
+  });
+  it("brings a readThrough in the future, or past the newest stored post, down with a note", () => {
+    const future = boundGmTimes(s({ readThrough: "2026-12-10T17:00:00Z" }), NOW);
+    expect(future.session.readThrough).toBe("2026-12-09T17:15:00.000Z");
+    expect(future.notes.join(" ")).toMatch(/later than now/);
+    const past = boundGmTimes(s({ readThrough: "2026-12-09T16:00:00Z" }), NOW, posts);
+    expect(past.session.readThrough).toBe("2026-12-09T05:00:00.000Z");
+    expect(past.notes.join(" ")).toMatch(/newest post in the stored talk/);
+    expect(past.refuse).toEqual([]);
+  });
+  it("refuses a ranAt in the future or days old", () => {
+    expect(boundGmTimes(s({ ranAt: "2026-12-09T19:00:00Z" }), NOW).refuse.join(" ")).toMatch(/in the future/);
+    expect(boundGmTimes(s({ ranAt: "2026-12-06T17:00:00Z" }), NOW).refuse.join(" ")).toMatch(/48 hours old/);
+    expect(boundGmTimes(s({ ranAt: "2026-12-09T17:25:00Z" }), NOW).refuse).toEqual([]);
   });
 });
 

@@ -3,7 +3,7 @@
  * Source files: https://github.com/nflverse/nflverse-data/releases (CC-BY-4.0).
  * Rows are the raw CSV records (all values are strings), so this works on any CSV parser's output.
  */
-import type { StatLine } from "@fa/core";
+import { type StatLine, strictNumber } from "@fa/core";
 
 export type CsvRow = Readonly<Record<string, string | undefined>>;
 
@@ -17,11 +17,15 @@ export const nflverseUrls = (season: number) => ({
 /** Defensive position groups in nflverse player rows. */
 export const DEFENSIVE_GROUPS: ReadonlySet<string> = new Set(["DL", "LB", "DB"]);
 
+/**
+ * A box-score cell as a number, by the same strict reading as @fa/ingest (audit H-13): a missing, blank or "NA" cell
+ * is 0 (nflverse leaves a stat a player did not record empty), and text that is not a plain decimal throws, since a
+ * silently wrong stat is the worst kind in exact scoring ("0x10" read as 16 before).
+ */
 export function num(row: CsvRow, col: string): number {
-  const v = row[col];
-  if (v === undefined || v === "" || v === "NA") return 0;
-  const n = Number(v);
-  if (!Number.isFinite(n)) throw new Error(`Column ${col} is not a number: "${v}"`);
+  const n = strictNumber(row[col]);
+  if (n === "missing") return 0;
+  if (n === "invalid") throw new Error(`Column ${col} is not a number: "${row[col]}"`);
   return n;
 }
 

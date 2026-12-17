@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeFreshness, executorChip } from "../lib/freshness";
-import { actionLabel, ago, pct, periodLabel, signed, statusLabel, when } from "../lib/format";
+import { actionLabel, ago, pct, periodLabel, platformRefText, signed, statusLabel, when } from "../lib/format";
 import { lineupRowToShow, nextOpponents, opponentOf, ordinal, playoffRace, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
 import { isEmptyEdit, parseSettingsForm } from "../lib/settings-form";
 import { buildTodo, exceptionTitle, headline, moveGain, moveTitle, readableNote, waitingByLeague } from "../lib/todo";
@@ -27,6 +27,16 @@ describe("format", () => {
     expect(signed(-0.04)).toBe("-0.0");
     expect(pct(0.0004)).toBe("<1%");
     expect(pct(0.8354)).toBe("84%");
+  });
+});
+
+describe("a ledger row's platform reference (audit B-39)", () => {
+  it("shows the executor's UTC instant in Pacific time and leaves other text alone", () => {
+    expect(platformRefText("https://football.fantasysports.yahoo.com/f1/751011/6?week=15 @ 2026-12-14T17:05:12.345Z")).toBe("https://football.fantasysports.yahoo.com/f1/751011/6?week=15 @ Dec 14, 9:05 AM PST");
+    // Summer is PDT.
+    expect(platformRefText("x @ 2027-07-04T19:30:00.000Z")).toBe("x @ Jul 4, 12:30 PM PDT");
+    expect(platformRefText("re-read")).toBe("re-read");
+    expect(platformRefText("FODS My Offers, row 12")).toBe("FODS My Offers, row 12");
   });
 });
 
@@ -113,6 +123,26 @@ describe("the freshness strip", () => {
     expect(day2.find((c) => c.key === "read:hypeseason")!.tone).toBe("warn");
     const withCloud = describeFreshness({ leagues: [], rosterReads: new Map(), plans: new Map(), leases: [], cloud: { lastCheck: "login-page", lastCheckedAt: now }, now });
     expect(withCloud).toEqual([expect.objectContaining({ key: "cloud", tone: "bad", text: "Cloud browser: Yahoo asked the cloud to sign in; cloud passes have stopped" })]);
+  });
+});
+
+describe("a baseball league's chips (audit B-33)", () => {
+  const now = new Date("2026-12-17T18:00:00Z");
+  const gwinnett = [{ id: "gwinnett", name: "Gwinnett Stripers", platform: "fods", sport: "mlb" }];
+  const run = (desk?: Date, lineup?: Date) => describeFreshness({ leagues: gwinnett, rosterReads: new Map(), plans: new Map(), deskReads: new Map(desk ? [["gwinnett", desk]] : []), lineupRuns: new Map(lineup ? [["gwinnett", lineup]] : []), leases: [], now });
+  it("never says \"no plan yet\": no chip with nothing on record, the desk read when there is one", () => {
+    expect(run()).toEqual([]);
+    const fresh = run(new Date("2026-12-17T16:20:00Z"));
+    expect(fresh.map((c) => [c.key, c.tone, c.text])).toEqual([["desk:gwinnett", "ok", "Gwinnett Stripers desk read Thu 8:20 AM"]]);
+    expect(fresh[0]!.title).toBeUndefined();
+    const stale = run(new Date(now.getTime() - 3 * 86_400_000));
+    expect(stale[0]).toMatchObject({ tone: "warn", text: expect.stringMatching(/\(3 days ago\)$/), title: expect.stringMatching(/has not for over a day/) });
+  });
+  it("adds the lineup run in season only: one from months ago shows no chip", () => {
+    const desk = new Date("2026-12-17T16:20:00Z");
+    expect(run(desk, new Date(now.getTime() - 80 * 86_400_000)).map((c) => c.key)).toEqual(["desk:gwinnett"]);
+    expect(run(desk, new Date(now.getTime() - 2 * 3_600_000)).map((c) => [c.key, c.tone])).toEqual([["desk:gwinnett", "ok"], ["lineup:gwinnett", "ok"]]);
+    expect(run(desk, new Date(now.getTime() - 3 * 86_400_000)).find((c) => c.key === "lineup:gwinnett")!.tone).toBe("warn");
   });
 });
 

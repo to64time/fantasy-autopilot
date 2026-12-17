@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape } from "@fa/connector-manual";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
-import { parsePlayersPage, parseRosterForm, parseTeamPage, residualTokens, sanitizeYahooPage, signedInIdentity } from "../src/index";
+import { parsePlayersPage, parseRosterForm, parseTeamPage, parseTransactionForm, residualTokens, sanitizeYahooPage, signedInIdentity } from "../src/index";
 import { renderTeamPage } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -84,6 +84,24 @@ describe("sanitizeYahooPage", () => {
       expect(residualTokens(raw), file).toEqual([]);
       expect(residualTokens(html, raw), file).toEqual([]);
       expect(parse(html).rows, file).toEqual(parse(raw).rows);
+    }
+  });
+  it("empties style bodies unless asked to keep them, and every parser reads the same from the smaller page (audit H-26)", () => {
+    const page = '<html><head><style id="a">.x{color:red}</style></head><body><style>\n.y{}\n</style><p>kept</p></body></html>';
+    const out = sanitizeYahooPage(page);
+    expect(out.html).toBe('<html><head><style id="a"></style></head><body><style></style><p>kept</p></body></html>');
+    expect(out.removed).toContainEqual({ kind: "style body", count: 2 });
+    expect(sanitizeYahooPage(page, { keepStyles: true }).html).toBe(page);
+    for (const file of ["team-6-w05.html", "team-6-w13.html"]) {
+      const raw = readFileSync(`${root}fixtures/hypeseason/yahoo/${file}`, "utf8");
+      const { html } = sanitizeYahooPage(raw);
+      expect(html.length, file).toBeLessThan(raw.length / 4);
+      expect(parseTeamPage(html), file).toEqual(parseTeamPage(raw));
+      expect(parseRosterForm(html), file).toEqual(parseRosterForm(raw));
+    }
+    for (const file of ["add-w13.html", "drop-w13.html"]) {
+      const raw = readFileSync(`${root}fixtures/hypeseason/yahoo/${file}`, "utf8");
+      expect(parseTransactionForm(sanitizeYahooPage(raw).html), file).toEqual(parseTransactionForm(raw));
     }
   });
   it("keeps scripts when asked and does not count what it did not change", () => {

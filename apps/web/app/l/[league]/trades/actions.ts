@@ -2,7 +2,6 @@
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
 import { type LeagueSettings, leagues } from "@fa/db";
@@ -22,7 +21,6 @@ const ids = (f: FormData, k: string) => field(f, k).split(",").map((s) => s.trim
 /** Back to the Trades page with the filters kept and the answer as a flash. */
 function back(league: string, f: FormData, tone: "good" | "bad", text: string): never {
   const filters = filterQuery(parseIdeaFilters({ fteam: field(f, "fteam"), fpos: field(f, "fpos"), fshape: field(f, "fshape"), fgain: field(f, "fgain") }));
-  revalidatePath("/", "layout");
   redirect(withFlash(`/l/${league}/trades`, tone, text) + (filters ? `&${filters}` : ""));
 }
 
@@ -100,6 +98,5 @@ export async function closeOfferAction(formData: FormData): Promise<void> {
   const l = await leagueOr404(field(formData, "league"));
   const threads = (await latestSnapshotField<TalkOffers["offerThreads"]>(l.id, "hawks-league-talk", "offerThreads"))?.value ?? [];
   const r = await closeOfferRow(db(), { leagueId: l.id, key: field(formData, "key"), how: field(formData, "how"), threads });
-  revalidatePath("/", "layout");
   redirect(`${withFlash(`/l/${l.id}/trades`, r.ok ? "good" : "bad", r.text)}#offers`);
 }

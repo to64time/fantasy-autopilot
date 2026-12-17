@@ -2,7 +2,9 @@
  * The inbox's words (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): each push's group, how it went out, the state of the
  * move it is about, and where a tap goes. Pure, so tested without a page.
  */
-import { NOTICE_GROUP_LABELS, type NoticeGroup, isNoticeGroup } from "@fa/db";
+import { type Db, type InboxItem, NOTICE_GROUP_LABELS, type NoticeGroup, actions, isNoticeGroup, notifications } from "@fa/db";
+import { and, desc, eq, getTableColumns, gt, lt, sql } from "drizzle-orm";
+import { INBOX_PAGE } from "./paging";
 import { sitePath } from "./session";
 import { when } from "./format";
 
@@ -46,11 +48,38 @@ export function noticeHref(id: string): string {
   return `/n/${encodeURIComponent(id)}`;
 }
 
-/** The page `/n/<id>` opens: the push's own page when it is a path on this site, else its league's inbox. */
-export function noticeTarget(n: { id: string; path: string | null; leagueId: string | null }): string {
+/**
+ * The page `/n/<id>` opens: the push's own page when it is a path on this site, else its league's inbox, on the page
+ * of older alerts that holds its row when `olderFrom` is given (the inbox shows 50 at a time: audit U-05).
+ */
+export function noticeTarget(n: { id: string; path: string | null; leagueId: string | null }, olderFrom?: Date): string {
   const u = n.path ? sitePath(n.path) : undefined;
   if (u) return `${u.pathname}${u.search}${u.hash}`;
-  return `${n.leagueId ? `/inbox/${encodeURIComponent(n.leagueId)}` : "/inbox"}#n-${n.id}`;
+  const page = olderFrom ? `?before=${encodeURIComponent(new Date(olderFrom.getTime() + 1).toISOString())}` : "";
+  return `${n.leagueId ? `/inbox/${encodeURIComponent(n.leagueId)}` : "/inbox"}${page}#n-${n.id}`;
+}
+
+const { message: _message, ...inboxColumns } = getTableColumns(notifications);
+
+/** One page of the inbox, newest first: `@fa/db` inboxNotices with a `before` (the rows made before that time). */
+export async function inboxPage(db: Db, opts: { leagueId?: string; before?: Date; limit: number }): Promise<InboxItem[]> {
+  const rows = await db
+    .select({ n: inboxColumns, a: { id: actions.id, status: actions.status, type: actions.type } })
+    .from(notifications)
+    .leftJoin(actions, eq(actions.id, notifications.actionId))
+    .where(and(opts.leagueId ? eq(notifications.leagueId, opts.leagueId) : undefined, opts.before ? lt(notifications.createdAt, opts.before) : undefined))
+    .orderBy(desc(notifications.createdAt))
+    .limit(opts.limit);
+  return rows.map((r) => ({ ...r.n, ...(r.a?.id ? { action: { id: r.a.id, status: r.a.status, type: r.a.type } } : {}) }));
+}
+
+/** Whether a row with no page of its own is past the inbox's first page (its league's tab, as `noticeTarget` opens). */
+export async function pastFirstInboxPage(db: Db, n: { leagueId: string | null; createdAt: Date }): Promise<boolean> {
+  const [row] = await db
+    .select({ newer: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(and(n.leagueId ? eq(notifications.leagueId, n.leagueId) : undefined, gt(notifications.createdAt, n.createdAt)));
+  return (row?.newer ?? 0) >= INBOX_PAGE;
 }
 
 /** The groups in Settings' order, with a line on what each holds. */

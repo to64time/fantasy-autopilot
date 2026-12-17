@@ -44,6 +44,37 @@ export function parseLineupForm(form: { get(name: string): FormDataEntryValue | 
   });
 }
 
+/** The address parameter a refused lineup's choices come back in (audit U-06). */
+export const LINEUP_CHOICES_PARAM = "mine";
+
+/**
+ * The editor's choices as one address parameter, `<player id>~<slot>` joined by commas, for the page a refused save
+ * goes back to (audit U-06, Dec 17 2026: the editor came back with every choice reset to the plan's best). Only the
+ * roster's own players, at most 40, each slot a short word; the next save validates them again like any other.
+ */
+export function lineupChoicesParam(form: { get(name: string): FormDataEntryValue | null }, roster: readonly RosterPlayer[]): string {
+  const parts: string[] = [];
+  for (const p of roster.slice(0, 40)) {
+    const v = form.get(`slot:${p.id}`);
+    if (typeof v === "string" && /^[A-Za-z0-9/]{1,12}$/.test(v) && !/[~,]/.test(p.id)) parts.push(`${p.id}~${v}`);
+  }
+  return parts.join(",");
+}
+
+/** The choices back from the address: player id to slot. Anything malformed is left out. */
+export function parseLineupChoices(x: string | string[] | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  const s = Array.isArray(x) ? x[0] : x;
+  if (!s || s.length > 2000) return out;
+  for (const part of s.split(",")) {
+    const i = part.lastIndexOf("~");
+    if (i <= 0) continue;
+    const slot = part.slice(i + 1);
+    if (/^[A-Za-z0-9/]{1,12}$/.test(slot)) out.set(part.slice(0, i), slot);
+  }
+  return out;
+}
+
 /** Free agents for the picker, best first: offense by rest of season, K / DEF by this week. */
 export function freeAgentList(plan: Pick<OwnMovesPlan, "freeAgents">, position?: string): NonNullable<OwnMovesPlan["freeAgents"]> {
   return (plan.freeAgents ?? []).filter((f) => !position || f.position === position).sort((a, b) => b.ros - a.ros || b.week - a.week);

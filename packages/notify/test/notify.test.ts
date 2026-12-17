@@ -163,6 +163,35 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     const both = sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, fake(503, false).fn);
     await expect(both).rejects.toThrow(/ntfy: ntfy 503.*; slack: Slack: channel_not_found/);
   });
+  it("retries a Slack rate limit once after Retry-After, and names the status of an answer that is not JSON (audit R-21)", async () => {
+    const answers = (list: Response[]) => {
+      let calls = 0;
+      const fn = (async () => list[calls++]!) as unknown as typeof fetch;
+      return { fn, calls: () => calls };
+    };
+    const limited = () => new Response(JSON.stringify({ ok: false, error: "ratelimited" }), { status: 429, headers: { "retry-after": "2" } });
+    const fine = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+    const slept: number[] = [];
+    const sleep = async (ms: number) => void slept.push(ms);
+    const once = answers([limited(), fine()]);
+    await postSlackMessage("xoxb-1", "U1", "t", [], once.fn, 10_000, { sleep });
+    expect(once.calls()).toBe(2);
+    expect(slept).toEqual([2_000]);
+    // One retry only: a second rate limit fails the channel with Slack's own word.
+    const twice = answers([limited(), limited(), fine()]);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], twice.fn, 10_000, { sleep })).rejects.toThrow("Slack: ratelimited");
+    expect(twice.calls()).toBe(2);
+    // A wait that does not fit is not waited for.
+    const long = answers([new Response(JSON.stringify({ ok: false, error: "ratelimited" }), { status: 429, headers: { "retry-after": "30" } }), fine()]);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], long.fn, 10_000, { sleep })).rejects.toThrow("Slack: ratelimited");
+    expect(long.calls()).toBe(1);
+    // An HTML error page: the status, never "Unexpected token <".
+    const html = answers([new Response("<html>Bad Gateway</html>", { status: 502 })]);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], html.fn, 10_000, { sleep })).rejects.toThrow("Slack: HTTP 502");
+    // Slack's own refusal reads as before.
+    const refused = answers([new Response(JSON.stringify({ ok: false, error: "channel_not_found" }), { status: 200 })]);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], refused.fn, 10_000, { sleep })).rejects.toThrow("Slack: channel_not_found");
+  });
   it("gives up on a channel that does not answer in 10 seconds (audit BUG-207)", async () => {
     expect(PUSH_TIMEOUT_MS).toBe(10_000);
     const signals: Array<AbortSignal | null | undefined> = [];

@@ -10,9 +10,10 @@ import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-t
 import { siteClock, siteStamp } from "@/lib/site-time";
 import { type HawksPlanRow, dayFlag, hawksPlanView, lineupState, storedRuleset } from "@/lib/today";
 import { type NflPlan, sortLineup } from "@/lib/nfl";
-import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
+import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions, LINEUP_CHOICES_PARAM, parseLineupChoices } from "@/lib/own-moves-form";
 import { actUrl } from "@/lib/act";
 import { GwinnettLineup } from "@/components/GwinnettLineup";
+import { Why } from "@/components/Why";
 import { GwinnettPitching } from "@/components/GwinnettPitching";
 
 export const dynamic = "force-dynamic";
@@ -29,14 +30,13 @@ export default async function Lineup({ params, searchParams }: { params: Promise
           <GwinnettLineup leagueId={l.id} />
           <GwinnettPitching leagueId={l.id} />
         </>
-      ) : l.sport === "nba" ? <HawksLineup leagueId={l.id} /> : <NflLineup leagueId={l.id} faPosition={typeof q.fapos === "string" ? q.fapos : undefined} />}
+      ) : l.sport === "nba" ? <HawksLineup leagueId={l.id} /> : <NflLineup leagueId={l.id} faPosition={typeof q.fapos === "string" ? q.fapos : undefined} choices={parseLineupChoices(q[LINEUP_CHOICES_PARAM])} />}
     </>
   );
 }
 
-async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPosition?: string }) {
-  const snap = await latestSnapshot<NflPlan & OwnMovesPlan>(leagueId, "plan");
-  const breakouts = await latestBreakouts(leagueId);
+async function NflLineup({ leagueId, faPosition, choices }: { leagueId: string; faPosition?: string; choices: ReadonlyMap<string, string> }) {
+  const [snap, breakouts] = await Promise.all([latestSnapshot<NflPlan & OwnMovesPlan>(leagueId, "plan"), latestBreakouts(leagueId)]);
   const plan = snap?.payload;
   if (!plan) return <p className="empty">No plan recorded yet.</p>;
   const moved = new Map((plan.changes ?? []).map((c) => [c.playerId, c.from]));
@@ -64,7 +64,7 @@ async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPositio
         {moved.size ? <p className="notes">&quot;From&quot; marks a player the plan moves from the slot Yahoo had at the last roster read.</p> : null}
         {plan.held ? <p className="notes">Your own lineup (set {when(plan.held.at)}) holds for {periodLabel(plan.periodKey)}{plan.held.swaps.length ? `; ${plan.held.swaps.map((w) => w.reason).join("; ")}` : ""}.{plan.held.bestExpected - plan.held.heldExpected >= 0.5 ? ` The plan's own best would project +${(plan.held.bestExpected - plan.held.heldExpected).toFixed(1)}.` : ""}</p> : null}
       </section>
-      <OwnLineup leagueId={leagueId} plan={plan} />
+      <OwnLineup leagueId={leagueId} plan={plan} choices={choices} />
       <PickupPicker leagueId={leagueId} plan={plan} position={faPosition} />
       <section className="card stack-sm" aria-labelledby="streaming">
         <h2 id="streaming" className="eyebrow">Streaming</h2>
@@ -79,7 +79,7 @@ async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPositio
 }
 
 /** Kyle's own lineup (item 8): every player with the slots he may take; checked by the rules before anything is queued. */
-function OwnLineup({ leagueId, plan }: { leagueId: string; plan: NflPlan & OwnMovesPlan }) {
+function OwnLineup({ leagueId, plan, choices }: { leagueId: string; plan: NflPlan & OwnMovesPlan; choices: ReadonlyMap<string, string> }) {
   // The plan's stored rules, never thrown on (audit section 5, item 9): rules that no longer load mean no editor.
   const rs = plan.ruleset ? storedRuleset(plan.ruleset, "plan") : undefined;
   if (!rs || !plan.previousLineup?.length) return <section className="card"><h2 className="eyebrow">Set my lineup</h2><p className="empty">The next plan run brings the editor (this plan carries no rules to check against).</p></section>;
@@ -104,7 +104,8 @@ function OwnLineup({ leagueId, plan }: { leagueId: string; plan: NflPlan & OwnMo
                   <td className="r">{f ? f.expected.toFixed(1) : ""}</td>
                   <td>
                     <label className="sr-only" htmlFor={`slot-${playerId}`}>Slot for {f?.name ?? playerId}</label>
-                    <select id={`slot-${playerId}`} name={`slot:${playerId}`} defaultValue={slot} disabled={p.locked}>{slotOptions(rs, p).map((o) => <option key={o} value={o}>{o}</option>)}</select>
+                    {/* A refused save's own choice, when it is still one of his slots (audit U-06); else the plan's best. */}
+                    <select id={`slot-${playerId}`} name={`slot:${playerId}`} defaultValue={!p.locked && choices.has(playerId) && slotOptions(rs, p).includes(choices.get(playerId)!) ? choices.get(playerId) : slot} disabled={p.locked}>{slotOptions(rs, p).map((o) => <option key={o} value={o}>{o}</option>)}</select>
                     {p.locked ? <input type="hidden" name={`slot:${playerId}`} value={yahoo ?? slot} /> : null}
                   </td>
                   <td className="muted">{yahoo}</td>
@@ -157,10 +158,13 @@ async function PickupPicker({ leagueId, plan, position }: { leagueId: string; pl
 }
 
 async function HawksLineup({ leagueId }: { leagueId: string }) {
-  const latest = await latestHawksPlan(leagueId);
+  // Read together (audit P-08).
+  const [latest, grades, ledger] = await Promise.all([
+    latestHawksPlan(leagueId),
+    snapshotsOf<HawksGradePayload>(leagueId, "hawks-grade", 60),
+    db().select().from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"))).orderBy(desc(actions.createdAt)).limit(14),
+  ]);
   if (!latest) return <p className="empty">No daily plan recorded yet. The hawks-daily job writes one at 9 AM and 3 PM Pacific once the Fantrax cookie is in place (docs/SETUP.md §8).</p>;
-  const grades = await snapshotsOf<HawksGradePayload>(leagueId, "hawks-grade", 60);
-  const ledger = await db().select().from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"))).orderBy(desc(actions.createdAt)).limit(14);
   const plan: HawksPlanPayload = latest.plan;
   const rows = rosterRows(plan, playerRecords(grades));
   const ros = new Map((plan.ros ?? []).map((r) => [r.id, r]));
@@ -193,7 +197,7 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
             const flag = dayFlag({ note: r.note });
             const t = tip.get(r.id);
             return (
-              <div key={r.id} className="tile" style={{ display: "flex", flexDirection: "column", gap: 6, opacity: flag === "no game" ? 0.55 : 1 }}>
+              <div key={r.id} className={`tile${flag === "no game" ? " dim" : ""}`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <div className="row" style={{ justifyContent: "space-between", gap: 6 }}>
                   <span className="slot-l">{r.recommendedSlot}</span>
                   {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
@@ -254,8 +258,8 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
                   <td className="r">{r.record ? r.record.meanExpected.toFixed(1) : "—"}</td>
                   <td className="r">{r.record ? r.record.meanActual.toFixed(1) : "—"}</td>
                   <td className="mono">{r.record ? r.record.recent.map((x) => x.toFixed(0)).join(" ") : ""}</td>
-                  <td className="r" title={ros.get(r.id)?.note}>{ros.has(r.id) ? `${ros.get(r.id)!.horizon.toFixed(0)} (${ros.get(r.id)!.horizonGames}g)` : "—"}</td>
-                  <td className="r" title={ros.get(r.id)?.note}>{ros.has(r.id) ? `${ros.get(r.id)!.ros.toFixed(0)} (${ros.get(r.id)!.gamesRemaining}g)` : "—"}</td>
+                  <td className="r">{ros.has(r.id) ? `${ros.get(r.id)!.horizon.toFixed(0)} (${ros.get(r.id)!.horizonGames}g)` : "—"}</td>
+                  <td className="r">{ros.has(r.id) ? <Why note={ros.get(r.id)!.note}><span>{`${ros.get(r.id)!.ros.toFixed(0)} (${ros.get(r.id)!.gamesRemaining}g)`}</span></Why> : "—"}</td>
                 </tr>
               ))}
             </tbody>

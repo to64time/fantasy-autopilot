@@ -5,7 +5,7 @@
  *   pnpm gm:check <output.json> [--day YYYY-MM-DD] [--sql <file>]
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { gmSubmitSql, parseGmSession } from "@fa/planner/nba-gm-session";
+import { boundGmTimes, gmSubmitSql, parseGmSession } from "@fa/planner/nba-gm-session";
 import { pacificDay } from "@fa/planner";
 
 const arg = (name: string) => {
@@ -28,6 +28,13 @@ const { session, errors } = parseGmSession(raw);
 if (!session) {
   console.error("REFUSED, fix these and run it again:");
   for (const e of errors) console.error(`  - ${e}`);
+  process.exit(1);
+}
+// The worker's own bounds on the two times (it has the stored talk too): a future time is fixed here, not there.
+const times = boundGmTimes(session, new Date());
+if (times.refuse.length || times.notes.length) {
+  console.error("REFUSED, fix these and run it again:");
+  for (const e of [...times.refuse, ...times.notes]) console.error(`  - ${e}`);
   process.exit(1);
 }
 const replies = session.conversations.filter((c) => c.reply);

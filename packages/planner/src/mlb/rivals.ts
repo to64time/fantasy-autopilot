@@ -858,8 +858,8 @@ function pushBody(t: Omit<RivalTracker, "sections" | "matters">, matters: string
 
 /* --------------------------------------------------------------- settings --------------------------------------------------------------- */
 
-const DEFAULTS: Omit<RivalsConfig, "myTeam" | "league" | "division"> = {
-  taxLine: 244_000_000,
+// No tax line and no allowance here (audit H-14): Kyle's ceiling is written in one file and never defaulted.
+const DEFAULTS: Omit<RivalsConfig, "myTeam" | "league" | "division" | "taxLine" | "myOverMax"> = {
   marketFactor: 0.62,
   minSalary: 780_000,
   arbShare: { ARB1: 0.3, ARB2: 0.45, ARB3: 0.6, ARB4: 0.7, ARB: 0.45 },
@@ -872,20 +872,27 @@ const DEFAULTS: Omit<RivalsConfig, "myTeam" | "league" | "division"> = {
   lostPar: 10,
   directions: {},
   multipliers: { "1": 2.0, "2": 1.8, "3": 1.6, "4": 1.4, "5": 1.2 },
-  myOverMax: 20_000_000,
 };
 
-/** The tracker's settings: `leagues/baseball/rivals.json` over the defaults, the team, league and division from `desk.json`. */
-export function parseRivalsConfig(rivals: unknown, desk: unknown): RivalsConfig {
+/**
+ * The tracker's settings: `leagues/baseball/rivals.json` over the defaults, the team, league and division from
+ * `desk.json`. The tax line and Kyle's allowance over it come from `money` (`@fa/rules` `gwinnettMoney`, the one file
+ * that holds them) when given, else from the rivals file's own copy; with neither it throws (audit H-14).
+ */
+export function parseRivalsConfig(rivals: unknown, desk: unknown, money?: { taxLine: number; overMax: number }): RivalsConfig {
   const r = (rivals ?? {}) as Partial<RivalsConfig>;
   const d = (desk ?? {}) as { myTeam?: { id: string; name: string }; league?: string; division?: { name: string; teams: string[] } };
   if (!d.myTeam?.id || !d.myTeam.name || !d.division?.teams?.length) throw new Error("desk.json needs myTeam and division");
   const num = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? x : fallback);
+  const taxLine = money?.taxLine ?? r.taxLine;
+  const myOverMax = money?.overMax ?? r.myOverMax;
+  if (typeof taxLine !== "number" || !Number.isFinite(taxLine) || taxLine <= 0) throw new Error("the rival tracker needs the tax line: from the offseason plan file or rivals.json, never a default");
+  if (typeof myOverMax !== "number" || !Number.isFinite(myOverMax) || myOverMax < 0) throw new Error("the rival tracker needs Kyle's allowance over the tax line: from the offseason plan file or rivals.json, never a default");
   return {
     myTeam: d.myTeam,
     league: d.league ?? "AAA",
     division: d.division,
-    taxLine: num(r.taxLine, DEFAULTS.taxLine),
+    taxLine,
     marketFactor: num(r.marketFactor, DEFAULTS.marketFactor),
     minSalary: num(r.minSalary, DEFAULTS.minSalary),
     arbShare: { ...DEFAULTS.arbShare, ...(r.arbShare ?? {}) },
@@ -897,7 +904,7 @@ export function parseRivalsConfig(rivals: unknown, desk: unknown): RivalsConfig 
     push: { teamPar: num(r.push?.teamPar, DEFAULTS.push.teamPar), playerPar: num(r.push?.playerPar, DEFAULTS.push.playerPar) },
     lostPar: num(r.lostPar, DEFAULTS.lostPar),
     directions: Object.fromEntries(Object.entries(r.directions ?? {}).filter(([, v]) => v && ["compete", "retool", "rebuild", "unknown"].includes((v as { direction?: string }).direction ?? ""))),
-    myOverMax: num(r.myOverMax, DEFAULTS.myOverMax),
+    myOverMax,
     multipliers: r.multipliers && Object.keys(r.multipliers).length ? r.multipliers : DEFAULTS.multipliers,
   };
 }

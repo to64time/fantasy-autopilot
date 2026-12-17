@@ -18,6 +18,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { loadAll, fitForLive } from "@fa/backtest";
 import { SHIPPED_BREAKOUTS } from "@fa/planner";
+import { modelDateArg } from "./lib/cli-args";
 import { type NflFitLike, mergeNflFit, nflFitWriteRefusal } from "./lib/fit-guard";
 
 const { values } = parseArgs({
@@ -34,9 +35,12 @@ const { values } = parseArgs({
     version: { type: "string" },
     /** Replace an existing --out (merged onto it). */
     force: { type: "boolean", default: false },
+    /** The day stamped as fittedAt / hazardFittedAt (YYYY-MM-DD); today in Pacific time when left out. */
+    date: { type: "string" },
   },
 });
-const today = new Date().toISOString().slice(0, 10);
+// The fit's day: --date, else today in Pacific time (it was the UTC day; audit H-27).
+const today = modelDateArg(values.date);
 const out = values.out!;
 const exists = existsSync(out);
 function fail(message: string): never {

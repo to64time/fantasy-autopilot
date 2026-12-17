@@ -267,10 +267,19 @@ export function projectPlayerDay(row: LineupPageRow, rate: DayRate | undefined, 
       const a = adjust?.(id!, day);
       value += n * Math.max(0, r.sp.perStart + (a?.adj ?? 0));
       whys.push(a ? `probable starter ${a.note}` : "probable starter");
+    } else if (probableToday) {
+      // MLB names him today's starter though his rating is a reliever's (an opener, a spot start), or FODS offers him
+      // no SP slot: he is sure to pitch, so the day is a start at his own rate, else the replacement starter's, and
+      // never less than his bullpen day (audit B-53: it used to be 0, and any reliever took his slot).
+      const n = day.probables.filter((p) => p === id).length;
+      const start = n * (r.sp?.perStart ?? FALLBACK_RATES.sp.sp!.perStart);
+      const relief = r.rp ? day.games * r.rp.appRate * r.rp.perApp : 0;
+      value += Math.max(start, relief);
+      whys.push(r.sp ? "probable starter" : "probable starter (rated a reliever: a replacement start)");
     } else if (r.sp && canStart && day.probables.length < day.games) {
       value += UNANNOUNCED_START_CHANCE * r.sp.perStart;
       whys.push("starter not announced");
-    } else if (r.rp && !probableToday) {
+    } else if (r.rp) {
       value += day.games * r.rp.appRate * r.rp.perApp;
       whys.push("bullpen");
     } else if (r.sp && !r.rp) {

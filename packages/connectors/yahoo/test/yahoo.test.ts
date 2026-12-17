@@ -205,6 +205,15 @@ describe("setLineup", () => {
     const formWeek = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace('name="week" value="5"', 'name="week" value="6"') });
     expect(await setLineup(formWeek, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/form would save week 6, not week 5/) });
     expect(formWeek.posts).toEqual([]);
+    // The week cannot be read at all (audit B-36): the guards fail closed, on the page's week and on the form's.
+    const noPageWeek = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace(/<select name="week">.*?<\/select>/s, "") });
+    expect(await setLineup(noPageWeek, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not saved: could not read the week on Yahoo's team page/) });
+    expect(noPageWeek.posts).toEqual([]);
+    for (const field of ["", '<input type="hidden" name="week" value="">']) {
+      const noFormWeek = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace('<input type="hidden" name="week" value="5">', field) });
+      expect(await setLineup(noFormWeek, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not saved: could not read the week the roster form would save/) });
+      expect(noFormWeek.posts).toEqual([]);
+    }
     // A form whose method is not POST is never posted.
     const getForm = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace('id="roster-edit-form" action="/f1/751011/6/editroster" method="post"', 'id="roster-edit-form" action="/f1/751011/6/editroster" method="get"') });
     expect(await setLineup(getForm, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/method is get/) });

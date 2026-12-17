@@ -10,16 +10,21 @@
  * read (`LoginRequiredError`) and nothing is ever typed into it. A sign-in page stops it too, unless Kyle's login is
  * given (Kyle, Nov 21 2026: "could i give you my log in details so you could just log in when needed", then "Store my
  * login"): then it is typed into FODS's own sign-in form, once per run and nowhere else, and a CAPTCHA, a 2-step code
- * or a refused login stops the read instead of trying again (CLAUDE.md hard rule 6; no lockout from retries). The
+ * or a refused login stops the read instead of trying again (CLAUDE.md hard rule 6; no lockout from retries). It is
+ * typed only on FODS's sign-in path (`/login`), never into a password field on any other page (audit S-06). The
  * signed-in cookies carry over to the next connection. The browser is typed structurally (the few Playwright methods
  * used), so this package needs no browser dependency.
  */
-import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, type FodsWriteKind, LoginRequiredError, assertAllowedWrite, isSignInPage } from "./browser";
+import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, type FodsWriteKind, LoginRequiredError, SIGN_IN_PATH, assertAllowedWrite, isSignInPage, writeFieldNames } from "./browser";
 
 export const FODS_PROVIDER_CAP_MS = 60_000;
 export const FODS_LOAD_TIMEOUT_MS = 15_000;
 /** Reopen before a load once the connection is this old: a load started then ends inside the cap. */
 export const FODS_CONNECTION_BUDGET_MS = 30_000;
+/** A write sent from inside FODS's page is given up on after this long (audit R-18): the sender then re-reads, never re-posts. */
+export const FODS_POST_TIMEOUT_MS = 15_000;
+/** FODS's own sign-in page: the only place the stored login is typed (audit S-06). */
+export const FODS_SIGN_IN_URL = `${FODS_ORIGIN}/login`;
 
 /** The Playwright `Page` methods used. */
 export interface FodsRemotePage {
@@ -100,8 +105,6 @@ export function scrubLoginError(e: unknown, login: FodsLogin | undefined): unkno
     return new Error(scrubLogin(e.message, login));
   }
 }
-
-const SIGN_IN_PATH = /^\/(login|signin|sign-in|auth)(\/|$)/i;
 
 /** The attributes of one HTML tag (`<input type="x" name='y' required>`), names lowercased. */
 function attrsOf(tag: string): Record<string, string> {
@@ -219,17 +222,24 @@ export class BrowserFodsBrowser implements FodsBrowser {
   connections = 0;
   /** Sign-ins made with the stored login in this run. */
   signIns = 0;
+  /** FODS showed its sign-in page in this run (whatever came of it): the cookies this browser started with are stale. */
+  signInSeen = false;
 
   constructor(
     private readonly opts: {
       connect: () => Promise<FodsRemoteBrowser>;
       cookie?: string;
+      /** A cookie jar kept from an earlier run's sign-in (sealed at rest by the caller): used in place of `cookie`. */
+      cookies?: ReadonlyArray<{ name: string; value: string }>;
       login?: FodsLogin;
       userAgent?: string;
       budgetMs?: number;
       timeoutMs?: number;
       clock?: () => number;
+      /** Unused since the login is typed only on FODS's sign-in page (kept so callers need no change). */
       pollMs?: number;
+      /** The time limit of a write sent from inside FODS's page (default `FODS_POST_TIMEOUT_MS`). */
+      postTimeoutMs?: number;
       /**
        * The writes this browser may send (Kyle, Dec 6 2026: G-League bids and two-way switches, each behind his
        * Approve). Without it, or empty, it only reads, as before: every POST is refused.
@@ -237,7 +247,7 @@ export class BrowserFodsBrowser implements FodsBrowser {
       writes?: readonly Exclude<FodsWriteKind, "lineup">[];
     },
   ) {
-    this.cookies = opts.cookie ? cookiesFromHeader(opts.cookie) : [];
+    this.cookies = opts.cookies?.length ? opts.cookies.map((c) => ({ name: c.name, value: c.value })) : opts.cookie ? cookiesFromHeader(opts.cookie) : [];
     const login = opts.login && opts.login.username.trim() && opts.login.password ? opts.login : undefined;
     if (!this.cookies.length && !login) throw new Error("FODS cookie is empty (expected name=value; name=value) and no FODS login is given");
   }
@@ -249,6 +259,11 @@ export class BrowserFodsBrowser implements FodsBrowser {
 
   private now(): number {
     return (this.opts.clock ?? Date.now)();
+  }
+
+  /** The cookies of a sign-in made in this run, for the caller to keep (sealed) for the next run; undefined without one. */
+  sessionCookies(): Array<{ name: string; value: string }> | undefined {
+    return this.signIns > 0 && this.cookies.length ? this.cookies.map((c) => ({ ...c })) : undefined;
   }
 
   async get(url: string): Promise<FetchedPage> {
@@ -265,6 +280,7 @@ export class BrowserFodsBrowser implements FodsBrowser {
       await this.close();
       throw new FodsBrowserUnavailableError(`${abs.toString()} (${busy})`);
     }
+    if (!blocked && isSignInPage(page)) this.signInSeen = true;
     if (!blocked && isSignInPage(page) && this.login) {
       if (this.signInTried) {
         await this.close();
@@ -299,11 +315,14 @@ export class BrowserFodsBrowser implements FodsBrowser {
 
   private async typeLogin(signInUrl: string, login: FodsLogin): Promise<void> {
     const timeout = this.opts.timeoutMs ?? FODS_LOAD_TIMEOUT_MS;
-    const at = new URL(signInUrl, FODS_ORIGIN);
-    if (at.origin !== FODS_ORIGIN) {
+    const asked = new URL(signInUrl, FODS_ORIGIN);
+    if (asked.origin !== FODS_ORIGIN) {
       await this.close();
-      throw new LoginRequiredError(`${at.origin}${at.pathname} (a sign-in off FODS: the login is never typed there)`);
+      throw new LoginRequiredError(`${asked.origin}${asked.pathname} (a sign-in off FODS: the login is never typed there)`);
     }
+    // A form FODS shows in place on another page is not typed into: the login goes to FODS's sign-in page only
+    // (audit S-06: any page with a password field used to get it).
+    const at = SIGN_IN_PATH.test(asked.pathname) ? asked : new URL(FODS_SIGN_IN_URL);
     await this.reopen();
     const res = await this.page!.goto(at.toString(), { waitUntil: "domcontentloaded", timeout });
     const here = new URL(this.page!.url(), FODS_ORIGIN);
@@ -320,32 +339,26 @@ export class BrowserFodsBrowser implements FodsBrowser {
     // Kyle to sign in himself (audit, Dec 1 2026). Nothing was typed.
     const busy = busyAnswer(res?.status() ?? 0);
     if (busy) throw await stop(new FodsBrowserUnavailableError(`${here.pathname} (${busy})`));
+    if (!SIGN_IN_PATH.test(here.pathname)) throw await stop(new FodsSignInStoppedError(`FODS's sign-in page did not open (${here.pathname} came instead); the login is typed nowhere else`));
     const form = signInForm(html);
     if (!form) throw await stop(new FodsSignInStoppedError(`no sign-in form on ${here.pathname}`));
     if (form.captcha) throw await stop(new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"));
     if (!form.user) throw await stop(new FodsSignInStoppedError(`no username field beside the password on ${here.pathname}`));
     const p = this.page!;
-    // A form shown in place on another page (signed out on /nba/my-team, say) is not on a sign-in path: waiting for the
-    // URL to leave one would be true before anything is sent (audit #5). There the form going away is the sign-in.
-    const inline = !SIGN_IN_PATH.test(here.pathname);
     let moved: boolean;
     let after: string;
     try {
       await p.fill(form.user, login.username, { timeout });
       await p.fill(form.password, login.password, { timeout });
       if (form.remember) await p.check(form.remember, { timeout }).catch(() => undefined);
-      const left = inline
-        ? undefined
-        : p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
-            () => true,
-            () => false,
-          );
+      const left = p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
+        () => true,
+        () => false,
+      );
       if (form.submit) await p.click(form.submit, { timeout });
       else await p.press(form.password, "Enter", { timeout });
-      if (left) {
-        moved = await left;
-        after = await p.content();
-      } else ({ left: moved, html: after } = await this.inlineSignInSettled(p, timeout));
+      moved = await left;
+      after = await p.content();
     } catch {
       // Playwright's call log repeats what was typed (`fill("…")`) in a failed action's message (audit BUG-159): that
       // error is never passed on, only this fixed line.
@@ -361,27 +374,6 @@ export class BrowserFodsBrowser implements FodsBrowser {
   }
 
   /**
-   * After sending a form shown in place: the page read until the form is gone (signed in), FODS asks for a code or shows
-   * a challenge, or `timeout` passes (refused: the form is still there). A read during the navigation is tried again.
-   */
-  private async inlineSignInSettled(p: FodsRemotePage, timeout: number): Promise<{ left: boolean; html: string }> {
-    const until = Date.now() + timeout;
-    const pause = this.opts.pollMs ?? 250;
-    let html = "";
-    for (;;) {
-      await new Promise((r) => setTimeout(r, pause));
-      try {
-        html = await p.content();
-        const form = signInForm(html);
-        if (!form || asksForCode(html) || botCheck(200, html)) return { left: !form, html };
-      } catch {
-        // The page is navigating: read it again.
-      }
-      if (Date.now() > until) return { left: false, html };
-    }
-  }
-
-  /**
    * A JSON write, the way FODS's own page sends it (the baseball roster page's `sendRequest`: an option, a call-up, the
    * injured list), only for a write this browser was opened for, through the write gate, from inside FODS's page (the
    * same path as `postForm`). Without named writes it refuses, as before: the NBA lineup kind can never be named here.
@@ -389,20 +381,21 @@ export class BrowserFodsBrowser implements FodsBrowser {
   async postJson(url: string, body?: unknown): Promise<FetchedPage> {
     const kinds = this.opts.writes ?? [];
     if (!kinds.length) throw new ReadOnlyFodsBrowserError(url);
-    assertAllowedWrite(url, kinds);
+    assertAllowedWrite(url, kinds, writeFieldNames(body) ?? null);
     if (!this.page?.evaluate) throw new ReadOnlyFodsBrowserError(url);
     const at = new URL(this.page.url(), FODS_ORIGIN);
     if (at.origin !== FODS_ORIGIN || SIGN_IN_PATH.test(at.pathname)) throw new ReadOnlyFodsBrowserError(`${url} (no signed-in FODS page open: read the page first)`);
     if (this.now() - this.openedAt > (this.opts.budgetMs ?? FODS_CONNECTION_BUDGET_MS) || this.browser?.isConnected?.() === false) await this.get(at.toString());
     const target = new URL(url, FODS_ORIGIN).toString();
     const r = await this.page!.evaluate!(
-      async (a: { url: string; body: string }) => {
-        const res = await fetch(a.url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: a.body, redirect: "manual" });
+      async (a: { url: string; body: string; timeoutMs: number }) => {
+        // A FODS that never answers is given up on (audit R-18); the sender re-reads before anything else.
+        const res = await fetch(a.url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: a.body, redirect: "manual", signal: AbortSignal.timeout(a.timeoutMs) });
         // A redirect answering a JSON write is FODS's sign-in bounce (the page's own script says so): nothing was saved.
         if (res.type === "opaqueredirect" || res.status === 0) return { status: 401, url: a.url, text: '{"error":"FODS asked for a sign-in (redirect)"}' };
         return { status: res.status, url: res.url, text: await res.text() };
       },
-      { url: target, body: JSON.stringify(body ?? {}) },
+      { url: target, body: JSON.stringify(body ?? {}), timeoutMs: this.opts.postTimeoutMs ?? FODS_POST_TIMEOUT_MS },
     );
     return { html: r.text, finalUrl: r.url || target, status: r.status, fetchedAt: new Date(this.now()) };
   }
@@ -417,24 +410,28 @@ export class BrowserFodsBrowser implements FodsBrowser {
   async postForm(url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded"): Promise<FetchedPage> {
     const kinds = this.opts.writes ?? [];
     if (!kinds.length) throw new ReadOnlyFodsBrowserError(url);
-    assertAllowedWrite(url, kinds);
+    assertAllowedWrite(url, kinds, writeFieldNames(fields) ?? null);
     if (!this.page?.evaluate) throw new ReadOnlyFodsBrowserError(url);
     const at = new URL(this.page.url(), FODS_ORIGIN);
     if (at.origin !== FODS_ORIGIN || SIGN_IN_PATH.test(at.pathname)) throw new ReadOnlyFodsBrowserError(`${url} (no signed-in FODS page open: read the page first)`);
     if (this.now() - this.openedAt > (this.opts.budgetMs ?? FODS_CONNECTION_BUDGET_MS) || this.browser?.isConnected?.() === false) await this.get(at.toString());
     const target = new URL(url, FODS_ORIGIN).toString();
     const r = await this.page!.evaluate!(
-      async (a: { url: string; fields: Record<string, string>; encoding: "multipart" | "urlencoded" }) => {
+      async (a: { url: string; fields: Record<string, string>; encoding: "multipart" | "urlencoded"; timeoutMs: number }) => {
         let body: FormData | URLSearchParams;
         if (a.encoding === "multipart") {
           const fd = new FormData();
           for (const [k, v] of Object.entries(a.fields)) fd.append(k, v);
           body = fd;
         } else body = new URLSearchParams(a.fields);
-        const res = await fetch(a.url, { method: "POST", body, credentials: "same-origin" });
+        // Never followed (audit R-18): a 307/308 would send the same fields again to wherever FODS points, past the
+        // write gate. FODS's plain forms answer a save with a 302 back to the page: reported as that, with no body, and
+        // the sender's re-read (which also shows FODS's flash message) is the word on it. Given up on after a time limit.
+        const res = await fetch(a.url, { method: "POST", body, credentials: "same-origin", redirect: "manual", signal: AbortSignal.timeout(a.timeoutMs) });
+        if (res.type === "opaqueredirect" || res.status === 0) return { status: 302, url: a.url, text: "" };
         return { status: res.status, url: res.url, text: await res.text() };
       },
-      { url: target, fields, encoding },
+      { url: target, fields, encoding, timeoutMs: this.opts.postTimeoutMs ?? FODS_POST_TIMEOUT_MS },
     );
     return { html: r.text, finalUrl: r.url || target, status: r.status, fetchedAt: new Date(this.now()) };
   }

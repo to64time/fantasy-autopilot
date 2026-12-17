@@ -31,6 +31,8 @@ export interface GwinnettPlayer {
   mlbam?: number;
   /** He can still be optioned down (FODS's options column). */
   optionable?: boolean;
+  /** FODS's positions for him on the roster page ("SP", "RP", "OF"), when read. */
+  positions?: readonly string[];
 }
 
 export interface PickupCandidate {
@@ -58,6 +60,13 @@ export interface PickupMoney {
   overAllowedM: number;
   /** The league minimum salary ($, 780,000 in 2027). */
   minAav: number;
+  /** Gwinnett's free-agent bids already out and not on FODS's payroll yet ($M; audit B-56): they use the same room. */
+  outM?: number;
+}
+
+/** The room under Kyle's ceiling for pickups ($M): the line, the overage he allowed, less the payroll and the bids out. */
+export function pickupRoomM(money: PickupMoney): number {
+  return money.taxLineM + money.overAllowedM - money.payrollM - (money.outM ?? 0);
 }
 
 export interface PickupInput {
@@ -133,7 +142,8 @@ export function pickupIdeas(input: PickupInput): PickupIdea[] {
   const pitchers = (role: string) => active.filter((p) => roleOf(p.rate) === role).sort((a, b) => b.rate!.pts! - a.rate!.pts!);
   const sps = pitchers("SP");
   const rps = pitchers("RP");
-  const roomM = money.taxLineM + money.overAllowedM - money.payrollM;
+  // Each idea is priced against this room; the worker takes each bid it records off it before the next (audit B-56).
+  const roomM = pickupRoomM(money);
   const onRoster = new Set(roster.flatMap((p) => [p.fodsId, ...(p.mlbam ? [String(p.mlbam)] : [])]));
 
   const ideas: PickupIdea[] = [];
@@ -236,6 +246,10 @@ export interface IlInput {
   mlbIl: ReadonlyMap<number, { on: boolean; days?: number; date: string; description: string }>;
   /** FODS ids already in an open IL move: left out. */
   skip?: ReadonlySet<string>;
+  /** FODS's "SP on 26-Man" count and its limit, as the roster page shows them. Not read: a starter's activation is
+   * never a one-tap idea (audit B-52). */
+  spOnActive?: number;
+  spMax?: number;
 }
 
 /** FODS's IL length for an MLB one: hitters 10, pitchers 15, 60 for 60 (the 7-day concussion list → 10). */
@@ -295,16 +309,26 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
     } else if (!mlb.on && p.status === "il") {
       const steps: RosterMoveStep[] = [];
       const needs: string[] = [];
-      if (counts.forty >= counts.fortyMax && !roster.some((q) => q.fodsId === p.fodsId && q.status === "il")) needs.push("A 40-man spot");
+      // The rooms the sender checks before it posts (`@fa/connector-fods` baseballMoveProblems: the 26-man, the 40-man
+      // and, for a pitcher FODS lists at SP, the six starters), said here so the idea is one tap only when it can go
+      // through (audit B-52: at 40/40 it used to be a clean activation that failed after Kyle's Approve).
+      if (counts.forty >= counts.fortyMax) needs.push(`A 40-man spot (${counts.forty}/${counts.fortyMax}): FODS refuses an activation with the 40-man full, so make room yourself`);
+      let down: GwinnettPlayer | undefined;
       if (counts.active >= counts.activeMax) {
         const catchers = roster.filter((q) => q.status === "active" && isCatcher(q.rate)).length;
-        const down = roster
+        down = roster
           .filter((q) => q.status === "active" && q.optionable && !used.has(q.fodsId) && roleOf(q.rate) === role && q.rate?.pts !== undefined && keepsCatchers(q, p.rate, catchers))
           .sort((a, b) => a.rate!.pts! - b.rate!.pts!)[0];
-        if (down) {
-          used.add(down.fodsId);
-          steps.push({ move: "option", playerId: down.fodsId, player: down.name });
-        } else needs.push(`A 26-man spot (${counts.active}/${counts.activeMax}): nobody of his role can be optioned, so make room yourself`);
+        if (!down) needs.push(`A 26-man spot (${counts.active}/${counts.activeMax}): nobody of his role can be optioned, so make room yourself`);
+      }
+      const startsOnFods = p.positions ? p.positions.some((x) => x.toUpperCase() === "SP") : (p.rate?.eligible ?? []).includes("SP") || !p.rate;
+      if (startsOnFods) {
+        if (input.spOnActive === undefined || input.spMax === undefined) needs.push("The 26-man's starting pitcher count was not read: check it on FODS before activating him");
+        else if (input.spOnActive - (down && fodsSpCounts(down.rate) ? 1 : 0) >= input.spMax) needs.push(`A starter's spot (${input.spOnActive}/${input.spMax} starting pitchers on the 26-man): send a starter down yourself first`);
+      }
+      if (down && !needs.length) {
+        used.add(down.fodsId);
+        steps.push({ move: "option", playerId: down.fodsId, player: down.name });
       }
       if (needs.length) {
         out.push({ trigger: mlb.description, steps: [], needs, why: `${p.name} is off MLB's IL (${mlb.date}): FODS's activation waits for room (a refused one scores the whole lineup 0)` });
