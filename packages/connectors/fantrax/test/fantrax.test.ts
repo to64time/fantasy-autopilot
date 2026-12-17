@@ -448,4 +448,10 @@ describe("a signed-out page error", () => {
     for (const t of ["WARNING_NOT_LOGGED_IN You must be logged in to view this page", "NOT_LOGGED_IN", "Please log in", "You are not logged in", "Sign in to continue", "SESSION_EXPIRED"]) expect(isSignedOut(t), t).toBe(true);
     for (const t of ["INVALID_REQUEST The roster period is closed", "LEAGUE_NOT_FOUND", "undefined Too many requests"]) expect(isSignedOut(t), t).toBe(false);
   });
+
+  it("matches the sign-in markers as whole words only (audit B-25)", async () => {
+    const { isSignedOut } = await import("../src/api");
+    for (const t of ["Error assigning players", "Player is re-signing", "Designing", "ROSTER_ERROR Assigning Trent to G failed", "Blogging in progress", "Catalog index missing"]) expect(isSignedOut(t), t).toBe(false);
+    for (const t of ["You are not authorized", "Unauthorized", "Your session expired", "You have been signed-in elsewhere: sign in again", "login required", "NOT_SIGNED_IN"]) expect(isSignedOut(t), t).toBe(true);
+  });
 });

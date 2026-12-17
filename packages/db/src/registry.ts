@@ -10,6 +10,7 @@
  *   (the workflow's `registry_from_file` input) puts the file's values back over the site's.
  */
 import { eq } from "drizzle-orm";
+import { boundWaits } from "./locks";
 import type { Db } from "./client";
 import { LEAGUE_MODES, type LeagueMode, type LeagueRegistry, WEEKDAYS, type Weekday, leagues, type platformEnum, type sportEnum } from "./schema";
 
@@ -112,6 +113,7 @@ export async function seedRegistry(db: Db, entry: RegistryFileEntry, opts: { ove
   const fromFile = parseRegistry(entry, entry.id);
   // In one transaction holding the league's row, so a site edit saved at the same moment is not overwritten (audit BUG-050).
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ registry: leagues.registry }).from(leagues).where(eq(leagues.id, entry.id)).for("update");
     if (!row) throw new RegistryError(`league ${entry.id} is not in the database`);
     const out = registrySeeded(row.registry ? parseRegistry(row.registry, entry.id) : undefined, fromFile, opts);
@@ -202,6 +204,7 @@ export interface RegistryEdit {
 export async function updateRegistry(db: Db, leagueId: string, edit: RegistryEdit, actor: string, now: Date = new Date()): Promise<{ name: string; registry: LeagueRegistry }> {
   // Read and written in one transaction holding the league's row: two saves at the same moment both land (audit BUG-050).
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ name: leagues.name, registry: leagues.registry }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
     const out = registryEdited(row, leagueId, edit, actor, now);
     await tx.update(leagues).set(out).where(eq(leagues.id, leagueId));

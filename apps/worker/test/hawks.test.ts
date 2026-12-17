@@ -326,7 +326,7 @@ describe("the Hawks' day", () => {
     const agree = hawksLockCheck([{ id: "a", name: "A", tipoff: after, fantraxLocked: true }, { id: "b", name: "B", tipoff: before, fantraxLocked: false }, { id: "c", name: "C", fantraxLocked: false }], now);
     expect(agree.verdict).toBe("rows agree");
     expect(agree.started.map((p) => p.name)).toEqual(["A"]);
-    expect(describeLockCheck(agree)).toMatch(/1 player\(s\) had tipped off by 23:30 UTC; Fantrax's rows showed every one of them locked/);
+    expect(describeLockCheck(agree)).toMatch(/1 player\(s\) had tipped off by 4:30\sPM PT; Fantrax's rows showed every one of them locked/);
     const early = hawksLockCheck([{ id: "a", name: "A", tipoff: after, fantraxLocked: true }, { id: "b", name: "B", tipoff: before, fantraxLocked: true }], now);
     expect(early.verdict).toBe("rows disagree");
     expect(early.lockedBeforeTipoff.map((p) => p.name)).toEqual(["B"]);

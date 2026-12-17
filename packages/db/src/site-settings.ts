@@ -8,6 +8,7 @@
  * Trades are never on the ladder (every send is Kyle's) and neither are the Hawks' cap moves.
  */
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
+import { boundWaits } from "./locks";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
 import { type DeskDecisionRecord, type DpeRecord, type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
@@ -40,6 +41,7 @@ export async function editLeagueSettings<T>(
   missing: (leagueId: string) => Error = (id) => new SettingsError(`league ${id} is not in the database`),
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
     if (!row) throw missing(leagueId);
     const { next, result } = edit(row.settings ?? {});

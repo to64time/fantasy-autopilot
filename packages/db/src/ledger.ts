@@ -26,7 +26,7 @@ import {
 import { and, eq, inArray, isNull, like, lt, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
-import { lockKey } from "./locks";
+import { boundWaits, lockKey } from "./locks";
 import { type Action, type ActionEvent, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
 
 /** The step that ended a row: its newest status change (notes that leave the status alone are skipped). */
@@ -322,6 +322,7 @@ export async function recordNote(db: Db, input: { actionId: string; status: Acti
   return db.transaction(async (tx) => {
     // FOR UPDATE (audit BUG-053): a transition racing this note waits for it, so a "still submitted" note can never be
     // written after another executor moved the row on; the check and the insert are one step.
+    await boundWaits(tx);
     const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
     if (row?.status !== input.status) return false;
     await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: input.status, toStatus: input.status, actor: input.actor, note: input.note, data: input.data ?? null });
@@ -344,6 +345,7 @@ export type ClaimResult =
  */
 export async function claimNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<ClaimResult> {
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
     if (row?.status !== input.status) return { claimed: false as const, reason: "status-mismatch" as const, current: row?.status ?? null };
     const [held] = await tx
@@ -367,6 +369,7 @@ export async function claimNote(db: Db, input: { actionId: string; status: Actio
  */
 export async function recordWriteAfterEnd(db: Db, input: { actionId: string; actor: string; note: string; platformRef: string }): Promise<{ recorded: boolean; status: ActionStatus | null }> {
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
     if (!row || !TERMINAL_STATUSES.has(row.status)) return { recorded: false, status: row?.status ?? null };
     await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: row.status, toStatus: row.status, actor: input.actor, note: input.note, data: { wroteAfterEnd: true, platformRef: input.platformRef } });
