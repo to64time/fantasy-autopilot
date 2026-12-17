@@ -58,6 +58,8 @@ import { decideAndRecord } from "./autopilot";
 import { ledgerMoves } from "./baseball-moves";
 import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
 import { repoFile } from "./env";
+import { gwinnettMoneyInForce } from "./gwinnett-money";
+import type { GwinnettMoney } from "@fa/rules";
 import { GWINNETT_PITCHING_KIND, type PitchingConfig, contextFrom, matchupFile, pitcherGainFor, pitchingUrls, pitchingWeekPushText, planGwinnettPitching, startAdjustFor } from "./gwinnett-pitching";
 import { HEARTBEAT_KIND } from "./watchdog";
 import type { MatchupContext } from "@fa/planner/mlb-pitching";
@@ -104,10 +106,13 @@ export interface GwinnettLineupConfig {
   pitching?: PitchingConfig;
 }
 
-export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8")): GwinnettLineupConfig {
+export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8"), money: (season: number) => GwinnettMoney = gwinnettMoneyInForce): GwinnettLineupConfig {
   const raw = JSON.parse(read()) as GwinnettLineupConfig;
   if (!raw.regularSeason?.start || !raw.regularSeason.end || !raw.ratesPath || !raw.rulesetPath) throw new Error("leagues/baseball/lineups.json needs regularSeason, ratesPath and rulesetPath");
-  return raw;
+  // The pickups' tax line and allowance come from the one file that holds them (audit H-14), in the file's millions.
+  if (!raw.pickups) return raw;
+  const m = money(raw.season);
+  return { ...raw, pickups: { ...raw.pickups, taxLineM: m.taxLine / 1e6, overAllowedM: m.overMax / 1e6 } };
 }
 
 let ratesCache: { path: string; rates: DayRates } | undefined;

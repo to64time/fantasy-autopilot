@@ -26,6 +26,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { divisionRosterReads, newestNotOf, plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
+import { gwinnettMoneyInForce } from "./gwinnett-money";
 
 export { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 
@@ -74,7 +75,10 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
   };
   // The offseason plan's `keep` list rides in: a player Kyle holds is never in an offer (audit B-14). Read strictly: a
   // plan that cannot be read stops the run instead of building offers without the list.
-  const config = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"), JSON.parse(read("leagues/baseball/offseason-2027.json")));
+  const parsed = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), json("leagues/baseball/desk.json"), JSON.parse(read("leagues/baseball/offseason-2027.json")));
+  // The tax line and the allowance come from the offseason plan file, the one place they are written (audit H-14).
+  const inForce = gwinnettMoneyInForce(parsed.season, read);
+  const config = { ...parsed, money: { ...parsed.money, taxLine: inForce.taxLine, overMax: inForce.overMax } };
   const values = mlbValues(config.season, read);
   if (!values) warn("deadline: no player values file", { season: config.season });
   const dynasty = json(MLB_DYNASTY_FILE(config.season)) as MlbDynastyFile | undefined;

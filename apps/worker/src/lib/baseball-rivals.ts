@@ -17,6 +17,7 @@ import { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { repoFile } from "./env";
+import { gwinnettMoneyOrCopy } from "./gwinnett-money";
 
 export { BASEBALL_RIVALS_KIND } from "@fa/planner/mlb-rivals";
 export const BASEBALL_RIVALS_TASK = "baseball-rivals";
@@ -182,8 +183,11 @@ export async function gatherRivals(db: Db, now: Date, read: Read = readRepo, war
       return undefined;
     }
   };
-  const config = parseRivalsConfig(json("leagues/baseball/rivals.json"), json("leagues/baseball/desk.json"));
   const season = Number(pacificDay(now).slice(0, 4)) + (Number(pacificDay(now).slice(5, 7)) >= 11 ? 1 : 0);
+  // The tax line and Kyle's allowance come from the offseason plan file, the one place they are written (audit H-14).
+  const inForce = gwinnettMoneyOrCopy(season, read, warn);
+  const ownConfig = parseRivalsConfig(json("leagues/baseball/rivals.json"), json("leagues/baseball/desk.json"));
+  const config = inForce ? { ...ownConfig, taxLine: inForce.taxLine, myOverMax: inForce.overMax } : ownConfig;
   const values = mlbValues(season, read);
   if (!values) warn("rivals: no player values file", { season });
   const rosters = rostersWithDivision(await divisionRosterReads(db, config.division.teams), config.division.teams);

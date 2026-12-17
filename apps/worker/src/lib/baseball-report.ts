@@ -13,6 +13,7 @@ import type { ReportMove } from "@fa/planner/weekly-report";
 import { and, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { BASEBALL_SLACK_DIGEST_KIND } from "./baseball-slack";
 import { repoFile } from "./env";
+import { gwinnettMoneyOrCopy } from "./gwinnett-money";
 
 export { GWINNETT_REPORT_KIND, type GwinnettReport } from "@fa/planner/mlb-weekly-report";
 
@@ -87,7 +88,10 @@ export async function gatherGwinnettReport(db: Db, now: Date, warn: (m: string, 
       return undefined;
     }
   };
-  const config = gwinnettReportConfig(read);
+  const ownConfig = gwinnettReportConfig(read);
+  // What Kyle allows over the tax line comes from the offseason plan file, the one place it is written (audit H-14).
+  const inForce = gwinnettMoneyOrCopy(reportSeason(now), read, warn);
+  const config = inForce ? { ...ownConfig, money: { ...ownConfig.money, overMax: inForce.overMax } } : ownConfig;
   const values = mlbValues(reportSeason(now), read);
   if (!values) warn("gwinnett report: no player values file", { file: MLB_VALUES_FILE(reportSeason(now)) });
   const rosters = await part("rosters", () => newestAndBefore<RostersRead>(db, BASEBALL_LEAGUE_ROSTERS_KIND));

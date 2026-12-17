@@ -31,6 +31,8 @@ import { AUTO_ACTOR } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { composeAlert } from "@fa/notify";
 import { env, repoFile } from "./env";
+import { gwinnettMoneyInForce } from "./gwinnett-money";
+import type { GwinnettMoney } from "@fa/rules";
 import { push } from "./push";
 
 export const GWINNETT = "gwinnett";
@@ -51,8 +53,14 @@ const LEDGER_DAYS = 150;
  * The plan file. `FA_OFFSEASON_MOVES` names another one (the tests pin the Dec 11 2026 plan in `fixtures/`, so a new bid
  * list from `fa-mlb bids` never changes what they check).
  */
-export function offseasonMovesConfig(read: () => string = () => readFileSync(repoFile(process.env.FA_OFFSEASON_MOVES || "leagues/baseball/offseason-moves.json"), "utf8")): OffseasonMovesPlan {
-  return validateOffseasonMovesPlan(JSON.parse(read()));
+export function offseasonMovesConfig(
+  read: () => string = () => readFileSync(repoFile(process.env.FA_OFFSEASON_MOVES || "leagues/baseball/offseason-moves.json"), "utf8"),
+  money: (season: number) => GwinnettMoney = gwinnettMoneyInForce,
+): OffseasonMovesPlan {
+  const plan = validateOffseasonMovesPlan(JSON.parse(read()));
+  // The tax line and the allowance come from the one file that holds them (audit H-14), not the plan's own copy.
+  const m = money(plan.season);
+  return { ...plan, budget: { ...plan.budget, taxLine: m.taxLine, overMax: m.overMax } };
 }
 
 /** The desk's read, as far as this needs it (`BaseballDeskRead` in lib/baseball-desk.ts). */
