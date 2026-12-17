@@ -36,6 +36,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .http import write_atomic
 from . import league as LG
 from . import offseason as O
 from . import trades as T
@@ -424,11 +425,78 @@ def floor_aav(x: float) -> int:
     return int(x // 10_000 * 10_000)
 
 
-def write_plan(b: dict, path: str | Path) -> Path:
-    """Rewrite the bid list (and the late date) of the offseason autopilot's plan file; everything else stays."""
+class PlanRefused(ValueError):
+    """A new bid list that looks like a broken run; `--force` writes it anyway."""
+
+
+MAX_SHRINK = 0.5  # a list that loses more than half its targets is refused without --force
+MIN_AAV = 760_000
+
+
+def check_plan_bids(bids: list[dict]) -> None:
+    """The rules the worker's `validateOffseasonMovesPlan` puts on a bid row (packages/planner/src/mlb/
+    offseason-moves.ts), checked before the file is replaced. Always enforced, `--force` or not."""
+    seen: set[str] = set()
+    for r in bids:
+        name = r.get("player")
+        if not name:
+            raise PlanRefused("a bid names no player")
+        if name.lower() in seen:
+            raise PlanRefused(f"{name} is listed twice")
+        seen.add(name.lower())
+        if not isinstance(r.get("years"), int) or not 1 <= r["years"] <= 5:
+            raise PlanRefused(f"{name}: years must be 1-5 (FODS's form)")
+        if not isinstance(r.get("aav"), int) or r["aav"] < MIN_AAV:
+            raise PlanRefused(f"{name}: aav must be whole dollars, at least the minimum")
+        if not isinstance(r.get("walkAwayAav"), int) or r["walkAwayAav"] < r["aav"]:
+            raise PlanRefused(f"{name}: walkAwayAav must be at least the opening aav")
+        if r.get("role") not in ("primary", "backup"):
+            raise PlanRefused(f"{name}: role is primary or backup")
+        if r.get("open") not in (None, "now", "answer"):
+            raise PlanRefused(f"{name}: open is now or answer")
+
+
+def plan_diff(old: list[dict], new: list[dict]) -> list[str]:
+    """What a rewrite changes, a line each: targets added, dropped and repriced."""
+    was, now = {r["player"]: r for r in old}, {r["player"]: r for r in new}
+    money = lambda r: f"{r.get('years')}y ${r.get('aav', 0) / 1e6:.2f}M, walk ${r.get('walkAwayAav', 0) / 1e6:.2f}M"  # noqa: E731
+    out = [f"added {n}: {money(r)} ({r.get('role')})" for n, r in now.items() if n not in was]
+    out += [f"dropped {n}: was {money(r)} ({r.get('role')})" for n, r in was.items() if n not in now]
+    for n, r in now.items():
+        o = was.get(n)
+        if o and any(o.get(k) != r.get(k) for k in ("years", "aav", "walkAwayAav", "role", "open")):
+            out.append(f"changed {n}: {money(o)} ({o.get('role')}, {o.get('open')}) -> {money(r)} ({r.get('role')}, "
+                       f"{r.get('open')})")
+    return out
+
+
+def write_plan(b: dict, path: str | Path, force: bool = False, say=None) -> Path:
+    """Rewrite the bid list (and the late date) of the offseason autopilot's plan file; everything else stays.
+    Refused (`PlanRefused`) when the new list is empty, loses one of Kyle's `must` targets that the file has, or loses
+    more than half the file's targets, unless `force`; a row the worker's schema would refuse is refused always
+    (audit R-31). The file is written beside itself and renamed, and `say` gets the diff."""
     p = Path(path)
     d = json.loads(p.read_text())
-    d["bids"] = plan_bids(b)
+    old = list(d.get("bids") or [])
+    new = plan_bids(b)
+    check_plan_bids(new)
+    strat0: Strategy = b["strategy"]
+    names = {r["player"] for r in new}
+    lost_must = [n for n in strat0.must if n not in names and any(r.get("player") == n for r in old)]
+    kept = sum(1 for r in old if r.get("player") in names)
+    problems = []
+    if not new:
+        problems.append("the run produced no bids")
+    if lost_must:
+        problems.append(f"it drops {', '.join(lost_must)}, listed in bidStrategy.must")
+    if old and kept < len(old) * (1 - MAX_SHRINK):
+        problems.append(f"it keeps only {kept} of the file's {len(old)} targets")
+    if problems and not force:
+        raise PlanRefused(f"{p.name} not rewritten: {'; '.join(problems)}. Check the rosters read and the values "
+                          "run; --force writes it anyway.")
+    for line in plan_diff(old, new):
+        (say or print)(f"  plan: {line}")
+    d["bids"] = new
     strat: Strategy = b["strategy"]
     if strat.late_from and "lateFrom" not in d:  # next to the season's other dates
         items = list(d.items())
@@ -445,7 +513,7 @@ def write_plan(b: dict, path: str | Path) -> Path:
         f"${gw['tenders'] / 1e6:.2f}M, ceiling ${gw['ceiling'] / 1e6:.0f}M, so ${gw['budget'] / 1e6:.2f}M for bids. "
         "Primaries hold their place in the budget until lost; a backup is asked only into room that is left. FODS's "
         "form takes 1-5 years.")
-    p.write_text(plan_json(d) + "\n")
+    write_atomic(p, plan_json(d) + "\n")
     return p
 
 
@@ -537,5 +605,5 @@ def write(run: Run, b: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, Pat
         "rivals_with_room": sum(1 for r in b["rivals"].values() if r.capacity >= 20e6),
     }
     paths["summary"] = out / f"{tag}-summary.json"
-    paths["summary"].write_text(json.dumps(summary, indent=1, default=str))
+    write_atomic(paths["summary"], json.dumps(summary, indent=1, default=str))
     return paths

@@ -170,3 +170,19 @@ def test_the_sheet_says_which_roster_the_gets_were_judged_on():
     sheet = TO._sheet([], "2026-12-16", None, TO.NOTE, "today")
     assert sheet["base"].startswith("Gwinnett as it stands on FODS")
     assert "base" not in TO._sheet([], "2026-12-16", None, TO.NOTE)
+
+
+def test_an_alternative_is_judged_on_its_own_row_when_a_row_before_it_is_skipped(tmp_path):
+    """Audit B-68: the offers were paired with the raw rows by position, so one skipped row shifted every later test."""
+    d, rp = _setup(tmp_path)
+    listed = _row("get", "Durham Bulls", "Drew Rasmussen", "Jesse Winker")
+    other = _row("get", "Durham Bulls", "Drew Rasmussen", "Nick Sogard")
+    _write(d / "trades-2027-rule-package.csv", [])
+    _write(d / "trades-2027-rule-moves.csv", [])
+    _write(d / "trades-2027-rule-ideas.csv", [listed])
+    # A row the sheet skips (no partner) sits first; then the idea already listed; then a real alternative.
+    _write(d / "trades-2027-rule-all-ideas.csv", [_row("together", "", "", ""), listed, other])
+    s = TO.from_tables(d, rp, as_of="2026-12-11", keep=(), move_names=())
+    alts = [o for o in s["offers"] if o["source"] == "alternative"]
+    assert [[p["name"] for p in o["give"]] for o in alts] == [["Nick Sogard"]]
+    assert sum(1 for o in s["offers"] if [p["name"] for p in o["give"]] == ["Jesse Winker"]) == 1

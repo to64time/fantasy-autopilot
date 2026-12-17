@@ -3,8 +3,8 @@
 1. Points: each projection scored under the league's ruleset (`scoring.py`, either reading).
 2. Replacement: the league starts 15 a day in 30 teams, so the lineup slots are filled scarcest first (C, SS, 2B, 3B,
    1B, OF x3, UT; SP x6 per team, the active roster's cap; RP x4), by projected points. A slot's replacement rate is
-   the points per opportunity (game for a hitter, start for a starter, appearance for a reliever) of the five best
-   players left over who are eligible there. Points above replacement (PAR) = opportunities x (rate - replacement
+   the points per opportunity (game for a hitter, start for a starter, appearance for a reliever) of the ten best
+   players left over (`REPL_N`) who are eligible there. Points above replacement (PAR) = opportunities x (rate - replacement
    rate), at the player's best eligible slot. Below replacement counts as 0: a team benches or cuts him.
 3. Dollars: the league's own price of a point, from its market contracts (every guaranteed 2027 salary of $2M or more
    on the 30 rosters): ($ paid above the minimum) / (their PAR). Value = PAR x that price.
@@ -240,6 +240,11 @@ def load_replacement(season: int, variant: str, path: Path | None = None) -> dic
     if not p.exists():
         return None
     body = json.loads(p.read_text())
+    if "checksum" in body:  # written by studies/values_v3.py; a hand edit or a bad merge no longer goes unseen
+        from .pt import checksum
+
+        if body["checksum"] != checksum({k: v for k, v in body.items() if k != "checksum"}):
+            raise ValueError(f"{p}: checksum does not match its contents")
     reading = body["readings"].get(variant)
     if not reading:
         return None

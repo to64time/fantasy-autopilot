@@ -32,12 +32,13 @@ import re
 from datetime import date
 from pathlib import Path
 
+from .http import write_atomic
 from . import protect as P
 
 REPO = Path(__file__).resolve().parents[3]
 OFFERS_PATH = REPO / "leagues" / "baseball" / "trade-offers.json"
 VERSION = 1
-GWINNETT = "Gwinnett Stripers"
+from .fods import GWINNETT  # noqa: E402
 # The sheet is pitched from for this many days after the finder's run; older, the agent stops and asks for a new run.
 MAX_AGE_DAYS = 21
 SOURCES = ("package", "idea", "alternative", "move")
@@ -223,10 +224,15 @@ def from_tables(trades_dir: str | Path, rosters: str | Path, season: int = 2027,
     summary_path = d / f"{pre}-summary.json"
     summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
 
-    def rows(name: str, source: str) -> list[dict]:
+    def key(r: dict) -> tuple:
+        return (r["partner"], r["gwinnett_gives"], r["gwinnett_gets"])
+
+    def rows(name: str, source: str, skip: set[tuple] = frozenset()) -> list[dict]:
         out = []
         for r in _read(d / f"{pre}-{name}.csv"):
             if r.get("kind") not in ("get", "move") or not r.get("partner"):
+                continue
+            if key(r) in skip:  # tested on the row the offer comes from, never by position (audit B-68)
                 continue
             team = r["partner"]
             out.append(_offer(source, team, teams.get(team), r.get("partner_direction") or None,
@@ -234,9 +240,8 @@ def from_tables(trades_dir: str | Path, rosters: str | Path, season: int = 2027,
                               r))
         return out
 
-    listed = {(r["partner"], r["gwinnett_gives"], r["gwinnett_gets"]) for r in _read(d / f"{pre}-ideas.csv")}
-    alternatives = [o for o, r in zip(rows("all-ideas", "alternative"), _read(d / f"{pre}-all-ideas.csv"))
-                    if (r["partner"], r["gwinnett_gives"], r["gwinnett_gets"]) not in listed]
+    listed = {key(r) for r in _read(d / f"{pre}-ideas.csv")}
+    alternatives = rows("all-ideas", "alternative", listed)
     offers = rows("package", "package") + rows("ideas", "idea") + alternatives + rows("moves", "move")
     stamp = as_of or (date.fromtimestamp(summary_path.stat().st_mtime).isoformat() if summary_path.exists()
                       else date.today().isoformat())
@@ -246,5 +251,5 @@ def from_tables(trades_dir: str | Path, rosters: str | Path, season: int = 2027,
 def write(sheet: dict, path: str | Path = OFFERS_PATH) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(sheet, indent=2) + "\n")
+    write_atomic(p, json.dumps(sheet, indent=2) + "\n")
     return p

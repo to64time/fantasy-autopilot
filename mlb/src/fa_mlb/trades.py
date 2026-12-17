@@ -39,6 +39,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .http import write_atomic
 from . import league as LG
 from . import protect as P
 from . import value as V
@@ -768,10 +769,11 @@ def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
 
     d = inputs.get("direction", {}).get("chosen", "compete")
     label = inputs.get("budget", {}).get("chosen", "under the line")
-    over = next(o for lab, _, o in O.BUDGETS if lab == label)
-    use_rs = next(r for lab, r, _ in O.BUDGETS if lab == label)
+    budgets = O.budgets_for(inputs)
+    over = next(o for lab, _, o in budgets if lab == label)
+    use_rs = next(r for lab, r, _ in budgets if lab == label)
     rs = b["best_restructure"] if use_rs else None
-    budget = b["room_after_tenders"] + over + (rs["room_2027_m"] * 1e6 if rs else 0.0)
+    budget = b["room_after_tenders"] + over + (O.restructure_dollars(rs, "room_2027") if rs else 0.0)
     gives = {id(p) for c in pk["deals"] for p in c.gives}
     gets = [p for c in pk["deals"] for p in c.gets]
     roster = [p for p in LG.roster(run.players, GWINNETT, 0) if id(p) not in gives] + gets
@@ -890,6 +892,6 @@ def write(run: Run, res: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, P
         "note": "Ideas only: nothing is proposed or posted. League data stays out of git.",
     }
     p = out / f"{pre}-summary.json"
-    p.write_text(json.dumps(summary, indent=2) + "\n")
+    write_atomic(p, json.dumps(summary, indent=2) + "\n")
     paths["summary"] = p
     return paths

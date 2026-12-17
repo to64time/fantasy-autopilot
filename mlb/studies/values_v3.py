@@ -171,13 +171,27 @@ def run(client, write: bool) -> dict:
     return res
 
 
-def write_replacement(client, lines, qsc: dict, season: int) -> Path:
-    """Decision 3: the realized replacement rates of the two seasons before `season`, in both scoring readings."""
+def unfinished(seasons, today: date | None = None) -> list[int]:
+    """The seasons whose numbers can still change: the season's window (through Nov 30) is open or settling, by the
+    same rule the cache uses (`http.window`)."""
+    from fa_mlb.http import window
+
+    return [Y for Y in seasons if window(date(Y, 11, 30), today=today)["max_age"] is not None]
+
+
+def write_replacement(client, lines, qsc: dict, season: int, today: date | None = None) -> Path:
+    """Decision 3: the realized replacement rates of the two seasons before `season`, in both scoring readings.
+    Refused while either season is unfinished: a partial season averaged in would move every value above replacement,
+    and the file would only say which seasons it used (audit B-67)."""
     ys = prior_seasons(season)
+    open_ = unfinished(ys, today)
+    if open_:
+        raise ValueError(f"replacement-{season}.json needs the whole of {', '.join(map(str, ys))}; "
+                         f"{', '.join(map(str, open_))} is not over yet")
     body: dict = {"season": season, "seasons": ys, "prereg": "studies/PREREG-values-v3.md",
                   "how": "value.replacement on every MLB player's actual season (values_v2.realized_par), "
                          "quality starts from MLB's day lines (qs.exact_counts), each slot's rate averaged",
-                  "fitted": date.today().isoformat(), "readings": {}}
+                  "fitted": date.today().isoformat(), "libraries": PT.library_versions(), "readings": {}}
     for variant in ("rule", "observed"):
         rs = scoring.variant(scoring.load_ruleset(), variant)
         by = {Y: realized_rates(lines, Y, qsc[Y], rs) for Y in ys}
@@ -185,7 +199,9 @@ def write_replacement(client, lines, qsc: dict, season: int) -> Path:
                                      "by_season": {str(Y): {s: round(by[Y][s], 6) for s in SLOTS} for Y in ys}}
     body["checksum"] = PT.checksum(body)
     path = MODEL_DIR / f"replacement-{season}.json"
-    path.write_text(json.dumps(body, indent=1) + "\n")
+    from fa_mlb.http import write_atomic
+
+    write_atomic(path, json.dumps(body, indent=1) + "\n")
     return path
 
 
@@ -199,6 +215,8 @@ def main() -> None:
     client = PoliteClient()
     if args.replacement:
         ys = prior_seasons(args.replacement)
+        if unfinished(ys):
+            raise SystemExit(f"--replacement {args.replacement}: {', '.join(map(str, unfinished(ys)))} is not over yet")
         lines_aff, _ = L.load(client, ys, (1, 11), affiliated_only=True)
         print(write_replacement(client, lines_aff, {Y: Q.exact_counts(client, Y) for Y in ys}, args.replacement))
         return
