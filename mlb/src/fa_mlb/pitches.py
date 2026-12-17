@@ -302,7 +302,10 @@ def pull_day(client: PoliteClient, root: Path, level: str, day: date, games: set
            "closed": day <= today - CLOSED_AFTER, "games_scheduled": len(games)}
     if not looks_like_csv(f.body):
         return {**rec, "status": "bad_body", "rows": 0}
-    table = parse_csv(f.body)
+    try:
+        table = parse_csv(f.body)
+    except pa.ArrowInvalid as e:  # a cut-off body: counted as a failed day and asked again by the next run
+        return {**rec, "status": "bad_body", "rows": 0, "error": str(e)[:200]}
     rows = table.num_rows
     if rows >= ROW_CAP:
         return {**rec, "status": "capped", "rows": rows}

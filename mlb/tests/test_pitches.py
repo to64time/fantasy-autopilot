@@ -199,3 +199,12 @@ def test_deadline_from_clock_time():
     assert d == start + timedelta(minutes=30)
     d2 = PX.deadline_from("07:00", None, start)
     assert start < d2 <= start + timedelta(days=1)
+
+
+def test_cut_off_body_is_a_failed_day_not_a_crash(tmp_path):
+    cut = ("\ufeff" + HEADER + "\n" + '"FF","2025-06-01"\n').encode()  # a row with 2 of 35 fields
+    res = run(tmp_path, Net({"2025-06-01": (200, cut)}))
+    assert res["failed"] == 1 and res["ok"] == 1 and res["stopped"] == "done"
+    assert not PX.Manifest(tmp_path / "work").done("MLB", date(2025, 6, 1))
+    net = Net()
+    assert run(tmp_path, net)["ok"] == 1 and net.savant_days() == ["2025-06-01"]
