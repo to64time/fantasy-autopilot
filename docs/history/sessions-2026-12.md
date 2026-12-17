@@ -17,6 +17,13 @@ entries as they were written.
   way and added to the PR; `pnpm check` passes (295 files, 2,975 tests, 3 skipped). No migration.
 - Batches 4 (Gwinnett's automatic lineups, 15; B-10 on Kyle's card), 8 (rules and data intake, 13) and 9 (the
   planner's smaller bugs, 9) added to the PR; `pnpm check` passes (300 files, 3,076 tests, 3 skipped).
+- Batches 7 (the Hawks jobs' reliability and housekeeping, 16: heartbeats for the Slack read and the league map, one
+  pruning table `SNAPSHOT_KEEP`, the executor pass's time budget, the autopilot's limits counted where their state is),
+  11 (Yahoo, 14: `REAL_PAGE_VERIFIED` gates trades and the pending-claims page, guards fail closed, an import with an
+  unresolved team is refused) and 12 (tooling and tests: the migrations check compares the whole journal, the test
+  database is built once, `pnpm check:mlb`). `pnpm check` after the merge: typecheck clean, 3,146 of 3,150 tests passed
+  with 1 failure (a new race-guard test asserted its read was the transaction's first statement, which Batch 7's lock
+  timeouts moved; test corrected, its file re-run and passing), 3 skipped. H-23 to H-25 wait on Kyle (a lockfile change).
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged

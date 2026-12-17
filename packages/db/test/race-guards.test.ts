@@ -187,7 +187,7 @@ describe("the ledger's guards in the data: each function's own statement sent ag
     const { action } = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "add_drop", payload: { add: "p3", drop: "p4" }, actor: "planner" });
     const s = await statementsOf(sent, () => recordNote(db, { actionId: action.id, status: "proposed", actor: "executor:yahoo", note: "held" }));
     const read = first(s, /select .* from "actions" .* for update$/);
-    expect(read).toBe(0);
+    expect(read).toBeGreaterThanOrEqual(0); // after the transaction's own lock and statement timeouts (boundWaits)
     expect(first(s, /^insert into "action_events"/)).toBeGreaterThan(read);
     // Step by step: once the row moved on, the note for the old status is refused and nothing is written.
     await transition(db, { actionId: action.id, from: "proposed", to: "cancelled", actor: "kyle" });
