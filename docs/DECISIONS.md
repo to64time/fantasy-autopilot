@@ -1047,3 +1047,10 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/baseball/offseason-moves.json` `bids` (Sale, Laureano, Happ, Arozarena, Bohm now; Bednar, Michael King
   answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
   the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
+
+**Dec 16** (Wed, 4:32 PM PST; the thread "Find Gwinnett's next trades")
+- On "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?": **"Hold for now"** (his card). The trade
+  agent's round 2 (PR #254: the finder's realism rules, gets only, `coreAllowed` empty, the why line, Rochester's owner)
+  stays unmerged; the live agent keeps the Dec 11 sheet until it stops (Jan 1), and no Approve can send while
+  `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
+  Musgrove + Hall); `trades.realism.coreAllowed` stays empty.

@@ -30,6 +30,8 @@ entries as they were written.
   one get, Reynolds for Musgrove + Hall (+43, 2027 -$7.4M, +$11-12.5M a season 2028-31). Asked Kyle on a card.
 - Owners: Rochester set to Brandon (U0C3VNNDLFN) from Justin's #general post of Sep 22 2026, "New redwings owner"
   (found by the Justin-questions thread in the stored digest); Sacramento still waits on Kyle.
+- Kyle's card "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?" (4:32 PM PST): **"Hold for now"**. PR
+  #254 stays open and unmerged; the Dec 11 sheet keeps running until Jan 1.
 
 ---
 

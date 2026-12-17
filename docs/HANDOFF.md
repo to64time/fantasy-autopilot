@@ -333,8 +333,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   (`leagues/baseball/rivals.json`).
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
   the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; not set as of Dec 16,
-  so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2's merge, and whether DL
-  Hall may go in the one fair get (Reynolds) or salary moves are pitched again (gets only, no core, until he says).
+  so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2 is on hold (his card,
+  Dec 16 4:32 PM PST, "Hold for now": PR #254 unmerged; the Dec 11 sheet runs until Jan 1); his word reopens it (merge
+  as is, allow DL Hall for Reynolds, or pitch salary moves again).
 - **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
   batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
   targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
