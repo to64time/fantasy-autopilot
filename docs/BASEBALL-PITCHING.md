@@ -39,6 +39,9 @@ the SP slots left empty and the best free-agent starter. The lineup's own start 
   last 15 games; the next game goes to the member whose last start is oldest, skipping one with fewer than 4 days of
   rest; a pitcher MLB has off an active roster (IL, minors: the call-ups' read) is never projected. A projected start
   is weighted by the rule's hit rate at that many days ahead (measured 2024-2026 in the study).
+- **A reliever named as the starter** (an opener, a spot start): when MLB announces a pitcher whose rates are a
+  reliever's, the week plan values that day as the day's lineup does: a start at the replacement starter's rate, never
+  less than his bullpen day, with no matchup term. A start the plan only projected is never given to a reliever.
 - **The slots** (`fillPitcherSlots`): SP-only pitchers ≤ the SP slots, RP-only ≤ the RP slots, all ≤ both: a
   transversal matroid, so taking players by value whenever the set still fits is exact (a property test checks it
   against every subset). A day's number is the expected points of the slots over which starts happen (`expectedDay`:

@@ -1633,3 +1633,37 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `held:` and not recorded.
 - `@fa/planner` `mlb/trade-agent.ts` and `apps/worker` `lib/baseball-trades.ts`: `docs/BASEBALL-TRADE-AGENT.md`.
   `@fa/planner` `nba/gm-session.ts` (`GmReplyContext`, `namesATrade`, `boundGmTimes`): `docs/GM-SESSION.md`.
+
+## Audit batch 7 (Dec 17 2026): the Hawks jobs' reliability and housekeeping
+- **Heartbeats** (`apps/worker` `lib/watchdog.ts` `WATCHED_FEEDS`): `hawks-slack` (told after 3 failed hourly reads, or
+  a silence past 9 hours) and `hawks-league` (told after 1 failed night). Both tasks run inside `withHeartbeat` and
+  beat `ok: false` on a caught failure instead of ending green. The Slack read marks the messages it owes a push before
+  it stores them (`hawks-league-talk-pushed` `pending[].unread`), so a run that throws between the two leaves the next
+  run to push them, each once; the G-League plan runs after the read whether or not it failed. The Slack directories
+  (channels, users) are stored only in a batch whose directory changed (`directory` hash); readers take the newest
+  batch that has them.
+- **`hawks-grade`**: a day waiting on a game says the game may be postponed after 2 days and is graded without it
+  after 4 (`gradedWithout` in the grade and the report). `flagDpes` pushes first and stores the flag after.
+- **One pruning table** (`lib/prune.ts` `SNAPSHOT_KEEP`: kind, days kept; the newest of each kind, league and source
+  always stays). Rebuilt copies only (Kyle, Dec 2 2026): never a raw read, a plan, a grade, a league map, the finish
+  odds or the Slack archives; the file's header lists what is never pruned. `@fa/db` `pruneLedgerSideTables` clears
+  used or expired wake-up tokens and finished read requests after 30 days; `daily-planner` clears the notices of no
+  league from before the season.
+- **The executor pass** (`lib/pass-budget.ts`): `hawks-execute` gives each section and each FODS row its time from the
+  300 s limit; what cannot finish is not started, stays `submitted`, and one more pass is started (twice at most). No
+  row is left mid-write. Lineup saves and approved moves are triggered with a head start (`priority`) in the shared
+  browser slot; the limit of one browser at a time is unchanged.
+- **Database waits** (`@fa/db` `locks.ts`, `client.ts`): every transaction that takes a row or advisory lock sets
+  `lock_timeout` 10 s and `statement_timeout` 60 s for itself (`boundWaits`; the session pooler does not carry
+  start-up settings); the driver closes idle connections after 30 s and gives up connecting after 15 s. Statements
+  outside those transactions have no server timeout.
+- **The autopilot's limits** (`@fa/autopilot`): `autoMovesPerDay` counts today's `act` verdicts in the journal
+  (`@fa/db` `autoActsSince`, fed by `decideAndRecord`), lineups and reads aside (`DAILY_CAP_EXEMPT`); a count or a
+  G-League spend nobody read lifts the move to Approve. The G-League plan checks each bid against the file's limits
+  (`gleagueBidLimits`): past `gleagueBudget` it is not recorded, over `gleagueBidMax` or `gleagueMonthMax` it never
+  goes by itself. `NOT_ENFORCED` names what no code checks (`addDropsPerWeek`); the Autopilot page prints it.
+- **Other**: the lock check's time is Pacific; Fantrax's signed-out test matches whole sign-in words only; the
+  Browserless token is cut from every connect error (`scrubBrowserlessError`); `@fa/db` `histories` reads many rows'
+  events in one query; a G-League row stranded in `proposed` holds its player for an hour; the Yahoo dispatcher ends
+  on one query when nothing is approved; Gwinnett's jobs take the tax line and Kyle's allowance from
+  `leagues/baseball/offseason-2027.json` (`lib/gwinnett-money.ts`), not their own file's copy.
