@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
 import { modelDateArg } from "./lib/cli-args";
+import { modelStampProblems, readJsonIfThere } from "./lib/model-stamp";
 import type { MlbDynastyFile } from "@fa/planner/mlb-deadline";
 
 const { values: args } = parseArgs({
@@ -54,6 +55,15 @@ const file: MlbDynastyFile = {
   columns: ["age", "surplus2027M", "competeM", "retoolM", "rebuildM", "talentRetoolM"],
   players: Object.fromEntries(Object.entries(players).sort(([a], [b]) => a.localeCompare(b))),
 };
+if (!kept) throw new Error(`${args.values}: no rostered player with a dynasty reading; nothing written`);
 const out = resolve(args.out ?? `fixtures/models/mlb-dynasty-${summary.season}.json`);
 writeFileSync(out, `${JSON.stringify(file)}\n`);
 console.log(`${out}: ${kept} rostered players; price per PAR $${summary.price_per_par.toLocaleString("en-US")}`);
+// Are the values file and the deadline plan's price from this model too (audit B-15)? Said, never changed here.
+const read = (p: string) => readFileSync(p, "utf8");
+for (const problem of modelStampProblems({
+  values: readJsonIfThere(resolve(`fixtures/models/mlb-values-${summary.season}.json`), read),
+  dynasty: file,
+  deadlinePrice: readJsonIfThere<{ value?: { pricePerPar?: number } }>(resolve(`leagues/baseball/deadline-${summary.season}.json`), read)?.value?.pricePerPar,
+  summaryPrice: summary.price_per_par,
+})) console.error(`OUT OF STEP: ${problem}`);

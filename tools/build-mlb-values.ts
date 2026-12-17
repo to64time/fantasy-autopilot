@@ -19,6 +19,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
 import { modelDateArg } from "./lib/cli-args";
+import { modelStampProblems, readJsonIfThere } from "./lib/model-stamp";
 import { type MlbValue, type MlbValuesFile, playerNameKey } from "@fa/planner/mlb-strength";
 
 const { values: args } = parseArgs({
@@ -38,6 +39,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as {
   season: number;
+  price_per_par?: number;
   variant?: string;
   playing_time?: string;
   rate_models?: string[];
@@ -118,6 +120,16 @@ const file: MlbValuesFile = {
   freeAgents,
   known: [...known].sort(),
 };
+// An empty league table (a values run that failed, audit R-32) must never become a fixture with no values.
+if (!Object.keys(players).length) throw new Error(`${args.values}: no player with points above replacement or a prospect value; nothing written`);
 const out = resolve(args.out ?? `fixtures/models/mlb-values-${summary.season}.json`);
 writeFileSync(out, `${JSON.stringify(file)}\n`);
 console.log(`${out}: ${Object.keys(players).length} rostered and ${Object.keys(file.freeAgents ?? {}).length} free agents (${hitters} hitters, ${pitchers} pitchers with PAR; ${prospects} prospect values); ${known.size} rostered ids known; ${ambiguous} shared names left out`);
+// Are the dynasty file and the deadline plan's price from this model too (audit B-15)? Said, never changed here.
+const read = (p: string) => readFileSync(p, "utf8");
+for (const problem of modelStampProblems({
+  values: file,
+  dynasty: readJsonIfThere(resolve(`fixtures/models/mlb-dynasty-${summary.season}.json`), read),
+  deadlinePrice: readJsonIfThere<{ value?: { pricePerPar?: number } }>(resolve(`leagues/baseball/deadline-${summary.season}.json`), read)?.value?.pricePerPar,
+  summaryPrice: summary.price_per_par,
+})) console.error(`OUT OF STEP: ${problem}`);
