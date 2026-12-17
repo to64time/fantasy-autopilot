@@ -216,6 +216,10 @@ def test_a_kept_player_is_never_offered_core_or_not():
     assert not may(both, {id(hall): "DL Hall"}, hall)  # keep wins over coreAllowed
     assert T.Realism.of({"trades": {"realism": {"keep": ["DL Hall"]}}}).keep == ("DL Hall",)
     assert RZ.keep == ("DL Hall",)  # Kyle's hold of Dec 16 2026, in offseason-2027.json
+    # Another spelling of his name is still him, and the deadline plan's named core is kept the same way (B-62).
+    assert not may(kept, {}, player("D.L. Hall", {"RP"}, 100, "G", [("TC", 1e6)] * 5, age=28.0))
+    named = T.Realism(core_named=("Spare",))
+    assert not may(named, {}, spare) and may(named, {}, hall)
 
 
 # --- inputs --------------------------------------------------------------------------------------------------------

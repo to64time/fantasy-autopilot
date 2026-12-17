@@ -37,16 +37,18 @@ import {
   type Talk,
   type TalkActivity,
   type TradeAgentConfig,
+  type TradeProtections,
   type TradeSheet,
   nameKey,
   parseTradeAgentConfig,
+  parseTradeProtections,
   parseTradeSheet,
   pickPitches,
   talkPostIds,
   talkPushes,
   trackTalks,
 } from "@fa/planner/mlb-trade-agent";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { composeAlert } from "@fa/notify";
 import { decideAndRecord } from "./autopilot";
 import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-slack";
@@ -73,6 +75,15 @@ export function loadTradeSheet(read: () => string = () => readFileSync(repoFile(
 /** `leagues/baseball/trade-agent.json` (the owners and the agent's settings). Throws when unreadable. */
 export function loadTradeAgentConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/trade-agent.json"), "utf8")): TradeAgentConfig {
   return parseTradeAgentConfig(JSON.parse(read()));
+}
+
+/**
+ * The names Kyle keeps (`offseason-2027.json` `trades.realism.keep`), the core he named (`deadline-2027.json`
+ * `core.named`) and the 2027 ceiling: the files the Python finder and the deadline plan read (audit B-14, B-62, B-64).
+ * Throws when either is unreadable: the pick run then pitches nothing.
+ */
+export function loadTradeProtections(read: (file: string) => string = (file) => readFileSync(repoFile(`leagues/baseball/${file}`), "utf8")): TradeProtections {
+  return parseTradeProtections(JSON.parse(read("offseason-2027.json")), JSON.parse(read("deadline-2027.json")));
 }
 
 /** Whether the league row exists (the registration): the ledger's rows need it. */
@@ -181,7 +192,7 @@ const view = (team: string, teamId: string | undefined, readAt: string, players:
 });
 
 /** Gwinnett's roster from the newest morning read that has it, the 30 rosters, and the transaction log. */
-export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; rosters: RosterView[]; activity: TalkActivity[] }> {
+export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; rosters: RosterView[]; activity: TalkActivity[]; payroll?: Record<string, number> }> {
   const reads = await latest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND, 7);
   const mine = reads.find((r) => r.payload.myTeam);
   const [league] = await latest<LeagueRostersSnapshot>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
@@ -190,7 +201,30 @@ export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; roster
     ...(mine?.payload.myTeam ? { gwinnett: view(mine.payload.myTeam.team, undefined, mine.payload.readAt, mine.payload.myTeam.players) } : {}),
     rosters: (league?.payload.teams ?? []).map((t) => view(t.team, t.teamId, league!.payload.readAt, t.players)),
     activity: activity.map((a) => ({ at: a.at, type: a.type, team: a.team, details: a.details })),
+    // FODS's own payroll by year, from the same read as the roster (the ceiling test, audit B-64).
+    ...(mine?.payload.myTeam?.financials?.["Total Payroll"] ? { payroll: mine.payload.myTeam.financials["Total Payroll"] } : {}),
   };
+}
+
+/**
+ * What Gwinnett's open free-agent bids hold of the budget: each player's newest bid row that waits for Approve, waits
+ * for its send or was confirmed on FODS, at its AAV. A bid that became a signing is in FODS's payroll too, so this can
+ * count it twice: that only holds a pitch back, never lets one through.
+ */
+export async function openBidsHeld(db: Db): Promise<number> {
+  const rows = await db
+    .select({ payload: actions.payload, createdAt: actions.createdAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "fa_bid"), inArray(actions.status, ["awaiting_approval", "submitted", "confirmed"])));
+  const newest = new Map<string, { at: number; aav: number }>();
+  for (const r of rows) {
+    const p = r.payload as { player?: unknown; aav?: unknown } | null;
+    if (typeof p?.player !== "string" || typeof p.aav !== "number" || !(p.aav > 0)) continue;
+    const at = new Date(r.createdAt).getTime();
+    const key = nameKey(p.player);
+    if (!newest.has(key) || newest.get(key)!.at < at) newest.set(key, { at, aav: p.aav });
+  }
+  return [...newest.values()].reduce((n, b) => n + b.aav, 0);
 }
 
 /** Owners who have left the AAA Slack (the newest directory read). */
@@ -218,6 +252,8 @@ export interface PlanPitchesDeps {
   anyHour?: boolean;
   /** False when `SLACK_BASEBALL_SEND_TOKEN` is not set: each push then says an Approve waits for it. */
   sendReady?: boolean;
+  /** The kept and core names and the ceiling (default: the two plan files, `loadTradeProtections`). */
+  protect?: TradeProtections;
 }
 
 /** The push's line while the send token is missing (Dec 16 2026: none was set, so no approved pitch could go). */
@@ -245,17 +281,31 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
     const [talksSnap] = await latest<TalksSnapshot>(db, BASEBALL_TRADE_TALKS_KIND);
     const fods = await fodsViews(db);
     const today = pacificDay(deps.now);
-    result = pickPitches({
-      sheet,
-      config,
-      now: deps.now,
-      today,
-      rows: toPitchRows(rows),
-      talks: talksSnap?.payload.talks ?? [],
-      ...(fods.gwinnett ? { gwinnett: fods.gwinnett } : {}),
-      rosters: fods.rosters,
-      goneUsers: await goneUsers(db),
-    });
+    // Who is never offered, and the ceiling: unreadable, nothing is picked (never a pick without the list).
+    let protect: TradeProtections | undefined;
+    let unread: string | undefined;
+    try {
+      protect = deps.protect ?? loadTradeProtections();
+    } catch (e) {
+      unread = (e as Error).message;
+      deps.warn?.("baseball trade agent: the kept and core names could not be read", { error: unread });
+    }
+    const payroll = protect ? fods.payroll?.[String(protect.season)] : undefined;
+    result = !protect
+      ? { picks: [], skipped: [], stop: `the kept and core names could not be read (${unread}): nothing is pitched without them` }
+      : pickPitches({
+          sheet,
+          config,
+          now: deps.now,
+          today,
+          rows: toPitchRows(rows),
+          talks: talksSnap?.payload.talks ?? [],
+          ...(fods.gwinnett ? { gwinnett: fods.gwinnett } : {}),
+          rosters: fods.rosters,
+          goneUsers: await goneUsers(db),
+          protect,
+          money: { ...(payroll !== undefined ? { payroll2027: payroll } : {}), heldBids: await openBidsHeld(db) },
+        });
     const sent = toSentPitches(rows);
     const picks: AgentSnapshot["picks"] = [];
     for (const p of result.picks) {

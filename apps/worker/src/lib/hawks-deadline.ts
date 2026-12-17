@@ -15,6 +15,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { myPicksOf } from "./hawks-brainstorm";
 import type { BuildContext } from "./hawks-brainstorm";
 import { repoFile } from "./env";
+import { PITCH_HELD } from "./pitch-send";
 
 export const DEADLINE_KIND = "hawks-deadline";
 const HAWKS = "hawks";
@@ -35,12 +36,13 @@ const PITCHED = ["ask", "act", "veto", "wait"];
 /** Every deadline pitch the trade agent journaled for Kyle, by its key, with the day (PT) of the first. */
 export async function deadlinePitches(db: Db): Promise<Map<string, string>> {
   const rows = await db
-    .select({ key: sql<string>`${autopilotDecisions.facts}->>'ideaKey'`, at: autopilotDecisions.createdAt })
+    .select({ key: sql<string>`${autopilotDecisions.facts}->>'ideaKey'`, at: autopilotDecisions.createdAt, result: autopilotDecisions.result })
     .from(autopilotDecisions)
     .where(and(eq(autopilotDecisions.leagueId, HAWKS), eq(autopilotDecisions.kind, "trade_pitch"), like(sql`${autopilotDecisions.facts}->>'ideaKey'`, "deadline|%"), inArray(autopilotDecisions.outcome, PITCHED)));
   const out = new Map<string, string>();
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
-  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key)) out.set(r.key, day(r.at));
+  // A pitch a per-owner limit held (audit B-22) was never put in front of Kyle: its target stays due.
+  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key) && !r.result?.startsWith(PITCH_HELD)) out.set(r.key, day(r.at));
   return out;
 }
 

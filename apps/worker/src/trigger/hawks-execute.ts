@@ -14,7 +14,7 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, expireLapsed, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -30,7 +30,7 @@ import { openFods } from "../lib/hawks-reads";
 import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
-import { sendSubmittedPitches } from "../lib/pitch-send";
+import { pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
@@ -194,8 +194,16 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     if (result.outcome === "confirmed") {
       const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
+      const platformRef = `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef });
       await archiveReads();
+      if (!r.ok && result.posted) {
+        // The row ended while the save was under way (his Reject, an expiry) and Fantrax took it (audit B-06).
+        const ended = r.reason === "status-mismatch" ? (r.current ?? "gone") : r.reason;
+        const message = `A Hawks lineup for ${rowDay} was saved on Fantrax although its row was ${ended} while it was being saved (${note}). The ledger keeps "${ended}"; set the lineup back on Fantrax if you did not want it.`;
+        const told = await reportWriteAfterEnd(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, actor, note: message, platformRef }).catch(() => undefined);
+        if (told?.exceptionId) report.raised.push({ id: told.exceptionId, kind: WROTE_AFTER_END, created: !!told.created, push: { title: `Hawks: a lineup was saved although ${ended === "cancelled" ? "you cancelled it" : `it had ${ended}`}`, body: message } });
+      }
       report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;
     }
@@ -410,7 +418,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
-        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.ask ? "Questions to the commissioner" : r.reply ? "Reply" : "Trade pitch"} ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
+        await notifyHawks(db, { group: "outcome", kind: "trade-pitch-outcome", mode: "info", priority: 3, actionId: r.actionId, title: `${r.ask ? "Questions to the commissioner" : r.reply ? "Reply" : "Trade pitch"} ${pitchOutcomeWords(r)}`, body: r.note }).catch((e: unknown) => logger.warn("pitch outcome push failed", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.error("trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });
@@ -423,7 +431,7 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       if (sent.length) logger.info("gwinnett trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
-        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${r.outcome === "confirmed" ? "sent" : "not sent"}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
+        await notifyTradeAgent(db, { kind: "baseball-trade-pitch-outcome", mode: "info", actionId: r.actionId, title: `Gwinnett trade pitch ${pitchOutcomeWords(r)}`, body: r.note, noticeId: `baseball-trade-pitch-outcome-${r.actionId}`, warn: (m, d) => logger.warn(m, d) }).catch((e: unknown) => logger.warn("gwinnett pitch outcome push failed", { error: (e as Error).message }));
       }
     } catch (e) {
       logger.error("gwinnett trade pitch send failed; approved pitches stay approved", { error: (e as Error).message });

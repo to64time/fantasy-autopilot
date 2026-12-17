@@ -1602,3 +1602,24 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   the `hawks-executor` concurrency slot, 2 attempts, `fetchJsonsInBrowser` with a 75 s budget). Started from
   `hawks-execute`'s pass with a global idempotency key. About 1 Browserless unit a read.
 - `apps/web` `app/baseball/news/page.tsx`: the newest read, linked from `/baseball`.
+
+## Audit batch 3 (Dec 17 2026): messages sent as Kyle, and the trade agents
+- `@fa/core` `protected.ts`: the one protected-player matcher (`isProtectedPlayer`, `protectedAmong`,
+  `protectedNamedIn`; case, accents, punctuation, suffixes and initials set aside). `@fa/autopilot` `isUntouchable`,
+  the Brainstorm, the league map's gives, the counter reply, the dynasty plan, the Hawks' pickups (`withoutProtectedDrops`),
+  the GM session's checks and the baseball trade agent all use it; `mlb/src/fa_mlb/protect.py` is its Python twin.
+- `@fa/connectors-slack` `sender.ts`: `SlackNoAnswerError` (no answer from Slack: the DM is re-read once; `SentDm.uncertain`
+  when that cannot tell), `slackPlainText` / `sameSlackText` (the re-read compares text with Slack's escaping set aside).
+- `@fa/db`: `claimNote` (a note taken as a claim in one step under the row's lock), `recordWriteAfterEnd` and
+  `reportWriteAfterEnd` (`after-end.ts`: a write the platform shows after the row ended is an event with the platform
+  ref on the ended row and a non-blocking `wrote-after-end` exception; no new status).
+- `apps/worker` `lib/pitch-send.ts`: every recorded pitch waits for Approve whatever the tier; `sendSubmittedPitches`
+  sends only a row whose history holds Kyle's approve event, claims "sending" with `claimNote` (a fresh claim is another
+  pass's, a stale one ends failed as "posted or not, unknown"), ends an uncertain send failed with a note starting
+  `posted` and never resends; `pitchOutcomeWords` gives the push its title. `hawks-execute` and the Yahoo executor
+  report a write after a cancel the same way.
+- `apps/worker` `lib/trade-agent.ts`: the Hawks' pitches are judged with each owner's state (`ownerStates`: open rows,
+  today's sends, the last send), so `pitchesPerOwnerPerDay` and `followUpQuietHours` apply; a held pitch is journaled
+  `held:` and not recorded.
+- `@fa/planner` `mlb/trade-agent.ts` and `apps/worker` `lib/baseball-trades.ts`: `docs/BASEBALL-TRADE-AGENT.md`.
+  `@fa/planner` `nba/gm-session.ts` (`GmReplyContext`, `namesATrade`, `boundGmTimes`): `docs/GM-SESSION.md`.

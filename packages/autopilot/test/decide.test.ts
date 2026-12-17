@@ -131,6 +131,19 @@ describe("helpers", () => {
     expect(isUntouchable("Nikola Jokić", ["nikola jokic"])).toBe(true);
     expect(isUntouchable("Peterson Smith", ["Peterson"])).toBe(false);
   });
+  it("refuses another spelling of an untouchable's name (audit B-17)", () => {
+    const real = { ...policy, leagues: { hawks: { ...policy.leagues.hawks!, limits: { ...policy.leagues.hawks!.limits, untouchable: ["Darryn Peterson"] } } } };
+    for (const name of ["Darryn Peterson", "D. Peterson", "Darryn Peterson Jr.", "darryn peterson", "Peterson"]) {
+      const v = decide(real, pitch({ outgoing: ["Achiuwa", name] }), base);
+      expect(v.outcome, name).toBe("refuse");
+      expect(v.reasons.at(-1)).toBe(`${name} is untouchable`);
+    }
+    // Another Peterson, and anyone else, still goes to his Approve as before.
+    expect(decide(real, pitch({ outgoing: ["Marcus Peterson"] }), base).outcome).toBe("ask");
+    expect(decide(real, pitch({ outgoing: ["Achiuwa"] }), base).outcome).toBe("ask");
+    expect(isUntouchable("Jaren Jackson", ["Jaren Jackson Jr."])).toBe(true);
+    expect(isUntouchable("Nikola Jokic Jr.", ["Nikola Jokić"])).toBe(true);
+  });
   it("wraps quiet hours past midnight", () => {
     expect(inQuietHours(23, [23, 8])).toBe(true);
     expect(inQuietHours(7, [23, 8])).toBe(true);

@@ -13,6 +13,7 @@
  *   never    → refused;
  *   shadow   → decide and log what would have happened, never act (every new kind starts here).
  */
+import { isProtectedPlayer } from "@fa/core";
 import { z } from "zod";
 
 export const TIERS = ["shadow", "auto", "veto", "approve", "kyle", "never"] as const;
@@ -68,7 +69,7 @@ const limitsSchema = z
     gleagueBudget: z.number().nonnegative().optional(),
     /** The payroll line no move may cross without Approve: a ruleset line's name ("tax", "apron1", "apron2"). */
     payrollCeiling: z.enum(["tax", "apron1", "apron2"]).optional(),
-    /** Players never sent away, matched on the name (case and accents ignored, a last name alone matches). */
+    /** Players never sent away, matched on the name by `@fa/core` `matchesProtected` (case, accents, a suffix and an initial set aside; a last name alone matches). */
     untouchable: z.array(z.string().min(1)).optional(),
     /** The least dynasty value a trade may leave the Hawks with, on the front office's weights (0 = never lose value). */
     tradeValueFloor: z.number().optional(),
@@ -180,23 +181,13 @@ export interface Verdict {
 const RANK: Record<Exclude<Tier, "shadow">, number> = { auto: 0, veto: 1, approve: 2, kyle: 3, never: 4 };
 const OUTCOME_OF: Record<Tier, Outcome> = { shadow: "log", auto: "act", veto: "veto", approve: "ask", kyle: "kyle", never: "refuse" };
 
-function norm(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Whether a player is on the untouchable list: the full name, or a listed last name alone. */
+/**
+ * Whether a player is on the untouchable list, by the one matcher every part of the system uses (`@fa/core`
+ * `matchesProtected`; audit H-17, B-17): another spelling of his name ("D. Peterson", "Darryn Peterson Jr.") is still
+ * him, and a name that could be him is refused rather than let through.
+ */
 export function isUntouchable(player: string, list: readonly string[]): boolean {
-  const p = norm(player);
-  return list.some((u) => {
-    const n = norm(u);
-    return p === n || (!n.includes(" ") && p.split(" ").at(-1) === n);
-  });
+  return isProtectedPlayer(player, list);
 }
 
 /** The Pacific hour of a time (0-23). */
@@ -210,7 +201,7 @@ export function inQuietHours(h: number, [start, end]: readonly [number, number])
 }
 
 /** The next whole hour at which quiet hours end. */
-function quietEnds(now: Date, end: number): Date {
+export function quietEnds(now: Date, end: number): Date {
   const t = new Date(now.getTime());
   t.setUTCMinutes(0, 0, 0);
   for (let i = 0; i < 25; i++) {

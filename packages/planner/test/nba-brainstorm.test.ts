@@ -147,6 +147,22 @@ describe("the Hawks' trade brainstorm", () => {
     expect(byTimeline).toBeGreaterThan(0);
   });
 
+  it("never offers an untouchable whose name is spelled another way on the platform (audit H-17)", () => {
+    // Fantrax carries a suffix and no accent; the front office's list an accent and no suffix.
+    const fx = me();
+    const renamed = { ...fx, players: fx.players.map((p) => (p.name === "Kyle Kuzma" ? { ...p, name: "Kyle Kuzma Jr." } : p)) };
+    const listed = { ...rules, untouchable: ["Darryn Peterson", "Kylé Kuzma"] };
+    const b = brainstormTrades(base({ me: renamed, rules: listed }));
+    const given = b.ideas.flatMap((i) => i.versions.flatMap((v) => v.giveNames));
+    expect(given).not.toContain("Kyle Kuzma Jr.");
+    expect(b.ideas.filter((i) => i.kind === "sell").map((i) => i.focus.name)).not.toContain("Kyle Kuzma Jr.");
+    // Without his name on the list he is sold, as the test below shows: the list is what holds him.
+    expect(brainstormTrades(base({ me: renamed })).ideas.some((i) => i.focus.name === "Kyle Kuzma Jr.")).toBe(true);
+    // An inquiry about him gets no counter either.
+    const kuz = renamed.players.find((p) => p.name === "Kyle Kuzma Jr.")!;
+    expect(inquiryCounters(base({ me: renamed, rules: listed }), { teamId: base().teams[0]!.teamId, focusId: kuz.id })).toMatchObject({ untouchable: true, versions: [] });
+  });
+
   it("never offers Darryn Peterson, and sells the contracts ending this season plus Cam Thomas by name", () => {
     const b = brainstormTrades(base());
     expect(b.ideas.flatMap((i) => i.versions.flatMap((v) => v.giveNames))).not.toContain("Darryn Peterson");

@@ -271,3 +271,4 @@ export interface MarketSnapshot {
   /** Rows that did not resolve to exactly one canonical id; nothing is guessed. */
   unresolved: Array<{ name: string; yahooId: string; owner: string; reason: string }>;
 }
+export * from "./protected";

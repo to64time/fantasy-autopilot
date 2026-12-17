@@ -2,15 +2,20 @@
  * Trade pitches as moves (Kyle, Dec 6 2026: "i want you to send them but not say sent using claude"). A pitch the
  * autopilot lets go ahead (`ask`, `veto` or `act`) becomes a Hawks `trade_propose` row in the ledger, its payload the
  * exact message and where it goes (Kyle's DM with that owner); the idempotency key (league, day, type, payload) makes a
- * second row for the same message on the same day impossible. `ask` waits for his Approve; `veto` and `act` are
- * submitted by the autopilot (a veto row at its due time, unless he taps Stop or Reject first).
+ * second row for the same message on the same day impossible. Every row waits for his Approve, whatever the tier in
+ * `autopilot.json` says (audit S-03: a message goes out as Kyle only after his tap on that message; `veto` and `act`
+ * are recorded as asks, and the sender refuses a row with no approve event of his).
  *
  * `sendSubmittedPitches` is the executor (run by `hawks-execute`, 9 AM-7 PM Pacific): one Slack post per approved row,
- * with the send token, re-read from Slack before it reads `confirmed`. A "sending" note is written first, so a pass that
- * dies mid-send never sends again: the next pass finds the note and closes the row failed for Kyle to check.
+ * with the send token, re-read from Slack before it reads `confirmed`. A "sending" claim is written first (`claimNote`,
+ * one winner under the row's lock: audit R-10), so two passes never both send and a pass that dies mid-send never sends
+ * again: a later pass finds the claim and closes the row failed for Kyle to check. A send Slack never answered is
+ * settled by the DM's re-read, else closed as "may have been sent" (audit B-08). A row Kyle cancelled, or that expired,
+ * while its send was under way keeps that status; the ledger gets an event with what Slack shows, an exception that
+ * holds nothing, and Kyle is told (audit B-06).
  */
-import { AUTO_ACTOR, type ActionType } from "@fa/core";
-import { type Db, type FirstStep, actions, history, isPaused, recordIntent, recordNote, transition } from "@fa/db";
+import { type ActionType, isKyleActor } from "@fa/core";
+import { type Db, type FirstStep, actions, WROTE_AFTER_END, claimNote, databaseNow, history, isPaused, recordIntent, recordNote, reportWriteAfterEnd, transition } from "@fa/db";
 import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
@@ -26,6 +31,18 @@ const TYPE: ActionType = "trade_propose";
 export const SEND_TYPES = ["trade_propose", "league_message"] as const satisfies readonly ActionType[];
 const SENDING = "sending to Slack";
 const ACTOR = "executor:slack";
+/**
+ * A claim older than this with no outcome is a pass that died mid-send (a send is at most four Slack calls of 20
+ * seconds each); a younger one is another pass sending right now, and the row is left to it.
+ */
+export const SEND_CLAIM_STALE_MS = 3 * 60_000;
+/** The exception (it holds nothing) for a message that went out although its row had ended (audit B-06). */
+export const SENT_AFTER_END = WROTE_AFTER_END;
+/**
+ * How a journal row's result starts when a per-owner limit held a pitch (audit B-22: no row, no push that night): the
+ * trade agent and the deadline board read it as not pitched, so it comes back once the limit allows.
+ */
+export const PITCH_HELD = "held:";
 /** The note on a row once its Approve push went out (the 9 AM run never pushes it again). */
 export const PITCH_PUSHED = "pitch pushed to Kyle";
 const PUSHED = PITCH_PUSHED;
@@ -94,12 +111,12 @@ export async function recordPitch(db: Db, p: { payload: PitchPayload; day: strin
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window.
   const expires = new Date((p.dueAt ?? p.now).getTime() + (p.outcome === "ask" ? 24 : 12) * 3_600_000);
   // The row's first step, in the insert's transaction; a row an earlier run left `proposed` takes it now (audit R-01).
-  const firstStep: FirstStep =
-    p.outcome === "ask"
-      ? { to: "awaiting_approval", actor: "notifier", note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle` }
-      : p.outcome === "act"
-        ? { to: "submitted", actor: AUTO_ACTOR, note: "trade pitch: the autopilot's tier sends it" }
-        : { to: "awaiting_approval", actor: "notifier", note: `trade pitch on veto: sent at ${p.dueAt?.toISOString()} unless Kyle stops it` };
+  // Never submitted here (audit S-03): whatever the tier, a message as Kyle waits for his own Approve.
+  const firstStep: FirstStep = {
+    to: "awaiting_approval",
+    actor: "notifier",
+    note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle${p.outcome === "ask" ? "" : ` (the tier said ${p.outcome}; a message still waits for his tap)`}`,
+  };
   const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
   return rec;
 }
@@ -108,10 +125,29 @@ export interface PitchSendResult {
   actionId: string;
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
+  /**
+   * Whether the message reached Slack, for the push: "maybe" when Slack never answered and the re-read could not tell
+   * (audit B-08: never worded as "not sent"). Absent on a skipped row.
+   */
+  sent?: "yes" | "no" | "maybe";
+  /** The status the row had ended in when its send went through anyway (audit B-06): the push says so. */
+  afterEnd?: string;
   /** A reply (to a counter, or the GM session's), not a pitch (for the outcome push's title). */
   reply?: boolean;
   /** An "Ask Memphis" DM (for the outcome push's title). */
   ask?: boolean;
+}
+
+/** The end of an outcome push's title: "sent", "not sent", "may have been sent: check the DM", "sent although you cancelled it". */
+export function pitchOutcomeWords(r: Pick<PitchSendResult, "outcome" | "sent" | "afterEnd">): string {
+  if (r.afterEnd) return r.afterEnd === "cancelled" ? "sent although you cancelled it" : `sent although it had ${r.afterEnd}`;
+  if (r.sent === "maybe") return "may have been sent: check the DM";
+  return r.sent === "yes" || r.outcome === "confirmed" ? "sent" : "not sent";
+}
+
+/** Kyle's own Approve is on the row (audit S-03): a step to `submitted` made by him (the site, an alert link, Slack). */
+export function approvedByKyle(events: ReadonlyArray<{ fromStatus: string | null; toStatus: string; actor: string }>): boolean {
+  return events.some((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted" && isKyleActor(e.actor));
 }
 
 /**
@@ -178,15 +214,24 @@ export async function sendSubmittedPitches(
     noSender?: string;
     /** The workspace the sender's token is for (the caller checked it): a row naming another is never sent with it. */
     workspace?: string;
+    /** How old a "sending" claim with no outcome must be to count as a pass that died (default `SEND_CLAIM_STALE_MS`). */
+    claimStaleMs?: number;
   } = {},
 ): Promise<PitchSendResult[]> {
   const league = opts.leagueId ?? HAWKS;
+  const staleMs = opts.claimStaleMs ?? SEND_CLAIM_STALE_MS;
   const rows = await db.select().from(actions).where(and(eq(actions.leagueId, league), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "submitted")));
   const out: PitchSendResult[] = [];
   for (const a of rows) {
     const payload = a.payload as Partial<PitchPayload>;
     if (payload.channel !== "slack-dm" || !payload.to || !payload.text) continue;
-    const done = (outcome: PitchSendResult["outcome"], note: string) => out.push({ actionId: a.id, outcome, note, ...(payload.reply || payload.gm ? { reply: true } : {}), ...(payload.ask ? { ask: true } : {}) });
+    const done = (outcome: PitchSendResult["outcome"], note: string, more: Pick<PitchSendResult, "sent" | "afterEnd"> = {}) =>
+      out.push({ actionId: a.id, outcome, note, ...(outcome === "skipped" ? {} : { sent: outcome === "confirmed" ? ("yes" as const) : ("no" as const) }), ...more, ...(payload.reply || payload.gm ? { reply: true } : {}), ...(payload.ask ? { ask: true } : {}) });
+    /** Close the row failed; a row that moved on meanwhile (his Reject) is left as it is and says nothing more. */
+    const fail = async (note: string, more: Pick<PitchSendResult, "sent"> = {}) => {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: ACTOR, note });
+      done(r.ok ? "failed" : "skipped", r.ok ? note : `${note} (the row had already moved on)`, r.ok ? more : {});
+    };
     if (await isPaused(db, league, a.type)) {
       done("skipped", "paused");
       continue;
@@ -200,10 +245,22 @@ export async function sendSubmittedPitches(
       done(r.ok ? "failed" : "skipped", "expired unsent");
       continue;
     }
-    if ((await history(db, a.id)).some((e) => e.note === SENDING)) {
-      const note = "a pass stopped while sending: it may have gone out, so it is not sent again; check the DM";
-      await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: ACTOR, note });
-      done("failed", note);
+    const events = await history(db, a.id);
+    // The floor under every tier (audit S-03): no Approve of Kyle's own on the row, no send.
+    if (!approvedByKyle(events)) {
+      await fail("no Approve from Kyle on this row: not sent (a message goes out as him only after his tap)");
+      continue;
+    }
+    // A claim already on the row: another pass is sending it right now, or one died mid-send (then it may have gone
+    // out: closed failed for Kyle to check, never sent again). "posted" first: the ledger reads the row as one that
+    // may have reached the platform (`mayHaveReachedPlatform`).
+    const held = async (at: Date) => {
+      if ((await databaseNow(db)).getTime() - at.getTime() < staleMs) done("skipped", "another pass is sending it now");
+      else await fail("posted or not, unknown: a pass stopped while sending, so it may have gone out and is not sent again; check the DM", { sent: "maybe" });
+    };
+    const earlier = events.find((e) => e.note === SENDING);
+    if (earlier) {
+      await held(new Date(earlier.at));
       continue;
     }
     if (sender && payload.workspace && payload.workspace !== opts.workspace) {
@@ -214,27 +271,39 @@ export async function sendSubmittedPitches(
       done("skipped", opts.noSender ?? "SLACK_SEND_TOKEN is not set (docs/SETUP.md §15)");
       continue;
     }
-    if (!(await recordNote(db, { actionId: a.id, status: "submitted", actor: ACTOR, note: SENDING }))) {
-      done("skipped", "the row moved on before sending");
+    // The claim: one pass sends this row, ever (audit R-10). Two passes that both read no claim above get one winner.
+    const claim = await claimNote(db, { actionId: a.id, status: "submitted", actor: ACTOR, note: SENDING });
+    if (!claim.claimed) {
+      if (claim.reason === "status-mismatch") done("skipped", "the row moved on before sending");
+      else await held(claim.at);
       continue;
     }
     let sent: SentDm;
     try {
       sent = await sender.sendDm(payload.to, payload.text);
     } catch (e) {
-      // Slack refused the post: nothing went out. Closed failed, never retried blindly (hard rule 4).
-      const note = `Slack refused it, nothing sent: ${(e as Error).message}${e instanceof SlackAuthError ? " (the send token)" : ""}`;
-      await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: ACTOR, note });
-      done("failed", note);
+      // Slack refused the post (`ok: false`, a 4xx) or the DM could not be opened: nothing went out. Closed failed,
+      // never retried blindly (hard rule 4).
+      await fail(`Slack refused it, nothing sent: ${(e as Error).message}${e instanceof SlackAuthError ? " (the send token)" : ""}`);
       continue;
     }
     if (sent.verified) {
-      await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: ACTOR, note: `sent to ${payload.team}, re-read from Slack`, platformRef: `${sent.channel}:${sent.ts}` });
-      done("confirmed", `sent to ${payload.team}`);
+      const platformRef = `${sent.channel}:${sent.ts}`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: ACTOR, note: `sent to ${payload.team}, re-read from Slack${sent.note ? ` (${sent.note})` : ""}`, platformRef });
+      if (r.ok) {
+        done("confirmed", `sent to ${payload.team}`);
+        continue;
+      }
+      // The row ended while the send was under way (his Reject, an expiry): Slack has the message all the same (B-06).
+      const ended = r.reason === "status-mismatch" ? (r.current ?? "gone") : r.reason;
+      const label = pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) });
+      const note = `${label}: sent to ${payload.team} although the row was ${ended}: the message is in the DM (${platformRef}), re-read from Slack. It cannot be unsent here; delete it in Slack or tell ${payload.toName ?? "the owner"} if you did not mean it.`;
+      await reportWriteAfterEnd(db, { leagueId: league, actionId: a.id, actor: ACTOR, note, platformRef }).catch(() => undefined);
+      done("failed", note, { sent: "yes", afterEnd: ended });
+    } else if (sent.uncertain) {
+      await fail(`posted, maybe: ${sent.note}. It may have been sent, so it is not sent again: check the DM with ${payload.toName ?? `${payload.team}'s owner`}`, { sent: "maybe" });
     } else {
-      const note = `Slack took it (${sent.channel}:${sent.ts || "no ts"}) but the re-read did not confirm it (${sent.note}); not sent again: check the DM`;
-      await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: ACTOR, note });
-      done("failed", note);
+      await fail(`posted to Slack (${sent.channel}:${sent.ts || "no ts"}) but the re-read did not confirm it (${sent.note}); not sent again: check the DM`, { sent: "maybe" });
     }
   }
   return out;
