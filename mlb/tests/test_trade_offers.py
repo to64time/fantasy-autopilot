@@ -125,3 +125,44 @@ def test_sheet_from_a_finder_result():
     assert o["give"] == [{"name": "Jake Cronenworth", "fodsId": "id-Jake Cronenworth", "cover": 0.5},
                          {"name": "Joe Musgrove", "fodsId": "id-Joe Musgrove"}]
     assert o["gwinnettGainM"] == 11.0 and o["partnerGainM"] == 11.5 and o["mayLookLopsided"] is True
+
+
+def test_an_offer_giving_a_core_player_kyle_named_may_be_pitched():
+    from types import SimpleNamespace
+
+    from fa_mlb import trades as T
+
+    def pv(name, team):
+        return SimpleNamespace(name=name, fods=SimpleNamespace(fods_id=f"id-{name}", team=team), age=30.0,
+                               elig={"OF"}, seasons=[])
+
+    hall, mus, rey = pv("DL Hall", "Gwinnett Stripers"), pv("Joe Musgrove", "Gwinnett Stripers"), pv(
+        "Bryan Reynolds", "Syracuse Mets")
+    deal = T.Idea("get", "Syracuse Mets", [rey], [mus, hall], {}, 8.8e6, 13.1e6, 13.1e6, 13.1e6, -5e6, 43.4,
+                  [-7.4e6, 0, 0, 0, 0], True, ["DL Hall"], 0.87, "OF")
+    run = SimpleNamespace(season=2027, teams=[{"team": "Syracuse Mets", "team_id": "s-1"}])
+    team = SimpleNamespace(direction="rebuild", why="Slack", division="NL East", wants=[])
+
+    def sheet(rz):
+        f = SimpleNamespace(teams={"Syracuse Mets": team}, rz=rz, run=run, budget_2027=None)
+        res = {"finder": f, "package": {"deals": []}, "ideas": [deal], "all_ideas": [deal], "moves": []}
+        return TO.from_result(res, run, as_of="2026-12-16")["offers"][0]
+
+    assert sheet(T.Realism(core_gives=False))["givesCore"] == ["DL Hall"]
+    assert "allowCore" not in sheet(T.Realism(core_gives=False))
+    assert sheet(T.Realism(core_gives=False, core_allowed=("DL Hall",)))["allowCore"] is True
+
+
+def test_an_offer_carries_the_slot_it_fills_and_the_partners_player_for_player_ratio():
+    row = _row("get", "Durham Bulls", "Drew Rasmussen", "Nick Sogard + Luis Gil")
+    row.update({"fills_2027": "SP", "partner_talent_ratio": "1.13"})
+    o = TO._offer("idea", "Durham Bulls", "d-1", "rebuild", [{"name": "Nick Sogard"}], [{"name": "Drew Rasmussen"}], row)
+    assert o["fills2027"] == "SP" and o["partnerTalentRatio"] == 1.13
+    bare = TO._offer("move", "Durham Bulls", "d-1", "rebuild", [{"name": "Nick Sogard"}], [], _row("move", "Durham Bulls", "nothing", "Nick Sogard"))
+    assert "fills2027" not in bare and "partnerTalentRatio" not in bare
+
+
+def test_the_sheet_says_which_roster_the_gets_were_judged_on():
+    sheet = TO._sheet([], "2026-12-16", None, TO.NOTE, "today")
+    assert sheet["base"].startswith("Gwinnett as it stands on FODS")
+    assert "base" not in TO._sheet([], "2026-12-16", None, TO.NOTE)
