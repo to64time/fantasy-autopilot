@@ -10,6 +10,7 @@ import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
 import { openFods } from "../lib/hawks-reads";
+import { fodsSessionState } from "../lib/fods-session";
 import { armWakeup } from "../lib/wake";
 import { BASEBALL_MOVES_TASK, notifyGwinnett, runBaseballMoves } from "../lib/baseball-moves";
 import { HAWKS_EXECUTE_NOW } from "./hawks-daily";
@@ -24,9 +25,10 @@ export const baseballMoves = task({
   run: async (payload: { reason?: string; force?: boolean } | undefined) => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
+      const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
       const r = await runBaseballMoves(db, {
         now: new Date(),
-        openFods: () => openFods(),
+        openFods: () => openFods({ state }),
         notify: (p) => notifyGwinnett(db, { group: p.mode === "approve" ? "decision" : "intel", kind: "baseball-moves", ...p }, { warn: (m, d) => logger.warn(m, d) }),
         arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn: (m, d) => logger.warn(m, d) }),
         warn: (m, d) => logger.warn(m, d),

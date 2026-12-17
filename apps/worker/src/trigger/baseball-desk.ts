@@ -11,6 +11,7 @@ import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
 import { openFods } from "../lib/hawks-reads";
+import { fodsSessionState } from "../lib/fods-session";
 import { push } from "../lib/push";
 import { baseballDeskFailed, runBaseballDesk } from "../lib/baseball-desk";
 import { hawksExecutorLimit } from "./hawks-execute";
@@ -32,7 +33,9 @@ export const baseballDesk = task({
         { warn: (m, d) => logger.warn(m, d) },
       ).then(() => undefined);
     try {
-      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods(), notify, ...(payload?.rosters ? { rosters: true } : {}), ...(payload?.force ? { force: true } : {}) });
+      // The kept FODS session and whether the stored login is on hold (lib/fods-session.ts).
+      const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
+      const r = await runBaseballDesk(db, { now: new Date(), openFods: () => openFods({ state }), notify, ...(payload?.rosters ? { rosters: true } : {}), ...(payload?.force ? { force: true } : {}) });
       logger.info("baseball desk", { reason: payload?.reason, note: r.note, matters: r.desk?.matters });
       return { note: r.note };
     } catch (e) {

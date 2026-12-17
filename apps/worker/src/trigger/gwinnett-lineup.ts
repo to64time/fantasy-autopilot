@@ -14,6 +14,7 @@ import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { GWINNETT, GWINNETT_LINEUP_TASK, runGwinnettLineup } from "../lib/gwinnett";
 import { openFods } from "../lib/hawks-reads";
+import { fodsSessionState } from "../lib/fods-session";
 import { push } from "../lib/push";
 import { armWakeup } from "../lib/wake";
 import { HAWKS_EXECUTE_NOW } from "./hawks-daily";
@@ -56,11 +57,12 @@ export const gwinnettLineup = task({
     const kind = payload?.kind ?? "morning";
     const { db, close } = openPostgres(env.databaseUrl());
     try {
+      const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
       const r = await runGwinnettLineup(db, {
         now: new Date(),
         kind,
         fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
-        openFods: () => openFods({ writes: ["baseball-lineup"] }),
+        openFods: () => openFods({ writes: ["baseball-lineup"], state }),
         notify: (p) => notifyGwinnett(db, p),
         book: async (b) => {
           const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });

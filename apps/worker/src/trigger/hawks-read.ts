@@ -21,6 +21,7 @@ import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { readGleagueFa } from "../lib/hawks-gleague";
+import { fodsSessionState } from "../lib/fods-session";
 import { readPickupPool } from "../lib/hawks-pickups";
 import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
@@ -37,9 +38,11 @@ const tankPushTo = (db: Db) => (p: { title: string; body: string }) => notifyHaw
 /** A trade that touches one of Kyle's open offers, after the read that covered it (build B, Dec 3 2026). */
 const tradePush = (db: Db) => (p: RefreshPush) => notifyHawks(db, { group: "intel", kind: "hawks-trade-refresh", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) });
 
-function readDeps(db: Db): ReadDeps {
+async function readDeps(db: Db): Promise<ReadDeps> {
+  // The kept FODS session and whether the stored login is on hold (lib/fods-session.ts), read once for the request.
+  const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
   return {
-    openFods: () => openFods(),
+    openFods: () => openFods({ state }),
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
     notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
@@ -86,7 +89,7 @@ export const hawksRead = task({
     const requestId = readRequestIdOf(payload);
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const r = await runReadRequest(db, requestId, readDeps(db));
+      const r = await runReadRequest(db, requestId, await readDeps(db));
       logger.info("hawks read", { requestId, kind: r.request?.kind, target: r.request?.target, status: r.status, note: r.note });
       return { status: r.status, note: r.note };
     } finally {
@@ -110,13 +113,14 @@ export const hawksCap = schedules.task({
       const stuck = await failStuckReads(db);
       if (stuck) logger.warn("read requests closed as stuck", { stuck });
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
-      const r = await runReadRequest(db, request.id, readDeps(db));
+      const r = await runReadRequest(db, request.id, await readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
       // G-League free agency (Kyle, Dec 6 2026): FODS's page and the best targets' searches (reads only, about one
       // Browserless unit), then the plan on Kyle's to-do. Never fails the salary read.
       let gleague = "";
       try {
-        const fods = openFods();
+        // Read again after the salary read: a login it had refused is on hold now, never typed a second time (R-05).
+        const fods = openFods({ state: await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) }) });
         try {
           const g = await readGleagueFa(db, fods, { now: new Date() });
           gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;

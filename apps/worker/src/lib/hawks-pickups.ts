@@ -14,6 +14,7 @@
  *
  * Never a call-up, never a commissioner control, never the race room (the write gate refuses all three).
  */
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
@@ -310,6 +311,8 @@ export function offerStatusLines(offers: readonly MyOfferRow[], done: ReadonlySe
 }
 
 export interface PickupExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
@@ -376,6 +379,9 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads My Offers again before anything.
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `The approved offer to ${String((a.payload as { player?: string }).player ?? "a player")}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
     if (r.outcome === "confirmed") {

@@ -27,6 +27,7 @@ import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
+import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { SlackSender } from "@fa/connector-slack";
 import { sendSubmittedPitches } from "../lib/pitch-send";
@@ -252,6 +253,13 @@ export const hawksExecutorLimit = concurrencyLimit({ name: "hawks-executor", tot
 
 async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
   const { db, close } = openPostgres(env.databaseUrl());
+  // A FODS sign-in that stopped a section of the pass: the reads' own push, once, when its exception is new (R-05).
+  const pushFodsSignIn = async (results: ReadonlyArray<{ fodsSignIn?: FodsSignInNotice }>) => {
+    for (const r of results) {
+      if (!r.fodsSignIn?.created) continue;
+      await notifyHawks(db, { group: "warning", kind: "fods-login-required", path: HAWKS_EXCEPTIONS_PATH, title: r.fodsSignIn.title, body: r.fodsSignIn.body, mode: "info" }).catch((e: unknown) => logger.warn("fods sign-in push failed", { error: (e as Error).message }));
+    }
+  };
   let fx: FantraxSession | undefined;
   try {
     // Asks Kyle did not approve in time are closed first (audit B-02: they stayed `awaiting_approval` for good and were
@@ -283,8 +291,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     try {
       if ((await submittedGleague(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"] })) });
+          const results = await executeGleagueSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["gleague-bid", "two-way", "gleague-waive"], state })) });
+          await pushFodsSignIn(results);
           logger.info("hawks g-league execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
           for (const r of results) {
@@ -306,8 +317,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       const rows = await submittedGwinnett(db);
       if (rows.length) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"] })) });
+          const results = await executeGwinnettSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-lineup", "baseball-roster-move"], state })) });
+          await pushFodsSignIn(results);
           logger.info("gwinnett execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const subject = new Map(rows.map((a) => [a.id, String((a.explanation as { summary?: string } | null)?.summary ?? "move made")]));
           for (const r of results) {
@@ -324,8 +338,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     try {
       if ((await submittedPickups(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"] })) });
+          const results = await executePickupsSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["fa-offer"], state })) });
+          await pushFodsSignIn(results);
           logger.info("hawks pickups execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           const players = await rowPlayers(db, results.map((r) => r.actionId));
           for (const r of results) {
@@ -344,8 +361,11 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     try {
       if ((await submittedBaseballMoves(db)).length) {
         let fods: ReturnType<typeof openFods> | undefined;
+        // Read before each section: a login an earlier section's browser had refused is on hold for this one (R-05).
+        const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
         try {
-          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"] })) });
+          const results = await executeBaseballSubmitted(db, { browser: () => (fods ??= openFods({ writes: ["baseball-bid", "baseball-restructure"], state })) });
+          await pushFodsSignIn(results);
           logger.info("gwinnett moves execute", { reason, results, browserlessConnections: fods?.connections ?? 0 });
           for (const r of results) {
             const p = baseballMoveOutcomePush(r);
