@@ -10,7 +10,7 @@ import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam, 
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
 import { addLook, pacificToday } from "../../../tools/lib/ledger";
-import { hoursArg, latestDraftYear } from "../../../tools/lib/cli-args";
+import { hoursArg, latestDraftYear, modelDateArg, numberArg } from "../../../tools/lib/cli-args";
 import { RuleMergeError, mergeAdoptedRules } from "../../../tools/lib/merge-rules";
 import { DEFAULT_NEWS_CONFIG } from "@fa/planner/mlb-news";
 import { HoldoutError, type MultiplicityLedger } from "../src";
@@ -115,6 +115,20 @@ describe("a pasted roster (audit BUG-034)", () => {
     const only = mergePastedTeam(base, "6", [{ id: "mine" }], { season: 2026, teams: 12 });
     if ("refusal" in only) throw new Error(only.refusal);
     expect(only.payload).not.toHaveProperty("unresolved");
+  });
+  it("names the carried teams with the week and time they were read, not the paste's (audit H-27)", () => {
+    const base = { ...full("a", "2026-w07"), fetchedAt: new Date("2026-10-20T16:00:00Z") };
+    const merged = mergePastedTeam(base, "6", [{ id: "mine" }], { season: 2026, teams: 12 });
+    if ("refusal" in merged) throw new Error(merged.refusal);
+    expect(merged.payload.carriedTeams).toHaveLength(11);
+    expect(merged.payload.carriedTeams).not.toContain("6");
+    expect(merged.payload.carriedPeriodKey).toBe("2026-w07");
+    expect(merged.payload.oldestReadAt).toBe("2026-10-20T16:00:00.000Z");
+    // A base that was itself a one-team read keeps its own oldest time.
+    base.payload.oldestReadAt = "2026-10-19T10:00:00.000Z";
+    const again = mergePastedTeam(base, "6", [{ id: "mine" }], { season: 2026, teams: 12 });
+    if ("refusal" in again) throw new Error(again.refusal);
+    expect(again.payload.oldestReadAt).toBe("2026-10-19T10:00:00.000Z");
   });
   it("refuses without a full import, or with one from another season", () => {
     expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
@@ -263,5 +277,51 @@ describe("a study's final rules from its adopted rules (audit B-59)", () => {
     expect(() => mergeAdoptedRules(D, [a, b])).toThrow(RuleMergeError);
     expect(() => mergeAdoptedRules(D, [a, b])).toThrow(/pitcher\.closerSaves \(5 and 6\)/);
     expect(() => mergeAdoptedRules(D, [{ ...D, windowDays: 99 }, { ...D, windowDays: 98 }])).toThrow(/windowDays/);
+  });
+});
+
+describe("pnpm backtest:prospect's guards (audit H-21)", () => {
+  it("--record is refused once the ledger has the study's look", async () => {
+    const { prospectRecordRefusal } = await import("../../../tools/lib/prospect-guard");
+    expect(prospectRecordRefusal([])).toBeUndefined();
+    expect(prospectRecordRefusal([{ study: "Dynasty value v1", date: "2026-11-20" }])).toBeUndefined();
+    expect(prospectRecordRefusal([{ study: "Dynasty value v1" }, { study: "Prospect rating: A (slot + college vs the slot) and B", date: "2026-12-06" }])).toMatch(/already scored \(2026-12-06.*--record is refused/);
+    // The ledger on record already holds the one scored run.
+    const { readFileSync } = await import("node:fs");
+    const ledger = JSON.parse(readFileSync(new URL("../../../docs/backtest/ledger.json", import.meta.url), "utf8")) as { dynasty: { looks: Array<{ study: string }> } };
+    expect(prospectRecordRefusal(ledger.dynasty.looks)).toBeDefined();
+  });
+  it("--write-fit never replaces the shipped fit without --force and a higher version, nor writes any fit without study B's recorded pass", async () => {
+    const { prospectFitRefusal } = await import("../../../tools/lib/prospect-guard");
+    const live = { out: "fixtures/models/prospect-rating-v1.json", exists: true, liveVersion: "prospect-rating-v1", studyBPassed: true };
+    expect(prospectFitRefusal({ ...live, force: false, version: "prospect-rating-v1" })).toMatch(/refusing to overwrite it without --force/);
+    expect(prospectFitRefusal({ ...live, force: true, version: "prospect-rating-v1" })).toMatch(/only replaced by a higher version \(pass --fit-version/);
+    expect(prospectFitRefusal({ ...live, force: true, version: "prospect-rating-v1.1" })).toBeUndefined();
+    expect(prospectFitRefusal({ ...live, force: true, version: "prospect-rating-v1.1", studyBPassed: false })).toMatch(/does not show study B passing/);
+    expect(prospectFitRefusal({ ...live, force: true, version: "prospect-rating-v1.1", studyBPassed: undefined })).toMatch(/does not show study B passing/);
+    // A new file elsewhere (a trial fit) needs only the pass.
+    expect(prospectFitRefusal({ out: "data/raw/trial.json", exists: false, force: false, version: "prospect-rating-v1", liveVersion: undefined, studyBPassed: true })).toBeUndefined();
+  });
+});
+
+describe("numbers and dates on the tools' command lines (audit H-27)", () => {
+  it("a number that is not finite, not whole when it must be, or outside the limits throws", () => {
+    expect(numberArg("market", "0.62", { min: 0.01, max: 10 })).toBe(0.62);
+    expect(numberArg("days", "14", { integer: true, min: 0 })).toBe(14);
+    for (const bad of ["abc", "", undefined, "Infinity", "NaN"]) expect(() => numberArg("market", bad, { min: 0.01 })).toThrow(/--market/);
+    expect(() => numberArg("market", "0", { min: 0.01 })).toThrow(/at least 0.01/);
+    expect(() => numberArg("days", "1.5", { integer: true })).toThrow(/whole number/);
+    expect(() => numberArg("days", "-1", { integer: true, min: 0 })).toThrow(/at least 0/);
+  });
+  it("a model date is --date, else the newest input's Pacific day, else today's Pacific day; never the UTC day", () => {
+    expect(modelDateArg("2026-12-11")).toBe("2026-12-11");
+    for (const bad of ["12/11/2026", "2026-13-01", "2026-02-30", "today", ""]) expect(() => modelDateArg(bad)).toThrow(/--date/);
+    // 9 PM PST on Dec 16 is already Dec 17 in UTC.
+    const evening = new Date("2026-12-17T05:00:00Z");
+    expect(modelDateArg(undefined, [], evening)).toBe("2026-12-16");
+    // The same inputs give the same date on any later day.
+    const inputs = [new Date("2026-12-10T20:00:00Z"), new Date("2026-12-11T07:30:00Z")];
+    expect(modelDateArg(undefined, inputs, evening)).toBe("2026-12-10");
+    expect(modelDateArg(undefined, inputs, new Date("2027-01-05T00:00:00Z"))).toBe("2026-12-10");
   });
 });

@@ -44,6 +44,26 @@ describe("league registry", () => {
     expect(parseRegistry(base, "x")).toMatchObject({ mode: "observe", myTeam: null, fitPath: null });
   });
 
+  it("a stored registry that no longer parses stops the seed with the flag that repairs it, and --registry-from-file replaces it with the file's values (audit B-18)", async () => {
+    const { db, close } = await withLeagues();
+    await seedRegistry(db, hype, { now: new Date("2026-10-22T00:00:00Z") });
+    const [good] = await db.select().from(leagues).where(eq(leagues.id, "hypeseason"));
+    // A value the current code rejects (a hand edit, a field renamed in a later release).
+    await db.update(leagues).set({ registry: { ...good!.registry!, mode: "bogus" } as never }).where(eq(leagues.id, "hypeseason"));
+    await expect(seedRegistry(db, hype)).rejects.toThrow(RegistryError);
+    await expect(seedRegistry(db, hype)).rejects.toThrow(/mode must be one of.*--registry-from-file replaces it/);
+    // Nothing was written by the refused seed.
+    expect(((await db.select().from(leagues).where(eq(leagues.id, "hypeseason")))[0]!.registry as { mode?: string }).mode).toBe("bogus");
+    const repaired = await seedRegistry(db, hype, { overwrite: true, now: new Date("2026-12-17T00:00:00Z") });
+    expect(repaired.replacedUnreadable).toMatch(/mode must be one of/);
+    expect(repaired.changed).toEqual(["mode", "myTeam", "rulesetPath", "fitPath", "schedule", "teamNames", "waivers"]);
+    const [row] = await readRegistry(db);
+    expect(row!.registry).toMatchObject({ mode: hype.mode, myTeam: hype.myTeam });
+    // The next plain seed reads it again, with nothing to report.
+    expect(await seedRegistry(db, hype)).toEqual({ registry: expect.anything(), changed: [], kept: [] });
+    await close();
+  });
+
   it("seeds from the file the first time, then follows the file for what the site cannot edit and keeps the site's edits", async () => {
     const { db, close } = await withLeagues();
     const first = await seedRegistry(db, hype, { now: new Date("2026-10-22T00:00:00Z") });

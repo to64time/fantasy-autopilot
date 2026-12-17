@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeFreshness, executorChip } from "../lib/freshness";
-import { actionLabel, ago, pct, periodLabel, signed, statusLabel, when } from "../lib/format";
+import { actionLabel, ago, pct, periodLabel, platformRefText, signed, statusLabel, when } from "../lib/format";
 import { lineupRowToShow, nextOpponents, opponentOf, ordinal, playoffRace, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
 import { isEmptyEdit, parseSettingsForm } from "../lib/settings-form";
 import { buildTodo, exceptionTitle, headline, moveGain, moveTitle, readableNote, waitingByLeague } from "../lib/todo";
@@ -27,6 +27,16 @@ describe("format", () => {
     expect(signed(-0.04)).toBe("-0.0");
     expect(pct(0.0004)).toBe("<1%");
     expect(pct(0.8354)).toBe("84%");
+  });
+});
+
+describe("a ledger row's platform reference (audit B-39)", () => {
+  it("shows the executor's UTC instant in Pacific time and leaves other text alone", () => {
+    expect(platformRefText("https://football.fantasysports.yahoo.com/f1/751011/6?week=15 @ 2026-12-14T17:05:12.345Z")).toBe("https://football.fantasysports.yahoo.com/f1/751011/6?week=15 @ Dec 14, 9:05 AM PST");
+    // Summer is PDT.
+    expect(platformRefText("x @ 2027-07-04T19:30:00.000Z")).toBe("x @ Jul 4, 12:30 PM PDT");
+    expect(platformRefText("re-read")).toBe("re-read");
+    expect(platformRefText("FODS My Offers, row 12")).toBe("FODS My Offers, row 12");
   });
 });
 

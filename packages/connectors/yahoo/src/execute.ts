@@ -5,7 +5,7 @@
  * page it needs before anything was posted; nothing is retried blindly and nothing is ever marked done
  * without the platform showing it.
  */
-import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
+import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote, pacificStamp } from "@fa/core";
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
@@ -19,6 +19,7 @@ import { normalizeSlot } from "./roster-form";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
 import { teamPageUrl, type YahooLeagueRef } from "./urls";
+import { NOT_VERIFIED_REASON, REAL_PAGE_VERIFIED, type RealPageVerified } from "./verified";
 
 export const EXECUTABLE_TYPES: ReadonlySet<ActionType> = new Set(["set_lineup", "add", "drop", "add_drop", "waiver_claim", "trade_propose", "trade_respond"]);
 
@@ -75,6 +76,11 @@ export interface ExecuteInput {
   beforeWrite?: () => Promise<void>;
   /** Filled as the moves run (a fresh one when absent), so a caller still has the results when the run stops early. */
   report?: ExecuteReport;
+  /**
+   * Tests only: which writes count as verified on a real page. The executors never pass it, so the table in
+   * `verified.ts` decides (audit R-07, H-10, H-20).
+   */
+  realPageVerified?: RealPageVerified;
 }
 
 /**
@@ -141,6 +147,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const report: ExecuteReport = input.report ?? { considered: 0, results: [] };
   /** Exceptions this pass raised about one row (a guardrail): they stop that row, not the rest of this pass. */
   const guardrails = new Set<string>();
+  const verified = input.realPageVerified ?? REAL_PAGE_VERIFIED;
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
   if (!league) throw new Error(`League ${input.leagueId} is not in the database`);
   // The levels in force: after the league's first confirmed lineup save, its after-first-save block applies.
@@ -231,7 +238,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
       await input.beforeWrite?.();
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${a.approvalExpiresAt.toISOString()} before execution` });
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${pacificStamp(a.approvalExpiresAt)} before execution` });
       report.results.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
@@ -264,6 +271,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       await stop("unsupported-action", `The Yahoo executor cannot run ${a.type} yet, so it was not made (marked failed); make it on Yahoo by hand.`, `${a.type} is not executable yet`);
       continue;
     }
+    // A kind whose pages have only met HTML written by hand is never posted, whatever the ladder says (audit H-10).
+    if (!verified.kinds.has(a.type)) {
+      await stop("not-verified", `${a.type} was approved, but the Yahoo pages it posts to were never checked on a real page (no capture in real-page.test.ts), so it was not made (marked failed); make it on Yahoo by hand.`, `${a.type} is ${NOT_VERIFIED_REASON}`);
+      continue;
+    }
     const week = weekOf(a.periodKey);
     if (week === undefined) {
       skip(`period ${a.periodKey} has no week`);
@@ -278,7 +290,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       continue;
     }
     if (held.retryAt) {
-      skip(`held (Yahoo would not show a page it needs); next try after ${held.retryAt.toISOString()}`);
+      skip(`held (Yahoo would not show a page it needs); next try after ${pacificStamp(held.retryAt)}`);
       continue;
     }
     if (heldInARow >= 2) {
@@ -301,7 +313,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       const levelNow = (await settingsInForce(db, input.leagueId)).settings.automation?.[a.type];
       if (executionPolicy(levelNow) === "never") return `the automation level for ${a.type} is now ${levelNow ?? "unset"}; not run`;
       if (executionPolicy(levelNow) === "after-approval" && !(await approvedByKyle(db, a.id))) return `the level for ${a.type} is now ${levelNow}, which needs Kyle's own Approve; not run`;
-      if (a.approvalExpiresAt && a.approvalExpiresAt < clockNow()) return `approval expired at ${a.approvalExpiresAt.toISOString()} before the save; not run`;
+      if (a.approvalExpiresAt && a.approvalExpiresAt < clockNow()) return `approval expired at ${pacificStamp(a.approvalExpiresAt)} before the save; not run`;
       return undefined;
     };
     const stillToRun = async (): Promise<boolean> => {
@@ -338,7 +350,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
         ? await runOne(db, moveBrowser, input, a, week, actor, beforePost)
         : a.type === "trade_propose" || a.type === "trade_respond"
           ? await runTrade(db, moveBrowser, input, a, week, actor, settings, beforePost)
-          : await runTransaction(db, moveBrowser, input, a, week, actor, settings, beforePost);
+          : await runTransaction(db, moveBrowser, input, a, week, actor, settings, beforePost, verified);
     } catch (e) {
       if (sent.any) {
         // The connectors catch what can go wrong after a save; this backs them up: a move that sent something is never
@@ -461,24 +473,22 @@ export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<P
   return undefined;
 }
 
-async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
+async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>, verified: RealPageVerified): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as { add?: string | null; drop?: string | null; slot?: string };
   const kind = a.type as TransactionKind;
   // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
   const expected = (a.explanation as { expected?: { gainThisWeek?: number; gainRos?: number } } | null)?.expected;
   const thisWeekOnly = expected?.gainThisWeek !== undefined && expected.gainRos === undefined;
-  // The players our other moves filed claims for within the waiver period (any drop or none): a claim Yahoo shows pending
-  // for one of them is that move's, so it never confirms this row as already placed (audit BUG-043).
-  const claimEvents = await db
-    .select({ id: actions.id, payload: actions.payload, note: actionEvents.note })
-    .from(actionEvents)
-    .innerJoin(actions, eq(actionEvents.actionId, actions.id))
-    .where(and(eq(actions.leagueId, input.leagueId), eq(actionEvents.toStatus, "confirmed"), gte(actionEvents.at, new Date(Date.now() - WAIVER_CLAIM_SETTLE_MS))));
-  const claimedByOtherMoves = claimEvents.filter((r) => r.id !== a.id && isWaiverClaimNote(r.note)).map((r) => (r.payload as { add?: string | null }).add).filter((id): id is string => !!id);
+  // The claims our other moves filed within the waiver period, read once (audit H-11). The players they claimed: a
+  // claim Yahoo shows pending for one of them is that move's, so it never confirms this row as already placed (audit
+  // BUG-043). Their drops: dropping one of those players now would void that claim.
+  const otherClaims = await recentClaims(db, input.leagueId, a.id);
+  const claimedByOtherMoves = otherClaims.map((p) => p.add).filter((id): id is string => !!id);
+  const pendingClaimDrops = otherClaims.filter((p): p is { add: string; drop: string } => !!p.add && !!p.drop);
   const result = await addDrop(browser, {
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
-    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), claimedByOtherMoves, beforePost,
+    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops, claimedByOtherMoves, beforePost, trustPendingClaims: verified.pendingClaims,
     // A drop alone: the size of my roster at the latest import, so a page cut short never reads as "already dropped".
     ...(kind === "drop" ? { expectedRosterSize: (await latestImport(db, input.leagueId))?.rosters[String(input.ref.team)]?.length } : {}),
   });
@@ -498,13 +508,28 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     // The add is confirmed first, from its own re-read (audit BUG-091: a stopping error in the start step used to fail a
     // confirmed add with a blocking unverified-write); the start's outcome is a note on the confirmed row.
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note: note.slice(0, 2000), platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
-    // The start's own check before its save: the lease and the deadline as for any save, and the row still confirmed.
+    // The start is a lineup save, so it passes what a lineup row passes (audit B-35): no pause on `set_lineup`, and a
+    // `set_lineup` level that lets an executor save (behind Approve, Kyle's own tap on this row is the approval: the
+    // card he approved said "add X, start him at K"). Otherwise the add stands and he is left on the bench, with a note.
+    const startBlocked = async (): Promise<string | undefined> => {
+      if (await isPaused(db, input.leagueId, "set_lineup")) return "lineups are paused";
+      const lineupLevel = (await settingsInForce(db, input.leagueId)).settings.automation?.set_lineup;
+      if (executionPolicy(lineupLevel) === "never") return `the automation level for lineups is ${lineupLevel ?? "unset"}`;
+      if (executionPolicy(lineupLevel) === "after-approval" && !(await approvedByKyle(db, a.id))) return `the level for lineups is ${lineupLevel}, which needs Kyle's own Approve`;
+      return undefined;
+    };
+    // The start's own check before its save: the lease and the deadline as for any save, the row still confirmed, and
+    // the lineup checks again (a pause set while the page loaded).
     const startBeforePost = async () => {
       await input.beforePost?.();
       const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
       if (fresh?.status !== "confirmed") throw new NotRunError(`the add's row is now ${fresh?.status ?? "missing"}`);
+      const why = await startBlocked();
+      if (why) throw new NotRunError(why);
     };
-    const started = r.ok && !result.claim && payload.add && payload.slot ? await startAdded(browser, input, week, payload.add, payload.slot, startBeforePost) : undefined;
+    const wantsStart = r.ok && !result.claim && payload.add && payload.slot;
+    const blockedStart = wantsStart ? await startBlocked() : undefined;
+    const started: { note: string; unverified?: boolean } | undefined = !wantsStart ? undefined : blockedStart ? { note: `not started at ${payload.slot}: ${blockedStart}; nothing was saved` } : await startAdded(browser, input, week, payload.add!, payload.slot!, startBeforePost);
     const fullNote = `${note}${started ? `; ${started.note}` : ""}`.slice(0, 2000);
     if (started) await recordNote(db, { actionId: a.id, status: "confirmed", actor, note: started.note.slice(0, 2000) }).catch(() => undefined);
     if (started?.unverified) {
@@ -534,7 +559,7 @@ async function startAdded(browser: YahooBrowser, input: ExecuteInput, week: numb
     const page = await fetchTeamPage(browser, teamPageUrl(input.ref, input.ref.team, week));
     const current = rosterFromTeamPage({ leagueId: input.leagueId, period, rows: parseTeamPage(page.html).rows, ruleset: input.ruleset, index: input.index }).lineup;
     if (!current.some((x) => x.playerId === playerId)) return { note: `not started at ${slot}: the re-read does not list him` };
-    if (current.find((x) => x.playerId === playerId)!.slot === slot) return { note: `already at ${slot}` };
+    if (normalizeSlot(current.find((x) => x.playerId === playerId)!.slot) === normalizeSlot(slot)) return { note: `already at ${slot}` };
     const wanted = current.map((x) => (x.playerId === playerId ? { slot, playerId } : x));
     const r = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period, ruleset: input.ruleset, index: input.index, lineup: wanted, base: current, beforePost });
     if (r.outcome === "confirmed") return { note: `started at ${slot} (saved and re-read)` };
@@ -552,18 +577,15 @@ function failureNote(result: { posted: boolean; reason: string; detail?: unknown
   return `${reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
 }
 
-/** The claims this system placed within the waiver period (other rows than `except`): { add, drop } of each. */
-async function recentClaimDrops(db: Db, leagueId: string, except: string): Promise<Array<{ add: string; drop: string }>> {
+/** The claims this system placed within the waiver period (other rows than `except`): the payload of each. */
+async function recentClaims(db: Db, leagueId: string, except: string): Promise<Array<{ add?: string | null; drop?: string | null }>> {
   const since = new Date(Date.now() - WAIVER_CLAIM_SETTLE_MS);
   const rows = await db
     .select({ id: actions.id, payload: actions.payload, note: actionEvents.note })
     .from(actionEvents)
     .innerJoin(actions, eq(actionEvents.actionId, actions.id))
     .where(and(eq(actions.leagueId, leagueId), eq(actionEvents.toStatus, "confirmed"), gte(actionEvents.at, since)));
-  return rows
-    .filter((r) => r.id !== except && isWaiverClaimNote(r.note))
-    .map((r) => r.payload as { add?: string | null; drop?: string | null })
-    .filter((p): p is { add: string; drop: string } => !!p.add && !!p.drop);
+  return rows.filter((r) => r.id !== except && isWaiverClaimNote(r.note)).map((r) => r.payload as { add?: string | null; drop?: string | null });
 }
 
 async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {

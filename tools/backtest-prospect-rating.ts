@@ -6,16 +6,20 @@
  * `--mbb` and `espn_nba_player_boxscores/player_box_<2010…2026>.parquet` into `--nba` (CC BY; `SOURCES.sdvMbbPlayerBox`,
  * `SOURCES.sdvNbaPlayerBoxParquet`; from a cloud session with `NODE_USE_ENV_PROXY=1`, or curl).
  * Without `--record`: the data checks only (counts; no outcome level read). `--record` is the one scored run of both
- * studies and logs the look in the ledger.
+ * studies: it logs the look in the ledger before anything is scored, and is refused once the ledger has it.
+ * `--preview <season> --write-fit <file>` refits W; over the shipped fit it needs `--force` and a `--fit-version`
+ * above the live one (audit H-21).
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { type CollegeSeason, type MultiplicityLedger, PROSPECT_STUDY, buildSampleA, buildSampleB, collegeSeasons, evaluateA, evaluateB, PROSPECT_FEATURES, fitArmW, guardHoldout, numberSeasons, prospectFeatures } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaDraft, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type DynastySeason, type ProspectModel, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { readFixture } from "./lib/fit-guard";
+import { prospectFitRefusal, prospectRecordRefusal } from "./lib/prospect-guard";
 
 const { values } = parseArgs({
   options: {
@@ -28,12 +32,35 @@ const { values } = parseArgs({
     preview: { type: "string" },
     /** With --preview: write W (refit on every study season) to this fixture, e.g. fixtures/models/prospect-rating-v1.json. */
     "write-fit": { type: "string" },
+    /** With --write-fit over an existing fit: required, with --fit-version above the live one (audit H-21). */
+    force: { type: "boolean", default: false },
+    "fit-version": { type: "string", default: "prospect-rating-v1" },
   },
 });
 const COLLEGE = [2009, 2026] as const;
 const NBA = [2010, 2026] as const;
 const LEDGER = "docs/backtest/ledger.json";
 guardHoldout(Array.from({ length: NBA[1] - NBA[0] + 1 }, (_, i) => NBA[0] + i));
+// Refused before any file is read (audit H-21): a second scored run, and a write over the shipped fit.
+if (values.record) {
+  const refusal = prospectRecordRefusal((JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger).dynasty?.looks ?? []);
+  if (refusal) {
+    console.error(`${refusal} Nothing was run.`);
+    process.exit(1);
+  }
+}
+if (values["write-fit"]) {
+  if (!values.preview) {
+    console.error("--write-fit goes with --preview <season>; nothing was run");
+    process.exit(1);
+  }
+  const recorded = readFixture<{ b?: { passes?: boolean } }>(values.out!);
+  const refusal = prospectFitRefusal({ out: values["write-fit"], exists: existsSync(values["write-fit"]), force: values.force!, version: values["fit-version"]!, liveVersion: readFixture<{ version?: string }>(values["write-fit"])?.version, studyBPassed: recorded?.b?.passes });
+  if (refusal) {
+    console.error(`${refusal}; nothing was run and ${values["write-fit"]} is unchanged`);
+    process.exit(1);
+  }
+}
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const t0 = Date.now();
 const inputs: Record<string, string> = {};
@@ -82,7 +109,7 @@ if (values.preview) {
   writeFileSync(`data/raw/prospect-preview-${season}.json`, JSON.stringify(list, null, 2));
   if (values["write-fit"]) {
     const model: ProspectModel = {
-      version: "prospect-rating-v1",
+      version: values["fit-version"]!,
       fittedAt: new Date().toISOString().slice(0, 10),
       features: [...PROSPECT_FEATURES],
       mean: W.st.mean,
@@ -105,6 +132,23 @@ if (!values.record) {
   process.exit(0);
 }
 
+// The look goes in the ledger before any outcome is scored (audit H-21): a run that looks bad leaves its trace too.
+const ledger = JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger;
+const again = prospectRecordRefusal(ledger.dynasty?.looks ?? []);
+if (again) {
+  console.error(`${again} Nothing was scored.`);
+  process.exit(1);
+}
+ledger.dynasty!.looks.push({
+  date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()),
+  study: `Prospect rating: A (slot + college vs the slot, test drafts ${PROSPECT_STUDY.a.test.join("-")}) and B (the watch list vs a simple read, test college seasons ${PROSPECT_STUDY.b.test.join("-")})`,
+  comparisons: PROSPECT_STUDY.comparisons,
+  suggestedBySeason: false,
+  note: "the first look at college data; NBA outcomes 2019-2026 were used before by the dynasty studies",
+});
+writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
+console.log(`${PROSPECT_STUDY.comparisons} comparisons logged in ${LEDGER}, before the scored run`);
+
 const a = evaluateA(A.rows);
 const b = evaluateB(B.rows);
 const f = (x: number) => x.toFixed(1);
@@ -116,13 +160,4 @@ console.log(`B ${b.passes ? "PASSES" : "FAILS"} (B1 ${b.gates.b1}, B2 ${b.gates.
 const report = { study: "docs/PROSPECT-RATING.md", ranAt: new Date().toISOString(), data: { college: COLLEGE, nba: NBA, collegeCounts, a: A.counts, b: B.counts, inputs }, a, b };
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);
-const ledger = JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger;
-ledger.dynasty!.looks.push({
-  date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()),
-  study: `Prospect rating: A (slot + college vs the slot, test drafts ${PROSPECT_STUDY.a.test.join("-")}) and B (the watch list vs a simple read, test college seasons ${PROSPECT_STUDY.b.test.join("-")})`,
-  comparisons: PROSPECT_STUDY.comparisons,
-  suggestedBySeason: false,
-  note: "the first look at college data; NBA outcomes 2019-2026 were used before by the dynasty studies",
-});
-writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
-console.log(`report -> ${values.out}; ${PROSPECT_STUDY.comparisons} comparisons logged in ${LEDGER} (${Date.now() - t0} ms)`);
+console.log(`report -> ${values.out} (${Date.now() - t0} ms)`);

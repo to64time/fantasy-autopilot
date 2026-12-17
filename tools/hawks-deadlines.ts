@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { numberArg } from "./lib/cli-args";
 import { pacificDay, parseHawksCalendar, upcomingDeadlines, whenText } from "@fa/planner";
 
 const arg = (name: string) => {
@@ -13,7 +14,7 @@ const arg = (name: string) => {
 };
 const cal = parseHawksCalendar(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/calendar.json"), "utf8")));
 const today = arg("today") ?? pacificDay(new Date());
-const days = Number(arg("days") ?? 14);
+const days = numberArg("days", arg("days") ?? "14", { integer: true, min: 0, max: 366 });
 const soon = upcomingDeadlines(cal, today, days);
 const later = upcomingDeadlines(cal, today).filter((d) => d.daysLeft > days);
 console.log(`Hawks deadlines, ${cal.season}, as of ${today} (Pacific)`);

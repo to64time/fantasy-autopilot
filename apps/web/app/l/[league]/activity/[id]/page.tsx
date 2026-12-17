@@ -7,7 +7,7 @@ import { CLAIM_LABEL, claimStates } from "@/lib/claims";
 import { allLeagues, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderCheck } from "@/lib/decide";
-import { actionLabel, actorLabel, periodLabel, statusLabel, when } from "@/lib/format";
+import { actionLabel, actorLabel, periodLabel, platformRefText, statusLabel, when } from "@/lib/format";
 import { moveGain, movePath, moveTitle, readableNote } from "@/lib/todo";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
         <div className="row">
           <span className={`tag ${status.tone}`}>{status.text}</span>
           {gain ? <span className="muted">{gain}</span> : null}
-          {a.platformRef ? <span className="muted">checked on the platform: {a.platformRef}</span> : null}
+          {a.platformRef ? <span className="muted">checked on the platform: {platformRefText(a.platformRef)}</span> : null}
         </div>
         <DecisionButtons actionId={a.id} status={a.status} executable={executable} back={movePath(a)} />
         {typeof planText === "string" ? <pre className="notes" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{planText}</pre> : null}

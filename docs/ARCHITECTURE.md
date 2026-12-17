@@ -83,7 +83,7 @@ When a change alters what a section below says, update the section in the same c
   validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
   `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
-  (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
+  (all teams -> roster-import snapshot; slot changes the ledger did not make are logged, not stored; my team's page only after a lineup save, the rest carried over with their read times; refused when my team's rows mostly do not resolve), `verified.ts` (`REAL_PAGE_VERIFIED`: the write kinds checked on a real page; a kind not listed, both trade kinds today, is refused before anything is posted, and a waiver claim is never read confirmed from the uncaptured pending-claims block), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read; **a planner row makes only its own changes** on top of Yahoo's lineup
   now, Kyle's own edits since the plan's roster read kept (Kyle, Nov 2 2026, after Week 8's save failed on a locked row):
   `planBase` reads the plan's `previousLineup` through the row's provenance, `lineup-merge.ts` `mergeApprovedLineup`;
@@ -1667,3 +1667,30 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   events in one query; a G-League row stranded in `proposed` holds its player for an hour; the Yahoo dispatcher ends
   on one query when nothing is approved; Gwinnett's jobs take the tax line and Kyle's allowance from
   `leagues/baseball/offseason-2027.json` (`lib/gwinnett-money.ts`), not their own file's copy.
+
+## Audit batch 12 (Dec 17 2026): tooling and tests
+
+- **Migrations check** (`tools/lib/migrations-check.ts`, `pnpm db:check`): the journal's whole set of entries is
+  compared with the applied set, so an entry missing in the middle is reported, and an entry whose `when` is older than
+  an earlier entry's is named (`journalOutOfOrder`; drizzle would skip it). `packages/db/test/journal-order.test.ts`
+  fails on such a journal.
+- **`pnpm check`** also runs `pnpm check:mlb` (`tools/check-mlb.ts`): the Python model's tests when `mlb/.venv` has
+  pytest and the model's packages, a one-line skip otherwise (`--require` makes a missing environment a failure). No
+  Actions minutes: CI stays by hand.
+- **`@fa/db/testing`**: the migrated PGlite database is built once and kept as a file in the system's temp folder,
+  keyed by a hash of the migrations (`migratedCachePath`; `vitest.global-setup.ts` builds it before the workers
+  start; `FA_TEST_PGDATA_CACHE=off` goes back to one build per file). `openMemoryDb({ onQuery })` hands a test every
+  statement, which `packages/db/test/race-guards.test.ts` uses to check the locks in the SQL itself. PGlite runs one
+  transaction at a time, so no test here shows two real sessions racing; the tests' names say which part they cover.
+- **`seedRegistry`** (`packages/db/src/registry.ts`): a stored registry that no longer parses is replaced when
+  `--registry-from-file` is given (`replacedUnreadable` in the result); without the flag the error names the flag.
+- **`pnpm backtest:prospect`**: `--record` is refused once the holdout is scored, `--write-fit` over the shipped fit
+  needs `--force` and a higher `--fit-version`, and the ledger's look is written before the scores are read
+  (`tools/lib/prospect-guard.ts`).
+- **Tool inputs** (`tools/lib/cli-args.ts`): `numberArg` refuses a number that is not finite (`--market`, `--days`);
+  `modelDateArg` stamps a model file with `--date`, else the Pacific day of its newest input file, else today's Pacific
+  day (`pnpm mlb:values`, `pnpm mlb:dynasty`, `pnpm model:fit --date`). A pasted roster (`pnpm roster:import --paste`)
+  names the teams it carried over (`carriedTeams`), their week (`carriedPeriodKey`) and when they were read
+  (`oldestReadAt`).
+- **`pnpm yahoo:sanitize`** empties `<style>` bodies too (13 of the 17 MB of the pages saved so far); the saved pages
+  themselves are unchanged, since the real-page tests read them.

@@ -169,6 +169,15 @@ export function strictNumber(raw: unknown): number | "missing" | "invalid" {
   return Number.isFinite(n) ? n : "invalid";
 }
 
+/**
+ * A moment as Kyle reads it: Pacific time, "Dec 14, 9:05 AM PST" (PDT in summer). For ledger notes, console lines and
+ * anything else written for him; the instant itself stays an ISO string or a Date wherever code reads it (audit B-39).
+ */
+export function pacificStamp(d: Date, opts: { seconds?: boolean } = {}): string {
+  if (Number.isNaN(d.getTime())) return "unknown time";
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(opts.seconds ? { second: "2-digit" } : {}), timeZone: "America/Los_Angeles", timeZoneName: "short" }).format(d);
+}
+
 export function sha256Hex(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
