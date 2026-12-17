@@ -872,7 +872,14 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
   word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
   log with each body's SHA-256. `statsapi.py` / `savant.py`: per-level summaries, transactions by month, rosters on a
-  date, schedules with lineups and probables. `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
+  date, schedules with lineups and probables. **The pitch-level history** (Session 6u, Dec 16 2026; `docs/MLB-PITCHES.md`):
+  `pitches.py` / `fa-mlb pitches` pulls Savant's pitch CSV one game day a request (days from the season schedule),
+  stops on a 403/429 or three failures, resumes from `manifest.jsonl`, keeps day files in `data/mlb/pitches` and packs
+  them every 30 minutes into one Parquet per level and season in `/mnt/project-files/mlb-pitches/` (never git); `build`
+  writes the pitcher, pitch-type and batter season tables; `pitch_features.py` the pitcher projection's features and
+  ridge fit (`studies/PREREG-pitcher-rates-v1.md`; adopted Dec 16 2026, Session 6u: `mlb/models/pitcher-rates.json`, put on
+  every projection last by `pt.project` through `project.apply_adopted_pitcher_model`, v1L where the store's pitch tables
+  are missing; `project_all(pitcher_model=None)` is v0b, which the studies keep). `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
   role), conflicts recorded never picked, name matches only when unique in the organization (Fantrax 97.4% of players
   on an MLB org). `transactions.py`: each move classified, `known_at` from the announcement date (never the
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`

@@ -6,6 +6,38 @@ entries as they were written.
 
 ---
 
+## Session 6u (the pitch-level history) — Wed Dec 16, 2026, from about 1:46 PM PST: PR #258 on `claude/project-thread-xg4y4o`
+- Kyle: "start building them all if you can" to the project chat's list of what is left on the baseball side; this
+  thread's item: pull every pitch since 2015 (allowed by his Dec 10 card, "Pitch-level history too, private") and use
+  it to sharpen the pitcher projections. His card (1:55 PM PST) on where to run it: "Pull it from the cloud instead"
+  (not the recommended "Yes, nightly on my PC").
+- Measured first: Savant answers the cloud, one game day is 4,000-5,000 pitches, about 10 seconds and 2.6-3 MB of CSV,
+  about 0.4 MB packed. 3,111 game days (MLB 2015-2026 with the postseason, Triple-A 2022-2026): about 7-8 hours.
+- Built: `fa-mlb pitches pull | pack | status | build | verify` (`pitches.py`, `docs/MLB-PITCHES.md`): days from the
+  season schedule only, one request at a time, CSV not cached, a 403/429 or three failures stop the run, resumable
+  manifest, lock, packing every 30 minutes into `/mnt/project-files/mlb-pitches/` (one Parquet per level and season),
+  the pitcher / pitch-type / batter season tables. `statsapi.season_schedule`; `http.py` `store=False`,
+  `HTTPStatusError`; game types on the Savant searches. 17 tests.
+- `studies/PREREG-pitcher-rates-v1.md` committed and pushed (e03683a) before the study runs: 13 pitch features vs v0b's
+  five pitcher rates, v1L as the no-pitch control, rolling origin on 2024-26, the rule fixed. `pitch_features.py`,
+  `studies/pitcher_rates_v1.py`; `project_all(pitcher_model="auto")` applies an adopted fit from
+  `mlb/models/pitcher-rates.json` (none yet).
+- The pull started at 1:56 PM PST from this thread, newest season first; from 2:50 PM two runs shared the store
+  (2021-2026 and MLB 2015-2020, then Triple-A 2022-2023), each with its own working folder. It ended about 6:20 PM PST:
+  3,116 game days, 11.7M pitches, 1.2 GB; every level and season matches Savant's per-pitcher totals and every played
+  game is stored. Fixed on the way: a lock whose process is gone is stale (the cloud session restarted twice), a
+  cut-off body is a failed day, the header alone is an empty day (2023-10-02), and a working folder with a manifest
+  learns the days another run packed (a last pass had started pulling Triple-A 2022 again; stopped after a few
+  minutes, the repacked days are the same rows).
+- The study (6:35 PM PST): points RMSE of the five rates, tests 2024-26, v0b 21.38, v1L 19.30, v1 18.64 (v1 lower in
+  all three seasons); v1 adopted by the rule (`mlb/models/pitcher-rates.json`). Merged main (#257, #259-#261): the fit
+  goes on after the playing-time model in `pt.project` (its quality feature was fit on v0b's rates); `pt.table` and
+  the playing-time and spring studies keep v0b. Values re-run beside the live ones
+  (`/mnt/project-files/mlb-valuation/pitcher-rates-v1/`) and the values fixture rebuilt from them; `pnpm check` 2,711
+  passed, mlb pytest passed.
+
+---
+
 ## Session 6r (the baseball playing-time model) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-xsodj5`
 - Kyle: "start building them all if you can" to the coordinator's list of what is left on baseball; this thread's is
   item 1, the playing-time model (the projection's biggest weakness: exact playing time removes 61-71% of its points
