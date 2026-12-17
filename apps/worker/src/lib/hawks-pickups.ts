@@ -19,7 +19,7 @@ import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, actions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
@@ -337,6 +337,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
   const blocking = await openExceptions(db, HAWKS);
   const { settings } = await settingsInForce(db, HAWKS);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const skip = (note: string) => out.push({ actionId: a.id, outcome: "skipped", note });
     const fail = async (note: string, posted = false) => {
@@ -361,7 +362,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       await fail(`not run: the level for fa_offer is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (executionPolicy(level) === "after-approval" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }

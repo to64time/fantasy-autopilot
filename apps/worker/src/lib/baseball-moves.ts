@@ -22,7 +22,7 @@ import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
-import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
 import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
@@ -445,6 +445,7 @@ export async function executeBaseballSubmitted(
   const blocking = await openExceptions(db, GWINNETT);
   const { settings } = await settingsInForce(db, GWINNETT);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const type = a.type as "fa_bid" | "restructure";
     const player = String((a.payload as { player?: string }).player ?? "a player");
@@ -471,7 +472,7 @@ export async function executeBaseballSubmitted(
       await fail(`not run: the level for ${type} is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if ((await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR && executionPolicy(level) !== "auto") {
+    if ((hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR && executionPolicy(level) !== "auto") {
       await fail(`not run: level ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }

@@ -390,6 +390,18 @@ export async function history(db: Db, actionId: string) {
   return db.select().from(actionEvents).where(eq(actionEvents.actionId, actionId)).orderBy(actionEvents.at);
 }
 
+/**
+ * The full histories of several actions in one query, each oldest first (audit H-05: the executors and the plans asked
+ * for one row's history at a time, a round trip a row). Every id asked for is in the map, with no events when it has none.
+ */
+export async function histories(db: Db, actionIds: readonly string[]): Promise<Map<string, Awaited<ReturnType<typeof history>>>> {
+  const out = new Map<string, Awaited<ReturnType<typeof history>>>(actionIds.map((id) => [id, []]));
+  if (!actionIds.length) return out;
+  const rows = await db.select().from(actionEvents).where(inArray(actionEvents.actionId, [...new Set(actionIds)])).orderBy(actionEvents.at);
+  for (const r of rows) out.get(r.actionId)?.push(r);
+  return out;
+}
+
 export interface DecisionOutcome {
   actionId: string;
   ok: boolean;

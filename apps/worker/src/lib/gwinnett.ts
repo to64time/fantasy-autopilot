@@ -47,7 +47,7 @@ import {
   setBaseballLineup,
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, type EndingEvent, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
@@ -1017,6 +1017,7 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
   const { settings } = await settingsInForce(db, GWINNETT);
   const today = easternDay(now);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const type = a.type as "roster_move" | "set_lineup";
     const skip = (note: string) => out.push({ actionId: a.id, type, outcome: "skipped", note });
@@ -1042,7 +1043,7 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       await fail(`not run: the level for ${type} is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (type === "roster_move" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (type === "roster_move" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
       await fail("not run: a roster move needs Kyle's own Approve; nothing was posted");
       continue;
     }

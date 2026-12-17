@@ -14,7 +14,7 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -79,7 +79,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
   const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
-  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, (submissions(await history(db, a.id)).at(-1)?.at ?? a.createdAt).getTime()] as const)));
+  // Every row's history in one query (audit H-05): the order here, and who submitted each row below.
+  const hist = await histories(db, submitted.map((a) => a.id));
+  const approvedAt = new Map(submitted.map((a) => [a.id, (submissions(hist.get(a.id) ?? []).at(-1)?.at ?? a.createdAt).getTime()] as const));
   const approvalTime = (a: (typeof submitted)[number]) => approvedAt.get(a.id)!;
   const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
@@ -110,7 +112,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
     // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && submissions(await history(db, a.id)).at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && submissions(hist.get(a.id) ?? []).at(-1)?.actor === AUTO_ACTOR) {
       const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
@@ -189,7 +191,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       break;
     }
     // Who submitted it: the `auto` level's push says what changed and why (Kyle saw no alert before it).
-    const auto = (await history(db, a.id)).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR);
+    const auto = (hist.get(a.id) ?? []).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR);
     const explanation = (a.explanation ?? {}) as { expected?: number; currentExpected?: number; text?: string };
     const about = auto ? { auto, date: rowDay, gain: (explanation.expected ?? 0) - (explanation.currentExpected ?? 0), planText: explanation.text } : {};
     if (result.outcome === "confirmed") {

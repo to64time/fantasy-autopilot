@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, expireLapsed, leagues, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, expireLapsed, histories, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -126,6 +126,27 @@ describe("the G-League run", () => {
       expect(back.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
       expect((await bids(db)).map((b) => b.status).sort()).toEqual(["awaiting_approval", "expired"]);
       expect(pushes).toEqual(["Hawks G League: 1 bid to approve", "Hawks G League: 1 bid to approve"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a row stranded in proposed holds its player for an hour, not for 14 days; the rows' endings come in one query (audit H-05)", async () => {
+    const { db, close } = await setup();
+    try {
+      const row = (id: string, status: string, player: string, hoursAgo: number) => ({ id, leagueId: "hawks", type: "gleague_bid", status, periodKey: `2026-27-${id}`, idempotencyKey: id, payload: { player }, createdAt: new Date(NOW.getTime() - hoursAgo * 3_600_000), updatedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000) });
+      await db.insert(actions).values([row("p-new", "proposed", "Fresh Proposal", 0.2), row("p-old", "proposed", "Stranded Proposal", 30), row("w", "awaiting_approval", "Waiting Player", 30), row("c-kyle", "cancelled", "Refused Player", 100), row("f-won", "failed", "Won Already", 200)] as never);
+      await db.insert(actionEvents).values([
+        { id: "e1", actionId: "c-kyle", fromStatus: "awaiting_approval", toStatus: "cancelled", actor: "kyle:site", at: new Date(NOW.getTime() - 100 * 3_600_000) },
+        { id: "e2", actionId: "f-won", fromStatus: "submitted", toStatus: "failed", actor: "executor:fods", note: "FODS: this player has already been won", at: new Date(NOW.getTime() - 200 * 3_600_000) },
+      ] as never);
+      const pending = await pendingPlayers(db, NOW);
+      expect([...pending].sort()).toEqual(["freshproposal", "refusedplayer", "waitingplayer", "wonalready"]);
+      const h = await histories(db, ["c-kyle", "f-won", "p-old"]);
+      expect(h.get("c-kyle")!.map((e) => e.actor)).toEqual(["kyle:site"]);
+      expect(h.get("f-won")!.at(-1)!.note).toMatch(/already been won/);
+      expect(h.get("p-old")).toEqual([]);
+      expect((await histories(db, [])).size).toBe(0);
     } finally {
       await close();
     }

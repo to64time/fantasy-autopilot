@@ -22,7 +22,7 @@ import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, type FirstStep, actions, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import {
@@ -231,6 +231,9 @@ export async function knownValues(db: Db, now: Date): Promise<Map<string, { valu
   return out;
 }
 
+/** A row still `proposed` holds its player this long: a healthy run takes it out of `proposed` in the same transaction. */
+export const PROPOSED_HOLD_MS = 3_600_000;
+
 /** Players the plan leaves alone now: a row open, a recent failure, a recent refusal by Kyle. */
 export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
   const rows: Row[] = await db
@@ -238,18 +241,25 @@ export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...GLEAGUE_TYPES]), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
   const out = new Set<string>();
+  // The endings of the failed and cancelled rows in one query (audit H-05).
+  const hist = await histories(db, rows.filter((r) => r.status === "failed" || r.status === "cancelled").map((r) => r.id));
   for (const r of rows) {
     // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
     const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
     const age = now.getTime() - endedAt.getTime();
-    if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
+    // A row left `proposed` (a run that died between recording it and its first step, before the two became one
+    // transaction: audit R-01) holds its player for an hour, not for the 14 days this looks back (audit H-05): after
+    // that the plan may bid again (recording the same bid that day places the stranded row itself).
+    if (r.status === "proposed") {
+      if (now.getTime() - r.updatedAt.getTime() < PROPOSED_HOLD_MS) out.add(playerOf(r));
+    } else if (["awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
     else if (r.status === "failed" || r.status === "expired") {
       // FODS's "already been won" (a released two-way stays won: Tobi Lawal, Dec 6 2026) is no passing refusal.
-      const ending = r.status === "failed" ? (await history(db, r.id)).at(-1) : undefined;
+      const ending = r.status === "failed" ? hist.get(r.id)?.at(-1) : undefined;
       if (age < FAILED_QUIET_MS || /already been won/i.test(ending?.note ?? "")) out.add(playerOf(r));
     }
     else if (r.status === "cancelled") {
-      const ending = (await history(db, r.id)).at(-1);
+      const ending = hist.get(r.id)?.at(-1);
       if (isKyleActor(ending?.actor) || age < FAILED_QUIET_MS) out.add(playerOf(r));
     }
   }
@@ -310,7 +320,16 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // FODS's live table is the word on the auctions it was read for; the feed carries what happened since (a bid or a
   // signing posted after the read wins: withFodsAuctions).
   const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live, HAWKS_FRANCHISE, { readAt: read.readAt, now }) : feedBoard;
-  const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
+  // The plan's other inputs do not depend on one another: asked for together (audit H-05), not one after another.
+  const [faRead, pending, pendingTwoWays, known, dropping, pendingBids] = await Promise.all([
+    latest<FreeAgentsSnapshot>(db, "hawks-free-agents"),
+    pendingPlayers(db, now),
+    openTwoWays(db),
+    knownValues(db, now),
+    dropsInFlight(db, myTeamRead?.fetchedAt),
+    waitingBids(db, now),
+  ]);
+  const fa = faRead?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
   const plan = planGleague({
     roster,
@@ -319,11 +338,11 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     policy,
     now,
     twoWayDeadline: twoWayDeadline(season),
-    pending: await pendingPlayers(db, now),
-    pendingTwoWays: await openTwoWays(db),
-    knownValues: await knownValues(db, now),
-    dropping: await dropsInFlight(db, myTeamRead?.fetchedAt),
-    pendingBids: await waitingBids(db, now),
+    pending,
+    pendingTwoWays,
+    knownValues: known,
+    dropping,
+    pendingBids,
   });
   // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
   const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
@@ -462,6 +481,7 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
   const blocking = await openExceptions(db, HAWKS);
   const { settings } = await settingsInForce(db, HAWKS);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const skip = (note: string) => out.push({ actionId: a.id, type: a.type, outcome: "skipped", note });
     const fail = async (note: string, posted = false) => {
@@ -492,7 +512,7 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
     const autoRaise =
       (type === "gleague_bid" && (a.explanation as { autoRaise?: boolean } | null)?.autoRaise === true && policy.autoRaise) ||
       (type === "gleague_drop" && (a.explanation as { autoSwap?: boolean } | null)?.autoSwap === true && policy.autoSwap);
-    if (executionPolicy(level) === "after-approval" && !autoRaise && (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && !autoRaise && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
