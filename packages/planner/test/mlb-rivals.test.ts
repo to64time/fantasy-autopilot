@@ -71,7 +71,7 @@ const teams = (): BaseballRosterPage[] => [
 ];
 
 const config = (over: Partial<RivalsConfig> = {}): RivalsConfig => ({
-  ...parseRivalsConfig({ directions: { [JAX]: { direction: "compete" }, [SYR]: { direction: "rebuild", source: "Slack" } } }, { myTeam: { id: `${ME}-id`, name: ME }, league: "AAA", division: { name: "NL East", teams: [JAX, ME, SYR] } }),
+  ...parseRivalsConfig({ directions: { [JAX]: { direction: "compete" }, [SYR]: { direction: "rebuild", source: "Slack" } } }, { myTeam: { id: `${ME}-id`, name: ME }, league: "AAA", division: { name: "NL East", teams: [JAX, ME, SYR] } }, { taxLine: 244_000_000, overMax: 20_000_000 }),
   minFreeAgentPar: 3,
   ...over,
 });
@@ -238,9 +238,21 @@ describe("reading the log", () => {
 
   it("needs the desk's team and division, and keeps the defaults otherwise", () => {
     expect(() => parseRivalsConfig({}, {})).toThrow(/myTeam/);
-    const c = parseRivalsConfig({ marketFactor: 1 }, { myTeam: { id: "x", name: ME }, division: { name: "NL East", teams: [ME] } });
+    const desk = { myTeam: { id: "x", name: ME }, division: { name: "NL East", teams: [ME] } };
+    const c = parseRivalsConfig({ marketFactor: 1, taxLine: 244_000_000, myOverMax: 20_000_000 }, desk);
     expect(c.marketFactor).toBe(1);
     expect(c.multipliers["5"]).toBe(1.2);
     expect(c.myOverMax).toBe(20_000_000);
+  });
+
+  it("takes the tax line and the allowance from the one source over the file's copy, and has no default for either (audit H-14)", () => {
+    const desk = { myTeam: { id: "x", name: ME }, division: { name: "NL East", teams: [ME] } };
+    const fromSource = parseRivalsConfig({ taxLine: 1, myOverMax: 2 }, desk, { taxLine: 250_000_000, overMax: 10_000_000 });
+    expect([fromSource.taxLine, fromSource.myOverMax]).toEqual([250_000_000, 10_000_000]);
+    const fromCopy = parseRivalsConfig({ taxLine: 244_000_000, myOverMax: 0 }, desk);
+    expect([fromCopy.taxLine, fromCopy.myOverMax]).toEqual([244_000_000, 0]);
+    expect(() => parseRivalsConfig({ myOverMax: 20_000_000 }, desk)).toThrow(/needs the tax line/);
+    expect(() => parseRivalsConfig({ taxLine: 244_000_000 }, desk)).toThrow(/needs Kyle's allowance/);
+    expect(() => parseRivalsConfig({ taxLine: "244", myOverMax: 20_000_000 }, desk)).toThrow(/needs the tax line/);
   });
 });
