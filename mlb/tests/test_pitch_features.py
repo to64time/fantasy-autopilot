@@ -79,3 +79,77 @@ def test_apply_model_rebuilds_the_line_and_falls_back_without_pitches():
     projs = _proj()
     assert P.apply_pitcher_model(projs, _model(), table()) == "v1"
     assert projs[99].pit_rates["p_er"] == pytest.approx(0.2)
+
+
+# ── the batter side (PREREG-hitter-rates-v1.md) ─────────────────────────────────────────────────────────────
+
+
+def brow(swings=450, whiffs=110, bbe=330, barrels=25, ev=89.0, **kw):
+    r = {"pitches": 1000, "swings": swings, "whiffs": whiffs, "zone_pitches": 480, "out_pitches": 520,
+         "chases": 150, "zone_swings": 320, "zone_whiffs": 50, "bip": 340, "gb": 150, "fb": 90, "pu": 25,
+         "bbe": bbe, "hard_hit": 120, "barrels": barrels, "ev_sum": ev * bbe, "xwoba_con_sum": 0.37 * bbe,
+         "xwoba_con_n": bbe}
+    r.update(kw)
+    return r
+
+
+def btable():
+    t = {}
+    for s in (2023, 2024, 2025):
+        for pid in range(1, 21):
+            t[(s, "MLB", pid)] = brow()
+    t[(2025, "MLB", 77)] = brow(barrels=50, ev=93.0)  # harder contact than the field in 2025
+    return t
+
+
+def test_batter_features_are_shrunk_deviations():
+    t = btable()
+    means = PF.level_means(t, PF.BATTER_FEATURES)
+    byp = PF.by_pitcher(t)
+    f = PF.batter_features(byp[77], 2026, means)
+    assert set(f) == set(PF.BATTER_NAMES)
+    assert f["barrel"] > 0.03 and f["ev"] > 2.0 and abs(f["whiff"]) < 1e-9
+    assert abs(PF.batter_features(byp[1], 2026, means)["ev"]) < 0.5  # the field sits near its own average
+    assert PF.batter_features(byp[77], 2025, means)["ev"] == pytest.approx(0.0)  # 2025 is not seen for 2025
+    assert PF.batter_features([], 2026, means) == {n: 0.0 for n in PF.BATTER_NAMES}
+    # the pitcher features are unchanged by the batter side's
+    assert PF.level_means(table()) == PF.level_means(table(), PF.FEATURES)
+
+
+def _hproj():
+    pr = P.Projection(77, "Bat", 2026, 26.0)
+    pr.hit_rates = {k: 0.01 for k in P.HIT_RATES} | {f: 0.001 for f in P.FLD_RATES}
+    pr.hitter = P.hitter_line(pr.hit_rates, 600.0)
+    return {77: pr}
+
+
+def _hmodel():
+    cols_l = tuple(f"v0b_{k}" for k in P.HIT_RATES) + ("age",)
+    zero = lambda cols, b0: PF.Ridge(cols, np.zeros(len(cols)), np.ones(len(cols)), np.zeros(len(cols)), b0)  # noqa
+    return {"adopted": "v1", "fits": {"v1": {k: zero(cols_l + PF.BATTER_NAMES, 0.04).to_json() for k in P.HIT_TARGETS},
+                                      "v1L": {k: zero(cols_l, 0.03).to_json() for k in P.HIT_TARGETS}}}
+
+
+def test_apply_hitter_model_rebuilds_the_line_and_falls_back_without_batter_tables():
+    projs, said = _hproj(), []
+    assert P.apply_hitter_model(projs, _hmodel(), None, warn=said.append) == "v1L" and said
+    pr = projs[77]
+    assert pr.hit_rates["b_hr"] == pytest.approx(0.03) and pr.hitter["b_hr"] == pytest.approx(18.0)
+    assert pr.hitter["b_pa"] == 600.0 and pr.hitter["b_bb"] == pytest.approx(36.0)  # walks + intentional walks
+    assert pr.hit_rates["b_sh"] == 0.01 and pr.hitter["f_a"] == pytest.approx(0.6)  # unmodelled rates stay v0b's
+    projs = _hproj()
+    assert P.apply_hitter_model(projs, _hmodel(), btable()) == "v1"
+    assert projs[77].hit_rates["b_so"] == pytest.approx(0.04)
+    # a pitcher-only projection is left alone
+    arm = _proj()
+    before = dict(arm[99].pitcher)
+    P.apply_hitter_model(arm, _hmodel(), btable())
+    assert arm[99].pitcher == before and not arm[99].hitter
+
+
+def test_no_hitter_model_file_means_no_change(tmp_path):
+    projs = _hproj()
+    before = dict(projs[77].hitter)
+    assert P.apply_adopted_hitter_model(projs, None) is None
+    assert P.load_hitter_model(tmp_path / "none.json") is None
+    assert projs[77].hitter == before
