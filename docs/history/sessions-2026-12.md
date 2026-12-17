@@ -6,6 +6,34 @@ entries as they were written.
 
 ---
 
+## Session 6r (the baseball playing-time model) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-xsodj5`
+- Kyle: "start building them all if you can" to the coordinator's list of what is left on baseball; this thread's is
+  item 1, the playing-time model (the projection's biggest weakness: exact playing time removes 61-71% of its points
+  RMSE). Sibling threads started with it: the pitch-level pull, the Gwinnett deadline plan, the questions for Justin.
+- Pre-registered first (`mlb/studies/PREREG-playing-time-v1.md`, pushed in d787be3 before any fit; the study code in
+  96e37ff before its run). Data: MLB and Triple-A lines 2009-2026, the 30 clubs' 40-man rosters at each season's end
+  and on Dec 1, MLB transactions (~1,200 Stats API summary requests). Found on the way: the Stats API files the
+  Mexican League under Triple-A through 2019; `lines.affiliated` drops it (opt-in; the prospects model's 2010-2016
+  Triple-A seasons still include it, a follow-up for that model).
+- Built `mlb/src/fa_mlb/pt.py` (features as of Dec 15, a hurdle-linear and a boosted-trees arm, trees as JSON walked
+  in numpy, the model file with a checksum, `apply` / `project` / `table`), `fa-mlb pt`, `value.py` reading 2028-2031
+  from it, every `fa-mlb` command projecting through it (`FA_MLB_PT=off` for Marcel), 11 tests.
+- Result (test 2025-2026, RMSE, everyone projected, zeros in): hitters next season PA 200.8 Marcel / 139.4 share
+  floor / **105.3** v1, points 110.6 / 89.8 / **73.0**; pitchers outs 130.9 / 89.4 / **73.7**, points 53.8 / 44.7 /
+  **38.6**; 2-3 seasons ahead points: hitters 163.5-222.1 → 80.7-86.0, pitchers 74.1-94.9 → 43.8-45.2. Cross-validation
+  picked the hurdle arm over the trees on all six. All six decisions adopt v1; refitted through 2026 into
+  `mlb/models/pt-v1.json` (checksum 9d82feae148a6637).
+- Fed through: values (Gwinnett 715 PAR, still 18th and 2nd in the NL East; Jacksonville 1,026), offseason, bids,
+  trades, rebuilt in `/mnt/project-files/mlb-playing-time/`; `fixtures/models/mlb-values-2027.json` rebuilt from the v1
+  values. The bid plan in force scores 1,151 under v1; `fa-mlb bids` under v1 picks a different list (1,217 for $1.9M
+  less): not written to `offseason-moves.json`, Kyle's card. Not touched: PRs #246, #252, #254, #257.
+- PR #261. Kyle's card (3:00 PM PST): "Rewrite it with v1". After #257 (3:24 PM) and #259 (about 3:33 PM) merged, main
+  came into the branch twice; `cmd_spring` now projects through v1 (the spring thread's guard skips its M1 scaling for
+  v1 projections); `fa-mlb bids --write-plan` on v1 over the refit's settings: Sale 2y $15.10M, Laureano, Happ,
+  Arozarena, Bohm now, Bednar and Michael King on an answer, backups Luzardo, Newcomb, Vesia; $50.74M likely; 1,199 PAR on
+  v1 against the refit list's 1,119. The model's eighth pick, Drew Sommers, is on none of the six FODS free-agent pages
+  read at 2:08 PM, so he went into `notInPool`. Decisions and the bid doc updated.
+
 ## Session 6t (Gwinnett's 2027 trade deadline plan) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-l8csee`
 - Kyle: "start building them all if you can" to the coordinator's next list of baseball builds; this thread's item 3:
   "In-season trade deadline plan for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker".
