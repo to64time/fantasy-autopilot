@@ -118,6 +118,46 @@ describe("gradeHawksDays (the job on an in-memory database)", () => {
   });
 });
 
+describe("a postponed game (audit R-17)", () => {
+  const plan = (date: string): HawksPlanForGrade => ({
+    date, model: "m", expected: 30, currentExpected: 30,
+    starters: [{ ...entry("g1", ["G"], 20, "a1"), slot: "G", currentSlot: "G" }],
+    bench: [{ ...entry("b1", ["F"], 10, "a2"), slot: "BN" }],
+  });
+  it("the wait says the game may be postponed and ends after two days; rows that never come end it after four", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-21", fetchedAt: new Date("2026-10-21T16:00:00Z"), payload: plan("2026-10-21") });
+      // ATL played and has rows; BOS-NY that night was postponed: still "not final" in the schedule, no rows ever.
+      const game = (home: "ATL" | "BOS", away: "CHI" | "NY", completed: boolean): NbaGame => ({ id: `g-${home}`, season: 2027, seasonType: 2, gameDate: "2026-10-21", tipoff: new Date("2026-10-21T23:00:00Z"), home, away, completed });
+      const box = [row("a1", 30, 25, "2026-10-21"), { ...row("x9", 30, 5, "2026-10-21"), team: "CHI" as const }];
+      const sources = async () => ({ schedule: [game("ATL", "CHI", true), game("BOS", "NY", false)], box });
+      const day1 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-22T13:00:00Z"), sources });
+      expect(day1.graded).toEqual([]);
+      expect(day1.waiting).toEqual(["2026-10-21 (no box rows yet for BOS, NY; the schedule does not show BOS, NY final, so the game may be postponed; graded without them from 2026-10-23)"]);
+      const day2 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-23T13:00:00Z"), sources });
+      expect(day2.graded).toEqual(["2026-10-21"]);
+      expect(day2.waiting).toEqual([]);
+      expect(day2.gradedWithout).toEqual(["2026-10-21 (BOS, NY: not final in the schedule after 2 days)"]);
+      const [saved] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"));
+      expect(saved!.payload).toMatchObject({ date: "2026-10-21", recommended: 25, gradedWithout: ["BOS", "NY"] });
+
+      // A final game whose rows never arrive: three days of waiting, graded without them on the fourth.
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-24", fetchedAt: new Date("2026-10-24T16:00:00Z"), payload: plan("2026-10-24") });
+      const late = async () => ({ schedule: [{ ...game("ATL", "CHI", true), id: "late", gameDate: "2026-10-24" }], box: [row("a1", 30, 20, "2026-10-24")] });
+      const d3 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-27T13:00:00Z"), sources: late });
+      expect(d3.waiting).toEqual(["2026-10-24 (no box rows yet for CHI; graded without it from 2026-10-28)"]);
+      const d4 = await gradeHawksDays(db, { ruleset, now: new Date("2026-10-28T13:00:00Z"), sources: late });
+      expect(d4.graded).toEqual(["2026-10-24"]);
+      expect(d4.gradedWithout).toEqual(["2026-10-24 (CHI: no box rows after 4 days)"]);
+    } finally {
+      await handle.close();
+    }
+  });
+});
+
 describe("expirePastLineups (a day over closes its open lineup rows)", () => {
   it("expires every open lineup row of a past day, keeps today's, a finished row and other move types; a rerun does nothing", async () => {
     const handle = await openMemoryDb();

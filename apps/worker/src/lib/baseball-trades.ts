@@ -48,7 +48,7 @@ import {
   talkPushes,
   trackTalks,
 } from "@fa/planner/mlb-trade-agent";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { composeAlert } from "@fa/notify";
 import { decideAndRecord } from "./autopilot";
 import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-slack";
@@ -227,15 +227,18 @@ export async function openBidsHeld(db: Db): Promise<number> {
   return [...newest.values()].reduce((n, b) => n + b.aav, 0);
 }
 
-/** Owners who have left the AAA Slack (the newest directory read). */
+/**
+ * Owners who have left the AAA Slack (the newest directory read). A batch carries the directory only when it changed
+ * (audit P-04), so this takes the newest batch that has one, and only its `users` (audit O-02).
+ */
 async function goneUsers(db: Db): Promise<Set<string>> {
   const [row] = await db
-    .select({ users: snapshots.payload })
+    .select({ users: sql<SlackUser[] | string | null>`${snapshots.payload} -> 'users'` })
     .from(snapshots)
-    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_SLACK_MESSAGES_KIND)))
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_SLACK_MESSAGES_KIND), sql`jsonb_exists(${snapshots.payload}, 'users')`))
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
-  const users = ((row?.users as { users?: SlackUser[] } | undefined)?.users ?? []) as SlackUser[];
+  const users = Array.isArray(row?.users) ? row.users : typeof row?.users === "string" ? (JSON.parse(row.users) as SlackUser[]) : [];
   return new Set(users.filter((u) => u.deleted).map((u) => u.id));
 }
 

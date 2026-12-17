@@ -13,7 +13,8 @@
  *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours.
  *   - a booked Gwinnett lineup run (`gwinnett-lineup`: the planner's morning booking, and the later slates and the
  *     retry the lineup run records in its own heartbeat) with no heartbeat, as the plan runs above (audit R-04);
- *   - a watched feed (`WATCHED_FEEDS`: the baseball desk, moves, news and Slack read, one entry a task) that has not
+ *   - a watched feed (`WATCHED_FEEDS`: the baseball desk, moves, news and Slack read, the Hawks' Slack read and the
+ *     nightly league map, one entry a task) that has not
  *     run by the time its own last heartbeat said the next run was due (`nextBy`, from the task's own start rule), or
  *     whose newest runs failed without telling Kyle themselves (`ok: false`, not `told`).
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
@@ -51,6 +52,11 @@ export const WATCHED_FEEDS: readonly WatchedFeed[] = [
   { task: "baseball-news", label: "Gwinnett's news watch", failAfter: 1 },
   // Hourly: one bad hour (Slack's rate limit) is not news, three in a row are.
   { task: "baseball-slack", label: "The baseball Slack read", failAfter: 3 },
+  // The Hawks' league Slack (audit R-06): the rulings, counter replies, every DM's read and the trade feed hang on it.
+  { task: "hawks-slack", label: "The Hawks' Slack read", failAfter: 3 },
+  // The nightly league map (audit R-17): one failed night is told the next quarter hour, with the error, instead of
+  // by the 30-hour map check a day later.
+  { task: "hawks-league", label: "The nightly league map", failAfter: 1 },
 ];
 /** Tuesday's 6 AM grade-week is late when it has not finished by this Pacific time (the schedule fires up to an hour late). */
 export const GRADE_WEEK_DUE = "08:30";

@@ -24,6 +24,7 @@ import { recordGleagueDrops } from "../lib/hawks-gleague-drops";
 import { planPickupRun } from "../lib/hawks-pickups";
 import { hawksConfig } from "../lib/hawks";
 import { armWakeup } from "../lib/wake";
+import { withHeartbeat } from "../lib/watchdog";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import type { hawksExecuteNow } from "./hawks-execute";
 import type { hawksRead } from "./hawks-read";
@@ -37,7 +38,32 @@ export const hawksSlack = schedules.task({
   id: HAWKS_SLACK_TASK,
   cron: { pattern: "0 6-23 * * *", timezone: "America/Los_Angeles" },
   retry: { maxAttempts: 1 },
-  run: async () => {
+  run: async () =>
+    withHeartbeat(
+      {
+        task: HAWKS_SLACK_TASK,
+        leagueId: null,
+        databaseUrl: env.databaseUrl(),
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+        // The watchdog's view (audit R-06): a read that failed used to return a success with nothing watching it. A
+        // refused or missing token told Kyle itself (its own exception and push); any other failure counts toward the
+        // watchdog's three in a row. Hourly 6 AM-11 PM PT, each fired up to an hour late: the next read is at most
+        // eight hours off (11:59 PM to 7 AM), nine with room.
+        beat: (out) => ({
+          ...(out.failure ? { ok: false, error: out.failure.message.slice(0, 300), ...(out.failure.kind === "auth" ? { told: true } : {}) } : {}),
+          nextBy: new Date(Date.now() + HAWKS_SLACK_NEXT_BY_MS).toISOString(),
+        }),
+      },
+      () => runHawksSlack(),
+    ),
+});
+
+/** The next hourly read is due within this long of a read (the overnight gap, the schedule's hour of lag, and room). */
+export const HAWKS_SLACK_NEXT_BY_MS = 9 * 3_600_000;
+
+async function runHawksSlack(): Promise<{ note?: string; skipped?: string; failure?: { kind: "auth" | "other"; message: string }; refresh?: string; counters?: string; desk?: string; fees?: unknown; gleague: Awaited<ReturnType<typeof runGleaguePlan>> }> {
+  {
     // The baseball league's own workspace (Kyle, Dec 9 2026): read by its own task, started here once an hour when its
     // token is set, so it needs no schedule of its own and its failures never touch this read.
     // Every key below is created in the global scope: a plain string from inside a task is scoped to this run in
@@ -63,7 +89,9 @@ export const hawksSlack = schedules.task({
     } catch (e) {
       logger.warn("baseball desk not started", { error: (e as Error).message });
     }
+    let out: Omit<Awaited<ReturnType<typeof runHawksSlack>>, "gleague">;
     try {
+     try {
       const token = env.slackUserToken();
       if (!token) throw new MissingSlackTokenError();
       // Kyle's Slack choices (front-office.json slack: the talk window in days, pushes on or off); the defaults (30 days,
@@ -144,19 +172,23 @@ export const hawksSlack = schedules.task({
         notify: (p) => notifyHawks(db, { ...FEE_NOTICE, title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
       });
       logger.info("hawks fees", { fees });
-      // The G-League roster (Kyle, Dec 6 2026): the bot's posts this read stored, the bids and two-way switches wanted on
-      // his to-do. Its own failure never fails the Slack read.
-      const gleague = await runGleaguePlan(db as Parameters<typeof planGleagueRun>[0], "hourly");
-      return { note: r.note, ...(refresh ? { refresh } : {}), ...(counters ? { counters } : {}), ...(desk ? { desk } : {}), fees, gleague };
-    } catch (e) {
+      out = { note: r.note, ...(refresh ? { refresh } : {}), ...(counters ? { counters } : {}), ...(desk ? { desk } : {}), fees };
+     } catch (e) {
       const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);
-      return { skipped: f.message };
+      // `failure` goes into the run's heartbeat, where the watchdog counts it (audit R-06).
+      out = { skipped: f.message, failure: { kind: f.kind, message: f.message } };
+     }
+      // The G-League roster (Kyle, Dec 6 2026): the bot's posts the read stored, the bids and two-way switches wanted on
+      // his to-do. After the read whether or not it worked (audit R-06: a Slack fault used to skip the hourly plan,
+      // and with it the answer to an outbid and Kyle's named drops); it never throws.
+      const gleague = await runGleaguePlan(db as Parameters<typeof planGleagueRun>[0], "hourly");
+      return { ...out, gleague };
     } finally {
       await close();
     }
-  },
-});
+  }
+}
 
 /**
  * The G-League plan with the worker's pushes and executor start (lib/hawks-gleague.ts), from the hourly Slack read and

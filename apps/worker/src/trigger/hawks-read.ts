@@ -13,7 +13,9 @@ import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sd
 import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
-import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
+import { MissingBrowserlessTokenError, MissingFantraxCookieError, hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
+import { LoginRequiredError as FantraxLoginRequiredError } from "@fa/connector-fantrax";
+import { withHeartbeat } from "../lib/watchdog";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
 import { refreshWatchList } from "../lib/hawks-prospects";
 import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
@@ -163,7 +165,30 @@ export const hawksLeague = task({
   // 10 minutes instead of the project's 5, so a slow night never cuts the map off. About $0.12 a month more of the free
   // plan's $5 credit at small-2x.
   maxDuration: 600,
-  run: async () => {
+  run: async () =>
+    withHeartbeat(
+      {
+        task: HAWKS_LEAGUE_TASK,
+        leagueId: null,
+        databaseUrl: env.databaseUrl(),
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+        // The watchdog's view (audit R-17): the sweep used to catch every error, code bugs included, and return a
+        // success, so a broken sweep was noticed a day late by the 30-hour map check with its cause in a log line.
+        beat: (out) => ("failed" in out && out.failed ? { ok: false, error: out.failed.slice(0, 300), ...(out.told ? { told: true } : {}) } : {}),
+      },
+      () => runHawksLeague(),
+    ),
+});
+
+/**
+ * A sweep stopped by a missing cookie, a missing Browserless token or a login bounce: the Hawks' plan run raises those
+ * itself (its exception and push), so the watchdog does not tell them again. Anything else it tells.
+ */
+export const leagueFailureTold = (e: unknown): boolean => e instanceof MissingFantraxCookieError || e instanceof MissingBrowserlessTokenError || e instanceof FantraxLoginRequiredError;
+
+async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, number> } | { failed: string; told: boolean }> {
+  {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.nbaSeason();
@@ -197,11 +222,12 @@ export const hawksLeague = task({
       logger.info("hawks pickups", await runPickupPlan(db, "nightly"));
       return { text: r.text, pruned };
     } catch (e) {
-      // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.
-      logger.warn("hawks league skipped", { error: (e as Error).message });
-      return { skipped: (e as Error).message };
+      // The map waits a night. The failure goes into the run's heartbeat (`failed`), and the watchdog pushes it at its
+      // next pass unless the plan run tells this kind itself (a missing cookie, a login bounce).
+      logger.warn("hawks league failed", { error: (e as Error).message });
+      return { failed: (e as Error).message, told: leagueFailureTold(e) };
     } finally {
       await close();
     }
-  },
-});
+  }
+}

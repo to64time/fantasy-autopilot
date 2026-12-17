@@ -16,6 +16,7 @@ import { saveSnapshot } from "@fa/ingest";
 import { type BaseballPush, type BaseballSlackConfig, type BaseballSlackDigest, MAX_BASEBALL_PUSHES, baseballPushes, digestBaseballSlack, firstReadPush, pushable } from "@fa/planner/mlb-league-slack";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { repoFile } from "./env";
+import { directoryHash } from "./hawks-slack";
 
 export const BASEBALL_SLACK_MESSAGES_KIND = "baseball-slack-messages";
 export const BASEBALL_SLACK_DIGEST_KIND = "baseball-slack-digest";
@@ -34,8 +35,15 @@ export interface BaseballMessagesSnapshot {
   count: number;
   newest?: string;
   messages: SlackMessage[];
-  conversations: SlackConversation[];
-  users: SlackUser[];
+  /**
+   * The workspace's directories, stored only when they differ from the last batch's (`directory` names the version;
+   * audit P-04: every batch used to repeat both lists). `goneUsers` (lib/baseball-trades.ts) reads the newest batch
+   * that carries them.
+   */
+  conversations?: SlackConversation[];
+  users?: SlackUser[];
+  /** A hash of the directories as of this read. */
+  directory?: string;
   identity?: SlackIdentity;
   /** The pinned messages, on the day's first read. */
   pins?: SlackMessage[];
@@ -152,14 +160,15 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
   const fresh = read.messages.filter((m) => !seen.has(m.id));
   const newestSeen = read.messages.reduce<string | undefined>((a, m) => (!a || m.at > a ? m.at : a), prev?.payload.newest);
   if (fresh.length || backfill || pins) {
+    const directory = directoryHash(conversations, users);
     const payload: BaseballMessagesSnapshot = {
       since: afterDay,
       readAt: deps.now.toISOString(),
       count: fresh.length,
       ...(newestSeen ? { newest: newestSeen } : {}),
       messages: fresh,
-      conversations,
-      users,
+      ...(prev?.payload.directory === directory ? {} : { conversations, users }),
+      directory,
       ...(identity ? { identity } : {}),
       ...(pins ? { pins } : {}),
       ...(backfill ? { backfill: true } : {}),
