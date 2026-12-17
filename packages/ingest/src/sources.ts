@@ -182,6 +182,13 @@ const SOURCES_DEF = {
     terms: "MLB Advanced Media's notice on the API's data: \"Only individual, non-commercial, non-bulk use of the Materials is permitted\" (gdx.mlb.com/components/copyright.txt). Kyle's personal fantasy use, a few requests a day; a history pull of past minor-league seasons is bulk and waits for Kyle's word (docs/MLB-DATA-SOURCES.md)",
     maxAgeMs: 36 * H, cadence: "daily in season",
   },
+  // ESPN's live MLB injury list for Gwinnett's news watch (docs/BASEBALL-NEWS.md): day-to-day injuries and offseason
+  // surgery notes, which MLB's API does not carry.
+  espnMlbInjuriesLive: {
+    id: "espn", kind: "mlb-injuries-live", url: () => "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/injuries",
+    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that for his personal use (Oct 20 and Oct 24 2026; this read: his card Dec 16 2026, \"Yes, add ESPN's notes\"). Read only through the Browserless browser from Trigger.dev, in the news watch's one connection (site.web.api.espn.com the other address)",
+    maxAgeMs: 36 * H, cadence: "each news watch read: once a morning, twice a day in season",
+  },
 } satisfies Record<string, SourceSpec>;
 
 export type SourceKey = keyof typeof SOURCES_DEF;

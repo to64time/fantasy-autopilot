@@ -872,7 +872,14 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
   word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
   log with each body's SHA-256. `statsapi.py` / `savant.py`: per-level summaries, transactions by month, rosters on a
-  date, schedules with lineups and probables. `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
+  date, schedules with lineups and probables. **The pitch-level history** (Session 6u, Dec 16 2026; `docs/MLB-PITCHES.md`):
+  `pitches.py` / `fa-mlb pitches` pulls Savant's pitch CSV one game day a request (days from the season schedule),
+  stops on a 403/429 or three failures, resumes from `manifest.jsonl`, keeps day files in `data/mlb/pitches` and packs
+  them every 30 minutes into one Parquet per level and season in `/mnt/project-files/mlb-pitches/` (never git); `build`
+  writes the pitcher, pitch-type and batter season tables; `pitch_features.py` the pitcher projection's features and
+  ridge fit (`studies/PREREG-pitcher-rates-v1.md`; adopted Dec 16 2026, Session 6u: `mlb/models/pitcher-rates.json`, put on
+  every projection last by `pt.project` through `project.apply_adopted_pitcher_model`, v1L where the store's pitch tables
+  are missing; `project_all(pitcher_model=None)` is v0b, which the studies keep). `crosswalk.py` / `idmaps.py`: MLBAM id canonical, links per (source, id,
   role), conflicts recorded never picked, name matches only when unique in the organization (Fantrax 97.4% of players
   on an MLB org). `transactions.py`: each move classified, `known_at` from the announcement date (never the
   `effectiveDate`: half of 2025's IL placements were retroactive), the roster state it leaves. `schema.sql` / `lake.py`
@@ -882,13 +889,23 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   `lines.py` season lines with fielding; `scoring.py` the league's points ruleset in Python (readings `rule` and
   `observed`; `fixtures/mlb/scoring-golden.json` must score the same in `@fa/scoring`); `project.py` projection v0b
   (rates weighted 5/4/3 or 3/2/1, regressed toward a blend of the MLB average and the translated Triple-A average by
-  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time); `qs.py` quality starts (v1, fit on
+  the player's MLB share; Triple-A at 60% through MLE factors; Marcel playing time, replaced in every tool by
+  `pt.py` playing-time model v1 (Session 6r, Dec 16 2026, `docs/BASEBALL-PLAYING-TIME.md`: MLB PA / outs 1-3 seasons
+  ahead from the lines, the 40-man rosters at the season's end and on Dec 1, injured-list days and elbow placements; a
+  hurdle model per side and horizon, fit in `mlb/models/pt-v1.json` with a checksum; `pt.project` is what `fa-mlb`
+  commands read, `FA_MLB_PT=off` gives Marcel's back; `value.py` takes 2028-2031 from it; `lines.affiliated` drops the
+  Mexican League rows the Stats API files under Triple-A through 2019, opt-in)); `qs.py` quality starts (v1, fit on
   exact 2025 counts from `statsapi.day_stats`); `fods.py` FODS rosters (from the project files, never git) and the
   FODS-to-MLBAM linker; `value.py` replacement by slot (scarcest first, 10 left over, utility never below a position),
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6k, Dec 10 2026;
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **Values v3** (Dec 16-17 2026, `docs/BASEBALL-VALUES.md`):
+  `pt.project` also puts on hitter rates v1 (`mlb/models/hitter-rates.json`, batter features from the pitch store,
+  after the pitcher fit), and `report.compute` takes each slot's replacement rate from the two seasons before as they
+  happened (`mlb/models/replacement-<season>.json` via `value.load_replacement`; `FA_MLB_REPL=projected` gives the
+  projections' own; a missing file is said and falls back); the summary names `rate_models` and `replacement_source`,
+  and `pnpm mlb:values` carries them into the fixture's `model` line. **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
@@ -1431,6 +1448,27 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `gwinnett-lineup-failed`.
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
 
+### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
+- `@fa/ingest` `mlb/schedule.ts`: `mlbStartsScheduleUrl` (a date range, probables and venues), `parseMlbGames` (every
+  game of every day; `parseMlbSchedule` is it filtered to one `officialDate`), `MlbGame.venueId`, `TeamDay.venues` and
+  `TeamDay.starts` (each probable's opponent, home, venue); `mlb/team-stats.ts`: `mlbTeamSplitsUrl`,
+  `parseMlbTeamSplits` (the 30 clubs' batting vs left and right, in the matchup study's counts).
+- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types, `offenseFeatures` /
+  `matchupContext` / `contextTerm` (the study's features and the adopted arm's term; parity with Python checked on
+  `fixtures/baseball/mlb/matchup-parity.json`), `clubGames`, `projectStarts` (announced probables, then each rotation
+  carried forward, weighted by the study's hit rates), `fillPitcherSlots` (greedy on a transversal matroid, exact),
+  `expectedDay`, `planPitchingWeek` (days, matchup periods, two-start pitchers), `slotAwareGain` (rest-of-season worth to
+  the slots, six counted starters kept), `streamerIdeas`, `pitchingWeekPushText`. `mlb/lineup.ts` `projectPlayerDay` takes
+  a `StartAdjust` (the start's term), `mlb/pickups.ts` `pickupIdeas` a `pitcherGain`.
+- `apps/worker` `lib/gwinnett-pitching.ts`: `matchupFile`, `pitchingUrls` (two more reads in the lineup run's MLB
+  connection), `contextFrom`, `startAdjustFor`, `planPitchers`, `planGwinnettPitching` (snapshot `gwinnett-pitching`
+  each morning), `pitcherGainFor`; `lib/gwinnett.ts` wires them (`pitching` in `leagues/baseball/lineups.json`; a missing
+  file or read leaves the lineup as before) and pushes the week on the pickups weekday (kind `gwinnett-pitching`, info).
+- `apps/web` `/l/gwinnett/lineup` (`components/GwinnettPitching.tsx`): the newest `gwinnett-pitching` snapshot.
+- `mlb/` `starts.py` (MLB's day lines and season schedules into `/mnt/project-files/mlb-pitching/`), `matchups.py`
+  (the study's features, E, arms; `fa-mlb matchups file` writes `fixtures/models/mlb-matchups-<season>.json`),
+  `studies/pitching_matchups_v1.py` (pre-registered).
+
 ### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
 - `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
@@ -1504,3 +1542,33 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
   `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
 - `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's news watch (Dec 16-17 2026; `docs/BASEBALL-NEWS.md`)
+- `@fa/ingest` `mlb/news.ts`: `mlbAllTransactionsUrl` / `parseMlbTransactions` (every level, one row per player and
+  transaction id, the announced `date` and the `effectiveDate` apart; rows with no player left out), `mlbClubsUrl` /
+  `parseMlbClubs` (the 231 affiliated clubs with level and organization; `MLB_LEVELS`), `mlbPitchingLogsUrl` /
+  `parseMlbPitchingLogs` (MLB appearances only: start, save, hold, finish, outs), `mlbScheduleRangeUrl` /
+  `parseMlbScheduleRange` (games over a window with lineups and listed starters, through `parseMlbSchedule`),
+  `mlbPeopleSearchUrl` / `parseMlbPeopleSearch`, `parseEspnMlbInjuries` (ESPN's list, one row a player, undefined when
+  the answer is not the list). SOURCES `espnMlbInjuriesLive`.
+- `@fa/planner` `mlb/news.ts` (subpath `mlb-news`; pure, type-only imports from ingest so the site can read it):
+  `buildWatchList` (candidates → MLBAM ids by their own id, the day rates or a kept name search; tags merged, Gwinnett
+  first), `pickSearchHit`, `classifyTransaction` (code + description + the club's level → kind and headline; clubs
+  outside affiliated ball → `winter`, a move across a level → `lateral`), `PRIORITY` / `priorityOf` (kind × core, depth,
+  farm, target), `readRoles` (hitters' share of the club's starts with a dead band, `absent`; pitchers' appearances →
+  rotation / closer / setup / bullpen, `skipped`; read from games after the last roster move), `matchEspn` (name, the
+  club deciding namesakes), `buildBaseballNews` (MLB's moves each once with re-posts folded (`lastTx`, 3 days), a club
+  change no move explained, ESPN against the last read, roles in the season, ESPN joined to a same-read IL line, notes,
+  `seen` / `recent` kept 30 days, the sections, the push or the first read's summary), `newsPush`.
+- `tools/backtest-news-roles.ts` (`pnpm backtest:news-roles`): the role rules day by day over 2025 and 2026, judged
+  against what followed (`docs/backtest/PREREG-news-roles.md`, `news-roles-2025-2026.json`).
+- `apps/worker` `lib/baseball-news.ts`: `newsSlotDue` (morning from 8:30 AM PT once today's desk read is in, or from 11
+  AM; afternoon from `afternoonPT` in `lineups.json`'s regular season), `startBaseballNewsIfDue` (key
+  `baseball-news-<Pacific day>-<slot>`), `watchCandidates` (desk roster, bid list, fresh trade sheet, deadline pitches,
+  open `fa_bid` rows, `news.json` `extra`), `runBaseballNews` (every URL in one `fetchJsons` call, ESPN's mirror in a
+  second only on failure, clubs kept a week, name searches kept; throws only when nothing was read; a `baseball-news`
+  snapshot, league null, period key `<day>-<slot>`; at most one push: group `intel`, kind `baseball-news`, path
+  `/baseball/news`, notice id `baseball-news-<day>-<slot>`). `trigger/baseball-news.ts` (task `baseball-news`, micro,
+  the `hawks-executor` concurrency slot, 2 attempts, `fetchJsonsInBrowser` with a 75 s budget). Started from
+  `hawks-execute`'s pass with a global idempotency key. About 1 Browserless unit a read.
+- `apps/web` `app/baseball/news/page.tsx`: the newest read, linked from `/baseball`.

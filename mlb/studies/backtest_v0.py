@@ -78,8 +78,8 @@ def run(client: PoliteClient, variant: str) -> dict:
     data, ppl = L.load(client, list(range(min(TARGETS) - 3, max(TARGETS) + 1)), (1, 11))
     rows = {"H": [], "P": []}
     for T in TARGETS:
-        projs = {"v0": P.project_all(data, ppl, T, level_target=False),
-                 "v0b": P.project_all(data, ppl, T, level_target=True)}
+        projs = {"v0": P.project_all(data, ppl, T, level_target=False, pitcher_model=None),
+                 "v0b": P.project_all(data, ppl, T, level_target=True, pitcher_model=None)}
         actual = data.get((T, "MLB"), {})
         for pid, ln in actual.items():
             if pid not in projs["v0"]:

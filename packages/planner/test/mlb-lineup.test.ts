@@ -73,6 +73,10 @@ describe("a player's day", () => {
   it("a starter scores only on a day he starts; unannounced, a fifth of a start", () => {
     expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }))).toMatchObject({ value: 11.72, why: "probable starter" });
     expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [1] }))).toMatchObject({ value: 0, why: "not starting today" });
+    // The pitching plan's matchup term (docs/BASEBALL-PITCHING.md) moves a probable's start, never below zero.
+    const adj = (a: number) => (id: number) => (id === 657277 ? { adj: a, note: "at COL, matchup " + a.toFixed(1) } : undefined);
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }), undefined, adj(-1.5))).toMatchObject({ value: 10.22, why: "probable starter at COL, matchup -1.5" });
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }), undefined, adj(-40)).value).toBe(0);
     expect(projectPlayerDay(row("Logan Webb"), webb, day()).value).toBeCloseTo(11.72 * 0.2, 2);
   });
 
