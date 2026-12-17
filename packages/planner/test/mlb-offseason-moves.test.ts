@@ -149,7 +149,7 @@ describe("when to bid (the free-agent bid strategy, Dec 16 2026; fa-mlb bids)", 
     expect(p.bids.length).toBeGreaterThan(0);
     expect(p.bids.every((b) => b.open === "now" || b.open === "answer")).toBe(true);
     if (p.bids.some((b) => b.open === "answer")) expect(p.lateFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(p.budget.taxLine + p.budget.overMax).toBe(264_000_000);
+    expect(p.budget.taxLine + p.budget.overMax).toBe(274_000_000);
   });
 
   it("waits on an answer target nobody has bid on, holding his place in the budget", () => {

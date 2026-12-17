@@ -19,7 +19,7 @@ the bid list the offseason autopilot carries out (`leagues/baseball/offseason-mo
 - Gwinnett's 2027 Total Payroll is **$202,873,067** with Woodruff's restructure applied ($14.5M moved to 2031;
   "Restructures 1/1"). Plus **$9.2M of tenders** (the planner's seven and the four Kyle added for depth on Dec 16,
   his card "Tender all four": Pages, Lange, Mangum, Young): **$51.93M for bids** under the $264M ceiling (it was
-  $55.05M before those four).
+  $55.05M before those four; **$61.93M** under $274M since Kyle's card of 8:56 PM PST).
 - **AAA's pool**: the list's six pages hold 546 players (read Dec 16, 2:08 PM PST). Six unrostered players the model
   values are not on it (Kyle Leahy, Charlie Blackmon, Jonathan Bowlan, Julian Garcia, Luis Ortiz, José Suarez); the
   autopilot finds a bid on that list, so a bid for one would wait forever and hold its price in the budget.
@@ -51,7 +51,37 @@ that length (the offseason planner's).
   walk-away), and opens at the plan's price from **`lateFrom` (Feb 1 2027)** if nobody bids. A waiting primary keeps
   its price in the budget.
 
-## The plan (Dec 16 2026: on the playing-time model v1, Kyle's card "Rewrite it with v1")
+## The plan (Dec 16 2026, 8:56 PM PST: values v3, the ceiling raised to $274M)
+Kyle kept the v1 list's seven over a reprice on the pitcher-rates model (his card "Keep the current list", 7:15 PM
+PST). On values v3 (`docs/BASEBALL-VALUES.md`, PR #269) the same seven no longer fit under $264M at the likely
+prices (King dropped out: 1,566 PAR, 2nd in the NL East to Jacksonville's 1,580), so he raised the ceiling (his card
+"Go to $30M over ($274M)" on "Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?"). The seven
+are `bidStrategy.must`, in their order; the planner added the eighth.
+
+| | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
+|---|---|---|---|---|---|---|
+| 1 | Chris Sale, SP | now (Kyle's pick) | 2 | $14.74M (53.0) | $21.95M (79.0) | Columbus 83.9 |
+| 2 | Ramon Laureano, OF | answer | 5 | $2.03M (12.2) | $2.40M (14.4) | Columbus 18.0 |
+| 3 | Ian Happ, OF | answer | 5 | $7.02M (42.1) | $11.09M (66.6) | Columbus 66.3 |
+| 4 | Randy Arozarena, OF | answer | 5 | $9.10M (54.6) | $14.28M (85.7) | Columbus 86.4 |
+| 5 | Alec Bohm, 3B | now (scarce) | 5 | $9.64M (57.8) | $14.45M (86.7) | Omaha 91.6 |
+| 6 | David Bednar, RP | answer | 5 | $4.90M (29.4) | $7.16M (43.0) | Oklahoma City 45.7 |
+| 7 | Michael King, SP | answer | 5 | $7.19M (43.1) | $9.87M (59.2) | Oklahoma City 67.9 |
+| 8 | Kyle Stowers, 1B/DH/OF | answer | 5 | $6.77M (40.6) | $9.76M (58.6) | Columbus 63.9 |
+| b1 | Jesus Luzardo, SP | now | 5 | $13.57M | $18.20M | Oklahoma City 129.6 |
+| b2 | Sean Newcomb, RP/SP | answer | 3 | $4.24M | $5.20M | Oklahoma City 31.2 |
+| b3 | Aroldis Chapman, RP | now | 2 | $6.04M | $7.72M | Oklahoma City 33.5 |
+
+The eight primaries cost **$61.39M at the likely prices** of the $61.93M under $274M ($91.00M at the walk-aways; the
+budget stops a bid that would pass $274M). Gwinnett's best 2027 lineup goes from 1,092 to **1,659 points above
+replacement: 5th of 30, 3rd in the NL, 1st in the NL East** (Jacksonville 1,580 before it spends; the rival tracker
+puts its best reply at 1,673 with Brandon Lowe, 1,653 with Yandy Diaz and Iglesias). At $283M (just under the $40M-over
+pick penalty) Yandy Diaz would fit too: 1,695. The real cost at $274M: $39.00 of luxury tax (a second straight season
+over) against $25.00 at $264M. Every target is on AAA's free-agent list (the Dec 16 read). The market factor stays
+0.62: redone on the 2026 bids with v3 values it does not reproduce (16 rated winners, ratios 0.3 to over 4), so it is
+measured again from this winter's bids once about ten valued ones land (the rival bid watch logs them).
+
+### The v1 list before it (Dec 16 2026: Kyle's card "Rewrite it with v1"; kept at 7:15 PM, replaced at 8:56 PM PST)
 | | Player | Open | Years | Opening AAV (pts) | Walk-away AAV (pts) | Top rival's most |
 |---|---|---|---|---|---|---|
 | 1 | Chris Sale, SP | now (Kyle's pick: `bidStrategy.must`) | 2 | $15.10M (54.3) | $23.48M (84.5) | Oklahoma City 86.0 |

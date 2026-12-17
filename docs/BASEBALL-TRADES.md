@@ -3,7 +3,7 @@
 Kyle, Dec 10 2026, item 4 of the project chat's list: "Trade finder. Moves Woodruff's contract and the vets for fair
 asks, and finds young talent." It aims at his direction ("Compete for the NL East", Dec 10 8:11 PM PST) and starts from
 the offseason plan he picked ("Up to $20M over if needed", Dec 10 8:32 PM PST: the Cole restructure plus up to $20M
-over the line). Kyle has said more than once that the system's trade asks are "way too much", so every idea must help
+over the line; $30M over since his card of Dec 16 2026, 8:56 PM PST, "Go to $30M over ($274M)"). Kyle has said more than once that the system's trade asks are "way too much", so every idea must help
 the other team by its own reading. The write-up for Kyle is a Claude doc (linked from `docs/HANDOFF.md`). **Nothing
 here is a move**: trades are Kyle's, pitched by him.
 

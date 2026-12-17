@@ -1097,3 +1097,13 @@ Kept verbatim so nothing of the old wording is lost.
   PR #268 merged after main (#267) was merged into it; the pre-registered study adopted M2 (opponent, park, home), so
   the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
   Live once the one jobs deploy runs (his PC while Actions is at its limit).
+
+**Dec 16** (Wed, 8:56 PM PST; the thread "Plan Gwinnett's free-agent bids")
+- His card "Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?": **"Go to $30M over ($274M)"**
+  (the recommended option, over "Keep $20M over ($264M)" and "Go to $39M over ($283M)"). Replaces the $20M of Dec 10
+  ("Up to $20M over if needed", which stays on its line above). Why: on values v3 the kept bid list no longer fit under
+  $264M (King out; 1,566 PAR, 2nd in the NL East to Jacksonville's 1,580); at $274M the seven he kept plus Kyle Stowers
+  reach 1,659, 1st. About $14 more real tax ($39.00 at the ceiling, a second straight season over); the $40M-over
+  pick penalty stays $10M away. `budget.overMax` 30,000,000 in `leagues/baseball/offseason-2027.json` (bids, offseason
+  planner, trade finder), `offseason-moves.json` (the morning autopilot's ceiling), `deadline-2027.json` and
+  `report.json`; the bid list rewritten on v3 with the seven as `bidStrategy.must` (`docs/BASEBALL-FA-BIDS.md`).

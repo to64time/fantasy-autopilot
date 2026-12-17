@@ -129,5 +129,5 @@ def test_trade_inputs_quote_their_sources():
     for d in t["directions"] + t["available"]:
         assert d["source"] and d["quote"]
     assert RZ.premium == 0.1 and RZ.max_per_give == 2
-    assert INPUTS["budget"]["chosen"] == "restructure, up to $20M over"
+    assert INPUTS["budget"]["chosen"] == "restructure, up to $30M over"
     assert "Up to $20M over if needed" in INPUTS["budget"]["decided"]
