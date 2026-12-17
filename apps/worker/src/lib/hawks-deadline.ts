@@ -75,7 +75,8 @@ export function offerState(rows: readonly OfferRow[], now: Date): { busyTeams: S
 export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number }): DeadlineSnapshot {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   const myOwned = myPicksOf(ctx.capRead?.payload.page.picks, mine?.picks).map((p) => ({ year: p.year, round: p.round, from: p.from }));
-  const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
+  // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
+  const ownedOf = new Map(ctx.values.filter((v) => v.picks).map((v) => [v.teamId, v.picks!.map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const piece = (name: string): CheckPiece => {
     const pick = parsePickName(name);
     return pick ? { id: `pick:${pick.year}|${pick.round}|${pick.from}`, name, kind: "pick", pick } : { id: `name:${nbaNameKey(name)}`, name, kind: "player" };
@@ -103,7 +104,7 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
       if (!ctx.myBook) return undefined;
       const theirs = ctx.bookFor(teamId);
       if (!theirs) return undefined;
-      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ownedPicks: ownedOf.get(teamId) ?? [] }, give.map(piece), get.map(piece));
+      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece));
       return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) };
     },
     ...(o.max !== undefined ? { max: o.max } : {}),

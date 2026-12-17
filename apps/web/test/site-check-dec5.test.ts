@@ -47,7 +47,7 @@ describe("the salary verdict on the Trades page", () => {
     const rs = requireRuleset(file);
     // Chicago, over the cap and under the tax, takes $12M for a pick: legal only under its own mid-level, not read.
     const a: CapTradeSide = { team: "Atlanta Hawks", payroll: 202.578 * M, gives: [{ id: "gw", name: "Grant Williams", salary: 12 * M }] };
-    const b: CapTradeSide = { team: "Chicago Bulls", payroll: 175.347 * M, gives: [], givesPicks: [{ year: 2029, round: 2, from: "CHI" }], mle: { unused: 15_044_000, known: false } };
+    const b: CapTradeSide = { team: "Chicago Bulls", payroll: 175.347 * M, gives: [], givesPicks: [{ year: 2029, round: 2, from: "CHI" }], ownedPicks: [{ year: 2029, round: 2, from: "CHI" }], mle: { unused: 15_044_000, known: false } };
     const check = checkTradeSalary(rs, { date: "2026-12-05", a, b });
     expect(check.verdict).toBe("legal");
     expect(mleConditions(check)).toEqual([{ team: "Chicago Bulls", amount: 12 * M }]);
