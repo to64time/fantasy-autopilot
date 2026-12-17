@@ -281,7 +281,7 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
         outcomes.push(v.outcome);
         continue;
       }
-      const gains = `Gwinnett +$${(o.gwinnettGainM ?? 0).toFixed(1)}M, ${o.team} +$${(o.partnerGainM ?? 0).toFixed(1)}M of value (the trade finder, ${sheet.asOf})`;
+      const gains = `Gwinnett +$${(o.gwinnettGainM ?? 0).toFixed(1)}M, ${o.team} +$${(o.partnerGainM ?? 0).toFixed(1)}M of value (${o.source === "deadline" ? "the deadline plan" : "the trade finder"}, ${sheet.asOf})`;
       const workspace = baseballSlackConfig().workspace;
       const payload: PitchPayload = { channel: "slack-dm", to, teamId: o.teamId ?? o.team, team: o.team, text: p.text, ideaKey: o.key, give, get, toUser: p.owner.slackUser, toName, ...(workspace ? { workspace } : {}) };
       const rec = await recordPitch(db, { leagueId: GWINNETT, payload, day: today, outcome: "ask", now: deps.now, explanation: `${p.line}. ${gains}.`, actor: "baseball-trade-agent", ...(p.why ? { why: p.why } : {}) });

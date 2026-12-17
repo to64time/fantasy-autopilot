@@ -312,6 +312,8 @@ export interface DeadlineOffer {
   payrollAfter: number;
   /** A division buyer the player would help (buy offers): taking him first keeps him from them. */
   keepsFrom?: { team: string; par: number };
+  /** The talent the partner gets over the talent it sends (controlled years, salary aside; the realism floor's reading). */
+  partnerTalentRatio?: number;
   notes: string[];
 }
 
@@ -436,6 +438,8 @@ interface Pkg {
   payroll: number;
   /** Gwinnett's lineup PAR change over a full season (buy offers). */
   lineup?: number;
+  /** The talent the partner gets over the talent it sends (controlled years, salary aside). */
+  talentRatio?: number;
 }
 
 /** The best of the packages both teams take: the larger of the two smaller gains, then fewer players, then Gwinnett's gain. */
@@ -540,7 +544,8 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       const partner = set.reduce((s, q) => s + q.pRecv, 0) - giveP;
       if (gw < real.minGainM) { tally(ctx, "buy: Gwinnett gains too little"); continue; }
       if (partner < Math.max(real.minGainM, real.partnerShare * Math.max(0, giveP))) { tally(ctx, "buy: partner gains too little"); continue; }
-      if (set.reduce((s, q) => s + q.talent, 0) < real.talentFloor * talentX) { tally(ctx, "buy: talent floor"); continue; }
+      const partnerTalent = set.reduce((s, q) => s + q.talent, 0);
+      if (partnerTalent < real.talentFloor * talentX) { tally(ctx, "buy: talent floor"); continue; }
       const neutral = neutralX - set.reduce((s, q) => s + q.neutral, 0);
       if (neutral > real.lopsidedM) { tally(ctx, "buy: lopsided"); continue; }
       const payroll = x.salary * r.left - set.reduce((s, q) => s + q.rest, 0);
@@ -550,7 +555,7 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       const sentIds = new Set(set.map((q) => q.s.id));
       const lineup = lineupTotal(withX.filter((e) => !sentIds.has(e.id)), repl) - me.base;
       if (lineup < c.buy.minGainPar) { tally(ctx, "buy: lineup not better"); continue; }
-      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll, lineup });
+      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll, lineup, ...(talentX > 0 ? { talentRatio: partnerTalent / talentX } : {}) });
     }
     if (!best) continue;
     const exactRest = best.lineup ?? 0;
@@ -577,6 +582,7 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       payrollChange: Math.round(best.payroll),
       payrollAfter: Math.round(ctx.payroll + best.payroll),
       ...(keepsFrom && keepsFrom.par >= c.buy.minGainPar ? { keepsFrom: { team: keepsFrom.team, par: Math.round(keepsFrom.par) } } : {}),
+      ...(best.talentRatio != null ? { partnerTalentRatio: round2(best.talentRatio) } : {}),
       notes,
     });
   }
@@ -634,12 +640,13 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         const bGives = set.reduce((t, q) => t + Math.max(0, q.bCost), 0);
         if (gw < real.minGainM) { tally(ctx, "sell: Gwinnett gains too little"); continue; }
         if (partner < Math.max(real.minGainM, real.partnerShare * bGives)) { tally(ctx, "sell: partner gains too little"); continue; }
-        if (talentS < real.talentFloor * set.reduce((t, q) => t + q.talent, 0)) { tally(ctx, "sell: talent floor"); continue; }
+        const sentTalent = set.reduce((t, q) => t + q.talent, 0);
+        if (talentS < real.talentFloor * sentTalent) { tally(ctx, "sell: talent floor"); continue; }
         const neutral = set.reduce((t, q) => t + q.neutral, 0) - neutralS;
         if (neutral > real.lopsidedM) { tally(ctx, "sell: lopsided"); continue; }
         const payroll = set.reduce((t, q) => t + q.rest, 0) - s.salary * r.left;
         if (ctx.payroll + payroll > ctx.ceiling && payroll > 0) { tally(ctx, "sell: over the money ceiling"); continue; }
-        best = better(best, { sent: set.map((q) => q.a), gw, partner, neutral, payroll });
+        best = better(best, { sent: set.map((q) => q.a), gw, partner, neutral, payroll, ...(sentTalent > 0 ? { talentRatio: talentS / sentTalent } : {}) });
       }
       if (!best) continue;
       const notes = [s.rental ? "a rental: he leaves after the season anyway" : `${s.age ?? "?"} with ${s.yearsAfter} season${s.yearsAfter === 1 ? "" : "s"} left after this one`, ...spotNotes(best.sent, [s])];
@@ -657,6 +664,7 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         neutralBalanceM: round2(best.neutral),
         payrollChange: Math.round(best.payroll),
         payrollAfter: Math.round(ctx.payroll + best.payroll),
+        ...(best.talentRatio != null ? { partnerTalentRatio: round2(best.talentRatio) } : {}),
         notes,
       });
     }
@@ -711,6 +719,7 @@ export function deadlineSheetOffers(offers: readonly DeadlineOffer[]): TradeShee
     mayLookLopsided: false,
     salary2027M: Math.round(o.payrollChange / 1e4) / 100,
     lineupPar2027: Math.round(o.restPar * 10) / 10,
+    ...(o.partnerTalentRatio != null ? { partnerTalentRatio: o.partnerTalentRatio } : {}),
     givesCore: [],
     priority: i + 1,
   }));

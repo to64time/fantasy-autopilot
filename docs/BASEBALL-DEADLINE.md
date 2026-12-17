@@ -102,8 +102,10 @@ Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of 
 
 In deal and last call, the posture's list (buy or sell; none on hold) goes ahead of the finder's sheet
 (`withDeadlinePitches`): same picker, same caps (two a day, one talk a team, owners from `trade-agent.json`), each on
-Kyle's Approve. A stale finder sheet stops only its own offers. The push says the offer came from "the trade finder"
-until PR #254's `pitchWhy` merges (then deadline offers can fill `fills2027` and `partnerTalentRatio`).
+Kyle's Approve. A stale finder sheet stops only its own offers. The push says the offer came from "the deadline
+plan", and its why line (`pitchWhy`, PR #254) gives the rest-of-season lineup points, the 2027 salary change and, for the
+other GM, the value by their own reading and the talent they get over the talent they send (`partnerTalentRatio`, the
+realism floor's reading). `fills2027` stays empty: a deadline offer is read on the whole lineup, not one position.
 
 ## Pushes
 
