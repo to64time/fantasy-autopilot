@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actionEvents, actions, autoActsSince, autopilotDecisions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -240,6 +240,43 @@ describe("the G-League run", () => {
       expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
       expect(browser.posts).toEqual([{ url: GLEAGUE_BID_URL, body: { player_id: "29af8f2a-a889-4b82-b1b8-f802ad41896d", team_id: HAWKS_TEAM_ID, amount: "1000", encoding: "multipart" } }]);
       expect((await bids(db))[0]?.status).toBe("confirmed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("a bid FODS took although Kyle's Reject landed under the send keeps the row cancelled and is told (audit B-06)", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const led = lawalPage
+        .replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$1,000</td>")
+        .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Atlanta Hawks (you)")
+        .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d',  1000 )");
+      const fods = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, (_u, _b, pages) => {
+        pages.set(gleagueFaUrl("Tobi Lawal"), led);
+        return JSON.stringify({ message: "Bid placed" });
+      });
+      // His Reject lands inside the send: the bid form goes through, the confirm is refused.
+      const reject = async (url: string) => {
+        if (url === GLEAGUE_BID_URL) await applyDecision(db, { actionIds: [row!.id], decision: "reject", actor: "kyle:site" });
+      };
+      const racing = {
+        get: (u: string) => fods.get(u),
+        postJson: async (u: string, b: unknown) => (await reject(u), fods.postJson(u, b)),
+        postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => (await reject(u), fods.postForm(u, f, enc)),
+      };
+      const [r] = await executeGleagueSubmitted(db, { browser: () => racing, now: NOW, policy });
+      expect(fods.posts).toHaveLength(1);
+      expect(r).toMatchObject({ actionId: row!.id, type: "gleague_bid", outcome: "skipped", posted: true, afterEnd: "cancelled" });
+      expect(r!.note).toMatch(/^A G-League bid on Tobi Lawal went through on FODS although its row was cancelled/);
+      expect((await bids(db))[0]?.status).toBe("cancelled");
+      const raised = await db.select().from(exceptions).where(eq(exceptions.kind, "wrote-after-end"));
+      expect(raised).toHaveLength(1);
+      expect(raised[0]).toMatchObject({ actionId: row!.id, blocks: false });
+      expect(gleagueOutcomePush(r!, "Tobi Lawal")).toMatchObject({ title: "Hawks G League: the bid for Tobi Lawal went through although it was cancelled", body: r!.note });
     } finally {
       await close();
     }

@@ -13,7 +13,7 @@
  */
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
-import { executionPolicy } from "@fa/core";
+import { executionPolicy, pacificStamp } from "@fa/core";
 import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
@@ -135,7 +135,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${a.approvalExpiresAt.toISOString()} before execution` });
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${pacificStamp(a.approvalExpiresAt)} before execution` });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
