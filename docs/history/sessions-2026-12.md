@@ -6,6 +6,14 @@ entries as they were written.
 
 ---
 
+## Session 6t, part 2 (the deadline plan's values on playing-time v1) — Wed Dec 16, 2026, about 4:15 PM PST: the branch `claude/project-thread-l8csee`
+- PR #260 merged on Kyle's card "Merge now" (main 557ac20). PR #261 then moved every fa-mlb tool to the playing-time
+  model v1; `pnpm mlb:dynasty` rerun on its tables (pt-v1, $181,883 per PAR; the fixture's model line names the
+  playing-time model now). On Dec 10 rosters with the v1 bid list: $1.2M of room at the deadline; buys Joe Ryan (ABQ)
+  and Jo Adell (NOR) as rentals, the sell Sale to El Paso for two prospects. pnpm check 2,711 passed.
+
+---
+
 ## Session 6r (the baseball playing-time model) — Wed Dec 16, 2026, from about 1:46 PM PST: the branch `claude/project-thread-xsodj5`
 - Kyle: "start building them all if you can" to the coordinator's list of what is left on baseball; this thread's is
   item 1, the playing-time model (the projection's biggest weakness: exact playing time removes 61-71% of its points

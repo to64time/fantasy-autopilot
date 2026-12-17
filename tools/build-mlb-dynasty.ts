@@ -27,7 +27,7 @@ const { values: args } = parseArgs({
   },
 });
 
-const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; price_per_par: number; directions: Record<string, number[]> };
+const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; playing_time?: string; price_per_par: number; directions: Record<string, number[]> };
 const n = (s: string | undefined) => (s === undefined || s.trim() === "" ? undefined : Number(s));
 const r2 = (x: number | undefined) => Math.round((x ?? 0) * 100) / 100;
 const players: MlbDynastyFile["players"] = {};
@@ -45,7 +45,7 @@ if (!w.compete || !w.retool || !w.rebuild) throw new Error(`${args.summary}: no 
 const file: MlbDynastyFile = {
   season: summary.season,
   modelDate: args.date ?? new Date().toISOString().slice(0, 10),
-  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values): 2027 surplus and the 2027-2031 dynasty readings`,
+  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values${summary.playing_time ? `, playing time ${summary.playing_time}` : ""}): 2027 surplus and the 2027-2031 dynasty readings`,
   source: args.values!,
   pricePerPar: summary.price_per_par,
   weights: { compete: w.compete, retool: w.retool, rebuild: w.rebuild },
