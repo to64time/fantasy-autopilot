@@ -32,6 +32,7 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 | Waivers | `/baseball/waivers?league_id=` | `parseWaivers` |
 | Trade block | `/baseball/trade-block?league_id=` | `parseTradeBlock`: team, player, contract, notes |
 | Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
+| Standings, March-October (the deadline plan's race) | `/baseball/standings?league_id=&year=` | `parseBaseballStandings` |
 | Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5, FYPD lottery | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
 
 That is 14 pages a morning, plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are

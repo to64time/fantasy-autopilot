@@ -28,7 +28,7 @@ const sheetPlayer = z.object({
 const m = z.number().nullable();
 const sheetOffer = z.object({
   key: z.string().min(3),
-  source: z.enum(["package", "idea", "alternative", "move"]),
+  source: z.enum(["package", "idea", "alternative", "move", "deadline"]),
   kind: z.enum(["get", "move"]),
   team: z.string().min(1),
   teamId: z.string().optional(),

@@ -1478,3 +1478,33 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `baseball-rivals`, path `/baseball/rivals`, notice id `baseball-rivals-<day>`). Started from `hawks-execute`'s pass
   with a global idempotency key. No Browserless unit.
 - `apps/web` `app/baseball/rivals/page.tsx`: the newest tracker, linked from `/baseball`.
+
+### Gwinnett's 2027 trade deadline plan (Dec 16 2026; `docs/BASEBALL-DEADLINE.md`)
+- `@fa/planner` `mlb/deadline.ts` (subpath `mlb-deadline`; pure): `parseDeadlineConfig`
+  (`leagues/baseball/deadline-2027.json` + `desk.json`), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
+  season over the working date), `phaseDays` / `phaseOf` (preview, early, scout, deal, last call, closed, over),
+  `racesOf` (each team's division and last-wildcard gaps on FODS's standings, a tie half a win; posture buy within
+  `buyWithinSd` luck-widths, sell beyond `sellBeyondSd` on every route with `sellMaxGamesLeft` or fewer left, hold
+  between and before `minGamesPlayed`), `assetsOf` (each rostered player: rest-of-season PAR and value, the model's
+  dynasty row from `fixtures/models/mlb-dynasty-<season>.json`, rental, years after, salary, 26-man / 40-man / rights),
+  `futureM` / `talentM` (controlled years only) / `neutralM`, `coreOf`, `buyOffers` / `sellOffers` (singles and pairs
+  from a pool of the 25 best-value pieces and the `ballast` cheapest salaried ones; floors: both gain, the partner's
+  share, the talent floor, the neutral gap, Kyle's ceiling and the $40M penalty, no future dumps, the package read
+  exactly; even split; `pickOffers` caps a team and a player; `why` counts what each floor turned down),
+  `buildDeadlinePlan` (the preview reads Gwinnett with the bid plan's primaries and money; in season roles from the
+  standings, a table of ties read as no race), the sections and `mattersOf` (the push), `deadlineSheetOffers` and
+  `withDeadlinePitches` (the trade agent's sheet with the day's pitches first; a stale finder sheet keeps only them).
+- `@fa/connector-fods` `baseball.ts`: `baseballUrls.standings`, `parseBaseballStandings` (Division view: league and
+  division from the headings, columns by header, T when shown, "—" as 0 GB, team logo id, seed class). The desk's
+  morning read (`apps/worker` `lib/baseball-desk.ts`) reads it March to October into `BaseballDeskRead.standings`.
+- `tools/build-mlb-dynasty.ts` (`pnpm mlb:dynasty`): the values model's league table into the dynasty file (per FODS
+  id: age, 2027 surplus, compete / retool / rebuild readings, retool talent). `tools/baseball-deadline.ts`
+  (`pnpm baseball:deadline`): the plan on a rosters file, with `--standings`, `--payroll`, `--as-of`.
+  `tools/lib/baseball-roster-file.ts`: the project file's rosters into the desk's shape (shared with the rival tool).
+- `apps/worker` `lib/baseball-deadline.ts`: `deskWithStandings` (a standings read up to 3 days old when the morning
+  missed the page), `gatherDeadline`, `runBaseballDeadline` (one a day unless `force`; a `baseball-deadline` snapshot,
+  league null, period key the day; at most one push: group `intel`, kind `baseball-deadline`, path
+  `/baseball/deadline`, notice id `baseball-deadline-<day>`), `deadlinePitches` (today's `pitch`). Run in
+  `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
+  `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
+- `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.

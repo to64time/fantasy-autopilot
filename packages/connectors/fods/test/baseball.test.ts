@@ -16,6 +16,7 @@ import {
   parseBaseballActivity,
   parseBaseballCalendar,
   parseBaseballRoster,
+  parseBaseballStandings,
   parsePendingBids,
   parseTradeBlock,
   parseWaivers,
@@ -111,6 +112,19 @@ describe("FODS's baseball league pages", () => {
       ],
     });
     expect(parseBaseballCalendar(page("calendar-y2027"))).toEqual({ year: 2027, dates: [], empty: "No dates set for 2027 yet." });
+  });
+
+  it("reads the standings by league and division, ties and the leader's dash included (2026: 858 matchups, mostly ties)", () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/standings-y2026-2026-12-16.html", import.meta.url), "utf8");
+    const s = parseBaseballStandings(html);
+    expect(s.season).toBe(2026);
+    expect(s.settled).toBe(858);
+    expect(s.rows).toHaveLength(30);
+    const nlEast = s.rows.filter((r) => r.league === "National League" && r.division === "East").map((r) => r.team);
+    expect(nlEast).toEqual(["Lehigh Valley IronPigs", "Syracuse Mets", "Jacksonville Jumbo Shrimp", "Gwinnett Stripers", "Rochester Red Wings"]);
+    expect(s.rows.find((r) => r.team === "Gwinnett Stripers")).toEqual({ team: "Gwinnett Stripers", league: "National League", division: "East", w: 0, l: 1, t: 58, pct: 0, gb: 1, pf: 16.83 });
+    expect(s.rows.find((r) => r.team === "Durham Bulls")).toMatchObject({ league: "American League", division: "East", w: 1, l: 0, gb: 0 });
+    expect(baseballUrls.standings("22222222-2222-2222-2222-222222222222", 2027)).toBe("https://frontofficedynastysports.com/baseball/standings?league_id=22222222-2222-2222-2222-222222222222&year=2027");
   });
 
   it("reads the offseason pages as their state: words without the forms, and their tables", () => {
