@@ -11,7 +11,7 @@ import { safeBack, withFlash } from "@/lib/flash";
 import { askRead } from "@/lib/reads";
 import { siteVapid } from "@/lib/vapid";
 
-/** Approve / Reject / Done / Skip on one move from the site. The middleware has checked the sign-in. */
+/** Approve / Reject / Done / Skip on one move from the site. The proxy has checked the sign-in. */
 export async function decideMove(formData: FormData): Promise<void> {
   const back = safeBack(formData.get("back"));
   const id = String(formData.get("id") ?? "");

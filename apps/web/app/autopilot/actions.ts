@@ -1,4 +1,5 @@
-"use server";
+// Not a "use server" module (audit, Dec 1 2026, and again Dec 17 2026, S-09): the forms post to /api/act/<name>, which
+// checks the session and the origin before it calls these. `test/no-server-actions.test.ts` keeps the directive out.
 /**
  * The autopilot's kill switch (Phase 0, Dec 6 2026): Stop pauses every league and every move at once (a global pause,
  * which every executor honours and `@fa/autopilot` decide turns into "log"); Resume clears it.

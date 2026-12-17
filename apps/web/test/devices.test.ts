@@ -3,6 +3,7 @@
  * site's posts only), the test push reaches it through the app channel alone and is recorded in the inbox, a phone is
  * turned off; the keys and device names.
  */
+import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { inboxNotices, listPushSubscriptions, savePushSubscription } from "@fa/db";
@@ -25,7 +26,12 @@ const { sendTestPush, turnOffDevice } = await import("../app/actions");
 const SITE = "https://fa.example.com";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const sub = { endpoint: "https://web.push.apple.com/QAbc", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQ", auth: "tBHItJI5svbpez7KI4CCXg" } };
-const subscribe = (body: unknown, origin = SITE) => POST(new NextRequest(`${SITE}/api/push/subscribe`, { method: "POST", body: JSON.stringify(body), headers: { origin, host: "fa.example.com", "user-agent": IPHONE, "content-type": "application/json" } }));
+// The route checks the session itself (audit H-06): the cookie is the HMAC the sign-in sets.
+const SITE_SECRET = "test-site-secret";
+vi.stubEnv("SITE_SECRET", SITE_SECRET);
+const SESSION = createHmac("sha256", SITE_SECRET).update("session-v1").digest("hex");
+const subscribe = (body: unknown, origin = SITE, cookie: string | undefined | null = `fa_session=${SESSION}`) =>
+  POST(new NextRequest(`${SITE}/api/push/subscribe`, { method: "POST", body: JSON.stringify(body), headers: { origin, host: "fa.example.com", "user-agent": IPHONE, "content-type": "application/json", ...(cookie ? { cookie } : {}) } }));
 
 async function redirectOf(run: () => Promise<unknown>): Promise<string> {
   try {
@@ -47,6 +53,9 @@ describe("signing a phone up", () => {
     expect(await ok.json()).toMatchObject({ ok: true, device: "iPhone" });
     expect((await listPushSubscriptions(h.db)).map((s) => s.endpoint)).toEqual([sub.endpoint]);
     expect((await subscribe(sub, "https://evil.example")).status).toBe(403);
+    // Without the session cookie, or with a forged one, nothing is stored (audit H-06).
+    const other = { ...sub, endpoint: "https://web.push.apple.com/Other" };
+    for (const cookie of ["", "fa_session=forged"]) expect((await subscribe(other, SITE, cookie || null)).status).toBe(401);
     const bad = await subscribe({ endpoint: "http://insecure.example/x", keys: sub.keys });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ ok: false, error: "That is not a push endpoint." });

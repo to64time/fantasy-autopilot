@@ -38,7 +38,7 @@ async function storedSettings(id: string): Promise<LeagueSettings> {
   return (row?.settings ?? {}) as LeagueSettings;
 }
 
-/** Save the league's name, team names and waiver alert (the site-editable registry keys). The middleware has checked the sign-in. */
+/** Save the league's name, team names and waiver alert (the site-editable registry keys). The proxy has checked the sign-in. */
 export async function saveLeagueSettings(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
   if (!l.registry) redirect(back(l.id, `error=${encodeURIComponent("This league has no registry yet: run Set up database first.")}`));

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
+import { mayRenderPage } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ const NAV = [
   { href: "/system", label: "System" },
 ];
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The proxy sends a signed-out visitor to the sign-in page before this runs; this is the second check (audit H-06),
+  // so a mistake in the proxy's path list never shows a page. `children` is only rendered when it is returned.
+  const allowed = await mayRenderPage();
   return (
     <html lang="en">
       <head>
@@ -40,7 +44,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
         </header>
-        {children}
+        <a className="skip" href="#content">Skip to content</a>
+        <div id="content">
+          {allowed ? children : <main className="wrap"><p className="flash bad" role="alert">You are signed out. <a href="/login">Sign in</a> to see this page.</p></main>}
+        </div>
       </body>
     </html>
   );

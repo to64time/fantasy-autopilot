@@ -2,7 +2,8 @@
  * The tap trail (Dec 6 2026): every button post that reaches `/api/act/<name>` leaves one small row (a snapshot of kind
  * `site-tap`, no league) with what came of it. Kyle's "Refresh rosters and payrolls" tap of Thu Dec 3 left no
  * `read_requests` row and Vercel's logs had rolled over, so nothing could say whether the tap reached the site at all.
- * Now a chat can: no row → the post never arrived (the page, the phone, the network); `signin` / `refused` / `error`
+ * Now a chat can: no row → the post never arrived (the page, the phone, the network) or the session cookie had run out
+ * (the proxy turns that post away before the route runs; the sign-in page then says the tap was not recorded); `signin` / `refused` / `error`
  * → the site turned it away and why; `ran` → the action ran and its own records say the rest. Best effort: a failure
  * to write it never changes the tap's answer. The nightly prune keeps 30 days.
  */
@@ -11,6 +12,9 @@ import { snapshots } from "@fa/db";
 import { db } from "./db";
 
 export const SITE_TAP_KIND = "site-tap";
+
+/** A wrong password on the sign-in page leaves a row under this name (lib/login-guard.ts). */
+export const SIGN_IN_TAP = "signIn";
 
 export type TapOutcome = "ran" | "signin" | "refused" | "unknown-action" | "error" | "not-a-form";
 
