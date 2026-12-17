@@ -39,6 +39,9 @@ the SP slots left empty and the best free-agent starter. The lineup's own start 
   last 15 games; the next game goes to the member whose last start is oldest, skipping one with fewer than 4 days of
   rest; a pitcher MLB has off an active roster (IL, minors: the call-ups' read) is never projected. A projected start
   is weighted by the rule's hit rate at that many days ahead (measured 2024-2026 in the study).
+- **A reliever named as the starter** (an opener, a spot start): when MLB announces a pitcher whose rates are a
+  reliever's, the week plan values that day as the day's lineup does: a start at the replacement starter's rate, never
+  less than his bullpen day, with no matchup term. A start the plan only projected is never given to a reliever.
 - **The slots** (`fillPitcherSlots`): SP-only pitchers ≤ the SP slots, RP-only ≤ the RP slots, all ≤ both: a
   transversal matroid, so taking players by value whenever the set still fits is exact (a property test checks it
   against every subset). A day's number is the expected points of the slots over which starts happen (`expectedDay`:
@@ -48,7 +51,10 @@ the SP slots left empty and the best free-agent starter. The lineup's own start 
 - **A pitcher's worth to Gwinnett** (`slotAwareGain`): the typical day's expected slot points with him less without
   him, times the days left. Room comes from the active pitcher whose loss costs least; a starter FODS would count as a
   seventh must replace one it counts. The Monday pickups (`pickupIdeas` `pitcherGain`) value pitchers this way instead
-  of "points over the fifth starter".
+  of "points over the fifth starter". Only a free agent FODS lists at SP, with a start rate and at least three
+  quarters of the weakest active starter's points, is priced against the slots (audit P-11); a weaker one adds nothing,
+  a reliever goes by the fourth-reliever rule. The prices are made before the FODS browser opens, on the last stored
+  Lineup page, and stand when the morning's page has the same pitchers.
 - **Free-agent starters** (`streamerIdeas`): starters in the week not on Gwinnett and, once the desk has read all 30
   rosters, on no AAA roster (before that: the values file's free agents), ranked by the season's gain; their starts
   from the first day they could pitch for Gwinnett and what they add to the week's slots from then.

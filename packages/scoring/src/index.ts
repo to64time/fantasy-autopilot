@@ -138,6 +138,7 @@ export type CategoryOutcome = "win" | "loss" | "tie" | "void";
  * A head-to-head matchup by category, from each side's totals: per category the winner, and the count. A side below a
  * qualifier loses that category (`lose`; both below: a tie) or the category is left out (`void`). A ratio nobody has a
  * denominator for is a tie.
+ * Not wired (audit H-16): no job calls this; kept, with its test, for a head-to-head category league (docs/LEAGUE-INTAKE.md); all three leagues score points.
  */
 export function compareCategories(scoring: CategoryScoring, mine: StatLine, theirs: StatLine): { results: Array<{ id: string; mine: number | null; theirs: number | null; outcome: CategoryOutcome }>; wins: number; losses: number; ties: number } {
   const results = scoring.categories.map((c) => {
@@ -160,6 +161,7 @@ export function compareCategories(scoring: CategoryScoring, mine: StatLine, thei
 /**
  * Rotisserie points: in each category the teams are ranked, best n points down to 1, ties sharing the average. A team
  * below a qualifier ranks last in that category. Returns each team's points by category and in total.
+ * Not wired (audit H-16): no job calls this; kept, with its test, for a rotisserie league (docs/LEAGUE-INTAKE.md).
  */
 export function rotoPoints(scoring: CategoryScoring, teams: Readonly<Record<string, StatLine>>): Record<string, { total: number; byCategory: Record<string, number> }> {
   const ids = Object.keys(teams);

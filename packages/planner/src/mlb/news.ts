@@ -723,6 +723,8 @@ export interface LastTx {
 
 /** Days within which the same move at the same club, nothing between, is MLB re-posting one event. */
 const REPOST_DAYS = 3;
+/** ESPN's list losing more than half of this many or more watched players in one read is held one read (audit B-58). */
+const ESPN_HOLD_MIN = 3;
 
 export interface BaseballNewsSection {
   id: string;
@@ -745,6 +747,10 @@ export interface BaseballNews {
   espn: Record<string, EspnState>;
   /** Whether ESPN's list was read this time (its state carries over when not). */
   espnRead: boolean;
+  /** A read of ESPN's list has had rows: only then is a later empty list taken as a list (audit B-58). */
+  espnNonEmpty?: boolean;
+  /** Most of the watched players on ESPN's list left it in one read: held this read, taken at the next (audit B-58). */
+  espnHeld?: boolean;
   /** Each player's last roster move (announced day), for the role reads. */
   lastMove: Record<string, string>;
   /** Each player's last news-making transaction, to fold MLB's re-posts of it into one. */
@@ -874,10 +880,21 @@ export function buildBaseballNews(input: BaseballNewsInput): BaseballNews {
 
   // ESPN's list: news against the last read's state (the first read is the baseline).
   const espn: Record<string, EspnState> = {};
+  const missed = [...input.missed];
+  let espnHeld = false;
   if (input.espn) {
     const matched = matchEspn(input.espn, input.watch.watched, new Map(Object.entries(where).map(([k, v]) => [Number(k), { level: v.level, forty: v.forty, ...(v.orgId !== undefined ? { orgId: v.orgId } : {}) } as MlbWhere & { orgId?: number }])), input.mlbTeamId);
     for (const [mlbam, r] of matched) espn[mlbam] = { athleteId: r.athleteId, status: r.status, date: r.date, ...(r.injury ? { injury: r.injury } : {}), ...(r.returnDate ? { returnDate: r.returnDate } : {}), ...(r.comment ? { comment: r.comment } : {}) };
-    if (prev?.espnRead) {
+    // Most of the watched players leaving the list in one read is ESPN's outage far more often than a mass return
+    // (audit B-58): the read is held once (the last state stays, nothing is told) and taken at the next read.
+    const had = Object.keys(prev?.espn ?? {}).filter((id) => byId.has(Number(id)));
+    const gone = had.filter((id) => !espn[id]);
+    if (prev?.espnRead && !prev.espnHeld && had.length >= ESPN_HOLD_MIN && gone.length * 2 > had.length) {
+      espnHeld = true;
+      for (const k of Object.keys(espn)) delete espn[k];
+      Object.assign(espn, prev.espn);
+      missed.push({ what: "ESPN's injury list", error: `${gone.length} of the ${had.length} watched players on it left at once: held until the next read` });
+    } else if (prev?.espnRead) {
       for (const [id, s] of Object.entries(espn)) {
         const before = prev.espn[id];
         const mlbam = Number(id);
@@ -915,7 +932,8 @@ export function buildBaseballNews(input: BaseballNewsInput): BaseballNews {
   }
   const items: NewsItem[] = [];
   for (const r of fresh) {
-    seen[r.key] = r.day;
+    // The day it was told, not the event's own (audit B-58): an old injury's key is not pruned the moment it is kept.
+    seen[r.key] = r.day > day ? r.day : day;
     if (joined.has(r.key)) continue;
     const w = byId.get(r.mlbam)!;
     const note = noteFor(r.kind, w, inSeason, isPending(w));
@@ -924,7 +942,9 @@ export function buildBaseballNews(input: BaseballNewsInput): BaseballNews {
   items.sort((a, b) => b.priority - a.priority || groupRank(a.tags) - groupRank(b.tags) || b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
 
   const keepFrom = addDays(day, -c.keepDays);
-  for (const [k, d] of Object.entries(seen)) if (d < keepFrom) delete seen[k];
+  // A key this read still raises (a long injury still on ESPN's list) is kept however old: it rings once.
+  const current = new Set(raw.map((r) => r.key));
+  for (const [k, d] of Object.entries(seen)) if (d < keepFrom && !current.has(k)) delete seen[k];
   const recent = [...items, ...(prev?.recent ?? []).filter((i) => i.day >= keepFrom && !items.some((x) => x.key === i.key))].sort((a, b) => b.day.localeCompare(a.day) || b.priority - a.priority);
 
   const gwinnett = input.watch.watched.filter((w) => w.tags.some((t) => t.kind === "gwinnett")).length;
@@ -940,13 +960,15 @@ export function buildBaseballNews(input: BaseballNewsInput): BaseballNews {
     roles,
     espn,
     espnRead: !!input.espn || !!prev?.espnRead,
+    ...((input.espn?.length ?? 0) > 0 || prev?.espnNonEmpty ? { espnNonEmpty: true } : {}),
+    ...(espnHeld ? { espnHeld: true } : {}),
     lastMove,
     lastTx,
     items,
     recent,
     seen,
     resolved: input.resolved,
-    missed: input.missed,
+    missed,
     sections: [],
   };
   news.sections = newsSections(news, input.watch, c);

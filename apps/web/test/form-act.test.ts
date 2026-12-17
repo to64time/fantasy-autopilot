@@ -60,10 +60,10 @@ describe("a button posted to /api/act/<name>", () => {
     const counted: Record<string, FormAction> = { counts: async () => void ran++ };
     for (const cookie of [undefined, "fa_session=forged", "other=1"]) {
       const h = new Headers({ origin: "https://fa.example.com", ...(cookie ? { cookie } : {}) });
-      expect(await runFormAction("counts", form({ back: "/l/hawks/league?team=MIA" }), h, hosts, counted)).toEqual({ status: 303, outcome: "signin", location: "/login?next=%2Fl%2Fhawks%2Fleague" });
+      expect(await runFormAction("counts", form({ back: "/l/hawks/league?team=MIA" }), h, hosts, counted)).toEqual({ status: 303, outcome: "signin", location: "/login?next=%2Fl%2Fhawks%2Fleague&tap=1" });
     }
     vi.stubEnv("SITE_SECRET", "");
-    expect((await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).location).toBe("/login?next=%2F");
+    expect((await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).location).toBe("/login?next=%2F&tap=1");
     vi.stubEnv("SITE_SECRET", SECRET);
     expect(ran).toBe(0);
     expect(await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).toEqual({ status: 303, outcome: "ran", location: "/" });

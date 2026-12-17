@@ -24,8 +24,7 @@ const TONE: Record<Talk["status"], "good" | "bad" | "warn" | undefined> = { yes:
  * for his Approve, and why each other offer on the trade finder's sheet waits. A yes is his to make on FODS.
  */
 export default async function BaseballTrades() {
-  const talks = await latest<TalksSnapshot>(BASEBALL_TRADE_TALKS_KIND);
-  const agent = await latest<AgentSnapshot>(BASEBALL_TRADE_AGENT_KIND);
+  const [talks, agent] = await Promise.all([latest<TalksSnapshot>(BASEBALL_TRADE_TALKS_KIND), latest<AgentSnapshot>(BASEBALL_TRADE_AGENT_KIND)]);
   const list = [...(talks?.payload.talks ?? [])].sort((a, b) => Number(b.open) - Number(a.open) || b.lastAt.localeCompare(a.lastAt));
   return (
     <main className="wrap stack">

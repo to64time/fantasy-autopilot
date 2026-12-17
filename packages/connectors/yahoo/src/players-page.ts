@@ -1,8 +1,9 @@
 /**
  * Parse a Yahoo available-players list (/f1/<league>/players?status=A&pos=...) into rows.
  *
- * UNVERIFIED against a saved real page (see docs/YAHOO-CONNECTOR.md for how to capture one). The
- * parser leans on the same markup the team page has (statTable ids, /nfl/players/<id> and
+ * The first page of the list is checked against a real page (`fixtures/hypeseason/yahoo/players-w06.html`, saved Oct
+ * 20 2026; `test/real-page.test.ts`); a later page (`count=25`, ...) was never captured and is assumed to look the
+ * same. The parser leans on the same markup the team page has (statTable ids, /nfl/players/<id> and
  * /nfl/teams/ links, ysf-player-status, Fan Pts / Proj Pts headers) and reads availability from a
  * cell that says "FA" (free agent) or "W" / "W (Wed)" (on waivers); a row linking to another team's
  * page is owned. The add action is taken from the row's own link when it points at `addplayer`.

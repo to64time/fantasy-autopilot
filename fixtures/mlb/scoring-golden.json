@@ -112,6 +112,21 @@
         "p_l": 3
       },
       "points": 182.666667
+    },
+    {
+      "name": "starter, one perfect game (the stats no projection produces: p_nh, p_pg)",
+      "stats": {
+        "p_ip": 9,
+        "p_so": 10,
+        "p_gs": 1,
+        "p_qs": 1,
+        "p_cg": 1,
+        "p_sho": 1,
+        "p_nh": 1,
+        "p_pg": 1,
+        "p_w": 1
+      },
+      "points": 57
     }
   ]
 }

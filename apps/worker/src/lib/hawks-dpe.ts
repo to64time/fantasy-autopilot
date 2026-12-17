@@ -99,8 +99,9 @@ export async function hawksDpeInForce(db: Db, o: { today: string; season?: strin
 }
 
 /**
- * Each candidate not yet on record for this season is flagged (`settings.dpes`) and pushed once. Before the trade
- * deadline only: the DPE expires at it.
+ * Each candidate not yet on record for this season is pushed, then flagged (`settings.dpes`), once. Before the trade
+ * deadline only: the DPE expires at it. A failed push throws after the other candidates are done, with no flag stored
+ * for that player, so the next run tells him again.
  */
 export async function flagDpes(
   db: Db,
@@ -112,14 +113,23 @@ export async function flagDpes(
   const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, deps.leagueId));
   const known = new Set((row?.settings?.dpes ?? []).filter((x: DpeRecord) => x.season === deps.season).map((x: DpeRecord) => nbaNameKey(x.player)));
   const flagged: string[] = [];
+  let pushError: unknown;
   for (const c of deps.candidates) {
     if (known.has(nbaNameKey(c.name))) continue;
     const salary = fodsSalaryOf(deps.page, c.name);
     const amount = salary !== undefined ? Math.floor(share * salary) : undefined;
+    // The push first, the record after it (audit R-16): the flag used to be stored first, so a push that threw was
+    // never sent (the next run found the flag on record). A crash between the two sends the push twice, the better
+    // failure for a flag with a deadline. A push that fails leaves this player for the next run; the others go on.
+    try {
+      await deps.notify(dpeFlagPush({ ...c, ...(amount ? { amount } : {}), ...(salary !== undefined ? { salary } : {}), ...(deps.deadline ? { deadline: deps.deadline } : {}) }));
+    } catch (e) {
+      pushError ??= e;
+      continue;
+    }
     const r = await recordDpe(db, deps.leagueId, { player: c.name, season: deps.season, status: "flagged", ...(amount ? { amount } : {}), why: c.why.slice(0, 80), ...(deps.deadline ? { until: deps.deadline } : {}) }, "system:hawks-daily", deps.now);
-    if (!r.changed) continue;
-    flagged.push(c.name);
-    await deps.notify(dpeFlagPush({ ...c, ...(amount ? { amount } : {}), ...(salary !== undefined ? { salary } : {}), ...(deps.deadline ? { deadline: deps.deadline } : {}) }));
+    if (r.changed) flagged.push(c.name);
   }
+  if (pushError) throw pushError;
   return { flagged };
 }

@@ -1,7 +1,6 @@
 // Not a "use server" module (audit, Dec 1 2026): every form posts to /api/act/<name>, which checks the session and the
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SettingsError, recordDpe, recordHoldChoice } from "@fa/db";
 import { leagueOr404 } from "@/lib/data";
@@ -29,7 +28,6 @@ export async function saveHoldChoice(formData: FormData): Promise<void> {
     if (!(e instanceof SettingsError)) throw e;
     redirect(`${withFlash(back, "bad", e.message)}#summer`);
   }
-  revalidatePath(back);
   redirect(`${withFlash(back, "good", text)}#summer`);
 }
 
@@ -53,6 +51,5 @@ export async function saveDpe(formData: FormData): Promise<void> {
     if (!(e instanceof SettingsError)) throw e;
     redirect(`${withFlash(back, "bad", e.message)}#dpe`);
   }
-  revalidatePath(back);
   redirect(`${withFlash(back, "good", text)}#dpe`);
 }

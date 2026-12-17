@@ -60,6 +60,7 @@ try {
       });
     console.log(`league ${l.id} ready`);
     const reg = await seedRegistry(db, l, { overwrite: registryFromFile });
+    if (reg.replacedUnreadable) console.log(`  registry: the stored one no longer parsed (${reg.replacedUnreadable}); replaced with the file's values. Names edited on the site in it are gone.`);
     console.log(`  registry: ${reg.changed.length ? `wrote ${reg.changed.join(", ")}` : "unchanged"}${reg.kept.length ? `; kept the site's ${reg.kept.join(", ")} (--registry-from-file puts the file's back)` : ""}`);
     if (l.automation) {
       const settings = await applyAutomation(db, l.id, l.automation, { afterFirstSave: l.automationAfterFirstSave ?? null, overwrite: registryFromFile });

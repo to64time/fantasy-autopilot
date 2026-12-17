@@ -12,7 +12,7 @@
  *
  * Parsed against real answers (fixtures/baseball/mlb/news-*.json, read Dec 16 2026).
  */
-import { type MlbGame, parseMlbSchedule } from "./schedule";
+import { type MlbGame, parseMlbGames } from "./schedule";
 
 const o = (x: unknown) => (x && typeof x === "object" ? (x as Record<string, unknown>) : undefined);
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : undefined);
@@ -189,8 +189,9 @@ export function mlbScheduleRangeUrl(start: string, end: string): string {
 export function parseMlbScheduleRange(json: unknown): MlbGame[] {
   const root = o(json);
   if (!root || !Array.isArray(root.dates)) throw new Error("not an MLB schedule answer (no dates)");
-  const days = (root.dates as unknown[]).map((d) => str(o(d)?.date)).filter((d): d is string => !!d);
-  const games = [...new Set(days)].flatMap((d) => parseMlbSchedule(json, d).games);
+  // One parse of the answer, then each listed day's own games (it used to be parsed again per day: audit B-44).
+  const days = new Set((root.dates as unknown[]).map((d) => str(o(d)?.date)).filter((d): d is string => !!d));
+  const games = parseMlbGames(json).filter((g) => days.has(g.officialDate));
   return games.sort((a, b) => a.officialDate.localeCompare(b.officialDate) || a.start.localeCompare(b.start) || a.gameNumber - b.gameNumber);
 }
 
@@ -255,6 +256,12 @@ export interface EspnMlbInjury {
   comment?: string;
   /** ESPN's longer note. */
   detail?: string;
+}
+
+/** How many clubs the injury list's answer names: 0 for an answer with no club in it (an empty `injuries`, audit B-58). */
+export function espnMlbInjuryTeams(json: unknown): number {
+  const teams = o(json)?.injuries;
+  return Array.isArray(teams) ? teams.filter((t) => Array.isArray(o(t)?.injuries)).length : 0;
 }
 
 /**

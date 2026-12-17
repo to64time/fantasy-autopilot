@@ -75,7 +75,7 @@ describe("an approved Ask Memphis DM", () => {
     const sent: string[] = [];
     const sender = { sendDm: async (to: string, text: string) => { sent.push(`${to}|${text}`); return { channel: to, ts: "1.2", verified: true, note: "" } as SentDm; } } as unknown as SlackSender;
     const r = await sendSubmittedPitches(db, sender, NOW);
-    expect(r).toEqual([{ actionId: rec.action.id, outcome: "confirmed", note: "sent to Memphis Grizzlies", ask: true }]);
+    expect(r).toEqual([{ actionId: rec.action.id, outcome: "confirmed", note: "sent to Memphis Grizzlies", ask: true, sent: "yes" }]);
     expect(sent).toEqual(["D0MEMPHIS1|Quick rules question: What time on Jan 1?"]);
     expect((await db.select().from(actions).where(eq(actions.id, rec.action.id)))[0]!.status).toBe("confirmed");
     expect(await sendSubmittedPitches(db, sender, NOW)).toEqual([]);

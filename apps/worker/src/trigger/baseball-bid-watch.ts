@@ -9,7 +9,9 @@
 import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
+import { withHeartbeat } from "../lib/watchdog";
 import { openFods } from "../lib/hawks-reads";
+import { fodsSessionState } from "../lib/fods-session";
 import { armWakeup } from "../lib/wake";
 import { BASEBALL_BID_WATCH_TASK } from "../lib/baseball-bid-watch";
 import { runBidWatchPass } from "../lib/baseball-bid-watch-pass";
@@ -23,28 +25,41 @@ export const baseballBidWatch = task({
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
   maxDuration: 300,
-  run: async (payload: { slot?: string; end?: string; reason?: string; force?: boolean } | undefined) => {
-    const { db, close } = openPostgres(env.databaseUrl());
-    try {
-      const warn = (m: string, d?: Record<string, unknown>) => logger.warn(m, d);
-      const r = await runBidWatchPass(db, {
-        now: new Date(),
-        ...(payload?.slot ? { slot: payload.slot } : {}),
-        ...(payload?.end ? { end: payload.end } : {}),
-        openFods: () => openFods(),
-        notify: (p) => notifyGwinnett(db, { ...p, group: p.mode === "approve" ? "decision" : "intel", kind: p.kind ?? "baseball-bid-watch" }, { warn }),
-        arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn }),
-        book: async (b) => {
-          const idempotencyKey = await idempotencyKeys.create(`baseball-bid-watch-${b.key}`, { scope: "global" });
-          await tasks.trigger<typeof baseballBidWatch>(BASEBALL_BID_WATCH_TASK, { end: b.key, reason: `before the auction that ends ${b.endsAt}` }, { delay: b.at, idempotencyKey });
-        },
-        warn,
-        ...(payload?.force ? { force: true } : {}),
-      });
-      logger.info("bid watch pass", { reason: payload?.reason, ...r });
-      return { skipped: r.skipped, key: r.key, recorded: r.recorded.length, superseded: r.superseded, booked: r.booked };
-    } finally {
-      await close();
-    }
-  },
+  run: async (payload: { slot?: string; end?: string; reason?: string; force?: boolean } | undefined) =>
+    withHeartbeat(
+      {
+        task: BASEBALL_BID_WATCH_TASK,
+        leagueId: null,
+        ...(payload?.reason ? { reason: payload.reason } : {}),
+        databaseUrl: env.databaseUrl(),
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+      },
+      async () => {
+        const { db, close } = openPostgres(env.databaseUrl());
+        try {
+          const warn = (m: string, d?: Record<string, unknown>) => logger.warn(m, d);
+          // The kept FODS session and whether the login is on hold (the audit's shared session, as the other FODS jobs).
+          const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
+          const r = await runBidWatchPass(db, {
+            now: new Date(),
+            ...(payload?.slot ? { slot: payload.slot } : {}),
+            ...(payload?.end ? { end: payload.end } : {}),
+            openFods: () => openFods({ state }),
+            notify: (p) => notifyGwinnett(db, { ...p, group: p.mode === "approve" ? "decision" : "intel", kind: p.kind ?? "baseball-bid-watch" }, { warn }),
+            arm: (id, expiresAt) => armWakeup(db, { actionId: id, taskId: HAWKS_EXECUTE_NOW, expiresAt, warn }),
+            book: async (b) => {
+              const idempotencyKey = await idempotencyKeys.create(`baseball-bid-watch-${b.key}`, { scope: "global" });
+              await tasks.trigger<typeof baseballBidWatch>(BASEBALL_BID_WATCH_TASK, { end: b.key, reason: `before the auction that ends ${b.endsAt}` }, { delay: b.at, idempotencyKey });
+            },
+            warn,
+            ...(payload?.force ? { force: true } : {}),
+          });
+          logger.info("bid watch pass", { reason: payload?.reason, ...r });
+          return { skipped: r.skipped, key: r.key, recorded: r.recorded.length, superseded: r.superseded, booked: r.booked };
+        } finally {
+          await close();
+        }
+      },
+    ),
 });

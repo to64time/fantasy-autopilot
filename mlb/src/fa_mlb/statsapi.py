@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Iterator
 
-from .http import PoliteClient
+from .http import PoliteClient, window
 
 BASE = "https://statsapi.mlb.com/api/v1"
 
@@ -22,9 +22,10 @@ AAA_LEAGUES = {112: "PCL", 117: "IL"}
 SOURCE = "mlb_statsapi"
 
 
-def _open(window_end: date) -> timedelta | None:
-    """Cache forever once a window is more than 3 days closed (late scoring changes settle by then)."""
-    return None if window_end < date.today() - timedelta(days=3) else timedelta(hours=6)
+def _open(window_end: date) -> dict:
+    """The cache arguments for a window: 6 hours while it is open or settling, forever once it is more than 3 days
+    closed (late scoring changes settle by then), and then only a copy fetched after that counts (`http.window`)."""
+    return window(window_end)
 
 
 def season_stats(client: PoliteClient, group: str, sport_id: int, season: int) -> list[dict]:
@@ -35,7 +36,7 @@ def season_stats(client: PoliteClient, group: str, sport_id: int, season: int) -
         f"{BASE}/stats",
         {"stats": "season", "group": group, "sportId": sport_id, "season": season, "playerPool": "ALL",
          "limit": 10000},
-        max_age=_open(date(season, 11, 30)),
+        **_open(date(season, 11, 30)),
     )
     return f.json()["stats"][0]["splits"]
 
@@ -48,7 +49,7 @@ def date_range_stats(client: PoliteClient, group: str, sport_id: int, start: dat
         f"{BASE}/stats",
         {"stats": "byDateRange", "group": group, "sportId": sport_id, "startDate": start.isoformat(),
          "endDate": end.isoformat(), "playerPool": "ALL", "limit": 10000},
-        max_age=_open(end),
+        **_open(end),
     )
     return f.json()["stats"][0]["splits"]
 
@@ -62,7 +63,7 @@ def day_stats(client: PoliteClient, group: str, sport_id: int, day: date) -> lis
         f"{BASE}/stats",
         {"stats": "byDateRange", "group": group, "sportId": sport_id, "startDate": day.isoformat(),
          "endDate": day.isoformat(), "gameType": "R", "playerPool": "ALL", "limit": 10000},
-        max_age=_open(day),
+        **_open(day),
     )
     data = f.json().get("stats") or []
     return data[0]["splits"] if data else []
@@ -71,21 +72,21 @@ def day_stats(client: PoliteClient, group: str, sport_id: int, day: date) -> lis
 def players(client: PoliteClient, sport_id: int, season: int) -> list[dict]:
     """Everyone who appeared at a level in a season: id, name, birth date, bats/throws, position, debut date."""
     f = client.get(SOURCE, "summary", f"{BASE}/sports/{sport_id}/players", {"season": season},
-                   max_age=_open(date(season, 11, 30)))
+                   **_open(date(season, 11, 30)))
     return f.json()["people"]
 
 
 def draft(client: PoliteClient, year: int) -> list[dict]:
     """Every pick of a year's Rule 4 draft: pickNumber, pickRound, person (id, birth date, position), school (with its
     class from about 2015 on), Pipeline rank, slot value and signing bonus once signed. One request a year."""
-    f = client.get(SOURCE, "summary", f"{BASE}/draft/{year}", {}, max_age=_open(date(year, 11, 30)))
+    f = client.get(SOURCE, "summary", f"{BASE}/draft/{year}", {}, **_open(date(year, 11, 30)))
     return [p for r in (f.json().get("drafts") or {}).get("rounds", []) for p in r.get("picks", [])]
 
 
 def teams(client: PoliteClient, sport_ids: tuple[int, ...], season: int) -> list[dict]:
     f = client.get(SOURCE, "summary", f"{BASE}/teams",
                    {"sportIds": ",".join(map(str, sport_ids)), "season": season},
-                   max_age=_open(date(season, 11, 30)))
+                   **_open(date(season, 11, 30)))
     return f.json()["teams"]
 
 
@@ -116,7 +117,7 @@ def transactions(client: PoliteClient, start: date, end: date, sport_id: int | N
         params = {"startDate": a.isoformat(), "endDate": b.isoformat()}
         if sport_id is not None:
             params["sportId"] = sport_id
-        f = client.get(SOURCE, "summary", f"{BASE}/transactions", params, max_age=_open(b))
+        f = client.get(SOURCE, "summary", f"{BASE}/transactions", params, **_open(b))
         out.extend(f.json().get("transactions", []))
     return out
 
@@ -125,7 +126,7 @@ def roster(client: PoliteClient, team_id: int, roster_type: str, on: date) -> li
     """A team's roster as it stood on a date: 'active' (26-man), '40Man' (with IL codes D10/D15/D60), 'fullRoster'.
     The Stats API answers for past dates too, which is what lets a backtest see the roster as it was."""
     f = client.get(SOURCE, "daily", f"{BASE}/teams/{team_id}/roster",
-                   {"rosterType": roster_type, "date": on.isoformat()}, max_age=_open(on))
+                   {"rosterType": roster_type, "date": on.isoformat()}, **_open(on))
     return f.json().get("roster", [])
 
 
@@ -134,7 +135,7 @@ def schedule(client: PoliteClient, on: date, sport_id: int = 1) -> list[dict]:
     f = client.get(SOURCE, "daily", f"{BASE}/schedule",
                    {"sportId": sport_id, "date": on.isoformat(),
                     "hydrate": "probablePitcher,lineups,venue,weather"},
-                   max_age=_open(on) if on < date.today() else timedelta(minutes=20))
+                   **(_open(on) if on < date.today() else {"max_age": timedelta(minutes=20)}))
     games: list[dict] = []
     for d in f.json().get("dates", []):
         games.extend(d.get("games", []))
@@ -149,7 +150,7 @@ def season_schedule(client: PoliteClient, sport_id: int, season: int,
     f = client.get(SOURCE, "summary", f"{BASE}/schedule",
                    {"sportId": sport_id, "season": season, "gameType": ",".join(game_types),
                     "fields": "dates,date,games,gamePk,gameType,status,abstractGameState,detailedState"},
-                   max_age=_open(date(season, 11, 30)))
+                   **_open(date(season, 11, 30)))
     out: list[dict] = []
     for d in f.json().get("dates", []):
         for g in d.get("games", []):

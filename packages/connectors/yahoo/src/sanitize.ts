@@ -10,6 +10,7 @@
  *     `&amp;`, `%26`, a quote, a bracket or a space (an inline handler's request body), with `=` or `%3D`;
  *   - empties every <script> body (Yahoo's inline state objects hold the crumb, the user guid and
  *     ad/cookie identifiers; the parsers never read scripts) and every HTML comment (a guid can sit in one);
+ *   - empties every <style> body (no parser reads CSS; it is most of a saved page's size);
  *   - blanks `data-crumb` style attributes (any `data-` name with crumb, wssid, token or guid in it, quoted or not) and
  *     the content of a `<meta>` whose name says crumb, token or guid;
  *   - blanks JSON-style `"crumb": "..."` pairs anywhere that survived, also single-quoted, backslash-escaped
@@ -39,6 +40,8 @@ const JSON_PAIRS: readonly RegExp[] = [
 const META_TAGS = /<meta\b[^>]*>/gi;
 const COMMENTS = /<!--([\s\S]*?)-->/g;
 const SCRIPT_BODIES = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi;
+/** A `<style>` body: no parser reads CSS, and it is most of a saved page (13 of the 17 MB of the pages saved so far; audit H-26). */
+const STYLE_BODIES = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** An attribute's value in a tag, quoted or not. */
@@ -62,6 +65,8 @@ export interface SanitizeReport {
 export interface SanitizeOptions {
   /** Keep <script> bodies (default: emptied). The parsers do not need them. */
   keepScripts?: boolean;
+  /** Keep <style> bodies (default: emptied). The parsers do not read CSS. */
+  keepStyles?: boolean;
   /** Also blank email addresses in text (the page shows the signed-in user's name, sometimes the email). */
   blankEmails?: boolean;
   /** Literal strings to blank wherever they appear (the signed-in user's display name and login). */
@@ -100,6 +105,12 @@ export function sanitizeYahooPage(html: string, opts: SanitizeOptions = {}): San
   if (!opts.keepScripts) {
     out = out.replace(SCRIPT_BODIES, (_m, open: string, body: string, close: string) => {
       if (body.trim()) bump("script body");
+      return `${open}${close}`;
+    });
+  }
+  if (!opts.keepStyles) {
+    out = out.replace(STYLE_BODIES, (_m, open: string, body: string, close: string) => {
+      if (body.trim()) bump("style body");
       return `${open}${close}`;
     });
   }

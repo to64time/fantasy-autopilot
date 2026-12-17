@@ -278,7 +278,7 @@ describe("the push", () => {
     expect(p.body).not.toMatch(/bid on Free Shortstop/);
     expect(p.body).toMatch(/Durham Bulls bid on Free Starter/);
     expect(p.body).toMatch(/Withdrew the ask on Free Starter: Durham Bulls bid 44\.16 points since\./);
-    expect(p.body).toMatch(/A raise is on your to-do: Free Shortstop\./);
+    expect(p.body).toMatch(/A bid is on your to-do: Free Shortstop\./);
     expect(bidWatchPush({ matters: [] })).toBeUndefined();
     const first = bidWatchPush({ matters: [] }, { first: true, summary: "Watching 3 targets." })!;
     expect(first).toEqual({ title: "Gwinnett: the rival bid watch is on", body: "Watching 3 targets." });

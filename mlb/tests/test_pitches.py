@@ -228,3 +228,42 @@ def test_a_second_working_folder_skips_what_the_store_keeps(tmp_path):
     net = Net()
     res = run(tmp_path, net, store=store)
     assert net.savant_days() == [] and res["pending_at_start"] == 0
+
+
+# --- a pack that stopped half way (audit R-09) -------------------------------------------------------------------
+
+def test_a_leftover_packing_file_is_never_read_as_a_day(tmp_path):
+    work, store = tmp_path / "work", tmp_path / "store"
+    run(tmp_path, Net())
+    d = work / "level=MLB" / "season=2025"
+    days = PX.day_files(d)
+    assert len(days) == 2
+    # The old name of the merged file, left by a pack that stopped between the COPY and the unlink: a full copy of a day.
+    (d / "_packing.parquet").write_bytes(days[0].read_bytes())
+    assert PX.day_files(d) == days
+    res = PX.pack(work, store, log=lambda m: None)
+    assert res[0]["days"] == 2 and res[0]["rows"] == 10
+    assert pq.read_table(store / "level=MLB" / "season=2025" / "pitches.parquet").num_rows == 10
+    assert not (d / "_packing.parquet").exists() and not (d / PX.PACKING).exists()
+    kept = [json.loads(x) for x in (store / "manifest.jsonl").read_text().splitlines()]
+    assert sorted(r["day"] for r in kept if r["status"] == "ok") == ["2025-06-01", "2025-06-03"]
+
+
+def test_the_season_tables_skip_working_files_and_take_a_path_with_an_apostrophe(tmp_path):
+    work = tmp_path / "kyle's work"
+    PX.pull(client(tmp_path, Net()), work, ["MLB"], [2025], today=date(2026, 12, 16), log=lambda m: None)
+    d = work / "level=MLB" / "season=2025"
+    (d / "_packing.parquet").write_bytes(PX.day_files(d)[0].read_bytes())
+    paths = PX.build(work)
+    n = duckdb.sql(f"select sum(pitches) from read_parquet({PX.lit(paths['pitcher_season'])})").fetchall()[0][0]
+    assert n == 10  # the leftover's five pitches are not counted twice
+    store = tmp_path / "it's the store"
+    assert PX.pack(work, store, log=lambda m: None)[0]["rows"] == 10
+
+
+def test_sql_literals_double_the_quote():
+    from fa_mlb.sql import lit, lit_in, lit_list
+
+    assert lit("a'b") == "'a''b'"
+    assert lit_list(["x", "y'z"]) == "['x', 'y''z']"
+    assert lit_in(["2025-06-01", "2025-06-03"]) == "'2025-06-01', '2025-06-03'"

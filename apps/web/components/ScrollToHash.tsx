@@ -10,6 +10,15 @@ import { useEffect } from "react";
  */
 export function ScrollToHash() {
   useEffect(() => {
+    // The form's answer leaves the address once it is on screen (audit U-08, Dec 17 2026): a reload, Back, or the app
+    // reopening on its last address showed "Approved. …" again above a list that no longer had the move. The message
+    // stays on the page until the next load.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("flash") || url.searchParams.has("tone")) {
+      url.searchParams.delete("flash");
+      url.searchParams.delete("tone");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
     document.getElementById(id)?.scrollIntoView({ block: "start" });

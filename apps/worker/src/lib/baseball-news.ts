@@ -26,6 +26,7 @@ import {
   mlbPitchingLogsUrl,
   mlbScheduleRangeUrl,
   mlbTeamId,
+  espnMlbInjuryTeams,
   parseEspnMlbInjuries,
   parseMlbClubs,
   parseMlbPeople,
@@ -261,15 +262,24 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
     const part = take(url, `where MLB has the watched players (${i + 1} of ${urls.people.length})`, parseMlbPeople);
     if (part) where = new Map([...(where ?? []), ...part]);
   }
-  let espn: EspnMlbInjury[] | undefined = take(urls.espn, "ESPN's injury list", (j) => {
+  // A list with no rows is a list only when the answer names its clubs and an earlier read had rows; else it is read
+  // as not read, so nobody is told "off ESPN's injury list" on ESPN's bad day (audit B-58).
+  const espnRows = (j: unknown): EspnMlbInjury[] => {
     const rows = parseEspnMlbInjuries(j);
     if (!rows) throw new Error("not ESPN's injury list");
+    if (!rows.length && !(espnMlbInjuryTeams(j) > 0 && previous?.espnNonEmpty)) throw new Error("an empty list: taken as not read");
     return rows;
-  });
+  };
+  let espn: EspnMlbInjury[] | undefined = take(urls.espn, "ESPN's injury list", espnRows);
   if (!espn) {
     // ESPN's other address, in a second connection only when the first failed (about 1 unit more, rarely).
     const again = (await deps.fetchJsons([ESPN_MLB_INJURIES_MIRROR]).catch((e: unknown): Array<{ url: string; json?: unknown; error?: string }> => [{ url: ESPN_MLB_INJURIES_MIRROR, error: (e as Error).message }]))[0];
-    const rows = again?.json !== undefined ? parseEspnMlbInjuries(again.json) : undefined;
+    let rows: EspnMlbInjury[] | undefined;
+    try {
+      rows = again?.json !== undefined ? espnRows(again.json) : undefined;
+    } catch {
+      rows = undefined;
+    }
     if (rows) {
       espn = rows;
       const i = missed.findIndex((m) => m.what === "ESPN's injury list");

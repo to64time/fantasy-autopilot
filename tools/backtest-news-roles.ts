@@ -22,6 +22,7 @@ import {
   parseMlbTransactions,
 } from "@fa/ingest";
 import { DEFAULT_NEWS_CONFIG, type NewsKind, ROSTER_MOVES, type RoleRules, type RoleState, type Watched, classifyTransaction, readRoles } from "@fa/planner/mlb-news";
+import { mergeAdoptedRules } from "./lib/merge-rules";
 
 const { values } = parseArgs({
   options: {
@@ -372,7 +373,8 @@ async function main(): Promise<void> {
   results.decision = decision;
   // The rules as they will run: the defaults with every adopted rule's values (a window and a minimum of club games are
   // shared by all the rules, so every rule is measured again under them).
-  const final: RoleRules = adopted.reduce((acc, r) => ({ ...acc, windowDays: r.windowDays, minClubGames: r.minClubGames, hitter: r.hitter !== D.hitter ? r.hitter : acc.hitter, pitcher: r.pitcher !== D.pitcher ? r.pitcher : acc.pitcher }), D);
+  // Merged field by field; two adopted rules tuning one value differently stop the study here (audit B-59).
+  const final: RoleRules = mergeAdoptedRules(D, adopted);
   results.final = { rules: final, seasons: Object.fromEntries(SEASONS.map((season) => [season, measure(prepared.get(season)!, simulate(prepared.get(season)!, final))])) };
   console.log(`\nfinal rules ${label(final)}${label(final) === label(DEFAULT_NEWS_CONFIG.roles) ? " (the watch's defaults)" : " DIFFER FROM THE WATCH'S DEFAULTS: update DEFAULT_NEWS_CONFIG"}`);
   for (const season of SEASONS) {

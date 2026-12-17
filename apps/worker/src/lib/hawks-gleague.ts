@@ -18,9 +18,13 @@
  *
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
+import { autopilotPolicy } from "./autopilot";
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
+import { type Limits, gleagueBidLimits } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
-import { type Action, type Db, actions, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordDecision, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import {
@@ -43,7 +47,7 @@ import {
   withFodsAuctions,
 } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import { FODS_PAGE_KIND, scrubCapturedPage } from "./hawks-reads";
@@ -162,7 +166,7 @@ export async function readGleagueFa(db: Db, browser: FodsBrowser, deps: { now: D
   return snapshot;
 }
 
-type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt">;
+type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
 /** The two-way switches still open (proposed, waiting on Kyle, approved): each holds a two-way slot. */
@@ -174,14 +178,19 @@ export async function openTwoWays(db: Db): Promise<Set<string>> {
   return new Set(rows.map(playerOf));
 }
 
-/** Bids planned and not on FODS yet (proposed, waiting on Kyle, approved): name key to amount. The plan holds their spots. */
-export async function waitingBids(db: Db): Promise<Map<string, number>> {
+/**
+ * Bids planned and not on FODS yet (proposed, waiting on Kyle, approved): name key to amount. The plan holds their spots.
+ * With `now`, an ask whose Approve has run out holds nothing (audit B-02: ignored suggestions held spots and budget for
+ * good); the executor's pass expires those rows.
+ */
+export async function waitingBids(db: Db, now?: Date): Promise<Map<string, number>> {
   const rows = await db
-    .select({ payload: actions.payload })
+    .select({ payload: actions.payload, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "gleague_bid"), inArray(actions.status, ["proposed", "awaiting_approval", "alerted", "submitted"])));
   const out = new Map<string, number>();
   for (const r of rows) {
+    if (now && (r.status === "proposed" || r.status === "awaiting_approval") && r.approvalExpiresAt && r.approvalExpiresAt < now) continue;
     const p = r.payload as { player?: string; amount?: number };
     if (p.player) out.set(nameKey(p.player), Math.max(out.get(nameKey(p.player)) ?? 0, Number(p.amount ?? 0)));
   }
@@ -224,23 +233,35 @@ export async function knownValues(db: Db, now: Date): Promise<Map<string, { valu
   return out;
 }
 
+/** A row still `proposed` holds its player this long: a healthy run takes it out of `proposed` in the same transaction. */
+export const PROPOSED_HOLD_MS = 3_600_000;
+
 /** Players the plan leaves alone now: a row open, a recent failure, a recent refusal by Kyle. */
 export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
   const rows: Row[] = await db
-    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt })
+    .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...GLEAGUE_TYPES]), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
   const out = new Set<string>();
+  // The endings of the failed and cancelled rows in one query (audit H-05).
+  const hist = await histories(db, rows.filter((r) => r.status === "failed" || r.status === "cancelled").map((r) => r.id));
   for (const r of rows) {
-    const age = now.getTime() - r.updatedAt.getTime();
-    if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
+    // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
+    const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
+    const age = now.getTime() - endedAt.getTime();
+    // A row left `proposed` (a run that died between recording it and its first step, before the two became one
+    // transaction: audit R-01) holds its player for an hour, not for the 14 days this looks back (audit H-05): after
+    // that the plan may bid again (recording the same bid that day places the stranded row itself).
+    if (r.status === "proposed") {
+      if (now.getTime() - r.updatedAt.getTime() < PROPOSED_HOLD_MS) out.add(playerOf(r));
+    } else if (["awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
     else if (r.status === "failed" || r.status === "expired") {
       // FODS's "already been won" (a released two-way stays won: Tobi Lawal, Dec 6 2026) is no passing refusal.
-      const ending = r.status === "failed" ? (await history(db, r.id)).at(-1) : undefined;
+      const ending = r.status === "failed" ? hist.get(r.id)?.at(-1) : undefined;
       if (age < FAILED_QUIET_MS || /already been won/i.test(ending?.note ?? "")) out.add(playerOf(r));
     }
     else if (r.status === "cancelled") {
-      const ending = (await history(db, r.id)).at(-1);
+      const ending = hist.get(r.id)?.at(-1);
       if (isKyleActor(ending?.actor) || age < FAILED_QUIET_MS) out.add(playerOf(r));
     }
   }
@@ -257,6 +278,8 @@ export interface GleagueRunDeps {
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
   warn?: (message: string, data: Record<string, unknown>) => void;
   policy?: GleaguePolicy;
+  /** The autopilot file's Hawks limits (`leagues/autopilot.json`), for tests; the file's when left out. */
+  limits?: Limits;
   /** For tests: the feed's messages instead of the stored Slack reads. */
   messages?: FeedMessage[];
 }
@@ -266,6 +289,25 @@ export interface GleagueRunResult {
   skipped?: string;
   recorded: string[];
   pushed: number;
+}
+
+/** A value as JSON with its keys in order and `undefined` left out, so a stored copy (jsonb reorders keys) compares equal to a fresh one. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map((x) => stable(x === undefined ? null : x)).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+/** Whether a stored G-League plan says what a fresh one does (its `generatedAt` aside). */
+export function samePlan(stored: Record<string, unknown>, plan: object): boolean {
+  const { generatedAt: _at, ...rest } = stored;
+  return stable(rest) === stable(plan);
 }
 
 /** The hourly G-League plan: the bids and switches it wants on Kyle's to-do, one push; ended auctions pushed once. */
@@ -282,7 +324,16 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // FODS's live table is the word on the auctions it was read for; the feed carries what happened since (a bid or a
   // signing posted after the read wins: withFodsAuctions).
   const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live, HAWKS_FRANCHISE, { readAt: read.readAt, now }) : feedBoard;
-  const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
+  // The plan's other inputs do not depend on one another: asked for together (audit H-05), not one after another.
+  const [faRead, pending, pendingTwoWays, known, dropping, pendingBids] = await Promise.all([
+    latest<FreeAgentsSnapshot>(db, "hawks-free-agents"),
+    pendingPlayers(db, now),
+    openTwoWays(db),
+    knownValues(db, now),
+    dropsInFlight(db, myTeamRead?.fetchedAt),
+    waitingBids(db, now),
+  ]);
+  const fa = faRead?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
   const plan = planGleague({
     roster,
@@ -291,42 +342,70 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     policy,
     now,
     twoWayDeadline: twoWayDeadline(season),
-    pending: await pendingPlayers(db, now),
-    pendingTwoWays: await openTwoWays(db),
-    knownValues: await knownValues(db, now),
-    dropping: await dropsInFlight(db, myTeamRead?.fetchedAt),
-    pendingBids: await waitingBids(db),
+    pending,
+    pendingTwoWays,
+    knownValues: known,
+    dropping,
+    pendingBids,
   });
-  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
+  // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
+  const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
+  if (!lastPlan || !samePlan(lastPlan.payload, plan)) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
   const { settings } = await settingsInForce(db, HAWKS);
   const recorded: string[] = [];
   const newRows: string[] = [];
   const period = { season, date: plan.date };
-  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false) => {
-    const r = await recordIntent(db, { leagueId: HAWKS, period, type, payload, actor: GLEAGUE_ACTOR, explanation, approvalExpiresAt: expiresAt });
-    recorded.push(r.action.id);
-    if (!r.created) return;
-    newRows.push(r.action.id);
+  // The autopilot file's money limits on a bid (audit H-03: they were written down and checked nowhere). The planner
+  // keeps Kyle's own rules (front-office.json); these are the backstop behind it: a bid past the season's budget is
+  // not recorded, and one over the bid or month maximum never goes by itself, it waits for his Approve.
+  const limits = deps.limits ?? autopilotPolicy().leagues[HAWKS]?.limits ?? {};
+  const journal = async (outcome: "refuse" | "ask", subject: string, reasons: string[], facts: unknown) => {
+    try {
+      await recordDecision(db, { leagueId: HAWKS, kind: "gleague_bid", subject, tier: "approve", outcome, reasons, facts, source: "gleague-plan" });
+    } catch (e) {
+      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: "gleague_bid" });
+    }
+  };
+  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
     const level = settings.automation?.[type];
-    const policyNow = executionPolicy(level);
+    const policyNow = held.length && executionPolicy(level) === "auto" ? "after-approval" : executionPolicy(level);
+    if (held.length) autoRaise = false;
     // An outbid on a player the Hawks already bid on is answered by itself, inside the cap (Kyle's scope pick, Dec 6
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
-    if (policyNow === "auto" || (autoRaise && policyNow !== "never")) {
-      await autoSubmit(db, r.action.id, { ...(deps.start ? { start: deps.start } : {}), reason: String(explanation.text ?? ""), ...(deps.warn ? { warn: deps.warn } : {}) });
-    } else if (policyNow === "after-approval") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" });
-      await deps.arm?.(r.action.id, expiresAt);
-    } else {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): make it on FODS, then Done` });
-    }
+    const auto = policyNow === "auto" || (autoRaise && policyNow !== "never");
+    // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
+    const firstStep: FirstStep = auto
+      ? autoFirstStep(String(explanation.text ?? ""))
+      : policyNow === "after-approval"
+        ? { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" }
+        : { to: "alerted", actor: "notifier", note: `by hand (level ${level ?? "unset"}): make it on FODS, then Done` };
+    const r = await recordIntent(db, { leagueId: HAWKS, period, type, payload, actor: GLEAGUE_ACTOR, explanation, approvalExpiresAt: expiresAt, firstStep });
+    recorded.push(r.action.id);
+    if (!r.placed) return;
+    newRows.push(r.action.id);
+    if (auto) await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
   };
   for (const b of plan.bids) {
     // A raise must be placed before the auction it answers closes (15 minutes' margin); any bid within 20 hours.
-    const closes = b.kind === "raise" ? board.auctions.find((a) => a.key === b.key)?.closesAt : undefined;
+    const closes = b.kind === "raise" ? board.auctions.find((a) => a.key === b.key && a.status === "open" && !a.superseded)?.closesAt : undefined;
     const expires = new Date(Math.min(now.getTime() + 20 * 3_600_000, closes ? Date.parse(closes) - 15 * 60_000 : Number.POSITIVE_INFINITY));
-    await record("gleague_bid", { player: b.player, amount: b.amount, ...(b.fodsId ? { fodsId: b.fodsId } : {}) }, { kind: b.kind, autoRaise: b.kind === "raise" && policy.autoRaise, why: b.why, competeValue: b.competeValue, summary: `G League: bid $${b.amount.toLocaleString("en-US")} on ${b.player} (${b.why})`, text: `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}: ${b.why}.`, todo: `Place it on FODS's G-League page yourself ($${b.amount.toLocaleString("en-US")}), then tap Done.` }, expires, b.kind === "raise" && policy.autoRaise);
+    // Dollars already gone or held, this player's own waiting bid aside (a raise replaces it).
+    const spent = plan.money.spent;
+    const held = spent + plan.money.leading + Math.max(0, (plan.money.waiting ?? 0) - (pendingBids.get(b.key) ?? 0));
+    const check = gleagueBidLimits(limits, b.amount, { gleagueBudgetUsed: spent, gleagueMonthSpent: held });
+    const subject = `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}`;
+    if (check.refuse) {
+      deps.warn?.("G-League bid not recorded: the autopilot's limit refuses it", { player: b.player, amount: b.amount, why: check.refuse });
+      await journal("refuse", subject, [check.refuse], { amount: b.amount, spent });
+      continue;
+    }
+    const wouldGoAlone = executionPolicy(settings.automation?.gleague_bid) === "auto" || (b.kind === "raise" && policy.autoRaise && executionPolicy(settings.automation?.gleague_bid) !== "never");
+    if (check.lifts.length && wouldGoAlone) await journal("ask", subject, check.lifts, { amount: b.amount, spent, held });
+    const lifted = check.lifts.length > 0;
+    await record("gleague_bid", { player: b.player, amount: b.amount, ...(b.fodsId ? { fodsId: b.fodsId } : {}) }, { kind: b.kind, autoRaise: b.kind === "raise" && policy.autoRaise && !lifted, ...(lifted ? { held: check.lifts } : {}), why: b.why, competeValue: b.competeValue, summary: `G League: bid $${b.amount.toLocaleString("en-US")} on ${b.player} (${b.why})`, text: `Bid $${b.amount.toLocaleString("en-US")} on ${b.player}: ${b.why}.`, todo: `Place it on FODS's G-League page yourself ($${b.amount.toLocaleString("en-US")}), then tap Done.` }, expires, b.kind === "raise" && policy.autoRaise, check.lifts);
   }
   for (const d of plan.drops ?? []) {
     // After a win past FODS's cap: the weakest bid signing goes by itself (policy.autoSwap; a day to be made).
@@ -380,7 +459,7 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
   const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_PUSHED_KIND))?.payload.ids ?? []);
   const lines: Array<{ id: string; text: string }> = [];
   for (const s of plan.standing) {
-    const a = board.auctions.find((x) => x.player === s.player);
+    const a = board.auctions.findLast((x) => x.player === s.player && !x.superseded);
     const id = `${nameKey(s.player)}:${a?.bids[0]?.at ?? ""}:${s.status}`;
     if (pushedBefore(done, id)) continue;
     if (s.status === "won") lines.push({ id, text: `Won ${s.player} for $${s.high.toLocaleString("en-US")}: he joins the G League unit.` });
@@ -402,11 +481,15 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
 }
 
 export interface GleagueExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   type: string;
   outcome: "confirmed" | "failed" | "skipped";
   note: string;
   posted?: boolean;
+  /** FODS took the move although the row had ended under the send (audit B-06): the status the ledger keeps. */
+  afterEnd?: string;
 }
 
 /** The approved G-League rows: any there? (The executor opens a browser only then.) */
@@ -418,7 +501,7 @@ export async function submittedGleague(db: Db): Promise<Action[]> {
  * Run each approved G-League row on FODS. A stop (sign-in, Browserless) leaves the rest approved for the next pass.
  * Each settled row is one result; the caller pushes them.
  */
-export async function executeGleagueSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: GleaguePolicy }): Promise<GleagueExecuteResult[]> {
+export async function executeGleagueSubmitted(db: Db, deps: { browser: () => FodsBrowser; now?: Date; policy?: GleaguePolicy; canStart?: () => boolean }): Promise<GleagueExecuteResult[]> {
   const now = deps.now ?? new Date();
   const policy = deps.policy ?? gleaguePolicy();
   const out: GleagueExecuteResult[] = [];
@@ -427,12 +510,18 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
   const blocking = await openExceptions(db, HAWKS);
   const { settings } = await settingsInForce(db, HAWKS);
   let browser: FodsBrowser | undefined;
+  const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const skip = (note: string) => out.push({ actionId: a.id, type: a.type, outcome: "skipped", note });
     const fail = async (note: string, posted = false) => {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GLEAGUE_EXECUTOR, note });
       out.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
+    // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
+    if (deps.canStart && !deps.canStart()) {
+      skip(LEFT_FOR_NEXT_PASS);
+      continue;
+    }
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;
@@ -452,7 +541,7 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
     const autoRaise =
       (type === "gleague_bid" && (a.explanation as { autoRaise?: boolean } | null)?.autoRaise === true && policy.autoRaise) ||
       (type === "gleague_drop" && (a.explanation as { autoSwap?: boolean } | null)?.autoSwap === true && policy.autoSwap);
-    if (executionPolicy(level) === "after-approval" && !autoRaise && (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && !autoRaise && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
@@ -476,8 +565,16 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         }
         const r = await placeGleagueBid(browser, { ownTeamId: HAWKS_TEAM_ID, ownTeamName: HAWKS_FRANCHISE, name: p.player, amount: p.amount, maxAmount: cap, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:gleague-fa:${r.playerId} @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:gleague-fa:${r.playerId} @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `A G-League bid on ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see FODS's G-League page if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `A G-League bid on ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check FODS's G-League page.`, blocks: false });
@@ -487,15 +584,13 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await fail("no FODS id for the player; nothing was posted");
           continue;
         }
-        // A drop the plan chose by itself never takes a rookie or a rookie deal (Kyle's card, Dec 7 2026: "Yes, never
-        // drop them"): checked again against My Team's last read, over the plan's own filter.
-        if ((a.explanation as { autoSwap?: boolean } | null)?.autoSwap === true) {
-          const units = ((await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: string[] }> }> } }>(db, "fods-my-team"))?.payload.page?.units ?? []);
-          const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags ?? [], name: c.name }))).find((x) => nameKey(x.name) === nameKey(p.player));
-          if (!units.length || neverDropped({ name: p.player, tags: onTeam?.tags ?? [] }) || (onTeam && onTeam.unit !== "g-league")) {
-            await fail(`${p.player}: ${units.length ? "a rookie, on a rookie deal or not on a G-League contract" : "FODS's My Team is not read, so his contract cannot be checked"}: never dropped by itself; nothing was posted`);
-            continue;
-          }
+        // No drop, the plan's own or one Kyle named, takes a rookie, a rookie deal or Peterson (his card, Dec 7 2026:
+        // "Yes, never drop them"): checked again here, at the moment it is sent, against My Team's last read, and
+        // closed when that read cannot answer (audit B-07: a player not found on it, or with no tags, used to pass).
+        const blocked = await dropBlocked(db, p.player, now);
+        if (blocked) {
+          await fail(`${p.player}: ${blocked}; nothing was posted`);
+          continue;
         }
         const r = await waiveGleaguePlayer(browser, { playerId: p.fodsId, name: p.player });
         // The pages after the post are kept whole (`fods-page`), so a later session sees what FODS answered.
@@ -503,11 +598,21 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: FODS_PAGE_KIND, periodKey: page.path, fetchedAt: now, payload: { path: page.path, status: page.status, html: scrubCapturedPage(page.html, undefined), actionId: a.id } }).catch(() => undefined);
         }
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `The drop of ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see My Team on FODS if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
-          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS.`, blocks: false });
+          // A waive that may or may not have gone through holds the Hawks' automation until Kyle has looked (audits
+          // B-03, B-26): the roster is not known, and no second drop is planned on a guess.
+          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS before anything else runs.` });
         }
       } else {
         if (pacificDay(now) > twoWayDeadline(nbaSeasonOfDay(pacificDay(now)))) {
@@ -520,8 +625,16 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         }
         const r = await switchToTwoWay(browser, { playerId: p.fodsId, name: p.player });
         if (r.outcome === "confirmed") {
-          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef: `fods:player:${p.fodsId}:two-way @ ${r.verifiedAt.toISOString()}` });
-          out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
+          const platformRef = `fods:player:${p.fodsId}:two-way @ ${r.verifiedAt.toISOString()}`;
+          const t = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: GLEAGUE_EXECUTOR, note: r.note, platformRef });
+          if (!t.ok && r.posted) {
+            // The row ended while the send was under way (Kyle's Reject, an expiry) and FODS took it (audit B-06): the
+            // ledger keeps that status, the write is recorded on the row and told.
+            const ended = t.reason === "status-mismatch" ? (t.current ?? "gone") : t.reason;
+            const message = `The two-way switch for ${p.player} went through on FODS although its row was ${ended} while it was being sent (${r.note}). The ledger keeps "${ended}"; see his FODS page if you did not want it.`;
+            await reportWriteAfterEnd(db, { leagueId: HAWKS, actionId: a.id, actor: GLEAGUE_EXECUTOR, note: message, platformRef: platformRef }).catch(() => undefined);
+            out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
+          } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The two-way switch for ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check his FODS page.`, blocks: false });
@@ -531,14 +644,38 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       // Nothing confirmed and nothing known to have been sent (a sign-in stop, Browserless down): the row stays
       // approved for the next pass, which reads the page again before anything.
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `The approved G-League ${a.type === "gleague_drop" ? "drop" : a.type === "two_way" ? "two-way switch" : "bid"} for ${String((a.payload as { player?: string }).player ?? "a player")}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
   }
   return out;
 }
 
+/**
+ * Why a G-League drop is not sent now, from My Team's last read (audit B-07), or undefined when it may go: the read
+ * must be on record and no older than two days (it is read each night), show the player, carry his tag list (FODS
+ * shows none for a bid signing past his rookie window, so an empty list is an answer; a missing one is not), in the
+ * G-League unit, and not as a rookie, a rookie deal or Peterson. Anything the read cannot answer is a no.
+ */
+const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
+export async function dropBlocked(db: Db, player: string, now: Date = new Date()): Promise<string | undefined> {
+  const read = await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: unknown }> }> } }>(db, "fods-my-team");
+  const units = read?.payload.page?.units ?? [];
+  if (!read || !units.length) return "FODS's My Team is not read, so his contract cannot be checked: never dropped on a guess";
+  if (now.getTime() - read.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS) return "FODS's My Team was last read over two days ago, so his contract cannot be checked: never dropped on a guess";
+  const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name }))).find((x) => nameKey(x.name) === nameKey(player));
+  if (!onTeam) return "he is not on My Team's last read (another spelling, or signed since), so his contract cannot be checked: never dropped on a guess";
+  if (!Array.isArray(onTeam.tags)) return "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  if (neverDropped({ name: player, tags: onTeam.tags.map(String) })) return "a rookie, on a rookie deal or Peterson: never dropped";
+  if (onTeam.unit !== "g-league") return "not on a G-League contract on My Team: never dropped here";
+  return undefined;
+}
+
 /** Kyle's push for each settled G-League row. */
 export function gleagueOutcomePush(r: GleagueExecuteResult, player: string): { title: string; body: string } | undefined {
+  if (r.afterEnd) return { title: `Hawks G League: the ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : r.type === "gleague_drop" ? `Hawks G League: ${player} dropped` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
   if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
   return undefined;

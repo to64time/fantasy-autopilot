@@ -4,7 +4,7 @@
  * "post it" on the to-do (a by-hand `contract` row, Done / Skip). Nothing is signed from here.
  */
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, actions, recordIntent, transition } from "@fa/db";
+import { type Db, actions, recordIntent } from "@fa/db";
 import { type FaRoute, type FreeAgentLists, type FreeAgentPick, draftSigningPost } from "@fa/planner/nba-free-agents";
 import { and, eq, inArray } from "drizzle-orm";
 import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
@@ -62,11 +62,12 @@ export async function likeFreeAgent(db: Db, input: { leagueId: string; pick: Fre
     payload: { freeAgent: pick.id, route },
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
+    // One transaction with the insert; a row found still `proposed` takes the step now (audit B-31).
+    firstStep: { to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the post; Kyle makes the signing himself" },
     note: "liked on the League tab (free agents)",
     explanation: { summary, draft, todo: route === "g-league" ? "Post the bid on WordPress (24 hours), then tap Done." : "Agree it with his agent, post it on WordPress, then tap Done.", freeAgent: { name: pick.name, route, nowGain: pick.nowGain, competeValue: pick.competeValue } },
   });
-  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the post; Kyle makes the signing himself" });
+  if (!recorded.placed) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   return { ok: true, text: `${summary}: the draft is on your to-do and on the League tab.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 

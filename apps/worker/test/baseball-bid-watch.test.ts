@@ -120,7 +120,7 @@ describe("the morning run with the watch", () => {
     expect(on.title).toBe("Gwinnett: the rival bid watch is on");
     expect(on.body).toMatch(/^Watching 7 targets in AAA: 1 live auction in the league, 1 on your targets\./);
     expect(on.body).not.toMatch(/bid on Randy Arozarena/);
-    expect(on.body).toMatch(/A raise is on your to-do: Randy Arozarena\./);
+    expect(on.body).toMatch(/A bid is on your to-do: Randy Arozarena\./);
 
     const [saved] = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, BASEBALL_BID_WATCH_KIND)));
     expect(saved!.periodKey).toBe("2027-01-02 morning");

@@ -606,7 +606,7 @@ export function endGameBooking(now: Date, live: BidWatch["live"], settings: Pick
 export function bidWatchPush(w: Pick<BidWatch, "matters">, o: { asked?: readonly string[]; superseded?: ReadonlyArray<{ player: string; why: string }>; first?: boolean; summary?: string } = {}): { title: string; body: string } | undefined {
   const asked = new Set((o.asked ?? []).map(nameKey));
   const lines = w.matters.filter((l) => ![...asked].some((k) => nameKey(l.split(/[:(]/)[0] ?? "").includes(k) || nameKey(l).includes(k)));
-  const asks = (o.asked ?? []).length ? [`${(o.asked ?? []).length === 1 ? "A raise is" : `${(o.asked ?? []).length} bids are`} on your to-do: ${(o.asked ?? []).join(", ")}.`] : [];
+  const asks = (o.asked ?? []).length ? [`${(o.asked ?? []).length === 1 ? "A bid is" : `${(o.asked ?? []).length} bids are`} on your to-do: ${(o.asked ?? []).join(", ")}.`] : [];
   const replaced = (o.superseded ?? []).map((s) => `Withdrew the ask on ${s.player}: ${s.why}.`);
   const all = [...lines, ...replaced, ...asks];
   if (o.first) return { title: "Gwinnett: the rival bid watch is on", body: [o.summary ?? "", ...all].filter(Boolean).join("\n") };

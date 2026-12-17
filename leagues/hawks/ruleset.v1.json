@@ -376,6 +376,14 @@
   },
   "trades": {
     "deadline": "2027-01-15",
+    "seasonEnds": {
+      "date": "2027-04-11",
+      "source": {
+        "source": "fantrax-rules",
+        "locator": "Schedule: Custom Periods Used (92 rows, the last ending Apr 11 2027); Playoffs: \"Playoffs will begin in this Scoring Period: 63 (Feb 11/27 - Feb 12/27) and last for 30 periods (rounds).\"",
+        "note": "The last day of the 2026-27 season on Fantrax (provision schedule). The CBA gives no date trading reopens after the season, so none is written here: after this day a trade check answers unclear until the ruleset is rolled or the date is given."
+      }
+    },
     "review": "commissioner",
     "source": {
       "source": "cba-2026-27",
@@ -709,7 +717,7 @@
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 4, Matchup Tiebreakers",
-        "quote": "1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip"
+        "quote": "1. Bench Fantasy Points 2. NBA Game Points Scored (Actual NBA Points Scored) ... 3. NBA Game Assists Recorded (Actual NBA Assists Recorded) 4. Coin Flip"
       }
     },
     {

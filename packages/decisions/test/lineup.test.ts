@@ -217,3 +217,52 @@ describe("optimizeLineup", () => {
     );
   });
 });
+
+describe("a player in an IR slot who is no longer IR-eligible (audit B-51)", () => {
+  // HypeSeason's rules with two IR spots: no live league reaches this today.
+  const withIr = requireRuleset({ ...JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")), roster: { ...rs.roster, ir: { ...rs.roster.ir, count: 2, eligibleStatuses: ["IR", "O"] } } });
+  const starters = [P("qb1", "QB", 18), P("rb1", "RB", 14), P("rb2", "RB", 12), P("wr1", "WR", 13), P("wr2", "WR", 10), P("te1", "TE", 7), P("wr3", "WR", 9), P("rb3", "RB", 11), P("k1", "K", 8), P("def1", "DEF", 7)];
+  const previousOf = (players: readonly ValuedPlayer[], ir: string) => {
+    // A poor previous lineup: everyone benched but the IR player, so any kept lineup is plainly not the optimum.
+    return players.map((p) => ({ playerId: p.id, slot: p.id === ir ? "IR" : "BN" }));
+  };
+
+  it("benches him when the bench has room and keeps the optimum", () => {
+    const players = [...starters, P("back", "RB", 1, { status: "Q" })];
+    const r = optimizeLineup(withIr, players, { previous: previousOf(players, "back") });
+    expect(hasErrors(r.violations)).toBe(false);
+    expect(r.total).toBeCloseTo(109);
+    expect(r.lineup.find((a) => a.playerId === "back")!.slot).toBe("BN");
+    expect(r.note).toBeUndefined();
+  });
+
+  it("starts him when he is the best choice", () => {
+    const players = [...starters, P("back", "RB", 30)];
+    const r = optimizeLineup(withIr, players, { previous: previousOf(players, "back") });
+    expect(hasErrors(r.violations)).toBe(false);
+    expect(r.lineup.find((a) => a.playerId === "back")!.slot).not.toBe("IR");
+    expect(r.total).toBeCloseTo(109 - 11 + 30);
+  });
+
+  it("with a full bench leaves him on IR, keeps the optimum and asks for a roster move", () => {
+    const bench = Array.from({ length: withIr.roster.bench }, (_, i) => P(`bn${i}`, "WR", 0.5));
+    const players = [...starters, ...bench, P("back", "RB", 1)];
+    const r = optimizeLineup(withIr, players, { previous: previousOf(players, "back") });
+    expect(Number.isNaN(r.total)).toBe(false);
+    expect(r.total).toBeCloseTo(109);
+    expect(r.lineup.find((a) => a.playerId === "back")!.slot).toBe("IR");
+    expect(hasErrors(r.violations)).toBe(false);
+    expect(r.violations.find((v) => v.code === "ir-ineligible")).toMatchObject({ severity: "warning", playerId: "back" });
+    expect(r.note).toContain("Roster move needed: back");
+    // The league's validator still calls the slot itself illegal.
+    expect(hasErrors(validateLineup(withIr, players, r.lineup))).toBe(true);
+  });
+
+  it("a player still IR-eligible stays on IR untouched", () => {
+    const players = [...starters, P("hurt", "RB", 30, { status: "IR" })];
+    const r = optimizeLineup(withIr, players, { previous: previousOf(players, "hurt") });
+    expect(r.lineup.find((a) => a.playerId === "hurt")!.slot).toBe("IR");
+    expect(r.violations).toEqual([]);
+    expect(r.total).toBeCloseTo(109);
+  });
+});
