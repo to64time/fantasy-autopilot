@@ -1,0 +1,11 @@
+{
+  "_doc": "Gwinnett's news watch (docs/BASEBALL-NEWS.md; Kyle, Dec 16 2026: \"lets do all of them. take your time and build them correct\"; his card the same evening, \"Yes, add ESPN's notes\"). Every key is optional: a missing one keeps the default in packages/planner/src/mlb/news.ts (DEFAULT_NEWS_CONFIG). afternoonPT: the second read in MLB's regular season (transactions and ESPN). lookbackDays: days of MLB transactions each read asks for (a late post is still caught). pushMinPriority: items at or above it ring (4 loud, 3 rings, 2 rides along in a push another item rings, 1 the page only). maxLines: lines in one push. keepDays: days an item stays on the page. searchesPerRead: players with no MLBAM id searched by name a read. extra: names Kyle adds to the watch ({ name, mlbam when the name is shared, note }). The role rules (roles) stay in code: their values come from the pre-registered study of 2025 and 2026 (docs/backtest/PREREG-news-roles.md); change them only with a new study.",
+  "afternoonPT": "15:30",
+  "lookbackDays": { "season": 3, "offseason": 7 },
+  "firstRunDays": 7,
+  "pushMinPriority": 3,
+  "maxLines": 8,
+  "keepDays": 30,
+  "searchesPerRead": 5,
+  "extra": []
+}

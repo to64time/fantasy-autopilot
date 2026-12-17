@@ -1064,3 +1064,15 @@ Kept verbatim so nothing of the old wording is lost.
   stays unmerged; the live agent keeps the Dec 11 sheet until it stops (Jan 1), and no Approve can send while
   `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
   Musgrove + Hall); `trades.realism.coreAllowed` stays empty.
+
+**Dec 16** (Wed, 7:14-7:25 PM PST; the project chat, then the thread "Watch injuries and news for Gwinnett")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's list of what is left for
+  baseball; item 5 is the news watch ("Watch injuries and news. Get a push when a Gwinnett player or a target gets hurt,
+  changes role or gets called up"): the `baseball-news` task (`apps/worker/src/lib/baseball-news.ts`,
+  `packages/planner/src/mlb/news.ts`, `docs/BASEBALL-NEWS.md`), read from MLB's Stats API, telling only, never moving
+  anyone.
+- On "Add ESPN's injury notes to Gwinnett's news watch?": **"Yes, add ESPN's notes"** (7:25 PM PST, his card in that
+  thread): ESPN's MLB injury list (status, return date, offseason surgery notes) in the same Browserless read, under
+  the ESPN terms he accepted for the Hawks (`espnMlbInjuriesLive` in `packages/ingest/src/sources.ts`,
+  `docs/MLB-DATA-SOURCES.md`). The push threshold (priority 3), the role numbers (fixed by the pre-registered study
+  `docs/backtest/PREREG-news-roles.md`) and the watch list's makeup are the build's picks, not his.
