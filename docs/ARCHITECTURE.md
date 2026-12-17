@@ -928,6 +928,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
 
 
 ## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
+- **Ledger (audit of Dec 17 2026):** `recordIntent` takes the row's first step (`firstStep`: to `awaiting_approval`,
+  `alerted` or `submitted`) and makes it in the insert's transaction, so no row is stranded in `proposed` (R-01, B-31);
+  a row found still `proposed` takes the step then (`placed` in the result). `expireLapsed` expires every `proposed` /
+  `awaiting_approval` row whose `approvalExpiresAt` has passed (B-02): run by each `hawks-execute` pass (all leagues,
+  never `set_lineup`), by `runBaseballMoves` and by Gwinnett's morning lineup run (Gwinnett's rows). `alerted` and
+  `submitted` rows are not swept. The planners count an expired ask's quiet days from the lapse.
 - **Ledger:** a move identical to a row that ended can be recorded again as a revision (`<key>:r2`…, `recordIntent`'s
   opt-in reopen, `actionByKey`); never one Kyle rejected. `submitted → cancelled` (Kyle's Reject / the to-do's Cancel)
   and `awaiting_approval → alerted` exist. Executor guardrail stops (ladder, protected, approval-required, unsupported)

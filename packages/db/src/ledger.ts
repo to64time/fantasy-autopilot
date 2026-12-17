@@ -23,7 +23,7 @@ import {
   periodKey,
   revisionKey,
 } from "@fa/core";
-import { and, eq, inArray, isNull, like, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, lt, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
@@ -50,6 +50,19 @@ export interface IntentInput {
    * when it returns false, the ended row is returned unchanged, as before. An open row is always returned as it is.
    */
   reopenTerminal?: (existing: Action, ending: EndingEvent | undefined) => boolean;
+  /**
+   * The row's first step out of `proposed` (to `awaiting_approval`, `alerted` or `submitted`), made in the same
+   * transaction as the insert, so a failure between the two can no longer strand the row in `proposed` (audit R-01).
+   * A row found still `proposed` (stranded by an earlier run) takes the step now, and the result says `placed`.
+   */
+  firstStep?: FirstStep;
+}
+
+export interface FirstStep {
+  to: ActionStatus;
+  actor: string;
+  note?: string;
+  data?: unknown;
 }
 
 export interface RecordResult {
@@ -60,6 +73,11 @@ export interface RecordResult {
   revision: number;
   /** Set when this row is a new revision: the ended row it follows. */
   reopenedFrom?: string;
+  /**
+   * True when `firstStep` was applied by this call: on the new row, or on an existing row found still `proposed`
+   * (`created` false then: the caller goes on to arm the wake token and push, as for a new row). Audit R-01.
+   */
+  placed?: boolean;
 }
 
 export function isAllowedTransition(from: ActionStatus, to: ActionStatus): boolean {
@@ -116,7 +134,33 @@ export async function actionByKey(db: Db, baseKey: string): Promise<Action | und
  */
 export async function recordIntent(db: Db, input: IntentInput): Promise<RecordResult> {
   const base = idempotencyKey({ leagueId: input.leagueId, period: input.period, type: input.type, payload: input.payload });
+  const step = input.firstStep;
+  if (step && (step.to === "proposed" || !isAllowedTransition("proposed", step.to))) {
+    throw new Error(`recordIntent: a row's first step cannot go from proposed to ${step.to}.`);
+  }
   return db.transaction(async (tx) => {
+    /** The first step on a row still `proposed`: the status and its event, in this transaction. */
+    const place = async (row: Action, restamp: boolean): Promise<Action | undefined> => {
+      if (!step) return undefined;
+      const [moved] = await tx
+        .update(actions)
+        .set({ status: step.to, updatedAt: new Date(), ...(restamp && input.approvalExpiresAt ? { approvalExpiresAt: input.approvalExpiresAt } : {}) })
+        .where(and(eq(actions.id, row.id), eq(actions.status, "proposed")))
+        .returning();
+      if (!moved) return undefined;
+      await tx.insert(actionEvents).values({
+        id: randomUUID(),
+        actionId: moved.id,
+        fromStatus: "proposed",
+        toStatus: step.to,
+        actor: step.actor,
+        note: step.note ?? null,
+        data: step.data ?? null,
+        // now() is the transaction's start for every statement in it: the step must sort after the creation event.
+        at: sql`clock_timestamp()`,
+      });
+      return moved;
+    };
     const insert = async (key: string): Promise<Action | undefined> => {
       const inserted = await tx
         .insert(actions)
@@ -149,9 +193,19 @@ export async function recordIntent(db: Db, input: IntentInput): Promise<RecordRe
       return row;
     };
     const first = await insert(base);
-    if (first) return { action: first, created: true, revision: 1 };
+    if (first) {
+      const placed = await place(first, false);
+      return { action: placed ?? first, created: true, revision: 1, ...(placed ? { placed: true } : {}) };
+    }
     const latest = await latestRevisionIn(tx, base);
     if (!latest) throw new Error("Insert conflicted but no row with that idempotency key exists.");
+    if (step && latest.action.status === "proposed") {
+      // Stranded by an earlier run that died before its first step (audit R-01): finish the step now.
+      const placed = await place(latest.action, true);
+      if (placed) return { action: placed, created: false, revision: latest.revision, placed: true };
+      const [now] = await tx.select().from(actions).where(eq(actions.id, latest.action.id));
+      return { action: now ?? latest.action, created: false, revision: latest.revision };
+    }
     const unchanged = { action: latest.action, created: false, revision: latest.revision };
     if (!input.reopenTerminal || !TERMINAL_STATUSES.has(latest.action.status)) return unchanged;
     const events = await tx.select().from(actionEvents).where(eq(actionEvents.actionId, latest.action.id)).orderBy(actionEvents.at);
@@ -160,7 +214,10 @@ export async function recordIntent(db: Db, input: IntentInput): Promise<RecordRe
     const next = latest.revision + 1;
     const key = revisionKey(base, next);
     const row = await insert(key);
-    if (row) return { action: row, created: true, revision: next, reopenedFrom: latest.action.id };
+    if (row) {
+      const placed = await place(row, false);
+      return { action: placed ?? row, created: true, revision: next, reopenedFrom: latest.action.id, ...(placed ? { placed: true } : {}) };
+    }
     // Another caller recorded the same revision first: that row is the move.
     const [raced] = await tx.select().from(actions).where(eq(actions.idempotencyKey, key));
     if (!raced) throw new Error("Insert conflicted but no row with that idempotency key exists.");
@@ -337,6 +394,32 @@ export async function expireOpen(db: Db, leagueId: string, period: string, note 
   const expired: string[] = [];
   for (const r of rows) {
     const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note });
+    if (t.ok) expired.push(r.id);
+  }
+  return expired;
+}
+
+/**
+ * Close what Kyle did not approve in time (audit B-02): every `proposed` / `awaiting_approval` row whose
+ * `approvalExpiresAt` is before `now` becomes `expired` (actor "policy"). Rows already `alerted` (his to make by hand)
+ * or `submitted` (approved; the executors check the expiry themselves) are left alone. `exceptTypes` leaves move kinds
+ * out. Returns the ids expired.
+ */
+export async function expireLapsed(db: Db, now: Date, opts: { leagueId?: string; exceptTypes?: readonly ActionType[]; note?: string } = {}): Promise<string[]> {
+  const rows = await db
+    .select({ id: actions.id, status: actions.status })
+    .from(actions)
+    .where(
+      and(
+        inArray(actions.status, ["proposed", "awaiting_approval"]),
+        lt(actions.approvalExpiresAt, now),
+        opts.leagueId !== undefined ? eq(actions.leagueId, opts.leagueId) : undefined,
+        opts.exceptTypes?.length ? notInArray(actions.type, [...opts.exceptTypes]) : undefined,
+      ),
+    );
+  const expired: string[] = [];
+  for (const r of rows) {
+    const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note: opts.note ?? "not approved in time" });
     if (t.ok) expired.push(r.id);
   }
   return expired;
