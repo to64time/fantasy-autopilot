@@ -205,7 +205,7 @@ def cmd_trades(client: PoliteClient, args) -> None:
     if args.offers:
         from . import trade_offers as TO
 
-        paths["offers"] = TO.write(TO.from_result(res, run), args.offers)
+        paths["offers"] = TO.write(TO.from_result(res, run, base="today" if args.today else "plan"), args.offers)
     pk = res["package"]
     print(f"{args.variant}: {len(res['all_ideas'])} fair gets ({len(res['ideas'])} listed), {len(res['moves'])} salary "
           f"moves; together {len(pk['deals'])} deals, {pk['dpar'][0]:+.1f} lineup points in {s}, "

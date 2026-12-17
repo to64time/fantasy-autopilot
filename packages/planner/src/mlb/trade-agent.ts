@@ -46,6 +46,10 @@ const sheetOffer = z.object({
   mayLookLopsided: z.boolean(),
   salary2027M: m,
   lineupPar2027: m.optional(),
+  /** The 2027 lineup slots the incoming players take (round 2, Dec 16 2026: "OF", "SP"). */
+  fills2027: z.string().nullable().optional(),
+  /** What the other team gets as players over what it gives, salary aside, by its own direction (round 2's floor). */
+  partnerTalentRatio: m.optional(),
   givesCore: z.array(z.string()),
   onTradeBlock: z.boolean().optional(),
   partnerSaid: z.string().optional(),
@@ -59,6 +63,8 @@ const sheet = z.object({
   maxAgeDays: z.number().int().positive(),
   source: z.string().optional(),
   plan: z.unknown().optional(),
+  /** Which Gwinnett the readings start from (round 2: today's roster on FODS, or the offseason plan's). */
+  base: z.string().optional(),
   note: z.string().optional(),
   offers: z.array(sheetOffer),
 });
@@ -93,6 +99,13 @@ const owner = z.object({
 });
 const agentConfig = z.object({
   note: z.string().optional(),
+  /**
+   * The kinds of offer pitched (default both): "get" brings a player back, "move" sends salary away for nothing. Round 2
+   * (Dec 16 2026) pitches gets only: none of the ten pitches of Dec 12-16 was tapped and every salary move lowers
+   * Gwinnett's 2027 lineup, against the NL East plan (Kyle's card, Dec 10 2026).
+   */
+  kinds: z.array(z.enum(["get", "move"])).min(1).optional(),
+  kindsNote: z.string().optional(),
   pitchesPerDay: z.number().int().nonnegative(),
   minGainM: z.number().nonnegative(),
   lopsidedM: z.number().positive(),
@@ -143,6 +156,27 @@ export function pitchText(o: Pick<TradeSheetOffer, "give" | "get">): string {
   const cover = coverClause(o.give);
   if (!o.get.length) return `Would you take ${joinNames(o.give)} for nothing back${cover}?`;
   return `Would you do ${joinNames(o.give)} for ${joinNames(o.get)}${cover}?`;
+}
+
+const money = (v: number) => (Math.abs(v) < 0.05 ? "$0.0M" : `${v < 0 ? "-" : "+"}$${Math.abs(v).toFixed(1)}M`);
+
+/**
+ * Why the agent picked it, for Kyle's push (round 2, Dec 16 2026: the pushes said only the deal): what it does to
+ * Gwinnett's 2027 lineup and salary, and why the other GM should say yes, by the finder's readings.
+ */
+export function pitchWhy(
+  o: Pick<TradeSheetOffer, "kind" | "team" | "get" | "partnerGainM" | "salary2027M" | "lineupPar2027" | "fills2027" | "partnerTalentRatio" | "onTradeBlock">,
+): string {
+  const ours: string[] = [];
+  const par = o.lineupPar2027;
+  if (o.kind === "get" && o.fills2027) ours.push(`${joinNames(o.get)} start${o.get.length === 1 ? "s" : ""} at ${o.fills2027} in 2027`);
+  if (par != null) ours.push(`${par >= 0 ? "+" : ""}${Math.round(par)} lineup points in 2027`);
+  if (o.salary2027M != null) ours.push(`2027 salary ${money(o.salary2027M)}`);
+  const theirs: string[] = [];
+  if (o.partnerGainM != null) theirs.push(`${money(o.partnerGainM)} of value by their own reading`);
+  if (o.partnerTalentRatio != null) theirs.push(`${o.partnerTalentRatio.toFixed(2)}x the talent they send, salary aside`);
+  if (o.onTradeBlock && o.get.length) theirs.push(`${o.get.length === 1 ? "he is" : "they are"} on their trade block`);
+  return [ours.length ? `Gwinnett: ${ours.join(", ")}.` : "", theirs.length ? `${o.team}: ${theirs.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
 
 /** "Durham Bulls: Jake Cronenworth (50% covered) + Joe Musgrove for Drew Rasmussen". */
@@ -201,6 +235,8 @@ export interface PitchPick {
   owner: TradeAgentOwner;
   text: string;
   line: string;
+  /** Why, for Kyle's push (`pitchWhy`). */
+  why: string;
 }
 
 export interface Skip {
@@ -278,6 +314,7 @@ export function pickPitches(input: PickInput): PickResult {
     const line = offerLine(o);
     const skip = (why: string) => skipped.push({ key: o.key, team: o.team, line, why });
     // The deal itself.
+    if (c.kinds && !c.kinds.includes(o.kind)) { skip(o.kind === "move" ? "salary moves are not pitched (trade-agent.json kinds)" : "gets are not pitched (trade-agent.json kinds)"); continue; }
     if (!((o.gwinnettGainM ?? 0) >= c.minGainM)) { skip(`Gwinnett gains under $${c.minGainM}M`); continue; }
     if (!((o.partnerGainM ?? 0) >= c.minGainM)) { skip(`${o.team} gains under $${c.minGainM}M: not an offer they should take`); continue; }
     if ((o.neutralBalanceM ?? 0) > c.lopsidedM) { skip(`looks one-sided for Gwinnett on a neutral reading ($${o.neutralBalanceM}M): the commissioner could reverse it`); continue; }
@@ -317,7 +354,7 @@ export function pickPitches(input: PickInput): PickResult {
     room--;
     teamsNow.add(o.team);
     for (const p of o.give) playersNow.add(nameKey(p.name));
-    picks.push({ offer: o, owner: own, text: pitchText(o), line });
+    picks.push({ offer: o, owner: own, text: pitchText(o), line, why: pitchWhy(o) });
   }
   return { picks, skipped };
 }

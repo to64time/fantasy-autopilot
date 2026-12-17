@@ -1061,6 +1061,13 @@ Kept verbatim so nothing of the old wording is lost.
   PR #258 merged (main 1e82a8a); pitcher rates v1 (`mlb/models/pitcher-rates.json`) is applied last by `pt.project` in
   every `fa-mlb` run. The bid list in force was not repriced (his call).
 
+**Dec 16** (Wed, 4:32 PM PST; the thread "Find Gwinnett's next trades")
+- On "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?": **"Hold for now"** (his card). The trade
+  agent's round 2 (PR #254: the finder's realism rules, gets only, `coreAllowed` empty, the why line, Rochester's owner)
+  stays unmerged; the live agent keeps the Dec 11 sheet until it stops (Jan 1), and no Approve can send while
+  `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
+  Musgrove + Hall); `trades.realism.coreAllowed` stays empty.
+
 **Dec 16** (Wed, about 7:14 PM PST; the project chat, then the thread "Build the rookie draft day board")
 - **"lets do all of them. take your time and build them correct"**, on the coordinator's six baseball builds; item 6 is
   the rookie draft day board ("A live board that updates as picks are made and suggests trading up or down";
@@ -1106,3 +1113,10 @@ Kept verbatim so nothing of the old wording is lost.
   PR #268 merged after main (#267) was merged into it; the pre-registered study adopted M2 (opponent, park, home), so
   the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
   Live once the one jobs deploy runs (his PC while Actions is at its limit).
+
+**Dec 16** (Wed, 10:10 PM PST; the thread "Find Gwinnett's next trades")
+- On "Merge trade agent round 2 now that Reynolds is available without DL Hall?": **"Merge it, gets only"** (his card;
+  not "Merge, salary moves too" or "Keep holding"). PR #254 merged: the sheet on values v3 (four gets, no core player,
+  Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
+  kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
+  Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
