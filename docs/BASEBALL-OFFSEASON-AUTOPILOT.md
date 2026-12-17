@@ -39,8 +39,10 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   once a day, about 9-9:30 AM PT, and not at all after `activeUntil`.
 - It uses the desk's read for FODS's 2027 Total Payroll, the roster's contracts, the restructure count ("Restructures
   0/1") and the team-control page. A desk read older than 30 hours, or one without Gwinnett's roster, means no run.
-- Then one read-only Browserless browser: AAA's pending bids, a free-agent search for each target in AAA's own pool
-  (FODS's player uuids differ by league), and the page of each one found (his status, the high bid, his team).
+- Then one read-only Browserless browser: AAA's pending bids and the league's bid history (every team's bids: the
+  rival bid watch, `docs/BASEBALL-BID-WATCH.md`), a free-agent search for each target in AAA's own pool (FODS's player
+  uuids differ by league), and the page of each one found (his status, the high bid this offseason, his team; an
+  earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`).
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):
   - Bids go **in the plan's order**. A primary keeps its place in the budget (its price, or its open bid's) until it
@@ -52,6 +54,12 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     5 × 18.27 × 1.2 = 109.62.
   - Every bid must leave FODS's payroll, plus the tenders not yet in dollars, plus the bids already out, plus the bids
     ahead of it, under the $264M ceiling. Otherwise it waits.
+  - An ask still waiting for his tap that another team's bid has passed since is withdrawn (cancelled by
+    `planner:baseball-bid-watch`, not as his no) and a point over the new high is asked in its place; an approved one
+    is never withdrawn (the send reads FODS first). While Jacksonville (a competing division rival) holds the high bid,
+    a raise may go up to 20% past the walk-away, never past the race value or the ceiling (Kyle's card, Dec 16 2026:
+    "Up to 20% past, vs Jacksonville"; `docs/BASEBALL-BID-WATCH.md`). When AAA's auctions close at one fixed time, an
+    "answer" target nobody has bid on opens 36 hours before it.
   - An open row (awaiting his Approve, or approved and being sent) holds its place. Gwinnett holding the high bid
     means wait. A bid FODS confirmed but whose page no longer shows a high bid means wait (no second bid on a guess). An
     expired row keeps quiet 2 days, a failed one (not an outbid) 1 day. A target Kyle rejected is not read again.
@@ -73,7 +81,9 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - Before anything: no open exception for Gwinnett, the kind not paused, the level not `never`, an auto-submitted row
   only at `auto`, the approval not expired, the row still approved when re-read. An offseason bid must still fit the
   plan (the player listed, the plan's years, the aav at least $760,000 and at most his walk-away); a pickup bid must
-  keep to 1-5 years and under its own `maxAav`.
+  keep to 1-5 years and under its own `maxAav`. A row the watch stretched past the plan's walk-away must name a
+  rival the stretch covers, stay within 20% of the walk-away, and is sent with `onlyOver` that rival: nothing is posted
+  if anyone else holds the high bid by then.
 - **A bid** (`submitBaseballBid`, `@fa/connector-fods`): his AAA page read first (the name, "Available" or "Pending
   Bid", the form's player id). Gwinnett already high: confirmed, nothing posted. Someone higher than this price: failed
   as an outbid, nothing posted (the next morning prices a raise). Otherwise FODS's own form, `POST /baseball/bid`
@@ -101,9 +111,10 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   market read), `baseball-moves-pushed` (the tender push, once a season).
 
 ## Cost
-- About 1 Browserless unit a morning while no target is a free agent (the pending bids and 7 searches), about 2 once
-  they are (each found target's page too), plus about 1 per pass that sends an approved row: roughly 40-60 a month in
-  the offseason, nothing after `activeUntil`. No new schedule (the free plan's 10 are unchanged), no new secret, no
+- About 1 Browserless unit a morning while no target is a free agent (the pending bids, the bid history and the
+  searches), about 2 once they are (each found target's page too), plus about 1 per pass that sends an approved row:
+  roughly 40-60 a month in the offseason, nothing after `activeUntil`. The bid watch's passes between mornings add about
+  1 each, only while a target is in a live auction: at most 3 a day and 75 a month (`docs/BASEBALL-BID-WATCH.md`). No new schedule (the free plan's 10 are unchanged), no new secret, no
   Actions minutes (deploys aside).
 
 ## What FODS's forms looked like (read only, Kyle's browser pane, Dec 11 2026)

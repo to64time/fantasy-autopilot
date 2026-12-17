@@ -41,6 +41,13 @@ export function baseballPendingBidsUrl(leagueId: string): string {
   u.searchParams.set("league_id", leagueId);
   return u.toString();
 }
+/** The league's whole bid history, every team's every major-league bid (`type=mlb`, FODS's default tab). */
+export function baseballBidHistoryUrl(leagueId: string): string {
+  const u = new URL("/baseball/bids/history", FODS_ORIGIN);
+  u.searchParams.set("league_id", leagueId);
+  u.searchParams.set("type", "mlb");
+  return u.toString();
+}
 
 export { BID_MULTIPLIERS, BID_STEP_POINTS, aavForPoints, bidPoints } from "@fa/rules";
 
@@ -191,10 +198,20 @@ export function parseBaseballPlayerPage(html: string): BaseballPlayerPage {
   };
 }
 
-/** The high bid on the page: the Bid History's best row (exact points), else the header's rounded figure. */
-export function highBid(page: Pick<BaseballPlayerPage, "currentBid" | "bidHistory">): { points: number; team: string; exact: boolean } | undefined {
-  const best = [...page.bidHistory].sort((a, b) => b.points - a.points)[0];
-  if (best) return { points: best.points, team: best.team, exact: true };
+/** A Bid History time as an instant (FODS shows UTC without a zone). */
+export const bidTime = (at: string): number => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(at) ? at : `${at}Z`);
+
+/**
+ * The high bid on the page: the Bid History's best row (exact points), else the header's rounded figure. `since` (an
+ * ISO time, the offseason's opening) leaves out an earlier season's rows: a player's page keeps every bid ever made on
+ * him (Aaron Civale's shows El Paso's and Round Rock's of February 2026), which are not a bid on him now.
+ */
+export function highBid(page: Pick<BaseballPlayerPage, "currentBid" | "bidHistory">, o: { since?: string } = {}): { points: number; team: string; exact: boolean; years?: number; aav?: number; at?: string } | undefined {
+  const since = o.since ? Date.parse(o.since) : undefined;
+  const rows = since === undefined ? page.bidHistory : page.bidHistory.filter((b) => bidTime(b.at) >= since);
+  const best = [...rows].sort((a, b) => b.points - a.points)[0];
+  if (best) return { points: best.points, team: best.team, exact: true, years: best.years, aav: best.aav, ...(Number.isFinite(bidTime(best.at)) ? { at: new Date(bidTime(best.at)).toISOString() } : {}) };
+  if (since !== undefined && page.bidHistory.length && !page.currentBid) return undefined;
   return page.currentBid ? { points: page.currentBid.points, team: page.currentBid.team, exact: false } : undefined;
 }
 
@@ -286,6 +303,54 @@ export function parseBaseballPendingBids(html: string): BaseballPendingBid[] {
   return out;
 }
 
+/** One bid in the league's bid history: who bid what on whom, and when. */
+export interface BaseballLeagueBid {
+  playerId: string;
+  player: string;
+  /** The league's short name ("AAA"). */
+  league: string;
+  team: string;
+  points: number;
+  years: number;
+  aav: number;
+  /** FODS's time as an ISO instant (the page shows UTC without a zone: "2026-03-08T23:01:06"). */
+  at: string;
+}
+
+/**
+ * The league's bid history (`/baseball/bids/history?league_id=&type=mlb`, read Dec 16 2026): one row per bid, every
+ * team's, the losing ones too (Player, League, Team, Bid Points, Years, AAV, Date), sorted by player, on one page.
+ * Only major-league bids are kept: the MLB tab also carries minor-league and international rows (a $1,000 AAV at 1,000
+ * "points"), which are not a contract FODS's calculator prices, so a row counts only when its points are FODS's own
+ * (years × AAV × the length's multiplier, to the hundredth) and its AAV at least `minAav`. Rows whose time or numbers do
+ * not read are left out.
+ */
+export function parseBaseballBidHistory(html: string, o: { minAav?: number } = {}): BaseballLeagueBid[] {
+  const table = mainOf(html).querySelectorAll("table").find((t) => {
+    const h = headersOf(t);
+    return h.includes("Player") && h.includes("Team") && h.includes("Bid Points") && h.includes("Date");
+  });
+  if (!table) return [];
+  const h = headersOf(table);
+  const at = (tds: HTMLElement[], label: string) => tds[h.indexOf(label)];
+  const out: BaseballLeagueBid[] = [];
+  for (const tr of rowsOf(table)) {
+    const tds = tr.querySelectorAll("td");
+    const a = at(tds, "Player")?.querySelector("a");
+    const playerId = a?.getAttribute("href")?.match(UUID_RE)?.[0]?.toLowerCase();
+    const points = Number(txt(at(tds, "Bid Points")).replace(/,/g, ""));
+    const years = Number(txt(at(tds, "Years")));
+    const aav = baseballDollars(txt(at(tds, "AAV")));
+    const when = txt(at(tds, "Date"));
+    if (!playerId || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined) continue;
+    if (!BID_MULTIPLIERS[years] || aav < (o.minAav ?? 700_000) || Math.abs(bidPoints(years, aav) - points) > 0.011) continue;
+    const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(when) ? new Date(`${when}Z`) : undefined;
+    if (!iso || Number.isNaN(iso.getTime())) continue;
+    out.push({ playerId, player: txt(a), league: h.includes("League") ? txt(at(tds, "League")) : "", team: txt(at(tds, "Team")), points, years, aav, at: iso.toISOString() });
+  }
+  return out;
+}
+
 export interface BaseballMyBids {
   /** Rows of My Open Bids and Outbid (the header's words → the cell's text, and the player's uuid). */
   open: Array<{ playerId?: string; cells: Record<string, string> }>;
@@ -341,6 +406,11 @@ export async function readBaseballPendingBids(browser: FodsBrowser, leagueId: st
   return parseBaseballPendingBids(await read(browser, baseballPendingBidsUrl(leagueId), "the pending bids"));
 }
 
+/** Every team's major-league bids in the league (`parseBaseballBidHistory`). */
+export async function readBaseballBidHistory(browser: FodsBrowser, leagueId: string): Promise<BaseballLeagueBid[]> {
+  return parseBaseballBidHistory(await read(browser, baseballBidHistoryUrl(leagueId), "the bid history"));
+}
+
 export async function readBaseballPlayer(browser: FodsBrowser, id: string): Promise<BaseballPlayerPage> {
   return parseBaseballPlayerPage(await read(browser, baseballPlayerUrl(id), "the player page"));
 }
@@ -382,6 +452,13 @@ export interface BaseballBidInput {
   aav: number;
   /** The spring-training invite instead of a major-league bid (1 year at the page's fixed AAV). */
   stInvite?: boolean;
+  /** Bids before this ISO time are an earlier season's, not a bid on him now (`highBid`). */
+  since?: string;
+  /**
+   * Post only while this team holds the high bid: a raise Kyle allowed past his walk-away against one division rival
+   * (`leagues/baseball/bid-watch.json` stretch) is never sent over anyone else's bid.
+   */
+  onlyOver?: string;
 }
 
 export type BaseballBidResult =
@@ -432,10 +509,13 @@ export async function submitBaseballBid(raw: FodsBrowser, input: BaseballBidInpu
     if (input.aav < before.bidForm.minAav) return no(`${money(input.aav)} is under the form's minimum ${money(before.bidForm.minAav)}`, { playerId });
   }
 
-  const high = highBid(before);
+  const high = highBid(before, input.since ? { since: input.since } : {});
   const mine = before.bidHistory.filter((b) => baseballNameKey(b.team) === baseballNameKey(input.teamName));
   if (high && baseballNameKey(high.team) === baseballNameKey(input.teamName) && high.points >= points - 0.005) {
     return { outcome: "confirmed", posted: false, playerId, points: high.points, years: mine[0]?.years ?? input.years, aav: mine[0]?.aav ?? input.aav, high: true, verifiedAt: new Date(), note: `${input.teamName} already holds the high bid on ${before.name} (${high.points.toFixed(2)} points; nothing posted)` };
+  }
+  if (input.onlyOver && (!high || baseballNameKey(high.team) !== baseballNameKey(input.onlyOver))) {
+    return no(`this raise was allowed past your walk-away only against ${input.onlyOver}, and ${high ? `${high.team} holds the high bid now (${high.points.toFixed(2)} points)` : "nobody holds a bid on him now"}`, { playerId });
   }
   if (high && baseballNameKey(high.team) !== baseballNameKey(input.teamName)) {
     // The header's figure is rounded: without the history, a full point over the next whole number.
@@ -455,7 +535,7 @@ export async function submitBaseballBid(raw: FodsBrowser, input: BaseballBidInpu
   const fresh = (after?.bidHistory ?? []).filter((b) => !seen.has(`${b.team}|${b.points}|${b.years}|${b.aav}|${b.at}`) && baseballNameKey(b.team) === baseballNameKey(input.teamName));
   const match = fresh.find((b) => b.years === input.years && b.aav === input.aav);
   if (match && after) {
-    const top = highBid(after);
+    const top = highBid(after, input.since ? { since: input.since } : {});
     const holds = !!top && baseballNameKey(top.team) === baseballNameKey(input.teamName);
     return {
       outcome: "confirmed",

@@ -1048,6 +1048,17 @@ Kept verbatim so nothing of the old wording is lost.
   answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
   the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
 
+**Dec 16** (Wed, about 7:14-7:25 PM PST; the project chat, then the thread "Watch rival free-agent bids")
+- **"lets do all of them. take your time and build them correct"** (7:14 PM PST), on the coordinator's list of baseball
+  builds; item 2 is the rival bid watch: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival
+  moves on one of its targets, every bid still on his Approve (`docs/BASEBALL-BID-WATCH.md`,
+  `leagues/baseball/bid-watch.json`).
+- On "Let Gwinnett bid past its walk-away when Jacksonville is the high bidder?": **"Up to 20% past, vs Jacksonville"**
+  (7:25 PM PST, his card in that thread: "When Jacksonville leads on one of your targets, a raise may go up to 20% over
+  the walk-away (never past the race value or $264M), each still on your tap."). `bid-watch.json` `stretch.maxOver` 0.2,
+  applied to division rivals whose direction is compete (`rivals.json`: Jacksonville), only while that rival holds the
+  high bid; the executor refuses anything past it and sends with `onlyOver` that rival.
+
 **Dec 16** (Wed, about 1:46-1:55 PM PST; the project chat, then the thread "Pull the pitch-level history")
 - **"start building them all if you can"**, on the project chat's list of what is left on the baseball side; one is the
   pitch-level history pull (every MLB pitch since 2015 and Triple-A since 2022, as his Dec 10 card allowed) used to
