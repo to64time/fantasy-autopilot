@@ -50,9 +50,10 @@ export default async function Scorecard({ params }: { params: Promise<{ league: 
       </section>
     );
   }
-  const grades = await snapshotsOf<Grade>(l.id, "grade", 30);
-  const recs = (await latestSnapshot<RecSnapshot>(l.id, "recommendations"))?.payload;
-  const review = (await latestSnapshot<{ periodKey: string; text?: string[] }>(l.id, "week-review"))?.payload;
+  // Read together (audit P-08).
+  const [grades, recSnap, reviewSnap] = await Promise.all([snapshotsOf<Grade>(l.id, "grade", 30), latestSnapshot<RecSnapshot>(l.id, "recommendations"), latestSnapshot<{ periodKey: string; text?: string[] }>(l.id, "week-review")]);
+  const recs = recSnap?.payload;
+  const review = reviewSnap?.payload;
   const withSources = grades.filter((g) => g.sources);
   const tally = withSources[0]?.sources?.summary;
   const f = (x: number | undefined, d = 2) => (x === undefined || Number.isNaN(x) ? "—" : x.toFixed(d));

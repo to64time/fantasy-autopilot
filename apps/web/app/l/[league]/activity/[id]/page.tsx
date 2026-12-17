@@ -20,13 +20,14 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
   const l = await leagueOr404(league);
   const [a] = await db().select().from(actions).where(and(eq(actions.id, id), eq(actions.leagueId, l.id)));
   if (!a) notFound();
-  const events = await db().select().from(actionEvents).where(eq(actionEvents.actionId, a.id)).orderBy(asc(actionEvents.at));
-  const claim = (await claimStates(db(), [a], events, await allLeagues())).get(a.id);
+  // Read together (audit P-08). Approve only where the ladder in force lets an executor run this type (audit BUG-012).
+  const [events, leagueRows, canRun] = await Promise.all([db().select().from(actionEvents).where(eq(actionEvents.actionId, a.id)).orderBy(asc(actionEvents.at)), allLeagues(), ladderCheck(db(), [l.id])]);
+  const claim = (await claimStates(db(), [a], events, leagueRows)).get(a.id);
   const status = claim ? CLAIM_LABEL[claim] : { text: statusLabel(a.status), tone: TONE[a.status] ?? "" };
   const gain = moveGain(a);
   const planText = (a.explanation as { text?: unknown } | null)?.text;
   // Approve only where the ladder in force lets an executor run this type; Done / Skip otherwise (audit BUG-012).
-  const executable = (await ladderCheck(db(), [l.id]))(l.id, a.type);
+  const executable = canRun(l.id, a.type);
   const now = new Date();
   return (
     <>
@@ -55,7 +56,7 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
                   <td className="nw" data-label="When">{when(e.at, now)}</td>
                   <td data-label="Step">{e.fromStatus === null ? `recorded: ${statusLabel(e.toStatus)}` : e.fromStatus === e.toStatus ? `note (still ${statusLabel(e.toStatus)})` : `${statusLabel(e.fromStatus)} → ${statusLabel(e.toStatus)}`}</td>
                   <td data-label="By">{actorLabel(e.actor)}</td>
-                  <td className="wrap-text" title={e.note ?? undefined}>{e.note ? readableNote(e.note, 600) : ""}</td>
+                  <td className="wrap-text">{e.note ? (readableNote(e.note, 600) === e.note ? e.note : <details className="why"><summary>{readableNote(e.note, 600)}</summary><p>{e.note}</p></details>) : ""}</td>
                 </tr>
               ))}
             </tbody>

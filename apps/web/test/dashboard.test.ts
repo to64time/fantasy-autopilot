@@ -116,6 +116,26 @@ describe("the freshness strip", () => {
   });
 });
 
+describe("a baseball league's chips (audit B-33)", () => {
+  const now = new Date("2026-12-17T18:00:00Z");
+  const gwinnett = [{ id: "gwinnett", name: "Gwinnett Stripers", platform: "fods", sport: "mlb" }];
+  const run = (desk?: Date, lineup?: Date) => describeFreshness({ leagues: gwinnett, rosterReads: new Map(), plans: new Map(), deskReads: new Map(desk ? [["gwinnett", desk]] : []), lineupRuns: new Map(lineup ? [["gwinnett", lineup]] : []), leases: [], now });
+  it("never says \"no plan yet\": no chip with nothing on record, the desk read when there is one", () => {
+    expect(run()).toEqual([]);
+    const fresh = run(new Date("2026-12-17T16:20:00Z"));
+    expect(fresh.map((c) => [c.key, c.tone, c.text])).toEqual([["desk:gwinnett", "ok", "Gwinnett Stripers desk read Thu 8:20 AM"]]);
+    expect(fresh[0]!.title).toBeUndefined();
+    const stale = run(new Date(now.getTime() - 3 * 86_400_000));
+    expect(stale[0]).toMatchObject({ tone: "warn", text: expect.stringMatching(/\(3 days ago\)$/), title: expect.stringMatching(/has not for over a day/) });
+  });
+  it("adds the lineup run in season only: one from months ago shows no chip", () => {
+    const desk = new Date("2026-12-17T16:20:00Z");
+    expect(run(desk, new Date(now.getTime() - 80 * 86_400_000)).map((c) => c.key)).toEqual(["desk:gwinnett"]);
+    expect(run(desk, new Date(now.getTime() - 2 * 3_600_000)).map((c) => [c.key, c.tone])).toEqual([["desk:gwinnett", "ok"], ["lineup:gwinnett", "ok"]]);
+    expect(run(desk, new Date(now.getTime() - 3 * 86_400_000)).find((c) => c.key === "lineup:gwinnett")!.tone).toBe("warn");
+  });
+});
+
 describe("NFL plan helpers", () => {
   const registry = { myTeam: 6, schedule: { 7: [[6, 2], [1, 3]] as Array<[number, number]>, 8: [[4, 6]] as Array<[number, number]>, 9: [[1, 2]] as Array<[number, number]>, 10: [[6, 9]] as Array<[number, number]> } };
   it("finds my opponents from the registry schedule", () => {

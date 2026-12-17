@@ -1,6 +1,5 @@
 // Not a "use server" module (audit, Dec 1 2026): every form posts to /api/act/<name>, which checks the session and the
 // origin before it calls these.
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SettingsError, recordDeskDecision } from "@fa/db";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
@@ -31,7 +30,6 @@ export async function saveDeskDecision(formData: FormData): Promise<void> {
     if (!(e instanceof SettingsError)) throw e;
     redirect(`${withFlash(back, "bad", e.message)}#possible`);
   }
-  revalidatePath(back);
   redirect(`${withFlash(back, "good", text)}#possible`);
 }
 
@@ -44,7 +42,5 @@ export async function askMemphisAction(formData: FormData): Promise<void> {
   const date = pacificDay(now);
   const posts = askTier() === "approve" ? ((await latestSnapshotField<TalkPost[]>(l.id, "hawks-league-talk", "posts"))?.value ?? []) : [];
   const r = await askMemphis(db(), { leagueId: l.id, ids, date, season: Number(date.slice(0, 4)), posts });
-  revalidatePath(back);
-  revalidatePath("/");
   redirect(`${withFlash(back, r.ok ? "good" : "bad", r.text)}#ask`);
 }

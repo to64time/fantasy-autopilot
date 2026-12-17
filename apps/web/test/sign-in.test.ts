@@ -1,5 +1,5 @@
 /**
- * The way to the sign-in page (lib/sign-in.ts, the middleware's answer when the session cookie is missing or wrong):
+ * The way to the sign-in page (lib/sign-in.ts, the proxy's answer when the session cookie is missing or wrong):
  * a page keeps its path; a button's post is sent there with a GET (303) and comes back to the page it was tapped on,
  * never to `/api/act/<name>`, which answers no GET.
  */
@@ -26,6 +26,9 @@ describe("signInFirst", () => {
     const res = signInFirst(req("/api/act/decideMove", "POST", `${SITE}/l/hawks/league?team=MIA`));
     expect(res.status).toBe(303);
     expect(next(res)).toBe("/l/hawks/league?team=MIA");
+    // Marked as a lost tap, so the sign-in page says the tap was not recorded (audit S-08); a page load is not.
+    expect(new URL(res.headers.get("location")!).searchParams.get("tap")).toBe("1");
+    expect(new URL(signInFirst(req("/l/hawks")).headers.get("location")!).searchParams.get("tap")).toBeNull();
   });
   it("never sends it back to the post's own URL, an API path, the sign-in page or another site", () => {
     expect(next(signInFirst(req("/api/act/decideMove", "POST")))).toBe("/");

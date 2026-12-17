@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
+import { PendingButtons } from "@/components/PendingButtons";
+import { mayRenderPage } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +22,10 @@ const NAV = [
   { href: "/system", label: "System" },
 ];
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The proxy sends a signed-out visitor to the sign-in page before this runs; this is the second check (audit H-06),
+  // so a mistake in the proxy's path list never shows a page. `children` is only rendered when it is returned.
+  const allowed = await mayRenderPage();
   return (
     <html lang="en">
       <head>
@@ -29,6 +34,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,700..900&family=Inter:wght@400;500;600;700;800&display=swap" />
       </head>
       <body>
+        <a className="skip" href="#content">Skip to content</a>
+        <PendingButtons />
         <header className="topbar">
           <div className="wrap">
             <a className="brand" href="/">
@@ -40,7 +47,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
         </header>
-        {children}
+        <div id="content">
+          {allowed ? children : <main className="wrap"><p className="flash bad" role="alert">You are signed out. <a href="/login">Sign in</a> to see this page.</p></main>}
+        </div>
       </body>
     </html>
   );

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { allLeagues, leagueOr404, todo } from "@/lib/data";
 import { dayHeading } from "@/lib/format";
@@ -13,9 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function TeamLayout({ children, params }: { children: ReactNode; params: Promise<{ league: string }> }) {
   const { league } = await params;
   const l = await leagueOr404(league);
-  const [leagues, items] = await Promise.all([allLeagues(), todo()]);
-  const waiting = items.needsYou.length;
-  const tabs = [...tabOrder(leagues).map((x) => ({ href: `/app/${x.id}`, label: tabLabel(x.name).toUpperCase() })), { href: "/inbox", label: waiting ? `INBOX · ${waiting}` : "INBOX" }];
+  const leagues = await allLeagues();
+  const tabs = (waiting: number) => [...tabOrder(leagues).map((x) => ({ href: `/app/${x.id}`, label: tabLabel(x.name).toUpperCase() })), { href: "/inbox", label: waiting ? `INBOX · ${waiting}` : "INBOX" }];
   return (
     <>
       <div className="bc-band" style={{ background: teamColor(l.id) }}>
@@ -28,11 +27,20 @@ export default async function TeamLayout({ children, params }: { children: React
             <a className="bc-tab" href="/" aria-label="The whole site: home, activity, exceptions, system">MENU</a>
           </div>
           <nav aria-label="Teams" className="bc-tabs">
-            <NavLinks className="bc-tab" links={tabs} />
+            {/* The band and the tabs show at once; the inbox's count follows when the to-do is read (audit P-07). */}
+            <Suspense fallback={<NavLinks className="bc-tab" links={tabs(0)} />}>
+              <CountedTabs tabs={tabs} />
+            </Suspense>
           </nav>
         </div>
       </div>
       <main className="wrap stack" style={{ gap: 18 }}>{children}</main>
     </>
   );
+}
+
+/** The tabs with what waits on Kyle on the inbox's (the to-do is read once a request: the page shares it). */
+async function CountedTabs({ tabs }: { tabs: (waiting: number) => Array<{ href: string; label: string }> }) {
+  const items = await todo();
+  return <NavLinks className="bc-tab" links={tabs(items.needsYou.length)} />;
 }
