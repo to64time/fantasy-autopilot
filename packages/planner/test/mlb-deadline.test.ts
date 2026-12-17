@@ -255,6 +255,21 @@ describe("the buy offers", () => {
     expect(tight.turnedDown?.["buy: over the money ceiling"]).toBeGreaterThan(0);
   });
 
+  it("a payroll FODS's page did not give is unknown, never $0: no room is claimed and no offer made (audit B-55)", () => {
+    const i = input("2027-06-20", 200_000_000);
+    const me = i.rosters!.teams.find((t) => t.team === ME)!;
+    const unread: DeadlineInput = { ...i, rosters: { ...i.rosters!, teams: i.rosters!.teams.map((t) => (t === me ? { ...t, financials: { "Luxury Tax Limit": t.financials["Luxury Tax Limit"]! } } : t)) } };
+    const p = buildDeadlinePlan(unread);
+    expect(p.money).toMatchObject({ notRead: true, payroll: 0, room: 0, ceiling: 264_000_000 });
+    expect(p.buy).toEqual([]);
+    expect(p.sell).toEqual([]);
+    expect(p.pitch).toEqual([]);
+    expect(p.sections.find((x) => x.id === "money")!.lines.join(" ")).toMatch(/Payroll not read/);
+    expect(JSON.stringify(p.sections)).not.toMatch(/\$264\.00M of room/);
+    // The same day with the row read: offers again.
+    expect(buildDeadlinePlan(i).buy.length).toBeGreaterThan(0);
+  });
+
   it("pitches the buy list in the deal phase when the race says buy, and the push names the best one", () => {
     const nl = standings([46, 39], [48, 37]);
     const st: BaseballStandings = { ...nl, rows: [...nl.rows.map((r) => (r.team === "Central 0" ? { ...r, team: "Iowa Cubs" } : r)), ...american("Norfolk Tides", [30, 55])] };

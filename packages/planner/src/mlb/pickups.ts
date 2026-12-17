@@ -58,6 +58,13 @@ export interface PickupMoney {
   overAllowedM: number;
   /** The league minimum salary ($, 780,000 in 2027). */
   minAav: number;
+  /** Gwinnett's free-agent bids already out and not on FODS's payroll yet ($M; audit B-56): they use the same room. */
+  outM?: number;
+}
+
+/** The room under Kyle's ceiling for pickups ($M): the line, the overage he allowed, less the payroll and the bids out. */
+export function pickupRoomM(money: PickupMoney): number {
+  return money.taxLineM + money.overAllowedM - money.payrollM - (money.outM ?? 0);
 }
 
 export interface PickupInput {
@@ -133,7 +140,8 @@ export function pickupIdeas(input: PickupInput): PickupIdea[] {
   const pitchers = (role: string) => active.filter((p) => roleOf(p.rate) === role).sort((a, b) => b.rate!.pts! - a.rate!.pts!);
   const sps = pitchers("SP");
   const rps = pitchers("RP");
-  const roomM = money.taxLineM + money.overAllowedM - money.payrollM;
+  // Each idea is priced against this room; the worker takes each bid it records off it before the next (audit B-56).
+  const roomM = pickupRoomM(money);
   const onRoster = new Set(roster.flatMap((p) => [p.fodsId, ...(p.mlbam ? [String(p.mlbam)] : [])]));
 
   const ideas: PickupIdea[] = [];

@@ -757,7 +757,8 @@ export interface DeadlinePlan {
   /** Every team's role in the deals (buyer, seller, neutral) and why. */
   roles: Array<{ team: string; role: Team["role"]; direction: Direction; why: string }>;
   readings: DeadlineReadings;
-  money: { payroll: number; ceiling: number; room: number; line: number; fromPlan: boolean };
+  /** `notRead`: FODS's payroll row did not parse, so `payroll` and `room` are 0, nothing is known and no offer is made (audit B-55). */
+  money: { payroll: number; ceiling: number; room: number; line: number; fromPlan: boolean; notRead?: boolean };
   strength?: { me: number; leader?: { team: string; total: number } };
   buy: DeadlineOffer[];
   sell: DeadlineOffer[];
@@ -866,10 +867,15 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     }
   }
   const line = myRoster.financials?.["Luxury Tax Limit"]?.[String(c.season)] ?? c.money.taxLine;
-  const fodsPayroll = myRoster.financials?.["Total Payroll"]?.[String(c.season)] ?? myRoster.financials?.["Active Payroll"]?.[String(c.season)] ?? 0;
+  // A payroll row that did not parse is unknown, never $0 of payroll and a full ceiling of room (audit B-55).
+  const readPayroll = myRoster.financials?.["Total Payroll"]?.[String(c.season)] ?? myRoster.financials?.["Active Payroll"]?.[String(c.season)];
+  const payrollRead = typeof readPayroll === "number" && Number.isFinite(readPayroll) && readPayroll > 0;
+  const fodsPayroll = payrollRead ? readPayroll : 0;
   const payroll = fodsPayroll + (phase === "preview" ? planSpend + (input.planTenders ?? 0) : 0);
   const ceiling = line + c.money.overMax;
-  base.money = { payroll, ceiling, room: ceiling - payroll, line, fromPlan: fromPlan || (phase === "preview" && !!input.planTenders) };
+  base.money = payrollRead
+    ? { payroll, ceiling, room: ceiling - payroll, line, fromPlan: fromPlan || (phase === "preview" && !!input.planTenders) }
+    : { payroll: 0, ceiling, room: 0, line, fromPlan: false, notRead: true };
 
   // Every team: its assets, lineup, direction and role in the deals.
   const farms = leagueFarms(rosterTeams, values);
@@ -926,14 +932,15 @@ export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
     divisionBuyers: teams.filter((t) => c.division.teams.includes(t.name) && t.role === "buyer"),
     why: {},
   };
-  const open = phase !== "closed" && phase !== "over";
+  // No offer is checked against a ceiling without the payroll under it: none is made that day.
+  const open = phase !== "closed" && phase !== "over" && payrollRead;
   if (open) {
     base.buy = buyOffers(ctx);
     base.sell = sellOffers(ctx);
     base.turnedDown = ctx.why;
   }
   base.pitch = open && c.pitch.phases.includes(phase) ? (posture === "buy" ? base.buy : posture === "sell" ? base.sell : []) : [];
-  return finish(base, input, []);
+  return finish(base, input, payrollRead ? [] : [`No offers today: Gwinnett's ${c.season} payroll was not read from FODS's roster page (the Total Payroll row), so nothing can be checked against the money ceiling.`]);
 }
 
 /* ------------------------------------------------------------ 4. what it says ------------------------------------------------------------ */
@@ -983,7 +990,7 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
     sections.push({
       id: "money",
       title: "Money at the deadline",
-      lines: [
+      lines: p.money.notRead ? [`Payroll not read: FODS's roster page showed no Total Payroll for ${c.season} today. Kyle's ceiling is ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}); no offer is made until the payroll is read.`] : [
         `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}: his card, Dec 10 2026): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
         `The CBA pays salaries per game: ${p.phase === "preview" || p.phase === "early" || p.phase === "scout" ? "at the deadline" : "today"} about ${pctLeft}% of a season is left, so a $10M player costs about ${money(10_000_000 * p.readings.left)} to take on, and a player sent away frees the same share (no refund for what was already billed).`,
         ...(p.money.room < 2_000_000 ? ["With so little room every buy sends back about as much salary as it takes on: the offers below do."] : []),

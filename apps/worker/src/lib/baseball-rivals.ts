@@ -12,6 +12,7 @@ import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead, type BaseballRosterPage } from "@fa/planner/mlb-desk";
 import { BASEBALL_RIVALS_KIND, type PlannedBid, type RivalOffer, type RivalTracker, type RostersSnapshot, buildRivalTracker, parseRivalsConfig } from "@fa/planner/mlb-rivals";
 import { pacificHour } from "@fa/autopilot";
+import { nameKey, tendersNotOnPayroll } from "@fa/planner/mlb-offseason-moves";
 import { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
@@ -116,6 +117,21 @@ export async function startBaseballRivalsIfDue(db: Db, now: Date, start: (key: s
   return key;
 }
 
+/**
+ * The plan's tenders FODS does not carry as dollars yet (audit B-54; the offseason autopilot's rule, `tendersNotOnPayroll`):
+ * once a tender is made its salary is inside FODS's Total Payroll, and counting the plan's figure again made the room
+ * $9.2M too small. Gwinnett's contracts from the newest read of its roster page (the desk's, else the league read's);
+ * with neither, every tender counts, as before.
+ */
+export function plannedTendersNotOnPayroll(moves: unknown, pages: ReadonlyArray<BaseballRosterPage | undefined>): number {
+  const m = moves as { season?: number; team?: { name?: string }; tenders?: { tender?: Array<{ player?: string; expected?: number }> } } | undefined;
+  const tender = (m?.tenders?.tender ?? []).filter((t): t is { player: string; expected: number } => typeof t.player === "string" && typeof t.expected === "number");
+  const page = pages.find((p) => p && (!m?.team?.name || p.team === m.team.name));
+  if (!page || !Number.isInteger(m?.season)) return tender.reduce((s, t) => s + t.expected, 0);
+  const contracts = Object.fromEntries(page.players.map((p) => [nameKey(p.name), p.contract]));
+  return tendersNotOnPayroll({ season: m!.season!, tenders: { season: m!.season!, tender, nonTender: [], decline: [], matchOrDecline: [] } }, contracts);
+}
+
 /** Everything the tracker reads, each part on its own (a missing file leaves its part out). */
 export async function gatherRivals(db: Db, now: Date, read: Read = readRepo, warn: (m: string, d?: Record<string, unknown>) => void = () => undefined) {
   const json = (path: string): unknown => {
@@ -136,7 +152,7 @@ export async function gatherRivals(db: Db, now: Date, read: Read = readRepo, war
   const previous = (await newest<RivalTracker>(db, BASEBALL_RIVALS_KIND, 3)).find((r) => r.periodKey !== pacificDay(now))?.payload;
   const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedBid[]; tenders?: { tender?: Array<{ expected?: number }> } } | undefined;
   const offers = (json("leagues/baseball/trade-offers.json") as { offers?: RivalOffer[] } | undefined)?.offers ?? [];
-  const planTenders = (moves?.tenders?.tender ?? []).reduce((s, t) => s + (t.expected ?? 0), 0);
+  const planTenders = plannedTendersNotOnPayroll(moves, [desk?.payload.myTeam, ...(rosters?.teams ?? [])]);
   return {
     now,
     config,
@@ -146,7 +162,8 @@ export async function gatherRivals(db: Db, now: Date, read: Read = readRepo, war
     ...(previous ? { previous } : {}),
     plan: moves?.bids ?? [],
     offers,
-    ...(planTenders ? { planTenders } : {}),
+    // Always given when the plan file was read: 0 means every tender is on FODS's payroll already.
+    ...(moves ? { planTenders } : {}),
   };
 }
 

@@ -8,11 +8,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, RecordedBrowser, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
-import { actions, leagues, snapshots, transition } from "@fa/db";
+import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
+import { actions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -276,11 +276,56 @@ describe("the executor", () => {
     expect(r.find((x) => x.type === "fa_bid")!.note).toMatch(/over the plan's walk-away/);
   });
 
+  it("checks the ceiling again when the bid is sent: other bids out since put it over, so nothing is posted (audit S-04)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
+    await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
+    // Asked since the Arozarena row was proposed: a pickup bid waiting on Kyle, which takes the room that was left.
+    await db.insert(actions).values({ id: "other-1", leagueId: "gwinnett", type: "fa_bid", status: "awaiting_approval", idempotencyKey: "other-1", periodKey: "2026-12-11", payload: { player: "Somebody Else", years: 1, aav: 40_000_000, maxAav: 40_000_000, source: "pickups" }, actor: "planner:test" } as never);
+    const fods = market({ search: arozarenaSearch, page: arozarenaPage });
+    const r = await executeBaseballSubmitted(db, { browser: () => fods, now: NOW });
+    expect(fods.posts).toEqual([]);
+    const sent = r.find((x) => x.type === "fa_bid")!;
+    expect(sent).toMatchObject({ outcome: "failed", posted: false });
+    expect(sent.note).toMatch(/\$40\.00M in other bids out\), over the \$264\.00M ceiling; nothing was posted/);
+    expect((await rows(db)).find((a) => a.id === bid.id)!.status).toBe("failed");
+  });
+
+  it("does not send a bid when the payroll is not on a recent desk read: no figure is never room (audit S-04)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
+    await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
+    await db.delete(snapshots).where(eq(snapshots.kind, "baseball-desk-read"));
+    const fods = market({ search: arozarenaSearch, page: arozarenaPage });
+    const r = await executeBaseballSubmitted(db, { browser: () => fods, now: NOW });
+    expect(fods.posts).toEqual([]);
+    expect(r.find((x) => x.type === "fa_bid")).toMatchObject({ outcome: "failed", posted: false, note: expect.stringMatching(/ceiling cannot be checked; nothing was posted/) });
+    expect(await bidOverCeilingNow(db, plan, { player: "Randy Arozarena", aav: 18_270_000 }, NOW)).toMatch(/cannot be checked/);
+  });
+
   it("checks a pickup bid only against its own walk-away", () => {
     expect(bidPayloadProblem({ player: "Somebody Else", years: 1, aav: 800_000, maxAav: 900_000, source: "pickups" }, plan)).toBeUndefined();
     expect(bidPayloadProblem({ player: "Somebody Else", years: 1, aav: 950_000, maxAav: 900_000, source: "pickups" }, plan)).toMatch(/walk-away/);
     expect(bidPayloadProblem({ player: "Somebody Else", years: 1, aav: 800_000, source: "offseason" }, plan)).toMatch(/not in/);
     expect(bidPayloadProblem({ player: "Randy Arozarena", years: 3, aav: 18_270_000, source: "offseason" }, plan)).toMatch(/plan says 5/);
+  });
+
+  it("a sign-in stop while sending is said once: the reads' exception and a notice naming the move (audit R-05)", async () => {
+    const { db } = await setup();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} as never });
+    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    await approved(db);
+    const stopped = () => {
+      throw new FodsSignInRefusedError("the form came back");
+    };
+    const [first] = await executeBaseballSubmitted(db, { browser: stopped, now: NOW });
+    expect(first).toMatchObject({ outcome: "skipped", fodsSignIn: { created: true, title: "Hawks: FODS needs a sign-in", body: expect.stringMatching(/restructure of Brandon Woodruff could not be sent/) } });
+    const [second] = await executeBaseballSubmitted(db, { browser: stopped, now: NOW });
+    expect(second).toMatchObject({ outcome: "skipped", fodsSignIn: { created: false } });
+    expect(await db.select().from(exceptions).where(eq(exceptions.kind, "fods-login-required"))).toHaveLength(1);
+    expect((await rows(db)).every((a) => a.status === "submitted")).toBe(true);
   });
 
   it("leaves the rows approved when FODS stops it before answering", async () => {

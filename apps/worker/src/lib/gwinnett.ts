@@ -28,6 +28,7 @@
  *
  * Never a commissioner control, a DFA, a release or a waiver (the write gate refuses them); never a blind retry.
  */
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { readFileSync } from "node:fs";
 import {
   type BaseballLineupPage,
@@ -53,6 +54,8 @@ import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AUTO_ACTOR, autoSubmit } from "./auto";
 import { decideAndRecord } from "./autopilot";
+import { ledgerMoves } from "./baseball-moves";
+import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
 import { repoFile } from "./env";
 import { GWINNETT_PITCHING_KIND, type PitchingConfig, contextFrom, matchupFile, pitcherGainFor, pitchingUrls, pitchingWeekPushText, planGwinnettPitching, startAdjustFor } from "./gwinnett-pitching";
 import type { MatchupContext } from "@fa/planner/mlb-pitching";
@@ -627,11 +630,27 @@ async function proposePickups(
   input: { browser: FodsBrowser; roster: BaseballRosterPage; players: GwinnettPlayer[]; counts: RosterCounts; rates: DayRates; ruleset: Ruleset; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps; pitcherGain?: Parameters<typeof pickupIdeas>[0]["pitcherGain"] },
 ): Promise<string[]> {
   const { now, date, cfg, deps } = input;
-  const money = pickupMoney(input.roster, cfg);
-  if (!money) {
+  const read = pickupMoney(input.roster, cfg);
+  if (!read) {
     deps.warn?.("gwinnett pickups: no payroll for the season on the roster page");
     return [];
   }
+  // The bids already out and not on FODS's payroll yet (asked, approved, confirmed and not signed) use the same room
+  // (audit B-56). The ledger not read is no room known: no pickup is asked that run.
+  let outDollars: number;
+  try {
+    const contracts = Object.fromEntries(input.roster.players.map((p) => [nameKey(p.name), p.contract]));
+    const out = bidsOut({ bids: [], team: { id: GWINNETT_TEAM_ID, name: input.roster.team }, season: cfg.season }, { now, bids: (await ledgerMoves(db, now)).bids, market: [], contracts });
+    outDollars = [...out.values()].reduce((t, x) => t + x, 0);
+  } catch (e) {
+    deps.warn?.("gwinnett pickups: the bids already out were not read; no pickup is asked", { error: (e as Error).message });
+    return [];
+  }
+  const money: PickupMoney = { ...read, outM: outDollars / 1e6 };
+  const ceiling = Math.round((money.taxLineM + money.overAllowedM) * 1e6);
+  const payrollNow = Math.round(money.payrollM * 1e6) + outDollars;
+  // What this run's own bids have taken of the room so far (each one's walk-away).
+  let spent = 0;
   // Who is on an AAA roster: the desk's newest read of all 30 (else the values file's own free agents).
   const owned = (await ownedOnAaa(db)) ?? new Set<string>();
   const fas: PickupCandidate[] = [];
@@ -673,17 +692,32 @@ async function proposePickups(
       }
       fodsId = found.found.id;
     }
-    out.push(await recordPickup(db, { ...idea, ...(fodsId ? { fodsId } : {}) }, { now, date, cfg, deps }));
+    let sized = idea;
+    let payrollAfter: number | undefined;
+    if (idea.bid) {
+      // The room left after the bids before it in this run: no bid past it, and the walk-away never over it.
+      const left = ceiling - payrollNow - spent;
+      if (idea.bid.aav > left) {
+        deps.warn?.("gwinnett pickups: no room left under the ceiling for this bid", { player: idea.name, aav: idea.bid.aav, left });
+        continue;
+      }
+      const maxAav = Math.max(idea.bid.aav, Math.min(idea.bid.maxAav, left));
+      sized = { ...idea, bid: { ...idea.bid, maxAav } };
+      payrollAfter = payrollNow + spent + idea.bid.aav;
+      spent += maxAav;
+    }
+    out.push(await recordPickup(db, { ...sized, ...(fodsId ? { fodsId } : {}) }, { now, date, cfg, deps, ...(payrollAfter !== undefined ? { payrollAfter, ceiling } : {}) }));
   }
   return out;
 }
 
-async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps }): Promise<string> {
+async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps; payrollAfter?: number; ceiling?: number }): Promise<string> {
   const { now, date, cfg, deps } = ctx;
   const bid = idea.bid;
   const kind = bid ? "fa_bid" : "waiver_claim";
   const subject = bid ? `Bid on ${idea.name}: 1 yr at $${bid.aav.toLocaleString("en-US")} (${bid.points} pts)` : `Claim ${idea.name} off waivers`;
-  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind, subject, legal: "legal" }, { source: "gwinnett-pickups", actionType: kind, facts: idea, warn: deps.warn });
+  // The payroll after the bid and Kyle's ceiling go to the autopilot's own limit, as the offseason bids' do (audit S-04).
+  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind, subject, ...(ctx.payrollAfter !== undefined && ctx.ceiling !== undefined ? { payrollAfter: ctx.payrollAfter, ceiling: ctx.ceiling } : {}), legal: "legal" }, { source: "gwinnett-pickups", actionType: kind, facts: idea, warn: deps.warn });
   const expiresAt = new Date(now.getTime() + cfg.pickups.approvalHours * 3_600_000);
   const ask = !!bid && (verdict.outcome === "ask" || verdict.outcome === "act");
   const r = await recordIntent(db, {
@@ -709,6 +743,8 @@ async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: st
 /* ------------------------------------------------------------- the executor ------------------------------------------------------------- */
 
 export interface GwinnettExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   type: "roster_move" | "set_lineup";
   outcome: "confirmed" | "failed" | "skipped";
@@ -807,6 +843,9 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note });
     } catch (e) {
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `Gwinnett's approved ${type === "set_lineup" ? "lineup" : "roster move"}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
   }

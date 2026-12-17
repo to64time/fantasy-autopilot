@@ -100,6 +100,15 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   and `/baseball/restructure`, and refuses `/baseball/extension`, `/baseball/real-life-extension`, `/admin/*` and every
   commissioner control. The minor-league bid form (`milb=1`) is never sent.
 
+### The ceiling counts every bid out, and is checked again at the send (audit Batch 2, Dec 17 2026)
+The payroll a bid is weighed against is FODS's Total Payroll, the tenders not on it, and **every** bid of Gwinnett's
+that is out, whatever its place in the plan: a row waiting or approved, a high bid FODS shows as Gwinnett's, a
+confirmed bid FODS does not show as beaten (`bidsOut`; a confirmed bid with no market read of him counts for 14 days,
+`OTHER_BID_OUT_MS`). The pickups' bids are in the same sum, and the pickups take the offseason's bids off their room.
+When an approved bid is about to be sent, the executor checks the ceiling again on the newest desk read and the ledger
+as it stands (`bidOverCeilingNow`): over the ceiling, or no payroll on a desk read of the last 30 hours, fails the row
+with the reason and posts nothing.
+
 ## Where to see it
 - The to-do and the activity page for each row (`/l/gwinnett/activity/<id>`), the pushes (Slack DM and the app, tagged
   baseball), the autopilot's journal on `/autopilot`. The site's Gwinnett ladder can pause a kind or move it to

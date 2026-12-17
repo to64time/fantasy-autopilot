@@ -72,6 +72,9 @@ The model's lineup strength is shown beside the race, never used for the posture
 - No salary dumps: Gwinnett never sends a player whose seasons after 2027 the partner reads as a cost (Cole's and
   Semien's deals stay). The salary that goes back is this season's.
 
+With no Total Payroll on the roster read, the plan says so and makes no offers that day, buy or sell (audit B-55): a
+missing payroll is never read as room.
+
 ## The deals
 
 Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of PAR; the direction weights compete

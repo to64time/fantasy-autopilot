@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { loadRuleset } from "@fa/rules";
 import { readDayRates, type DayRatesFile } from "../src/mlb/lineup";
-import { callUpIdeas, fodsIlDuration, fodsSpCounts, ilMoveIdeas, oneYearBidPoints, pickupIdeas, type CallUpInput, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
+import { callUpIdeas, fodsIlDuration, fodsSpCounts, ilMoveIdeas, oneYearBidPoints, pickupIdeas, pickupRoomM, type CallUpInput, type GwinnettPlayer, type PickupCandidate, type PickupInput } from "../src/mlb/pickups";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
@@ -54,6 +54,9 @@ describe("pickups", () => {
 
   it("stays inside the money Kyle allowed; a waiver claim is his own tap on FODS", () => {
     expect(pickupIdeas(input({ money: { payrollM: 263.5, taxLineM: 244, overAllowedM: 20, minAav: 780_000 } }))).toEqual([]);
+    // The bids already out use the same room (audit B-56): $235M of payroll with $28.5M out leaves $0.5M, under the minimum.
+    expect(pickupRoomM({ payrollM: 235, taxLineM: 244, overAllowedM: 20, minAav: 780_000, outM: 28.5 })).toBeCloseTo(0.5);
+    expect(pickupIdeas(input({ money: { payrollM: 235, taxLineM: 244, overAllowedM: 20, minAav: 780_000, outM: 28.5 } }))).toEqual([]);
     const rocchio = free.find((c) => c.name === "Brayan Rocchio")!;
     const [claim] = pickupIdeas(input({ candidates: [{ ...rocchio, source: "waivers", salaryM: 3 }] }));
     expect(claim!.bid).toBeUndefined();

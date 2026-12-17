@@ -16,6 +16,7 @@
  *
  * Never an extension, a tender, a MiLB signing or a commissioner control: the write gate refuses them.
  */
+import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
@@ -23,7 +24,7 @@ import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, history, isPaused, openExceptions, raiseException, recordIntent, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { AUTO_ACTOR } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
@@ -365,6 +366,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
 /* ------------------------------------------------------------------ the executor ------------------------------------------------------------------ */
 
 export interface BaseballExecuteResult {
+  /** A FODS sign-in stopped the pass at this row: the exception raised for it, and the push to send when it is new. */
+  fodsSignIn?: FodsSignInNotice;
   actionId: string;
   type: "fa_bid" | "restructure";
   player: string;
@@ -392,6 +395,28 @@ export function bidPayloadProblem(p: BidPayload, plan: OffseasonMovesPlan): stri
     if (p.aav > target.walkAwayAav) return `$${p.aav.toLocaleString("en-US")} is over the plan's walk-away $${target.walkAwayAav.toLocaleString("en-US")}`;
     if (p.years !== target.years) return `${p.years} years, the plan says ${target.years}`;
   }
+  return undefined;
+}
+
+/**
+ * The ceiling again, at the moment an approved bid is about to be sent (audit S-04): the newest desk read's Total
+ * Payroll, the tenders not on it, every other bid of Gwinnett's the ledger has out now (the offseason's and the
+ * pickups'), and this bid. Returns why the bid is not sent, or undefined when it fits. A payroll that is not on hand
+ * is no answer, so no send: never treated as room.
+ */
+export async function bidOverCeilingNow(db: Db, plan: OffseasonMovesPlan, bid: { player: string; aav: number }, now: Date): Promise<string | undefined> {
+  const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
+  const desk = await latestDeskRead(db);
+  const team = desk && now.getTime() - desk.fetchedAt.getTime() <= DESK_MAX_AGE_MS ? desk.payload.myTeam : undefined;
+  const payroll = team?.financials?.["Total Payroll"]?.[String(plan.season)];
+  if (!team || payroll === undefined) return `Gwinnett's ${plan.season} payroll is not on a desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours, so the ceiling cannot be checked`;
+  const contracts = Object.fromEntries(team.players.map((p) => [nameKey(p.name), p.contract]));
+  // The morning's market read, when it is recent: it shows which of Gwinnett's confirmed bids another team has beaten.
+  const saved = await latestOwn<{ market?: MarketEntry[] }>(db, MOVES_PLAN_KIND);
+  const market = saved && now.getTime() - saved.fetchedAt.getTime() <= DESK_MAX_AGE_MS && Array.isArray(saved.payload.market) ? saved.payload.market : [];
+  const check = payrollWithBid(plan, { now, payroll, contracts, market, bids: (await ledgerMoves(db, now)).bids }, bid);
+  if (!check) return `Gwinnett's ${plan.season} payroll did not read as a figure, so the ceiling cannot be checked`;
+  if (check.over) return `with this bid the ${plan.season} payroll would be ${money(check.after)} (${money(check.out)} in other bids out), over the ${money(check.ceiling)} ceiling`;
   return undefined;
 }
 
@@ -451,6 +476,12 @@ export async function executeBaseballSubmitted(
           await fail(`${problem}; nothing was posted`);
           continue;
         }
+        // The money is checked again now, not as it stood when the row was proposed: other bids were approved since.
+        const over = await bidOverCeilingNow(db, plan, p, now);
+        if (over) {
+          await fail(`${over}; nothing was posted`);
+          continue;
+        }
         browser ??= deps.browser();
         r = await (deps.bid ?? submitBaseballBid)(browser, { leagueId: plan.fodsLeagueId, teamName: plan.team.name, player: p.player, ...(p.fodsId ? { fodsId: p.fodsId } : {}), years: p.years, aav: p.aav, ...(p.stInvite ? { stInvite: true } : {}) });
       } else {
@@ -466,6 +497,9 @@ export async function executeBaseballSubmitted(
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads FODS again before anything.
       skip(`stopped before FODS answered: ${(e as Error).message.slice(0, 200)}`);
+      // A sign-in stop is said, once: the reads' own exception and one push naming the move (audit R-05).
+      const signIn = await noteFodsSignIn(db, e, { waiting: `Gwinnett's approved ${type === "fa_bid" ? "bid on" : "restructure of"} ${player}` }).catch(() => undefined);
+      if (signIn) out[out.length - 1]!.fodsSignIn = signIn;
       break;
     }
     if (r.outcome === "confirmed") {

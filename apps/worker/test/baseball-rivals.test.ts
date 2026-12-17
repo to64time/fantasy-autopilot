@@ -9,7 +9,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { BASEBALL_DEADLINE_EXCEPTION, BASEBALL_DEADLINE_KIND, baseballDeadlineFailed, runBaseballDeadline } from "../src/lib/baseball-deadline";
-import { BASEBALL_RIVALS_KIND, gatherRivals, rostersWithDivision, runBaseballRivals, startBaseballRivalsIfDue } from "../src/lib/baseball-rivals";
+import { BASEBALL_RIVALS_KIND, gatherRivals, plannedTendersNotOnPayroll, rostersWithDivision, runBaseballRivals, startBaseballRivalsIfDue } from "../src/lib/baseball-rivals";
 
 const NOW = new Date("2026-12-16T19:00:00Z"); // Wed Dec 16, 11 AM PST
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
@@ -119,5 +119,20 @@ describe("the morning run", () => {
     } finally {
       await h.close();
     }
+  });
+});
+
+describe("the plan's tenders against FODS's payroll (audit B-54)", () => {
+  const moves = { season: 2027, team: { name: "Gwinnett Stripers" }, tenders: { tender: [{ player: "DL Hall", expected: 780_000 }, { player: "Pedro Pages", expected: 2_000_000 }] } };
+  const page = (hall: number | string, pages: number | string) => ({ ...roster("Gwinnett Stripers", 203e6), players: [{ name: "DL Hall", contract: { "2027": hall } }, { name: "Pedro Pages", contract: { "2027": pages } }] }) as never;
+  it("counts a tender only while FODS shows the year as a word, not once it is in dollars", () => {
+    expect(plannedTendersNotOnPayroll(moves, [page("TC", "ARB1")])).toBe(2_780_000);
+    expect(plannedTendersNotOnPayroll(moves, [page(780_000, "ARB1")])).toBe(2_000_000);
+    expect(plannedTendersNotOnPayroll(moves, [page(780_000, 2_100_000)])).toBe(0);
+  });
+  it("counts them all when Gwinnett's roster page is not on record, and takes the first page that is Gwinnett's", () => {
+    expect(plannedTendersNotOnPayroll(moves, [])).toBe(2_780_000);
+    expect(plannedTendersNotOnPayroll(moves, [undefined, { ...roster("Syracuse Mets", 1), players: [] } as never, page(780_000, 2_100_000)])).toBe(0);
+    expect(plannedTendersNotOnPayroll(undefined, [])).toBe(0);
   });
 });

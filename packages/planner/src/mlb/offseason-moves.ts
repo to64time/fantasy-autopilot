@@ -8,8 +8,10 @@
  * The bids, in the plan's order: a primary holds its place in the 2027 budget (its price, or its open bid's) until it is
  * lost (signed elsewhere, outbid past the walk-away, or turned down by Kyle); a backup is proposed only into the room left.
  * A bid opens at the plan's price, or a point over the high bid (the CBA's step) when that is higher, never over the
- * walk-away. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, the bids ahead of it and
- * itself stay under the tax line plus the overage Kyle allowed (his card of Dec 10 2026: "Up to $20M over if needed").
+ * walk-away. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, every bid of Gwinnett's
+ * already out (an open or approved row, a high bid FODS shows as Gwinnett's: on any target, wherever it sits in the
+ * list, and on players outside the list), the places the targets ahead of it hold and itself stay under the tax line
+ * plus the overage Kyle allowed (his card of Dec 10 2026: "Up to $20M over if needed"). Audit B-04.
  * The restructure is proposed once Kyle has picked it, while the team has one left and the contract allows it.
  *
  * When (the free-agent bid strategy, Kyle Dec 16 2026: "lets start all of these"; `fa-mlb bids`, docs/BASEBALL-FA-BIDS.md):
@@ -220,6 +222,81 @@ export function tenderNotice(plan: OffseasonMovesPlan, text: string | undefined)
   return { open, text: (text ?? "").slice(0, 300), lines };
 }
 
+/**
+ * A confirmed bid on a player outside the plan's list (a pickup's) counts against the budget for this long: its auction
+ * ends 48 hours after the last legal bid (CBA), and nothing reads his page to see how it ended. After that he is either
+ * on FODS's payroll already or lost. A bookkeeping window, not one of Kyle's numbers.
+ */
+export const OTHER_BID_OUT_MS = 14 * 86_400_000;
+
+/** The tenders FODS does not carry as dollars yet (a "TC" or "ARB" year): the plan's expected salaries, summed. */
+export function tendersNotOnPayroll(plan: Pick<OffseasonMovesPlan, "season" | "tenders">, contracts: OffseasonState["contracts"]): number {
+  const season = String(plan.season);
+  return plan.tenders.tender.reduce((t, x) => (isNum(contracts[nameKey(x.player)]?.[season]) ? t : t + x.expected), 0);
+}
+
+/**
+ * Every bid of Gwinnett's that is out, by player key, in dollars a year (audit B-04): an open or approved ledger row,
+ * a high bid FODS shows as Gwinnett's, a confirmed bid FODS does not show as beaten. The targets of the plan by the
+ * morning's market read; players outside the plan by the ledger alone (the pickups' bids). Whatever their order.
+ */
+export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season">, state: Pick<OffseasonState, "now" | "bids" | "market" | "contracts">): Map<string, number> {
+  const out = new Map<string, number>();
+  const now = state.now.getTime();
+  const season = String(plan.season);
+  const newestFirst = (key: string) => state.bids.filter((r) => nameKey(r.player) === key).sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
+  // On Gwinnett's roster page with a salary for the season: his contract is inside FODS's payroll already.
+  const signed = (key: string) => isNum(state.contracts[key]?.[season]);
+  const planned = new Set<string>();
+  for (const b of plan.bids) {
+    const key = nameKey(b.player);
+    planned.add(key);
+    const rows = newestFirst(key);
+    const last = rows[0];
+    const m = state.market.find((x) => nameKey(x.player) === key);
+    // Signed: with Gwinnett his contract is on FODS's payroll; with anyone else the bid is over.
+    if (m?.fantasyTeam) continue;
+    if (last && OPEN.has(last.status)) {
+      out.set(key, last.aav);
+      continue;
+    }
+    if (rows.some((r) => r.status === "cancelled" && r.byKyle)) continue;
+    const confirmed = rows.find((r) => r.status === "confirmed");
+    const mineHigh = !!m?.high && nameKey(m.high.team) === nameKey(plan.team.name);
+    if (mineHigh) out.set(key, confirmed?.aav ?? b.aav);
+    else if (!confirmed || signed(key)) continue;
+    // A confirmed bid counts until FODS shows another team over it (a failed read shows nothing). With no read of
+    // him at all (the morning's market is not on hand: a send, the season's pickups) it counts while it is recent.
+    else if (m ? !(m.found && !m.readError && m.high) : now - confirmed.updatedAt.getTime() < OTHER_BID_OUT_MS) out.set(key, confirmed.aav);
+  }
+  for (const key of new Set(state.bids.map((r) => nameKey(r.player)))) {
+    if (planned.has(key) || !key) continue;
+    const last = newestFirst(key)[0]!;
+    if (OPEN.has(last.status)) out.set(key, last.aav);
+    // Confirmed and not yet on Gwinnett's roster page with a salary: still an auction, for a while.
+    else if (last.status === "confirmed" && !signed(key) && now - last.updatedAt.getTime() < OTHER_BID_OUT_MS) out.set(key, last.aav);
+  }
+  return out;
+}
+
+/**
+ * The ceiling check for one bid about to be made or sent (audits B-04, S-04): FODS's Total Payroll, the tenders not on
+ * it, every other bid of Gwinnett's that is out, and this bid. `payroll` undefined: not read, so no answer.
+ */
+export function payrollWithBid(
+  plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season" | "tenders" | "budget">,
+  state: Pick<OffseasonState, "now" | "bids" | "market" | "contracts"> & { payroll?: number },
+  bid: { player: string; aav: number },
+): { after: number; ceiling: number; over: boolean; out: number } | undefined {
+  if (state.payroll === undefined || !Number.isFinite(state.payroll) || state.payroll <= 0) return undefined;
+  const ceiling = plan.budget.taxLine + plan.budget.overMax;
+  const mine = nameKey(bid.player);
+  let out = 0;
+  for (const [key, aav] of bidsOut(plan, state)) if (key !== mine) out += aav;
+  const after = state.payroll + tendersNotOnPayroll(plan, state.contracts) + out + bid.aav;
+  return { after, ceiling, over: after > ceiling, out };
+}
+
 export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonState): OffseasonMovesOutcome {
   const now = state.now.getTime();
   const day = pacificDay(state.now);
@@ -228,11 +305,16 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
   const ceiling = plan.budget.taxLine + plan.budget.overMax;
   const contractOf = (name: string) => state.contracts[nameKey(name)];
   // Tenders FODS does not carry as dollars yet (a "TC" or "ARB" year): the plan's expected salary.
-  const tenders = plan.tenders.tender.reduce((t, x) => (isNum(contractOf(x.player)?.[season]) ? t : t + x.expected), 0);
+  const tenders = tendersNotOnPayroll(plan, state.contracts);
   const base = state.payroll !== undefined ? state.payroll + tenders : undefined;
   const out: OffseasonMovesOutcome = { season: plan.season, ceiling, payroll: { ...(state.payroll !== undefined ? { fods: state.payroll } : {}), tenders, held: 0 }, bids: [], waiting: [], tenders: tenderNotice(plan, state.teamControlText) };
 
-  // Bids, in the plan's order. `held` is what the targets ahead hold in the budget.
+  // Every bid already out, on any target and on players outside the list, counts whatever the order (audit B-04).
+  const outBids = bidsOut(plan, state);
+  let allOut = 0;
+  for (const aav of outBids.values()) allOut += aav;
+  // Bids, in the plan's order. `held` is what the targets ahead hold in the budget beyond the bids already out: a
+  // primary's place, a bid proposed in this run.
   let held = 0;
   // Primaries lost so far (signed elsewhere, let go past the walk-away, turned down): the k-th backup needs k of them.
   let lost = 0;
@@ -242,9 +324,11 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     const rows = state.bids.filter((r) => nameKey(r.player) === key).sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
     const last = rows[0];
     const m = state.market.find((x) => nameKey(x.player) === key);
+    const own = outBids.get(key) ?? 0;
     const wait = (why: string, holds: number) => {
-      out.waiting.push({ player: b.player, why, holds });
-      held += holds;
+      out.waiting.push({ player: b.player, why, holds: own || holds });
+      // A bid that is out is in `allOut` already.
+      if (!own) held += holds;
     };
     const gone = (why: string) => {
       if (b.role === "primary") lost++;
@@ -313,7 +397,8 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       wait("Gwinnett's 2027 payroll was not read today: no bid without the budget check", b.role === "primary" ? aav : 0);
       continue;
     }
-    const after = base + held + aav;
+    // His own bid that is out (none can be, this far down) is replaced by this one, never added to it.
+    const after = base + allOut - own + held + aav;
     if (after > ceiling) {
       wait(`${money(aav)} would take 2027 payroll to ${money(after)}, over the ${money(ceiling)} ceiling`, 0);
       continue;
@@ -338,8 +423,8 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     });
     held += aav;
   }
-  out.payroll.held = held;
-  if (base !== undefined) out.payroll.after = base + held;
+  out.payroll.held = allOut + held;
+  if (base !== undefined) out.payroll.after = base + allOut + held;
 
   // The restructure: once Kyle picked it, while one is left and the contract allows it.
   const r = plan.restructure;

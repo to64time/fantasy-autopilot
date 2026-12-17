@@ -24,7 +24,7 @@ import {
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
-import { rostersWithDivision } from "./baseball-rivals";
+import { plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
 
 export { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
@@ -81,7 +81,8 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
   // Yesterday's (or older): never today's own, so a rerun the same day still compares with the day before.
   const previous = (await newest<DeadlinePlan>(db, BASEBALL_DEADLINE_KIND, 3)).find((r) => r.periodKey !== pacificDay(now))?.payload;
   const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedSigning[]; tenders?: { tender?: Array<{ expected?: number }> } } | undefined;
-  const planTenders = (moves?.tenders?.tender ?? []).reduce((s, t) => s + (t.expected ?? 0), 0);
+  // Only the tenders FODS does not carry as dollars yet (audit B-54).
+  const planTenders = plannedTendersNotOnPayroll(moves, [desk?.myTeam, ...(rosters?.teams ?? [])]);
   // Each team's direction as known: the finder's reading on its offers, then what the rival tracker records.
   const directions: Record<string, string> = {};
   for (const o of (json("leagues/baseball/trade-offers.json") as { offers?: Array<{ team: string; teamDirection?: string }> } | undefined)?.offers ?? []) if (o.teamDirection) directions[o.team] = o.teamDirection;

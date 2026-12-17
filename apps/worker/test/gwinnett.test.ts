@@ -178,6 +178,19 @@ describe("the morning run", () => {
     }
   });
 
+  it("asks no pickup when the bids already out have used the room under the ceiling (audits B-56, S-04)", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      // A bid Kyle approved earlier, not yet on FODS's payroll: it holds its money against the same ceiling.
+      await db.insert(actions).values({ id: "out-1", leagueId: GWINNETT, type: "fa_bid", status: "awaiting_approval", idempotencyKey: "out-1", periodKey: DATE, payload: { player: "Somebody Else", years: 1, aav: 200_000_000, source: "offseason" } } as never);
+      const r = await runGwinnettLineup(db, deps);
+      expect(r.pickups ?? []).toEqual([]);
+      expect((await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "fa_bid")))).map((a) => a.id)).toEqual(["out-1"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("an off day opens no FODS browser; a run off the season reads nothing", async () => {
     const { db, close, browser, deps } = await setup();
     try {
