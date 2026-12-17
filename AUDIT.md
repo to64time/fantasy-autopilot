@@ -8,6 +8,13 @@ Scratch scripts named under `/tmp/audit/` lived in the audit session's temporary
 
 Earlier audits (`AUDIT-REPORT.md` BUG-001..078, `AUDIT-2026-11.md` BUG-079..158, `AUDIT-2026-11-24.md` BUG-159..233) are not repeated here. Where one of their fixes did not hold or was partial, the finding names the BUG id.
 
+## Fix status
+
+| Batch | Findings | State |
+|---|---|---|
+| 1 | B-01, R-12, R-13, B-02, R-01, B-19, B-31 | Fixed on `claude/project-thread-8mp39g` (Dec 17 2026). B-02 leaves `alerted` by-hand rows unswept (Kyle's rule needed); the executor's sweep leaves out `set_lineup`. |
+| 6 | S-08, S-10, S-11, H-06, S-09, R-19, R-20, R-21, R-22, B-32, B-33, B-34, P-01, P-06, P-07, P-08, P-09, P-10, O-06, H-07, H-08, U-01 to U-09 | Fixed on the same branch. Partly: S-08 (no tap-trail row for a bounced post), S-10 (no server-side revocation, no secret-length check), P-06 (two pages still read the whole plan), P-08 (`lib/admin-desk.ts`, `waitingOnKyleCount`), U-02 (hover titles left on Brainstorm, Plan, Scorecard, Odds/Draft, ContractsBoard, three HawksTrades cells), U-04 (tabs not grouped). Not started: O-01, O-05. |
+
 ## 1. Summary
 
 **Overall health.** The core is in good shape: the type check is clean, all 2,774 tests pass, the ledger's lifecycle and its database triggers hold, row-level security is on for all 19 tables, the FODS write gate survived 62 hostile inputs, approval tokens bind the exact move, every executor honours Stop, and no secret was found in the code or the visible history. The earlier audits' fixes mostly held. The problems are concentrated in the newest code: the baseball side was built fast in the last ten days and carries most of the medium and high findings, several of them copies of faults already fixed on the Hawks side (BUG-004's fix was not carried over, for one). One fault is costing you today (the baseball desk runs about 15 times a day instead of once and is spending the Browserless free plan), one is quietly blocking moves today (asks you never answered never expire, and they hold G-League money and spots), and one could let baseball bids pass the $264M ceiling. The site is fast enough and small; its issues are polish. Nothing found lets anyone but you reach the site or the data.

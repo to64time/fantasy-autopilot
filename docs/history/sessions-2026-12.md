@@ -6,6 +6,15 @@ entries as they were written.
 
 ---
 
+
+## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
+- Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
+  all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each
+  finding, the production database read only; 175 findings (1 critical, 4 high, 27 medium, 143 low).
+- Batch 1 (B-01, R-12, R-13, B-02, R-01, B-19, B-31) and Batch 6 (the site, 30 findings) fixed in two lanes and
+  merged on `claude/project-thread-8mp39g`; `pnpm check` passes (292 files, 2,826 tests, 3 skipped). No migration.
+- Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball
   builds (7:14 PM PST); this thread's item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms,

@@ -13,6 +13,16 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The Dec 17 audit and its first fixes** (the audit session, Thu Dec 17 2026, PR on `claude/project-thread-8mp39g`; live once
+  merged, the jobs deploy runs (his PC while Actions is at its limit) and Vercel builds; no migration, no secret).
+  `AUDIT.md`: 175 verified findings and a fix order in 12 batches (its "Fix status" table says what is done). Batch 1:
+  the baseball desk reads once a day again (it ran about 15 times a day Dec 11-17: a plain idempotency key from inside
+  a task is scoped to that run; `deskStartIfDue`, a stored-read guard), asks not approved in time expire
+  (`expireLapsed` in `@fa/db`, run by each `hawks-execute` pass, the moves run and Gwinnett's lineup run; quiet 2-3
+  days before asking again), a row and its first step are one transaction (`recordIntent` `firstStep`), the moves run
+  and the deadline plan finish after a stop. Batch 6 (the site): a sliding 90-day session, a notice when a tap was
+  lost to a sign-in, a sign-in delay and alert, security headers, `middleware.ts` is `proxy.ts`, narrower snapshot
+  reads, pending buttons, paging, Gwinnett's own freshness chip.
 - **Gwinnett's in-season pitching plan** (Session 6w, PR #268 merged Dec 16 about 8:45 PM PST on Kyle's card "Merge it now"; live once the
   jobs deploy runs (a PC deploy while Actions is at its limit) and Vercel builds; no migration, no secret, no Browserless unit:
   two more public MLB reads in the lineup run's connection; `docs/BASEBALL-PITCHING.md`). Kyle: "lets do all of them.
@@ -368,6 +378,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The audit's fixes** (Dec 17): merge the PR, then one jobs deploy and Vercel. His calls: how long an `alerted`
+  by-hand row may wait before it expires; "sign out everywhere" (a migration, or one sign-out of every device); S-01
+  (sessions' no-prompt SQL) and B-10 (accept the baseball ruleset or block auto saves on a draft). Batches 2-5 and 7-12
+  of `AUDIT.md` are open.
 - **Gwinnett's pitching plan** (Session 6w): PR #268 is merged; the one jobs deploy (a PC deploy while Actions is at its
   limit) and Vercel. The 8-day window, the 3-day first start after a bid and the Monday push are the build's picks.
   Before Opening Day: `pnpm baseball:rates` on the newest values (the day rates are Dec 11's) and `fa-mlb matchups file`.
