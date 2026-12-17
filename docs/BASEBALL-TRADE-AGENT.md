@@ -107,3 +107,5 @@ sheet of Dec 16 from today's roster, gets only, and the why line in each push.
 - Owners for Rochester (FODS "Birddawg41"; Slack "Rochester Red Wings (Kev)" U07RKS4RS69 or "Red Wings (Brandon)"
   U0C3VNNDLFN?) and Sacramento (FODS "Joe"; Slack "Joe Henderson" U09L2DNGXB9 names no team): Kyle's word.
 - The reply words are a first set: a reply read wrong is still pushed with its words, so Kyle sees it either way.
+- From the 2027 deal phase (Jun 16 by the working dates), the deadline plan's pitches come first, ahead of this sheet,
+  through the same picker and Approve (`withDeadlinePitches`; docs/BASEBALL-DEADLINE.md).
