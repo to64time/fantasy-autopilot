@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { firstPitchOf, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, teamDays } from "../src";
+import {
+  batCountsFromStat, firstPitchOf, ilStates, mlbPeopleUrl, mlbScheduleRangeUrl, mlbScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, mlbTransactionsUrl, parseMlbGames, parseMlbPeople,
+  parseMlbRosterEvents, parseMlbSchedule, parseMlbTeamSplits, playableGames, teamDays,
+} from "../src";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const json = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/schedule-2026-07-18.json"), "utf8"));
@@ -64,6 +67,50 @@ describe("MLB schedule (Stats API, Jul 18 2026)", () => {
     expect(url).toContain("date=2027-03-25");
     expect(url).toContain("hydrate=probablePitcher,lineups,team");
     expect(url.startsWith("https://statsapi.mlb.com/api/v1/schedule?sportId=1")).toBe(true);
+  });
+});
+
+describe("MLB's schedule over three weeks (the pitching plan's read, Jul 6-26 2026)", () => {
+  const range = JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/schedule-range-2026-07-06.json"), "utf8"));
+
+  it("asks for a range with the probables and venues, regular season only", () => {
+    const url = mlbScheduleRangeUrl("2026-07-06", "2026-07-26");
+    expect(url).toContain("startDate=2026-07-06&endDate=2026-07-26");
+    expect(url).toContain("gameType=R");
+    expect(url).toContain("hydrate=probablePitcher,team");
+    expect(url).toContain("venue");
+  });
+
+  it("reads every game of every day, each with its venue", () => {
+    const games = parseMlbGames(range, "2026-07-06");
+    expect(games).toHaveLength(243);
+    expect(new Set(games.map((g) => g.officialDate)).size).toBe(18); // the All-Star break has no regular-season games
+    expect(games.every((g) => g.venueId !== undefined)).toBe(true);
+    expect(games.filter((g) => g.status === "postponed")).toHaveLength(5);
+    // One day of it is what the lineup run reads: the club's start with the opponent, home and park.
+    const atl = teamDays(playableGames(parseMlbSchedule(range, "2026-07-20"))).get(144)!;
+    expect(atl.starts).toEqual([{ pitcher: 693821, opponent: 135, home: true, venueId: 4705 }]);
+    expect(atl.venues).toEqual([4705]);
+  });
+});
+
+describe("the clubs' batting by pitcher hand (Stats API team splits, 2026)", () => {
+  const splits = parseMlbTeamSplits(JSON.parse(readFileSync(resolve(ROOT, "fixtures/baseball/mlb/team-splits-2026.json"), "utf8")));
+
+  it("reads all 30 clubs against left- and right-handers in the study's counts", () => {
+    expect(mlbTeamSplitsUrl(2027)).toContain("season=2027");
+    expect(mlbTeamSplitsUrl(2027)).toContain("sitCodes=vl,vr");
+    expect(splits.size).toBe(30);
+    expect(splits.get(144)).toEqual({
+      L: { pa: 2039, k: 437, ubb: 139, ibb: 3, hbp: 23, b1: 284, b2: 96, b3: 4, hr: 62, sf: 12, sh: 2, ci: 1 },
+      R: { pa: 4014, k: 873, ubb: 313, ibb: 10, hbp: 33, b1: 596, b2: 155, b3: 9, hr: 142, sf: 35, sh: 9, ci: 2 },
+    });
+    for (const s of splits.values()) expect(s.L.pa + s.R.pa).toBeGreaterThan(5500);
+  });
+
+  it("takes singles as hits less extra-base hits and unintentional walks as walks less intentional", () => {
+    expect(batCountsFromStat({ plateAppearances: 10, hits: "4", doubles: 1, triples: 0, homeRuns: 1, baseOnBalls: 3, intentionalWalks: 1, strikeOuts: 2 })).toMatchObject({ pa: 10, b1: 2, ubb: 2, ibb: 1, k: 2 });
+    expect(() => parseMlbTeamSplits({ nothing: true })).toThrow();
   });
 });
 

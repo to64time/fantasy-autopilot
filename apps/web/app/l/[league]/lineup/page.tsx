@@ -13,6 +13,7 @@ import { type NflPlan, sortLineup } from "@/lib/nfl";
 import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
 import { actUrl } from "@/lib/act";
 import { GwinnettLineup } from "@/components/GwinnettLineup";
+import { GwinnettPitching } from "@/components/GwinnettPitching";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,12 @@ export default async function Lineup({ params, searchParams }: { params: Promise
   return (
     <>
       <Flash sp={q as { flash?: string; tone?: string }} />
-      {l.sport === "mlb" ? <GwinnettLineup leagueId={l.id} /> : l.sport === "nba" ? <HawksLineup leagueId={l.id} /> : <NflLineup leagueId={l.id} faPosition={typeof q.fapos === "string" ? q.fapos : undefined} />}
+      {l.sport === "mlb" ? (
+        <>
+          <GwinnettLineup leagueId={l.id} />
+          <GwinnettPitching leagueId={l.id} />
+        </>
+      ) : l.sport === "nba" ? <HawksLineup leagueId={l.id} /> : <NflLineup leagueId={l.id} faPosition={typeof q.fapos === "string" ? q.fapos : undefined} />}
     </>
   );
 }

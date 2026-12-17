@@ -5,14 +5,16 @@
  * first FODS refuses. On PGlite, with FODS's real Lineup and roster pages (Dec 10-11 2026) and MLB's real day of Jul 18
  * 2026 moved to the page's date (`RecordedBrowser`: nothing reaches FODS or MLB).
  */
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
 import { actions, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { mlbPeopleUrl, mlbScheduleUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
+import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbScheduleUrl, mlbTeamSplitsUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
+import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
   executeGwinnettSubmitted, gwinnettFollowUps, gwinnettMorningBooking, inSpringWindow, runGwinnettLineup,
@@ -197,6 +199,68 @@ describe("the morning run", () => {
       const later = await runGwinnettLineup(db, { ...deps, kind: "follow-up", openFods: () => (opened++, deps.openFods()) });
       expect(later.outcome).toBe("unchanged");
       expect(opened).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("the pitching plan", () => {
+  // A matchup file as `fa-mlb matchups file` writes it, with an adopted arm (the numbers are the test's).
+  const dir = mkdtempSync(join(tmpdir(), "matchups-"));
+  const matchupsPath = join(dir, "mlb-matchups-2027.json");
+  writeFileSync(
+    matchupsPath,
+    JSON.stringify({
+      version: "matchups-v1", season: 2027, madeAt: "2026-12-17", source: "test", priorSeason: 2026, counts: BAT_COUNT_KEYS,
+      model: { arm: "M2", coefficients: { park_woba: -20, park_k: 10, home_c: 0.6, opp_woba: -25, opp_k: 12 }, constants: { wobaWeights: { ubb: 0.69, hbp: 0.72, b1: 0.88, b2: 1.25, b3: 1.58, hr: 2.03 }, priorSeasonWeight: 0.3, kTeam: { woba: 1500, k: 800 }, kHand: 600, kPark: 12000, parkSeasons: 3, homeCenter: 0.5 } },
+      teams: {}, league: {}, parks: {}, hands: { L: [], R: [657277] },
+      rotation: { probableHit: 0.96, daysAhead: { "1": 0.9, "2": 0.85, "3": 0.8, "4": 0.75, "5": 0.7, "6": 0.65, "7": 0.6, "8": 0.55 } },
+    }),
+  );
+  const splits = JSON.parse(read("fixtures/baseball/mlb/team-splits-2026.json"));
+  const pitching = { matchupsPath, lookbackDays: 21, horizonDays: 8, firstDayOffset: 3, streamers: 5 };
+
+  it("plans the week from the reads in the lineup run's MLB connection, values starts with the matchup term and pushes on the pickups day", async () => {
+    const { db, close, pushes, deps } = await setup();
+    try {
+      const asked: string[][] = [];
+      const r = await runGwinnettLineup(db, {
+        ...deps,
+        config: { ...cfg, pitching },
+        fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/teams/stats") ? splits : url.includes("/schedule") ? schedule : tx }))),
+      });
+      // One connection: today's schedule, the roster moves, the clubs' batting by hand and the schedule around today.
+      expect(asked).toHaveLength(1);
+      expect(asked[0]).toContain(mlbTeamSplitsUrl(2027));
+      expect(asked[0]!.some((u) => u.includes("startDate=2026-11-20&endDate=2026-12-19"))).toBe(true);
+      expect(r.pitching).toMatch(/^[\d.]+ starts in 8 days \(M2\)$/);
+      const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_PITCHING_KIND));
+      const plan = snap!.payload as PitchingPlanSnapshot;
+      expect(plan.week.arm).toBe("M2");
+      const webb = plan.week.days[0]!.starts.find((s) => s.name === "Logan Webb")!;
+      expect(webb).toMatchObject({ announced: true, slot: "SP" });
+      expect(webb.value).toBeCloseTo(Math.max(0, webb.base + webb.adj), 1);
+      expect(webb.note).toMatch(/^(vs|at) [A-Z]{2,3}, (neutral matchup|matchup [+-]\d\.\d)$/);
+      // The lineup's own start value carries the same term.
+      expect(pushes.find((p) => p.kind === "gwinnett-lineup")!.body).toMatch(/In SP: Logan Webb \(probable starter (vs|at) [A-Z]{2,3}/);
+      const push = pushes.find((p) => p.kind === "gwinnett-pitching")!;
+      expect(push).toMatchObject({ mode: "info" });
+      expect(push.title).toMatch(/^Gwinnett pitching week: about \d+ starts? for \d+ SP slots$/);
+      expect(push.body).toContain("Webb");
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the lineup going when the matchup file or the schedule around today is missing", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      const warns: string[] = [];
+      const r = await runGwinnettLineup(db, { ...deps, warn: (m) => void warns.push(m), config: { ...cfg, pitching: { ...pitching, matchupsPath: join(dir, "nope.json") } } });
+      expect(r.outcome).toBe("saved");
+      expect(r.pitching).toBeUndefined();
+      expect(warns.some((w) => /matchup file does not load/.test(w))).toBe(true);
     } finally {
       await close();
     }
