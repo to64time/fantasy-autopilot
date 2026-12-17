@@ -18,6 +18,10 @@
  *   entries, in the same connection as MLB's schedule) → a minor leaguer MLB has on an active roster brought up for one
  *   who scores less (`@fa/planner/mlb-pickups` `callUpIdeas`), as a `roster_move` row for Kyle's Approve. The spring
  *   run also checks MLB's Opening Day against the config's (the lockout of Dec 2026 can move it).
+ * - The pitching plan (docs/BASEBALL-PITCHING.md, `./gwinnett-pitching`): two more reads in the same MLB connection
+ *   (the schedule three weeks back to a week ahead; the clubs' batting by hand) → the lineup's starts valued with the
+ *   matchup study's context term (when adopted), the week's starts and slots each morning (`gwinnett-pitching`
+ *   snapshot), the pickups' pitchers valued slot-aware, and on the pickups weekday one push with the week.
  * - `executeGwinnettSubmitted` (the Hawks' executor pass, every 15 minutes and on Approve): each approved `roster_move`
  *   (its steps in order, each confirmed from the roster page's re-read, stopping at the first FODS refuses) and any
  *   approved `set_lineup` left for today.
@@ -50,6 +54,8 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AUTO_ACTOR, autoSubmit } from "./auto";
 import { decideAndRecord } from "./autopilot";
 import { repoFile } from "./env";
+import { GWINNETT_PITCHING_KIND, type PitchingConfig, contextFrom, matchupFile, pitcherGainFor, pitchingUrls, pitchingWeekPushText, planGwinnettPitching, startAdjustFor } from "./gwinnett-pitching";
+import type { MatchupContext } from "@fa/planner/mlb-pitching";
 
 export const GWINNETT = "gwinnett";
 export const GWINNETT_TEAM_ID = "1db017ca-548e-4e3c-a419-863e4981d64d";
@@ -80,6 +86,8 @@ export interface GwinnettLineupConfig {
   spring?: { windowDays: number };
   /** MLB's call-ups of Gwinnett's minor leaguers → FODS's 26-man, on Kyle's Approve (`callUpIdeas`). */
   callUps?: { minGain: number; maxIdeas: number; spMax: number; approvalHours: number };
+  /** The pitching plan (docs/BASEBALL-PITCHING.md). */
+  pitching?: PitchingConfig;
 }
 
 export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8")): GwinnettLineupConfig {
@@ -235,6 +243,8 @@ export interface GwinnettRunResult {
   ilMoves?: string[];
   pickups?: string[];
   callUps?: string[];
+  /** The pitching plan's line: starts in the window, the arm used. */
+  pitching?: string;
 }
 
 const toPage = (p: BaseballLineupPage): LineupPage => ({ teamId: p.teamId, date: p.date, caps: p.caps, rows: p.rows.map((r) => ({ id: r.id, name: r.name, positions: r.positions, ...(r.mlbTeam ? { mlbTeam: r.mlbTeam } : {}), slot: r.slot, options: r.options, locked: r.locked, il: r.il, minors: r.minors, sent: r.sent })) });
@@ -259,7 +269,21 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   const yesterday = new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const ids = deps.kind === "morning" && cfg.callUps ? await gwinnettMlbIds(db, rates) : [];
   const peopleUrl = ids.length ? mlbPeopleUrl(ids) : undefined;
-  const urls = [mlbScheduleUrl(date), ...(deps.kind === "morning" ? [mlbTransactionsUrl(yesterday, date)] : []), ...(peopleUrl ? [peopleUrl] : [])];
+  // The pitching plan's reads (the same connection): the clubs' batting by hand for the start values, every run; the
+  // schedule around today for the week's plan, in the morning.
+  let file: ReturnType<typeof matchupFile> | undefined;
+  try {
+    file = cfg.pitching ? matchupFile(cfg.pitching.matchupsPath) : undefined;
+  } catch (e) {
+    deps.warn?.("gwinnett pitching: the matchup file does not load; starts at points per start", { error: (e as Error).message });
+  }
+  const pUrls = file && cfg.pitching ? pitchingUrls(date, cfg.season, cfg.pitching) : undefined;
+  const urls = [
+    mlbScheduleUrl(date),
+    ...(deps.kind === "morning" ? [mlbTransactionsUrl(yesterday, date)] : []),
+    ...(peopleUrl ? [peopleUrl] : []),
+    ...(pUrls ? [pUrls.splits, ...(deps.kind === "morning" ? [pUrls.range] : [])] : []),
+  ];
   const got = await deps.fetchJsons(urls);
   const schedule = got.find((g) => g.url === urls[0]);
   if (!schedule?.json) throw new Error(`MLB's schedule was not read: ${schedule?.error ?? "no answer"}`);
@@ -272,11 +296,15 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   const ppl = peopleUrl ? got.find((g) => g.url === peopleUrl) : undefined;
   const levels = ppl?.json ? parseMlbPeople(ppl.json) : undefined;
   if (ppl && !ppl.json) deps.warn?.("gwinnett: where MLB has each player was not read; no call-ups this morning", { error: ppl.error });
+  const splits = pUrls ? got.find((g) => g.url === pUrls.splits) : undefined;
+  const rangeRead = pUrls && deps.kind === "morning" ? got.find((g) => g.url === pUrls.range) : undefined;
+  const ctx: MatchupContext | undefined = file ? contextFrom(file, splits?.json, deps.warn) : undefined;
+  const startAdjust = ctx ? startAdjustFor(ctx) : undefined;
 
   // A later run: the morning's page with the new schedule; the same placement as saved → no FODS browser.
   const prior = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND, date);
   if (deps.kind === "follow-up" && prior?.payload.saved) {
-    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs });
+    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
     if (samePlacement(replan, prior.payload.saved)) return { date, note: "the best lineup is the one saved this morning: FODS not opened", outcome: "unchanged", changes: 0 };
   }
 
@@ -287,7 +315,7 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
     if (isSignInPage(got)) throw new LoginRequiredError(got.finalUrl);
     if (got.status >= 400) throw new Error(`FODS answered HTTP ${got.status} for the Lineup page`);
     const page = toPage(parseBaseballLineupPage(got.html));
-    const plan = planBaseballLineup({ page, ruleset, rates, clubs });
+    const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
     const snap: GwinnettLineupSnapshot = {
       date,
       readAt: now.toISOString(),
@@ -318,6 +346,24 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
           deps.warn?.("gwinnett: a later lineup run was not booked", { at: b.at.toISOString(), error: (e as Error).message });
         }
       }
+      // The pitching week: the reads already made, nothing opened.
+      const spCap = plan.caps.SP ?? 2;
+      const rpCap = plan.caps.RP ?? 4;
+      const daysLeft = Math.max(0, Math.round((Date.parse(`${cfg.regularSeason.end}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86_400_000) + 1);
+      const spMax = cfg.callUps?.spMax ?? 6;
+      let pitching: ReturnType<typeof planGwinnettPitching> | undefined;
+      if (ctx && cfg.pitching && rangeRead?.json) {
+        try {
+          const owned = await ownedOnAaa(db);
+          pitching = planGwinnettPitching({ date, now, page, rates, ctx, rangeJson: rangeRead.json, cfg: cfg.pitching, spCap, rpCap, ...(levels ? { levels } : {}), ...(owned?.size ? { owned } : {}), daysLeft, spMax, splitsRead: !!splits?.json });
+          await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: GWINNETT_PITCHING_KIND, periodKey: date, fetchedAt: now, payload: pitching });
+          const starts = pitching.week.days.reduce((t, d) => t + d.starts.reduce((u, x) => u + x.prob, 0), 0);
+          result.pitching = `${Math.round(starts * 10) / 10} starts in ${pitching.week.days.length} days (${pitching.source.arm})`;
+        } catch (e) {
+          deps.warn?.("gwinnett pitching: no plan this morning", { error: (e as Error).message });
+        }
+      } else if (rangeRead && !rangeRead.json) deps.warn?.("gwinnett pitching: MLB's schedule around today was not read; no plan this morning", { error: rangeRead.error });
+      const pickupsDay = pacificWeekday(now) === cfg.pickups.weekday;
       // IL moves and pickups need the roster page (counts, options, money).
       try {
         const rp = await browser.get(baseballUrls.roster(GWINNETT_TEAM_ID));
@@ -332,10 +378,21 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
           const restOfSeason = Math.max(0, Math.min(1, (end - now.getTime()) / (end - start)));
           result.callUps = await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason, now, date, cfg, deps });
         }
-        if (counts && pacificWeekday(now) === cfg.pickups.weekday) result.pickups = await proposePickups(db, { browser, roster, players, counts, rates, ruleset, now, date, cfg, deps });
+        if (counts && pickupsDay) {
+          const pitcherGain = cfg.pitching ? pitcherGainFor({ page, rates, roster: players, spCap, rpCap, daysLeft, spMax }) : undefined;
+          result.pickups = await proposePickups(db, { browser, roster, players, counts, rates, ruleset, now, date, cfg, deps, ...(pitcherGain ? { pitcherGain } : {}) });
+        }
       } catch (e) {
         if (e instanceof LoginRequiredError) throw e;
         deps.warn?.("gwinnett: IL moves and pickups not looked at this morning", { error: (e as Error).message });
+      }
+      if (pitching && pickupsDay) {
+        try {
+          const push = pitchingWeekPushText(pitching.week, pitching.streamers);
+          await deps.notify({ title: push.title, body: push.body, mode: "info", kind: "gwinnett-pitching", priority: 2 });
+        } catch (e) {
+          deps.warn?.("gwinnett pitching: the week's push was not sent", { error: (e as Error).message });
+        }
       }
     }
   } finally {
@@ -545,9 +602,16 @@ async function recordMoveIdea(db: Db, idea: IlMoveIdea, ctx: { now: Date; date: 
   return r.action.id;
 }
 
+/** FODS ids on an AAA roster: the desk's newest read of all 30 (undefined before the first). */
+async function ownedOnAaa(db: Db): Promise<Set<string> | undefined> {
+  const league = await latestSnapshot<{ rosters?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
+  if (!league) return undefined;
+  return new Set((league.payload.rosters ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
+}
+
 async function proposePickups(
   db: Db,
-  input: { browser: FodsBrowser; roster: BaseballRosterPage; players: GwinnettPlayer[]; counts: RosterCounts; rates: DayRates; ruleset: Ruleset; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
+  input: { browser: FodsBrowser; roster: BaseballRosterPage; players: GwinnettPlayer[]; counts: RosterCounts; rates: DayRates; ruleset: Ruleset; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps; pitcherGain?: Parameters<typeof pickupIdeas>[0]["pitcherGain"] },
 ): Promise<string[]> {
   const { now, date, cfg, deps } = input;
   const money = pickupMoney(input.roster, cfg);
@@ -556,8 +620,7 @@ async function proposePickups(
     return [];
   }
   // Who is on an AAA roster: the desk's newest read of all 30 (else the values file's own free agents).
-  const league = await latestSnapshot<{ rosters?: Array<{ players?: Array<{ id: string }> }> }>(db, "baseball-league-rosters", undefined, null);
-  const owned = new Set((league?.payload.rosters ?? []).flatMap((t) => (t.players ?? []).map((p) => p.id)));
+  const owned = (await ownedOnAaa(db)) ?? new Set<string>();
   const fas: PickupCandidate[] = [];
   for (const d of input.rates.byMlbam.values()) {
     if (d.pts === undefined) continue;
@@ -577,7 +640,7 @@ async function proposePickups(
   const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);
   const restOfSeason = Math.max(0, Math.min(1, (end - now.getTime()) / (end - start)));
   // More ideas than are sent: a free agent the model lists may not be one on FODS.
-  const ideas = pickupIdeas({ roster: input.players, candidates: fas, ruleset: input.ruleset, counts: input.counts, money, restOfSeason, skip, maxIdeas: cfg.pickups.maxIdeas * 4, minGain: cfg.pickups.minGain });
+  const ideas = pickupIdeas({ roster: input.players, candidates: fas, ruleset: input.ruleset, counts: input.counts, money, restOfSeason, skip, maxIdeas: cfg.pickups.maxIdeas * 4, minGain: cfg.pickups.minGain, ...(input.pitcherGain ? { pitcherGain: input.pitcherGain } : {}) });
   const out: string[] = [];
   for (const idea of ideas) {
     if (out.length >= cfg.pickups.maxIdeas) break;

@@ -900,7 +900,12 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   PAR at the best slot (starters per start-equivalent), $ per PAR by the slope over contracts of $2M+, surplus by
   contract status (guaranteed floored at the CBA's release cost, TC and MiLB at the minimum, arbitration as a share of
   value), direction weights 2027-31; `report.py` / `fa-mlb values` writes the tables. The two model choices were made
-  by pre-registered studies (`mlb/studies/PREREG-*.md`). **The offseason planner** (Session 6k, Dec 10 2026;
+  by pre-registered studies (`mlb/studies/PREREG-*.md`). **Values v3** (Dec 16-17 2026, `docs/BASEBALL-VALUES.md`):
+  `pt.project` also puts on hitter rates v1 (`mlb/models/hitter-rates.json`, batter features from the pitch store,
+  after the pitcher fit), and `report.compute` takes each slot's replacement rate from the two seasons before as they
+  happened (`mlb/models/replacement-<season>.json` via `value.load_replacement`; `FA_MLB_REPL=projected` gives the
+  projections' own; a missing file is said and falls back); the summary names `rate_models` and `replacement_source`,
+  and `pnpm mlb:values` carries them into the fixture's `model` line. **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
@@ -1417,14 +1422,23 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   > other, fixed words), `trackTalks` (a DM's messages after the pitch's ts; "mine" = not from the owner's user id;
   pass closes, a FODS "Trade" row after the send naming a player closes as traded, `quietAfterDays` closes), `talkPushes`
   (one per talk with new answers, titled by the newest that says something), `talkPostIds`, the snapshot kinds
-  `baseball-trade-agent` and `baseball-trade-talks` and their shapes.
-- `apps/worker` `lib/pitch-send.ts`: `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
+  `baseball-trade-agent` and `baseball-trade-talks` and their shapes. Round 2 (Dec 16 2026): the sheet's optional
+  `base`, `fills2027` and `partnerTalentRatio`; the settings' `kinds` (an offer of another kind skips first);
+  `pitchWhy` (the 2027 slot, lineup points and salary for Gwinnett, the partner's gain, ratio and block) on each pick.
+- `mlb/src/fa_mlb/trades.py`, round 2: `Realism` `talent_floor`, `min_lineup_2027`, `core_gives`, `rebuild_youth`,
+  `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
+  offer `allowCore`), `keep` (never offered, core or not; wins over `core_allowed`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
+  `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
+- `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
+  `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:
+  `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
   (default `hawks`); `PitchPayload` gains `workspace`, `toUser`, `toName`; the send skips a row whose `workspace` is not
   the sender's (`opts.workspace`), and says `opts.noSender` when there is no sender.
 - `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` (nothing before the `gwinnett` league row; picks only
   in `PICK_HOURS` 9-19 Pacific; `decideAndRecord` kind `trade_pitch` with the counterparty's rows today and last send;
   every pick recorded as `ask` (24 h) whatever the tier; the run's snapshot saved only when it changed in the day;
-  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack"), `sendBaseballPitches` (only when a row is submitted;
+  `pushWaitingPitches` for league `gwinnett`, "your AAA Slack", with `CANNOT_SEND` when `sendReady` is false: the
+  `baseball-slack` task passes whether `SLACK_BASEBALL_SEND_TOKEN` is set), `sendBaseballPitches` (only when a row is submitted;
   `auth.test` of `SLACK_BASEBALL_SEND_TOKEN` must name `slack.json` `workspace`, else nothing is sent),
   `trackBaseballTalks` (sent pitches from confirmed rows' `platformRef`, the desk's transaction log; told post ids kept
   in the talks snapshot; returns the post ids it covers), `notifyTradeAgent` (`composeAlert` with Approve / Reject or
@@ -1473,6 +1487,27 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
   `gwinnett-lineup-failed`.
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
+
+### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
+- `@fa/ingest` `mlb/schedule.ts`: `mlbStartsScheduleUrl` (a date range, probables and venues), `parseMlbGames` (every
+  game of every day; `parseMlbSchedule` is it filtered to one `officialDate`), `MlbGame.venueId`, `TeamDay.venues` and
+  `TeamDay.starts` (each probable's opponent, home, venue); `mlb/team-stats.ts`: `mlbTeamSplitsUrl`,
+  `parseMlbTeamSplits` (the 30 clubs' batting vs left and right, in the matchup study's counts).
+- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types, `offenseFeatures` /
+  `matchupContext` / `contextTerm` (the study's features and the adopted arm's term; parity with Python checked on
+  `fixtures/baseball/mlb/matchup-parity.json`), `clubGames`, `projectStarts` (announced probables, then each rotation
+  carried forward, weighted by the study's hit rates), `fillPitcherSlots` (greedy on a transversal matroid, exact),
+  `expectedDay`, `planPitchingWeek` (days, matchup periods, two-start pitchers), `slotAwareGain` (rest-of-season worth to
+  the slots, six counted starters kept), `streamerIdeas`, `pitchingWeekPushText`. `mlb/lineup.ts` `projectPlayerDay` takes
+  a `StartAdjust` (the start's term), `mlb/pickups.ts` `pickupIdeas` a `pitcherGain`.
+- `apps/worker` `lib/gwinnett-pitching.ts`: `matchupFile`, `pitchingUrls` (two more reads in the lineup run's MLB
+  connection), `contextFrom`, `startAdjustFor`, `planPitchers`, `planGwinnettPitching` (snapshot `gwinnett-pitching`
+  each morning), `pitcherGainFor`; `lib/gwinnett.ts` wires them (`pitching` in `leagues/baseball/lineups.json`; a missing
+  file or read leaves the lineup as before) and pushes the week on the pickups weekday (kind `gwinnett-pitching`, info).
+- `apps/web` `/l/gwinnett/lineup` (`components/GwinnettPitching.tsx`): the newest `gwinnett-pitching` snapshot.
+- `mlb/` `starts.py` (MLB's day lines and season schedules into `/mnt/project-files/mlb-pitching/`), `matchups.py`
+  (the study's features, E, arms; `fa-mlb matchups file` writes `fixtures/models/mlb-matchups-<season>.json`),
+  `studies/pitching_matchups_v1.py` (pre-registered).
 
 ### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
 - `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property

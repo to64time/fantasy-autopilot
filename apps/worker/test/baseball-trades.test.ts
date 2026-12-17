@@ -13,7 +13,7 @@ import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND } from "@fa/plann
 import { BASEBALL_TRADE_TALKS_KIND, type TradeAgentConfig, type TradeSheet } from "@fa/planner/mlb-trade-agent";
 import { and, eq } from "drizzle-orm";
 import { readBaseballSlack } from "../src/lib/baseball-slack";
-import { GWINNETT, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
+import { CANNOT_SEND, GWINNETT, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
 
 const NOW = new Date("2026-12-11T18:00:00Z"); // 10 AM PST
 const sheet: TradeSheet = {
@@ -34,6 +34,9 @@ const sheet: TradeSheet = {
       neutralBalanceM: 0.3,
       mayLookLopsided: false,
       salary2027M: -6.2,
+      lineupPar2027: 40,
+      fills2027: "SP",
+      partnerTalentRatio: 1.1,
       givesCore: [],
       priority: 1,
     },
@@ -100,6 +103,11 @@ describe("Gwinnett's trade agent", () => {
     expect((row!.payload as { text: string }).text).toBe("Would you do Jake Cronenworth + Joe Musgrove for Drew Rasmussen, with me covering 50% of Jake Cronenworth's salary?");
     expect(pushes.map((p) => p.title)).toEqual(["Trade pitch to Durham Bulls: approve to send"]);
     expect(pushes[0]!.body).toContain("from your AAA Slack, as you, to Durham Bulls (Mike)");
+    // Why it was picked (round 2, Dec 16 2026), after the message; no token line when the token is set.
+    expect(pushes[0]!.body).toContain(
+      "salary?\n\nGwinnett: Drew Rasmussen starts at SP in 2027, +40 lineup points in 2027, 2027 salary -$6.2M. Durham Bulls: +$11.5M of value by their own reading, 1.10x the talent they send, salary aside.",
+    );
+    expect(pushes[0]!.body).not.toContain(CANNOT_SEND);
     expect(armed).toEqual([row!.id]);
     const journal = await db.select().from(autopilotDecisions).where(and(eq(autopilotDecisions.leagueId, GWINNETT), eq(autopilotDecisions.kind, "trade_pitch")));
     expect(journal.map((j) => j.outcome)).toEqual(["ask"]);
@@ -108,6 +116,14 @@ describe("Gwinnett's trade agent", () => {
     expect(again.recorded).toEqual([]);
     expect(again.result?.skipped.map((s) => s.why)).toEqual(["already waiting for your Approve or for the send"]);
     expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("says in the push when an Approve cannot send yet", async () => {
+    const { db, close, deps, pushes } = await setup();
+    await planBaseballPitches(db, { ...deps, anyHour: true, sendReady: false });
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]!.body.endsWith(`\n\n${CANNOT_SEND}`)).toBe(true);
     await close();
   });
 

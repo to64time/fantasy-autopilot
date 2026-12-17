@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 17, 2026 (the rival bid watch, the PR on `claude/project-thread-0dyukw`; early morning PST: the news-watch session: Gwinnett's injury and news watch, the PR on `claude/project-thread-bga7zi`; Wed Dec 16, about 7 PM PST: Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 on `claude/project-thread-xg4y4o`; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Thu Dec 17, 2026 (the rival bid watch, the PR on `claude/project-thread-0dyukw`; Wed Dec 16, about 8:50 PM PST: Session 6w: Gwinnett's in-season pitching plan, PR #268 merged; about 8:30 PM PST: Session 6v: player values on the new models, hitter rates v1 and realized replacement levels, PR #269 merged; the news-watch session: Gwinnett's injury and news watch, PR #267 merged; about 7 PM PST: Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 merged; about 4:30 PM PST: Session 6l, round 2: Gwinnett's trade agent aimed at 2027 needs, PR #254 on `claude/project-thread-t93sre`, on hold by Kyle's card; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -22,7 +22,30 @@ Once the daily GM session runs (below), start from the later of this time and th
   the new high; against Jacksonville a raise may go 20% past the walk-away (never past the race value or $264M), sent
   only while Jacksonville is high. Every bid still on his Approve. `/baseball/bids`. Fixed on the way: a player's page
   keeps earlier seasons' bids, which the morning read counted as a high bid now (`offseasonFrom`, the Dec 12 rollover).
-- **Gwinnett's news watch** (the news-watch session, the PR on `claude/project-thread-bga7zi`; live once merged, the
+- **Gwinnett's in-season pitching plan** (Session 6w, PR #268 merged Dec 16 about 8:45 PM PST on Kyle's card "Merge it now"; live once the
+  jobs deploy runs (a PC deploy while Actions is at its limit) and Vercel builds; no migration, no secret, no Browserless unit:
+  two more public MLB reads in the lineup run's connection; `docs/BASEBALL-PITCHING.md`). Kyle: "lets do all of them.
+  take your time and build them correct" (item 3). Each season morning the next 8 days' starts (MLB's probables, then
+  each rotation carried forward), the SP and RP slot-days by matchup period, the two-start pitchers and the free-agent
+  starters worth a bid (snapshot `gwinnett-pitching`, the Lineup tab; a push on pickup days); the pickups value
+  pitchers by what they add to the slots. Pre-registered matchup study (tests 2024-26, 55,244 starts): the opponent
+  against the starter's hand, park and home (M2) beat the pitcher alone in all three seasons (pooled RMSE 7.235 →
+  7.195, ΔMSE z 5.4, same-day picks +0.58 pts) and is adopted (`mlb/models/pitching-matchups.json`, the worker's file
+  `fixtures/models/mlb-matchups-2027.json` by `fa-mlb matchups file`; rebuild it in March). On a real week, at the CBA's
+  2 SP slots Gwinnett's staff leaves about 8 of 14 SP slot-days empty (FODS's 1: 2 of 7): Justin's answer matters.
+- **Player values on the new models** (Session 6v, PR #269 merged; live for every `fa-mlb`
+  run; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the pending PC
+  deploy; `docs/BASEBALL-VALUES.md`). Kyle: "lets do all of them. take your time and build them correct" (item 1).
+  Pre-registered and tested out of sample: hitter rates v1 (11 batter features from the pitch store,
+  `mlb/models/hitter-rates.json`) and replacement levels from the two seasons before as they happened
+  (`mlb/models/replacement-2027.json`): PAR RMSE 29.07 to 26.89 over 2024-26, lower every season; Marcel's Triple-A
+  floor fix stays out (playing time v1 beats it). 2027: $158,018 a point above replacement (was $182,649), starters
+  gain most, Gwinnett 1,092 PAR (18th, 2nd in the NL East). The bid list in force is not rewritten: on the new values
+  it reaches 1,602 PAR, 5th, 1st in the NL East, better than a rewrite (1,577, 2nd). Tables beside the live ones in
+  each tool's `values-v3/` folder. After the merge: rerun `fa-mlb values` (and offseason, trades, spring, prospects)
+  into the live folders; tell the bids, spring, deadline, rivals and trade-agent threads. Each new season:
+  `studies/values_v3.py --replacement <season>`.
+- **Gwinnett's news watch** (the news-watch session, PR #267 merged (main f297f94); live once the
   jobs deploy runs (Kyle's PC while Actions is at its limit) and Vercel builds `/baseball/news`; no migration, no
   secret, no schedule; `docs/BASEBALL-NEWS.md`). Kyle: "lets do all of them. take your time and build them correct"
   (item 5, a push when a Gwinnett player or a target is hurt, changes role or is called up), his card "Yes, add ESPN's
@@ -37,16 +60,16 @@ Once the daily GM session runs (below), start from the later of this time and th
   ring; starter / closer / skipped-start calls fell short and ride along at priority 2. About 1 Browserless unit a
   read (≈30 a month offseason, ≈60 in season). The first read is a baseline: one "Gwinnett news watch is on" push (Dec
   16 test: Teng on the 60-day IL, Muncy out after knee surgery per ESPN, King signed with San Diego).
-- **The pitch-level history and pitcher rates v1** (Session 6u, PR #258 on `claude/project-thread-xg4y4o`; live for every
-  `fa-mlb` run once merged; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the next
+- **The pitch-level history and pitcher rates v1** (Session 6u, PR #258 merged Dec 16 7:08 PM PST on Kyle's card "Merge it
+  now"; live for every `fa-mlb` run; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the next
   deploy; `docs/MLB-PITCHES.md`). Kyle: "start building them all if you can" (item 2), his card "Pull it from the cloud
   instead". Every MLB pitch 2015-2026 and Triple-A pitch 2022-2026 (3,116 game days, 11.7M pitches, 1.2 GB) in
   `/mnt/project-files/mlb-pitches/` only, never git; all 17 seasons match Savant's per-pitcher totals. The
   pre-registered study (tests 2024-26): points RMSE of the five pitcher rates v0b 21.38, v1 18.64, lower in all three
   seasons, Spearman .455 → .602; adopted (`mlb/models/pitcher-rates.json`), put on last by `pt.project`. Values beside
   the live ones in `/mnt/project-files/mlb-valuation/pitcher-rates-v1/`: aces down (Skenes 375 → 346 pts), Gwinnett's
-  pitcher PAR 244 → 222, Sale's value $25.7M → $22.6M; the bid list in force is unchanged. After the merge: rerun
-  `fa-mlb values` into `/mnt/project-files/mlb-valuation/` and tell the bids, spring and deadline threads.
+  pitcher PAR 244 → 222, Sale's value $25.7M → $22.6M; the bid list in force is unchanged (his card "Keep the current list", 7:15 PM PST). The
+  live tables in `/mnt/project-files/mlb-valuation/` were rebuilt on it after the merge.
 - **The baseball playing-time model v1** (Session 6r, PR #261 merged Dec 16 about 4 PM PST on Kyle's card "Merge it now"; live
   for every `fa-mlb` run; the bid list and the report's `fixtures/models/mlb-values-2027.json` ride the next deploy;
   `docs/BASEBALL-PLAYING-TIME.md`, doc https://claude.ai/artifact/LeEfrrrvjUwPV7nszXwgHX). Kyle: "start building them
@@ -96,6 +119,14 @@ Once the daily GM session runs (below), start from the later of this time and th
   team, the players still on FODS) for their owner (`leagues/baseball/trade-agent.json`, 27 of 29), one Approve push
   each; his tap sends it as a DM from him in the AAA Slack (`SLACK_BASEBALL_SEND_TOKEN`, SETUP §17), re-read; the
   answers are read hourly and pushed (yes, pass, counter, question); a yes is his to make on FODS. Site: `/baseball/trades`.
+  Dec 12-16: ten pitches pushed, none tapped, and the send token was never set (Trigger.dev Production read Dec 16).
+  **Round 2** (PR #254 merged Dec 16 10:10 PM PST on his card "Merge it, gets only"; live once the jobs deploy runs,
+  his PC while Actions is at its limit): the finder's new realism
+  (player-for-player floor 0.8, +10 lineup points in 2027, no core gives, youth for rebuilders, block notes) on today's
+  roster and the Dec 16 trade block, on values v3 (#269) with DL Hall kept (`keep`, Kyle's hold): four fair gets, no
+  core player sent; first Reynolds from Syracuse for Roupp + Musgrove (+44 lineup points, -$7.4M in 2027, Reynolds
+  $13.34M to 2031), then Rodriguez (Reno) and Munoz (Columbus); gets only (`trade-agent.json` `kinds`). Each push
+  says why, and that an Approve waits while the token is missing.
 - **Gwinnett's offseason autopilot** (Session 6n; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`). Kyle: "lets start with 1"
   (the planner's bids and tenders, and the restructure, placed on FODS, each on his Approve). PR #247 merged Dec 11
   (8:42 AM PST, his card "Merge, set up database"): Gwinnett is registered as `gwinnett` and Set up database applied
@@ -346,9 +377,14 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
-- **The rival bid watch**: merge its PR; it goes live with the next jobs deploy (the PC deploy that carries #256-#267,
+- **The rival bid watch**: merge its PR; it goes live with the next jobs deploy (the PC deploy that carries #256-#269,
   if merged before it) and Vercel for `/baseball/bids`.
-- **Gwinnett's news watch** (the news-watch session): merge the PR, then the one jobs deploy (his PC: `pnpm run deploy`
+- **Gwinnett's pitching plan** (Session 6w): PR #268 is merged; the one jobs deploy (a PC deploy while Actions is at its
+  limit) and Vercel. The 8-day window, the 3-day first start after a bid and the Monday push are the build's picks.
+  Before Opening Day: `pnpm baseball:rates` on the newest values (the day rates are Dec 11's) and `fa-mlb matchups file`.
+- **Player values on the new models** (Session 6v): PR #269 is merged (no deploy of its own: the fixture rides the PC deploy
+  already pending). The bid list in force stays unless he says to rewrite it.
+- **Gwinnett's news watch** (the news-watch session): PR #267 is merged; the one jobs deploy (his PC: `pnpm run deploy`
   in `apps/worker`) and Vercel for `/baseball/news`. Who is watched beyond the roster and targets is his to add
   (`leagues/baseball/news.json` `extra`); the push threshold (3) and the role numbers are the build's picks.
 - **Gwinnett's deadline plan** (Session 6t): merge PR #260, then one jobs deploy (a PC deploy while Actions is at its
@@ -364,8 +400,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   Vercel. The rivals' directions, the 0.62 market and the push thresholds are the build's picks: his word changes them
   (`leagues/baseball/rivals.json`).
 - **Gwinnett's trade agent** (Session 6l): his one paste of the send-only Slack app's token ("Gwinnett pitches" in
-  the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; until then an approved
-  pitch waits); who owns Rochester (Kev or Brandon?) and Sacramento.
+  the AAA workspace, set up in his browser pane) into Trigger.dev (`SLACK_BASEBALL_SEND_TOKEN`; not set as of Dec 16,
+  so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2 merged (his card
+  Dec 16 10:10 PM PST, "Merge it, gets only"); DL Hall stays out of every offer (`trades.realism.keep`, his 4:32 PM
+  hold) until he says; salary moves are not pitched until he says.
 - **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
   batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
   targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
@@ -392,7 +430,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   premium, length caps; Woodruff wait or release, keep the Peterson trade; the playoff finish that sets the FYPD slot,
   Walton and Essenburg in trades) and the questions for Justin in them (FYPD date, slot, pool, snake; release and
   restructure rules). Bulk data is allowed (his card Dec 10, "Pitch-level history too, private"; `mlb/policy.json`); the
-  pull since 2015 is done (Session 6u, PR #258 waits on his merge card). In season, `fa-mlb pitches pull --build`
+  pull since 2015 is done (Session 6u, PR #258 merged Dec 16). In season, `fa-mlb pitches pull --build`
   picks up the new days; nothing runs it on a schedule yet.
 - **The 2027 offseason tools** (Session 6a, PR #235): merge and Deploy jobs. His card (Dec 8, 3:00 PM): "Free until 2029-30"
   (`front-office.json` `summer.charge: "compete"`).
@@ -424,9 +462,10 @@ Once the daily GM session runs (below), start from the later of this time and th
    `leagues/baseball/lineups.json` and `dates` in `spring-2027.json`, and rerun `fa-mlb spring` after the signings.
 0. The NL East rival tracker: after the merge and Deploy jobs, the next morning's `baseball-rivals` snapshot (about
    9 AM PT, league null), the "NL East rival tracker is on" push, `/baseball/rivals` live.
-0. Gwinnett's trade agent: after the baseball batch's Deploy jobs, check the first hour after 9 AM PT: a
-   `baseball-trade-agent` snapshot, one or two Approve pushes, `/baseball/trades` live; after his first tap, the DM in
-   the AAA Slack and the row `confirmed`; the next hour's `baseball-trade-talks`.
+0. Gwinnett's trade agent, round 2: after the jobs deploy (his PC), the next pick hour (9 AM-7 PM PT): a
+   `baseball-trade-agent` snapshot with sheet 2026-12-17, only gets picked (Reynolds first, then Munoz or Rodriguez),
+   each push with its why line; after his first tap (with the token set), the DM in the AAA Slack and the row
+   `confirmed`. The sheet stops Jan 7: rerun `fa-mlb trades --today --offers` before then.
 0. Gwinnett's offseason moves: after the merge and Deploy jobs, the next morning's `baseball-moves-plan` snapshot
    (league `gwinnett`, about 9-9:30 AM PT) and Woodruff's `restructure` row awaiting Approve with one push.
 0. Gwinnett's free-agent bids (Dec 16, `docs/BASEBALL-FA-BIDS.md`, PR on `claude/project-thread-fw7vcs`): AAA free
