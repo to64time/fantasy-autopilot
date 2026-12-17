@@ -24,7 +24,7 @@ import {
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
-import { plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
+import { divisionRosterReads, newestNotOf, plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
 
 export { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
@@ -78,10 +78,10 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
   const values = mlbValues(config.season, read);
   if (!values) warn("deadline: no player values file", { season: config.season });
   const dynasty = json(MLB_DYNASTY_FILE(config.season)) as MlbDynastyFile | undefined;
-  const rosters = rostersWithDivision(await newest<Parameters<typeof rostersWithDivision>[0][number]["payload"]>(db, BASEBALL_LEAGUE_ROSTERS_KIND, 5), config.division.teams);
+  const rosters = rostersWithDivision(await divisionRosterReads(db, config.division.teams), config.division.teams);
   const desk = deskWithStandings(await newest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND, 4), now);
   // Yesterday's (or older): never today's own, so a rerun the same day still compares with the day before.
-  const previous = (await newest<DeadlinePlan>(db, BASEBALL_DEADLINE_KIND, 3)).find((r) => r.periodKey !== pacificDay(now))?.payload;
+  const previous = await newestNotOf<DeadlinePlan>(db, BASEBALL_DEADLINE_KIND, pacificDay(now));
   const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedSigning[]; tenders?: { tender?: Array<{ expected?: number }> } } | undefined;
   // Only the tenders FODS does not carry as dollars yet (audit B-54).
   const planTenders = plannedTendersNotOnPayroll(moves, [desk?.myTeam, ...(rosters?.teams ?? [])]);
@@ -105,7 +105,7 @@ export async function gatherDeadline(db: Db, now: Date, read: Read = readRepo, w
 
 /** Whether today's plan is saved (one a Pacific day). */
 export async function deadlineBuiltToday(db: Db, now: Date): Promise<boolean> {
-  const [r] = await newest<unknown>(db, BASEBALL_DEADLINE_KIND);
+  const [r] = await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DEADLINE_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   return r?.periodKey === pacificDay(now);
 }
 

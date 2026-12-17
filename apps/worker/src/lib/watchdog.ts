@@ -144,7 +144,7 @@ const taskLabel = (task: string) => RUN_LABELS[task] ?? task;
 export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]> {
   const today = localParts(now, tz).date;
   const since = new Date(now.getTime() - 2 * 86_400_000);
-  const beats = (await db.select().from(snapshots).where(and(eq(snapshots.kind, HEARTBEAT_KIND), gte(snapshots.fetchedAt, since)))).map((s) => ({
+  const beats = (await db.select({ leagueId: snapshots.leagueId, periodKey: snapshots.periodKey, fetchedAt: snapshots.fetchedAt, payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.kind, HEARTBEAT_KIND), gte(snapshots.fetchedAt, since)))).map((s) => ({
     leagueId: s.leagueId,
     periodKey: s.periodKey,
     at: s.fetchedAt,

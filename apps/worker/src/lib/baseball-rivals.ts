@@ -14,7 +14,7 @@ import { BASEBALL_RIVALS_KIND, type PlannedBid, type RivalOffer, type RivalTrack
 import { pacificHour } from "@fa/autopilot";
 import { nameKey, tendersNotOnPayroll } from "@fa/planner/mlb-offseason-moves";
 import { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { repoFile } from "./env";
 
@@ -42,6 +42,23 @@ async function newest<T>(db: Db, kind: string, n = 1): Promise<Stored<T>[]> {
     .orderBy(desc(snapshots.fetchedAt))
     .limit(n);
   return rows.map((r) => ({ payload: r.payload as T, fetchedAt: new Date(r.fetchedAt), periodKey: r.periodKey }));
+}
+
+/** The newest row's day and time without its payload (audit O-02): the "built today?" checks run on every executor pass. */
+async function newestMeta(db: Db, kind: string): Promise<{ fetchedAt: Date; periodKey: string | null } | undefined> {
+  const [r] = await db.select({ fetchedAt: snapshots.fetchedAt, periodKey: snapshots.periodKey }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return r ? { fetchedAt: new Date(r.fetchedAt), periodKey: r.periodKey } : undefined;
+}
+
+/** The newest row of a kind that is not of `day` (yesterday's tracker or plan, for what changed): one payload, not three. */
+export async function newestNotOf<T>(db: Db, kind: string, day: string): Promise<T | undefined> {
+  const [r] = await db
+    .select({ payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind), sql`${snapshots.periodKey} is distinct from ${day}`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return r?.payload as T | undefined;
 }
 
 type StoredRoster = BaseballRosterPage & { carriedFrom?: string };
@@ -73,15 +90,38 @@ export function rostersWithDivision(reads: ReadonlyArray<Stored<StoredRosters>>,
   return { readAt, teams, ...(carried.length ? { carried } : {}) };
 }
 
+/**
+ * The stored roster reads `rostersWithDivision` needs, newest first (audit O-02): the newest alone when it has every
+ * division team, which is nearly always; an older read is loaded, one at a time and `ROSTER_READS_BACK` at most, only
+ * while a division team is still missing. Each is all 30 rosters, and the task runs on a micro machine: five used to
+ * be loaded on every build, by the tracker and again by the deadline plan.
+ */
+export async function divisionRosterReads(db: Db, division: readonly string[]): Promise<Stored<StoredRosters>[]> {
+  const reads: Stored<StoredRosters>[] = [];
+  for (let back = 0; back <= ROSTER_READS_BACK; back++) {
+    const [r] = await db
+      .select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt, periodKey: snapshots.periodKey })
+      .from(snapshots)
+      .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_LEAGUE_ROSTERS_KIND)))
+      .orderBy(desc(snapshots.fetchedAt))
+      .limit(1)
+      .offset(back);
+    if (!r) break;
+    reads.push({ payload: r.payload as StoredRosters, fetchedAt: new Date(r.fetchedAt), periodKey: r.periodKey });
+    const have = new Set(reads.flatMap((x) => x.payload.teams ?? []).map((t) => t.team));
+    if (reads.some((x) => x.payload.teams?.length) && division.every((name) => have.has(name))) break;
+  }
+  return reads;
+}
+
 /** Whether today's tracker is saved (one a Pacific day). */
 export async function rivalsBuiltToday(db: Db, now: Date): Promise<boolean> {
-  const [r] = await newest<unknown>(db, BASEBALL_RIVALS_KIND);
-  return r?.periodKey === pacificDay(now);
+  return (await newestMeta(db, BASEBALL_RIVALS_KIND))?.periodKey === pacificDay(now);
 }
 
 /** Whether today's desk read is in (the tracker reads its log, bids and Gwinnett's roster). */
 export async function deskReadIn(db: Db, now: Date): Promise<boolean> {
-  const [r] = await newest<unknown>(db, BASEBALL_DESK_READ_KIND);
+  const r = await newestMeta(db, BASEBALL_DESK_READ_KIND);
   return !!r && pacificDay(r.fetchedAt) === pacificDay(now);
 }
 
@@ -102,10 +142,10 @@ const DEADLINE_RETRY_MS = 3 * 3_600_000;
 export async function startBaseballRivalsIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>): Promise<string | undefined> {
   const day = pacificDay(now);
   const hour = pacificHour(now);
-  const [tracker] = await newest<unknown>(db, BASEBALL_RIVALS_KIND);
+  const tracker = await newestMeta(db, BASEBALL_RIVALS_KIND);
   let key: string;
   if (tracker?.periodKey === day) {
-    const [plan] = await newest<unknown>(db, DEADLINE_KIND);
+    const plan = await newestMeta(db, DEADLINE_KIND);
     if (plan?.periodKey === day) return undefined;
     if (now.getTime() - tracker.fetchedAt.getTime() > DEADLINE_RETRY_MS) return undefined;
     key = `baseball-rivals-${day}-deadline-h${hour}`;
@@ -146,10 +186,10 @@ export async function gatherRivals(db: Db, now: Date, read: Read = readRepo, war
   const season = Number(pacificDay(now).slice(0, 4)) + (Number(pacificDay(now).slice(5, 7)) >= 11 ? 1 : 0);
   const values = mlbValues(season, read);
   if (!values) warn("rivals: no player values file", { season });
-  const rosters = rostersWithDivision(await newest<StoredRosters>(db, BASEBALL_LEAGUE_ROSTERS_KIND, 1 + ROSTER_READS_BACK), config.division.teams);
+  const rosters = rostersWithDivision(await divisionRosterReads(db, config.division.teams), config.division.teams);
   const [desk] = await newest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND);
   // Yesterday's (or older): never today's own, so a rerun the same day still compares with the day before.
-  const previous = (await newest<RivalTracker>(db, BASEBALL_RIVALS_KIND, 3)).find((r) => r.periodKey !== pacificDay(now))?.payload;
+  const previous = await newestNotOf<RivalTracker>(db, BASEBALL_RIVALS_KIND, pacificDay(now));
   const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedBid[]; tenders?: { tender?: Array<{ expected?: number }> } } | undefined;
   const offers = (json("leagues/baseball/trade-offers.json") as { offers?: RivalOffer[] } | undefined)?.offers ?? [];
   const planTenders = plannedTendersNotOnPayroll(moves, [desk?.payload.myTeam, ...(rosters?.teams ?? [])]);

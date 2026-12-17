@@ -8,7 +8,7 @@
  */
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { type Db, expireOpen, openPostgres, snapshots } from "@fa/db";
 import { type ScheduleGame, SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, saveSnapshot, timedGames } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
@@ -168,18 +168,28 @@ export async function gradeLeagueWeek(
   const log = deps.log ?? { info: () => undefined, error: () => undefined };
   const now = input.now ?? new Date();
   // Each week's latest plan, this season, not graded yet, ready, its last game within the look-back: the oldest first.
-  const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(60);
+  // Only each plan's week is read here, and then the one plan chosen (audit O-02): the newest 60 plans used to be loaded
+  // whole on each of up to four passes a league, in the task that was once killed for memory.
+  const plans = await db
+    .select({ id: snapshots.id, periodKey: sql<string | null>`${snapshots.payload}->>'periodKey'`, season: sql<string | null>`${snapshots.payload}->'period'->>'season'`, week: sql<string | null>`${snapshots.payload}->'period'->>'week'` })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan")))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(60);
   const gradedKeys = new Set((await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade")))).map((g) => g.periodKey));
-  const latestPerWeek = new Map<string, Plan>();
+  const latestPerWeek = new Map<string, { id: string; periodKey: string; season: number; week: number | undefined }>();
   for (const row of plans) {
-    const p = row.payload as Plan;
-    if (!latestPerWeek.has(p.periodKey)) latestPerWeek.set(p.periodKey, p);
+    if (row.periodKey === null || latestPerWeek.has(row.periodKey)) continue;
+    latestPerWeek.set(row.periodKey, { id: row.id, periodKey: row.periodKey, season: Number(row.season), week: row.week === null ? undefined : Number(row.week) });
   }
   const lastKickoff = (week: number) => Math.max(...timedGames(allGames).filter((g) => g.season === season && g.week === week && g.gameType === "REG").map((g) => g.kickoff.getTime()));
-  const plan = [...latestPerWeek.values()]
-    .filter((p) => p.period.season === season && p.period.week !== undefined && !gradedKeys.has(p.periodKey))
-    .filter((p) => now.getTime() - lastKickoff(p.period.week!) <= GRADE_LOOKBACK_MS && weekReadyToGrade(allGames, facts, season, p.period.week!))
-    .sort((a, b) => a.period.week! - b.period.week!)[0];
+  const chosen = [...latestPerWeek.values()]
+    .filter((p) => p.season === season && p.week !== undefined && !gradedKeys.has(p.periodKey))
+    .filter((p) => now.getTime() - lastKickoff(p.week!) <= GRADE_LOOKBACK_MS && weekReadyToGrade(allGames, facts, season, p.week!))
+    .sort((a, b) => a.week! - b.week!)[0];
+  if (!chosen) return undefined;
+  const [planRow] = await db.select({ payload: snapshots.payload }).from(snapshots).where(eq(snapshots.id, chosen.id));
+  const plan = planRow?.payload as Plan | undefined;
   if (!plan) return undefined;
   // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
   const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);

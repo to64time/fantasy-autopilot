@@ -9,7 +9,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { BASEBALL_DEADLINE_EXCEPTION, BASEBALL_DEADLINE_KIND, baseballDeadlineFailed, runBaseballDeadline } from "../src/lib/baseball-deadline";
-import { BASEBALL_RIVALS_KIND, gatherRivals, plannedTendersNotOnPayroll, rostersWithDivision, runBaseballRivals, startBaseballRivalsIfDue } from "../src/lib/baseball-rivals";
+import { BASEBALL_RIVALS_KIND, divisionRosterReads, gatherRivals, newestNotOf, plannedTendersNotOnPayroll, rostersWithDivision, runBaseballRivals, startBaseballRivalsIfDue } from "../src/lib/baseball-rivals";
 
 const NOW = new Date("2026-12-16T19:00:00Z"); // Wed Dec 16, 11 AM PST
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
@@ -25,6 +25,23 @@ describe("rostersWithDivision", () => {
     expect(r.teams.map((t) => t.team).sort()).toEqual([...NL_EAST].sort());
     expect(r.carried).toEqual([{ team: "Lehigh Valley IronPigs", readAt: ago(6).toISOString() }]);
     expect(rostersWithDivision([], NL_EAST)).toBeUndefined();
+  });
+
+  it("loads the newest roster read alone when it has the whole division, and an older one only for a team it lacks (audit O-02)", async () => {
+    const { db, close } = await openMemoryDb();
+    const save = (at: Date, teams: string[]) => saveSnapshot(db, { source: "fods", kind: "baseball-league-rosters", periodKey: at.toISOString().slice(0, 10), fetchedAt: at, payload: { readAt: at.toISOString(), teams: teams.map((t) => roster(t, 100e6)) } });
+    expect(await divisionRosterReads(db, NL_EAST)).toEqual([]);
+    await save(ago(10), NL_EAST);
+    await save(ago(6), NL_EAST);
+    await save(ago(3), NL_EAST);
+    expect((await divisionRosterReads(db, NL_EAST)).map((r) => r.fetchedAt.toISOString())).toEqual([ago(3).toISOString()]);
+    // The newest read misses Lehigh Valley: the one before it is loaded too, and no further.
+    await save(ago(1), NL_EAST.slice(1));
+    const reads = await divisionRosterReads(db, NL_EAST);
+    expect(reads.map((r) => r.fetchedAt.toISOString())).toEqual([ago(1).toISOString(), ago(3).toISOString()]);
+    expect(rostersWithDivision(reads, NL_EAST)!.carried).toEqual([{ team: "Lehigh Valley IronPigs", readAt: ago(3).toISOString() }]);
+    expect(await newestNotOf<{ readAt: string }>(db, "baseball-league-rosters", ago(1).toISOString().slice(0, 10))).toMatchObject({ readAt: ago(3).toISOString() });
+    await close();
   });
 });
 
