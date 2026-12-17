@@ -139,3 +139,21 @@ def schedule(client: PoliteClient, on: date, sport_id: int = 1) -> list[dict]:
     for d in f.json().get("dates", []):
         games.extend(d.get("games", []))
     return games
+
+
+def season_schedule(client: PoliteClient, sport_id: int, season: int,
+                    game_types: tuple[str, ...] = ("R",)) -> list[dict]:
+    """Every game of a level's season, one request: gamePk, gameType, the date each was played (`date`, the
+    schedule's grouping, so a resumed game shows on the day it finished too) and its state. The pitch pull reads this
+    to know which days have games, so it never asks Savant for an off day."""
+    f = client.get(SOURCE, "summary", f"{BASE}/schedule",
+                   {"sportId": sport_id, "season": season, "gameType": ",".join(game_types),
+                    "fields": "dates,date,games,gamePk,gameType,status,abstractGameState,detailedState"},
+                   max_age=_open(date(season, 11, 30)))
+    out: list[dict] = []
+    for d in f.json().get("dates", []):
+        for g in d.get("games", []):
+            st = g.get("status") or {}
+            out.append({"game_pk": g["gamePk"], "game_type": g.get("gameType"), "date": d["date"],
+                        "state": st.get("abstractGameState"), "detail": st.get("detailedState")})
+    return out
