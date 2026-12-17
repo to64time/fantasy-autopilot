@@ -18,6 +18,7 @@
  * - never touches anyone on the roster (no waive, no drop, no call-up): a full roster means no offer.
  */
 import { pacificDay } from "./calendar";
+import { protectedAmong } from "@fa/core";
 import { nameKey } from "./gleague";
 
 export interface PickupPolicy {
@@ -105,6 +106,27 @@ export interface PlannedOffer {
   why: string;
   /** Payroll after it at the cap's worst case (the salary FODS fills in is at most `maxSalary`). */
   payrollAfterMax: number;
+  /**
+   * A rostered player let go to make room. Never set today (Kyle, Dec 7 2026: "drop the waiver part"); if drops are
+   * ever added back, `withoutProtectedDrops` already stands between this field and the plan.
+   */
+  drop?: string;
+}
+
+/**
+ * The guard on any drop (audit H-18: the planner took Kyle's untouchables and never read them): an offer that would
+ * let go a player on the list is taken out of the plan, with a note. Matched by the system's one matcher (`@fa/core`),
+ * so another spelling of his name is still him.
+ */
+export function withoutProtectedDrops(offers: readonly PlannedOffer[], untouchable: readonly string[]): { offers: PlannedOffer[]; refused: string[] } {
+  const kept: PlannedOffer[] = [];
+  const refused: string[] = [];
+  for (const o of offers) {
+    const hit = o.drop ? protectedAmong([o.drop], untouchable) : undefined;
+    if (hit) refused.push(`An offer to ${o.player} would drop ${hit}, who is untouchable: not made.`);
+    else kept.push(o);
+  }
+  return { offers: kept, refused };
 }
 
 export interface PickupPlan {
@@ -120,7 +142,7 @@ export interface PickupPlanInput {
   roster: PickupRoster;
   policy: PickupPolicy;
   now: Date;
-  /** Kyle's untouchables (`autopilot.json`), matched by name. */
+  /** Kyle's untouchables (`autopilot.json`): no offer may drop one (`withoutProtectedDrops`). */
   untouchable: readonly string[];
   /** Players with an open, recent failed or turned-down row (left alone). */
   pending: ReadonlySet<string>;
@@ -192,7 +214,10 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
   }
   if (spots <= 0 && byOpen > 0 && byWeek > 0 && ok.length) notes.push(`The main roster is full (${roster.main.used} of ${roster.main.max}): no offer (the system never drops anyone).`);
   if (!ok.length) notes.push("No free agent fits the pickup rules tonight.");
-  return { date, offers, passed: passed.slice(0, 8), notes };
+  // No offer drops anyone today; the untouchables are checked all the same, so a drop added later cannot skip it.
+  const guarded = withoutProtectedDrops(offers, input.untouchable);
+  notes.push(...guarded.refused);
+  return { date, offers: guarded.offers, passed: passed.slice(0, 8), notes };
 }
 
 /** Kyle's push for the night's plan (only when it asks something of him). */

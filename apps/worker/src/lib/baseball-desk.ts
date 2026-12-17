@@ -10,6 +10,7 @@
  * 2026, "make sure its the baseball one").
  */
 import { readFileSync } from "node:fs";
+import { DEFAULT_KEEP_DAYS, pruneKinds } from "./prune";
 import {
   type FetchedPage,
   type FodsBrowser,
@@ -48,7 +49,7 @@ import { repoFile } from "./env";
 
 export const BASEBALL_DESK_EXCEPTION = "baseball-desk-failed";
 /** Days the desk's own snapshots are kept (the newest of each kind always). */
-export const BASEBALL_DESK_KEEP_DAYS = 45;
+export const BASEBALL_DESK_KEEP_DAYS = DEFAULT_KEEP_DAYS;
 
 export interface BaseballDeskSettings extends BaseballDeskConfig {
   /** Pacific hour from which the day's read may start. */
@@ -79,6 +80,34 @@ export function baseballDeskConfig(read: () => string = () => readFileSync(repoF
 export function deskStartKey(now: Date, config: Pick<BaseballDeskSettings, "readAfterHour">): string | undefined {
   if (pacificHour(now) < config.readAfterHour) return undefined;
   return `baseball-desk-${now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}`;
+}
+
+/** Hours after `readAfterHour` in which a morning with no stored read is tried again (4 starts at most a day). */
+export const DESK_RETRY_HOURS = 3;
+
+const pacificDayOf = (now: Date) => now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+/** Whether a desk read of today's Pacific day is stored (its `periodKey` is the day it was read for). */
+export async function deskReadStoredToday(db: Db, now: Date): Promise<boolean> {
+  const [row] = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, pacificDayOf(now))))
+    .limit(1);
+  return !!row;
+}
+
+/**
+ * The desk's start for the hourly run (`hawks-slack`), decided from what is stored (audit B-01: a plain key alone made a
+ * read every hour): a key only from `readAfterHour` Pacific, while no read of today is stored, and within
+ * `DESK_RETRY_HOURS` of that hour, so a failed morning is tried again each hour up to four times and then left until
+ * tomorrow (audit R-12). The key carries the hour; the caller creates it in the global scope.
+ */
+export async function deskStartIfDue(db: Db, now: Date, config: Pick<BaseballDeskSettings, "readAfterHour">): Promise<string | undefined> {
+  const hour = pacificHour(now);
+  if (hour < config.readAfterHour || hour > config.readAfterHour + DESK_RETRY_HOURS) return undefined;
+  if (await deskReadStoredToday(db, now)) return undefined;
+  return `baseball-desk-${pacificDayOf(now)}-h${hour}`;
 }
 
 /** The window pages by key (`desk.json` windows). */
@@ -219,12 +248,6 @@ export function carryMissedRosters(read: Array<BaseballRosterPage & { teamId: st
   return last.teams.filter((t) => !have.has(t.teamId) && inLeague.has(t.teamId)).map((t) => ({ ...t, carriedFrom: t.carriedFrom ?? last.readAt }));
 }
 
-/** Whether a morning read is already stored for this Pacific date. */
-async function readOn(db: Db, day: string): Promise<boolean> {
-  const rows = await db.select({ id: snapshots.id }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, day))).limit(1);
-  return rows.length > 0;
-}
-
 /** The last week's morning reads, newest first (`deskBaseline` fills one morning's missed page from an older one). */
 async function recentReads(db: Db): Promise<BaseballDeskRead[]> {
   const rows = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(7);
@@ -237,19 +260,10 @@ async function slackPosts(db: Db): Promise<BaseballDeskSlackPost[]> {
   return d?.payload.posts ?? [];
 }
 
-/** Delete the desk's own snapshots older than the keep days, never the newest of a kind. */
+/** Delete the desk's own snapshots older than the keep days, never the newest of a kind (the one table: lib/prune.ts). */
 export async function pruneBaseballDesk(db: Db, now: Date): Promise<number> {
-  let n = 0;
-  for (const kind of [BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND]) {
-    const [newest] = await db.select({ id: snapshots.id }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-    if (!newest) continue;
-    const gone = await db
-      .delete(snapshots)
-      .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, kind), lt(snapshots.fetchedAt, new Date(now.getTime() - BASEBALL_DESK_KEEP_DAYS * 86_400_000)), ne(snapshots.id, newest.id)))
-      .returning();
-    n += gone.length;
-  }
-  return n;
+  const gone = await pruneKinds(db, [BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND], now);
+  return Object.values(gone).reduce((n, x) => n + x, 0);
 }
 
 export interface RunBaseballDeskDeps {
@@ -260,24 +274,24 @@ export interface RunBaseballDeskDeps {
   config?: BaseballDeskSettings;
   /** Read all the rosters whatever the day (a request). */
   rosters?: boolean;
-  /** Read again even when today's read is already stored (a request by hand). */
+  /** Read again though a read of today is stored (a request). */
   force?: boolean;
 }
 
 export interface RunBaseballDeskResult {
   note: string;
-  /** Undefined when the run stopped because today's read was already stored. */
+  /** Absent when nothing was read (`skipped`). */
   desk?: BaseballDesk;
   pushed: boolean;
+  /** True when a read of today was already stored: FODS was not opened. */
+  skipped?: boolean;
 }
 
 /** One morning's desk (see the module's header). Throws when FODS stops the read or nothing at all could be read. */
 export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promise<RunBaseballDeskResult> {
   const config = deps.config ?? baseballDeskConfig();
-  // Once a Pacific day, whatever starts it: a second start the same day opens no browser (Dec 11 2026: a run-scoped
-  // idempotency key let every hourly hawks-slack run start a read, about 1,200 Browserless units a month).
-  const day = deps.now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
-  if (!deps.force && (await readOn(db, day))) return { note: `already read today (${day}); nothing read`, pushed: false };
+  // One read a Pacific day (audit B-01): a second start the same day opens nothing unless it was asked for.
+  if (!deps.force && deps.rosters === undefined && (await deskReadStoredToday(db, deps.now))) return { note: "already read today: FODS not opened (force reads again)", pushed: false, skipped: true };
   const previous = deskBaseline(await recentReads(db));
   const lastRosters = await latest<StoredRosters>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
   const withRosters = deps.rosters ?? rostersDue(deps.now, config, lastRosters?.payload.readAt);
@@ -293,6 +307,9 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
     throw new Error(`nothing on FODS could be read (${read.missed.map((m) => `${m.page}: ${m.error}`).slice(0, 3).join("; ")})`);
   }
   const desk = buildBaseballDesk({ now: deps.now, config, read, ...(previous ? { previous } : {}), slack: await slackPosts(db) });
+  const day = deps.now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  // The countdown marks told so far ride on the read, which the next morning compares against (audit R-29).
+  if (desk.countdownTold) read.countdownTold = desk.countdownTold;
   await saveSnapshot(db, { source: "fods", kind: BASEBALL_DESK_READ_KIND, periodKey: day, fetchedAt: deps.now, payload: read });
   const carried = rosters ? carryMissedRosters(rosters, lastRosters?.payload, config) : [];
   if (rosters) await saveSnapshot(db, { source: "fods", kind: BASEBALL_LEAGUE_ROSTERS_KIND, periodKey: day, fetchedAt: deps.now, payload: { readAt: deps.now.toISOString(), leagueId: config.leagueId, teams: [...rosters, ...carried], ...(carried.length ? { carried: carried.map((t) => ({ teamId: t.teamId, team: t.team, from: t.carriedFrom })) } : {}) } satisfies StoredRosters });
@@ -329,7 +346,7 @@ export async function baseballDeskFailed(db: Db, error: unknown, deps: { notify:
   const r = await raiseException(db, { kind: BASEBALL_DESK_EXCEPTION, message: `The baseball desk's FODS read stopped: ${message}`, blocks: false, dedupeOn: "The baseball desk's FODS read stopped" });
   if (r.created) {
     await deps
-      .notify({ title: "Baseball desk: the FODS read stopped", body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in." : "It tries again tomorrow morning."} Nothing else is affected.` })
+      .notify({ title: "Baseball desk: the FODS read stopped", body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in." : "It tries again in the next hours of the morning, then tomorrow."} Nothing else is affected.` })
       .catch(() => undefined);
   }
   return { message, raised: r.created };

@@ -12,7 +12,7 @@
  */
 import { type Db, actions, recordDecisionResult, recordNote, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import type { Move, MoveKind } from "@fa/autopilot";
+import type { Move, MoveKind, Policy } from "@fa/autopilot";
 import {
   type AdminDesk,
   type BrainstormInput,
@@ -28,6 +28,7 @@ import {
   type LeagueTalk,
   type RulingCandidate,
   acceptMismatch,
+  boundGmTimes,
   checkGmReply,
   gainOf,
   gmReplyPush,
@@ -43,7 +44,7 @@ import {
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { DESK_CANDIDATES_KIND, type DeskCandidatesSnapshot, adminDesk, latestCandidates } from "./admin-desk";
-import { decideAndRecord } from "./autopilot";
+import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { alreadyDrafted } from "./counter-replies";
 import { inquiryInput } from "./hawks-inquiries";
 import type { HawksLeagueSnapshot } from "./hawks-league";
@@ -62,6 +63,8 @@ export interface GmIntakeDeps {
   /** The Brainstorm's input; built from the stored reads when a trade reply needs it (tests pass one). */
   input?: BrainstormInput;
   desk?: AdminDesk;
+  /** The autopilot's policy (its untouchable list); the repo's file when not given. */
+  policy?: Policy;
   /** A reply's Approve push (with its row), the Possible ruling's and the summary's. */
   notify: (p: { title: string; body: string; actionId?: string; path?: string; expiresAt?: Date; mode: "approve" | "info"; kind: string }) => Promise<unknown>;
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
@@ -107,9 +110,13 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
   if (was) return { note: `already taken at ${was.intakeAt}`, record: was };
   const parsed = parseGmSession(draft.payload);
   if (!parsed.session) throw new Error(`the GM session's output was refused whole: ${parsed.errors.slice(0, 6).join("; ")}`);
-  const session = parsed.session;
   const talk = deps.talk ?? (await latestPayload<LeagueTalk>(db, "hawks-league-talk"));
   const posts = talk?.posts ?? [];
+  // The hand-off's times are held to the clock and the stored talk (audit B-46).
+  const times = boundGmTimes(parsed.session, deps.now, posts);
+  if (times.refuse.length) throw new Error(`the GM session's output was refused whole: ${times.refuse.join("; ")}`);
+  const session = times.session;
+  const listed = (deps.policy ?? autopilotPolicy()).leagues[HAWKS]?.limits.untouchable ?? [];
 
   const replies: GmReplyResult[] = [];
   let input = deps.input;
@@ -137,7 +144,13 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       continue;
     }
     try {
-      const check = checkGmReply(conv, reply, posts, deps.now);
+      // The words are checked against the protected list and the two rosters (audit S-02).
+      const post = posts.find((p) => p.id === reply.replyTo);
+      const map = await brainstorm();
+      const them0 = map?.teams.find((t) => t.teamId === post?.withTeamId);
+      const rosterNames = map && them0 ? [...map.me.players, ...them0.players].map((p) => p.name) : undefined;
+      const untouchable = [...new Set([...listed, ...(map?.rules.untouchable ?? [])])];
+      const check = checkGmReply(conv, reply, posts, deps.now, { untouchable, ...(rosterNames ? { rosterNames } : {}) });
       if (!check.ok || !check.to || !check.teamId || !check.post) {
         refuse(check.reasons);
         continue;
@@ -231,7 +244,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
   }
 
   const rulings = await takeRulings(db, session, posts, deps);
-  const record: GmSessionRecord = { draftId, ...(deps.requestId ? { requestId: deps.requestId } : {}), intakeAt: deps.now.toISOString(), session, replies, rulings, pushed: false };
+  const record: GmSessionRecord = { draftId, ...(deps.requestId ? { requestId: deps.requestId } : {}), intakeAt: deps.now.toISOString(), session, replies, rulings, pushed: false, ...(times.notes.length ? { timeNotes: times.notes } : {}) };
   try {
     await deps.notify({ ...gmSummaryPush(record, deps.now), mode: "info", kind: "gm-session", expiresAt: new Date(deps.now.getTime() + 86_400_000) });
     record.pushed = true;

@@ -6,6 +6,32 @@ entries as they were written.
 
 ---
 
+
+## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
+- Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
+  all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each
+  finding, the production database read only; 175 findings (1 critical, 4 high, 27 medium, 143 low).
+- Batch 1 (B-01, R-12, R-13, B-02, R-01, B-19, B-31) and Batch 6 (the site, 30 findings) fixed in two lanes and
+  merged on `claude/project-thread-8mp39g`; `pnpm check` passes (292 files, 2,826 tests, 3 skipped). No migration.
+- Batches 2 (money and FODS write safety, 17) and 3 (messages sent as Kyle and the trade agents, 18) fixed the same
+  way and added to the PR; `pnpm check` passes (295 files, 2,975 tests, 3 skipped). No migration.
+- Batches 4 (Gwinnett's automatic lineups, 15; B-10 on Kyle's card), 8 (rules and data intake, 13) and 9 (the
+  planner's smaller bugs, 9) added to the PR; `pnpm check` passes (300 files, 3,076 tests, 3 skipped).
+- Batches 7 (the Hawks jobs' reliability and housekeeping, 16: heartbeats for the Slack read and the league map, one
+  pruning table `SNAPSHOT_KEEP`, the executor pass's time budget, the autopilot's limits counted where their state is),
+  11 (Yahoo, 14: `REAL_PAGE_VERIFIED` gates trades and the pending-claims page, guards fail closed, an import with an
+  unresolved team is refused) and 12 (tooling and tests: the migrations check compares the whole journal, the test
+  database is built once, `pnpm check:mlb`). `pnpm check` after the merge: typecheck clean, 3,146 of 3,150 tests passed
+  with 1 failure (a new race-guard test asserted its read was the transaction's first statement, which Batch 7's lock
+  timeouts moved; test corrected, its file re-run and passing), 3 skipped. H-23 to H-25 wait on Kyle (a lockfile change).
+- Batch 10 (the Python model, 17 of 19: the cache at a window's close, atomic writes, the bid plan's rewrite guard,
+  exact dollars, `mlb/uv.lock`, quoted SQL literals; no fitted file or output regenerated; B-66 and P-12 skipped) and
+  the leftovers (the site's snapshot cache and own fonts, a tap-trail row for a tap while signed out, the baseball
+  Slack read's rolling copy, the rival tools on the one money source). `pnpm check` on the merged branch: typecheck
+  clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
+  reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
+- Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball
   builds (7:14 PM PST); this thread's item 3: "Plan pitching starts in season. Find two-start weeks and streaming arms,
@@ -81,6 +107,46 @@ entries as they were written.
   the bar in 2025 too.
 - `pnpm check` passed in the container; the first read on Dec 16's data (6 watched players in the test) said Teng on
   the 60-day IL, Muncy out after knee surgery (ESPN, back about Feb 1), King signed with San Diego.
+
+---
+
+## Session 6l, round 2 (Gwinnett's trade agent aimed at 2027 needs) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-t93sre`
+- Kyle: "lets start all of these" to the project chat's four baseball builds; this one is "Trade agent round 2":
+  refresh the offer sheet, aim it at Gwinnett's 2027 needs, keep each offer realistic for the other GM.
+- What the first week did: ten `trade_propose` pitches Dec 12-16, two a day, every push sent (Slack and the app), none
+  tapped (eight expired, two wait until Dec 17 9:43 AM). Six were salary moves for nothing back; most gets lowered the
+  2027 lineup (Royce Lewis -15, Eury Perez -22). `SLACK_BASEBALL_SEND_TOKEN` is not on Trigger.dev Production (its
+  variable names read Dec 16 in Kyle's browser pane), so no Approve could have sent.
+- Why the old sheet missed: gains were mostly salary, and the surplus-only partner reading made stars on market deals
+  look free (Yamamoto for Roupp + Musgrove). The Dec 10 roster baseline reproduced the committed 34-offer sheet
+  exactly before any change.
+- Built (`mlb/src/fa_mlb/trades.py`, `offseason-2027.json` `trades.realism`): the player-for-player floor
+  (`talentFloor` 0.8), the 2027 need (`minLineupPar2027` 10), no core gives (`coreGives` false), youth for rebuilders
+  and retoolers (`rebuildYouth`, `youngAge` 25), block notes asking for prospects; the trade block read from the desk's
+  JSON (Dec 16: 38 players, 15 teams); 120 targets (80 missed Rasmussen); the sheet's `base`, `fills2027`,
+  `partnerTalentRatio`. The agent: `kinds` (gets only), `pitchWhy` in each push, the no-token line (`CANNOT_SEND`).
+- First run (today's roster, no AAA trades since Dec 10): 6 gets, 23 salary moves. Rasmussen (Durham, for Sogard +
+  Luis Gil, +78) and Reynolds (Syracuse, for Winker + Roupp, +51) fit together: +132 lineup points in 2027.
+- Then main merged the playing-time model v1 (PR #261) and the rerun on it found **no fair get without a core player**:
+  Winker, Gil, Musgrove are worth under 1 PAR in 2027 on v1, Sogard 6, Roupp 7, so no partner takes them at the 0.8
+  floor (0.6 and 0.7 find none either). The sheet (asOf Dec 17 UTC) is 11 salary moves; gets only means no pitch.
+  Added `coreAllowed` (`Finder.may_give`, the sheet's `allowCore`): Kyle names a core player who may go. With DL Hall:
+  one get, Reynolds for Musgrove + Hall (+43, 2027 -$7.4M, +$11-12.5M a season 2028-31). Asked Kyle on a card.
+- Owners: Rochester set to Brandon (U0C3VNNDLFN) from Justin's #general post of Sep 22 2026, "New redwings owner"
+  (found by the Justin-questions thread in the stored digest); Sacramento still waits on Kyle.
+- Kyle's card "Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?" (4:32 PM PST): **"Hold for now"**. PR
+  #254 stays open and unmerged; the Dec 11 sheet keeps running until Jan 1.
+- Merged main again after PR #258 (pitcher rates v1, 7:08 PM PST). A rerun on it: Hall no longer core, so Reynolds
+  for Musgrove + Hall is an ordinary get (+45, 0.84x) and three moves dump Hall. Not committed (his hold covers the
+  Hall deal); the committed sheet stays the 11 moves. Tables in `/mnt/project-files/mlb-trades/today-pitcher-rates-v1/`.
+- Merged main again (news watch #267, spring rerun #263, values v3 #269). Added `trades.realism.keep` (["DL Hall"],
+  `Finder.may_give`: never offered, wins over `coreAllowed`), so Kyle's hold stands now that Hall is not core. Sheet
+  rebuilt on v3: 4 gets, no core player: Reynolds (Syracuse) for Roupp + Musgrove (+44, 2027 -$7.4M, ratio 1.12),
+  Clemens (Lehigh Valley, skipped: its roster page 404s), Rodriguez (Reno) for Loftin + Spence (+32), Munoz (Columbus)
+  for Peterson at 50% + Mazur (+10); 15 moves not pitched. `pitchWhy` prints a near-zero salary as $0.0M. Asked Kyle
+  again on a card whether to merge.
+- Kyle's card (10:10 PM PST): **"Merge it, gets only"**. PR #254 merged; live with the jobs deploy from his PC (the
+  free-agent bids thread is arranging it; Actions is at its spending limit).
 
 ---
 
@@ -318,6 +384,9 @@ entries as they were written.
   same branch: the lottery left `desk.json` `windows` (`windowsNote`), and `carryMissedRosters` keeps a missed team from
   the last read (`carriedFrom`, `carried`). Also `lib/gwinnett.ts`'s pickups read `payload.rosters` from that snapshot,
   which is stored as `teams`: fixed, so the pickups see who is owned. Still on PR #246, held by Kyle.
+- Thu Dec 17: the audit's PR #271 merged its own once-a-day fix (`deskStartIfDue`, audit B-01); this branch took
+  main's version of the start and the guard, so PR #246 now holds only the missed-roster carry, the lottery page out and
+  `ownedOnAaa`'s key (`teams`; #268's pitching plan reads it too). The desk read 16 times a day Dec 11-16.
 
 ---
 

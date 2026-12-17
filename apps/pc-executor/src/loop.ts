@@ -1,3 +1,8 @@
+import { pacificStamp } from "@fa/core";
+
+/** The time on each console line, as Kyle reads it on his PC: Pacific (audit B-39). */
+const stamp = () => pacificStamp(new Date(), { seconds: true });
+
 /** Something only Kyle can fix (no DATABASE_URL, a league not seeded, a migration not run): the loop stops on it. */
 export class SetupError extends Error {
   override name = "SetupError";
@@ -32,7 +37,7 @@ export async function loopEvery(
       await pass();
     } catch (e) {
       if (e instanceof SetupError) throw e;
-      log(`${new Date().toISOString()} the pass failed, trying again in ${everySeconds} s: ${(e as Error).message}`);
+      log(`${stamp()} the pass failed, trying again in ${everySeconds} s: ${(e as Error).message}`);
     }
   }
 }
@@ -46,7 +51,7 @@ async function waitForNext(totalMs: number, sleep: (ms: number) => Promise<void>
     if (!wake || waited >= totalMs) continue;
     try {
       if (await wake.check()) {
-        log(`${new Date().toISOString()} a move was just approved: running a pass now`);
+        log(`${stamp()} a move was just approved: running a pass now`);
         return;
       }
     } catch {

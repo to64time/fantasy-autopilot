@@ -2,6 +2,9 @@
  * Settings and registry edits made at the same moment (audit BUG-050): two quick 👎 taps, or a Settings save during a
  * reaction, each read the whole JSON column and wrote it back, so one edit was lost. Each edit now runs in a
  * transaction holding the league's row (SELECT ... FOR UPDATE), so both land.
+ *
+ * These check the behaviour only: PGlite runs one transaction at a time, so they pass with the lock removed (audit
+ * H-04). The lock itself is checked in `race-guards.test.ts`.
  */
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";

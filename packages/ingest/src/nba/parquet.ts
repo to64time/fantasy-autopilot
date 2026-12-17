@@ -5,7 +5,7 @@
 import { parquetRead, parquetReadObjects } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
 import type { Row } from "../csv";
-import { assertTermsChecked } from "../sources";
+import { assertTermsChecked, redactUrl } from "../sources";
 
 const fileOf = (bytes: Uint8Array | ArrayBuffer): ArrayBuffer =>
   bytes instanceof ArrayBuffer ? bytes : (bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -74,8 +74,11 @@ export async function fetchBytes(url: string, opts: { timeoutMs?: number } = {})
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 120_000);
   try {
     const res = await fetch(url, { headers: { "user-agent": "fantasy-autopilot/0.1 (personal, non-commercial)" }, signal: ctrl.signal, redirect: "follow" });
-    if (!res.ok) throw new Error(`GET ${url} -> ${res.status} ${res.statusText}`);
-    return { url, bytes: new Uint8Array(await res.arrayBuffer()), fetchedAt: new Date() };
+    if (!res.ok) throw new Error(`GET ${redactUrl(url)} -> ${res.status} ${res.statusText}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    // An empty 200 is never a parquet file (audit R-26).
+    if (!bytes.length) throw new Error(`GET ${redactUrl(url)} -> ${res.status}, but the body is empty: not used`);
+    return { url, bytes, fetchedAt: new Date() };
   } finally {
     clearTimeout(timer);
   }

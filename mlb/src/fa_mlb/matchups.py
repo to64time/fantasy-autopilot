@@ -22,8 +22,10 @@ import duckdb
 import numpy as np
 import pyarrow as pa
 
+from .http import write_atomic
 from . import scoring, starts
 from .pitches import store_dir as pitch_store
+from .sql import lit_list
 
 WOBA_W = {"ubb": 0.69, "hbp": 0.72, "b1": 0.88, "b2": 1.25, "b3": 1.58, "hr": 2.03}
 PRIOR_SEASON_WEIGHT = 0.3
@@ -77,7 +79,7 @@ def plate_appearances(con: duckdb.DuckDBPyConnection, seasons: list[int], store:
       create or replace table pa_game as
       select game_pk, game_date::date as day, season,
              case when inning_topbot = 'Top' then 'away' else 'home' end as bat_side, p_throws as hand, {COUNT_SQL}
-      from read_parquet({files!r}) where game_type = 'R'
+      from read_parquet({lit_list(files)}) where game_type = 'R'
       group by all
     """)
     _x(con, f"""
@@ -86,7 +88,7 @@ def plate_appearances(con: duckdb.DuckDBPyConnection, seasons: list[int], store:
              case when inning_topbot = 'Top' then 'home' else 'away' end as field_side,
              arg_min(pitcher, at_bat_number * 1000 + pitch_number) as pitcher,
              arg_min(p_throws, at_bat_number * 1000 + pitch_number) as hand
-      from read_parquet({files!r}) where game_type = 'R' and inning = 1
+      from read_parquet({lit_list(files)}) where game_type = 'R' and inning = 1
       group by all
     """)
 
@@ -436,7 +438,7 @@ def constants() -> dict:
 
 def save_model(model: MatchupModel, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(model.to_json(), indent=2) + "\n")
+    write_atomic(path, json.dumps(model.to_json(), indent=2) + "\n")
 
 
 def today() -> date:
@@ -479,7 +481,7 @@ def pitcher_hands(seasons: list[int], pitch_root: Path | None = None, aaa_season
     files += [str(root / "level=AAA" / f"season={s}" / "pitches.parquet") for s in (aaa_seasons or [])
               if (root / "level=AAA" / f"season={s}" / "pitches.parquet").exists()]
     con = duckdb.connect()
-    rows = _x(con, f"select pitcher, mode(p_throws) from read_parquet({files!r}) where p_throws in ('L', 'R') group by 1")
+    rows = _x(con, f"select pitcher, mode(p_throws) from read_parquet({lit_list(files)}) where p_throws in ('L', 'R') group by 1")
     out: dict[str, list[int]] = {"L": [], "R": []}
     for pid, hand in rows:
         out[hand].append(int(pid))
@@ -570,5 +572,5 @@ def matchup_file(season: int, *, pitch_root: Path | None = None, store: Path | N
 def write_matchup_file(season: int, out: Path, **kw) -> dict:
     data = matchup_file(season, **kw)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    write_atomic(out, json.dumps(data, separators=(",", ":")) + "\n")
     return data

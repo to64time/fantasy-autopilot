@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import { type DeadlineOffer, type MlbDynastyFile, MLB_DYNASTY_FILE, buildDeadlinePlan, parseDeadlineConfig } from "../packages/planner/src/mlb/deadline";
 import type { BaseballDeskRead, BaseballStandings } from "../packages/planner/src/mlb/desk";
 import type { RostersSnapshot } from "../packages/planner/src/mlb/rivals";
+import { GWINNETT_MONEY_SOURCE, gwinnettMoney } from "../packages/rules/src/baseball-money";
 import { MLB_VALUES_FILE, type MlbValuesFile } from "../packages/planner/src/mlb/strength";
 import { fromProjectFile } from "./lib/baseball-roster-file";
 
@@ -44,7 +45,10 @@ if (payroll) {
   if (me) me.financials = { ...me.financials, "Total Payroll": { ...(me.financials["Total Payroll"] ?? {}), "2027": Number(payroll) } };
   if (desk?.myTeam) desk.myTeam.financials = { ...desk.myTeam.financials, "Total Payroll": { ...(desk.myTeam.financials["Total Payroll"] ?? {}), "2027": Number(payroll) } };
 }
-const config = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), deskJson);
+const parsed = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), deskJson);
+// The tax line and Kyle's allowance come from the offseason plan file, the one place they are written (audit H-14).
+const inForce = gwinnettMoney(json(GWINNETT_MONEY_SOURCE), parsed.season);
+const config = { ...parsed, money: { ...parsed.money, taxLine: inForce.taxLine, overMax: inForce.overMax } };
 const values = json(MLB_VALUES_FILE(2027)) as MlbValuesFile;
 const dynasty = json(MLB_DYNASTY_FILE(2027)) as MlbDynastyFile;
 const moves = json("leagues/baseball/offseason-moves.json") as { bids?: Array<{ player: string; fodsId?: string; role?: string; years?: number; aav?: number }>; tenders?: { tender?: Array<{ expected?: number }> } };

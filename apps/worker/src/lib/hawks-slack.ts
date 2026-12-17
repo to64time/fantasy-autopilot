@@ -20,6 +20,7 @@
  * token Slack refuses raises a non-blocking `slack-login-required` exception (the lineups never stop for it), resolved
  * on the next good read. Reads only: nothing is ever posted to Slack.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { type SlackConversation, type SlackMessage, type SlackReader, type SlackUser, SlackAuthError } from "@fa/connector-slack";
 import { type Db, exceptions, leagues, raiseException, resolveException, snapshots } from "@fa/db";
@@ -55,7 +56,12 @@ export const PUSH_RETRY_MS = 24 * 3_600_000;
 /** `hawks-talk-pushed`: the posts already pushed, and those whose push failed and is tried again (since when). */
 export interface TalkPushedSnapshot {
   ids: string[];
-  pending?: Array<{ id: string; since: string }>;
+  /**
+   * `unread`: marked when the read stored the post's message, before any push was worked out (audit R-06). A read that
+   * threw after storing its messages used to lose their pushes for good: the next hour they were no longer new. The
+   * next read rebuilds the talk and pushes what these posts are owed, once.
+   */
+  pending?: Array<{ id: string; since: string; unread?: true }>;
 }
 
 export interface SlackMessagesSnapshot {
@@ -66,10 +72,20 @@ export interface SlackMessagesSnapshot {
   /** The newest message's instant among every message seen in this read (new or not). */
   newest?: string;
   messages: SlackMessage[];
-  conversations: SlackConversation[];
-  users: SlackUser[];
+  /**
+   * The workspace's directories, stored only when they differ from the last batch's (`directory` names the version;
+   * audit P-05: every batch used to repeat both lists, most of the archive's size). No reader takes them from here:
+   * each read asks Slack for the live lists.
+   */
+  conversations?: SlackConversation[];
+  users?: SlackUser[];
+  /** A hash of the directories as of this read. */
+  directory?: string;
   backfill?: boolean;
 }
+
+/** The version of a workspace's directories: the same lists give the same hash. */
+export const directoryHash = (conversations: readonly unknown[], users: readonly unknown[]): string => createHash("sha256").update(JSON.stringify([conversations, users])).digest("hex").slice(0, 16);
 
 export interface SlackConfig {
   workspace?: string;
@@ -228,15 +244,6 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const fresh = read.messages.filter((m) => !known.has(m.id));
   const [conversations, users] = await Promise.all([deps.client.conversations(), deps.client.users()]);
   const newestSeen = [prev?.payload.newest, ...read.messages.map((m) => m.at)].filter((x): x is string => !!x).sort().at(-1);
-  if (fresh.length || backfill) {
-    const payload: SlackMessagesSnapshot = { since: afterDay, readAt: deps.now.toISOString(), count: fresh.length, ...(newestSeen ? { newest: newestSeen } : {}), messages: fresh, conversations, users, ...(backfill ? { backfill: true } : {}) };
-    await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: SLACK_MESSAGES_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload });
-  }
-  // A good read closes the "sign in" exception, if one was open.
-  const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(eq(exceptions.leagueId, HAWKS), eq(exceptions.kind, SLACK_EXCEPTION), eq(exceptions.status, "open")));
-  for (const e of open) await resolveException(db, e.id, `Slack read again at ${deps.now.toISOString()}`);
-
-  const prevTalk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
   // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
   // like the backfill, it pushes nothing, so days-old posts never arrive as a burst of "new" pushes.
   const truncated = (read as { truncated?: boolean }).truncated === true;
@@ -245,8 +252,30 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   // the next hour they were no longer fresh and the push was lost for good). Tried again for a day, then dropped.
   const waiting = (sent?.payload.pending ?? []).filter((w) => deps.now.getTime() - Date.parse(w.since) < PUSH_RETRY_MS);
   const newTalk = fresh.length > 0 && !backfill && !truncated;
-  // Rebuilt on new messages, and at least once a Pacific day so posts leave the window as they age past it.
-  const rebuild = fresh.length > 0 || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now);
+  // Before the messages are stored, their posts are marked as owed a push (audit R-06): if this read throws between
+  // storing them and recording what it pushed, the next read finds them here and pushes them then, each once. The
+  // record written after the pushes replaces this one.
+  let marked = false;
+  if (newTalk && deps.push !== false) {
+    const have = new Set(waiting.map((w) => w.id));
+    const pending = [...waiting, ...fresh.filter((m) => !have.has(m.id)).map((m) => ({ id: m.id, since: deps.now.toISOString(), unread: true as const }))];
+    // A millisecond before the read's own time, so the record written after the pushes is the newer one.
+    await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: new Date(deps.now.getTime() - 1), payload: { ids: sent?.payload.ids ?? [], pending } satisfies TalkPushedSnapshot });
+    marked = true;
+  }
+  if (fresh.length || backfill) {
+    const directory = directoryHash(conversations, users);
+    const payload: SlackMessagesSnapshot = { since: afterDay, readAt: deps.now.toISOString(), count: fresh.length, ...(newestSeen ? { newest: newestSeen } : {}), messages: fresh, ...(prev?.payload.directory === directory ? {} : { conversations, users }), directory, ...(backfill ? { backfill: true } : {}) };
+    await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: SLACK_MESSAGES_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload });
+  }
+  // A good read closes the "sign in" exception, if one was open.
+  const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(eq(exceptions.leagueId, HAWKS), eq(exceptions.kind, SLACK_EXCEPTION), eq(exceptions.status, "open")));
+  for (const e of open) await resolveException(db, e.id, `Slack read again at ${deps.now.toISOString()}`);
+
+  const prevTalk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
+  // Rebuilt on new messages, at least once a Pacific day so posts leave the window as they age past it, and when an
+  // earlier read stored messages and stopped before it built the talk with them (`unread`, audit R-06).
+  const rebuild = fresh.length > 0 || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now) || waiting.some((w) => w.unread);
   // The league map (about 500 KB) only when this read uses it: a rebuild or a push. A quiet hour, 18 reads a day,
   // used to download it for nothing (audit, Dec 1 2026).
   const needMap = rebuild || ((newTalk || waiting.length > 0) && deps.push !== false);
@@ -494,7 +523,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     waitAll(summerDue.slice(MAX_SUMMER_PUSHES).map((p) => p.postId));
     for (const p of otherDue.slice(0, MAX_OTHER_LEAGUE_PUSHES)) await send(p.postId, () => (deps.notifyOtherLeague ?? deps.notify)(p));
     waitAll(otherDue.slice(MAX_OTHER_LEAGUE_PUSHES).map((p) => p.postId));
-    if (pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
+    if (marked || pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
       await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed], ...(pending.length ? { pending } : {}) } satisfies TalkPushedSnapshot });
     }
     const more = due.length - Math.min(due.length, MAX_PUSHES);

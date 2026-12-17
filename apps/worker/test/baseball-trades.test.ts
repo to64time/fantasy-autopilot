@@ -6,14 +6,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { RecordedSlack, type SentDm, type SlackIdentity, type SlackMessage } from "@fa/connector-slack";
-import { actions, autopilotDecisions, leagues, transition } from "@fa/db";
+import { actions, applyDecision, autopilotDecisions, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND } from "@fa/planner/mlb-desk";
 import { BASEBALL_TRADE_TALKS_KIND, type TradeAgentConfig, type TradeSheet } from "@fa/planner/mlb-trade-agent";
 import { and, eq } from "drizzle-orm";
 import { readBaseballSlack } from "../src/lib/baseball-slack";
-import { GWINNETT, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
+import { CANNOT_SEND, GWINNETT, loadTradeProtections, openBidsHeld, planBaseballPitches, sendBaseballPitches, trackBaseballTalks } from "../src/lib/baseball-trades";
 
 const NOW = new Date("2026-12-11T18:00:00Z"); // 10 AM PST
 const sheet: TradeSheet = {
@@ -34,6 +34,9 @@ const sheet: TradeSheet = {
       neutralBalanceM: 0.3,
       mayLookLopsided: false,
       salary2027M: -6.2,
+      lineupPar2027: 40,
+      fills2027: "SP",
+      partnerTalentRatio: 1.1,
       givesCore: [],
       priority: 1,
     },
@@ -100,6 +103,11 @@ describe("Gwinnett's trade agent", () => {
     expect((row!.payload as { text: string }).text).toBe("Would you do Jake Cronenworth + Joe Musgrove for Drew Rasmussen, with me covering 50% of Jake Cronenworth's salary?");
     expect(pushes.map((p) => p.title)).toEqual(["Trade pitch to Durham Bulls: approve to send"]);
     expect(pushes[0]!.body).toContain("from your AAA Slack, as you, to Durham Bulls (Mike)");
+    // Why it was picked (round 2, Dec 16 2026), after the message; no token line when the token is set.
+    expect(pushes[0]!.body).toContain(
+      "salary?\n\nGwinnett: Drew Rasmussen starts at SP in 2027, +40 lineup points in 2027, 2027 salary -$6.2M. Durham Bulls: +$11.5M of value by their own reading, 1.10x the talent they send, salary aside.",
+    );
+    expect(pushes[0]!.body).not.toContain(CANNOT_SEND);
     expect(armed).toEqual([row!.id]);
     const journal = await db.select().from(autopilotDecisions).where(and(eq(autopilotDecisions.leagueId, GWINNETT), eq(autopilotDecisions.kind, "trade_pitch")));
     expect(journal.map((j) => j.outcome)).toEqual(["ask"]);
@@ -109,6 +117,54 @@ describe("Gwinnett's trade agent", () => {
     expect(again.result?.skipped.map((s) => s.why)).toEqual(["already waiting for your Approve or for the send"]);
     expect(pushes).toHaveLength(1);
     await close();
+  });
+
+  it("says in the push when an Approve cannot send yet", async () => {
+    const { db, close, deps, pushes } = await setup();
+    await planBaseballPitches(db, { ...deps, anyHour: true, sendReady: false });
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]!.body.endsWith(`\n\n${CANNOT_SEND}`)).toBe(true);
+    await close();
+  });
+
+  it("never records a pitch that sends a player Kyle keeps, and holds a pitch to the 2027 ceiling (audit B-14, B-62, B-64)", async () => {
+    const protect = { keep: ["Joe Musgrove"], core: [], ceiling: 264_000_000, season: 2027 };
+    const a = await setup();
+    const kept = await planBaseballPitches(a.db, { ...a.deps, anyHour: true, protect });
+    expect(kept.recorded).toEqual([]);
+    expect(kept.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/Joe Musgrove is kept: never offered until Kyle says/)]);
+    expect(await gwRows(a.db)).toEqual([]);
+    expect(a.pushes).toEqual([]);
+    await a.close();
+
+    // A deal that adds 2027 salary: FODS's payroll from the desk's read plus the open bids against the ceiling.
+    const adds = { ...sheet, offers: [{ ...sheet.offers[0]!, salary2027M: 5 }] };
+    const open = { keep: [], core: [], ceiling: 264_000_000, season: 2027 };
+    const b = await setup();
+    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/2027 payroll is not known/)]);
+    const desk = (payroll: number) =>
+      saveSnapshot(b.db, {
+        source: "fods",
+        kind: BASEBALL_DESK_READ_KIND,
+        fetchedAt: new Date(NOW.getTime() - 60_000),
+        payload: { readAt: new Date(NOW.getTime() - 60_000).toISOString(), myTeam: { team: "Gwinnett Stripers", players: [{ id: "p-cron", name: "Jake Cronenworth" }, { id: "p-mus", name: "Joe Musgrove" }], financials: { "Total Payroll": { "2027": payroll } } }, activity: [], calendars: [], windows: {}, missed: [] },
+      });
+    await desk(252_000_000);
+    // An open bid of $8M holds its place: 252 + 8 + 5 is over 264.
+    const bid = await recordIntent(b.db, { leagueId: GWINNETT, period: { season: 2027, date: "2026-12-11" }, type: "fa_bid", payload: { player: "Chris Sale", years: 1, aav: 8_000_000 }, actor: "baseball-offseason", firstStep: { to: "awaiting_approval", actor: "notifier" } });
+    expect(await openBidsHeld(b.db)).toBe(8_000_000);
+    const over = await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open });
+    expect(over.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/would take 2027 payroll to \$265\.0M with the open bids, over the \$264\.0M ceiling/)]);
+    // The bid rejected, the same deal fits.
+    await applyDecision(b.db, { actionIds: [bid.action.id], decision: "reject", actor: "kyle:site" });
+    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).recorded).toHaveLength(1);
+    await b.close();
+  });
+
+  it("pitches nothing when the kept names cannot be read, and reads them from the plan files", async () => {
+    expect(loadTradeProtections()).toMatchObject({ ceiling: 264_000_000, season: 2027 });
+    expect(loadTradeProtections().keep).toContain("DL Hall");
+    expect(() => loadTradeProtections(() => "{}")).toThrow(/offseason plan/);
   });
 
   it("picks nothing outside the pick hours", async () => {
@@ -131,7 +187,7 @@ describe("Gwinnett's trade agent", () => {
     expect(sent).toEqual([]);
     // The right token: sent once, re-read, confirmed with the DM's ref.
     const r = await sendBaseballPitches(db, { now: NOW, token: "xoxp-y", workspace: AAA, sender: fakeSender({}, sent) });
-    expect(r).toEqual([{ actionId: row!.id, outcome: "confirmed", note: "sent to Durham Bulls" }]);
+    expect(r).toEqual([{ actionId: row!.id, outcome: "confirmed", sent: "yes", note: "sent to Durham Bulls" }]);
     expect(sent).toEqual([{ to: "U0AH3F44V44", text: (row!.payload as { text: string }).text }]);
     const [after] = await gwRows(db);
     expect([after!.status, after!.platformRef]).toEqual(["confirmed", "D0DURHAM1:1765476000.000100"]);

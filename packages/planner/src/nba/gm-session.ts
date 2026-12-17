@@ -12,6 +12,7 @@
  * session submits with, and the weekly report's lines. Nothing here decides a trade's worth: that is the grade's.
  */
 import { z } from "zod";
+import { protectedLastName, protectedNamedIn, protectedNameWords } from "@fa/core";
 import { nbaNameKey } from "./league";
 import type { TalkPost } from "./league-talk";
 import type { TradeOffer } from "./trade-offers";
@@ -136,12 +137,68 @@ export interface GmReplyCheck {
   post?: TalkPost;
 }
 
+/** What the worker knows that the words are checked against (audit S-02). */
+export interface GmReplyContext {
+  /** Kyle's protected players (`autopilot.json` `limits.untouchable`): no drafted message names one, whatever its kind. */
+  untouchable?: readonly string[];
+  /**
+   * The players on the two rosters (Kyle's and that owner's), by name. Without it (no league map stored) a word with a
+   * capital inside a sentence stands for a player, which refuses more.
+   */
+  rosterNames?: readonly string[];
+}
+
+const isPickName = (n: string) => /\b(1st|2nd)\b/i.test(n);
+/** A pick in a message's words: a year, "1st", "first-round", "a first", "pick", "swap". */
+const PICK_WORDS = /\b20[2-4]\d\b|\b(1st|2nd)s?\b|\b(first|second)[- ]round(er)?s?\b|\b(firsts|seconds|picks?|swaps?)\b|\b(a|an|my|your|the|two|three|2|3|another|future) (first|second)\b/i;
+/** An offer in a message's words: someone sends, gives, trades or takes something. */
+const OFFER_WORDS = /\b(i'?d|i would|i'?ll|i will|i can|i could|we could|we can|would you|could you|will you|can you|you could|you can|let'?s|lets)\s+(also\s+|just\s+|still\s+|happily\s+|gladly\s+)?(send|give|trade|swap|move|deal|offer|do|take|include|add|throw in|part with)\b|\bstraight up\b|\bin exchange\b|\bin return\b|\band it'?s done\b|\bcounter\b/i;
+
+/** The words of a message, a possessive set aside ("Poeltl's" is "poeltl"). */
+const messageWords = (text: string) => protectedNameWords(text.replace(/['’‘`]s?(?![a-z])/gi, " "));
+
+/** Words that start with a capital inside a sentence: what stands for a player when no roster is at hand. */
+function capitalWords(text: string): string[] {
+  const out: string[] = [];
+  for (const sentence of text.split(/[.!?\n]+/)) {
+    const words = sentence.trim().split(/\s+/).slice(1);
+    for (const w of words) if (/^[A-Z][a-z]/.test(w)) out.push(...protectedNameWords(w));
+  }
+  return out.filter((w) => w !== "i" && w.length > 1);
+}
+
+/**
+ * Whether a message's words propose a trade (audit S-02): it names an asset (a player on either roster, or a pick) and
+ * either offers something ("I'd send you", "straight up") or sets an asset against another with "for" ("Smith for
+ * Jones", "a first for Banchero"). Thanks "for" something, or a player named with no exchange, is not a trade.
+ */
+export function namesATrade(text: string, rosterNames?: readonly string[]): boolean {
+  const words = messageWords(text);
+  const players = new Set(rosterNames ? rosterNames.filter((n) => !isPickName(n)).map(protectedLastName).filter((l) => l.length > 1) : capitalWords(text));
+  const pickAt = (i: number) => PICK_WORDS.test(words.slice(Math.max(0, i - 1), i + 1).join(" ")) || PICK_WORDS.test(words[i]!);
+  const asset = words.map((w, i) => players.has(w) || pickAt(i));
+  if (!asset.some(Boolean)) return false;
+  if (OFFER_WORDS.test(text.replace(/[’‘`]/g, "'"))) return true;
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] !== "for") continue;
+    const before = asset.slice(Math.max(0, i - 4), i).some(Boolean);
+    const after = asset.slice(i + 1, i + 6).some(Boolean);
+    if (before && after) return true;
+  }
+  return false;
+}
+
 /**
  * The checks a reply passes before anything is graded: it answers another owner's post in Kyle's one-to-one DM with
  * him (an owner the talk matched, never guessed), posted within `GM_REPLY_MAX_AGE_MS`, that Kyle has not answered
  * since; its words speak as Kyle (no AI, no pings, no links) and fit its kind. `posts` is the newest talk's.
+ *
+ * The words are checked as well as the fields (audit S-02, B-45): no message names a protected player; a reply or a
+ * decline proposes no trade; a counter or an accept names every graded player (by last name, a suffix set aside) and
+ * pick (its year and round), and no other player of the two rosters and no other pick, so what Approve sends is the
+ * trade that was graded.
  */
-export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply, posts: readonly TalkPost[], now: Date): GmReplyCheck {
+export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply, posts: readonly TalkPost[], now: Date, ctx: GmReplyContext = {}): GmReplyCheck {
   const reasons: string[] = [];
   if (!DM_ID.test(conv.conv)) reasons.push("only a one-to-one DM gets a drafted reply (the send token posts to one owner's DM)");
   if (!reply.replyTo.startsWith(`${conv.conv}:`)) reasons.push(`its post ${reply.replyTo} is not in ${conv.conv}`);
@@ -157,17 +214,69 @@ export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply,
   }
   if (NOT_KYLE.test(reply.text)) reasons.push("the message must speak as Kyle (no mention of Claude, an assistant, a bot or the autopilot)");
   if (PINGS.test(reply.text)) reasons.push("no mentions, channel pings or links in a reply");
+  const kept = protectedNamedIn(reply.text, ctx.untouchable ?? []);
+  if (kept) reasons.push(`the message names ${kept}, who is untouchable: Kyle writes any message about him himself`);
   const trade = reply.kind === "trade_counter" || reply.kind === "trade_accept";
   if (trade && (!reply.give.length || !reply.get.length)) reasons.push(`${reply.kind} names both sides (give and get), so the grade can check it`);
   if (!trade && (reply.give.length || reply.get.length)) reasons.push(`${reply.kind} names no trade: a trade goes as trade_counter or trade_accept`);
   if (reply.kind === "dm_reply" && TRADE_WORDS.test(reply.text)) reasons.push("its words read as a trade: send it as trade_counter or trade_accept with give and get, so the grade checks it");
+  else if (!trade && namesATrade(reply.text, ctx.rosterNames)) reasons.push("its words propose a trade (players or picks one for another): send it as trade_counter or trade_accept with give and get, so the grade checks it");
   if (trade) {
-    const named = (names: readonly string[]) => names.filter((n) => !/\b(1st|2nd)\b/i.test(n)).map((n) => n.split(" ").at(-1)!.toLowerCase());
-    const text = reply.text.toLowerCase();
-    const missing = [...named(reply.give), ...named(reply.get)].filter((last) => !text.includes(last));
+    const words = new Set(messageWords(reply.text));
+    const graded = [...reply.give, ...reply.get];
+    const lasts = graded.filter((n) => !isPickName(n)).map(protectedLastName);
+    const missing = lasts.filter((last) => !words.has(last));
     if (missing.length) reasons.push(`the message does not name every player in the trade (${missing.join(", ")}): what Approve sends must be the trade graded`);
+    // Every graded pick by its year and round; no year or pick the grade did not see.
+    const picks = graded.filter(isPickName).map((n) => ({ name: n, year: n.match(/\b20\d\d\b/)?.[0], round: /\b1st\b/i.test(n) ? "1st" : "2nd" }));
+    const says = (round: string) => (round === "1st" ? /\b(1sts?|firsts?)\b/i : /\b(2nds?|seconds?)\b/i).test(reply.text);
+    const unsaid = picks.filter((p) => (p.year && !words.has(p.year)) || !says(p.round)).map((p) => p.name);
+    if (unsaid.length) reasons.push(`the message does not name every pick in the trade by its year and round (${unsaid.join(", ")})`);
+    const years = new Set(picks.map((p) => p.year));
+    const otherYears = [...new Set(reply.text.match(/\b20[2-4]\d\b/g) ?? [])].filter((y) => !years.has(y));
+    if (picks.length && otherYears.length) reasons.push(`the message names a year the graded picks do not have (${otherYears.join(", ")})`);
+    if (!picks.length && PICK_WORDS.test(reply.text)) reasons.push("the message names a pick, and the trade graded has none");
+    const others = [...new Set((ctx.rosterNames ?? []).filter((n) => !isPickName(n)))].filter((n) => {
+      const last = protectedLastName(n);
+      return last.length > 1 && words.has(last) && !lasts.includes(last);
+    });
+    if (others.length) reasons.push(`the message names a player the graded trade does not have (${others.slice(0, 4).join(", ")}): what Approve sends must be the trade graded`);
   }
   return { ok: !reasons.length, reasons, ...(post ? { post } : {}), ...(post?.withTeamId ? { to: conv.conv, teamId: post.withTeamId, team: post.withTeamName ?? post.teamName ?? "" } : {}) };
+}
+
+/** A hand-off's clock may run this far ahead of the worker's. */
+export const GM_CLOCK_SLACK_MS = 15 * 60_000;
+/** A hand-off older than this is not taken: its replies were drafted on an old talk. */
+export const GM_DRAFT_MAX_AGE_MS = 48 * 3_600_000;
+
+/**
+ * The hand-off's two times held to the clock (audit B-46). `ranAt` in the future or older than
+ * `GM_DRAFT_MAX_AGE_MS` refuses the output whole. `readThrough` is never later than now, than `ranAt` or than the
+ * newest post in the stored talk (when one is given): a later one is brought down to that with a note, so the next
+ * session and every chat re-read rather than skip DMs.
+ */
+export function boundGmTimes(session: GmSession, now: Date, posts?: ReadonlyArray<Pick<TalkPost, "at">>): { session: GmSession; refuse: string[]; notes: string[] } {
+  const refuse: string[] = [];
+  const notes: string[] = [];
+  const ran = Date.parse(session.ranAt);
+  if (ran > now.getTime() + GM_CLOCK_SLACK_MS) refuse.push(`ranAt ${session.ranAt} is in the future`);
+  else if (now.getTime() - ran > GM_DRAFT_MAX_AGE_MS) refuse.push(`ranAt ${session.ranAt} is more than ${GM_DRAFT_MAX_AGE_MS / 3_600_000} hours old`);
+  const newest = posts?.length ? Math.max(...posts.map((p) => Date.parse(p.at)).filter(Number.isFinite)) : Number.POSITIVE_INFINITY;
+  const limits: Array<[number, string]> = [
+    [now.getTime(), "now"],
+    [Math.min(ran, now.getTime()), "the session's own run time"],
+    [newest, "the newest post in the stored talk"],
+  ];
+  let through = Date.parse(session.readThrough);
+  for (const [limit, what] of limits) {
+    if (Number.isFinite(limit) && through > limit) {
+      notes.push(`readThrough ${session.readThrough} is later than ${what}: taken as ${new Date(limit).toISOString()}`);
+      through = limit;
+    }
+  }
+  const bounded = through === Date.parse(session.readThrough) ? session : { ...session, readThrough: new Date(through).toISOString() };
+  return { session: bounded, refuse, notes };
 }
 
 /**
@@ -230,6 +339,8 @@ export interface GmSessionRecord {
   rulings: GmRulingResult[];
   /** Did Kyle's summary push go out. */
   pushed: boolean;
+  /** What the intake changed in the hand-off's times, and why (`boundGmTimes`). */
+  timeNotes?: string[];
 }
 
 const clip = (t: string, n: number) => {

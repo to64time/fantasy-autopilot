@@ -144,3 +144,32 @@ export function browserlessEndpoint(base: string, token: string): string {
   u.searchParams.set("token", token);
   return u.toString();
 }
+
+/**
+ * Error text with the Browserless token cut out (audit S-05): the token's own value wherever it stands (plain or
+ * URL-encoded) and the value of any `token=` parameter, whatever the address's scheme. Playwright strips the query from
+ * a `wss://` endpoint in its errors but prints an `https://` one whole, and that text goes into exceptions, pushes and
+ * the run log.
+ */
+export function scrubBrowserlessToken(text: string, token: string | undefined): string {
+  let out = text;
+  for (const t of token ? [token, encodeURIComponent(token)] : []) if (t) out = out.split(t).join("[token]");
+  return out.replace(/([?&;]token=)[^&\s"'<>)]+/gi, "$1[token]");
+}
+
+/** An error with the token cut from its message and stack (the same error object when nothing was cut). */
+export function scrubBrowserlessError(e: unknown, token: string | undefined): unknown {
+  if (!(e instanceof Error)) return typeof e === "string" ? scrubBrowserlessToken(e, token) : e;
+  const message = scrubBrowserlessToken(e.message, token);
+  const stack = e.stack ? scrubBrowserlessToken(e.stack, token) : e.stack;
+  if (message === e.message && stack === e.stack) return e;
+  try {
+    e.message = message;
+    if (stack) e.stack = stack;
+    return e;
+  } catch {
+    const copy = new Error(message);
+    copy.name = e.name;
+    return copy;
+  }
+}

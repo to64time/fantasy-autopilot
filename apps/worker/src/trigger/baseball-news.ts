@@ -12,6 +12,7 @@ import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
+import { tomorrowBy, withHeartbeat } from "../lib/watchdog";
 import { GWINNETT } from "../lib/gwinnett";
 import { push } from "../lib/push";
 import { BASEBALL_NEWS_TASK, type NewsSlot, runBaseballNews } from "../lib/baseball-news";
@@ -23,28 +24,41 @@ export const baseballNews = task({
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 2 },
   maxDuration: 180,
-  run: async (payload: { reason?: string; slot?: NewsSlot; force?: boolean } | undefined) => {
-    const { db, close } = openPostgres(env.databaseUrl());
-    try {
-      const r = await runBaseballNews(db, {
-        now: new Date(),
-        ...(payload?.slot ? { slot: payload.slot } : {}),
-        fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent(), budgetMs: 75_000 }),
-        notify: async (p) => {
-          await push(
-            db,
-            { leagueId: GWINNETT, group: "intel", kind: "baseball-news", path: "/baseball/news" },
-            { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the news page.`, priority: p.priority, tags: ["baseball"] } },
-            { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
-          );
-        },
-        warn: (m, d) => logger.warn(m, d ?? {}),
-        ...(payload?.force ? { force: true } : {}),
-      });
-      logger.info("gwinnett news", { reason: payload?.reason, note: r.note, urls: r.urls, items: r.news?.items.length ?? 0 });
-      return { note: r.note };
-    } finally {
-      await close();
-    }
-  },
+  run: async (payload: { reason?: string; slot?: NewsSlot; force?: boolean } | undefined) => 
+    withHeartbeat(
+      {
+        task: BASEBALL_NEWS_TASK,
+        leagueId: null,
+        ...(payload?.reason ? { reason: payload.reason } : {}),
+        databaseUrl: env.databaseUrl(),
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+        // The watchdog's view (audit R-04): a run that throws leaves no heartbeat; the next morning read is due tomorrow.
+        beat: () => ({ nextBy: tomorrowBy(new Date(), env.timezone(), "13:00").toISOString() }),
+      },
+      async () => {
+      const { db, close } = openPostgres(env.databaseUrl());
+      try {
+        const r = await runBaseballNews(db, {
+          now: new Date(),
+          ...(payload?.slot ? { slot: payload.slot } : {}),
+          fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent(), budgetMs: 75_000 }),
+          notify: async (p) => {
+            await push(
+              db,
+              { leagueId: GWINNETT, group: "intel", kind: "baseball-news", path: "/baseball/news" },
+              { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the news page.`, priority: p.priority, tags: ["baseball"] } },
+              { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
+            );
+          },
+          warn: (m, d) => logger.warn(m, d ?? {}),
+          ...(payload?.force ? { force: true } : {}),
+        });
+        logger.info("gwinnett news", { reason: payload?.reason, note: r.note, urls: r.urls, items: r.news?.items.length ?? 0 });
+        return { note: r.note };
+      } finally {
+        await close();
+      }
+      },
+    ),
 });

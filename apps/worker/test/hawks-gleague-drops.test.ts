@@ -8,10 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RecordedBrowser, WAIVE_URL, waiveUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, history, leagues, snapshots, transition } from "@fa/db";
+import { actions, history, leagues, openExceptions, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
 
 type Db = Awaited<ReturnType<typeof openMemoryDb>>["db"];
@@ -140,9 +140,11 @@ describe("an approved drop on FODS", () => {
   const root = join(import.meta.dirname, "..", "..", "..");
   const waive = readFileSync(join(root, "fixtures/hawks/fods/waive-2026-12-07-chomche.html"), "utf8");
   const playerUrl = `https://frontofficedynastysports.com/nba/player/${CHOMCHE}`;
-  const player = "<html><body>YOU OWN THIS TEAM</body></html>";
+  const player = "<html><head><title>Ulrich Chomche - Front Office Dynasty</title></head><body>YOU OWN THIS TEAM</body></html>";
 
   async function approved(db: Db) {
+    // My Team read after the win: the executor checks his contract on it before the waive is sent (audit B-07).
+    await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { ...myTeam.page, units: [{ unit: "g-league", contracts: [...myTeam.page.units[0]!.contracts, { id: CHOMCHE, name: "Ulrich Chomche", tags: [] }] }] } });
     await recordGleagueDrops(db, { now: NOW, drops: [chomche], notify: async () => undefined });
     const [row] = await drops(db);
     await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
@@ -165,6 +167,48 @@ describe("an approved drop on FODS", () => {
       const kept = await db.select().from(snapshots).where(eq(snapshots.kind, "fods-page"));
       expect(kept.map((k) => k.periodKey).sort()).toEqual(["after-waive:/nba/player/" + CHOMCHE, "after-waive:/nba/waive", "after-waive:/nba/waive?player=" + CHOMCHE].sort());
       expect(gleagueOutcomePush(r!, "Ulrich Chomche")).toMatchObject({ title: "Hawks G League: Ulrich Chomche dropped" });
+    } finally {
+      await close();
+    }
+  });
+
+  it("a named drop is checked against My Team again when it is sent, and closed when the read cannot answer (audit B-07)", async () => {
+    const { db, close } = await setup();
+    try {
+      // Approved on the auction's word; My Team has not been read since the win, so his contract is not on record.
+      await recordGleagueDrops(db, { now: NOW, drops: [chomche], notify: async () => undefined });
+      const [row] = await drops(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
+      expect(r).toMatchObject({ outcome: "failed", posted: false, note: expect.stringMatching(/not on My Team's last read.*nothing was posted/) });
+      expect(b.posts).toEqual([]);
+      expect(await dropBlocked(db, "Narcisse Ngoy", NOW)).toMatch(/rookie deal or Peterson: never dropped/);
+      expect(await dropBlocked(db, "Darryn Peterson", NOW)).toMatch(/never dropped/);
+      // A read whose rows carry no tag list cannot rule a rookie deal out; an empty list on a full read can.
+      await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { units: [{ unit: "g-league", contracts: [{ id: CHOMCHE, name: "Ulrich Chomche" }] }, { unit: "two-way", contracts: [{ id: "t1", name: "Two Way", tags: [] }] }] } });
+      expect(await dropBlocked(db, "Ulrich Chomche", NOW)).toMatch(/no contract tags/);
+      expect(await dropBlocked(db, "Two Way", NOW)).toMatch(/not on a G-League contract/);
+      await snap(db, "fods-my-team", "2026-12-08T02:55:00Z", { page: { units: [{ unit: "g-league", contracts: [{ id: CHOMCHE, name: "Ulrich Chomche", tags: [] }] }] } });
+      expect(await dropBlocked(db, "Ulrich Chomche", NOW)).toBeUndefined();
+      // The same read three days on is too old to answer.
+      expect(await dropBlocked(db, "Ulrich Chomche", new Date(NOW.getTime() + 3 * 86_400_000))).toMatch(/over two days ago/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a waive FODS did not answer is failed as unverified and holds the Hawks' automation, never confirmed (audits B-03, B-26)", async () => {
+    const { db, close } = await setup();
+    try {
+      await approved(db);
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player }, () => {
+        throw new Error("net::ERR_TIMED_OUT");
+      });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
+      expect(r).toMatchObject({ outcome: "failed", posted: true, note: expect.stringMatching(/unverified/) });
+      expect((await drops(db))[0]).toMatchObject({ status: "failed" });
+      expect((await openExceptions(db, "hawks")).map((e) => e.kind)).toEqual(["unverified-write"]);
     } finally {
       await close();
     }
@@ -267,8 +311,8 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
       expect(again.plan?.drops).toBeUndefined();
       expect(await drops(db)).toHaveLength(1);
       // It goes to FODS without Kyle's tap, and is confirmed from the re-read.
-      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><body>YOU OWN THIS TEAM</body></html>" }, (_u, _f, pages) => {
-        pages.set(playerUrl, "<html><body>FREE AGENT</body></html>");
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><head><title>Ulrich Chomche - Front Office Dynasty</title></head><body>YOU OWN THIS TEAM</body></html>" }, (_u, _f, pages) => {
+        pages.set(playerUrl, "<html><head><title>Ulrich Chomche - Front Office Dynasty</title></head><body>FREE AGENT</body></html>");
         return '<script>showToast("Player waived", "success");</script>';
       });
       const [done] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
@@ -286,7 +330,7 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
     const { db, close } = await won();
     try {
       await planGleagueRun(db, { now: AFTER, policy: POLICY, messages: feed, notify: async () => undefined });
-      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><body>YOU OWN THIS TEAM</body></html>" });
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: "<html><head><title>Ulrich Chomche - Front Office Dynasty</title></head><body>YOU OWN THIS TEAM</body></html>" });
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: { ...POLICY, autoSwap: false } });
       expect(r).toMatchObject({ outcome: "failed", note: expect.stringMatching(/needs Kyle's own Approve; nothing was posted/) });
       expect(b.posts).toEqual([]);
@@ -304,7 +348,7 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
         .returning();
       const b = new RecordedBrowser({});
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
-      expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal.*never dropped by itself; nothing was posted/) });
+      expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal or Peterson: never dropped; nothing was posted/) });
       expect(b.posts).toEqual([]);
     } finally {
       await close();

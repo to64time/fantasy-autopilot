@@ -57,7 +57,13 @@ export class FantraxTransportError extends Error {
  * (`login|sign in|not logged`) did not match: an expired cookie then read as an ordinary API error, with no sign-in
  * alert (audit, Dec 1 2026; the code's exact spelling is from public Fantrax clients, not from a capture of ours).
  */
-export const isSignedOut = (text: string): boolean => /log(?:ged)?[ _-]?in|sign(?:ed)?[ _-]?in|not[ _-]?logged|unauthori[sz]ed|session[ _-]?expired/i.test(text);
+export const isSignedOut = (text: string): boolean =>
+  // Whole words only (audit B-25): "sign in" used to match inside "assigning", "re-signing" and "designing", so an
+  // ordinary page error read as a sign-in. Underscores count as separators here (codes), which `\b` alone does not do.
+  /(?<![a-z0-9])(?:log(?:ged)?[ _-]?in|sign(?:ed)?[ _-]?in|not[ _-]?logged(?:[ _-]?in)?|unauthori[sz]ed|not[ _-]?authori[sz]ed|session[ _-]?expired)(?![a-z0-9])/i.test(text);
+
+/** Fantrax's own code for a signed-out request, tested before the free text. */
+const SIGNED_OUT_CODE = /NOT_LOGGED_IN|LOGIN_REQUIRED|SESSION_EXPIRED/i;
 
 export class LoginRequiredError extends Error {
   /**
@@ -107,8 +113,12 @@ export class FantraxClient {
     if (!ALLOWED_METHODS.has(method)) throw new ForbiddenMethodError(method);
     const write = WRITE_METHODS.has(method);
     if (write && !this.opts.allowWrites) throw new ForbiddenMethodError(`${method} (writes are off for this client)`);
+    // The league is this client's, whatever the caller's data says (it used to win over `leagueId`), and a write never
+    // carries the commissioner's switch: Kyle is not the commissioner (audit S-07). Refused before anything is sent.
+    if (data.leagueId !== undefined && data.leagueId !== this.leagueId) throw new ForbiddenMethodError(`${method} (for league ${String(data.leagueId).slice(0, 40)}, not this client's)`);
+    if (write && data.adminMode !== undefined && data.adminMode !== false) throw new ForbiddenMethodError(`${method} (adminMode: commissioner controls are never used)`);
     this.calls.push({ method, write });
-    const body = { msgs: [{ method, data: { leagueId: this.leagueId, ...data } }] };
+    const body = { msgs: [{ method, data: { ...data, leagueId: this.leagueId, ...(write ? { adminMode: false } : {}) } }] };
     const res = await this.transport.post(requestUrl(this.leagueId), body);
     if (/\/login|signin/i.test(res.finalUrl)) throw new LoginRequiredError(`redirected to ${res.finalUrl}`);
     if (res.status === 401 || res.status === 403) throw new LoginRequiredError(`status ${res.status}`);
@@ -123,7 +133,7 @@ export class FantraxClient {
     const first = json.responses?.[0];
     const err = first?.pageError ?? json.pageError;
     if (err) {
-      if (isSignedOut(`${err.code} ${err.text}`)) throw new LoginRequiredError(err.text ?? err.code ?? "pageError");
+      if (SIGNED_OUT_CODE.test(err.code ?? "") || isSignedOut(`${err.code ?? ""} ${err.text ?? ""}`)) throw new LoginRequiredError(err.text ?? err.code ?? "pageError");
       throw new FantraxApiError(method, err.code ?? "pageError", err.text ?? "");
     }
     if (!first || first.data === undefined) throw new FantraxApiError(method, "empty", "no response data");

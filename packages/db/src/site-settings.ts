@@ -8,6 +8,7 @@
  * Trades are never on the ladder (every send is Kyle's) and neither are the Hawks' cap moves.
  */
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
+import { boundWaits } from "./locks";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
 import { type DeskDecisionRecord, type DpeRecord, type HoldChoiceRecord, type LeagueSettings, type OfferCloseRecord, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
@@ -40,6 +41,7 @@ export async function editLeagueSettings<T>(
   missing: (leagueId: string) => Error = (id) => new SettingsError(`league ${id} is not in the database`),
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    await boundWaits(tx);
     const [row] = await tx.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
     if (!row) throw missing(leagueId);
     const { next, result } = edit(row.settings ?? {});
@@ -250,11 +252,15 @@ export async function recordOfferClose(db: Db, leagueId: string, c: Omit<OfferCl
   const note = c.note === undefined ? undefined : text(c.note, "the note", 400);
   return editLeagueSettings<{ changed: boolean }>(db, leagueId, (current) => {
     const list = current.offerCloses ?? [];
+    // A row is its conversation and its team: keys written before audit B-48 carried the team only sometimes ("G1" or
+    // "G1|<team>"), so a close stored under either form is this row's, and Reopen removes both.
+    const conversation = (k: string) => k.split("|")[0];
+    const sameRow = (x: OfferCloseRecord) => x.teamId === teamId && conversation(x.key) === conversation(key);
     if (c.how === "open") {
-      const kept = list.filter((x) => x.key !== key);
+      const kept = list.filter((x) => !sameRow(x));
       return kept.length === list.length ? { result: { changed: false } } : { next: { ...current, offerCloses: kept }, result: { changed: true } };
     }
-    const newest = list.filter((x) => x.key === key).at(-1);
+    const newest = list.filter(sameRow).at(-1);
     if (newest && newest.offerId === offerId && newest.how === c.how) return { result: { changed: false } };
     const record: OfferCloseRecord = { key, offerId, teamId, teamName, how: c.how, at: now.toISOString(), by: actor, ...(note ? { note } : {}) };
     return { next: { ...current, offerCloses: [...list, record].slice(-OFFER_CLOSES_KEPT) }, result: { changed: true } };

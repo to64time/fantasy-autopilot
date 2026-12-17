@@ -59,7 +59,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
               <li key={p.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
                 <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <span><span className="tag">{KIND_LABEL[p.kind]}{p.channel.name && p.kind !== "dm" ? ` · #${p.channel.name}` : ""}</span> <b>{p.mine ? "You" : p.teamName ?? p.author}</b>{p.kind === "dm" && p.withTeamName ? <span className="muted"> with {p.withTeamName}</span> : null}{!p.mine && p.teamName && p.author !== p.teamName ? <span className="muted"> ({p.author})</span> : null}</span>
-                  <span className="muted nw">{when(p.at)}{p.permalink ? <> · <a href={p.permalink}>open</a></> : null}</span>
+                  <span className="muted nw">{when(p.at)}{p.permalink ? <> · <a className="tap" href={p.permalink}>open</a></> : null}</span>
                 </div>
                 <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.text.length > 600 ? `${p.text.slice(0, 599)}…` : p.text}</p>
                 {offerOf.get(p.id) ? <div style={{ fontSize: 14 }}><span className="tag warn">Trade offer</span> <a href={offerPath(offerOf.get(p.id)!, 0, league)}>See it on the Trades page: every version, the contracts, the grade</a>{offerOf.get(p.id)!.reply ? <span className="muted"> · you replied {when(offerOf.get(p.id)!.reply!.at)}</span> : null}</div> : null}

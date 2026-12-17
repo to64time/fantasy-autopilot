@@ -32,6 +32,7 @@ interface Market { key: string; outcomes: Outcome[] }
 interface Bookmaker { key: string; markets: Market[] }
 interface Event { id: string; commence_time: string; home_team: string; away_team: string; bookmakers: Bookmaker[] }
 
+/** Not wired (audit H-16): no job calls this; kept, with its test, for the Odds API, a keyed service that needs Kyle's OK first (hard rule 1). */
 export function parseOddsApi(json: unknown): GameLine[] {
   if (!Array.isArray(json)) throw new Error("Odds API payload is not an array");
   const out: GameLine[] = [];
@@ -59,6 +60,11 @@ export function parseOddsApi(json: unknown): GameLine[] {
   return out;
 }
 
+/**
+ * NOT WIRED: nothing calls this (audit S-12, H-16), and the Odds API is a keyed service that needs Kyle's OK first
+ * (hard rule 1). The API takes its key only in the query string, so before any caller uses this: never log the URL
+ * (`fetchText` already drops the query from its errors, `redactUrl`), and keep it out of snapshots and the ledger.
+ */
 export function oddsApiUrl(apiKey: string): string {
   return `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=spreads,totals&oddsFormat=american&apiKey=${encodeURIComponent(apiKey)}`;
 }

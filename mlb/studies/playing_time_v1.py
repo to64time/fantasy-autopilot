@@ -298,10 +298,12 @@ def write_model(rows: list[Row], res: dict, path: Path) -> dict:
             "study": f"studies/results/playing-time-v1-{res['run']}.json", "features": PT.FEATURES,
             "decisions": {s: {h: ("M2" if v == "M2" else ("M1" if v == "M1" else "M0")) if h == "1" else
                               ("M2" if v == "M2" else "rule") for h, v in d.items()} for s, d in dec.items()},
-            "asof_seasons": seasons, "fits": fits}
+            "asof_seasons": seasons, "fits": fits, "libraries": PT.library_versions()}
     body["checksum"] = PT.checksum(body)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(body, separators=(",", ":")))
+    from fa_mlb.http import write_atomic
+
+    write_atomic(path, json.dumps(body, separators=(",", ":")))
     return body
 
 

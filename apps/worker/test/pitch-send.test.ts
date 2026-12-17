@@ -4,11 +4,11 @@
  * and never twice after a pass that died mid-send.
  */
 import { describe, expect, it } from "vitest";
-import { actions, leagues, recordNote, transition } from "@fa/db";
+import { actions, applyDecision, claimNote, exceptions, history, leagues, mayHaveReachedPlatform, openExceptions, recordIntent, recordNote, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { SentDm, SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
-import { type PitchPayload, pitchRecipient, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
+import { type PitchPayload, SENT_AFTER_END, approvedByKyle, pitchOutcomeWords, pitchRecipient, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
 
 const payload: PitchPayload = { channel: "slack-dm", to: "D095YV7KX6U", teamId: "den", team: "Denver", text: "Would you do Kuzma for Collins + your 2030 2nd?", ideaKey: "k1", give: ["Kyle Kuzma"], get: ["Zach Collins", "2030 2nd"] };
 const NOON = new Date("2026-12-07T20:00:00Z"); // 12 PM PST
@@ -62,6 +62,20 @@ describe("a pitch behind Kyle's Approve", () => {
     expect((await status(db, a.action.id)).status).toBe("awaiting_approval");
     await close();
   });
+  it("a row an earlier run left proposed is put behind his Approve by the next one, and pushed (audit R-01)", async () => {
+    const { db, close } = await setup();
+    // The strand: the row recorded, the run dead before its first step (two transactions before the fix).
+    const stranded = await recordIntent(db, { leagueId: "hawks", period: { season: 2026, date: "2026-12-07" }, type: "trade_propose", payload, actor: "trade-agent" });
+    expect(stranded.action.status).toBe("proposed");
+    const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: NOON, explanation: "x" });
+    expect(rec).toMatchObject({ created: false, placed: true });
+    expect(rec.action.id).toBe(stranded.action.id);
+    expect((await status(db, rec.action.id)).status).toBe("awaiting_approval");
+    const pushes: string[] = [];
+    const r = await pushWaitingPitches(db, { now: NOON, notify: async (p: { title: string }) => void pushes.push(p.title) });
+    expect(r.pushed).toEqual([rec.action.id]);
+    await close();
+  });
   it("is pushed once, with the exact message, and armed so his tap sends it", async () => {
     const { db, close } = await setup();
     const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: NOON, explanation: "x" });
@@ -111,7 +125,13 @@ describe("sendSubmittedPitches", () => {
     const id = await approved(db);
     await recordNote(db, { actionId: id, status: "submitted", actor: "executor:slack", note: "sending to Slack" });
     const { sender, sent } = fakeSender({});
-    expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ outcome: "failed" });
+    // A claim made a moment ago is another pass sending right now: left alone (audit R-10).
+    expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/another pass is sending/) });
+    expect((await status(db, id)).status).toBe("submitted");
+    // Older than a send can take: that pass died, the message may have gone out, and Kyle is not told "not sent".
+    const r = (await sendSubmittedPitches(db, sender, NOON, { claimStaleMs: 0 }))[0]!;
+    expect(r).toMatchObject({ outcome: "failed", sent: "maybe", note: expect.stringMatching(/^posted\b.*check the DM/) });
+    expect(pitchOutcomeWords(r)).toBe("may have been sent: check the DM");
     expect(sent).toHaveLength(0);
     expect((await status(db, id)).status).toBe("failed");
     await close();
@@ -127,5 +147,117 @@ describe("sendSubmittedPitches", () => {
     expect((await sendSubmittedPitches(h.db, fakeSender({ verified: false, note: "not found" }).sender, NOON))[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/check the DM/) });
     expect((await status(h.db, b)).status).toBe("failed");
     await h.close();
+  });
+});
+
+describe("a send Slack never answered (audit B-08)", () => {
+  it("is closed as may-have-been-sent, never as nothing sent, and never sent again", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db);
+    const { sender, sent } = fakeSender({ verified: false, uncertain: true, ts: "", note: "Slack did not answer the post (no answer (20 s passed)) and the DM does not show it yet" });
+    const r = (await sendSubmittedPitches(db, sender, NOON))[0]!;
+    expect(r).toMatchObject({ outcome: "failed", sent: "maybe" });
+    expect(r.note).toMatch(/^posted, maybe: .*may have been sent.*check the DM/);
+    expect(r.note).not.toMatch(/nothing sent/);
+    expect(pitchOutcomeWords(r)).toBe("may have been sent: check the DM");
+    const row = await status(db, id);
+    expect(row.status).toBe("failed");
+    // The ledger reads the row as one that may have reached the platform.
+    const ending = (await history(db, id)).filter((e) => e.fromStatus !== e.toStatus).at(-1);
+    expect(mayHaveReachedPlatform(row, ending)).toBe(true);
+    expect(await sendSubmittedPitches(db, sender, NOON)).toEqual([]);
+    expect(sent).toHaveLength(1);
+    await close();
+  });
+  it("words a definite refusal as not sent, and a confirmed one as sent", () => {
+    expect(pitchOutcomeWords({ outcome: "failed", sent: "no" })).toBe("not sent");
+    expect(pitchOutcomeWords({ outcome: "confirmed", sent: "yes" })).toBe("sent");
+    expect(pitchOutcomeWords({ outcome: "failed", sent: "yes", afterEnd: "cancelled" })).toBe("sent although you cancelled it");
+    expect(pitchOutcomeWords({ outcome: "failed", sent: "yes", afterEnd: "expired" })).toBe("sent although it had expired");
+  });
+});
+
+describe("the sending claim (audit R-10)", () => {
+  it("lets one of two passes send", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db);
+    const sent: string[] = [];
+    const sender = {
+      sendDm: async (to: string) => {
+        sent.push(to);
+        return { channel: to, ts: "1765137600.000100", verified: true } as SentDm;
+      },
+    } as unknown as SlackSender;
+    const first = sendSubmittedPitches(db, sender, NOON);
+    const second = sendSubmittedPitches(db, sender, NOON);
+    const results = [...(await first), ...(await second)];
+    expect(sent).toHaveLength(1);
+    expect(results.filter((r) => r.outcome === "confirmed")).toHaveLength(1);
+    expect((await history(db, id)).filter((e) => e.note === "sending to Slack")).toHaveLength(1);
+    await close();
+  });
+  it("skips a row whose claim another pass wrote between this pass's read and its own claim", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db);
+    expect((await claimNote(db, { actionId: id, status: "submitted", actor: "executor:slack", note: "sending to Slack" })).claimed).toBe(true);
+    const { sender, sent } = fakeSender({});
+    expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ outcome: "skipped" });
+    expect(sent).toHaveLength(0);
+    await close();
+  });
+});
+
+describe("a row that ended while its send was under way (audit B-06)", () => {
+  it("keeps its status, records what Slack shows, raises an exception that holds nothing and tells Kyle", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db);
+    // Kyle's Reject lands inside the send: the post goes through, the confirm is refused.
+    const sender = {
+      sendDm: async (to: string) => {
+        await applyDecision(db, { actionIds: [id], decision: "reject", actor: "kyle:site" });
+        return { channel: to, ts: "1765137600.000100", verified: true } as SentDm;
+      },
+    } as unknown as SlackSender;
+    const r = (await sendSubmittedPitches(db, sender, NOON))[0]!;
+    expect(r).toMatchObject({ outcome: "failed", sent: "yes", afterEnd: "cancelled" });
+    expect(r.note).toMatch(/sent to Denver although the row was cancelled/);
+    expect(pitchOutcomeWords(r)).toBe("sent although you cancelled it");
+    expect((await status(db, id)).status).toBe("cancelled");
+    const last = (await history(db, id)).at(-1)!;
+    expect(last).toMatchObject({ fromStatus: "cancelled", toStatus: "cancelled", data: { wroteAfterEnd: true, platformRef: `${payload.to}:1765137600.000100` } });
+    const raised = await db.select().from(exceptions);
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toMatchObject({ kind: SENT_AFTER_END, actionId: id, blocks: false, status: "open" });
+    expect(await openExceptions(db, "hawks")).toEqual([]);
+    await close();
+  });
+});
+
+describe("the Approve floor (audit S-03)", () => {
+  it("records every pitch as an ask, whatever the tier's outcome", async () => {
+    const { db, close } = await setup();
+    for (const [i, outcome] of (["act", "veto"] as const).entries()) {
+      const rec = await recordPitch(db, { payload: { ...payload, ideaKey: `floor-${i}` }, day: "2026-12-07", outcome, now: NOON, dueAt: NOON, explanation: "x" });
+      expect(rec.action.status).toBe("awaiting_approval");
+    }
+    await close();
+  });
+  it("never sends a row that was submitted by anyone but Kyle", async () => {
+    const { db, close } = await setup();
+    const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: new Date(NOON.getTime() - 3_600_000), explanation: "x" });
+    await transition(db, { actionId: rec.action.id, from: "awaiting_approval", to: "submitted", actor: "policy:auto" });
+    const { sender, sent } = fakeSender({});
+    const r = (await sendSubmittedPitches(db, sender, NOON))[0]!;
+    expect(r).toMatchObject({ outcome: "failed", sent: "no", note: expect.stringMatching(/no Approve from Kyle/) });
+    expect(sent).toHaveLength(0);
+    expect((await status(db, rec.action.id)).status).toBe("failed");
+    await close();
+  });
+  it("reads only his own step to submitted as an Approve", () => {
+    expect(approvedByKyle([{ fromStatus: "awaiting_approval", toStatus: "submitted", actor: "kyle:site" }])).toBe(true);
+    expect(approvedByKyle([{ fromStatus: "awaiting_approval", toStatus: "submitted", actor: "kyle:slack" }])).toBe(true);
+    expect(approvedByKyle([{ fromStatus: "proposed", toStatus: "submitted", actor: "policy:auto" }])).toBe(false);
+    expect(approvedByKyle([{ fromStatus: "submitted", toStatus: "submitted", actor: "kyle:site" }])).toBe(false);
+    expect(approvedByKyle([{ fromStatus: null, toStatus: "proposed", actor: "kyle:site" }])).toBe(false);
   });
 });
