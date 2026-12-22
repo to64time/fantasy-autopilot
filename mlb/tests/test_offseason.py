@@ -174,6 +174,7 @@ def test_a_restructure_moves_its_exact_dollars_not_the_table_figure():
 
 
 def test_the_budgets_read_the_allowance_from_the_inputs():
-    assert O.budgets_for(INPUTS) == O.BUDGETS  # today's file says $20M
+    b = O.budgets_for(INPUTS)  # today's file says $30M (Kyle's card of Dec 16 2026); the labels stay the planner's
+    assert [lab for lab, _, _ in b] == [x[0] for x in O.BUDGETS] and [o for _, _, o in b] == [0.0, 0.0, 30_000_000.0]
     b = O.budgets_for({"budget": {"overMax": 12_500_000}})
     assert [o for _, _, o in b] == [0.0, 0.0, 12_500_000.0] and [lab for lab, _, _ in b] == [x[0] for x in O.BUDGETS]

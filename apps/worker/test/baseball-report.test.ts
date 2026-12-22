@@ -50,7 +50,7 @@ describe("gatherGwinnettReport", () => {
 
       const report = await gwinnettReport(db, NOW);
       expect(report.weekOf).toBe("2026-12-13");
-      expect(report.sections.find((s) => s.id === "money")?.headline).toBe("Money: 2027 $217M, $27M under the line, $47M to your ceiling (+$2M this week).");
+      expect(report.sections.find((s) => s.id === "money")?.headline).toBe("Money: 2027 $217M, $27M under the line, $57M to your ceiling (+$2M this week).");
       expect(report.sections.find((s) => s.id === "moves")?.headline).toBe("Open: 1 to approve; 1 DM from Justin.");
       expect((await newestAndBefore(db, "nothing-here")).now).toBeUndefined();
     } finally {
@@ -65,7 +65,7 @@ describe("the report's settings and values from the repo", () => {
     expect(c.myTeam).toEqual({ id: "1db017ca-548e-4e3c-a419-863e4981d64d", name: "Gwinnett Stripers" });
     expect(c.divisions["NL East"]).toContain("Jacksonville Jumbo Shrimp");
     expect(Object.values(c.divisions).flat()).toHaveLength(30);
-    expect(c.money.overMax).toBe(20_000_000);
+    expect(c.money.overMax).toBe(30_000_000);
     const v = mlbValues(2027);
     expect(v?.season).toBe(2027);
     expect(Object.keys(v?.players ?? {}).length).toBeGreaterThan(1000);

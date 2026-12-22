@@ -3,7 +3,7 @@
 Kyle, Dec 16 2026, on the project chat's card of four baseball builds: "lets start all of these". This one tracks the
 Gwinnett Stripers' NL East rivals (Jacksonville, Lehigh Valley, Syracuse, Rochester): their rosters, payroll and
 moves, and plans the counters for the 2027 race (his direction card of Dec 10: compete for the NL East; up to $20M over
-the tax line). It **reads only** what the GM desk stored and the model's values, and decides nothing: every bid, trade
+the tax line, $30M since his card of Dec 16, 8:56 PM PST). It **reads only** what the GM desk stored and the model's values, and decides nothing: every bid, trade
 and pitch stays where it was (Kyle's Approve, or his own hand on FODS).
 
 ## When it runs
