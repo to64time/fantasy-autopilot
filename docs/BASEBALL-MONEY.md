@@ -129,6 +129,8 @@ Pages goes after 2027, Lange after 2028.
 
 ## Questions for Justin (`money-plan.json` questions)
 
+Sent to Justin in a Slack DM on Mon Dec 21 2026, 5:20 PM PST (Kyle pressed Send on the questions card); not answered yet.
+
 1. Our 2028 line and minimum: MLB's 2027 numbers won't exist until the lockout ends, and MLB's owners want a cap with a
    floor from 2028. What will ours be, and would we copy a cap or a floor?
 2. A release after the season ends but before FODS rolls over: is the 75% charged to the season just played and only

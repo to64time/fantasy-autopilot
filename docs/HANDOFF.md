@@ -76,7 +76,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   Sat Dec 11 2027 (saves $99.5M, gives up $17.0M; the 2027 part only before 2027's bill after free agency), extend
   Marte in the 2028 winter (2029-30 at $22.8M) and Holliday in the 2029 winter (2030-36, about $13.1M), no
   restructure needed. 2028 under the line resets the repeat-offender count; 2029 is the reload ($117.5M of room, 2nd in
-  the NL East on contracts held). The 2027 ceiling is read from `offseason-2027.json` at each run. Five questions for Justin in `money-plan.json`.
+  the NL East on contracts held). The 2027 ceiling is read from `offseason-2027.json` at each run. Five questions for Justin in `money-plan.json`, sent to him in a Slack DM Mon Dec 21 5:20 PM PST (Kyle pressed Send), not answered yet.
 - **The pitch-level history and pitcher rates v1** (Session 6u, PR #258 merged Dec 16 7:08 PM PST on Kyle's card "Merge it
   now"; live for every `fa-mlb` run; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the next
   deploy; `docs/MLB-PITCHES.md`). Kyle: "start building them all if you can" (item 2), his card "Pull it from the cloud
@@ -412,7 +412,7 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **Gwinnett's money plan** (Session 6y): merge PR #264 (it rides the next jobs deploy, a PC deploy while Actions is at
   its limit, and Vercel for `/baseball/money`). His call: release Woodruff, Cortes and Winker (FODS's waiver form, his
   to make; before the bids land saves 2027 money too, else by Dec 11 2027; without them 2028 is $15.1M over on the
-  $274M list). Five CBA questions for Justin, unsent.
+  $274M list). Five CBA questions sent to Justin Dec 21 5:20 PM PST; his answers come in as DM pushes.
 - **Gwinnett's deadline plan** (Session 6t): merge PR #260, then one jobs deploy (a PC deploy while Actions is at its
   limit; it misses the one that carries #256, #257 and #259 unless merged first), and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
   deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the

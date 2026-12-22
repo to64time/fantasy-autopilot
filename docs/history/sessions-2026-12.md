@@ -18,6 +18,8 @@ entries as they were written.
   587 PAR (1st, 1st, 2nd, 1st, 2nd in the NL East). Same moves: the three releases, Marte and Holliday extended, no
   restructure. Walk-away case: 2028 $26.0M over with the releases, Peterson's restructure ($7.25M) leaves $18.75M.
 - The releases card was reposted on these numbers (its old "Keep them" said 2028 $4.5M over).
+- The five money questions (Q14-18 of the Justin list) went to Justin in a Slack DM at 5:20 PM PST on Kyle's Send, from the
+  questions thread's follow-up card.
 
 ## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
 - Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
