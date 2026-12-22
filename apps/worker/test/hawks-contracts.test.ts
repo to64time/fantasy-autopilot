@@ -468,7 +468,7 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
 describe("Kyle's trade rules (Oct 31 2026, front-office.json trades)", () => {
   it("are read with the weights one per season, and ride on the plan's dynasty window beside today's decay", () => {
     const fo = frontOfficeConfig();
-    expect(fo.trades).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson"], withhold: { maxShare: 0.5, flag: "ask-commissioner" }, maxPerSide: 3 });
+    expect(fo.trades).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson", "Zuby Ejiofor"], withhold: { maxShare: 0.5, flag: "ask-commissioner" }, maxPerSide: 3 });
     expect(fo.trades!.delivery.digest).toEqual({ day: "monday", hourPt: 9, perGroup: 3 });
     // Agents' quotes (build C, Dec 3 2026: "Tell a chat"): checked as they load; none on record yet.
     expect(fo.quotes).toEqual([]);

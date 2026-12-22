@@ -72,7 +72,7 @@ export function offerState(rows: readonly OfferRow[], now: Date): { busyTeams: S
 }
 
 /** Tonight's board from the brainstorm's reads (the same books, picks and CBA check). */
-export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number }): DeadlineSnapshot {
+export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number; passes?: Readonly<Record<string, number>> }): DeadlineSnapshot {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   const myOwned = myPicksOf(ctx.capRead?.payload.page.picks, mine?.picks).map((p) => ({ year: p.year, round: p.round, from: p.from }));
   // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
@@ -91,6 +91,7 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
     busyTeams,
     inTalks,
     dead,
+    ...(o.passes ? { passes: o.passes } : {}),
     theirs: (teamId, p) => {
       const pick = parsePickName(p);
       if (pick) {
@@ -100,11 +101,11 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
       const book = ctx.bookFor(teamId);
       return book?.contracts.length ? book.contracts.some((c) => nbaNameKey(c.name) === nbaNameKey(p)) : undefined;
     },
-    check: ({ teamId, give, get }): DeadlineCheck | undefined => {
+    check: ({ teamId, give, get, keep }): DeadlineCheck | undefined => {
       if (!ctx.myBook) return undefined;
       const theirs = ctx.bookFor(teamId);
       if (!theirs) return undefined;
-      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece));
+      const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece), keep ? { id: piece(keep.name).id, amount: keep.amount } : undefined);
       return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) };
     },
     ...(o.max !== undefined ? { max: o.max } : {}),

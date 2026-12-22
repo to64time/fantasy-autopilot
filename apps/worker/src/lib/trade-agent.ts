@@ -20,9 +20,12 @@ import { tankGuard } from "./hawks-tank";
  * The DM a pitch sends, short and to the point (Kyle, Dec 6 2026: "when you send the message i want them to be short and
  * to the point"): one question, the trade and nothing else.
  */
-export function pitchMessage(v: { giveNames: readonly string[]; getNames: readonly string[]; withheld?: { name: string; amount: number } }): string {
-  const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${v.withheld.name}'s salary` : "";
-  return `Would you do ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
+export function pitchMessage(v: { giveNames: readonly string[]; getNames: readonly string[]; withheld?: { name: string; amount: number }; deal?: { name: string; text: string } }): string {
+  const whose = v.withheld && v.giveNames.length === 1 && nbaNameKey(v.giveNames[0]!) === nbaNameKey(v.withheld.name) ? "his" : `${v.withheld?.name}'s`;
+  const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${whose} salary` : "";
+  // His deal beside his name (Kyle, Dec 21 2026, on Kuzma: say "his deal" in what goes out about him).
+  const give = v.giveNames.map((n) => (v.deal && nbaNameKey(n) === nbaNameKey(v.deal.name) ? `${n} (${v.deal.text})` : n));
+  return `Would you do ${give.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
 }
 
 const HAWKS = "hawks";
@@ -49,13 +52,17 @@ export interface Pitch {
   tank?: TankCost;
 }
 
-/** The expected version of an idea (else its first). */
-function expected(i: BrainstormIdea) {
-  return i.versions.find((v) => v.label === "expected") ?? i.versions[0];
+/**
+ * The version a pitch sends (Kyle, Dec 8 2026: "the trades you keep asking for are way to much"; his card "Apply all
+ * five fixes"): the walk-away, the version that leaves them the most while the Hawks still gain, else the expected.
+ * The ask and the expected are even by our own model, and our model likes our players more than other owners do.
+ */
+export function pitchVersion(i: BrainstormIdea) {
+  return i.versions.find((v) => v.label === "walk-away") ?? i.versions.find((v) => v.label === "expected") ?? i.versions[0];
 }
 
 /**
- * Tonight's pitches: the ideas by score, the expected version only, each a gain for the Hawks and a gain for them, the
+ * Tonight's pitches: the ideas by score, each in its `pitchVersion`, a gain for the Hawks and a gain for them, the
  * salary judged legal, one per team and one per player, none pitched in the last `REPITCH_DAYS` days. An idea that
  * hurts the tank (the tank tracker's guard, Kyle, Dec 10 2026: the Hawks play for a bottom-3 finish) goes only after
  * every idea that does not, and its push says so.
@@ -68,7 +75,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
   const hurts = (i: BrainstormIdea) => (cost.get(i)?.hurts ? 1 : 0);
   for (const i of [...ideas].sort((a, b) => hurts(a) - hurts(b) || b.score - a.score)) {
     if (out.length >= n) break;
-    const v = expected(i);
+    const v = pitchVersion(i);
     if (!v || recentKeys.has(i.key) || teams.has(i.teamId) || players.has(i.focus.id) || taken.players?.has(nbaNameKey(i.focus.name))) continue;
     if (!(v.mePerGame > 0) || !(v.themPerGame > 0)) continue;
     if (v.salary.verdict !== "legal") continue;
@@ -99,7 +106,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
  */
 export function deadlinePitch(t: DeadlineBoardTarget, player: string, tank?: TankCost): Pitch {
   const line = `${t.team}: ${t.give.join(" + ")} for ${t.get.join(" + ")}`;
-  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get }), line, ...(tank ? { tank } : {}) };
+  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get, ...(t.keep ? { withheld: t.keep } : {}), ...(t.deal ? { deal: { name: player, text: t.deal } } : {}) }), line: t.keep ? `${line} (keep $${(t.keep.amount / 1e6).toFixed(1)}M)` : line, ...(tank ? { tank } : {}) };
 }
 
 /** The idea keys journaled as pitches in the last `REPITCH_DAYS` days (one held by a per-owner limit comes back). */

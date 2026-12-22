@@ -26,6 +26,15 @@ entries as they were written.
 - Docs: BASEBALL-TRADES.md and BASEBALL-OFFSEASON.md ("Rerun on the audit's code"), BASEBALL-TRADE-AGENT.md, AUDIT.md's
   fix status, the handoff.
 
+## Realistic trade asks, finished (PR #230) — Mon Dec 21, 2026, about 6:00-7:00 PM PST: `claude/project-thread-bnk7zj`
+- Kyle (project chat): "yes 3 and 5 please" (5 = finish PR 230). On hold since his Dec 11 "dont do anything for the
+  hawks"; main merged in (222 commits: the audit, Dec 21's seven PRs).
+- Lined up with Dec 21: every Hawk but Peterson and Ejiofor on FODS's block; Kuzma offered with up to half his salary
+  kept. Deadline plan: `deal`/`keepUpTo`/`keep` (checked by the CBA on the part that moves), Kuzma's first targets
+  San Antonio (Wiggins), Orlando (Adams), Chicago (Olynyk), each kept half, a 2nd at the ask; Ejiofor on hold and
+  untouchable; Essengue and Simmons off the hold list (on the block, no targets).
+- `pnpm check` in the container (no CI on PRs).
+
 ## Session 6y, continued (Gwinnett's money beyond 2027 on the $274M list) — Mon Dec 21, 2026, about 5:10-5:45 PM PST: PR #264 on `claude/project-thread-iawaib`
 - PR #270 merged (Kyle's card "Merge now"): the $274M ceiling and the rewritten bid list (Sale 2y $14.74M, Bohm 5y
   $9.64M now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely) are in force. Merged main into
@@ -935,6 +944,28 @@ entries as they were written.
   (a `league_message` row, migration 0018; tier `commish_question: kyle`, so a draft Kyle sends himself). The send
   path on Approve is built and tested but off until his word.
 - Tests: 16 new (planner 9, worker 4, web 3); the whole suite passes (2,364) and the typecheck passes.
+
+---
+
+## Session 6j (realistic trade asks) — Tue Dec 8, 2026, from about 1:00 PM PST: the PR on `claude/project-thread-bnk7zj`
+- Kyle, in the project chat: "the trades you keep asking for are way to much"; "lets first see why you are doing that
+  and learn from it". The three pitches the night had journaled all asked for a first (Ayton to Minnesota for Grant +
+  the 2030 1st, Cam Thomas to Charlotte for Hield + Tate + the 2031 1st, Grant Williams + Cole Anthony + a 2nd for
+  LaRavia); Kyle rejected them from Slack at 9:20 AM.
+- The diagnosis, sent to him before any change: the deadline plan's asks were copied from the buyer screen's
+  *expected* versions, even by our own model (a far-future first counted at its round's average looks cheap to a
+  contender; our model rates our vets above the market); the partner's cost of taking on later salary never counted on
+  their side; Minnesota's and Denver's passes on Achiuwa and Kyle's Dec 6 "asking for too much" never fed back; the
+  league's real trades were never read for prices (12 in #woj-bombs since Nov 6: firsts went with LeBron, LaVine,
+  Morant and a Sheppard swap; the Hawks' own absorbs brought back 2nds).
+- His card "Apply all five fixes": built as above (`docs/TRADE-BRAINSTORM.md` → What the market pays;
+  `docs/ARCHITECTURE.md` → Realistic asks). The deadline plan repriced: no firsts anywhere, dumps for expiring salary
+  alone, Achiuwa's Phoenix and Lakers targets straight swaps, Trent's Detroit and Portland 2nd-for-nothing rows dropped.
+  The passes read from the real DMs: Minnesota's "I'll pass" and Denver's "Meh" count.
+- Tests: `nba-market.test.ts` (new), the deadline board's passes and version keys, the trade agent's walk-away and
+  Reject focus; the brainstorm's shadow test and a counter-reply message changed with the rules (Kuzma is expiring).
+
+---
 
 ## Session 5x (the nightly league map's crash) — Tue Dec 8, 2026, from about 12:24 AM PST: the PR on `claude/project-thread-11dmtj`
 - Reported by the G-League thread: `hawks-league` (started by `hawks-cap`) was OOM-killed two nights running, Sun Dec 6

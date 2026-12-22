@@ -88,6 +88,29 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   up to two of the players we sell, never Peterson.
 - **Ranking:** the expected version's gain, +0.05 per tag, −0.5 per "wrong team"; the best three teams per player.
 
+## What the market pays (Kyle, Dec 8 2026: "the trades you keep asking for are way to much")
+His card "Apply all five fixes" after the diagnosis (the asks were even by our own model, not by what the other owner
+values):
+- **The pitch is the walk-away** (`trade-agent.ts` `pitchVersion`): the version that leaves them the most while we
+  still gain; the expected only when there is no walk-away. The counter autopilot already sends the version that gives
+  them the most.
+- **No first for an expiring contract** (`sellFirstsCap`): a sell of a player whose deal ends this season takes none of
+  their firsts in any version (ask, expected, walk-away, best for you, an inquiry's counter).
+- **The market's line** (`market.ts` `firstsLine`, `marketLine`): the site's feed in #woj-bombs (every `*Trade*` line in
+  the stored Slack reads, `lib/trade-market.ts`). For each side that sent a first, the best player it got back, when he
+  is better than any player it sent, by `marketValueOf` (this season's 82-game pace and next season's value, averaged).
+  The weakest of those sets the line; a sell of a player under it asks for no first. On Dec 8: LeBron James and Julian
+  Champagnie (Minnesota's Sheppard + 1st swap) counted; LaVine and Morant did not (Indiana and Golden State sent a
+  player our model rates higher). Every Hawks seller is under the line. With no trade read there is no line.
+- **Their salary** (`THEIR_SALARY_WEIGHT` 1): the salary the other team takes on past this season, at the contracts
+  board's going rate, by their timeline's weights, comes off their side (salary they send us past this season is room
+  they gain). This season's money is the CBA check's. Counted whenever salaries are known, whatever my side's mode.
+- **Passes** (`passKey`, `offerPasses`, `isPass`; `lib/trade-market.ts` `tradePasses`): an owner's "pass" after one of
+  Kyle's offers (his last post turns it down, with no counter in it: "I'll pass", "not interested", "meh", "doesn't do
+  much for me"…), a conversation closed as dead, and every `trade_propose` row Kyle rejected (sell and deadline: our
+  player; buy and absorb: theirs). One lowers the least we take by `PRICE_STEP` (0.25 a game; it may go below 0 by our
+  model, since our model overrates our vets); two (`PASSES_TO_STOP`) and that team gets no idea for him.
+
 ## Salary weighed (Kyle, Nov 22 2026)
 Kyle: "the main thing to thing think of is how much players contracts are", then (multiple choice) **"Weigh cost in
 trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**. In the League tab's ideas
