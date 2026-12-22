@@ -101,6 +101,19 @@ export function b0SideValue(side: MarketFileSide, dynasty: DynastyFit, currentSe
   return side.sent.reduce((s, a) => s + b0AssetPoints(a, dynasty, currentSeason), 0) / unit;
 }
 
+/**
+ * B1 (MV-c's second candidate, pre-registered Dec 22 2026 before any of its trades): today's values with picks never
+ * cut off at the window. A pick is the current draft's pick of its round on B0's window, ×0.9 a year after it; players
+ * as in B0. In 2027 1sts.
+ */
+export function b1SideValue(side: MarketFileSide, dynasty: DynastyFit, currentSeason: number): number {
+  const unit = b0Unit(dynasty, currentSeason);
+  const now = (round: 1 | 2) => b0AssetPoints({ pick: "now", year: NBA_MARKET_FORM.firstYear, round, from: "" }, dynasty, currentSeason);
+  return (
+    side.sent.reduce((s, a) => s + (isPick(a) ? now(a.round) * MV_STUDY.b0Decay ** Math.max(0, a.year - NBA_MARKET_FORM.firstYear) : b0AssetPoints(a, dynasty, currentSeason)), 0) / unit
+  );
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // M: the side's five numbers for a replacement level and power.
 

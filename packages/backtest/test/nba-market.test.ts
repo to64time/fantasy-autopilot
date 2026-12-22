@@ -2,9 +2,12 @@
  * MV (docs/NBA-MARKET-VALUES.md → MV): the study's machinery on made-up trades. The side parts reproduce the live value,
  * the fit recovers a known market, leaving a trade out never sees it, the gates read as written.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { DynastyFit } from "@fa/models";
 import { NBA_MARKET_FORM, marketSideValue } from "@fa/planner";
 import { describe, expect, it } from "vitest";
-import { type MarketFileSide, type MarketFileTrade, MV_STUDY, MV_VARIANTS, agrees, beats, fitMv, goldenSection, leaveOneOut, mvFit, partsTable, sideParts, sideWorth } from "../src/nba-market";
+import { type MarketFileSide, type MarketFileTrade, MV_STUDY, MV_VARIANTS, agrees, b0SideValue, b1SideValue, beats, fitMv, goldenSection, leaveOneOut, mvFit, partsTable, sideParts, sideWorth } from "../src/nba-market";
 
 const full = 82 * NBA_MARKET_FORM.availability;
 const player = (name: string, p: number, salary = 10e6) => ({ name, perGame: p, gamesRemaining: 41, ros: p * 41, later: [p, p, p * 0.95, p * 0.9].map((x) => x * full), salary: [salary, salary, 0, 0, 0] });
@@ -98,5 +101,24 @@ describe("the gates' reads", () => {
     expect(agrees("offer", 0.9, 1)).toBe(false);
     expect(agrees("pass", 1, 1)).toBe(false);
     expect(agrees("pass", 0.9, 1)).toBe(true);
+  });
+});
+
+describe("B0 and B1", () => {
+  const dynasty = JSON.parse(readFileSync(join(__dirname, "../../../fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
+  const side = (sent: MarketFileSide["sent"]): MarketFileSide => ({ team: "A", sent });
+
+  it("count the current draft's 1st as one, and agree on this draft's picks and on players", () => {
+    expect(b0SideValue(side([first(2027)]), dynasty, 2027)).toBeCloseTo(1, 12);
+    expect(b1SideValue(side([first(2027)]), dynasty, 2027)).toBeCloseTo(1, 12);
+    expect(b1SideValue(side([second(2027)]), dynasty, 2027)).toBeCloseTo(b0SideValue(side([second(2027)]), dynasty, 2027), 12);
+    const p = side([player("p", 20)]);
+    expect(b1SideValue(p, dynasty, 2027)).toBeCloseTo(b0SideValue(p, dynasty, 2027), 12);
+  });
+
+  it("B0 cuts a pick off at the window; B1 takes ×0.9 a year and never cuts it off", () => {
+    expect(b0SideValue(side([first(2031)]), dynasty, 2027)).toBe(0);
+    expect(b1SideValue(side([first(2031)]), dynasty, 2027)).toBeCloseTo(0.9 ** 4, 12);
+    expect(b1SideValue(side([first(2033)]), dynasty, 2027)).toBeCloseTo(0.9 ** 6, 12);
   });
 });

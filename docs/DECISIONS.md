@@ -1266,4 +1266,5 @@ Kept verbatim so nothing of the old wording is lost.
   ideas (price from the league's real trades, learn from offers GMs turned down, price each GM separately, price the
   contract too, give a range of ask, fair and walk-away, test on past trades and never use what cannot come close):
   "ok i like all these". The test came first: MV (`docs/NBA-MARKET-VALUES.md`) failed both gates, so today's values
-  stay; MV-c, the frozen fit on the next 10 league trades, decides whether a market value ever ships.
+  stay; MV-c, the frozen fit and today's values with picks never cut off, scored on the next 10 league trades, decides
+  whether either ever ships.

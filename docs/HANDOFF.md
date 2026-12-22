@@ -493,7 +493,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   ×1.56 on average, the market fit by ×1.38: better, but by 0.97 SE (the bar is 1), and it read 4 of Kyle's 8 DM
   answers right to today's 5. So nothing changed. **MV-c** (pre-registered): when 10 more trades are in the feed, build
   them as the first 18 (snapshots of the night before), score the frozen fit (`docs/backtest/nba-market.json` → `fit`)
-  against today's; it ships only if it wins on those 10. The window cut-off (a 1st after 2030 is worth nothing today)
+  and B1 (today's values with picks never cut off, `b1SideValue`) against today's; one ships only if it wins on those
+  10. The window cut-off (a 1st after 2030 is worth nothing today)
   is the clearest single cause of the bad asks and pitches (Essengue's two firsts; our 2031 1st in the Reese pitch).
 - **The model review's changes, merged Dec 21 but not live** (Sessions 5l and 7b, PRs #208 / #229; report
   `docs/reviews/model-review-2026-12.md`): the watchdog's 24 h roster-import alert, the source grade's same-week fix

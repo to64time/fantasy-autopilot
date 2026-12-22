@@ -18,8 +18,9 @@ entries as they were written.
 - MV pre-registered and pushed (b378c2d) before any fit; amended before the run (the kept share counted once; the
   open details named). Code: `nba/market-value.ts`, `@fa/backtest` `nba-market.ts`, `pnpm backtest:nba:market`.
 - Run once (11:25 AM PST, commit 817c1b2): B0 0.442, M1 0.381, M-now 0.320 (kept), M-sal = M1 (contracts never
-  helped). G1 0.122 vs SE 0.126: FAIL; G2 4 of 8 vs 5: FAIL. Today's values stay. MV-c pre-registered: the frozen fit on
-  the next 10 trades decides.
+  helped). G1 0.122 vs SE 0.126: FAIL; G2 4 of 8 vs 5: FAIL. Today's values stay. MV-c pre-registered: the frozen fit and
+  B1 (today's values with picks never cut off at the window, written before its score on any trade) on the next 10
+  trades decide.
 
 ## Session 7j (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:45 AM PST: the branch `claude/project-thread-u2ozbf`
 - Kyle, 10:27-10:36 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all

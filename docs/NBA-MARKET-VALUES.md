@@ -118,8 +118,13 @@ The clean check above, now with a gate, so a market value can still earn its pla
   were (each asset with the `hawks-league` snapshot of the night before, salaries from the contracts board in force
   that night, a player not in that night's values counted as nothing), appended to a new file
   `fixtures/hawks/market/league-trades-<date of the 10th>.json`. A trade the commissioner reverses is left out.
-- **Models, nothing refit:** B0 as in MV, and the frozen M-now fit in `docs/backtest/nba-market.json` → `fit`.
-- **Gate:** on the 10 alone, the frozen fit's mean `|ln ratio|` below B0's by more than one SE of the paired
-  difference (sample sd, n = 10). The DM answers that come in meanwhile are reported, not gated.
-- **Then:** a pass ships the frozen fit as `nba-market-v1` into the ideas, pitches, counters and deadline targets, with
-  the range from MV's `σ`; a fail drops this market form, and today's values stay.
+- **Models, nothing refit:** B0 as in MV; **M**, the frozen M-now fit in `docs/backtest/nba-market.json` → `fit`; and
+  **B1**, today's values with picks never cut off at the window (`b1SideValue`: a pick is the current draft's pick of
+  its round on B0's window, ×0.9 a year after it; players as in B0), the smallest change that answers the clearest
+  cause above. B1 was written here before its score on any trade, the 18 included, was computed.
+- **Gate:** on the 10 alone, a candidate passes if its mean `|ln ratio|` is below B0's by more than one SE of the
+  paired difference (sample sd, n = 10). If both pass, the one with the lower mean ships. The DM answers that come in
+  meanwhile are reported, not gated.
+- **Then:** M passing ships the frozen fit as `nba-market-v1` into the ideas, pitches, counters and deadline targets,
+  with the range from MV's `σ`; B1 passing ships its pick rule into today's values (`pickWindowValues`' users). A
+  candidate that fails is dropped; with neither, today's values stay.
