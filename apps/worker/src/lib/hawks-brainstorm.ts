@@ -180,7 +180,8 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
       return team;
     });
   const myOwned = ownPicks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
-  const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
+  // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
+  const ownedOf = new Map(ctx.values.filter((v) => v.picks).map((v) => [v.teamId, v.picks!.map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
   const input: BrainstormInput = {
     me: { name: mine.teamName, players: myPlayers, picks: myPicks, draftees },
@@ -200,7 +201,7 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
         ctx.ruleset,
         ctx.date,
         ctx.myBook ? { ...ctx.myBook, ownedPicks: myOwned } : { team: mine.teamName, contracts: [], ownedPicks: myOwned },
-        theirs ? { ...theirs, ownedPicks: theirOwned ?? [] } : theirOwned ? { team: teamNameOf.get(teamId) ?? teamId, contracts: [], ownedPicks: theirOwned } : undefined,
+        theirs ? { ...theirs, ...(theirOwned ? { ownedPicks: theirOwned } : {}) } : theirOwned ? { team: teamNameOf.get(teamId) ?? teamId, contracts: [], ownedPicks: theirOwned } : undefined,
         give,
         get,
         withheld,

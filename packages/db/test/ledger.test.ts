@@ -7,6 +7,7 @@ import {
   actionEvents,
   actions,
   applyDecision,
+  expireLapsed,
   expireOpen,
   clearPause,
   history,
@@ -476,5 +477,79 @@ describe("recordNote", () => {
     const events = await history(db, r.action.id);
     expect(events.map((e) => [e.fromStatus, e.toStatus, e.note])).toEqual([[null, "proposed", null], ["proposed", "submitted", null], ["submitted", "submitted", "held: Yahoo returned 503"]]);
     expect((await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`))[0]!.status).toBe("submitted");
+  });
+});
+
+describe("recordIntent with a first step (audit R-01)", () => {
+  const period = { season: 2026, week: 31 };
+  const step = { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do" } as const;
+
+  it("records the row and its first step in one transaction: created, then the step, in that order", async () => {
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s1" }, actor: "planner", firstStep: step });
+    expect(r).toMatchObject({ created: true, placed: true, revision: 1 });
+    expect(r.action.status).toBe("awaiting_approval");
+    expect((await history(db, r.action.id)).map((e) => [e.fromStatus, e.toStatus, e.actor, e.note])).toEqual([
+      [null, "proposed", "planner", null],
+      ["proposed", "awaiting_approval", "notifier", "on Kyle's to-do"],
+    ]);
+    // The same move again: the row is past `proposed`, so nothing is placed and nothing changes.
+    const again = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s1" }, actor: "planner", firstStep: step });
+    expect(again).toMatchObject({ created: false, revision: 1 });
+    expect(again.placed).toBeUndefined();
+    expect(await history(db, r.action.id)).toHaveLength(2);
+  });
+
+  it("finishes the step on a row an earlier run left proposed, says so, and takes the new approval expiry", async () => {
+    const stranded = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s2" }, actor: "planner", approvalExpiresAt: new Date("2026-01-01T00:00:00Z") });
+    expect(stranded.action.status).toBe("proposed");
+    const expires = new Date("2030-01-01T00:00:00Z");
+    const healed = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s2" }, actor: "planner", approvalExpiresAt: expires, firstStep: step });
+    expect(healed).toMatchObject({ created: false, placed: true, revision: 1 });
+    expect(healed.action.id).toBe(stranded.action.id);
+    expect(healed.action.status).toBe("awaiting_approval");
+    expect(healed.action.approvalExpiresAt).toEqual(expires);
+    expect((await history(db, healed.action.id)).map((e) => e.toStatus)).toEqual(["proposed", "awaiting_approval"]);
+    // Two callers racing to finish it: one places, the other finds it placed.
+    const raced = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s3" }, actor: "planner" });
+    const both = await Promise.all([1, 2].map(() => recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s3" }, actor: "planner", firstStep: step })));
+    expect(both.filter((b) => b.placed)).toHaveLength(1);
+    expect(await history(db, raced.action.id)).toHaveLength(2);
+  });
+
+  it("places a reopened revision too, and refuses a first step the lifecycle does not allow", async () => {
+    const first = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s4" }, actor: "planner", firstStep: step });
+    await transition(db, { actionId: first.action.id, from: "awaiting_approval", to: "expired", actor: "policy" });
+    const next = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s4" }, actor: "planner", firstStep: { to: "alerted", actor: "notifier" }, reopenTerminal: () => true });
+    expect(next).toMatchObject({ created: true, placed: true, revision: 2, reopenedFrom: first.action.id });
+    expect(next.action.status).toBe("alerted");
+    await expect(recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s5" }, actor: "planner", firstStep: { to: "confirmed", actor: "x" } })).rejects.toThrow(/first step/);
+    expect(await actionByKey(db, idempotencyKey({ leagueId: "hypeseason", period, type: "add_drop", payload: { add: "s5" } }))).toBeUndefined();
+  });
+});
+
+describe("expireLapsed (audit B-02)", () => {
+  it("expires proposed and awaiting rows whose approval ran out, and nothing else", async () => {
+    const period = { season: 2026, week: 32 };
+    const now = new Date("2026-12-17T18:00:00Z");
+    const past = new Date("2026-12-16T18:00:00Z");
+    const later = new Date("2026-12-18T18:00:00Z");
+    const make = async (name: string, o: { expires?: Date; to?: "awaiting_approval" | "alerted" | "submitted"; type?: "add_drop" | "set_lineup" }) =>
+      (await recordIntent(db, { leagueId: "hypeseason", period, type: o.type ?? "add_drop", payload: { add: name }, actor: "planner", ...(o.expires ? { approvalExpiresAt: o.expires } : {}), ...(o.to ? { firstStep: { to: o.to, actor: "notifier" } } : {}) })).action.id;
+    const lapsedAsk = await make("l1", { expires: past, to: "awaiting_approval" });
+    const lapsedProposed = await make("l2", { expires: past });
+    const lapsedLineup = await make("l3", { expires: past, to: "awaiting_approval", type: "set_lineup" });
+    const stillGood = await make("l4", { expires: later, to: "awaiting_approval" });
+    const noExpiry = await make("l5", { to: "awaiting_approval" });
+    const byHand = await make("l6", { expires: past, to: "alerted" });
+    const approved = await make("l7", { expires: past, to: "submitted" });
+    const expired = await expireLapsed(db, now, { exceptTypes: ["set_lineup"] });
+    expect([...expired].sort()).toEqual([lapsedAsk, lapsedProposed].sort());
+    const statusOf = async (id: string) => (await db.select().from(actions).where(sql`${actions.id} = ${id}`))[0]!.status;
+    expect(await Promise.all([lapsedAsk, lapsedProposed, lapsedLineup, stillGood, noExpiry, byHand, approved].map(statusOf))).toEqual(["expired", "expired", "awaiting_approval", "awaiting_approval", "awaiting_approval", "alerted", "submitted"]);
+    expect((await history(db, lapsedAsk)).at(-1)).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "expired", actor: "policy", note: "not approved in time" });
+    // A second sweep finds nothing; another league's sweep does not touch this one; without the exception the lineup goes.
+    expect(await expireLapsed(db, now, { exceptTypes: ["set_lineup"] })).toEqual([]);
+    expect(await expireLapsed(db, now, { leagueId: "someone-else" })).toEqual([]);
+    expect(await expireLapsed(db, now, { leagueId: "hypeseason" })).toEqual([lapsedLineup]);
   });
 });

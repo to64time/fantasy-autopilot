@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import type { FodsCapPage } from "@fa/connector-fods";
 import type { TradeIdea } from "@fa/decisions";
@@ -7,13 +8,14 @@ import { FINISH_KIND, type FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
-import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
+import { latestSnapshot, latestSnapshotFields, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
 import { chance, finishLine, pickSummary } from "@/lib/finish-odds";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
 import { capRuleset } from "@/lib/rulesets";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type HawksLeagueSnapshot, deadlinesFrom, hawksTradeRows, openLeagueIdeas } from "@/lib/hawks-league";
+import { ideaNames } from "@/lib/idea-names";
 import { KIND_LABEL } from "@/lib/league-talk";
 import { type NflPlan, lineupRowToShow, opponentOf, playoffRace, sortLineup } from "@/lib/nfl";
 import { siteClock, siteDay, siteStamp } from "@/lib/site-time";
@@ -64,6 +66,8 @@ export default async function TeamToday({ params }: { params: Promise<{ league: 
   const { league } = await params;
   const l = await leagueOr404(league);
   const items = await todo(l.id);
+  // The baseball team has no team page in the app yet: its moves and desk are on its league page and /baseball.
+  if (l.sport === "mlb") redirect(`/l/${l.id}`);
   return l.sport === "nba" ? <HawksTeam l={l} needs={items.needsYou} /> : <NflTeam l={l} needs={items.needsYou} />;
 }
 
@@ -110,15 +114,18 @@ function IdeaCard({ href, team, gain, give, get }: { href: string; team: string;
 async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] }) {
   const now = new Date();
   const base = `/l/${l.id}`;
+  // The app's start page reads only the fields it shows (audit P-01, Dec 17 2026): the league map's snapshot holds all
+  // 30 teams' values and rosters (about 200 KB a row) and the league talk 30 days of posts' analysis; this page shows
+  // the standings, two deadlines, one idea and two posts of them. A field an old snapshot lacks is left out.
   const [hawks, capSnap, board, leagueSnap, injuries, talk, offseason, finish] = await Promise.all([
     latestHawksPlan(l.id),
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
-    latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
-    latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"),
+    latestSnapshotFields<HawksContractsSnapshot, "cards">(l.id, "hawks-contracts", ["cards"]),
+    latestSnapshotFields<HawksLeagueSnapshot, "standings" | "calendar" | "ideas" | "myTeamId">(l.id, "hawks-league", ["standings", "calendar", "ideas", "myTeamId"]),
     latestSnapshot<unknown>(l.id, "nba-injuries-live"),
-    latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk"),
-    latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
-    latestSnapshot<FinishSnapshot>(l.id, FINISH_KIND),
+    latestSnapshotFields<LeagueTalk, "posts">(l.id, "hawks-league-talk", ["posts"]),
+    latestSnapshotFields<HawksOffseasonSnapshot, "summary">(l.id, "hawks-offseason", ["summary"]),
+    latestSnapshotFields<FinishSnapshot, "odds" | "picks">(l.id, FINISH_KIND, ["odds", "picks"]),
   ]);
   const plan = hawks?.plan;
   const starters = (plan?.starters ?? []) as HawksPlanRow[];
@@ -131,14 +138,12 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const capRules = capSnap ? capRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
   const cap = capSnap && capRules ? capSummary({ page: capSnap.payload.page, cap: capRules.cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
   const deadlines = [...deadlinesFrom(s?.calendar, today())].sort((a, b) => a.date.localeCompare(b.date));
-  const segs = board ? callSegments(board.payload.cards) : [];
-  let ideas: NonNullable<typeof s>["ideas"] = [];
-  if (s) {
-    const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
+  const segs = board?.payload.cards ? callSegments(board.payload.cards) : [];
+  let ideas: HawksLeagueSnapshot["ideas"] = [];
+  if (s?.ideas?.length) {
+    const [[row], liked] = await Promise.all([db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id)), hawksTradeRows(db(), l.id)]);
     const settings = (row?.settings ?? {}) as LeagueSettings;
-    const names = new Map<string, string>();
-    for (const v of Object.values(s.values)) for (const p of v.players) names.set(p.id, p.name);
-    ideas = openLeagueIdeas(s.ideas, await hawksTradeRows(db(), l.id), settings.declinedTrades, {}, (id) => names.get(id));
+    ideas = openLeagueIdeas(s.ideas, liked, settings.declinedTrades, {}, ideaNames(s.ideas));
   }
   const top = ideas[0];
 
@@ -148,14 +153,14 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const injuryRows: InjuryRow[] = lastGood ? liveInjuryList(lastGood.payload).rows : newestList?.rows ?? [];
   const hurt = myInjuries([...starters, ...bench], injuryRows);
   const myIds = new Set<string>([...(plan?.roster ?? []).map((p) => p.id), ...starters.flatMap((p) => (p.id ? [p.id] : [])), ...bench.flatMap((p) => (p.id ? [p.id] : []))]);
-  const news = talk ? talkForMe(talk.payload, myTeamId, myIds, 2) : undefined;
+  const news = talk?.payload.posts ? talkForMe({ posts: talk.payload.posts }, myTeamId, myIds, 2) : undefined;
   const table = s?.standings?.length ? standingsAround(s.standings, myTeamId) : undefined;
   // The conference race (Kyle, Nov 21 2026: "East race"): seeds, the play-in and the lottery, counted from the standings.
   const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
   const gap = race ? raceGap(race) : undefined;
   const lottery = race ? lotteryLine(race) : undefined;
   // The finish odds and lottery chances (Kyle, Nov 30 2026; docs/NBA-FINISH-ODDS.md), from the nightly simulation.
-  const odds = finish?.payload.odds.find((o) => o.teamId === myTeamId);
+  const odds = finish?.payload.odds?.find((o) => o.teamId === myTeamId);
   // Yesterday's plan is the last plan, not tonight's (audit BUG-167).
   const day = plan ? hawksPlanView(plan, hawks?.action, now) : undefined;
   const m = plan?.matchup;
@@ -214,7 +219,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
         {top ? (
           <IdeaCard href={`${base}/trades?team=${top.teamId}&give=${top.give.join(",")}&get=${top.get.join(",")}`} team={top.teamName} gain={`${signed(top.mePerGame, 1)} A GAME`} give={top.giveNames} get={top.getNames} />
         ) : <p className="empty">{s ? "No trade idea clears the bar tonight." : "No league map yet."}</p>}
-        {offseason ? <p className="note-line muted"><a href={`${base}/cap#offseason`}>{offseason.payload.summary}</a></p> : null}
+        {offseason?.payload.summary ? <p className="note-line muted"><a href={`${base}/cap#offseason`}>{offseason.payload.summary}</a></p> : null}
         <More links={[[`${base}/trades`, ideas.length > 1 ? `${ideas.length - 1} more trade ideas` : "Trades"], [`${base}/cap`, "Cap and contracts"], [`${base}/league`, "Deadlines and league"]]} />
       </section>
 
@@ -269,7 +274,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
           return (
             <div key={p.id} className="box" style={{ gap: 6, padding: 12 }}>
               <div className="note-line good">{(news.aboutMe ? KIND_LABEL[p.kind] : `Latest · ${KIND_LABEL[p.kind]}`).toUpperCase()} · {(p.teamName ?? p.author).toUpperCase()} · {when(p.at).toUpperCase()}</div>
-              <div>{t.length > 240 ? `${t.slice(0, 239)}…` : t}{p.permalink ? <> <a href={p.permalink}>open</a></> : null}</div>
+              <div>{t.length > 240 ? `${t.slice(0, 239)}…` : t}{p.permalink ? <> <a className="tap" href={p.permalink}>open</a></> : null}</div>
             </div>
           );
         }) : null}
@@ -298,7 +303,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
                   <div className="tile"><div className="lbl">LOTTERY</div><div className="val">{chance(odds.pLottery)}</div><div className="txt">bottom 3 {chance(odds.pBottomThree)}</div></div>
                   <div className="tile"><div className="lbl">#1 PICK</div><div className="val">{chance(odds.pFirstPick)}</div><div className="txt">about {odds.expectedWins.toFixed(0)} wins at the end</div></div>
                 </div>
-                <p className="notes">Finish odds: {finishLine(odds)}.{finish!.payload.picks.length ? ` ${finish!.payload.picks.map((p) => pickSummary(p).text).join(" ")}` : ""}</p>
+                <p className="notes">Finish odds: {finishLine(odds)}.{finish!.payload.picks?.length ? ` ${finish!.payload.picks.map((p) => pickSummary(p).text).join(" ")}` : ""}</p>
               </div>
             ) : null}
             <ul className="prows">

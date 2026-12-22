@@ -6,13 +6,13 @@
  * `trade_propose` row waiting for his Approve (`pitch-send.ts`), pushed at the next morning's Hawks run, and sent as him
  * in his DM with that owner once he taps it. A pitch to a team whose owner's DM is not known is logged, never guessed.
  */
-import type { Move } from "@fa/autopilot";
-import { type Db, autopilotDecisions, recordDecisionResult } from "@fa/db";
+import { type Move, type Policy, decide, inQuietHours, pacificHour, quietEnds } from "@fa/autopilot";
+import { type Db, actions, autopilotDecisions, recordDecisionResult } from "@fa/db";
 import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, nbaNameKey, pacificDay } from "@fa/planner";
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import { type TankCost, tankCostOfView, tankGuardFacts } from "@fa/planner/nba-tank";
-import { decideAndRecord } from "./autopilot";
-import { pitchRecipient, recordPitch } from "./pitch-send";
+import { autopilotPolicy, decideAndRecord } from "./autopilot";
+import { PITCH_HELD, type PitchPayload, pitchRecipient, recordPitch } from "./pitch-send";
 import type { BrainstormSnapshot } from "./hawks-brainstorm";
 import { tankGuard } from "./hawks-tank";
 
@@ -20,9 +20,12 @@ import { tankGuard } from "./hawks-tank";
  * The DM a pitch sends, short and to the point (Kyle, Dec 6 2026: "when you send the message i want them to be short and
  * to the point"): one question, the trade and nothing else.
  */
-export function pitchMessage(v: { giveNames: readonly string[]; getNames: readonly string[]; withheld?: { name: string; amount: number } }): string {
-  const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${v.withheld.name}'s salary` : "";
-  return `Would you do ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
+export function pitchMessage(v: { giveNames: readonly string[]; getNames: readonly string[]; withheld?: { name: string; amount: number }; deal?: { name: string; text: string } }): string {
+  const whose = v.withheld && v.giveNames.length === 1 && nbaNameKey(v.giveNames[0]!) === nbaNameKey(v.withheld.name) ? "his" : `${v.withheld?.name}'s`;
+  const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${whose} salary` : "";
+  // His deal beside his name (Kyle, Dec 21 2026, on Kuzma: say "his deal" in what goes out about him).
+  const give = v.giveNames.map((n) => (v.deal && nbaNameKey(n) === nbaNameKey(v.deal.name) ? `${n} (${v.deal.text})` : n));
+  return `Would you do ${give.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
 }
 
 const HAWKS = "hawks";
@@ -103,16 +106,70 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
  */
 export function deadlinePitch(t: DeadlineBoardTarget, player: string, tank?: TankCost): Pitch {
   const line = `${t.team}: ${t.give.join(" + ")} for ${t.get.join(" + ")}`;
-  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get }), line, ...(tank ? { tank } : {}) };
+  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get, ...(t.keep ? { withheld: t.keep } : {}), ...(t.deal ? { deal: { name: player, text: t.deal } } : {}) }), line: t.keep ? `${line} (keep $${(t.keep.amount / 1e6).toFixed(1)}M)` : line, ...(tank ? { tank } : {}) };
 }
 
-/** The idea keys journaled as pitches in the last `REPITCH_DAYS` days. */
+/** The idea keys journaled as pitches in the last `REPITCH_DAYS` days (one held by a per-owner limit comes back). */
 export async function recentPitchKeys(db: Db, now: Date): Promise<Set<string>> {
   const rows = await db
-    .select({ facts: autopilotDecisions.facts })
+    .select({ facts: autopilotDecisions.facts, result: autopilotDecisions.result })
     .from(autopilotDecisions)
     .where(and(eq(autopilotDecisions.leagueId, HAWKS), eq(autopilotDecisions.kind, "trade_pitch"), gte(autopilotDecisions.createdAt, new Date(now.getTime() - REPITCH_DAYS * 86_400_000))));
-  return new Set(rows.map((r) => (r.facts as { ideaKey?: string } | null)?.ideaKey).filter((k): k is string => !!k));
+  return new Set(rows.filter((r) => !r.result?.startsWith(PITCH_HELD)).map((r) => (r.facts as { ideaKey?: string } | null)?.ideaKey).filter((k): k is string => !!k));
+}
+
+/** What the per-owner limits need to know of one team's owner (`@fa/autopilot` State). */
+export interface OwnerState {
+  messagesToCounterpartyToday: number;
+  lastMessageToCounterparty?: Date;
+}
+
+/**
+ * Each team's pitches as the ledger has them (audit B-22: the limits in `autopilot.json`, one pitch an owner a day and
+ * 48 quiet hours after the last message, were never given this, so they never fired). Counted for an owner's day: every
+ * pitch to him still waiting for Kyle's Approve or for its send (it will reach him once tapped), and every pitch Slack
+ * confirmed on the Pacific day of `at`. The last message is the newest confirmed pitch. Replies and the commissioner's
+ * questions are not pitches.
+ */
+export async function ownerStates(db: Db, at: Date): Promise<Map<string, OwnerState>> {
+  const rows = await db
+    .select({ status: actions.status, payload: actions.payload, platformRef: actions.platformRef, updatedAt: actions.updatedAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "trade_propose"), inArray(actions.status, ["awaiting_approval", "submitted", "confirmed"])));
+  const day = pacificDay(at);
+  const out = new Map<string, OwnerState>();
+  for (const r of rows) {
+    const p = r.payload as Partial<PitchPayload> | null;
+    if (!p || p.channel !== "slack-dm" || !p.teamId || p.reply || p.gm || p.ask || p.replyTo) continue;
+    const s = out.get(p.teamId) ?? { messagesToCounterpartyToday: 0 };
+    if (r.status === "confirmed") {
+      // `platformRef` is `<channel>:<ts>` (pitch-send.ts): Slack's own time of the message.
+      const ts = Number(r.platformRef?.slice(r.platformRef.lastIndexOf(":") + 1));
+      const sentAt = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(r.updatedAt);
+      if (pacificDay(sentAt) === day) s.messagesToCounterpartyToday += 1;
+      if (!s.lastMessageToCounterparty || sentAt > s.lastMessageToCounterparty) s.lastMessageToCounterparty = sentAt;
+    } else s.messagesToCounterpartyToday += 1;
+    out.set(p.teamId, s);
+  }
+  return out;
+}
+
+/**
+ * When a pitch recorded now is judged: now, or inside quiet hours (the nightly sweep runs at about 10:40 PM) the hour
+ * they end, when its push goes out. The per-owner limits are read as of that time.
+ */
+export function pitchJudgedAt(now: Date, quiet: readonly [number, number] | undefined): Date {
+  return quiet && inQuietHours(pacificHour(now), quiet) ? quietEnds(now, quiet[1]) : now;
+}
+
+/** The teams whose owner may not be pitched at `at`, by `decide`'s own per-owner checks (no journal row: a dry run). */
+export function teamsHeld(policy: Policy, states: ReadonlyMap<string, OwnerState>, at: Date): Map<string, string> {
+  const held = new Map<string, string>();
+  for (const [teamId, s] of states) {
+    const v = decide(policy, { leagueId: HAWKS, kind: "trade_pitch", subject: "per-owner limits", counterparty: teamId }, { now: at, paused: false, ...s });
+    if (v.outcome === "wait") held.set(teamId, v.reasons.at(-1) ?? "a per-owner limit");
+  }
+  return held;
 }
 
 /** The deadline board's pitches for tonight, and the players it sells (the brainstorm leaves them to it). */
@@ -129,32 +186,45 @@ export interface PitchRouting {
 }
 
 /** Journal tonight's pitches and record those the autopilot lets through; returns a note for the run's summary. */
-export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date, routing: PitchRouting = {}, warn?: (m: string, d?: Record<string, unknown>) => void, deadline?: DeadlinePitches): Promise<string> {
+export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date, routing: PitchRouting = {}, warn?: (m: string, d?: Record<string, unknown>) => void, deadline?: DeadlinePitches, policy: Policy = autopilotPolicy()): Promise<string> {
+  // The per-owner limits (audit B-22): one pitch an owner a day, quiet hours after the last message. A team they hold
+  // tonight is left out before the picks, so its slot goes to another team and its idea comes back another night.
+  const judgedAt = pitchJudgedAt(now, policy.leagues[HAWKS]?.limits.quietHoursPT);
+  const states = await ownerStates(db, judgedAt);
+  const held = teamsHeld(policy, states, judgedAt);
   // The deadline plan's due targets first (Kyle, Dec 6 2026: the week-by-week sell plan), then the brainstorm's best
   // ideas in the nights' remaining slots, never about a player the plan is selling or a team it pitched tonight.
-  const planned = (deadline?.due ?? []).slice(0, PITCHES_PER_NIGHT).map((d) => deadlinePitch(d.target, d.player, d.tank));
-  const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set(planned.map((p) => p.teamId)), players: deadline?.players ?? new Set() })];
+  const planned = (deadline?.due ?? []).filter((d) => !held.has(d.target.teamId)).slice(0, PITCHES_PER_NIGHT).map((d) => deadlinePitch(d.target, d.player, d.tank));
+  const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set([...planned.map((p) => p.teamId), ...held.keys()]), players: deadline?.players ?? new Set() })];
   const outcomes: string[] = [];
   for (const p of pitches) {
     const to = pitchRecipient(p.teamId, routing.talk, routing.owners);
     const plan = p.kind === "deadline";
     const move: Move = { leagueId: HAWKS, kind: "trade_pitch", subject: `Pitch ${p.line}`, counterparty: p.team, outgoing: p.give, ...(plan ? {} : { valueDelta: p.mePerGame }), legal: p.legal, ...(p.tank ? { tank: tankGuardFacts(p.tank) } : {}) };
     const facts = { ideaKey: p.ideaKey, kind: p.kind, give: p.give, get: p.get, mePerGame: p.mePerGame, themPerGame: p.themPerGame, message: p.message, from: snap.date, ...(to ? { to } : {}), ...(p.tank ? { tank: p.tank } : {}) };
-    // The nightly sweep runs at about 10:40 PM: judged at the next 9 AM, when the push goes out, not inside quiet hours.
-    const v = await decideAndRecord(db, move, { source: "trade-agent", facts, ...(warn ? { warn } : {}) });
-    if (v.outcome === "ask" || v.outcome === "act" || v.outcome === "veto" || v.outcome === "wait") {
+    // The nightly sweep runs at about 10:40 PM: judged as of the hour quiet hours end, when the push goes out, with
+    // what the ledger says of this owner (the limits' backstop: `held` above already left his team out).
+    const v = await decideAndRecord(db, move, { source: "trade-agent", facts, state: { now: judgedAt, ...(states.get(p.teamId) ?? { messagesToCounterpartyToday: 0 }) }, policy, ...(warn ? { warn } : {}) });
+    if (v.outcome === "wait") {
+      // A per-owner limit: no row and no push tonight; the idea may be pitched again once the limit allows.
+      if (v.journalId) await recordDecisionResult(db, v.journalId, `${PITCH_HELD} ${v.reasons.at(-1) ?? "a per-owner limit"}; not recorded, pitched again when allowed`);
+      outcomes.push("held");
+      continue;
+    }
+    if (v.outcome === "ask" || v.outcome === "act" || v.outcome === "veto") {
       const id = v.journalId;
       if (!to) {
         if (id) await recordDecisionResult(db, id, `not sent: no DM with ${p.team}'s owner on record (add him to leagues/hawks/slack.json owners)`);
         outcomes.push("no recipient");
         continue;
       }
-      const outcome = v.outcome === "wait" ? "ask" : v.outcome;
+      const outcome = v.outcome;
       const why = plan ? `${p.line} (the deadline plan: ${p.focus}'s target tonight)` : `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)`;
-      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get }, day: pacificDay(now), outcome, ...(v.until ? { dueAt: v.until } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}) });
+      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}) });
       if (id) await recordDecisionResult(db, id, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);
   }
-  return pitches.length ? `trade agent: ${pitches.length} pitch${pitches.length === 1 ? "" : "es"}${planned.length ? ` (${planned.length} from the deadline plan)` : ""} (${outcomes.join(", ")})` : "trade agent: no pitch tonight";
+  const heldNote = held.size ? `; ${held.size} team${held.size === 1 ? "" : "s"} left out by the per-owner limits` : "";
+  return pitches.length ? `trade agent: ${pitches.length} pitch${pitches.length === 1 ? "" : "es"}${planned.length ? ` (${planned.length} from the deadline plan)` : ""} (${outcomes.join(", ")})${heldNote}` : `trade agent: no pitch tonight${heldNote}`;
 }

@@ -1,0 +1,248 @@
+{
+  "note": "Gwinnett's trade agent (docs/BASEBALL-TRADE-AGENT.md; Kyle, Dec 11 2026: \"all of them if you can\" to \"Trade agent. Sends fair offers from the trade finder to the right GMs and tracks their replies.\"; his card \"Slack DM as you\"). Read by apps/worker/src/lib/baseball-trades.ts. The picker's limits are the build's picks: Kyle's word changes them.",
+  "kinds": ["get"],
+  "kindsNote": "Round 2 (Dec 16 2026): gets only. None of the ten pitches of Dec 12-16 was tapped, six of them salary moves for nothing back, and every salary move on the sheet lowers Gwinnett's 2027 lineup, against the NL East plan (Kyle's card, Dec 10 2026). Add \"move\" back on Kyle's word.",
+  "pitchesPerDay": 2,
+  "minGainM": 1,
+  "lopsidedM": 10,
+  "quietAfterDays": 5,
+  "afterPassDays": 3,
+  "passesToStop": 2,
+  "repitchExpiredDays": 7,
+  "rejectedDays": 30,
+  "rosterMaxAgeDays": 9,
+  "ownersNote": "Who gets a pitch to each team: the AAA Slack member (workspace T04N19DPL3U) whose name carries the team and the owner's first name as FODS shows it (rosters read Dec 10 2026; Slack's member list read Dec 11 2026). Each pitch's push names him before Kyle's Approve. A team not listed gets no pitch (never a guess at who owns it).",
+  "owners": [
+    {
+      "team": "Albuquerque Isotopes",
+      "teamId": "fb8f1cfa-cf41-4255-b2b1-cf13b990e698",
+      "slackUser": "U04N1B9QLKV",
+      "slackName": "Albuquerque Isotopes (Gonzalo)",
+      "fodsOwner": "Gonzalo",
+      "evidence": "FODS owner Gonzalo; Slack \"Albuquerque Isotopes (Gonzalo)\""
+    },
+    {
+      "team": "Buffalo Bisons",
+      "teamId": "f2faca5f-5d78-4a53-bc2a-410e7b6f469e",
+      "slackUser": "U069VS3JK6F",
+      "slackName": "Double B's (Keith)",
+      "fodsOwner": "Keith",
+      "evidence": "FODS owner Keith; Slack \"Double B's (Keith)\"; the only Keith in the workspace; his Slack name has no team, \"Double B's\" read as the Buffalo Bisons"
+    },
+    {
+      "team": "Charlotte Knights",
+      "teamId": "f7a9dd99-4fd4-472c-ad97-d6675f908954",
+      "slackUser": "U04MYG83ES1",
+      "slackName": "Charlotte Knights (Cristian)",
+      "fodsOwner": "Cristian",
+      "evidence": "FODS owner Cristian; Slack \"Charlotte Knights (Cristian)\""
+    },
+    {
+      "team": "Columbus Clippers",
+      "teamId": "ea1a86f4-5626-4207-9ddd-46e6687ea77e",
+      "slackUser": "U06BSKDDSBX",
+      "slackName": "Columbus Clippers (Tim)",
+      "fodsOwner": "Tim",
+      "evidence": "FODS owner Tim; Slack \"Columbus Clippers (Tim)\"; Columbus Clippers (Ethan) is also in the workspace: FODS names Tim"
+    },
+    {
+      "team": "Durham Bulls",
+      "teamId": "2a0cf61e-53b3-4a94-a9c6-fbdc4888db03",
+      "slackUser": "U0AH3F44V44",
+      "slackName": "Durham Bulls (Mike)",
+      "fodsOwner": "Mike",
+      "evidence": "FODS owner Mike; Slack \"Durham Bulls (Mike)\""
+    },
+    {
+      "team": "El Paso Chihuahuas",
+      "teamId": "5a3da0b7-8fed-4529-841d-7ef1b4c07b9d",
+      "slackUser": "U04NFCW0541",
+      "slackName": "(Denny) El Paso Chihuahuas",
+      "fodsOwner": "Denny",
+      "evidence": "FODS owner Denny; Slack \"(Denny) El Paso Chihuahuas\""
+    },
+    {
+      "team": "Indianapolis Indians",
+      "teamId": "11f3f50e-4d9d-4357-99df-c03edf4cd47f",
+      "slackUser": "U04MWAFPP54",
+      "slackName": "Indianapolis Indians (Chris)",
+      "fodsOwner": "Chris",
+      "evidence": "FODS owner Chris; Slack \"Indianapolis Indians (Chris)\""
+    },
+    {
+      "team": "Iowa Cubs",
+      "teamId": "f50d459c-16a2-447c-8e9c-b35460cd5db1",
+      "slackUser": "U0872TXEMT2",
+      "slackName": "Iowa Cubs (Mike)",
+      "fodsOwner": "Mike",
+      "evidence": "FODS owner Mike; Slack \"Iowa Cubs (Mike)\""
+    },
+    {
+      "team": "Jacksonville Jumbo Shrimp",
+      "teamId": "7de6872f-ffc4-4e0b-bfa9-bcc76eb3104e",
+      "slackUser": "U06C2AMRS4T",
+      "slackName": "Mike - Jax Jumbo Shrimp",
+      "fodsOwner": "Michael",
+      "evidence": "FODS owner Michael; Slack \"Mike - Jax Jumbo Shrimp\"; FODS names Michael; Bradley - Jax Jumbo Shrimp is the other Jacksonville member"
+    },
+    {
+      "team": "Las Vegas Aviators",
+      "teamId": "0d5f3091-29f0-4b17-aa32-a03fbe52d8dd",
+      "slackUser": "U06AA0SER3P",
+      "slackName": "Las Vegas aviators (Kyle)",
+      "fodsOwner": "Kyle",
+      "evidence": "FODS owner Kyle; Slack \"Las Vegas aviators (Kyle)\"; another Kyle, not Kyle himself"
+    },
+    {
+      "team": "Lehigh Valley IronPigs",
+      "teamId": "137e4a46-3994-4089-ab0a-a7aae775359f",
+      "slackUser": "U06AG0YD63X",
+      "slackName": "Mark (Iron Pigs)",
+      "fodsOwner": "Mark",
+      "evidence": "FODS owner Mark; Slack \"Mark (Iron Pigs)\""
+    },
+    {
+      "team": "Louisville Bats",
+      "teamId": "ff41618f-aa6a-4813-9051-85252196c988",
+      "slackUser": "U06A3NCMG2G",
+      "slackName": "Brenden (Bats)",
+      "fodsOwner": "Brendan",
+      "evidence": "FODS owner Brendan; Slack \"Brenden (Bats)\"; FODS spells it Brendan"
+    },
+    {
+      "team": "Memphis Red Birds",
+      "teamId": "7d6f02e1-ac5e-41ab-bee6-116a2936b573",
+      "slackUser": "U04MYB8NMLM",
+      "slackName": "Memphis Redbirds (Justin)",
+      "fodsOwner": "Justin",
+      "dm": "D0CQRTP4QH0",
+      "evidence": "FODS owner Justin; Slack \"Memphis Redbirds (Justin)\"; the commissioner; Memphis Redbirds(DJ) is also in the workspace: FODS names Justin"
+    },
+    {
+      "team": "Nashville Sounds",
+      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "slackUser": "U08EQDNUCQH",
+      "slackName": "Nashville Sounds (Brad)",
+      "fodsOwner": "Brad",
+      "evidence": "FODS owner Brad; Slack \"Nashville Sounds (Brad)\""
+    },
+    {
+      "team": "Norfolk Tides",
+      "teamId": "70ead28d-5998-4a11-b68e-bd1e6815500a",
+      "slackUser": "U04MYBWKPJR",
+      "slackName": "Norfolk Tides (Jim - EDT)",
+      "fodsOwner": "Jim",
+      "evidence": "FODS owner Jim; Slack \"Norfolk Tides (Jim - EDT)\""
+    },
+    {
+      "team": "Oklahoma City 89ers",
+      "teamId": "da37fcc7-6597-4d51-9db5-eb1301148bdc",
+      "slackUser": "U04NE3YK7MF",
+      "slackName": "Oklahoma City 89ers (Trey)",
+      "fodsOwner": "Trey",
+      "evidence": "FODS owner Trey; Slack \"Oklahoma City 89ers (Trey)\""
+    },
+    {
+      "team": "Omaha Storm Chasers",
+      "teamId": "126f63b9-4864-4a5d-871e-030a81217595",
+      "slackUser": "U04T39A5Z0W",
+      "slackName": "Omaha Storm Chasers (Chris)",
+      "fodsOwner": "Chris",
+      "evidence": "FODS owner Chris; Slack \"Omaha Storm Chasers (Chris)\""
+    },
+    {
+      "team": "Reno Aces",
+      "teamId": "f45d45fc-ac79-4599-ad70-40673484991c",
+      "slackUser": "U06AE3B0VHB",
+      "slackName": "Reno Aces - Matt",
+      "fodsOwner": "Matt",
+      "evidence": "FODS owner Matt; Slack \"Reno Aces - Matt\""
+    },
+    {
+      "team": "Rochester Red Wings",
+      "teamId": "4de4a4c7-cd5a-4128-9f9d-362005cb9dd6",
+      "slackUser": "U0C3VNNDLFN",
+      "slackName": "Red Wings (Brandon)",
+      "fodsOwner": "Birddawg41",
+      "evidence": "Justin (commissioner) in #general, Sep 22 2026: \"New redwings owner @Red Wings (Brandon)\" (read Dec 16 2026 from the stored baseball-slack-digest); \"Rochester Red Wings (Kev)\" (U07RKS4RS69) still carries the team in his Slack name, read as the owner before him. Each pitch's push names who gets it, so Kyle sees it before his Approve."
+    },
+    {
+      "team": "Round Rock Express",
+      "teamId": "923e81ac-d996-4cfd-9306-6c802db53efd",
+      "slackUser": "U069PAGMSLE",
+      "slackName": "Round Rock (Chris)",
+      "fodsOwner": "Chris",
+      "evidence": "FODS owner Chris; Slack \"Round Rock (Chris)\""
+    },
+    {
+      "team": "Salt Lake Bees",
+      "teamId": "4fd26c0f-4d65-4b40-87c2-dadb4f85ce0f",
+      "slackUser": "U06QDELV64U",
+      "slackName": "Salt Lake Bees (Billy)",
+      "fodsOwner": "Billy",
+      "evidence": "FODS owner Billy; Slack \"Salt Lake Bees (Billy)\""
+    },
+    {
+      "team": "Scranton-Wilkes Barre RailRiders",
+      "teamId": "659d024a-ade5-4634-99ac-75e092f3ecd4",
+      "slackUser": "U09G6AZLQ65",
+      "slackName": "Scranton WB (Ryan)",
+      "fodsOwner": "Ryan",
+      "evidence": "FODS owner Ryan; Slack \"Scranton WB (Ryan)\"; an older member named \"Scranton Wilkes Barre Railriders\" is still in the workspace: FODS names Ryan"
+    },
+    {
+      "team": "St. Paul Saints",
+      "teamId": "16d86aa3-ebb2-40e9-8f7b-6eb37d153755",
+      "slackUser": "U0ARK5ASSFP",
+      "slackName": "St. Paul Saints (Jeff)",
+      "fodsOwner": "Coach Jeff",
+      "evidence": "FODS owner Coach Jeff; Slack \"St. Paul Saints (Jeff)\"; FODS: Coach Jeff; an older \"St Paul Saints\" member is still in the workspace"
+    },
+    {
+      "team": "Sugar Land Space Cowboys",
+      "teamId": "a83140af-17d9-4419-8354-0588598a262a",
+      "slackUser": "U04N1B7UAQK",
+      "slackName": "Space Cowboys (Raul)",
+      "fodsOwner": "Raul",
+      "evidence": "FODS owner Raul; Slack \"Space Cowboys (Raul)\""
+    },
+    {
+      "team": "Syracuse Mets",
+      "teamId": "6f1e452f-e3c7-4720-ac7b-cae507e8e982",
+      "slackUser": "U04N1LD37JN",
+      "slackName": "Syracuse Mets (Will)",
+      "fodsOwner": "Will2",
+      "evidence": "FODS owner Will2; Slack \"Syracuse Mets (Will)\"; FODS: Will2"
+    },
+    {
+      "team": "Tacoma Rainiers",
+      "teamId": "19b67844-8107-4065-a295-b1ee85e8be58",
+      "slackUser": "U04P8S7E9B6",
+      "slackName": "Tacoma Rainiers (Dan)",
+      "fodsOwner": "Dan",
+      "evidence": "FODS owner Dan; Slack \"Tacoma Rainiers (Dan)\""
+    },
+    {
+      "team": "Toledo Mud Hens",
+      "teamId": "24dd56a5-51a9-4c0b-8194-35711529e987",
+      "slackUser": "U04MLQEHJQP",
+      "slackName": "Toledo Mud Hens (Sean T)",
+      "fodsOwner": "Sean",
+      "evidence": "FODS owner Sean; Slack \"Toledo Mud Hens (Sean T)\""
+    },
+    {
+      "team": "Worcester Red Sox",
+      "teamId": "e1018305-1ce6-4975-8e26-c2bf8bdebab8",
+      "slackUser": "U04NRRHJVMM",
+      "slackName": "WooSox (Nathan)",
+      "fodsOwner": "Nathan",
+      "evidence": "FODS owner Nathan; Slack \"WooSox (Nathan)\""
+    }
+  ],
+  "noOwner": [
+    {
+      "team": "Sacramento River Cats",
+      "why": "FODS names the owner Joe; the only Joe in the Slack (Joe Henderson) names no team: Kyle confirms."
+    }
+  ]
+}

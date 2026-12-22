@@ -74,3 +74,12 @@ export function oddsNotes(s: Pick<FinishSnapshot, "sims" | "periodsLeft" | "sche
     ...s.notes,
   ];
 }
+
+/**
+ * A pick chart's bars in words, for the list a tap opens under it (audit U-02: each bar's chance was a hover title,
+ * which a phone cannot reach). Slots with no chance at all are left out; `base` is the slot before the first bar.
+ */
+export function slotChances(dist: readonly number[], base = 0): string {
+  const parts = dist.map((x, i) => (x > 0 ? `#${base + i + 1} ${chance(x)}` : "")).filter(Boolean);
+  return parts.length ? parts.join(", ") : "no chance at any of these picks";
+}

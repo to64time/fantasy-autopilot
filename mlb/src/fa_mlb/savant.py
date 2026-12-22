@@ -16,7 +16,7 @@ import csv
 import io
 from datetime import date, timedelta
 
-from .http import PoliteClient
+from .http import PoliteClient, window
 
 SOURCE = "savant"
 MLB_URL = "https://baseballsavant.mlb.com/statcast_search/csv"
@@ -27,8 +27,8 @@ def _rows(text: str) -> list[dict]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def _max_age(end: date) -> timedelta | None:
-    return None if end < date.today() - timedelta(days=3) else timedelta(hours=6)
+def _max_age(end: date) -> dict:
+    return window(end)
 
 
 def summary(
@@ -38,9 +38,11 @@ def summary(
     start: date,
     end: date,
     pitch_types: tuple[str, ...] = (),
+    game_types: tuple[str, ...] = ("R",),
 ) -> list[dict]:
     """Per-player Statcast summary for games in [start, end] at level 'MLB' or 'AAA'.
-    pitch_types (e.g. ('FF',)) restricts to those pitches: one request per arsenal slice."""
+    pitch_types (e.g. ('FF',)) restricts to those pitches: one request per arsenal slice. game_types: Savant's season
+    types (R regular season, PO postseason)."""
     if player_type not in ("batter", "pitcher"):
         raise ValueError(player_type)
     if start.year != end.year:
@@ -57,7 +59,7 @@ def summary(
         "min_pas": 0,
         "sort_col": "pitches",
         "sort_order": "desc",
-        "hfGT": "R|",  # regular season
+        "hfGT": "".join(f"{g}|" for g in game_types),  # R| = regular season
     }
     if pitch_types:
         params["hfPT"] = "".join(f"{p}|" for p in pitch_types)
@@ -68,23 +70,33 @@ def summary(
         params.update({"minors": "true", "hfLevel": "AAA|"})
     else:
         raise ValueError(f"Savant has no Statcast for level {level!r}")
-    f = client.get(SOURCE, "summary", url, params, max_age=_max_age(end))
+    f = client.get(SOURCE, "summary", url, params, **_max_age(end))
     return _rows(f.text())
 
 
-def pitch_level(client: PoliteClient, level: str, day: date) -> list[dict]:
-    """Every pitch of one day at 'MLB' or 'AAA'. Gated: raises PolicyError until policy.json allows it."""
+def pitch_level(client: PoliteClient, level: str, day: date, game_types: tuple[str, ...] = ("R",),
+                store: bool = True) -> list[dict]:
+    """Every pitch of one day at 'MLB' or 'AAA'. Gated: raises PolicyError until policy.json allows it.
+    game_types: Savant's season types (R regular season, PO postseason). store=False: see `pitch_level_csv`."""
+    return _rows(pitch_level_csv(client, level, day, game_types, store).text())
+
+
+def pitch_level_csv(client: PoliteClient, level: str, day: date, game_types: tuple[str, ...] = ("R",),
+                    store: bool = True):
+    """The raw answer (a `Fetched`) for one day's pitches. The bulk pull (`pitches.py`) passes store=False: it keeps
+    the rows in its own Parquet files, so the CSV (about 3 MB a day) is not kept twice."""
     params = {
         "all": "true",
         "type": "details",
         "hfSea": f"{day.year}|",
         "game_date_gt": day.isoformat(),
         "game_date_lt": day.isoformat(),
-        "hfGT": "R|",
+        "hfGT": "".join(f"{g}|" for g in game_types),
     }
     url = MLB_URL
     if level == "AAA":
         url = MINORS_URL
         params.update({"minors": "true", "hfLevel": "AAA|"})
-    f = client.get(SOURCE, "pitch_level", url, params, max_age=_max_age(day))
-    return _rows(f.text())
+    elif level != "MLB":
+        raise ValueError(f"Savant has no pitch-level Statcast for level {level!r}")
+    return client.get(SOURCE, "pitch_level", url, params, store=store, **_max_age(day))

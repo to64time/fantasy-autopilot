@@ -138,8 +138,50 @@ same in both runs, as it should be (a level common to all teams does not move a 
 below B1's. The fit (`fixtures/models/nba-finish-v1.json`): **c = 0.281** (M2's spread over the 420 scored
 team-periods); **τ = 0** (the method of moments found no team-level error beyond the period noise once M2's ratios are
 in; the runs therefore vary a team's strength only period by period, which is too sure over ten weeks if a star is hurt:
-said on the page); each team's habit ratio seeded from periods 5-23 and extended nightly. Still owed: **FO-1c** after
-Dec 15 (periods 24-31, fresh); B1 comes back if M2 does not beat it there.
+said on the page); each team's habit ratio seeded from periods 5-23 and extended nightly. **FO-1c** (periods 24-31,
+fresh; B1 back if M2 did not beat it) ran Dec 21 2026: **M2 held** (below).
+
+### FO-1c, amendment before the look (Tue Dec 15 2026; written and pushed before any of periods 24-31 was scored)
+Only the data check was run (which periods have both reads, team-periods, results per team); no forecast, score or win
+of periods 24-31 was looked at. Two things in the pre-registration above do not match the data:
+- **The dates.** "Periods 24-31 (Nov 30 - Dec 15)" was a slip: Fantrax's period dates (the Oct 21 capture the harness
+  reads) put periods 24-31 at Nov 30 - Dec 18 (24 Nov 30-Dec 1, 25 Dec 2, 26 Dec 3-6, 27 Dec 7-10, 28 Dec 11-13, 29 Dec
+  14-15, 30 Dec 16, 31 Dec 17-18), and the nightly standings agree (44 results a team after Dec 1, 45 after Dec 2, 46
+  after Dec 7, 47 after Dec 10, 48 after Dec 13). The periods named stand; the last read needed is the night of
+  **Fri Dec 18** (the 11:39 PM PST read, Dec 19 UTC), not Dec 16.
+- **Two periods have no read on one side.** The league map crashed the nights of Sun Dec 6 and Mon Dec 7
+  (TASK_PROCESS_OOM_KILLED, fixed by PR #226), so period 26 has no read after it and period 27 none before it (the
+  Tue Dec 8 7:22 AM PST refresh came after period 27's first day). Both are left out, as FO-1 left out 11 and 12: the
+  gap comes from a crash, not from anything in the scores. **Scored: periods 24, 25, 28, 29, 30, 31** (6 periods, 180
+  team-periods, 180 results). If one of 29-31 also misses a read, it is left out the same way; if fewer than 4 are left,
+  the check waits for periods 32-33 in their place.
+- **The rule is the one written above**, not FO-1's gate: **M2 stays if its Brier over the scored periods is below
+  B1's; otherwise the odds go back to B1** (`fo1cDecision`; the tool records it for `--study fo1c`). M, B0, the score
+  RMSE, the 80% range and the bootstrap against B1 are printed for information only. c and M2's ratios carry in from
+  periods 5-23 and keep extending through the scored periods, each forecast using only the periods before it.
+- The export the check uses (Dec 15, 49 reads Oct 28 - Dec 15) reproduces FO-1b's recorded table to the last digit.
+
+### FO-1c. Results and decision (Mon Dec 21 2026; `pnpm backtest:nba:fo1 --study fo1c --record`, `docs/backtest/nba-fo1c.json`)
+Run once, on the 54 nightly reads of Oct 28 - Dec 19 (UTC; the Fri Dec 18 read included), with the amendment above
+pushed first (`1c17c9c`, Dec 15). The same export reproduces FO-1b's recorded table and bootstrap exactly. All six
+scored periods had both reads (24, 25, 28, 29, 30, 31; 180 results).
+
+| Candidate | Brier (180 results) | Score RMSE | 80% range holds | c (last) |
+|---|---|---|---|---|
+| B0 all equal | 0.2500 | 59.0 | 78.3% | 0.536 |
+| B1 season's rate | 0.2137 | 52.2 | 82.8% | 0.521 |
+| M rosters | 0.1855 | 35.0 | 80.6% | 0.275 |
+| **M2 rosters × habit (live)** | **0.1843** | **33.5** | 81.7% | 0.278 |
+
+Paired against B1 (90% bootstrap over periods, information only): M −0.0281 (−0.0398 to −0.0152), **M2 −0.0294
+(−0.0409 to −0.0169)**, B0 +0.0363 (+0.0252 to +0.0482).
+
+**Decision (FO-1c's rule): M2 stays.** Its Brier, 0.1843, is below B1's 0.2137, so `nba-finish-v1` and its fit are
+unchanged. On fresh periods the rosters' edge over the season's rate is about twice FO-1b's (−0.029 against −0.015),
+and the whole 90% interval is below zero. The spread holds up: the 80% range held 81.7% of the scores with the running
+c (0.278), and c over these 180 team-periods comes to 0.294 against the live fit's 0.281, so nothing about the spread
+calls for a refit (none was pre-registered; recorded for the next study). τ again 0. What this does not check is
+unchanged: the season's final table (it ends Feb 10).
 
 ### Reproducing FO-1 / FO-1b, and running FO-1c
 The inputs are gitignored exports of the production `snapshots` table (league `hawks`, kind `hawks-league`), saved as
@@ -153,8 +195,8 @@ JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv`
   s.kind='hawks-league' order by 1,2;`
 
 `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` prints the data checks; `--record` runs the comparison once and writes
-`docs/backtest/nba-<study>.json`. FO-1c needs reads through Dec 16 (the night after period 31) and fails its data
-check until then. Run on Nov 30 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
+`docs/backtest/nba-<study>.json`. FO-1c needs the read of the night of Fri Dec 18 (after period 31; see the
+amendment above); it ran on Dec 21 with the 54 reads of Oct 28 - Dec 19 (UTC). Run on Nov 30 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
 
 ## In the trade grade (Kyle, Nov 30 2026: "build the lottery effect into trade grades")
 The Hawks' Trades page plays the season out twice for any graded trade: with tonight's rosters and with the two teams'

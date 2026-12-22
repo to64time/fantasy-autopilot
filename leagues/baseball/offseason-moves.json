@@ -1,0 +1,61 @@
+{
+  "note": "Gwinnett's 2027 offseason moves for the offseason autopilot (Kyle, Dec 11 2026: \"Offseason autopilot\", each bid and the restructure placed on FODS only after his Approve; docs/BASEBALL-OFFSEASON-AUTOPILOT.md). The bids are the free-agent bid strategy's (Dec 16 2026, mlb/ `fa-mlb bids --write-plan`: each target priced against the other 29 teams' payroll room and need, timed now or answer; docs/BASEBALL-FA-BIDS.md; /mnt/project-files/mlb-bids/); the tenders and the restructure the offseason planner's (PR #243, `fa-mlb offseason`, Dec 11 2026; the Dec 11 plan is kept in fixtures/baseball/offseason-moves-2026-12-11.json). Read by apps/worker/src/lib/baseball-moves.ts each morning after the desk's read. Change a number here and the next morning's run uses it.",
+  "leagueId": "gwinnett",
+  "fodsLeagueId": "22222222-2222-2222-2222-222222222222",
+  "team": {
+    "id": "1db017ca-548e-4e3c-a419-863e4981d64d",
+    "name": "Gwinnett Stripers"
+  },
+  "season": 2027,
+  "activeUntil": "2027-03-23",
+  "activeUntilNote": "The morning run stops after this Pacific day: MLB's 2027 season opens Wed Mar 24 (MLB's schedule of Jul 16 2026; a labor dispute could move it), and the CBA allows restructures only in the offseason and makes in-season free agency (from the first pitch of opening day) one-year deals, which are the pickups' job. Move it when Justin sets the league's 2027 dates.",
+  "lateFrom": "2027-02-01",
+  "budget": {
+    "taxLine": 244000000,
+    "overMax": 30000000,
+    "note": "Kyle's card, Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" on \"Go over the luxury tax line in 2027 to win the NL East?\"; raised to $30M over by his card Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" on \"Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?\". The 2027 line is FODS's Luxury Tax Limit on Gwinnett's roster page. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, the bids already out and the bids ahead of it in this list still leave it under $274M."
+  },
+  "bids": [
+    { "player": "Chris Sale", "fodsId": "616a715b-6f65-4db7-9267-222ce1f0a74f", "years": 2, "aav": 14740000, "walkAwayAav": 21950000, "role": "primary", "open": "now", "why": "SP: worth $22.5M to Gwinnett in 2027; likely price 52.0 pts; 16 rivals could reach Gwinnett's walk-away (79.0 pts) at full value, Columbus Clippers up to 83.9 (value-limited); scarce (1 like him in the pool): bid before a rival fills the slot" },
+    { "player": "Ramon Laureano", "fodsId": "2b3a5037-18bb-4fa3-b9db-4414e79be992", "years": 5, "aav": 2030000, "walkAwayAav": 2400000, "role": "primary", "open": "answer", "why": "OF: worth $1.7M to Gwinnett in 2027; likely price 11.2 pts; 19 rivals could reach Gwinnett's walk-away (14.4 pts) at full value, Columbus Clippers up to 18.0 (value-limited); 10 like him (Randy Arozarena, Ian Happ, Kyle Stowers): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Ian Happ", "fodsId": "98ac2000-1dd7-4723-a2fe-ce81bdbb523b", "years": 5, "aav": 7020000, "walkAwayAav": 11090000, "role": "primary", "open": "answer", "why": "OF: worth $11.6M to Gwinnett in 2027; likely price 41.1 pts; 2 rivals could reach Gwinnett's walk-away (66.6 pts) at full value, Columbus Clippers up to 66.3 (value-limited); 4 like him (Randy Arozarena, Kyle Stowers, Jose Altuve): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Randy Arozarena", "fodsId": "790e8ebe-374f-4eed-9369-83639586bb7c", "years": 5, "aav": 9100000, "walkAwayAav": 14280000, "role": "primary", "open": "answer", "why": "OF: worth $14.5M to Gwinnett in 2027; likely price 53.6 pts; 2 rivals could reach Gwinnett's walk-away (85.7 pts) at full value, Columbus Clippers up to 86.4 (value-limited); 2 like him (Kyle Stowers, Jose Altuve): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Alec Bohm", "fodsId": "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a", "years": 5, "aav": 9640000, "walkAwayAav": 14450000, "role": "primary", "open": "now", "why": "3B: worth $13.3M to Gwinnett in 2027; likely price 56.8 pts; 12 rivals could reach Gwinnett's walk-away (86.7 pts) at full value, Omaha Storm Chasers up to 91.6 (value-limited); scarce (1 like him in the pool): bid before a rival fills the slot" },
+    { "player": "David Bednar", "fodsId": "849b328a-e6ba-4db1-999d-986770a7ce7f", "years": 5, "aav": 4900000, "walkAwayAav": 7160000, "role": "primary", "open": "answer", "why": "RP: worth $7.8M to Gwinnett in 2027; likely price 28.4 pts; 2 rivals could reach Gwinnett's walk-away (43.0 pts) at full value, Oklahoma City 89ers up to 45.7 (value-limited); 2 like him (Aroldis Chapman, Sean Newcomb): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Michael King", "fodsId": "4daa9ba1-938d-481f-9547-71d3f4c96efb", "years": 5, "aav": 7190000, "walkAwayAav": 9870000, "role": "primary", "open": "answer", "why": "SP: worth $9.2M to Gwinnett in 2027; likely price 42.1 pts; 18 rivals could reach Gwinnett's walk-away (59.2 pts) at full value, Oklahoma City 89ers up to 67.9 (value-limited); 3 like him (Jesus Luzardo, Kevin Gausman, Trevor Rogers): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Kyle Stowers", "fodsId": "f61c6188-8b25-4b16-81c1-5cacb90fc295", "years": 5, "aav": 6770000, "walkAwayAav": 9760000, "role": "primary", "open": "answer", "why": "1B/DH/OF: worth $9.0M to Gwinnett in 2027; likely price 39.6 pts; 11 rivals could reach Gwinnett's walk-away (58.6 pts) at full value, Columbus Clippers up to 63.9 (value-limited); 3 like him (Jose Altuve, Taylor Ward, Yandy Diaz): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Jesus Luzardo", "fodsId": "9b86555b-ad4c-4a74-af97-83e2e557004b", "years": 5, "aav": 13570000, "walkAwayAav": 18200000, "role": "backup", "open": "now", "why": "SP: worth $15.8M to Gwinnett in 2027; likely price 80.4 pts; 24 rivals could reach Gwinnett's walk-away (109.3 pts) at full value, Oklahoma City 89ers up to 129.6 (value-limited); scarce (0 like him in the pool): bid before a rival fills the slot" },
+    { "player": "Sean Newcomb", "fodsId": "c133cdbb-0e1e-459a-afb1-68c32e113865", "years": 3, "aav": 4240000, "walkAwayAav": 5200000, "role": "backup", "open": "answer", "why": "RP/SP: worth $5.5M to Gwinnett in 2027; likely price 19.3 pts; 19 rivals could reach Gwinnett's walk-away (25.0 pts) at full value, Oklahoma City 89ers up to 31.2 (value-limited); 2 like him (Jesus Luzardo, Aroldis Chapman): a rival that signs one fills its hole and bids less for the rest, so wait and answer a bid up to the walk-away" },
+    { "player": "Aroldis Chapman", "fodsId": "607f6d38-b884-45d3-b98b-738cc886b715", "years": 2, "aav": 6040000, "walkAwayAav": 7720000, "role": "backup", "open": "now", "why": "RP: worth $7.5M to Gwinnett in 2027; likely price 20.7 pts; 23 rivals could reach Gwinnett's walk-away (27.8 pts) at full value, Oklahoma City 89ers up to 33.5 (value-limited); scarce (1 like him in the pool): bid before a rival fills the slot" }
+  ],
+  "bidsNote": "Written by `fa-mlb bids` (mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md): each target priced against the other 29 teams' payroll room and need. `open`: now = bid as soon as he is in AAA's pool, a point over the likely price; answer = wait for another team's bid and answer it a point over, up to walkAwayAav, or open from lateFrom if nobody bids. Budget when written: 2027 payroll $202.87M + tenders $9.20M, ceiling $274M, so $61.93M for bids. Primaries hold their place in the budget until lost; a backup is asked only into room that is left. FODS's form takes 1-5 years.",
+  "restructure": {
+    "decided": true,
+    "player": "Brandon Woodruff",
+    "fodsId": "78302628-f8b5-48d8-9fce-64e9f8199e8f",
+    "fromYear": 2027,
+    "toYear": 2031,
+    "amount": 14500000,
+    "note": "Kyle's card, Dec 11 2026 8:41 AM PST: \"Woodruff: $14.5M, 2027 to 2031\" on \"Cole looks already restructured once. Which contract should the restructure use?\" The plan had Cole $18M 2027 -> 2028, but Cole's FODS contract shows -$18,000,000 in 2029 (an earlier move from 2029 into 2026), and the CBA (Contract Restructures): \"Players' contracts can only be restructured one time.\" Woodruff's 2027 salary is $29,014,448: half is $14,507,224, so $14,500,000 in FODS's $10,000 steps; nothing lands on 2028. Proposed for his Approve like every move."
+  },
+  "tenders": {
+    "season": 2027,
+    "tender": [
+      { "player": "Jackson Holliday", "expected": 780000 },
+      { "player": "DL Hall", "expected": 780000 },
+      { "player": "Landen Roupp", "expected": 780000 },
+      { "player": "Nick Sogard", "expected": 780000 },
+      { "player": "Nasim Nunez", "expected": 780000 },
+      { "player": "Nick Loftin", "expected": 780000 },
+      { "player": "Ronel Blanco", "expected": 1400000 },
+      { "player": "Pedro Pages", "expected": 780000 },
+      { "player": "Alex Lange", "expected": 780000 },
+      { "player": "Jake Mangum", "expected": 780000 },
+      { "player": "Jared Young", "expected": 780000 }
+    ],
+    "nonTender": ["Eric Wagaman", "Jahmai Jones", "Kyle Hurt", "Hunter Bigge", "Eric Orze", "Anthony Seigler", "Sawyer Gipson-Long"],
+    "decline": ["Keegan Thompson", "Kyle Wright", "James McArthur", "Brock Stewart", "Tanner Houck", "Zach Mckinstry"],
+    "matchOrDecline": ["Luis Gil", "Luke Raley"],
+    "note": "The planner's calls (offseason-2027-rule-tenders.csv). TC = the league's TC salary once the commissioner sets it (the 2027 minimum, $780,000, assumed); Blanco = MLB Trade Rumors' arbitration projection. FODS's tender form is not shown until the window opens (Dec 11 2026: \"The commissioner hasn't set the 2026 TC salary yet\"), so the tenders are pushed to Kyle as a list when the window opens and he sends them on FODS himself; the writer is built once the form has been seen. Pages, Lange, Mangum and Young moved from nonTender to tender by Kyle's card, Wed Dec 16 2026 1:32 PM PST: \"Tender all four\" on \"Tender Pages, Lange, Mangum and Young for depth instead of letting them go?\" (the spring plan, fa-mlb spring: +104-112 simulated points for about $3.12M; Pages the only real backup catcher)."
+  }
+}

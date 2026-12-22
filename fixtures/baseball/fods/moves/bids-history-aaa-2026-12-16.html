@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<!-- FODS /baseball/bids/history?league_id=22222222-2222-2222-2222-222222222222 (AAA, MLB Bids), read in the cloud browser Dec 16 2026 (a fods-page capture, no token). Kept: the page's main element as FODS wrote it, the team list cut to four, and 30 of its 142 rows (wars, MiLB and IFA rows that leak into the MLB tab, Gwinnett's and Jacksonville's bids), each row verbatim. -->
+<html><head><title>MLB Bid History</title></head><body>
+<main>
+        
+<div class="fa-type-tabs">
+    <a href="/baseball/bids/history?league_id=22222222-2222-2222-2222-222222222222&amp;type=mlb" class="fa-type-tab active">MLB Bids</a><a href="/baseball/bids/history?league_id=22222222-2222-2222-2222-222222222222&amp;type=milb" class="fa-type-tab">MiLB Bids</a><a href="/baseball/bids/history?league_id=22222222-2222-2222-2222-222222222222&amp;type=ifa" class="fa-type-tab">IFA Bids</a>
+</div>
+
+<h2>MLB Bid History</h2>
+
+<form method="GET" action="/baseball/bids/history" class="filter-bar">
+    <input type="hidden" name="type" value="mlb">
+    <select name="league_id" onchange="this.form.submit()">
+        <option value="">All Leagues</option>
+            <option value="33333333-3333-3333-3333-333333333333">AA</option>
+            <option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option>
+            <option value="44444444-4444-4444-4444-444444444444">High A</option>
+            <option value="11111111-1111-1111-1111-111111111111">MLB</option>
+    </select>
+
+    <select name="team_id" onchange="this.form.submit()">
+        <option value="">All Teams</option>
+                <option value="fb8f1cfa-cf41-4255-b2b1-cf13b990e698">Albuquerque Isotopes</option>
+                <option value="f2faca5f-5d78-4a53-bc2a-410e7b6f469e">Buffalo Bisons</option>
+                <option value="1db017ca-548e-4e3c-a419-863e4981d64d">Gwinnett Stripers</option>
+                <option value="7de6872f-ffc4-4e0b-bfa9-bcc76eb3104e">Jacksonville Jumbo Shrimp</option>
+    </select>
+</form>
+
+
+<div class="table-container">
+    <table class="fantasy-table-base">
+        <thead>
+            <tr>
+                <th>Player</th>
+                <th>League</th>
+                <th>Team</th>
+                <th>Bid Points</th>
+                <th>Years</th>
+                <th>AAV</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            
+            <tr>
+                <td><a href="/player/47f6a529-c114-4d2d-af3f-15b1bb2fa747">Tyler Alexander</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>2.00</td>
+                <td>1</td>
+                <td>$1,000,000</td>
+                <td>2026-03-31T18:05:45</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/47f6a529-c114-4d2d-af3f-15b1bb2fa747">Tyler Alexander</a></td>
+                <td>AAA</td>
+                <td>Sacramento River Cats</td>
+                <td>3.00</td>
+                <td>1</td>
+                <td>$1,500,000</td>
+                <td>2026-04-01T23:44:13</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/47f6a529-c114-4d2d-af3f-15b1bb2fa747">Tyler Alexander</a></td>
+                <td>AAA</td>
+                <td>Gwinnett Stripers</td>
+                <td>4.00</td>
+                <td>1</td>
+                <td>$2,000,000</td>
+                <td>2026-04-02T14:34:02</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/47f6a529-c114-4d2d-af3f-15b1bb2fa747">Tyler Alexander</a></td>
+                <td>AAA</td>
+                <td>Sacramento River Cats</td>
+                <td>5.00</td>
+                <td>1</td>
+                <td>$2,500,000</td>
+                <td>2026-04-02T17:42:40</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Albuquerque Isotopes</td>
+                <td>1.52</td>
+                <td>1</td>
+                <td>$760,000</td>
+                <td>2026-03-27T19:15:19</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Sacramento River Cats</td>
+                <td>4.00</td>
+                <td>1</td>
+                <td>$2,000,000</td>
+                <td>2026-03-29T13:32:10</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Albuquerque Isotopes</td>
+                <td>5.40</td>
+                <td>2</td>
+                <td>$1,500,000</td>
+                <td>2026-03-30T23:10:02</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Sacramento River Cats</td>
+                <td>6.41</td>
+                <td>2</td>
+                <td>$1,780,000</td>
+                <td>2026-03-31T22:12:28</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Gwinnett Stripers</td>
+                <td>7.56</td>
+                <td>2</td>
+                <td>$2,100,000</td>
+                <td>2026-04-01T14:25:16</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c814a7de-cb43-4b29-83a1-86db4d24ed2c">Jalen Beeks</a></td>
+                <td>AAA</td>
+                <td>Sacramento River Cats</td>
+                <td>9.36</td>
+                <td>2</td>
+                <td>$2,600,000</td>
+                <td>2026-04-01T23:42:22</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/cdfda9fe-088f-4a18-952b-361b5a7cb8e0">Juan Cespedes</a></td>
+                <td>AAA</td>
+                <td>Louisville Bats</td>
+                <td>1000.00</td>
+                <td>1</td>
+                <td>$1,000</td>
+                <td>2026-08-21T04:55:28</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/3f1a742a-0cd3-4625-90d5-d41b0a81b727">Aaron Civale</a></td>
+                <td>AAA</td>
+                <td>El Paso Chihuahuas</td>
+                <td>2.00</td>
+                <td>1</td>
+                <td>$1,000,000</td>
+                <td>2026-02-21T13:47:03</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/3f1a742a-0cd3-4625-90d5-d41b0a81b727">Aaron Civale</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>4.00</td>
+                <td>1</td>
+                <td>$2,000,000</td>
+                <td>2026-02-23T03:48:13</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/3f1a742a-0cd3-4625-90d5-d41b0a81b727">Aaron Civale</a></td>
+                <td>AAA</td>
+                <td>El Paso Chihuahuas</td>
+                <td>5.00</td>
+                <td>1</td>
+                <td>$2,500,000</td>
+                <td>2026-02-23T13:42:50</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/3f1a742a-0cd3-4625-90d5-d41b0a81b727">Aaron Civale</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>6.00</td>
+                <td>1</td>
+                <td>$3,000,000</td>
+                <td>2026-02-23T13:59:49</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/29da3dbf-befb-4c1e-8676-93e4ef359d48">Colin Holderman</a></td>
+                <td>AAA</td>
+                <td>Jacksonville Jumbo Shrimp</td>
+                <td>1.52</td>
+                <td>1</td>
+                <td>$760,000</td>
+                <td>2026-05-11T17:14:07</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c15085d9-e8a9-42f1-91e4-1728059f1148">Leanders Matos</a></td>
+                <td>AAA</td>
+                <td>Jacksonville Jumbo Shrimp</td>
+                <td>100000.00</td>
+                <td>1</td>
+                <td>$100,000</td>
+                <td>2026-07-21T21:46:34</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/c15085d9-e8a9-42f1-91e4-1728059f1148">Leanders Matos</a></td>
+                <td>AAA</td>
+                <td>Worcester Red Sox</td>
+                <td>200000.00</td>
+                <td>1</td>
+                <td>$200,000</td>
+                <td>2026-07-22T04:04:17</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/5fbfe52a-423a-4d8e-8eed-e3a29b0db9db">Chan-Min Park</a></td>
+                <td>AAA</td>
+                <td>Memphis Red Birds</td>
+                <td>1000.00</td>
+                <td>1</td>
+                <td>$1,000</td>
+                <td>2026-05-28T10:26:17</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/6adf08fd-5880-4a69-99a5-45290622c76c">Evan Phillips</a></td>
+                <td>AAA</td>
+                <td>Las Vegas Aviators</td>
+                <td>3.60</td>
+                <td>2</td>
+                <td>$1,000,000</td>
+                <td>2026-03-11T05:11:00</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/72c5d088-5af4-43ce-a0f8-6143fabb9ce8">Tristan Gray</a></td>
+                <td>AAA</td>
+                <td>Buffalo Bisons</td>
+                <td>3.65</td>
+                <td>3</td>
+                <td>$760,000</td>
+                <td>2026-03-31T22:58:26</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>3.60</td>
+                <td>2</td>
+                <td>$1,000,000</td>
+                <td>2026-03-07T20:24:26</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Buffalo Bisons</td>
+                <td>10.00</td>
+                <td>1</td>
+                <td>$5,000,000</td>
+                <td>2026-03-08T01:12:30</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>25.20</td>
+                <td>2</td>
+                <td>$7,000,000</td>
+                <td>2026-03-08T01:39:41</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Buffalo Bisons</td>
+                <td>36.00</td>
+                <td>2</td>
+                <td>$10,000,000</td>
+                <td>2026-03-08T04:20:22</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Round Rock Express</td>
+                <td>43.20</td>
+                <td>2</td>
+                <td>$12,000,000</td>
+                <td>2026-03-08T19:39:18</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/9d4d4688-8e39-4622-ad99-c9caabe53039">Michael Wacha</a></td>
+                <td>AAA</td>
+                <td>Buffalo Bisons</td>
+                <td>50.40</td>
+                <td>2</td>
+                <td>$14,000,000</td>
+                <td>2026-03-08T23:01:06</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/82341870-be38-4626-abda-b587c09749b0">Weston Wilson</a></td>
+                <td>AAA</td>
+                <td>Oklahoma City 89ers</td>
+                <td>1.52</td>
+                <td>1</td>
+                <td>$760,000</td>
+                <td>2026-05-13T16:43:26</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/82341870-be38-4626-abda-b587c09749b0">Weston Wilson</a></td>
+                <td>AAA</td>
+                <td>Oklahoma City 89ers</td>
+                <td>1.52</td>
+                <td>1</td>
+                <td>$760,000</td>
+                <td>2026-08-06T19:23:10</td>
+            </tr>
+            
+            <tr>
+                <td><a href="/player/fdc99cb0-0899-4bae-967f-bbea0def15c3">Mingxuan Zhang</a></td>
+                <td>AAA</td>
+                <td>Memphis Red Birds</td>
+                <td>1000.00</td>
+                <td>1</td>
+                <td>$1,000</td>
+                <td>2026-05-28T10:50:51</td>
+            </tr>
+            
+        </tbody>
+    </table>
+</div>
+
+    </main>
+</body></html>

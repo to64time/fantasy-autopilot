@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Archivo, Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
+import { PendingButtons } from "@/components/PendingButtons";
+import { mayRenderPage } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,6 +12,15 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/apple-touch-icon.png", icon: "/icons/icon-192.png" },
   appleWebApp: { capable: true, title: "Autopilot", statusBarStyle: "black" },
 };
+/**
+ * The two fonts are served by the site itself (audit O-05): `next/font` downloads them when the site is built and
+ * serves them with the page's own files, so a page load asks Google for nothing (no blocking stylesheet, no
+ * connection to two more hosts). Both are variable fonts, so every weight the stylesheet uses is in one file each
+ * (Archivo's italic is a second). globals.css reads them through `--font-archivo` and `--font-inter`.
+ */
+const archivo = Archivo({ subsets: ["latin"], style: ["normal", "italic"], display: "swap", variable: "--font-archivo" });
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#060A13" };
 
 const NAV = [
@@ -20,15 +32,15 @@ const NAV = [
   { href: "/system", label: "System" },
 ];
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The proxy sends a signed-out visitor to the sign-in page before this runs; this is the second check (audit H-06),
+  // so a mistake in the proxy's path list never shows a page. `children` is only rendered when it is returned.
+  const allowed = await mayRenderPage();
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,700..900&family=Inter:wght@400;500;600;700;800&display=swap" />
-      </head>
+    <html lang="en" className={`${archivo.variable} ${inter.variable}`}>
       <body>
+        <a className="skip" href="#content">Skip to content</a>
+        <PendingButtons />
         <header className="topbar">
           <div className="wrap">
             <a className="brand" href="/">
@@ -40,7 +52,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
         </header>
-        {children}
+        <div id="content">
+          {allowed ? children : <main className="wrap"><p className="flash bad" role="alert">You are signed out. <a href="/login">Sign in</a> to see this page.</p></main>}
+        </div>
       </body>
     </html>
   );

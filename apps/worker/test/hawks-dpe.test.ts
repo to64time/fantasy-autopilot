@@ -68,4 +68,30 @@ describe("the DPE flag (Kyle, Dec 5 2026: \"Flag + use once approved\")", () => 
     expect(await flagDpes(db, { leagueId: "hawks", now, today: "2027-01-16", season: "2026-27", deadline: "2027-01-15", candidates: [{ name: "Late Injury", why: "out for the season (ESPN)" }], ruleset, notify })).toEqual({ flagged: [] });
     await close();
   });
+
+  it("a push that fails stores no flag, so the next run tells him (audit R-16)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const candidates = [
+      { name: "Ben Simmons", why: "out for the season (ESPN)" },
+      { name: "Second Player", why: "out for the season (ESPN)" },
+    ];
+    const sent: string[] = [];
+    let fail = true;
+    const notify = async (p: { title: string }) => {
+      if (fail && p.title.includes("Ben Simmons")) throw new Error("push down");
+      sent.push(p.title);
+    };
+    const run = () => flagDpes(db, { leagueId: "hawks", now, today: "2026-12-05", season: "2026-27", deadline: "2027-01-15", candidates, ruleset, notify });
+    await expect(run()).rejects.toThrow("push down");
+    // The other player was still told and recorded; the failed one is not on record.
+    let [row] = await db.select().from(leagues);
+    expect((row!.settings.dpes ?? []).map((d) => d.player)).toEqual(["Second Player"]);
+    fail = false;
+    expect(await run()).toEqual({ flagged: ["Ben Simmons"] });
+    expect(sent).toEqual(["Hawks: Second Player could bring a Disabled Player Exception", "Hawks: Ben Simmons could bring a Disabled Player Exception"]);
+    [row] = await db.select().from(leagues);
+    expect((row!.settings.dpes ?? []).map((d) => d.player).sort()).toEqual(["Ben Simmons", "Second Player"]);
+    await close();
+  });
 });

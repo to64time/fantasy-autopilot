@@ -2,7 +2,7 @@
   "note": "The Hawks' sell plan to the Jan 15 trade deadline (docs/DEADLINE-PLAN.md). Kyle, Dec 6 2026: build \"a week-by-week sell plan for Kuzma, Achiuwa, Grant Williams and the rest, with targets for each\". Read nightly by the worker (lib/hawks-deadline.ts): each target is checked by the CBA validators on that night's FODS payrolls, and the first due target of each player becomes a trade pitch (trade agent, one tap per pitch, never sent without Kyle's Approve). Changed by Kyle's word or a chat on his behalf, with the date; the targets are the system's picks, not his. Repriced Dec 8 2026 (Kyle: \"the trades you keep asking for are way to much\"; card \"Apply all five fixes\"): no firsts, dumps for expiring salary alone, a pass sends a target to its floor and two end it.",
   "deadline": "2027-01-15",
   "deadlineSource": "Commissioner, Dec 1 2026 (#league-announcements: \"Trade Deadline of 1/15\"), the CBA Pg. 10; Kyle, Dec 6 2026: \"jan 15 is the trade deadline\" (ruleset provision trade-deadline).",
-  "goal": "Tank for a bottom-three finish (Kyle, Dec 6 2026: \"being bottom 3 is good\": relegated teams can't pick lower than 12th) and turn every vet into picks, young players or salary that ends this season, keeping summer 2027's room (about $93M). Peterson is untouchable and stays in the G League. G-League cash is never an asset (Kyle, Dec 6).",
+  "goal": "Tank for a bottom-three finish (Kyle, Dec 6 2026: \"being bottom 3 is good\": relegated teams can't pick lower than 12th) and turn every vet into picks, young players or salary that ends this season, keeping summer 2027's room (about $93M). Peterson is untouchable and stays in the G League. G-League cash is never an asset (Kyle, Dec 6). Since Dec 21 every Hawk but Peterson and Ejiofor is on FODS's trade block (Kyle: \"put the rest of my team besides ejiofor and peterson on the FODS trade block\"); the players with no targets here (Essengue, Simmons, the G-League signings) are not pitched, but offers for them are answered. Simmons's DPE application rests on him: trading him is a question for Memphis first.",
   "phases": [
     { "from": "2026-12-07", "price": "ask", "label": "Ask", "text": "Open the market at the ask: each player's first targets, players and at most a 2nd (no firsts: Kyle, Dec 8 2026, the asks were too high; in this league a first bought LeBron, LaVine and Morant, none of our sellers)." },
     { "from": "2026-12-21", "price": "floor", "label": "Floor", "text": "Asks become floors: a team that never answered the ask is pitched once more at the floor; the guards and smaller deals open." },
@@ -12,7 +12,7 @@
     { "from": "2026-12-07", "to": "2026-12-13", "label": "Week 1: open the market", "focus": ["Achiuwa: Denver's answer on Poeltl + 2032 2nd by Wed Dec 9, else the Knicks", "Ayton to Minnesota (a center for their need), Cam Thomas to Charlotte (their cap room), Bogdanovic + Cole Anthony to Boston (a guard for their need)", "Grant Williams and Trent open after Denver answers"] },
     { "from": "2026-12-14", "to": "2026-12-20", "label": "Week 2: Kuzma opens", "focus": ["Kuzma to Denver, Minnesota, then Phoenix (Kyle said \"nothing for now\" on Dec 6, so his first pitch waits for this week)", "Second targets for every week-1 player with no answer", "Dec 17: the extension reminder (14 days before Dec 31): don't extend Kuzma"] },
     { "from": "2026-12-21", "to": "2026-12-27", "label": "Week 3: floors and guards", "focus": ["Prices drop to the floor", "Ball, Keon Johnson, Cole Anthony and Topic for 2nds", "Holidays: answers slow down, so pitch early in the week"] },
-    { "from": "2026-12-28", "to": "2027-01-03", "label": "Week 4: Dec 31, extensions and two-ways", "focus": ["Dec 31: the last day to sign an extension (Kyle, Dec 6 2026; not a trade deadline): Kuzma is not extended", "Two-way switches for the G-League winners by Dec 31", "Anyone still unsold: the floor"] },
+    { "from": "2026-12-28", "to": "2027-01-03", "label": "Week 4: Dec 31, extensions and two-ways", "focus": ["Dec 31: the last day to sign an extension (Kyle, Dec 6 2026; not a trade deadline): Kuzma is not extended", "No two-way switches (Kyle, Dec 7 2026); Memphis's post puts extensions, two-ways and G-League free agency at Jan 1, the plan keeps Dec 31 to be safe", "Anyone still unsold: the floor"] },
     { "from": "2027-01-04", "to": "2027-01-10", "label": "Week 5: last call", "focus": ["Any expiring for a 2nd", "A #tradeblock post Kyle writes himself (the system drafts it only when he asks)"] },
     { "from": "2027-01-11", "to": "2027-01-15", "label": "Week 6: deadline", "focus": ["Last answers; nothing new pitched after Jan 14", "Unsold expirings ride out the season (helps the tank) and are renounced in the summer"] }
   ],
@@ -50,7 +50,13 @@
       "goal": "An expiring vet goes for players and 2nds in this league: young players and salary that ends this season, a 2nd at most. Not extended (Dec 31 is the last day to sign one).",
       "start": "2026-12-14",
       "startWhy": "Kyle, Dec 6 2026, on Kuzma: \"nothing for now\".",
+      "deal": "$35M expiring",
+      "keepUpTo": 17500000,
+      "keepWhy": "Kyle, Dec 21 2026 (his #tradeblock post, sent on his say-so): he will keep up to half of Kuzma's salary ($17.5M) for the right deal; any post about Kuzma says his deal and that. Only the part that moves counts for the matching (the commissioner, Dec 7 2026), and the kept half is this season's dead money only: he expires.",
       "targets": [
+        { "teamId": "pfs3odd6mo1jpstj", "team": "San Antonio Spurs", "from": "2026-12-22", "keep": 17500000, "ask": ["Andrew Wiggins", "2028 2nd (SA)"], "floor": ["Andrew Wiggins"], "why": "A contender; with half kept they pay $17.5M of Kuzma for Wiggins's $19.0M expiring, an upgrade for no future money. Wiggins scores less than Kuzma (helps the tank)." },
+        { "teamId": "nc9617e5mo1jpsti", "team": "Orlando Magic", "from": "2026-12-22", "keep": 17500000, "ask": ["Steven Adams", "2028 2nd (ORL)"], "floor": ["Steven Adams"], "why": "Over apron #2, so a one-for-one only; Adams's $19.5M expires and barely scores (helps the tank)." },
+        { "teamId": "4cdfwzztmo1jpsti", "team": "Chicago Bulls", "from": "2026-12-26", "keep": 17500000, "ask": ["Kelly Olynyk", "2028 2nd (CHI)"], "floor": ["Kelly Olynyk"], "why": "They need a forward; Olynyk (36, $16.2M) expires and scores almost nothing. The brainstorm's top Kuzma idea, without the first it asked for." },
         { "teamId": "n8oc3tr2mo1jpstj", "team": "Denver Nuggets", "from": "2026-12-14", "ask": ["Zach Collins", "Patrick Williams", "Nique Clifford", "2032 2nd (DEN)"], "floor": ["Zach Collins", "Patrick Williams", "Nique Clifford"], "why": "27-18, need a forward, shopping Collins; Williams expires, Clifford is young. Scoot and the 1st dropped (Dec 8: asks too high)." },
         { "teamId": "el70y9qdmo1jpstj", "team": "Minnesota Timberwolves", "from": "2026-12-14", "ask": ["Jerami Grant", "Taylor Hendricks"], "why": "Both expire ($40.5M); Hendricks is 23 (RFA). No pick. Only while Grant is still theirs (Ayton's first target uses him too)." },
         { "teamId": "zq9qshezmo1jpstj", "team": "Phoenix Suns", "from": "2026-12-17", "ask": ["Cameron Johnson", "Derrick Jones", "2029 2nd (PHX)"], "floor": ["Cameron Johnson", "Derrick Jones"], "why": "Need a forward; both expire ($35.2M)." },
@@ -117,8 +123,6 @@
   ],
   "hold": [
     { "name": "Darryn Peterson", "why": "Untouchable; stays in the G League (Kyle, Dec 6 2026)." },
-    { "name": "Zuby Ejiofor", "why": "Young, cheap through 2028-29; moved to the G League by Kyle for the tank (Dec 6 2026)." },
-    { "name": "Noa Essengue", "why": "Young; 2027-28 option exercised (Kyle, Nov 22 2026)." },
-    { "name": "Ben Simmons", "why": "Out for the season; his DPE application rests on him. Trading him first is a question for Memphis." }
+    { "name": "Zuby Ejiofor", "why": "Young, cheap through 2028-29; moved to the G League by Kyle for the tank (Dec 6 2026). Kept off the FODS trade block with Peterson (Kyle, Dec 21 2026)." }
   ]
 }

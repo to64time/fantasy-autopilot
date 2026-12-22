@@ -111,7 +111,7 @@ describe("the brainstorm in the worker", () => {
       expect(i.teamName).toBe("Miami Heat");
       for (const v of i.versions) expect(v.salary.verdict).not.toBe("unchecked");
     }
-    expect(snap.rules).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson"], perGroup: 3 });
+    expect(snap.rules).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson", "Zuby Ejiofor"], perGroup: 3 });
     expect(snap.salaries).toMatch(/My Team and the League Index \(5 teams\)/);
     // Miami as a rebuilder (Nov 5 2026): with a contender's picks at the league's window and one first at most, the
     // vets' buyers are rebuilders, as on the real data; their sells carry no "contender" tag, and ask one first at most.

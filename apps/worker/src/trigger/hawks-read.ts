@@ -13,7 +13,9 @@ import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sd
 import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
-import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
+import { MissingBrowserlessTokenError, MissingFantraxCookieError, hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
+import { LoginRequiredError as FantraxLoginRequiredError } from "@fa/connector-fantrax";
+import { withHeartbeat } from "../lib/watchdog";
 import { HAWKS_LEAGUE_ID, HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
 import { refreshWatchList } from "../lib/hawks-prospects";
 import { type RefreshPush, finishSweep, refreshFailed } from "../lib/hawks-refresh";
@@ -21,6 +23,7 @@ import { FEE_NOTICE } from "../lib/hawks-fees";
 import { pruneSnapshots } from "../lib/prune";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { readGleagueFa } from "../lib/hawks-gleague";
+import { fodsSessionState } from "../lib/fods-session";
 import { readPickupPool } from "../lib/hawks-pickups";
 import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
@@ -37,9 +40,11 @@ const tankPushTo = (db: Db) => (p: { title: string; body: string }) => notifyHaw
 /** A trade that touches one of Kyle's open offers, after the read that covered it (build B, Dec 3 2026). */
 const tradePush = (db: Db) => (p: RefreshPush) => notifyHawks(db, { group: "intel", kind: "hawks-trade-refresh", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) });
 
-function readDeps(db: Db): ReadDeps {
+async function readDeps(db: Db): Promise<ReadDeps> {
+  // The kept FODS session and whether the stored login is on hold (lib/fods-session.ts), read once for the request.
+  const state = await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) });
   return {
-    openFods: () => openFods(),
+    openFods: () => openFods({ state }),
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
     notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
@@ -86,7 +91,7 @@ export const hawksRead = task({
     const requestId = readRequestIdOf(payload);
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const r = await runReadRequest(db, requestId, readDeps(db));
+      const r = await runReadRequest(db, requestId, await readDeps(db));
       logger.info("hawks read", { requestId, kind: r.request?.kind, target: r.request?.target, status: r.status, note: r.note });
       return { status: r.status, note: r.note };
     } finally {
@@ -110,13 +115,14 @@ export const hawksCap = schedules.task({
       const stuck = await failStuckReads(db);
       if (stuck) logger.warn("read requests closed as stuck", { stuck });
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
-      const r = await runReadRequest(db, request.id, readDeps(db));
+      const r = await runReadRequest(db, request.id, await readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
       // G-League free agency (Kyle, Dec 6 2026): FODS's page and the best targets' searches (reads only, about one
       // Browserless unit), then the plan on Kyle's to-do. Never fails the salary read.
       let gleague = "";
       try {
-        const fods = openFods();
+        // Read again after the salary read: a login it had refused is on hold now, never typed a second time (R-05).
+        const fods = openFods({ state: await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) }) });
         try {
           const g = await readGleagueFa(db, fods, { now: new Date() });
           gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
@@ -159,7 +165,40 @@ export const hawksLeague = task({
   // 10 minutes instead of the project's 5, so a slow night never cuts the map off. About $0.12 a month more of the free
   // plan's $5 credit at small-2x.
   maxDuration: 600,
-  run: async () => {
+  run: async () =>
+    withHeartbeat(
+      {
+        task: HAWKS_LEAGUE_TASK,
+        leagueId: null,
+        databaseUrl: env.databaseUrl(),
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+        // The watchdog's view (audit R-17): the sweep used to catch every error, code bugs included, and return a
+        // success, so a broken sweep was noticed a day late by the 30-hour map check with its cause in a log line.
+        beat: (out) => ("failed" in out && out.failed ? { ok: false, error: out.failed.slice(0, 300), ...(out.told ? { told: true } : {}) } : {}),
+      },
+      () => runHawksLeague(),
+    ),
+});
+
+/**
+ * A sweep stopped by a missing cookie, a missing Browserless token or a login bounce: the Hawks' plan run raises those
+ * itself (its exception and push), so the watchdog does not tell them again. Anything else it tells.
+ */
+export const leagueFailureTold = (e: unknown): boolean => e instanceof MissingFantraxCookieError || e instanceof MissingBrowserlessTokenError || e instanceof FantraxLoginRequiredError;
+
+/** The nightly prune. Its own failure costs nothing but a night's growth. */
+async function prune(db: Db): Promise<Record<string, number>> {
+  const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {
+    logger.warn("snapshot prune failed", { error: (e as Error).message });
+    return {} as Record<string, number>;
+  });
+  if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+  return pruned;
+}
+
+async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, number> } | { failed: string; told: boolean }> {
+  {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.nbaSeason();
@@ -182,22 +221,20 @@ export const hawksLeague = task({
       // The day's trades the sweep covers (build B): their Fantrax check, and a push for one that touches an open offer.
       const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "nightly", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
       logger.info("hawks league trades", { trades });
-      // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts). Its own failure
-      // costs nothing but a night's growth.
-      const pruned = await pruneSnapshots(db, HAWKS_LEAGUE_ID, new Date()).catch((e: unknown) => {
-        logger.warn("snapshot prune failed", { error: (e as Error).message });
-        return {};
-      });
-      if (Object.keys(pruned).length) logger.info("snapshots pruned", pruned);
+      // After the night's rebuilds: the old copies of the kinds rebuilt whole each time (lib/prune.ts).
+      const pruned = await prune(db);
       // The pickups plan on tonight's free-agent lists (no browser): offers through the autopilot, shadow at first.
       logger.info("hawks pickups", await runPickupPlan(db, "nightly"));
       return { text: r.text, pruned };
     } catch (e) {
-      // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.
-      logger.warn("hawks league skipped", { error: (e as Error).message });
-      return { skipped: (e as Error).message };
+      // The map waits a night. The failure goes into the run's heartbeat (`failed`), and the watchdog pushes it at its
+      // next pass unless the plan run tells this kind itself (a missing cookie, a login bounce).
+      logger.warn("hawks league failed", { error: (e as Error).message });
+      // The prune is the whole database's (the baseball kinds, the heartbeats): a failed sweep does not skip it.
+      await prune(db);
+      return { failed: (e as Error).message, told: leagueFailureTold(e) };
     } finally {
       await close();
     }
-  },
-});
+  }
+}

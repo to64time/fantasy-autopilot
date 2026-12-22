@@ -36,7 +36,20 @@
     "./nba-gm-session": "./src/nba/gm-session.ts",
     "./mlb-league-slack": "./src/mlb/league-slack.ts",
     "./nba-tank": "./src/nba/tank.ts",
-    "./mlb-desk": "./src/mlb/desk.ts"
+    "./mlb-desk": "./src/mlb/desk.ts",
+    "./mlb-trade-agent": "./src/mlb/trade-agent.ts",
+    "./mlb-strength": "./src/mlb/strength.ts",
+    "./mlb-weekly-report": "./src/mlb/weekly-report.ts",
+    "./mlb-lineup": "./src/mlb/lineup.ts",
+    "./mlb-pickups": "./src/mlb/pickups.ts",
+    "./mlb-pitching": "./src/mlb/pitching.ts",
+    "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts",
+    "./mlb-rivals": "./src/mlb/rivals.ts",
+    "./mlb-deadline": "./src/mlb/deadline.ts",
+    "./mlb-bid-watch": "./src/mlb/bid-watch.ts",
+    "./mlb-money": "./src/mlb/money.ts",
+    "./mlb-draft-day": "./src/mlb/draft-day.ts",
+    "./mlb-news": "./src/mlb/news.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

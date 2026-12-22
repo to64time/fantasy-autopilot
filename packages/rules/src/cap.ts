@@ -137,8 +137,13 @@ export interface CapTradeSide {
   payroll?: number;
   gives: CapContract[];
   givesPicks?: DraftPick[];
-  /** Every pick the team owns, when known (the Hawks', from FODS's My Team): the Stepien check needs it. */
+  /**
+   * Every pick the team owns, when known (the Hawks', from FODS's My Team): the Stepien check needs it, and a pick the
+   * team sends must be in it (audit B-43). Left out when not read (an empty list means the team owns no pick).
+   */
   ownedPicks?: DraftPick[];
+  /** When that list was read, for the text of a refusal ("Dec 17"): a stale list would wrongly block a pick. */
+  ownedPicksAsOf?: string;
   /** Players on the main roster before the trade (IR and G-League outside), when known. */
   mainRoster?: number;
   /**
@@ -657,14 +662,26 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
       const oneLater = draftMayBeHeld && p.year === start + cap.picks.yearsOut + 1;
       findings.push({ level: oneLater ? "unknown" : "illegal", team: side.team, text: `${pickLabel(p)} is more than ${cap.picks.yearsOut} drafts out${oneLater ? `, unless ${mayBeHeld}` : ""}`, cite: cite(cap.picks) });
     }
+    // A pick from a draft already held is no pick (audit B-43): the cap season's own draft year and every one before it
+    // were held before the season began. The next draft has no date in the ruleset or the calendar, so from June 1 of
+    // its year it is unknown, never a guess.
+    if (p.year <= start) findings.push({ level: "illegal", team: side.team, text: `${pickLabel(p)}: the ${p.year} draft has already been held (the cap season is ${cap.season})`, cite: cite(cap.picks) });
+    else if (draftMayBeHeld && p.year === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${pickLabel(p)}: ${mayBeHeld}`, cite: cite(cap.picks) });
   }
   const frozen = start + cap.apron2FrozenPickYearsOut.value;
   if (band === "apron2") for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} picks are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
-  if (!cap.picks.stepien || !gives.some((p) => p.round === 1)) return;
+  const firsts = gives.filter((p) => p.round === 1);
   if (!side.ownedPicks) {
-    findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so the Stepien rule is not checked for the 1st-round pick${gives.filter((p) => p.round === 1).length > 1 ? "s" : ""} it sends`, cite: cite(cap.picks) });
+    if (cap.picks.stepien && firsts.length) findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so the Stepien rule is not checked for the 1st-round pick${firsts.length > 1 ? "s" : ""} it sends`, cite: cite(cap.picks) });
+    // Ownership cannot be told without the list (audit B-43): unknown, never legal on a pick nobody checked.
+    if (gives.length) findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so it is not checked that it still owns ${gives.map(pickLabel).join(", ")}` });
     return;
   }
+  // A pick the team does not hold cannot go (audit B-43). The list is only as fresh as its read, so the text names it.
+  const owned = new Set(side.ownedPicks.map(pickKey));
+  const asOf = side.ownedPicksAsOf ? ` read ${side.ownedPicksAsOf}` : "";
+  for (const p of gives.filter((g) => !owned.has(pickKey(g)))) findings.push({ level: "illegal", team: side.team, text: `${side.team} does not own ${pickLabel(p)} by its pick list${asOf}: traded away already, or the list is out of date` });
+  if (!cap.picks.stepien || !firsts.length) return;
   const gone = new Set(gives.map(pickKey));
   const after = [...side.ownedPicks.filter((p) => !gone.has(pickKey(p))), ...getsPicks];
   const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
@@ -673,6 +690,35 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
     if (draftMayBeHeld && a === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule), but ${mayBeHeld}`, cite: cite(cap.picks) });
     else findings.push({ level: "illegal", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule)`, cite: cite(cap.picks) });
   }
+}
+
+/** A real calendar day written "YYYY-MM-DD" (the checks compare dates as strings). */
+function isIsoDay(d: unknown): d is string {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
+/**
+ * What the check cannot work with (audit B-40): a date that is not a real "YYYY-MM-DD" day, or a salary, payroll or
+ * exception amount that is not a finite number of dollars at or above 0. Comparisons with NaN are all false, so such an
+ * input would land in the lowest band and read as legal; the answer is "cannot tell", never a guess.
+ */
+function badInputs(input: { date: string; a: CapTradeSide; b: CapTradeSide }): string[] {
+  const bad: string[] = [];
+  const amount = (v: number | undefined) => v === undefined || (typeof v === "number" && Number.isFinite(v) && v >= 0);
+  if (!isIsoDay(input.date)) bad.push(`the trade's date "${String(input.date)}" is not a YYYY-MM-DD day`);
+  for (const s of [input.a, input.b]) {
+    if (!amount(s.payroll)) bad.push(`${s.team}'s payroll is not a dollar amount (${String(s.payroll)})`);
+    for (const c of s.gives) {
+      if (!amount(c.salary)) bad.push(`${c.name}'s salary is not a dollar amount (${String(c.salary)})`);
+      if (c.signAndTrade && !amount(c.signAndTrade.salary)) bad.push(`${c.name}'s sign-and-trade salary is not a dollar amount (${String(c.signAndTrade.salary)})`);
+    }
+    if (s.mle && !amount(s.mle.unused)) bad.push(`${s.team}'s mid-level room is not a dollar amount (${String(s.mle.unused)})`);
+    if (s.dpe && !amount(s.dpe.amount)) bad.push(`${s.team}'s Disabled Player Exception is not a dollar amount (${String(s.dpe.amount)})`);
+    if (!amount(s.cashBudget)) bad.push(`${s.team}'s G-League budget is not a dollar amount (${String(s.cashBudget)})`);
+  }
+  return bad;
 }
 
 /**
@@ -684,7 +730,22 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   if (!cap) throw new Error(`Ruleset ${rs.leagueId} has no cap block`);
   const findings: CapFinding[] = [];
   const { a, b, date } = input;
-  if (rs.trades.deadline && date > rs.trades.deadline) findings.push({ level: "illegal", text: `after the trade deadline (${rs.trades.deadline})`, cite: rs.trades.source.locator });
+  const bad = badInputs(input);
+  if (bad.length) {
+    const text = `not checked: ${bad.join("; ")}`;
+    const side = (s: CapTradeSide): SideCheck => ({ team: s.team, verdict: "unknown", matchOut: 0, matchIn: 0, rule: text });
+    return { verdict: "unknown", sides: [side(a), side(b)], findings: [{ level: "unknown", text }] };
+  }
+  // The deadline is one season's (audit B-41). Once the ruleset says trading has reopened, the deadline no longer
+  // refuses; once the season it belongs to has ended and no reopening date is written, the answer is the
+  // commissioner's, never "illegal" for good. Either way this ruleset's cap numbers are still the old season's.
+  const reopens = rs.trades.reopens;
+  const ends = rs.trades.seasonEnds;
+  if (rs.trades.deadline && date > rs.trades.deadline) {
+    if (reopens && date >= reopens.date) findings.push({ level: "unclear", text: `trading reopened on ${reopens.date}, after the ${cap.season} deadline (${rs.trades.deadline}): the cap numbers here are still ${cap.season}'s until the ruleset is rolled`, cite: reopens.source.locator });
+    else if (!reopens && ends && date > ends.date) findings.push({ level: "unclear", text: `after the ${cap.season} season's end (${ends.date}): the ruleset has no reopening date, so whether trading is open again is not known, and the cap numbers here are still ${cap.season}'s`, cite: ends.source.locator });
+    else findings.push({ level: "illegal", text: `after the trade deadline (${rs.trades.deadline})${reopens ? `; trading reopens ${reopens.date}` : ""}`, cite: rs.trades.source.locator });
+  }
   // Two sources, two deadlines (audit BUG-081): between them the answer is the commissioner's, never "legal".
   const earlier = rs.trades.disputedEarlierDeadline;
   if (earlier && date > earlier.date && (!rs.trades.deadline || date <= rs.trades.deadline)) {

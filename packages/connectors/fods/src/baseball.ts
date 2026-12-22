@@ -41,6 +41,7 @@ export const baseballUrls = {
   waivers: (leagueId: string) => withQuery("/baseball/waivers", { league_id: leagueId }),
   tradeBlock: (leagueId: string) => withQuery("/baseball/trade-block", { league_id: leagueId }),
   calendar: (leagueId: string, year: number) => withQuery("/baseball/calendar", { league_id: leagueId, year: String(year) }),
+  standings: (leagueId: string, year: number) => withQuery("/baseball/standings", { league_id: leagueId, year: String(year) }),
   teamControl: () => `${FODS_ORIGIN}/baseball/team-control`,
   teamOptions: () => `${FODS_ORIGIN}/baseball/team-options`,
   qualifyingOffers: () => `${FODS_ORIGIN}/baseball/qualifying-offers`,
@@ -107,6 +108,8 @@ export interface BaseballRosterPlayer {
   status: BaseballRosterStatus;
   /** FODS's own words ("Active (26-Man)", "40-Man (Minors)"). */
   statusText: string;
+  /** Set when neither the status text nor the section said where he is: `status` is then "other", not a guess (audit B-28). */
+  statusUnrecognised?: true;
   /** The roster section's title ("26-Man Roster"). */
   section: string;
   /** The "Opts" column ("0yr / 0s"). */
@@ -133,13 +136,27 @@ export interface BaseballRosterPage {
   teamId?: string;
 }
 
+/** The injured list by its own words (audit B-28): "IL", "10-Day IL", "60-day IL", "Injured List", "Injured". */
+const IL_WORDS = /\bIL\b|\bInjured\b/i;
 const STATUS_OF: Array<[RegExp, BaseballRosterStatus]> = [
-  [/^Active/i, "active"],
-  [/^40-Man/i, "forty-minors"],
-  [/^Minors/i, "minors"],
-  [/IL\b|Injured/i, "il"],
+  [/^Active\b/i, "active"],
+  [/^40-Man\b/i, "forty-minors"],
+  [/^Minors\b/i, "minors"],
   [/Restricted|Suspended/i, "restricted"],
 ];
+
+/**
+ * A roster row's status from its status text and its section's title. The injured-list words decide first, wherever
+ * they stand in the text ("40-Man (10-Day IL)" is on the IL, not in the 40-man's minors: audit B-28), then the "Injured
+ * List" section, then the text's first word. `recognised` is false when nothing matched: the status is then "other"
+ * (left out of the pickups and roster moves), never a guess.
+ */
+export function baseballRosterStatus(statusText: string, sectionTitle: string): { status: BaseballRosterStatus; recognised: boolean } {
+  if (IL_WORDS.test(statusText)) return { status: "il", recognised: true };
+  if (/Injured/i.test(sectionTitle)) return { status: "il", recognised: true };
+  const hit = STATUS_OF.find(([re]) => re.test(statusText.trim()));
+  return hit ? { status: hit[1], recognised: true } : { status: "other", recognised: false };
+}
 
 function countOf(raw: string): { n: number; max?: number; note?: string } | undefined {
   const m = raw.match(/(-?\d+)\s*(?:\/\s*(\d+))?/);
@@ -222,6 +239,7 @@ export function parseBaseballRoster(html: string): BaseballRosterPage {
       const nameCell = tds[iName];
       const name = txt(nameCell?.querySelector("a")) || at("Name").replace(/\s*MiLB$/, "");
       const statusText = at("Status");
+      const read = baseballRosterStatus(statusText, title);
       const fpts = Number(at("FPTS"));
       const contract: Record<string, ContractCell> = {};
       for (const y of hdr.filter((h) => /^\d{4}$/.test(h))) {
@@ -235,8 +253,9 @@ export function parseBaseballRoster(html: string): BaseballRosterPage {
         positions: at("Pos").split(",").map((p) => p.trim()).filter(Boolean),
         ...(at("MLB") ? { mlbTeam: at("MLB") } : {}),
         ...(at("FPTS") && at("FPTS") !== "--" && Number.isFinite(fpts) ? { fpts } : {}),
-        status: STATUS_OF.find(([re]) => re.test(statusText))?.[1] ?? (/Injured/i.test(title) ? "il" : "other"),
+        status: read.status,
         statusText,
+        ...(read.recognised ? {} : { statusUnrecognised: true as const }),
         section: title,
         ...(at("Opts") ? { options: at("Opts") } : {}),
         contract,
@@ -398,6 +417,76 @@ export function parseBaseballCalendar(html: string): BaseballCalendar {
   const dates = table ? tableRows(table).map((r) => ({ date: r.cells.Date ?? "", event: r.cells.Event ?? "", when: r.cells.When ?? "" })).filter((d) => d.date && d.event) : [];
   const empty = dates.length ? undefined : clean(main.querySelectorAll("p").map((p) => txt(p)).join(" ")) || undefined;
   return { ...(year ? { year } : {}), dates, ...(empty ? { empty } : {}) };
+}
+
+/** One team's row on FODS's standings page (Division view): its league and division are the headings above its table. */
+export interface BaseballStandingsRow {
+  team: string;
+  teamId?: string;
+  league: string;
+  division: string;
+  w: number;
+  l: number;
+  t?: number;
+  pct?: number;
+  gb?: number;
+  pf?: number;
+  seed?: string;
+}
+
+export interface BaseballStandings {
+  season?: number;
+  settled?: number;
+  rows: BaseballStandingsRow[];
+}
+
+/**
+ * FODS's /baseball/standings (Division view): each table under its league (`h3.bb-sub-head`) and division
+ * (`h4.bb-div-name`) headings, read by its headers (Team, W, L, T when any team has a tie, Pct, GB, PF); "—" for the
+ * leader's GB reads 0, a playoff tag (`bb-tag t-bye|t-div|t-wc`) or row class (`seed-*`) its seed.
+ */
+export function parseBaseballStandings(html: string): BaseballStandings {
+  const main = mainOf(html);
+  const season = Number(main.querySelector("input[name=year]")?.getAttribute("value")) || Number(txt(main.querySelector("h2")).match(/(\d{4})/)?.[1]) || undefined;
+  const settledText = clean(main.text).match(/Computed from ([\d,]+) settled matchups?/i)?.[1];
+  const rows: BaseballStandingsRow[] = [];
+  let league = "";
+  let division = "";
+  const n = (s: string | undefined) => {
+    const v = clean(s).replace(/,/g, "");
+    if (!v || v === "—" || v === "-") return undefined;
+    const x = Number(v);
+    return Number.isFinite(x) ? x : undefined;
+  };
+  for (const el of main.querySelectorAll("h3, h4, table")) {
+    const cls = el.getAttribute("class") ?? "";
+    if (el.tagName === "H3" && /bb-sub-head/.test(cls)) league = txt(el);
+    else if (el.tagName === "H4" && /bb-div-name/.test(cls)) division = txt(el);
+    else if (el.tagName === "TABLE") {
+      const hs = headers(el);
+      const at = (h: string) => hs.indexOf(h);
+      if (at("Team") < 0 || at("W") < 0 || at("L") < 0) continue;
+      for (const tr of bodyRows(el)) {
+        const tds = tr.querySelectorAll("td");
+        if (tds.length < hs.length) continue;
+        const cell = tds[at("Team")]!;
+        for (const tag of cell.querySelectorAll(".bb-tag, .clinch-mark")) tag.remove();
+        const team = txt(cell);
+        const w = n(txt(tds[at("W")]));
+        const l = n(txt(tds[at("L")]));
+        if (!team || w === undefined || l === undefined) continue;
+        const logo = tr.querySelector("img")?.getAttribute("src")?.match(/team-logo\/([^/?#]+)/)?.[1];
+        const seed = (tr.getAttribute("class") ?? "").match(/seed-(\w+)/)?.[1];
+        const t = at("T") >= 0 ? n(txt(tds[at("T")])) : undefined;
+        const pct = at("Pct") >= 0 ? n(txt(tds[at("Pct")])) : undefined;
+        const gbText = at("GB") >= 0 ? clean(txt(tds[at("GB")])) : "";
+        const gb = gbText === "—" || gbText === "-" ? 0 : n(gbText);
+        const pf = at("PF") >= 0 ? n(txt(tds[at("PF")])) : undefined;
+        rows.push({ team, ...(logo ? { teamId: logo } : {}), league, division, w, l, ...(t !== undefined ? { t } : {}), ...(pct !== undefined ? { pct } : {}), ...(gb !== undefined ? { gb } : {}), ...(pf !== undefined ? { pf } : {}), ...(seed ? { seed } : {}) });
+      }
+    }
+  }
+  return { ...(season ? { season } : {}), ...(settledText ? { settled: Number(settledText.replace(/,/g, "")) } : {}), rows };
 }
 
 /**

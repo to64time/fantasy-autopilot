@@ -1,0 +1,27 @@
+{
+  "note": "The rival bid watch (Kyle, Dec 16 2026: \"lets do all of them. take your time and build them correct\", item 2 of the project chat's list: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival moves on one of its targets; docs/BASEBALL-BID-WATCH.md). The morning baseball-moves run reads FODS's league bid history beside the pending bids; while one of the targets (or a Gwinnett bid) is in a live auction, a light pass reads the two pages again at the slots below and once before the first live auction's end. Every bid it proposes still waits for Kyle's Approve. The team, league, division and directions come from desk.json and rivals.json.",
+  "offseasonFrom": "2026-12-12T10:25:00Z",
+  "offseasonFromSource": "FODS's 2027 rollover, Dec 12 2026 2:25 AM PT (the desk's read; docs/BASEBALL-DESK.md): a bid in the league's history before it belongs to an earlier season's auction, never to a high bid now.",
+  "passes": {
+    "timesPT": ["12:30", "16:30"],
+    "endGameHours": 3,
+    "maxPerDay": 3,
+    "maxPerMonth": 75,
+    "minGapMinutes": 90
+  },
+  "passesNote": "A pass reads two pages (the pending bids and the league's bid history) in one connection: about one Browserless unit. Only while a target or Gwinnett is in a live auction; the morning read is the moves run's. 2026's AAA bid wars ran over days with answers within minutes to hours (Wacha: 6 bids in 23 hours), so two afternoon reads and one before the end answer most outbids the same day. At most 3 a day and 75 a month (75 units: under 8% of the free plan's 1,000).",
+  "stretch": {
+    "maxOver": 0.2,
+    "denyWeight": 1.0,
+    "decided": "Kyle's card, Wed Dec 16 2026 7:25 PM PST: \"Up to 20% past, vs Jacksonville\" on \"Let Gwinnett bid past its walk-away when Jacksonville is the high bidder?\" (\"When Jacksonville leads on one of your targets, a raise may go up to 20% over the walk-away (never past the race value or $264M), each still on your tap.\")"
+  },
+  "stretchNote": "Applies only to a division rival whose direction is compete (rivals.json: Jacksonville Jumbo Shrimp) and only while it holds the high bid. The stretch is the smaller of 20% past the plan's walk-away and the race value: the PAR the player adds to that rival's lineup at the model's price per PAR (its 2027 values over each player's best-slot PAR, about $182,650 on Dec 17 2026), spread over the contract's compete-weighted seasons. The ceiling in force still holds ($274M since Kyle's card of Dec 16 2026, \"Go to $30M over ($274M)\"; the plan's budget from the money file).",
+  "lastCallHours": 36,
+  "lastCallNote": "When AAA's auctions close at one fixed time (FODS's MLB league in December 2026 showed every pending bid ending Jan 4 11:59 PM), an \"answer\" target nobody has bid on opens this long before it, so the bid is in before the close and not after.",
+  "push": {
+    "rivalPlayerPar": 20
+  },
+  "pushNote": "A push when a rival bids on one of the targets, a target's auction closes, a competing division rival leads on a player worth 20 PAR or more to it, or AAA's clock is first read. A raise's own Approve push names the bid it answers; the watch's push leaves those players out.",
+  "competeWeights": [1.0, 0.6, 0.35, 0.2, 0.1],
+  "competeWeightsSource": "The values model's compete weights by contract year (mlb/src/fa_mlb/value.py DIRECTIONS compete), the walk-away's own weighting in fa-mlb bids."
+}

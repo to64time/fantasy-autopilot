@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<title>Andelzon Abad - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<main>
+<div class="player-profile">
+ <h2>Andelzon Abad <span class="milb-badge">MiLB</span></h2>
+ <div class="player-meta-grid">
+ <div class="meta-card">
+ <p><strong>Position:</strong> RP</p>
+ <p><strong>MLB Team:</strong> (N/A)</p>
+ <p><strong>Status:</strong> Available</p>
+ </div>
+ <div class="meta-card">
+ <p><strong>40-Man:</strong> No</p>
+ <p><strong>26-Man:</strong> No</p>
+ <p><strong>Option Years:</strong> 0/3 used</p>
+ <p><strong>Options This Season:</strong> 0/5 used</p>
+ </div>
+ </div>
+ <h3>Contract Details (2026 - 2040)</h3>
+ <div class="table-container">
+ <table class="fantasy-table-base">
+ <thead>
+ <tr><th>2026</th><th>2027</th><th>2028</th><th>2029</th><th>2030</th><th>2031</th><th>2032</th><th>2033</th><th>2034</th><th>2035</th><th>2036</th><th>2037</th><th>2038</th><th>2039</th><th>2040</th></tr>
+ </thead>
+ <tbody>
+ <tr>
+ <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+ <div class="contract-type-selector">
+ <button type="button" class="contract-type-btn contract-type-major active" onclick="toggleContractType('major')">
+ <span class="contract-type-icon">MLB</span>
+ <span class="contract-type-label">Major League Contract</span>
+ <span class="contract-type-desc">Standard years + AAV bid points</span>
+ </button>
+ <button type="button" class="contract-type-btn contract-type-minor" onclick="toggleContractType('minor')">
+ <span class="contract-type-icon contract-type-icon-milb">MiLB</span>
+ <span class="contract-type-label">Minor League Contract</span>
+ <span class="contract-type-desc">Flat amount from MiLB balance</span>
+ </button>
+ </div>
+ <div class="bid-section" id="major-bid-form">
+ <h3>Make an Offer</h3>
+ <form action="/baseball/bid" method="POST" class="bid-form">
+ <input type="hidden" name="player_id" value="cf15ef45-d7ed-4a64-8180-4bc499f1abb8">
+ <div class="form-group">
+ <label>Contract Length:</label>
+ <select name="years" id="bid_years">
+ <option value="1">1 Year</option>
+ <option value="2">2 Years</option>
+ <option value="3">3 Years</option>
+ <option value="4">4 Years</option>
+ <option value="5">5 Years</option>
+ </select>
+ </div>
+ <div class="form-group">
+ <label>AAV ($):</label>
+ <input type="number" name="aav" id="bid_aav" value="760000" min="760000" step="1">
+ </div>
+ <p><strong>Bid Points:</strong> <span id="bid_points">1.52</span></p>
+ <button type="submit" class="button">Submit Bid</button>
+ </form>
+ </div>
+ <div class="bid-section milb-bid-section" id="milb-bid-form" style="display:none;">
+ <h3><span class="milb-badge">MiLB</span> Minor League Contract Signing</h3>
+ <p class="milb-note">Minor league signings are paid from your team's MiLB balance. No contract years are written.</p>
+ <p><strong>Your MiLB Balance:</strong> $277,600</p>
+ <form action="/baseball/bid" method="POST" class="bid-form" id="milb_form">
+ <input type="hidden" name="player_id" value="cf15ef45-d7ed-4a64-8180-4bc499f1abb8">
+ <input type="hidden" name="years" value="1">
+ <input type="hidden" name="milb" value="1">
+ <div class="form-group">
+ <label>Signing Amount ($):</label>
+ <input type="number" name="aav" id="milb_amount" value="1000" min="1000" step="1">
+ </div>
+ <div class="form-group milb-initial-check">
+ <label>Career MLB experience:</label>
+ <div>
+ <label style="font-weight: normal; margin-right: 12px;"><input type="radio" name="career_stat_type" value="PA" checked=""> Plate appearances (PA)</label>
+ <label style="font-weight: normal;"><input type="radio" name="career_stat_type" value="IP"> Innings pitched (IP)</label>
+ </div>
+ <input type="text" name="career_stat" id="milb_career_stat" inputmode="decimal" autocomplete="off" placeholder="e.g. 85 PA or 45.2 IP" required="">
+ <p class="milb-note" style="margin: 4px 0 0;">Required for the first bid on a player. More than 130 career PA or 50 career IP and he doesn't qualify for MiLB bidding. Innings: .1 and .2 are thirds.</p>
+ </div>
+ <div class="form-group">
+ <label>Rule V Eligibility Year:</label>
+ <input type="text" name="rule5_year" id="milb_rule5" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="e.g. 2028" required="">
+ </div>
+ <p class="milb-check-error" id="milb_check_error" style="display:none; color: var(--tc-danger, #c0392b); font-weight: 600;"></p>
+ <button type="submit" class="button button-milb">Sign with MiLB Balance</button>
+ </form>
+ </div>
+ <div id="game-log-section" class="moves-log-section" style="display:none;">
+ <h3>Game Log</h3>
+ <div class="table-container">
+ <table class="fantasy-table-base" style="min-width: auto;">
+ <thead id="game-log-head"></thead>
+ <tbody id="game-log-body"></tbody>
+ </table>
+ </div>
+ </div>
+</div>
+ </main>
+</body></html>

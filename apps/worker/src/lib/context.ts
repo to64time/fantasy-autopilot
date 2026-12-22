@@ -43,8 +43,12 @@ export function inputAge(source: InputAge["source"], f: { fetchedAt: Date; lastM
   return { source, fetchedAt: f.fetchedAt };
 }
 
-/** The latest roster import for every team in the league, with when it was read and for which week (the source log needs both). */
-export async function latestRosterImport(db: Db, leagueId: string): Promise<{ rosters: Map<number, ImportedPlayer[]>; fetchedAt: Date; periodKey: string }> {
+/**
+ * The latest roster import for every team in the league, with when it was read and for which week (the source log needs
+ * both). `oldestReadAt` is the oldest team page in it: after a lineup-only re-read the other teams are carried over
+ * from the import before (audit O-07), so the stale check goes by that time, not by when the snapshot was written.
+ */
+export async function latestRosterImport(db: Db, leagueId: string): Promise<{ rosters: Map<number, ImportedPlayer[]>; fetchedAt: Date; oldestReadAt: Date; periodKey: string }> {
   const rows = await db
     .select()
     .from(snapshots)
@@ -53,8 +57,12 @@ export async function latestRosterImport(db: Db, leagueId: string): Promise<{ ro
     .limit(1);
   const latest = rows[0];
   if (!latest) throw new Error(`No roster import for ${leagueId}; paste the Yahoo page or run the scrape import first.`);
-  const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]> };
-  return { rosters: new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps])), fetchedAt: new Date(latest.fetchedAt), periodKey: latest.periodKey ?? "" };
+  const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]>; oldestReadAt?: string };
+  const fetchedAt = new Date(latest.fetchedAt);
+  const oldest = typeof payload.oldestReadAt === "string" ? new Date(payload.oldestReadAt) : undefined;
+  // Only an older time counts: a missing, unreadable or later one leaves the snapshot's own time.
+  const oldestReadAt = oldest && !Number.isNaN(oldest.getTime()) && oldest.getTime() < fetchedAt.getTime() ? oldest : fetchedAt;
+  return { rosters: new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps])), fetchedAt, oldestReadAt, periodKey: latest.periodKey ?? "" };
 }
 
 /** The latest roster import for every team in the league (the manual connector writes these snapshots). */
@@ -202,12 +210,13 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   // stays unchanged for days between reports, so its rows' week cannot date the file); FantasyPros by the newest scrape
   // date in the rows (DynastyProcess's raw file sends no Last-Modified). Without either, the download time, as before.
   const rosterImport = await latestRosterImport(db, cfg.id);
-  // The roster read is an input like the others (audit BUG-083): too old, and the run holds with the stale push.
+  // The roster read is an input like the others (audit BUG-083): too old, and the run holds with the stale push. Its
+  // age is its oldest team page's (audit O-07): a lineup-only re-read carries the other teams from the import before.
   const inputAges: InputAge[] = [
     inputAge("nflverseSchedule", games),
     inputAge("nflverseInjuries", injuries),
     inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows)),
-    { source: "yahooRosterImport", fetchedAt: rosterImport.fetchedAt },
+    { source: "yahooRosterImport", fetchedAt: rosterImport.oldestReadAt },
   ];
   return {
     inputAges,

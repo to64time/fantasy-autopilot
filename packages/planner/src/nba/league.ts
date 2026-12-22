@@ -13,6 +13,7 @@
 import type { TradeLotteryView } from "./finish-odds";
 import type { CapContract, CapTradeSide, DraftPick, Ruleset, TradeCheck } from "@fa/rules";
 import { checkTradeSalary, stepienGaps } from "@fa/rules";
+import { isProtectedPlayer } from "@fa/core";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 
 export type Timeline = "contender" | "middle" | "rebuilder";
@@ -419,8 +420,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const mine = cacheSide(me.assets, S, lineup, true);
   // What my players are worth to them (their side counts every season as before).
   const myRaw = me.assets.map((a) => Array.from({ length: S }, (_, s) => a.values[s] ?? 0));
-  const untouchable = new Set((opts.untouchable ?? []).map(nbaNameKey));
-  const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
+  const untouchable = opts.untouchable ?? [];
+  const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !isProtectedPlayer(me.assets[i]!.name, untouchable), maxPerSide);
   const curW = opts.currency ? [...(opts.currency.weights ?? todayW)] : undefined;
   const myCur = me.assets.map((a) => !!opts.currency?.isCurrency(a));
   // Salary as a cost (Kyle, Nov 22 2026): a season's salary in points at the going rate, this season's at its games left.

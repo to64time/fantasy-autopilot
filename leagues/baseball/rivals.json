@@ -1,0 +1,58 @@
+{
+  "note": "The NL East rival tracker (Kyle, Dec 16 2026: \"lets start all of these\", on the project chat's card of four baseball builds: track Gwinnett's NL East rivals, their rosters, payroll and moves, and plan counters; docs/BASEBALL-RIVALS.md). Built once a morning by the baseball-rivals run from what the GM desk stored and the model's values; reads no site. The team, league and division come from desk.json.",
+  "taxLine": 244000000,
+  "taxLineSource": "aaa-cba: \"2027: $244,000,000\"; FODS's roster pages show $244M for every year after 2026 (a page's own Luxury Tax Limit wins).",
+  "marketFactor": 0.62,
+  "marketFactorSource": "The offseason planner's read of FODS's 2026 AAA bids (/mnt/project-files/mlb-offseason/aaa-mlb-bids-2026.csv, docs/BASEBALL-OFFSEASON.md): the winning bids paid about 0.62 of the model's value. A rival is assumed to sign at that share; Gwinnett's own plan prices at the full market (offseason-moves.json).",
+  "minSalary": 780000,
+  "minSalarySource": "aaa-cba: \"2027: $780,000\"; the TC salary is the minimum until the commissioner sets it (offseason-2027.json teamControl).",
+  "arbShare": {
+    "ARB1": 0.3,
+    "ARB2": 0.45,
+    "ARB3": 0.6,
+    "ARB4": 0.7,
+    "ARB": 0.45
+  },
+  "arbShareSource": "The values model's ARB_SHARE (mlb/src/fa_mlb/value.py): an arbitration salary as a share of the player's value; a player is assumed tendered when his value covers it.",
+  "reachSignings": 6,
+  "rivalOverLine": 0,
+  "rivalOverLineNote": "A rival's best response spends its room after tenders, up to the line and not over it (no rival's appetite for tax is known; Gwinnett's is Kyle's card of Dec 10 2026, $20M).",
+  "thinPar": 15,
+  "contestedTop": 8,
+  "minFreeAgentPar": 3,
+  "push": {
+    "teamPar": 20,
+    "playerPar": 20
+  },
+  "pushNote": "One push a morning when something matters: a rival's lineup moving 20 PAR or more, a new division leader, a rival leading a bid on a player worth 20 to it (or one in your plan or the contested list), a rival trade, a rival move with a 20-PAR player, a 20-PAR player on a rival's trade block, a trade pitch that would put a rival past your plan.",
+  "lostPar": 10,
+  "directions": {
+    "Jacksonville Jumbo Shrimp": {
+      "direction": "compete",
+      "source": "the tracker's reading, Dec 16 2026: 9th of 30 by projection, 2027 payroll $194.5M of the $244M line, nobody on the trade block, and the division's only team ahead of you"
+    },
+    "Syracuse Mets": {
+      "direction": "rebuild",
+      "source": "Syracuse (Will) in #trade-block, Nov 26 2026: \"The Syracuse rebuild is underway.\" (leagues/baseball/sources/slack-2026-12-09.txt)"
+    },
+    "Lehigh Valley IronPigs": {
+      "direction": "rebuild",
+      "source": "its trade block note on Michael Busch and Freddy Peralta (FODS, read Dec 16 2026): \"Am going rebuild. ONLY want very good or top prospects near MLB\""
+    },
+    "Rochester Red Wings": {
+      "direction": "rebuild",
+      "source": "the trade finder's reading (PR #243, trade-offers.json): 30th of 30 by projection, $27.1M of 2027 payroll, the 4th farm"
+    }
+  },
+  "directionsNote": "A rebuilding rival's free-agent reach is shown but never counted as the threat; change a direction here when a team says otherwise (a Slack post, a spree of veteran signings).",
+  "myOverMax": 30000000,
+  "myOverMaxDecided": "Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" (replaces Dec 10's \"Up to $20M over if needed\")",
+  "multipliers": {
+    "1": 2.0,
+    "2": 1.8,
+    "3": 1.6,
+    "4": 1.4,
+    "5": 1.2
+  },
+  "multipliersSource": "FODS /bid-calculator and the player page's bid form: bid points = years x AAV x multiplier / 1,000,000 (offseason-2027.json freeAgency)"
+}

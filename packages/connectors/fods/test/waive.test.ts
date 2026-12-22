@@ -89,6 +89,46 @@ describe("waiveGleaguePlayer", () => {
     }
   });
 
+  it("a post that never answered is never confirmed, even when his page then lacks the banner (audit B-03)", async () => {
+    const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player(true) });
+    b.postForm = async (url, fields) => {
+      b.posts.push({ url, body: fields });
+      b.set(playerUrl, player(false));
+      throw new Error("the connection closed");
+    };
+    const r = await waiveGleaguePlayer(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
+    expect(r).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/^unverified: .*no answer came back.*nothing will be sent again/) });
+    expect(b.posts).toHaveLength(1);
+  });
+
+  it("a page after the post that is not his page is not 'gone' (audit B-03)", async () => {
+    const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player(true) }, (_u, _f, pages) => void pages.set(playerUrl, "<html><head><title>Something went wrong - Front Office Dynasty</title></head><body>Try again later.</body></html>"));
+    const r = await waiveGleaguePlayer(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
+    expect(r).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/^unverified: the page read after the post is not his/) });
+  });
+
+  it("posts nothing when his page was not seen as the Hawks' player before the post (audit B-03)", async () => {
+    for (const page of [player(false), undefined, "<html><head><title>Someone Else - Front Office Dynasty</title></head><body>YOU OWN THIS TEAM</body></html>"]) {
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, ...(page ? { [playerUrl]: page } : {}) });
+      const r = await waiveGleaguePlayer(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
+      expect(b.posts).toEqual([]);
+      expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/before the waive.*nothing was posted/) });
+    }
+  });
+
+  it("a form-less page with a pending-looking line is a failure, not a confirmed waive; another player's page is refused first (audit B-26)", async () => {
+    const pending = "<html><body>WAIVING Ulrich Chomche F · current team: Atlanta Hawks <p>Waive request pending with his agent since Dec 7.</p></body></html>";
+    const r = await waiveGleaguePlayer(new RecordedBrowser({ [waiveUrl(CHOMCHE)]: pending, [playerUrl]: player(true) }), { playerId: CHOMCHE, name: "Ulrich Chomche" });
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no waive form.*already with his agent/) });
+    const other = await waiveGleaguePlayer(new RecordedBrowser({ [waiveUrl(CHOMCHE)]: pending.replace("Ulrich Chomche", "Other Player"), [playerUrl]: player(true) }), { playerId: CHOMCHE, name: "Ulrich Chomche" });
+    expect(other).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/names Other Player/) });
+    // "Free Agents" beside "pending" is no waive.
+    expect(parseWaivePage("<html><body><p>Pending offers: see Free Agents</p></body></html>").pending).toBeUndefined();
+    // After a post, a pending line counts only on a page that names him and the Hawks.
+    const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player(true) }, (_u, _f, pages) => void pages.set(waiveUrl(CHOMCHE), "<html><body><p>A waive request is pending with the agent.</p></body></html>"));
+    expect(await waiveGleaguePlayer(b, { playerId: CHOMCHE, name: "Ulrich Chomche" })).toMatchObject({ outcome: "failed", posted: true });
+  });
+
   it("only through the waive kind: a browser guarded for bids cannot send it", async () => {
     const inner = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [playerUrl]: player(true) });
     await expect(waiveGleaguePlayer(guarded(inner, ["gleague-bid"]), { playerId: CHOMCHE, name: "Ulrich Chomche" })).rejects.toThrow(ForbiddenWriteError);

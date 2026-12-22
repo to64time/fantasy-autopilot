@@ -4,11 +4,12 @@
  * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
  * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules. Each pass also
  * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run,
- * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told).
+ * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told), and starts Gwinnett's draft day
+ * board when it is due (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
-import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
+import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
@@ -18,6 +19,8 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { runWatchdog } from "../lib/watchdog";
+import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
+import type { baseballDraft } from "./baseball-draft";
 
 export const SCANS_RUN = "scans-run";
 
@@ -39,7 +42,7 @@ export const scansRun = task({
         plan: async () => {
           const season = env.season();
           const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
-          const week = upcomingWeek(parseGames(parseCsv(schedule.text), season), now);
+          const week = upcomingWeek(timedGames(parseGames(parseCsv(schedule.text), season)), now);
           if (!week) throw new Error("no regular-season game left");
           const input = await buildPlanInput(db, planLeague(entry), week, now);
           const fresh = checkFreshness(input.inputAges, now);
@@ -110,7 +113,7 @@ export const scansDispatch = schedules.task({
         notify: (g) => {
           const alert = composeAlert({
             title: g.title,
-            body: `${g.message}\nOn the to-do until cleared.`,
+            body: `${g.message}${g.detail ? `\n${g.detail}` : ""}\nOn the to-do until cleared.`,
             mode: "info",
             platformUrl: `${env.approvalBaseUrl()}/exceptions`,
             approvalBaseUrl: env.approvalBaseUrl(),
@@ -132,11 +135,20 @@ export const scansDispatch = schedules.task({
       // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
       try {
         for (const r of await stalePendingReads(db, { now })) {
-          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: `read-${r.id}` }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
+          await tasks.trigger("hawks-read", { requestId: r.id }, { idempotencyKey: await idempotencyKeys.create(`read-${r.id}`, { scope: "global" }) }).catch((e: unknown) => logger.warn("waiting read not started", { id: r.id, error: (e as Error).message }));
         }
       } catch (e) {
         logger.warn("waiting reads not checked", { error: (e as Error).message });
         if (databaseDown(e)) dbDown = (e as Error).message;
+      }
+      // Gwinnett's draft day board (lib/baseball-draft.ts; docs/BASEBALL-DRAFT-DAY.md): a live read of FODS's draft room
+      // when one is due (open: hourly, every 15 minutes near Gwinnett's pick; closed: once an evening and after a
+      // commissioner's Slack post about the draft), else the morning's build from the desk's read. Never fails the pass.
+      try {
+        const started = await startBaseballDraftIfDue(db, now, async (key, p) => tasks.trigger<typeof baseballDraft>(BASEBALL_DRAFT_TASK, p, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) }));
+        if (started) logger.info("started the draft board", { key: started });
+      } catch (e) {
+        logger.warn("draft board not started", { error: (e as Error).message });
       }
       // The watchdog reads the database it would report on: with it unreachable nothing else can tell Kyle (audit,
       // Dec 1 2026). Once an hour while it lasts (the first pass of the hour), on the channels that need no database.

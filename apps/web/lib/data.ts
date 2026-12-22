@@ -9,6 +9,7 @@ import { type ReadKind, type ReadRequest, type RegisteredLeague, type ScanHit, a
 import { db } from "./db";
 import { ladderCheck } from "./decide";
 import { latestNotes } from "./executor-state";
+import { payloadCacheFor } from "./snapshot-cache";
 import { type Chip, describeFreshness } from "./freshness";
 import { type TodoItem, buildTodo } from "./todo";
 
@@ -28,10 +29,41 @@ export function teamName(l: RegisteredLeague | undefined, team: number | string 
   return l?.registry?.teamNames[String(team)] ?? `Team ${team}`;
 }
 
-/** The newest snapshot of a kind for a league. */
+type NewestRow = { id: string; fetchedAt: Date; periodKey: string | null };
+const NEWEST = { id: snapshots.id, fetchedAt: snapshots.fetchedAt, periodKey: snapshots.periodKey };
+
+/**
+ * A snapshot's payload by the row's id: from this server process's cache when it holds the row, else from the database
+ * and into the cache (audit O-01; lib/snapshot-cache.ts). A row is never changed after it is written, so the id is
+ * enough. Parsed fresh on every call, so the caller owns the object. Undefined when the row is gone (pruned between
+ * the two reads).
+ */
+async function payloadById<T>(id: string, group: string): Promise<{ payload: T } | undefined> {
+  const d = db();
+  const cache = payloadCacheFor(d);
+  let text = cache.get(id);
+  if (text === undefined) {
+    const [row] = await d.select({ text: sql<string | null>`${snapshots.payload}::text` }).from(snapshots).where(eq(snapshots.id, id)).limit(1);
+    if (!row || typeof row.text !== "string") return undefined;
+    text = row.text;
+    cache.set(id, text, group);
+  }
+  return { payload: JSON.parse(text) as T };
+}
+
+async function withPayload<T>(row: NewestRow | undefined, group: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string | null } | undefined> {
+  if (!row) return undefined;
+  const p = await payloadById<T>(row.id, group);
+  return p ? { payload: p.payload, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
+}
+
+/**
+ * The newest snapshot of a kind for a league. Two steps (audit O-01): which row is newest (its id and times only),
+ * then its payload, which a warm server process already holds unless a newer snapshot was written since.
+ */
 export async function latestSnapshot<T>(leagueId: string, kind: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string | null } | undefined> {
-  const [row] = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
+  const [row] = await db().select(NEWEST).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return withPayload<T>(row, `${leagueId}:${kind}`);
 }
 
 /**
@@ -40,12 +72,12 @@ export async function latestSnapshot<T>(leagueId: string, kind: string): Promise
  */
 export async function latestSnapshotWithList<T>(leagueId: string, kind: string, key: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string | null } | undefined> {
   const [row] = await db()
-    .select()
+    .select(NEWEST)
     .from(snapshots)
     .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind), sql`jsonb_typeof(${snapshots.payload}->${key}) = 'array'`))
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
-  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
+  return withPayload<T>(row, `${leagueId}:${kind}`);
 }
 
 /**
@@ -160,20 +192,52 @@ const todoEverywhere = cache(async (): Promise<{ needsYou: TodoItem[]; fyi: Todo
   return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
 });
 
-/** The freshness strip for one league (plus the cloud browser), or for every league. */
+/** When the newest snapshot of a kind was fetched: one probe of an index, never a pass over the kind's rows. */
+async function newestFetchedAt(leagueId: string | null, kind: string): Promise<Date | undefined> {
+  const [row] = await db()
+    .select({ at: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(leagueId === null ? isNull(snapshots.leagueId) : eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row?.at;
+}
+
+/** The snapshot kinds a league's chips are read from. The baseball desk's read is stored with no league. */
+const ROSTER_KINDS = ["roster-import", "fantrax-roster"];
+const PLAN_KINDS = ["plan", "hawks-plan"];
+const DESK_READ_KIND = "baseball-desk-read";
+const LINEUP_RUN_KIND = "gwinnett-lineup";
+
+/**
+ * The freshness strip for one league (plus the cloud browser), or for every league. Each (league, kind) is one
+ * "newest row" probe (audit P-09: the group-by read every row of four kinds that are never pruned, on Home and in
+ * every league layout), and the probes, the leases and the cloud session are read together (audit P-07).
+ */
 export async function freshness(leagueId?: string, now: Date = new Date()): Promise<Chip[]> {
   const d = db();
   const leagueRows = (await allLeagues()).filter((l) => !leagueId || l.id === leagueId);
-  const latest = await d
-    .select({ leagueId: snapshots.leagueId, kind: snapshots.kind, at: sql<string>`max(${snapshots.fetchedAt})` })
-    .from(snapshots)
-    .where(inArray(snapshots.kind, ["roster-import", "fantrax-roster", "plan", "hawks-plan"]))
-    .groupBy(snapshots.leagueId, snapshots.kind);
-  const at = (kinds: string[]) => new Map(latest.filter((r) => r.leagueId && kinds.includes(r.kind)).map((r) => [r.leagueId!, new Date(r.at)]));
-  const leases = await d.select().from(executorLeases);
   const yahoo = leagueRows.some((l) => l.platform === "yahoo");
-  const [cloud] = yahoo ? await d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : [];
-  return describeFreshness({ leagues: leagueRows, rosterReads: at(["roster-import", "fantrax-roster"]), plans: at(["plan", "hawks-plan"]), leases, cloud, now });
+  const probes = leagueRows.flatMap((l) =>
+    l.sport === "mlb"
+      ? [{ league: l.id, kind: DESK_READ_KIND, at: newestFetchedAt(null, DESK_READ_KIND) }, { league: l.id, kind: LINEUP_RUN_KIND, at: newestFetchedAt(l.id, LINEUP_RUN_KIND) }]
+      : [...ROSTER_KINDS, ...PLAN_KINDS].map((kind) => ({ league: l.id, kind, at: newestFetchedAt(l.id, kind) })),
+  );
+  const [times, leases, cloudRows] = await Promise.all([
+    Promise.all(probes.map((p) => p.at)),
+    d.select().from(executorLeases),
+    yahoo ? d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : Promise.resolve([]),
+  ]);
+  // The newest of the kinds, per league, as the group-by gave it.
+  const at = (kinds: string[]) => {
+    const m = new Map<string, Date>();
+    probes.forEach((p, i) => {
+      const t = times[i];
+      if (t && kinds.includes(p.kind) && (!m.has(p.league) || m.get(p.league)!.getTime() < t.getTime())) m.set(p.league, t);
+    });
+    return m;
+  };
+  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], now });
 }
 
 /** My roster in the newest Yahoo roster read (`roster-import`): who the preferences form can protect. */
@@ -191,12 +255,13 @@ export async function myRoster(leagueId: string, myTeam: number | null | undefin
 /** The newest snapshot of a kind for one team (the payload's `teamId`): a trade partner's values. */
 export async function latestTeamSnapshot<T>(leagueId: string, kind: string, teamId: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
   const [row] = await db()
-    .select()
+    .select(NEWEST)
     .from(snapshots)
     .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind), sql`${snapshots.payload}->>'teamId' = ${teamId}`))
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
-  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt } : undefined;
+  const r = await withPayload<T>(row, `${leagueId}:${kind}:${teamId}`);
+  return r ? { payload: r.payload, fetchedAt: r.fetchedAt } : undefined;
 }
 
 /** The newest read request of a kind (and target), for the line under a read button. */

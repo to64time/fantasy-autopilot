@@ -305,7 +305,9 @@ export function hawksLockCheck(players: Array<{ id: string; name: string; tipoff
 export function describeLockCheck(c: HawksLockCheck): string | undefined {
   if (c.verdict === "no started games") return undefined;
   const stillOpen = c.started.filter((p) => !p.fantraxLocked);
-  const parts = [`${c.started.length} player(s) had tipped off by ${c.at.slice(11, 16)} UTC`];
+  // Pacific, as every time written for Kyle (audit B-23: this one printed UTC).
+  const at = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }).format(new Date(c.at));
+  const parts = [`${c.started.length} player(s) had tipped off by ${at} PT`];
   if (c.verdict === "rows agree") parts.push("Fantrax's rows showed every one of them locked: the lock heuristic holds");
   else {
     if (stillOpen.length) parts.push(`Fantrax's rows still showed the swap control for ${stillOpen.map((p) => p.name).join(", ")}`);

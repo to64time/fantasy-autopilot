@@ -12,6 +12,18 @@ export function when(t: Date | string | null | undefined, now: Date = new Date()
   return new Intl.DateTimeFormat("en-US", opts).format(d).replace(",", ageDays < 6 ? "" : ",");
 }
 
+/**
+ * A ledger row's `platformRef` as the page shows it (audit B-39): the executors store "<address> @ <ISO instant>", and
+ * the instant is UTC; here it reads in Pacific time ("... @ Dec 14, 9:05 AM PST"). Text with no ISO instant is unchanged.
+ */
+export function platformRefText(ref: string, tz: string = SITE_TZ): string {
+  return ref.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g, (iso) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }).format(d);
+  });
+}
+
 /** "just now", "12 min ago", "3 h ago", "2 days ago" (future times read "in 5 min"). */
 export function ago(t: Date | string | null | undefined, now: Date = new Date()): string {
   if (!t) return "never";
@@ -59,6 +71,10 @@ export function actionLabel(type: string): string {
     fa_offer: "free-agent offer",
     gleague_drop: "G League drop",
     league_message: "message to the commissioner",
+    fa_bid: "free-agent bid",
+    tender: "tender decision",
+    restructure: "contract restructure",
+    roster_move: "roster move",
   };
   return labels[type] ?? type.replace(/_/g, " ");
 }

@@ -1,7 +1,6 @@
 // Not a "use server" module (audit, Dec 1 2026): every form posts to /api/act/<name>, which checks the session and the
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
@@ -13,7 +12,6 @@ const field = (f: FormData, k: string) => String(f.get(k) ?? "");
 const nbaSeasonOf = (day: string) => Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 7 ? 1 : 0);
 
 function back(league: string, key: string, tone: "good" | "bad", text: string): never {
-  revalidatePath("/", "layout");
   redirect(`${withFlash(`/l/${league}/brainstorm`, tone, text)}#${encodeURIComponent(key)}`);
 }
 

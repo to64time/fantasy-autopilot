@@ -1,0 +1,28 @@
+{
+  "n_2026": 231,
+  "qs_2026": 1520,
+  "starts_2026": 4458,
+  "v0": {
+    "b0": -0.531,
+    "b_era": -0.53,
+    "ramp_lo": 4.0,
+    "ramp_hi": 5.0,
+    "fit": "FODS-implied 2026, 171 starters"
+  },
+  "v1": {
+    "b0": -0.425,
+    "b_era": -0.35,
+    "ramp_lo": 4.0,
+    "ramp_hi": 5.0,
+    "fit": "exact 2025 MLB quality starts, 245 pitchers with 5+ starts"
+  },
+  "v0_test": {
+    "rmse": 3.421,
+    "bias": -0.029
+  },
+  "v1_test": {
+    "rmse": 3.361,
+    "bias": 0.479
+  },
+  "decision": "v1"
+}

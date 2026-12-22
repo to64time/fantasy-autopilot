@@ -39,8 +39,15 @@ export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
  * names them (Kyle, Dec 6 2026: "so lets build it out where you can do it": the system bids in G-League free agency and
  * switches his G-League signings to two-way, each behind his Approve until he says otherwise). Never a call-up.
  */
-export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive";
+export type FodsWriteKind = "lineup" | "gleague-bid" | "two-way" | "fa-offer" | "gleague-waive" | "baseball-lineup" | "baseball-roster-move" | "baseball-bid" | "baseball-restructure";
 export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
+  // Gwinnett's daily lineup on FODS's baseball side (Kyle, Dec 11 2026: "all of them if you can", the coordinator's list
+  // with "in-season lineups and pickups on autopilot"; docs/BASEBALL-LINEUPS.md): the Lineup page's own form, on
+  // Gwinnett's own team only (`setBaseballLineup`).
+  "baseball-lineup": /^\/baseball\/lineup\/submit$/,
+  // Gwinnett's roster moves that cost no money: send down on an option, call up from the 40-man, add to the 40-man, the
+  // injured list and back. DFA, outright, release, waive and the restricted list are never sent (refused below).
+  "baseball-roster-move": /^\/baseball\/roster\/move\/(option|26man|40man|il|activate)$/,
   lineup: /^\/nba\/lineup\/submit$/,
   "gleague-bid": /^\/nba\/gleague-fa\/bid$/,
   "two-way": /^\/nba\/player\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/two-way$/,
@@ -50,6 +57,11 @@ export const WRITE_PATHS: Readonly<Record<FodsWriteKind, RegExp>> = {
   // Approve). The connector sends it only for an off-cap G-League contract with $0 dead money (`waiveGleaguePlayer`);
   // the commissioner's force-drop (`/nba/player/<id>/drop`) stays refused below.
   "gleague-waive": /^\/nba\/waive$/,
+  // Baseball (Gwinnett, AAA): a free-agent bid from the player's page, the major-league form or the spring-training
+  // invite (Kyle, Dec 11 2026: "Offseason autopilot", each bid on his Approve; docs/BASEBALL-OFFSEASON-AUTOPILOT.md).
+  "baseball-bid": /^\/baseball\/bid$/,
+  // The one contract restructure a season, from the player's page (the same card; on his Approve).
+  "baseball-restructure": /^\/baseball\/restructure$/,
 };
 
 /**
@@ -69,6 +81,11 @@ export const FORBIDDEN_WRITE_PATTERNS: readonly RegExp[] = [
   // already made: the pickups send the offer form only (Dec 7 2026).
   /^\/nba\/fa\/[^/]+\/race\/(join|message)$/i,
   /^\/nba\/offers\/[^/]+\/(withdraw|accept|reject|counter|cancel|delete|finalize|implement)$/i,
+  // The baseball roster page's moves that cost money or touch the player record (Dec 11 2026): DFA / outright / release,
+  // the waive form, the restricted-list request, and the player-record edits Kyle's account is shown.
+  /^\/baseball\/roster\/move\/(dfa|waive|restricted|trade-block|update-info|position-swap)$/i,
+  // Baseball: extensions (the calculator's offers and the real-life extension) are Kyle's own moves, never the system's.
+  /^\/baseball\/(real-life-)?extension(\/|$)/i,
 ];
 
 export class ForbiddenWriteError extends Error {
@@ -93,13 +110,49 @@ export function fodsPath(url: string): string {
 }
 
 /**
- * Throws unless `url` is one of the allowed team-owner write paths for the writes named (the lineup only, unless the
- * caller names more). Every POST calls this first.
+ * The field names each write's own form sends (audit S-07): a POST carrying any other name is refused, so an allowed
+ * path can never carry another form's switch (FODS's MiLB signing is `/baseball/bid` with `milb`; never sent). A
+ * string is one name; a pattern covers a form's per-player or per-year fields.
  */
-export function assertAllowedWrite(url: string, kinds: readonly FodsWriteKind[] = ["lineup"]): void {
-  const path = fodsPath(url);
+export const WRITE_FIELDS: Readonly<Record<FodsWriteKind, ReadonlyArray<string | RegExp>>> = {
+  lineup: ["team_id", "date", "slots"],
+  "gleague-bid": ["player_id", "team_id", "amount"],
+  "two-way": ["value"],
+  "fa-offer": ["player_id", "offering_team_id", "exception_used", "years", "starting_salary", "raise_pct", "final_year_option", "notes"],
+  "gleague-waive": ["player_id", "notes", /^dm_\d{4}$/],
+  "baseball-lineup": ["team_id", "date", /^slot\[[0-9a-f-]{36}\]$/i],
+  "baseball-roster-move": ["player_id", "team_id", "duration"],
+  "baseball-bid": ["player_id", "years", "aav", "st_invite"],
+  "baseball-restructure": ["player_id", "team_id", "from_year", "to_year", "amount"],
+};
+
+/** The top-level field names of a POST body (a JSON object's keys, a form's fields); undefined when it is neither. */
+export function writeFieldNames(body: unknown): string[] | undefined {
+  if (body === undefined || body === null) return [];
+  if (typeof body !== "object" || Array.isArray(body)) return undefined;
+  return Object.keys(body as Record<string, unknown>);
+}
+
+/**
+ * Throws unless `url` is one of the allowed team-owner write paths for the writes named (the lineup only, unless the
+ * caller names more). Every POST calls this first. A query string or fragment on a write path is refused (no form
+ * here needs one; audit S-07), and with `fields` (the body's field names; `guarded` and the cloud browser always give
+ * them) every name must belong to the form of the kind whose path matched.
+ */
+export function assertAllowedWrite(url: string, kinds: readonly FodsWriteKind[] = ["lineup"], fields?: readonly string[] | null): void {
+  const u = new URL(url, FODS_ORIGIN);
+  if (u.origin !== FODS_ORIGIN) throw new ForbiddenWriteError(url);
+  const path = u.pathname;
   if (FORBIDDEN_WRITE_PATTERNS.some((re) => re.test(path))) throw new ForbiddenWriteError(url);
-  if (!kinds.some((k) => WRITE_PATHS[k].test(path))) throw new ForbiddenWriteError(url);
+  if (u.search || u.hash) throw new ForbiddenWriteError(url);
+  const matched = kinds.filter((k) => WRITE_PATHS[k].test(path));
+  if (!matched.length) throw new ForbiddenWriteError(url);
+  if (fields === undefined) return;
+  // A body that is not a plain set of fields, or a field no matched form has: refused.
+  if (fields === null) throw new ForbiddenWriteError(`${url} (the body is not a form's fields)`);
+  const known = (name: string) => matched.some((k) => WRITE_FIELDS[k].some((f) => (typeof f === "string" ? f === name : f.test(name))));
+  const stray = fields.find((f) => !known(f));
+  if (stray !== undefined) throw new ForbiddenWriteError(`${url} (field "${stray.slice(0, 40)}" is not part of that form)`);
 }
 
 /** Wrap any browser so its POSTs pass through the write gate. The connector only ever uses a guarded browser. */
@@ -107,13 +160,13 @@ export function guarded(browser: FodsBrowser, kinds: readonly FodsWriteKind[] = 
   return {
     get: (url) => browser.get(url),
     postJson: async (url, body) => {
-      assertAllowedWrite(url, kinds);
+      assertAllowedWrite(url, kinds, writeFieldNames(body) ?? null);
       return browser.postJson(url, body);
     },
     ...(browser.postForm
       ? {
           postForm: async (url: string, fields: Record<string, string>, encoding: "multipart" | "urlencoded") => {
-            assertAllowedWrite(url, kinds);
+            assertAllowedWrite(url, kinds, writeFieldNames(fields) ?? null);
             return browser.postForm!(url, fields, encoding);
           },
         }
@@ -121,9 +174,13 @@ export function guarded(browser: FodsBrowser, kinds: readonly FodsWriteKind[] = 
   };
 }
 
+/** FODS's own sign-in paths (its page is `/login?next=...`). */
+export const SIGN_IN_PATH = /^\/(login|signin|sign-in|auth)(\/|$)/i;
+
 /**
- * A signed-out FODS page: the browser landed on /login (or /logout), or the page carries a password field.
- * A signed-in page links to /logout in its header, which is not a sign-in page.
+ * A signed-out FODS page: the browser landed on /login, or the page carries a password field and no sign-out link.
+ * A signed-in page links to /logout in its header, so a password field on one (a change-password form, say) is not a
+ * sign-in page (audit S-06).
  */
 export function isSignInPage(page: FetchedPage): boolean {
   const path = (() => {
@@ -133,7 +190,9 @@ export function isSignInPage(page: FetchedPage): boolean {
       return page.finalUrl;
     }
   })();
-  return /^\/(login|signin|sign-in|auth)(\/|$)/i.test(path) || /<input\b[^>]*\btype=["']?password/i.test(page.html);
+  if (SIGN_IN_PATH.test(path)) return true;
+  if (!/<input\b[^>]*\btype=["']?password/i.test(page.html)) return false;
+  return !/(?:href|action)\s*=\s*["'][^"']*\/(?:logout|signout|sign-out|log-out)\b/i.test(page.html);
 }
 
 /**

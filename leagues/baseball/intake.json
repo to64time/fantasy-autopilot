@@ -1,6 +1,6 @@
 {
   "schema": "fantasy-autopilot/league-intake@1",
-  "leagueId": "baseball",
+  "leagueId": "gwinnett",
   "sport": "mlb",
   "template": false,
   "note": "Kyle's dynasty baseball team: the Gwinnett Stripers in the Moneyball Dynasty AAA league, on FODS only (confirmed on FODS Dec 10 2026). Filled from the league's AAA CBA (leagues/baseball/cba/aaa-cba.txt), FODS's AAA pages and the league's Slack (docs/LEAGUE-INTAKE.md). The id is a working name: rename the folder to the team's name before the league is registered (nothing reads it yet).",

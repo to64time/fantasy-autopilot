@@ -1,0 +1,394 @@
+{
+  "note": "Inputs for Gwinnett's 2027 offseason planner (mlb/src/fa_mlb/offseason.py, `fa-mlb offseason`; docs/BASEBALL-OFFSEASON.md). Kyle, Dec 10 2026, on the coordinator's list: \"start with 3 then work your way down. do deep dives on each one of these\" (3 = the offseason and contract planner). Every number cites where it came from; a rule FODS and the CBA state differently keeps both, and the planner uses FODS's (the league runs on FODS since the commissioner's Dec 8 post) and lists the difference as a question for Justin.",
+  "season": 2027,
+  "sources": {
+    "aaa-cba": "leagues/baseball/cba/aaa-cba.txt (the AAA CBA, headed 2024-25 offseason)",
+    "fods-2026-12-10": "leagues/baseball/sources/fods-2026-12-10.txt (FODS's AAA pages, Dec 10 2026)",
+    "fods-2026-12-11": "FODS read in Kyle's signed-in browser pane, Thu Dec 10 2026 about 8:30 PM PST (GET only): Gwinnett's roster page and its DFA dialog, Ketel Marte's player page (extension calculator, restructure form), the Rule V eligible list, the AAA bid history",
+    "mlbtr-arb-2027": "https://www.mlbtraderumors.com/2026/10/projected-arbitration-salaries-for-2027.html (MLB Trade Rumors, Darragh McDonald, Oct 2 2026; read Dec 10 2026)",
+    "thescore-nontenders-2026": "https://www.thescore.com/mlb/news/3655166/mlb-non-tender-deadline-tracker (the Nov 20 2026 non-tender deadline; read Dec 10 2026)",
+    "ap-qo-2026": "https://www.ajc.com/news/2026/11/bednar-suzuki-and-arozarena-are-among-8-mlb-players-receiving-2315-million-qualifying-offers/ (AP, Nov 2 2026: the 2026-27 qualifying offer is $23.15M)",
+    "mlbtr-kyle-wright": "https://www.mlbtraderumors.com/players/kyle-wright (cleared waivers and elected free agency from the Royals earlier in 2026)"
+  },
+  "money": {
+    "taxLine": {
+      "2026": 241000000,
+      "2027": 244000000,
+      "later": 244000000
+    },
+    "taxLineSource": "aaa-cba: \"2027: $244,000,000\"; FODS's roster page shows $244M for every year after 2026",
+    "minSalary": {
+      "2026": 760000,
+      "2027": 780000,
+      "stepAfter": 20000
+    },
+    "minSalarySource": "aaa-cba: \"2027: $780,000\"; later years +$20K a year is the values model's assumption",
+    "buyInPerMillion": 0.4,
+    "buyInSource": "FODS /league/irl-financials (AAA 2026): Gwinnett $256,391,119 -> buy-in $96.40, the cap at the $241M line (0.40 x 241). The CBA's band table gives about $111 at the 2027 line: a question for Justin.",
+    "taxRates": [
+      {
+        "overUpTo": 20000000,
+        "first": 0.75,
+        "second": 1.25,
+        "third": 2.0
+      },
+      {
+        "overUpTo": 40000000,
+        "first": 1.0,
+        "second": 1.4,
+        "third": 2.3
+      },
+      {
+        "overUpTo": 60000000,
+        "first": 1.45,
+        "second": 2.03,
+        "third": 3.34
+      },
+      {
+        "overUpTo": null,
+        "first": 2.0,
+        "second": 2.75,
+        "third": 4.15
+      }
+    ],
+    "taxRatesSource": "aaa-cba, the luxury tax table (real dollars per $1M over). FODS charged Gwinnett $11.54 for $15.39M over in 2026 (0.75 per $1M). Gwinnett was over in 2026, so a 2027 over would be its second straight season (repeat-offender rates).",
+    "overPenalties": "aaa-cba: over the line costs $1M of that season's international pool; $40M+ over moves the team's first draft pick back 10 slots."
+  },
+  "roster": {
+    "active": 26,
+    "activeLateSeason": 28,
+    "fortyMan": 40,
+    "spOnActive": 6,
+    "minorsMax": 100,
+    "source": "aaa-cba Rosters; FODS roster header Dec 10 2026: 26-Man 25/26, 40-Man 40/40, SP on 26-Man 6/6, Minors 80"
+  },
+  "release": {
+    "currentSeason": 0.75,
+    "futureSeasons": 0.5,
+    "source": "aaa-cba Waivers (with intentions to release); FODS's DFA dialog: \"Release - cut loose (dead cap: 75% this year, 50% future)\"",
+    "openQuestion": "FODS's current season is still 2026 until the 2027 league year opens. A release before then may charge 75% of 2026 and only 50% of 2027. Ask Justin before releasing anyone this winter."
+  },
+  "outright": {
+    "rule": "FODS's DFA dialog: \"Outright - off the 26-man & 40-man (full salary counts; contract wiped if < 3 yrs service)\"; \"DFA - off the 26-man, stays on the 40-man (full salary still counts)\". Both go through 48-hour waivers; a claiming team takes the whole contract.",
+    "source": "fods-2026-12-11"
+  },
+  "teamControl": {
+    "salary": null,
+    "assumed": 780000,
+    "source": "FODS /baseball/team-control (Dec 10): \"The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work.\" Accept = the league's TC salary for the season; non-tender = free agent with no dead cap (aaa-cba Team Control). The planner assumes the 2027 minimum until Justin sets it.",
+    "kyleTenders": {
+      "players": ["Pedro Pages", "Alex Lange", "Jake Mangum", "Jared Young"],
+      "decided": "Kyle's card, Wed Dec 16 2026 1:32 PM PST: \"Tender all four\" on \"Tender Pages, Lange, Mangum and Young for depth instead of letting them go?\" (the spring plan, fa-mlb spring: +104-112 simulated points for about $3.12M; Pages the only real backup catcher)"
+    }
+  },
+  "arbitration": {
+    "rule": "aaa-cba Arbitration: the player's real-life arbitration salary; accept it or decline (he becomes a free agent). Non-Tendered Players: if his MLB club non-tendered him, Gwinnett still controls him through his control years and may match the contract he signs in real life, or decline.",
+    "players": {
+      "Jackson Holliday": {
+        "status": "pre-arbitration in real life",
+        "estimate": null,
+        "note": "Not in MLB Trade Rumors' 2027 arbitration class (not Super Two), so his real 2027 salary is near the MLB minimum. FODS shows ARB1 for 2027: a question for Justin whether he is TC in 2027.",
+        "source": "mlbtr-arb-2027"
+      },
+      "Luis Gil": {
+        "status": "non-tendered",
+        "estimate": 2300000,
+        "note": "Non-tendered by the Yankees Nov 20 2026. Gwinnett may match his new real-life contract or decline.",
+        "source": "thescore-nontenders-2026; mlbtr-arb-2027 ($2.3M projected)"
+      },
+      "Ronel Blanco": {
+        "status": "tendered",
+        "estimate": 1400000,
+        "source": "mlbtr-arb-2027; thescore-nontenders-2026 (tendered)"
+      },
+      "Luke Raley": {
+        "status": "non-tendered",
+        "estimate": 3100000,
+        "note": "Non-tendered by the Mariners Nov 20 2026. Match or decline once he signs.",
+        "source": "thescore-nontenders-2026; mlbtr-arb-2027"
+      },
+      "Zach McKinstry": {
+        "status": "tendered",
+        "estimate": 5000000,
+        "source": "mlbtr-arb-2027; thescore-nontenders-2026 (tendered)"
+      },
+      "Brock Stewart": {
+        "status": "tendered",
+        "estimate": 1800000,
+        "source": "mlbtr-arb-2027; thescore-nontenders-2026 (tendered)"
+      },
+      "Kyle Wright": {
+        "status": "released in real life",
+        "estimate": null,
+        "note": "Cleared waivers and elected free agency from the Royals earlier in 2026; match whatever he signs, or decline.",
+        "source": "mlbtr-kyle-wright"
+      },
+      "Tanner Houck": {
+        "status": "tendered",
+        "estimate": 4100000,
+        "note": "Tommy John surgery in 2025; MLB Trade Rumors listed him as a non-tender candidate, and Boston tendered him.",
+        "source": "mlbtr-arb-2027; thescore-nontenders-2026 (tendered)"
+      },
+      "James McArthur": {
+        "status": "tendered",
+        "estimate": 800000,
+        "note": "Now with the Mariners.",
+        "source": "mlbtr-arb-2027; thescore-nontenders-2026 (tendered)"
+      },
+      "Keegan Thompson": {
+        "status": "unknown",
+        "estimate": null,
+        "note": "Not in MLB Trade Rumors' 2027 class or the non-tender list.",
+        "source": "mlbtr-arb-2027"
+      }
+    }
+  },
+  "qualifyingOffer": {
+    "amount": 23150000,
+    "source": "ap-qo-2026 (real life; the CBA: \"These amounts are based on real life dollar figures\")",
+    "rule": "FODS /baseball/qualifying-offers: a pending free agent who spent the whole regular season on your 26-man is QO-eligible; being optioned, DFA'd, outrighted, released or traded counts against him. Yes sends him into bidding with your 1-year bid at the QO amount; if nobody outbids it, he re-signs. If he signs elsewhere, the CBA gives a Competitive Balance Round B pick, and the signing team forfeits a draft pick and $500K-$1M of its international pool.",
+    "eligibility": {
+      "Yandy Diaz": {
+        "eligible": false,
+        "why": "traded to Gwinnett Jul 14 2026 (from Columbus)"
+      },
+      "Mauricio Dubon": {
+        "eligible": null,
+        "why": "FODS did not track 2026 (\"QO tracking began after this season's opening day\")"
+      },
+      "Max Muncy": {
+        "eligible": null,
+        "why": "FODS did not track 2026"
+      },
+      "Casey Legumina": {
+        "eligible": false,
+        "why": "signed by Gwinnett Apr 3 2026, after opening day (FODS bid history)"
+      },
+      "Tyron Guerrero": {
+        "eligible": false,
+        "why": "signed by Gwinnett Jul 13 2026 (FODS bid history); 40-man minors at the read"
+      }
+    },
+    "openQuestion": "FODS's QO page says 2026 is not tracked. Can Gwinnett make a QO this winter, and at what amount?"
+  },
+  "freeAgency": {
+    "multipliers": {
+      "1": 2.0,
+      "2": 1.8,
+      "3": 1.6,
+      "4": 1.4,
+      "5": 1.2
+    },
+    "maxYears": 8,
+    "pointsFormula": "bid points = years x AAV x multiplier / 1,000,000; a new bid must be 1 point higher",
+    "source": "FODS /bid-calculator and the player page's bid form (1-5 years only); aaa-cba UFA (max 8 years; 48 hours with no higher bid wins)",
+    "openQuestion": "The calculator lists multipliers for 1-5 years only, while the CBA allows 8. Bids here stay at 5 years or fewer.",
+    "auction": "aaa-cba UFA: open bidding in rounds (Proboards first, 5pm ET deadlines; a bid from 12pm to 5pm on the deadline day earns a blind bid that must top the highest open bid by 1 point), then open bidding; a new bid must be 1 point higher; 48 hours with no legal higher bid wins. So Gwinnett sees the price: the planner gives the most to go to (walk-away), not a sealed bid.",
+    "lifeLike": {
+      "maxYearsByAge": {
+        "36": 2,
+        "33": 3,
+        "0": 5
+      },
+      "source": "aaa-cba UFA: \"The maximum contract length is 8 years, however, teams are encouraged to keep contracts as life-like as possible (some shorter in length)\"",
+      "note": "The planner's own reading of life-like (real MLB rarely gives 36+ more than 2 years, or 33-35 more than 3): it caps Gwinnett's bids and the market's alike. The uncapped prices stay in the free-agent table."
+    },
+    "teamOptions": "aaa-cba: 1-2 year deals up to 1 team option, 3-4 years up to 2, 5+ up to 3; each option carries a 30% buyout. How an option counts in bid points is the calculator's: not modeled (a question for Justin).",
+    "market2026": {
+      "file": "/mnt/project-files/mlb-offseason/aaa-mlb-bids-2026.csv (FODS AAA bid history, 107 winning MLB-contract bids, Feb-Aug 2026)",
+      "finding": "The biggest 2026 bid was 50.4 points (Wacha, 2 years at $14M). For the 10 winners above 3 points the values model still rates, the winning bid was a median 0.62 of what a team paying full value could have bid; most went for 1-2 years with 1-4 bidders.",
+      "factors": [
+        1.0,
+        0.6
+      ]
+    }
+  },
+  "extension": {
+    "perOffseason": 2,
+    "fods": {
+      "rule": "FODS's extension calculator (player page): AAV = 3-year WAR x a base rate x a length decay, at least $760K; WAR is Baseball-Reference oWAR for hitters (last three seasons with 400+ PA; one season x3, two x1.5) and FanGraphs WAR for pitchers. Team-option years may be added at the same AAV. The request goes to the commissioner for approval.",
+      "baseRateMillionsPerWar": {
+        "hitter": 2.8354,
+        "SP": 3.3755,
+        "RP": 5.0131
+      },
+      "decay": [
+        1.0,
+        0.926,
+        0.852,
+        0.796,
+        0.741,
+        0.704,
+        0.667,
+        0.667
+      ],
+      "minAav": 760000,
+      "source": "fods-2026-12-11 (Ketel Marte's page, calcExtension())"
+    },
+    "cba": "aaa-cba Contract Extensions: up to two a year, not team control or arbitration players, at least one year left; 150% of the highest paid year; up to 8 added years; offseason only.",
+    "openQuestion": "FODS prices extensions by WAR, the CBA by 150% of the top year, and FODS shows Gwinnett at \"Extensions 3/2\". Which rule applies, and how many are left?"
+  },
+  "restructure": {
+    "perOffseason": 1,
+    "maxShare": 0.5,
+    "rule": "aaa-cba: one a year, offseason only; up to 50% of one year's salary moved to another year as one lump sum; once per contract. FODS's form (player page) offers the contract's own years, the current season (2026) included.",
+    "source": "aaa-cba Contract Restructures; fods-2026-12-11",
+    "openQuestion": "May a restructure move 2027 money into 2026, the season just played? FODS's form allows it; it would raise Gwinnett's 2026 tax bill."
+  },
+  "pendingFreeAgents": [
+    "Yandy Diaz",
+    "Mauricio Dubon",
+    "Max Muncy",
+    "Casey Legumina",
+    "Tyron Guerrero"
+  ],
+  "direction": {
+    "chosen": "compete",
+    "decided": "Kyle's card, Thu Dec 10 2026 8:11 PM PST: \"Compete for the NL East\"",
+    "note": "The plans are built for compete; retool and rebuild stay in the tables for comparison."
+  },
+  "divisions": {
+    "source": "fods-2026-12-10 (/baseball/standings, AAA); aaa-cba Playoffs: \"Each league will have six automatic qualifiers seeded 1-6. Divisional winners receive seeds 1-3, by record, and seeds 4-6 are wildcards\"",
+    "AL East": [
+      "Durham Bulls",
+      "Worcester Red Sox",
+      "Norfolk Tides",
+      "Buffalo Bisons",
+      "Scranton-Wilkes Barre RailRiders"
+    ],
+    "AL Central": [
+      "Columbus Clippers",
+      "Omaha Storm Chasers",
+      "St. Paul Saints",
+      "Toledo Mud Hens",
+      "Charlotte Knights"
+    ],
+    "AL West": [
+      "Round Rock Express",
+      "Salt Lake Bees",
+      "Sugar Land Space Cowboys",
+      "Las Vegas Aviators",
+      "Tacoma Rainiers"
+    ],
+    "NL East": [
+      "Lehigh Valley IronPigs",
+      "Syracuse Mets",
+      "Jacksonville Jumbo Shrimp",
+      "Gwinnett Stripers",
+      "Rochester Red Wings"
+    ],
+    "NL Central": [
+      "Louisville Bats",
+      "Memphis Red Birds",
+      "Indianapolis Indians",
+      "Nashville Sounds",
+      "Iowa Cubs"
+    ],
+    "NL West": [
+      "El Paso Chihuahuas",
+      "Reno Aces",
+      "Oklahoma City 89ers",
+      "Albuquerque Isotopes",
+      "Sacramento River Cats"
+    ]
+  },
+  "trades": {
+    "note": "Inputs of the trade finder (fa-mlb trades, mlb/src/fa_mlb/trades.py; docs/BASEBALL-TRADES.md). Rules quote the CBA; the realism settings are the finder's own, set because Kyle has said the system's trade asks are \"way too much\" (the Hawks, Dec 6 and Dec 8 2026).",
+    "rules": {
+      "source": "aaa-cba, Trades",
+      "tradable": "Players, ISBP money, and Competitive Balance Round Picks (stipulations apply).",
+      "cover": "Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.",
+      "coverMax": 0.5,
+      "coverOpenQuestion": "Does a covered share hold for every remaining year of the contract, or only the current season? The finder assumes every year (a question for Justin).",
+      "picks": "Regular draft picks CANNOT be traded (Except for the startup draft).",
+      "isbp": "No team can acquire more than 60% of the ISBP allotment via trade",
+      "fypd": "Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection"
+    },
+    "directions": [
+      {
+        "team": "Syracuse Mets",
+        "direction": "rebuild",
+        "source": "leagues/baseball/sources/slack-2026-12-09.txt (#trade-block, Nov 26 2026, Syracuse Mets (Will))",
+        "quote": "The Syracuse rebuild is underway."
+      }
+    ],
+    "available": [
+      {
+        "team": "Syracuse Mets",
+        "players": [
+          "Shota Imanaga",
+          "Xander Bogaerts",
+          "Bryan Reynolds",
+          "Jordan Beck",
+          "Endy Rodriguez",
+          "Christian Encarnacion-Strand",
+          "Ryan McMahon"
+        ],
+        "source": "leagues/baseball/sources/slack-2026-12-09.txt (#trade-block, Nov 26 2026, Syracuse Mets (Will))",
+        "quote": "Imanaga, Bogaerts, Bryan Reynolds, Jordan Beck, Endy Rodriguez, Encarnacion-Strand, Ryan McMahon all available."
+      }
+    ],
+    "realism": {
+      "note": "A partner says yes only if the deal helps it by both of its readings (contract surplus and its own lineup, weighted its own way) and by a margin; these are the finder's settings, not league rules.",
+      "partnerPremium": 0.1,
+      "partnerPremiumNote": "The partner must gain at least 10% of the surplus it gives up (and at least $1M): GMs want to win a trade.",
+      "depthDiscount": 0.6,
+      "depthDiscountNote": "In the partner's surplus reading, each player it receives after the most valuable counts at 60%: two good players for one star costs it a roster spot.",
+      "consolidation": 0.6,
+      "consolidationNote": "When Gwinnett asks for the best player in the deal, the best player it sends must be worth at least 60% of him on the neutral reading (no two-quarters-for-a-dollar asks).",
+      "rebuildAge": 30,
+      "rebuildAgeFactor": 0.5,
+      "rebuildAgeNote": "A rebuilding team counts a player aged 30 or more at half: Lehigh Valley's and Omaha's block notes say \"ONLY want very good or top prospects near MLB\", and Syracuse's Slack post points at prospects.",
+      "maxPerGive": 2,
+      "maxPerPartner": 2,
+      "lopsided": 10000000,
+      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged.",
+      "talentFloor": 0.8,
+      "talentFloorNote": "Round 2 (Dec 16 2026): a GM also weighs what he gives and gets as players, salary aside (the values model's talent: each season's value, weighted his team's way). He must get back at least 80% of what he gives by that reading. The two readings above count salary, so a star on a market contract looked free to trade (Yamamoto or Crochet for two spare parts): no GM does that. Kyle tapped none of the 10 pitches made Dec 12-16 2026.",
+      "rebuildYouth": true,
+      "rebuildYouthNote": "Round 2: a rebuilding team's main incoming player must be under rebuildAge: it trades veterans away for youth, not for other veterans.",
+      "youngAge": 25,
+      "youngAgeNote": "Round 2: a team whose FODS block note asks for prospects (\"ONLY want very good or top prospects near MLB\", \"Prospects\", \"looking for SP specs\") gets an offer only if Gwinnett sends a player this young or a minor leaguer.",
+      "coreGives": false,
+      "coreGivesNote": "Round 2: the gets never offer a core player (the trade agent never pitches one), so each target's best deal without one is found.",
+      "keep": ["DL Hall"],
+      "keepNote": "Never offered, core or not, until Kyle says: his card of Dec 16 2026 (4:32 PM PST) answered \"Hold for now\" to \"Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?\". Since pitcher rates v1 (#258) the model no longer counts Hall as core, so without this the finder would offer him.",
+      "coreAllowed": [],
+      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On values v3 (Dec 16 2026, night) the four fair gets send no core player.",
+      "minLineupPar2027": 10,
+      "minLineupPar2027Note": "Round 2: Kyle's direction is \"Compete for the NL East\" in 2027. A get must raise Gwinnett's 2027 lineup by at least 10 points above replacement (about $1.8M of value) after what Gwinnett sends: the 2027 holes (3B, then the sixth starter and catcher on the plan's roster), not a salary saving that lowers the lineup. Of the five gets of Dec 11, three lowered it (Royce Lewis -15, Spencer Horwitz -15, Eury Perez -22)."
+    }
+  },
+  "budget": {
+    "chosen": "restructure, up to $20M over",
+    "chosenNote": "The planner's name for its third budget (mlb/src/fa_mlb/offseason.py BUDGETS; trades.py finds the plan in force by it), not the allowance: the allowance is overMax, $30M since Kyle's card of Dec 16 2026 (`raised`).",
+    "overMax": 30000000,
+    "restructure": true,
+    "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "raised": "Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" on \"Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?\" (values v3: at $264M King no longer fits and Gwinnett projects 2nd in the NL East, 1,566 PAR to Jacksonville's 1,580; at $274M the list plus Kyle Stowers, 1,659; about $14 more real tax as a second straight season over; the $40M-over draft-pick penalty stays $10M away).",
+    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $30M over the line (Kyle's card of Dec 16 2026, `raised`), after the restructure (Woodruff, Kyle's card of Dec 11 2026: leagues/baseball/offseason-moves.json; the plan first had Cole). The line and this allowance are read from this file (`gwinnettMoney` in @fa/rules); the copies in offseason-moves, deadline-2027, lineups, rivals and report must agree (packages/rules/test/baseball-money.test.ts)."
+  },
+  "bidStrategy": {
+    "note": "Settings of the free-agent bid strategy (fa-mlb bids, mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md). Kyle, Dec 16 2026: \"lets start all of these\" (the free-agent bid strategy: time and price Gwinnett's bids on the remaining 2027 free agents, weighed against other teams' payroll room). The numbers below are the build's own picks, each with its reason; his word changes them.",
+    "marketFactor": 0.62,
+    "marketFactorSource": "freeAgency.market2026: FODS's 2026 winning bids were a median 0.62 of what a team paying full value could have bid. The likely price of a target is the top rival's full most times this; the high price is its full most.",
+    "gwinnett": {
+      "payroll": 202873067,
+      "payrollSource": "FODS 2027 Total Payroll on Gwinnett's roster page, the desk's read of Wed Dec 16 2026 (after the Woodruff restructure: 2027 $14,514,448, 2031 $43,514,448; 'Restructures 1/1')",
+      "tenders": 9200000,
+      "tendersSource": "the tender list (offseason-moves.json tenders: Holliday, Hall, Roupp, Sogard, Nunez, Loftin, and Kyle's four depth tenders of Dec 16 2026, Pages, Lange, Mangum, Young, at the $780,000 minimum; Blanco $1.4M); FODS carries them at $0 until tendered"
+    },
+    "rivalRoom": "Each rival's 2027 room = the $244M line - FODS's 2027 Total Payroll (Dec 10/13 2026 reads; the sum of its guaranteed salaries where FODS shows none) - its team-control and arbitration starters' estimated cost. A team over the 2026 line may go over again by as much as it did; one under stays under.",
+    "rivalDirection": "The trade finder's: what a team said (trades.directions), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).",
+    "lateFrom": "2027-02-01",
+    "lateFromNote": "An 'answer' target nobody has bid on is opened from this day: about seven weeks before MLB's 2027 opening day (Mar 24), when FODS's 2026 market was still signing players (its bids ran Feb 23 to Aug). The league has no 2027 dates yet (FODS calendar, Dec 16 2026): move it when Justin sets them.",
+    "minValue": 1000000,
+    "maxTargets": 60,
+    "maxSignings": 8,
+    "backups": 3,
+    "must": ["Chris Sale", "Ramon Laureano", "Ian Happ", "Randy Arozarena", "Alec Bohm", "David Bednar", "Michael King"],
+    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply). Then the seven of the list Kyle kept, in its order (his card Wed Dec 16 2026 7:15 PM PST: \"Keep the current list\" on \"Reprice Gwinnett's free-agent bids with the new pitcher projections?\"), priced on the values in force when the ceiling rose to $274M.",
+    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
+    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
+  }
+}

@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, type FodsWriteKind, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -13,6 +13,7 @@ import { type FeePush, GM_REQUEST_KIND } from "@fa/planner";
 import { auth } from "@trigger.dev/sdk";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { connectBrowserless } from "./browserless";
+import { FodsSignInHeldError, type FodsSessionState, fodsLogin, fodsSignInMessage } from "./fods-session";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
 import { refreshContractBoard } from "./hawks-contracts";
@@ -33,28 +34,50 @@ export class MissingFodsCookieError extends Error {
   }
 }
 
-/**
- * Kyle's FODS login from Trigger.dev (FODS_USERNAME / FODS_PASSWORD; Kyle, Nov 21 2026: "could i give you my log in
- * details so you could just log in when needed", then "Store my login"), or none. Both or nothing: half a login is no
- * login.
- */
-export function fodsLogin(e: Record<string, string | undefined> = process.env): FodsLogin | undefined {
-  const username = e.FODS_USERNAME?.trim();
-  const password = e.FODS_PASSWORD;
-  return username && password ? { username, password } : undefined;
-}
+export { fodsLogin };
 
 /**
- * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE when there is one,
- * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only, unless `writes` names the G-League bid or the two-way switch (the executor, after Kyle's Approve).
+ * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding the session an earlier run's
+ * sign-in left (`state.cookies`, kept sealed: audit O-04), else FODS_COOKIE, signing in with the stored login when
+ * FODS asks (once per run, on FODS's own sign-in page); GETs only, unless `writes` names the G-League bid or the
+ * two-way switch (the executor, after Kyle's Approve). With `state.held` (FODS refused the stored login and Kyle has
+ * not cleared it: audit R-05) the login is not given to the browser at all; with no cookie either, nothing is opened.
+ * `close()` keeps the cookies of a sign-in made in this run, and drops a kept session FODS no longer took.
  */
-export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<"gleague-bid" | "two-way" | "gleague-waive" | "fa-offer"> } = {}): BrowserFodsBrowser {
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined>; writes?: ReadonlyArray<Exclude<FodsWriteKind, "lineup">>; state?: FodsSessionState } = {}): BrowserFodsBrowser {
   const e = opts.env ?? process.env;
+  const state = opts.state;
   const cookie = e.FODS_COOKIE?.trim() || undefined;
-  const login = fodsLogin(e);
-  if (!cookie && !login) throw new MissingFodsCookieError();
+  const stored = fodsLogin(e);
+  const login = state?.held ? undefined : stored;
+  const kept = state?.cookies?.length ? state.cookies : undefined;
+  if (!cookie && !kept && !login) {
+    if (state?.held && stored) throw new FodsSignInHeldError(state.held.since);
+    throw new MissingFodsCookieError();
+  }
   if (!opts.connect && !e.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
-  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, login, userAgent: env.fantraxUserAgent(), ...(opts.writes?.length ? { writes: opts.writes } : {}) });
+  const browser = new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, ...(kept ? { cookies: kept } : {}), login, userAgent: env.fantraxUserAgent(), ...(opts.writes?.length ? { writes: opts.writes } : {}) });
+  if (!state?.save && !state?.clear) return browser;
+  const close = browser.close.bind(browser);
+  let settled = false;
+  // The jobs close the browser when their work is done: the session is kept (or dropped) once, then. Never throws.
+  browser.close = async () => {
+    await close();
+    if (settled) return;
+    try {
+      const fresh = browser.sessionCookies();
+      if (fresh) {
+        settled = true;
+        await state.save?.(fresh);
+      } else if (kept && browser.signInSeen) {
+        settled = true;
+        await state.clear?.();
+      }
+    } catch {
+      // Keeping the session is a saving, never a reason to fail a read or a write.
+    }
+  };
+  return browser;
 }
 
 /** The page without its scripts, styles and runs of blank space: what is kept to check an unverified parser. */
@@ -470,7 +493,9 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
     if (req.kind === "league-refresh") await deps.refresh?.failed?.(now()).catch(() => undefined);
     if (f.fodsSignIn) {
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
-      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });
+      // A refused login carries its tag, so no job types it again while this is open (audit R-05; lib/fods-session.ts).
+      // On hold already: the exception that holds it is open, and Kyle was told then.
+      const raised = e instanceof FodsSignInHeldError ? { created: false } : await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: fodsSignInMessage(e, f.note), blocks: false });
       if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", `The salary read could not sign in to FODS: ${f.note} Lineups are not affected.`).catch(() => undefined);
     } else if (req.kind === "fods-cap") {
       // Not a sign-in: told once while it lasts instead of only in the request's note (audit BUG-177). Not blocking.

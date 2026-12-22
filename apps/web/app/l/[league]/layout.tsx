@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { Strip } from "@/components/Strip";
 import { leagueOr404 } from "@/lib/data";
@@ -16,7 +16,14 @@ export default async function LeagueLayout({ children, params }: { children: Rea
   const teams = Object.keys(l.registry?.teamNames ?? {}).length;
   const myTeam = l.registry?.myTeam;
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, myTeam ? `team ${myTeam}${teams ? ` of ${teams}` : ""}` : undefined, l.registry?.mode === "observe" ? "observe only" : undefined].filter(Boolean).join(" · ");
-  const tabs = [
+  // The baseball team (Dec 11 2026): only the pages built for it; the NFL and Hawks pages do not apply.
+  const tabs = l.sport === "mlb" ? [
+    { href: base, label: "To-do" },
+    { href: `${base}/lineup`, label: "Lineup" },
+    { href: "/baseball", label: "Desk" },
+    { href: `${base}/activity`, label: "Activity" },
+    { href: `${base}/settings`, label: "Settings" },
+  ] : [
     { href: base, label: "This week" },
     { href: `${base}/lineup`, label: "Lineup" },
     { href: `${base}/matchup`, label: "Matchup" },
@@ -46,7 +53,10 @@ export default async function LeagueLayout({ children, params }: { children: Rea
         </div>
       </div>
       <main className="wrap stack">
-        <Strip leagueId={l.id} />
+        {/* The strip's reads do not hold the band and the tabs back (audit P-07): they are on screen at once. */}
+        <Suspense fallback={<ul className="strip chips" aria-hidden="true"><li><span className="pill"><span className="dot" />Checking the data…</span></li></ul>}>
+          <Strip leagueId={l.id} />
+        </Suspense>
         {children}
       </main>
     </>

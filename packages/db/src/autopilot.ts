@@ -4,7 +4,7 @@
  * every executor already honours (`isPaused` covers a pause with no league), and which `decide` turns into `log`.
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, notInArray } from "drizzle-orm";
 import type { Db } from "./client";
 import { clearPause, pause } from "./ledger";
 import { type AutopilotDecision, autopilotDecisions, pauses } from "./schema";
@@ -51,6 +51,18 @@ export async function recordDecisionResult(db: Db, id: string, result: string, a
     .where(and(eq(autopilotDecisions.id, id), isNull(autopilotDecisions.result)))
     .returning();
   return rows.length > 0;
+}
+
+/**
+ * How many moves the autopilot let go by themselves (`act`) for a league since a time, some kinds aside: the count
+ * behind the policy's `autoMovesPerDay` (audit H-03). One indexed count.
+ */
+export async function autoActsSince(db: Db, leagueId: string, since: Date, exceptKinds: readonly string[] = []): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(autopilotDecisions)
+    .where(and(eq(autopilotDecisions.leagueId, leagueId), eq(autopilotDecisions.outcome, "act"), gte(autopilotDecisions.createdAt, since), exceptKinds.length ? notInArray(autopilotDecisions.kind, [...exceptKinds]) : undefined));
+  return Number(row?.n ?? 0);
 }
 
 /** The newest decisions first, optionally for one league. */

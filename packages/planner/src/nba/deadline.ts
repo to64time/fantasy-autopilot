@@ -24,6 +24,11 @@ export interface DeadlineTarget {
   floor?: string[];
   /** Already sent by Kyle himself, that day: counted as the ask's pitch. */
   sent?: string;
+  /**
+   * Year-1 salary of the player sold that the Hawks keep (CBA Pg. 5, up to half; only the part that moves counts for
+   * the matching: the commissioner, Dec 7 2026). Never more than his sell entry's `keepUpTo`, which is Kyle's word.
+   */
+  keep?: number;
   why: string;
 }
 
@@ -33,6 +38,11 @@ export interface DeadlineSell {
   /** No pitch for him before this day (Kyle's word). */
   start?: string;
   startWhy?: string;
+  /** His deal in a few words ("$35M expiring"), said in each pitch about him (Kyle, Dec 21 2026, on Kuzma). */
+  deal?: string;
+  /** The most of his year-1 salary Kyle will keep in a trade (his word; a target's `keep` is never more). */
+  keepUpTo?: number;
+  keepWhy?: string;
   targets: DeadlineTarget[];
 }
 
@@ -93,12 +103,14 @@ export function parseDeadlinePlan(raw: unknown): DeadlinePlan {
     if (names.has(nbaNameKey(s.name))) bad(`${s.name} listed twice`);
     names.add(nbaNameKey(s.name));
     if (s.start && !DAY.test(s.start)) bad(`${s.name}: start is not a day`);
+    if (s.keepUpTo !== undefined && !(s.keepUpTo > 0)) bad(`${s.name}: keepUpTo is not a positive amount`);
     for (const t of s.targets) {
       if (!t.teamId || !t.team) bad(`${s.name}: a target without a team`);
       if (!DAY.test(t.from)) bad(`${s.name} → ${t.team}: from is not a day`);
       if (!t.ask?.length) bad(`${s.name} → ${t.team}: no ask`);
       if (t.sent && !DAY.test(t.sent)) bad(`${s.name} → ${t.team}: sent is not a day`);
       if (t.give && !t.give.some((g) => nbaNameKey(g) === nbaNameKey(s.name))) bad(`${s.name} → ${t.team}: give leaves him out`);
+      if (t.keep !== undefined && !(t.keep > 0 && s.keepUpTo !== undefined && t.keep <= s.keepUpTo)) bad(`${s.name} → ${t.team}: keep ${t.keep} is more than Kyle's keepUpTo (${s.keepUpTo ?? "none"})`);
     }
   }
   for (const h of r.hold ?? []) if (names.has(nbaNameKey(h.name))) bad(`${h.name} is on both the sell and hold lists`);
@@ -118,8 +130,8 @@ export function weekOn(plan: Pick<DeadlinePlan, "weeks">, day: string): Deadline
 }
 
 /** A journaled pitch's key: one per player, team and price, so a team that never answered the ask may hear the floor once. */
-export const deadlineKey = (player: string, teamId: string, price: DeadlinePrice, get?: readonly string[]) =>
-  `deadline|${nbaNameKey(player)}|${teamId}|${price}${get ? `|${get.map(nbaNameKey).join("+")}` : ""}`;
+export const deadlineKey = (player: string, teamId: string, price: DeadlinePrice, get?: readonly string[], keep?: number) =>
+  `deadline|${nbaNameKey(player)}|${teamId}|${price}${get ? `|${get.map(nbaNameKey).join("+")}` : ""}${keep ? `|keep${keep}` : ""}`;
 
 /** Days a player waits after a pitch before his next target hears from us (an answer usually comes within three). */
 export const ANSWER_DAYS = 3;
@@ -163,6 +175,10 @@ export interface DeadlineBoardTarget {
   /** Why it is not due, in a few words. */
   reason?: string;
   check?: DeadlineCheck;
+  /** Year-1 salary of the player sold that the Hawks keep (the target's `keep`). */
+  keep?: { name: string; amount: number };
+  /** His deal in a few words, said in the pitch (the sell entry's `deal`). */
+  deal?: string;
   why: string;
   from: string;
   pitchedAt?: string;
@@ -211,7 +227,7 @@ export interface DeadlineBoardInput {
   /** Whether each of their pieces is still theirs (a player on their FODS book, a pick in their list, not Stepien-locked). Undefined = not known, taken as theirs. */
   theirs?: (teamId: string, piece: string) => boolean | undefined;
   /** The salary check of a version; undefined = not checked tonight (never pitched). */
-  check?: (t: { teamId: string; give: readonly string[]; get: readonly string[] }) => DeadlineCheck | undefined;
+  check?: (t: { teamId: string; give: readonly string[]; get: readonly string[]; keep?: { name: string; amount: number } }) => DeadlineCheck | undefined;
   /** Pitches tonight at most (the trade agent's nightly limit). */
   max?: number;
   /**
@@ -250,9 +266,10 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
       const get = price === "floor" ? t.floor! : t.ask;
       const give = t.give ?? [s.name];
       // The key names the version (Dec 8 2026): a price the plan changes is a new pitch, never the one already heard.
-      const key = deadlineKey(s.name, t.teamId, price, get);
-      const askKey = deadlineKey(s.name, t.teamId, "ask", t.ask);
-      const base = { teamId: t.teamId, team: t.team, price, give, get, key, why: t.why, from: t.from };
+      const key = deadlineKey(s.name, t.teamId, price, get, t.keep);
+      const askKey = deadlineKey(s.name, t.teamId, "ask", t.ask, t.keep);
+      const keep = t.keep ? { name: s.name, amount: t.keep } : undefined;
+      const base = { teamId: t.teamId, team: t.team, price, give, get, key, why: t.why, from: t.from, ...(keep ? { keep } : {}), ...(s.deal ? { deal: s.deal } : {}) };
       if (passed >= PASSES_TO_STOP) return { ...base, state: "dead" as const, reason: `${t.team} passed ${passed} times` };
       const pitchedAt = input.pitched.get(key) ?? (price === "ask" ? t.sent : undefined);
       if (passed > 0 && !t.floor && pitchedAt) return { ...base, state: "dead" as const, reason: `${t.team} passed, and the plan has no lower price` };
@@ -263,7 +280,7 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
       if (input.dead?.has(`${t.teamId}|${me}`)) return { ...base, state: "dead" as const, reason: "that conversation was closed as dead" };
       const gone = [...get.filter((p) => input.theirs?.(t.teamId, p) === false), ...give.filter((g) => nbaNameKey(g) !== me && onRoster !== undefined && !onRoster.has(nbaNameKey(g)))];
       if (gone.length) return { ...base, state: "stale" as const, reason: `${gone.join(", ")} no longer ${gone.length === 1 ? "theirs" : "available"}` };
-      const check = input.check?.({ teamId: t.teamId, give, get });
+      const check = input.check?.({ teamId: t.teamId, give, get, ...(keep ? { keep } : {}) });
       const withCheck = check ? { ...base, check } : base;
       if (check && check.verdict !== "legal") return { ...withCheck, state: "blocked" as const, reason: check.verdict === "illegal" ? "fails the CBA check" : check.verdict === "unclear" ? "rests on a rule to ask Memphis about" : "salaries not read" };
       if (input.busyTeams.has(t.teamId)) return { ...withCheck, state: "busy" as const, reason: "an open conversation with them" };
@@ -294,7 +311,7 @@ export function deadlineBoard(input: DeadlineBoardInput): DeadlineBoard {
               : status === "out-of-targets"
                 ? `${s.name}: every target tried or blocked; add one, or let him ride out the season.`
                 : next
-                  ? `${s.name}: ${next.state === "due" ? "tonight" : "next"}, ${next.team}: ${list(next.give)} for ${list(next.get)} (${next.price}${next.reason ? `; ${next.reason}` : ""}).`
+                  ? `${s.name}: ${next.state === "due" ? "tonight" : "next"}, ${next.team}: ${list(next.give)} for ${list(next.get)}${next.keep ? `, keeping $${(next.keep.amount / 1e6).toFixed(1)}M of his salary` : ""} (${next.price}${next.reason ? `; ${next.reason}` : ""}).`
                   : `${s.name}: nothing open.`;
     return { name: s.name, goal: s.goal, status, line, targets };
   });

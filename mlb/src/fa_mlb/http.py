@@ -12,8 +12,9 @@ import json
 import os
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 from urllib.parse import urlencode, urlsplit
@@ -47,14 +48,63 @@ class Fetched:
         return self.body.decode("utf-8-sig")
 
 
-Transport = Callable[[str, dict], tuple[int, bytes]]
+# A transport answers (status, body) or (status, body, response headers); the headers carry Retry-After.
+Transport = Callable[[str, dict], tuple]
+
+RETRY_AFTER_CAP_S = 120.0
+SETTLE_DAYS = 3
 
 
-def _requests_transport(url: str, headers: dict) -> tuple[int, bytes]:
+def _requests_transport(url: str, headers: dict) -> tuple[int, bytes, dict]:
     import requests
 
     r = requests.get(url, headers=headers, timeout=90)
-    return r.status_code, r.content
+    return r.status_code, r.content, dict(r.headers)
+
+
+def window(end: date, open_age: timedelta = timedelta(hours=6), today: date | None = None) -> dict:
+    """The cache arguments for a body about a window that ends on `end` (a season, a day, a date range): while the
+    window is open or settling (through `end` + 3 days, late scoring changes) a copy is good for `open_age`; after
+    that it is kept forever, but only a copy fetched after the settle period counts as final. A copy fetched earlier
+    (mid-season, or on the day itself) is refetched once and then kept (audit B-16). Use as `client.get(..., **window(end))`."""
+    final = end + timedelta(days=SETTLE_DAYS + 1)
+    still_open = (today or date.today()) < final
+    return {"max_age": open_age if still_open else None,
+            "final_after": datetime(final.year, final.month, final.day, tzinfo=timezone.utc)}
+
+
+def write_atomic(path: Path, data: bytes | str) -> None:
+    """Write to a temporary name beside the file and rename it into place, so a reader never sees half a file."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    if isinstance(data, str):
+        tmp.write_text(data)
+    else:
+        tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+@contextmanager
+def atomic_open(path: Path, newline: str | None = ""):
+    """Open a text file for writing under a temporary name; it takes the real name only when the block ends without an
+    error, so a run that stops half way leaves the old file whole (audit R-32)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with tmp.open("w", newline=newline) as f:
+            yield f
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _retry_after(headers: dict) -> float | None:
+    """The server's Retry-After in seconds (the seconds form only), or None."""
+    for k, v in (headers or {}).items():
+        if str(k).lower() == "retry-after":
+            try:
+                return max(0.0, float(v))
+            except (TypeError, ValueError):
+                return None
+    return None
 
 
 def canonical_url(base: str, params: dict | None) -> str:
@@ -62,6 +112,14 @@ def canonical_url(base: str, params: dict | None) -> str:
         return base
     items = sorted((k, str(v)) for k, v in params.items() if v is not None)
     return f"{base}?{urlencode(items, safe='|,:')}"
+
+
+class HTTPStatusError(RuntimeError):
+    """A request that still failed after the retries; `status` is the last answer (-1: no connection)."""
+
+    def __init__(self, url: str, status: int, tries: int):
+        super().__init__(f"GET {url} -> {status} after {tries} tries")
+        self.url, self.status, self.tries = url, status, tries
 
 
 class PoliteClient:
@@ -107,33 +165,57 @@ class PoliteClient:
         base: str,
         params: dict | None = None,
         max_age: timedelta | None = None,
+        store: bool = True,
+        final_after: datetime | None = None,
     ) -> Fetched:
         """GET base?params. max_age None means a cached copy never expires (closed historical windows);
-        pass a timedelta for anything that can still change (today's lineups, the current roster)."""
+        pass a timedelta for anything that can still change (today's lineups, the current roster).
+        store=False keeps the body out of the cache (and skips the cache read): for bulk pulls whose rows are kept in
+        their own files (pitch-level Statcast), so the bytes are not stored twice. The fetch log line is still written,
+        with the body's SHA-256.
+        final_after (with max_age None): a stored copy counts as final only when it was fetched at or after this
+        moment; an earlier copy was taken while the window could still change and is fetched again once (`window`)."""
         src = check_allowed(source_id, kind, self.policy)
         url = canonical_url(base, params)
         host = urlsplit(url).hostname or ""
         if host not in src.hosts:
             raise ValueError(f"{url} is not on {src.name}'s hosts {src.hosts}")
-        body_p, meta_p = self._paths(url)
-        if body_p.exists() and meta_p.exists():
-            meta = json.loads(meta_p.read_text())
-            fetched_at = datetime.fromisoformat(meta["fetched_at"])
-            if max_age is None or self.now() - fetched_at <= max_age:
-                body = body_p.read_bytes()
-                return Fetched(url, meta["status"], body, fetched_at, True, meta["sha256"], meta["fetch_id"])
+        body_p, meta_p = self._paths(url) if store else (None, None)
+        if store and body_p.exists() and meta_p.exists():
+            try:
+                meta = json.loads(meta_p.read_text())
+                fetched_at = datetime.fromisoformat(meta["fetched_at"])
+                cached = (meta["status"], meta["sha256"], meta["fetch_id"])
+            except (ValueError, KeyError, TypeError):  # a torn or hand-damaged meta file is a cache miss
+                cached = None
+            if cached is not None:
+                if fetched_at.tzinfo is None:
+                    fetched_at = fetched_at.replace(tzinfo=timezone.utc)
+                if max_age is None:
+                    fresh = final_after is None or fetched_at >= final_after
+                else:
+                    fresh = self.now() - fetched_at <= max_age
+                if fresh:
+                    body = body_p.read_bytes()
+                    return Fetched(url, cached[0], body, fetched_at, True, cached[1], cached[2])
 
-        status, body = 0, b""
+        status, body, tries = 0, b"", 0
         for attempt in range(self.max_tries):
             self._wait(host, src.min_interval_s)
+            tries = attempt + 1
+            headers: dict = {}
             try:
-                status, body = self.transport(url, {"User-Agent": USER_AGENT, "Accept": "*/*"})
+                res = self.transport(url, {"User-Agent": USER_AGENT, "Accept": "*/*"})
+                status, body = res[0], res[1]
+                headers = res[2] if len(res) > 2 else {}
             except Exception:  # network error: retry with backoff
                 status, body = -1, b""
             if status == 200 or (0 < status < 500 and status != 429):
                 break
             if attempt < self.max_tries - 1:
-                self.sleep(min(60.0, 2.0 * 2**attempt))
+                backoff = min(60.0, 2.0 * 2**attempt)
+                asked = _retry_after(headers)
+                self.sleep(backoff if asked is None else min(RETRY_AFTER_CAP_S, max(backoff, asked)))
         fetched_at = self.now()
         sha = hashlib.sha256(body).hexdigest()
         fetch_id = str(uuid.uuid4())
@@ -150,7 +232,8 @@ class PoliteClient:
         with self.log_path.open("a") as f:
             f.write(json.dumps(rec) + "\n")
         if status != 200:
-            raise RuntimeError(f"GET {url} -> {status} after {self.max_tries} tries")
-        body_p.write_bytes(body)
-        meta_p.write_text(json.dumps(rec))
+            raise HTTPStatusError(url, status, tries)
+        if store:
+            write_atomic(body_p, body)
+            write_atomic(meta_p, json.dumps(rec))
         return Fetched(url, status, body, fetched_at, False, sha, fetch_id)

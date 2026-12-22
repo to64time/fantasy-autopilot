@@ -49,6 +49,18 @@ describe("the deadline plan file", () => {
     expect(() => parseDeadlinePlan({ ...plan, sell: [{ name: "X", goal: "", targets: [{ teamId: "a", team: "A", from: "2026-12-07", ask: [], why: "" }] }] })).toThrow(/no ask/);
     expect(() => parseDeadlinePlan({ ...plan, hold: [{ name: "Kuzma", why: "" }] })).toThrow(/both/);
   });
+  it("keeps salary only within Kyle's keepUpTo (Kuzma: up to half, Dec 21 2026)", () => {
+    const kuz = real.sell.find((x) => x.name === "Kyle Kuzma")!;
+    expect(kuz.keepUpTo).toBe(17_500_000);
+    expect(kuz.deal).toBe("$35M expiring");
+    expect(kuz.targets.filter((t) => t.keep).length).toBeGreaterThan(0);
+    for (const s of real.sell) for (const t of s.targets) if (t.keep) expect(t.keep).toBeLessThanOrEqual(s.keepUpTo!);
+    expect(real.hold.map((h) => h.name)).toEqual(["Darryn Peterson", "Zuby Ejiofor"]);
+    const one = (keepUpTo?: number) => ({ ...plan, sell: [{ name: "X", goal: "", ...(keepUpTo ? { keepUpTo } : {}), targets: [{ teamId: "a", team: "A", from: "2026-12-07", ask: ["Y"], keep: 10_000_000, why: "" }] }] });
+    expect(() => parseDeadlinePlan(one())).toThrow(/keepUpTo/);
+    expect(() => parseDeadlinePlan(one(5_000_000))).toThrow(/keepUpTo/);
+    expect(parseDeadlinePlan(one(10_000_000)).sell[0]!.targets[0]!.keep).toBe(10_000_000);
+  });
   it("reads a pick name", () => {
     expect(parsePickName("2031 1st (MIN)")).toEqual({ year: 2031, round: 1, from: "MIN" });
     expect(parsePickName("Jerami Grant")).toBeUndefined();
@@ -56,6 +68,18 @@ describe("the deadline plan file", () => {
 });
 
 describe("tonight's deadline board", () => {
+  it("checks a kept-salary target with the kept amount and names it in the key, the line and the deal", () => {
+    const seen: Array<{ amount?: number }> = [];
+    const kept: DeadlinePlan = { ...plan, sell: [{ name: "Kuzma", goal: "", deal: "$35M expiring", keepUpTo: 17_500_000, targets: [{ teamId: "sas", team: "San Antonio", from: "2026-12-07", keep: 17_500_000, ask: ["Wiggins"], why: "" }] }] };
+    const b = deadlineBoard(base("2026-12-09", { plan: kept, check: (t) => (seen.push({ ...(t.keep ? { amount: t.keep.amount } : {}) }), { verdict: "legal" }) }));
+    expect(seen).toEqual([{ amount: 17_500_000 }]);
+    const t = b.due[0]!;
+    expect(t.keep).toEqual({ name: "Kuzma", amount: 17_500_000 });
+    expect(t.deal).toBe("$35M expiring");
+    expect(t.key).toBe(deadlineKey("Kuzma", "sas", "ask", ["Wiggins"], 17_500_000));
+    expect(t.key).not.toBe(deadlineKey("Kuzma", "sas", "ask", ["Wiggins"]));
+    expect(b.players[0]!.line).toContain("keeping $17.5M of his salary");
+  });
   it("week 1: Ayton's first target is due; Achiuwa waits for Denver's answer; Kuzma not yet", () => {
     const b = deadlineBoard(base("2026-12-07"));
     expect(b.due.map((t) => `${t.give[0]}>${t.teamId}`)).toEqual(["Ayton>min"]);

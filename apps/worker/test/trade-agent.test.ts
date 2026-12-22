@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { loadPolicy } from "@fa/autopilot";
+import { actions, autopilotDecisions, leagues, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
 import type { BrainstormIdea } from "@fa/planner";
-import { deadlinePitch, pickPitches, pitchMessage, pitchVersion } from "../src/lib/trade-agent";
+import type { BrainstormSnapshot } from "../src/lib/hawks-brainstorm";
+import { deadlinePitches } from "../src/lib/hawks-deadline";
+import { PITCH_HELD } from "../src/lib/pitch-send";
+import { deadlinePitch, journalPitches, ownerStates, pickPitches, pitchJudgedAt, pitchMessage, pitchVersion, recentPitchKeys, teamsHeld } from "../src/lib/trade-agent";
 import { pitchFocus } from "../src/lib/trade-market";
 
 const idea = (key: string, teamId: string, focusId: string, score: number, v: { me?: number; them?: number; verdict?: "legal" | "illegal" | "unclear" | "unchecked" } = {}): BrainstormIdea =>
@@ -54,7 +60,7 @@ describe("the trade agent's pitches", () => {
     expect(all[1]!.tank?.line).toBe("Hurts the tank: +1.6 wins, bottom 3 98% → 86%.");
   });
   it("writes the DM short and to the point", () => {
-    expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of Kyle Kuzma's salary?");
+    expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of his salary?");
   });
 });
 
@@ -86,5 +92,83 @@ describe("the deadline plan in the trade agent", () => {
     expect(p.message).toBe("Would you do Deandre Ayton for Jerami Grant + 2030 1st (MEM)?");
     expect(p.kind).toBe("deadline");
     expect(p.ideaKey).toBe("deadline|deandre ayton|min|ask");
+  });
+  it("says Kuzma's deal and the salary Kyle keeps (Dec 21 2026)", () => {
+    const p = deadlinePitch({ teamId: "sas", team: "San Antonio Spurs", price: "floor", give: ["Kyle Kuzma"], get: ["Andrew Wiggins"], key: "deadline|kyle kuzma|sas|floor|andrew wiggins|keep17500000", state: "due", why: "", from: "2026-12-22", keep: { name: "Kyle Kuzma", amount: 17_500_000 }, deal: "$35M expiring" }, "Kyle Kuzma");
+    expect(p.message).toBe("Would you do Kyle Kuzma ($35M expiring) for Andrew Wiggins, with me keeping $17.5M of his salary?");
+    expect(p.line).toBe("San Antonio Spurs: Kyle Kuzma for Andrew Wiggins (keep $17.5M)");
+  });
+});
+
+describe("the per-owner pitch limits (audit B-22)", () => {
+  const policy = loadPolicy({ version: 1, leagues: { hawks: { tiers: { trade_pitch: "approve" }, limits: { pitchesPerOwnerPerDay: 1, followUpQuietHours: 48, quietHoursPT: [23, 8] } } } });
+  const owners = { U0000000DEN: "den", U0000000MIN: "min", U0000000PHX: "phx" };
+  const snap = (ideas: BrainstormIdea[]) => ({ date: "2026-12-07", ideas }) as unknown as BrainstormSnapshot;
+  const NIGHT = new Date("2026-12-08T07:40:00Z"); // 11:40 PM PST, Dec 7: a late nightly sweep, inside quiet hours
+  const AFTERNOON = new Date("2026-12-08T22:00:00Z"); // 2 PM PST, Dec 8: a same-day refresh
+  const rowsOf = async (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) => (await db.select().from(actions)).map((a) => ({ id: a.id, status: a.status, team: (a.payload as { teamId: string }).teamId, key: (a.payload as { ideaKey: string }).ideaKey, expires: a.approvalExpiresAt }));
+
+  async function setup() {
+    const h = await openMemoryDb();
+    await h.db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    return h;
+  }
+
+  it("judges a night's pitch as of the hour quiet hours end", () => {
+    expect(pitchJudgedAt(NIGHT, [23, 8]).toISOString()).toBe("2026-12-08T16:00:00.000Z"); // 8 AM PST
+    expect(pitchJudgedAt(AFTERNOON, [23, 8])).toBe(AFTERNOON);
+    expect(pitchJudgedAt(NIGHT, undefined)).toBe(NIGHT);
+  });
+
+  it("gives an owner no second pitch while one waits, the same day it was sent, or inside the quiet hours after it", async () => {
+    const { db, close } = await setup();
+    // Night 1: Denver's idea is pitched (a row behind Kyle's Approve, good until a day after quiet hours end).
+    expect(await journalPitches(db, snap([idea("a", "den", "kuz", 5)]), NIGHT, { owners }, undefined, undefined, policy)).toBe("trade agent: 1 pitch (ask)");
+    const [first] = await rowsOf(db);
+    expect(first).toMatchObject({ status: "awaiting_approval", team: "den", key: "a" });
+    expect(first!.expires?.toISOString()).toBe("2026-12-09T16:00:00.000Z");
+    // The same-day refresh has a different idea for Denver: while the first waits, Denver is left out and Minnesota's goes.
+    const refresh = snap([idea("b", "den", "ach", 9), idea("c", "min", "x", 2)]);
+    expect(await journalPitches(db, refresh, AFTERNOON, { owners }, undefined, undefined, policy)).toBe("trade agent: 1 pitch (ask); 1 team left out by the per-owner limits");
+    expect((await rowsOf(db)).map((r) => r.key).sort()).toEqual(["a", "c"]);
+    // The held idea was not journaled, so it is not "pitched in the last week": it comes back.
+    expect((await recentPitchKeys(db, AFTERNOON)).has("b")).toBe(false);
+
+    // Kyle approves the first and Slack confirms it at 2:30 PM: no other pitch to Denver that day...
+    await transition(db, { actionId: first!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    const sentTs = Date.parse("2026-12-08T22:30:00Z") / 1000;
+    await transition(db, { actionId: first!.id, from: "submitted", to: "confirmed", actor: "executor:slack", platformRef: `D0DENVER01:${sentTs}.000100` });
+    const evening = new Date("2026-12-09T02:00:00Z"); // 6 PM PST, Dec 8
+    const states = await ownerStates(db, evening);
+    expect(states.get("den")).toMatchObject({ messagesToCounterpartyToday: 1 });
+    expect(states.get("den")!.lastMessageToCounterparty!.toISOString()).toBe("2026-12-08T22:30:00.000Z");
+    expect(teamsHeld(policy, states, evening).get("den")).toMatch(/already pitched den today/);
+    // ...nor the next day, inside the 48 quiet hours after it...
+    const nextDay = new Date("2026-12-09T22:00:00Z");
+    expect(teamsHeld(policy, await ownerStates(db, nextDay), nextDay).get("den")).toMatch(/48 hours since the last message/);
+    expect(await journalPitches(db, snap([idea("b", "den", "ach", 9)]), nextDay, { owners }, undefined, undefined, policy)).toBe("trade agent: no pitch tonight; 2 teams left out by the per-owner limits");
+    // ...and once they have passed, the idea that was held is pitched.
+    const later = new Date("2026-12-11T00:00:00Z"); // 4 PM PST, Dec 10: more than 48 hours after the send
+    expect(teamsHeld(policy, await ownerStates(db, later), later).has("den")).toBe(false);
+    await close();
+  });
+
+  it("holds a pitch the limits catch at the decision itself, and neither the agent nor the deadline board counts it as pitched", async () => {
+    const { db, close } = await setup();
+    // A deadline target for Denver while a pitch to Denver waits: the pre-filter leaves it out (nothing journaled).
+    await journalPitches(db, snap([idea("a", "den", "kuz", 5)]), AFTERNOON, { owners }, undefined, undefined, policy);
+    const target = { key: "deadline|kuz|den", teamId: "den", team: "DEN", give: ["Player kuz"], get: ["2028 1st"] } as never;
+    const note = await journalPitches(db, snap([]), AFTERNOON, { owners }, undefined, { due: [{ player: "Player kuz", target }], players: new Set() }, policy);
+    expect(note).toBe("trade agent: no pitch tonight; 1 team left out by the per-owner limits");
+    expect((await deadlinePitches(db)).has("deadline|kuz|den")).toBe(false);
+    // A journal row marked held (the backstop's wording) is read as not pitched by both.
+    const [j] = await db.select().from(autopilotDecisions);
+    await db.insert(autopilotDecisions).values({ ...j!, id: "held-1", outcome: "wait", facts: { ideaKey: "deadline|ach|min" }, result: `${PITCH_HELD} already pitched min today` });
+    await db.insert(autopilotDecisions).values({ ...j!, id: "asked-1", outcome: "ask", facts: { ideaKey: "deadline|x|phx" }, result: "waiting for Kyle's Approve" });
+    expect([...(await deadlinePitches(db)).keys()]).toEqual(["deadline|x|phx"]);
+    const recent = await recentPitchKeys(db, AFTERNOON);
+    expect(recent.has("deadline|ach|min")).toBe(false);
+    expect(recent.has("deadline|x|phx")).toBe(true);
+    await close();
   });
 });

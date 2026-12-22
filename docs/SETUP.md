@@ -416,3 +416,19 @@ claude.ai Slack connector stay on The Dynasty Association.
 A token from the wrong workspace (the Hawks' one, or any team id other than `workspace`) is refused before anything is
 stored: a non-blocking `baseball-slack-login-required` exception plus one push, like a revoked token. To stop the read,
 delete the variable or uninstall the app.
+
+## 17. Gwinnett's trade pitches sent as you (baseball send token; Dec 11 2026)
+Kyle's card of Dec 11 2026 (thread "Build Gwinnett's trade agent"), "How should Gwinnett's trade offers reach the other
+GMs?": **"Slack DM as you"**. Each pitch he approves goes as a DM from his own account in the **AAA** workspace, with a
+third Slack app there that can only send, so the baseball read token (§16) stays read-only (`docs/BASEBALL-TRADE-AGENT.md`).
+1. api.slack.com/apps → **Create New App** → From scratch, name `Gwinnett pitches`, the **AAA** workspace (team id =
+   `workspace` in `leagues/baseball/slack.json`), never The Dynasty Association.
+2. **OAuth & Permissions** → **User Token Scopes**: `chat:write`, `im:write`, `im:history` (nothing else, no bot scopes).
+3. **Install to Workspace** → Allow. Copy the **User OAuth Token** (`xoxp-…`) with Slack's Copy button at that moment.
+4. Trigger.dev → the project → Production → Environment Variables → **`SLACK_BASEBALL_SEND_TOKEN`**, Secret, paste
+   with Ctrl+V, Save. The value never goes in a chat, a commit or a log.
+5. **Deploy jobs** (Actions, or `pnpm run deploy` in `apps/worker` from the PC, §2) once after the merge, so the jobs
+   send it.
+Until it is set, approved pitches wait (the `hawks-execute` pass notes "SLACK_BASEBALL_SEND_TOKEN is not set"). A token
+of any other workspace (the Hawks' above all) sends nothing: each pass checks `auth.test` against `workspace` first. To
+stop sending, delete the variable, tap Stop on the home page, or uninstall the app.

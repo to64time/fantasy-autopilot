@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LeagueIntake, checkIntake, loadRuleset, normalizeForQuote, promoteIntake, quoteFound, quoteMatch, requireRuleset, rosterCapacity, validateLineup, MINORS, type IntakeField } from "../src/index";
+import { LeagueIntake, checkIntake, checkRulesetQuotes, loadRuleset, normalizeForQuote, promoteIntake, quoteFound, quoteMatch, requireRuleset, rosterCapacity, validateLineup, MINORS, type IntakeField } from "../src/index";
 
 const root = new URL("../../../", import.meta.url);
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -31,22 +31,31 @@ describe("quotes", () => {
     expect(quoteMatch("seeded 1-6. This DPE can be used as a trade exception", text)).toBe("spacing");
     expect(quoteMatch("This DPE may be used", text)).toBe("missing");
   });
-  it("finds the Hawks ruleset's CBA quotes in the CBA's text (one paraphrase left)", () => {
-    const rs = requireRuleset(read("leagues/hawks/ruleset.v1.json"));
+  it("every committed ruleset's quotes are word for word in the source texts the repo holds (audit H-15)", () => {
+    const listing: Record<string, string[]> = {};
+    const hawks = checkRulesetQuotes(requireRuleset(read("leagues/hawks/ruleset.v1.json")), new Map([["cba-2026-27", text("leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.txt")]]));
+    expect(hawks.checked).toBeGreaterThanOrEqual(30);
+    listing.hawks = hawks.notVerbatim.map((q) => `${q.at}: ${q.quote}`);
+    const baseball = checkRulesetQuotes(loadRuleset(read("leagues/baseball/ruleset.v1.json")).ruleset!, new Map([
+      ["aaa-cba", text("leagues/baseball/cba/aaa-cba.txt")],
+      ["fods-2026-12-10", text("leagues/baseball/sources/fods-2026-12-10.txt")],
+      ["kyle-2026-12-08", text("leagues/baseball/sources/kyle-2026-12-08.txt")],
+      ["slack-2026-12-09", text("leagues/baseball/sources/slack-2026-12-09.txt")],
+    ]));
+    expect(baseball.checked).toBeGreaterThan(0);
+    listing.baseball = baseball.notVerbatim.map((q) => `${q.at}: ${q.quote}`);
+    // The listing: a quote that is not verbatim shows here by its place in the file. The Hawks' one paraphrase
+    // (provision matchup-tiebreakers) now marks its cuts with an ellipsis.
+    expect(listing).toEqual({ hawks: [], baseball: [] });
+  });
+  it("lists a paraphrase by its place, and counts a quote whose source has no text as unchecked", () => {
+    const raw = read("leagues/hawks/ruleset.v1.json") as { provisions: Array<{ id: string; source: { quote?: string } }> };
+    raw.provisions.find((p) => p.id === "matchup-tiebreakers")!.source.quote = "1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip";
     const cba = readFileSync(new URL("leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.txt", root), "utf8");
-    const quotes: string[] = [];
-    const walk = (x: unknown) => {
-      if (Array.isArray(x)) x.forEach(walk);
-      else if (x && typeof x === "object") {
-        const o = x as Record<string, unknown>;
-        if (o.source === "cba-2026-27" && typeof o.quote === "string") quotes.push(o.quote);
-        Object.values(o).forEach(walk);
-      }
-    };
-    walk(rs);
-    const missing = quotes.filter((q) => !quoteFound(q, cba));
-    expect(quotes.length).toBeGreaterThanOrEqual(30);
-    expect(missing).toEqual(["1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip"]);
+    const r = checkRulesetQuotes(requireRuleset(raw), new Map([["cba-2026-27", cba]]));
+    expect(r.notVerbatim).toEqual([{ at: "provisions[matchup-tiebreakers].source", source: "cba-2026-27", quote: expect.stringContaining("Bench Fantasy Points") }]);
+    expect(r.unchecked).toBeGreaterThan(0);
+    expect(checkRulesetQuotes(requireRuleset(raw), new Map()).checked).toBe(0);
   });
 });
 

@@ -47,6 +47,14 @@ export const ACTION_TYPES = [
   // the open rules questions he ticked, drafted by "Ask Memphis"; sent as him only behind his Approve, and only once
   // the autopilot's `commish_question` tier is `approve` (his word); otherwise a draft he sends himself.
   "league_message",
+  // The baseball league (Gwinnett Stripers, AAA on FODS; Kyle, Dec 11 2026, his pick "Offseason autopilot": place the
+  // planned bids and tenders on FODS, each one on his Approve). A bid on FODS's free-agent auction (/baseball/bid); a
+  // team-control or arbitration decision (accept or non-tender); a contract restructure (/baseball/restructure).
+  "fa_bid",
+  "tender",
+  "restructure",
+  // Gwinnett's roster moves on FODS (the lineups thread): option, activate, IL, DFA (/baseball/roster/move/*).
+  "roster_move",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -143,6 +151,31 @@ function canonical(value: unknown, path: string): string {
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v, path ? `${path}.${k}` : k)}`).join(",")}}`;
   }
   throw notJson(typeof value);
+}
+
+/** A plain decimal (sign, digits, point, exponent): `Number` alone reads " " as 0 and "0x10" as 16 (audit BUG-213). */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * The one strict reading of a data cell as a number, shared by every CSV parser (audits BUG-213, H-13): `missing` for an
+ * absent, blank, whitespace or "NA" cell; `invalid` for text that is not a plain decimal (hex, words, "1,234") or is
+ * not finite; else the number.
+ */
+export function strictNumber(raw: unknown): number | "missing" | "invalid" {
+  const v = raw === undefined || raw === null ? "" : String(raw).trim();
+  if (v === "" || v === "NA") return "missing";
+  if (!DECIMAL.test(v)) return "invalid";
+  const n = Number(v);
+  return Number.isFinite(n) ? n : "invalid";
+}
+
+/**
+ * A moment as Kyle reads it: Pacific time, "Dec 14, 9:05 AM PST" (PDT in summer). For ledger notes, console lines and
+ * anything else written for him; the instant itself stays an ISO string or a Date wherever code reads it (audit B-39).
+ */
+export function pacificStamp(d: Date, opts: { seconds?: boolean } = {}): string {
+  if (Number.isNaN(d.getTime())) return "unknown time";
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(opts.seconds ? { second: "2-digit" } : {}), timeZone: "America/Los_Angeles", timeZoneName: "short" }).format(d);
 }
 
 export function sha256Hex(text: string): string {
@@ -263,3 +296,4 @@ export interface MarketSnapshot {
   /** Rows that did not resolve to exactly one canonical id; nothing is guessed. */
   unresolved: Array<{ name: string; yahooId: string; owner: string; reason: string }>;
 }
+export * from "./protected";
