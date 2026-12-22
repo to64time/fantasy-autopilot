@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 6y, continued (Gwinnett's money beyond 2027 on the $274M list) — Mon Dec 21, 2026, about 5:10-5:45 PM PST: PR #264 on `claude/project-thread-iawaib`
+- PR #270 merged (Kyle's card "Merge now"): the $274M ceiling and the rewritten bid list (Sale 2y $14.74M, Bohm 5y
+  $9.64M now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely) are in force. Merged main into
+  #264 (only the handoff's header conflicted; both sessions had taken the label 6x, so this one is 6y) and reran
+  `fa-mlb money --write-fixture` on the new list. FODS's payroll unchanged since Dec 16 ($202,873,067), so no
+  gwinnettRead change.
+- What moved: 2027 as it stands $273.5M ($0.5M under the ceiling, $9.5M under if the releases come before 2027's bill);
+  2028 as it stands $259.1M ($15.1M over, was $4.5M), with the three releases $240.4M ($3.6M under, was $14.2M; owners'
+  line $2.4M). 2029-31 with the plan: $126.5M / $149.2M / $115.0M. Strength with the plan 1,648 / 1,378 / 921 / 850 /
+  587 PAR (1st, 1st, 2nd, 1st, 2nd in the NL East). Same moves: the three releases, Marte and Holliday extended, no
+  restructure. Walk-away case: 2028 $26.0M over with the releases, Peterson's restructure ($7.25M) leaves $18.75M.
+- The releases card was reposted on these numbers (its old "Keep them" said 2028 $4.5M over).
+- The five money questions (Q14-18 of the Justin list) went to Justin in a Slack DM at 5:20 PM PST on Kyle's Send, from the
+  questions thread's follow-up card.
+
 ## Session 6t, part 3 (the deadline plan on the $274M list) — Mon Dec 21, 2026, about 5:15-5:30 PM PST: the branch `claude/project-thread-l8csee`
 - PR #270 (the ceiling at $274M, Kyle's card of Dec 16, 8:56 PM PST, and the bid list for it) merged; main merged into
   PR #262 (docs conflicts only: main's $274M ceiling line kept, the $264M list's "$1.2M of room" sentence replaced).
@@ -223,7 +238,7 @@ entries as they were written.
 
 ---
 
-## Session 6x (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
+## Session 6y (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
 - Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
   coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
   with extensions, when to dump salary and how much tax room is left."

@@ -117,7 +117,7 @@
   "ceiling": {
     "season": 2027,
     "overMaxFrom": "leagues/baseball/offseason-2027.json budget.overMax",
-    "source": "Kyle's ceiling for 2027 is the line plus his budget.overMax in offseason-2027.json (his card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\"; raised on his card of Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" when that PR merges). Read from there so the plan follows his setting.",
+    "source": "Kyle's ceiling for 2027 is the line plus his budget.overMax in offseason-2027.json (his card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\"; raised on his card of Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\", in force since PR #270 merged Mon Dec 21 2026, so $274M). Read from there so the plan follows his setting.",
     "later": null,
     "laterNote": "Kyle has set no ceiling past 2027. The plan keeps 2028-2031 under the line where that costs no production, and shows what going over would cost."
   },

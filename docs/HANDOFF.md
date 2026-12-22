@@ -81,17 +81,18 @@ Once the daily GM session runs (below), start from the later of this time and th
   ring; starter / closer / skipped-start calls fell short and ride along at priority 2. About 1 Browserless unit a
   read (≈30 a month offseason, ≈60 in season). The first read is a baseline: one "Gwinnett news watch is on" push (Dec
   16 test: Teng on the 60-day IL, Muncy out after knee surgery per ESPN, King signed with San Diego).
-- **Gwinnett's money beyond 2027** (Session 6x, PR #264 on `claude/project-thread-iawaib`; `fa-mlb money` live for any
+- **Gwinnett's money beyond 2027** (Session 6y, PR #264 on `claude/project-thread-iawaib`; `fa-mlb money` live for any
   session once merged; the morning read and `/baseball/money` once the jobs deploy and Vercel builds; no migration, no
   secret, no Browserless unit; `docs/BASEBALL-MONEY.md`). Kyle: "lets do all of them. take your time and build them
-  correct" (item 4). On values v3 ($158,018 a point). Payroll 2027-2031 against FODS's $244M line and the two MLB
-  proposals' (AAA's line runs a year behind MLB's; MLB's deal is not made): $262.8M / $248.5M / $111.4M / $121.0M /
-  $116.9M as it stands (FODS + the bid list + tenders and control years: 2028 is $4.5M over, a third straight season),
-  $253.8M / $229.8M / $115.5M / $138.2M / $104.0M with the plan's moves. Moves: release Woodruff, Cortes and Winker by
+  correct" (item 4). On values v3 ($158,018 a point) and the $274M bid list (PR #270, merged Dec 21). Payroll 2027-2031
+  against FODS's $244M line and the two MLB proposals' (AAA's line runs a year behind MLB's; MLB's deal is not made):
+  $273.5M / $259.1M / $122.4M / $132.0M / $127.9M as it stands (FODS + the bid list + tenders and control years: 2028 is
+  $15.1M over, a third straight season), $264.5M / $240.4M / $126.5M / $149.2M / $115.0M with the plan's moves (2028
+  only $3.6M under). Moves: release Woodruff, Cortes and Winker by
   Sat Dec 11 2027 (saves $99.5M, gives up $17.0M; the 2027 part only before 2027's bill after free agency), extend
   Marte in the 2028 winter (2029-30 at $22.8M) and Holliday in the 2029 winter (2030-36, about $13.1M), no
-  restructure needed. 2028 under the line resets the repeat-offender count; 2029 is the reload ($128.5M of room, 2nd in
-  the NL East on contracts held). Five questions for Justin in `money-plan.json`.
+  restructure needed. 2028 under the line resets the repeat-offender count; 2029 is the reload ($117.5M of room, 2nd in
+  the NL East on contracts held). The 2027 ceiling is read from `offseason-2027.json` at each run. Five questions for Justin in `money-plan.json`, sent to him in a Slack DM Mon Dec 21 5:20 PM PST (Kyle pressed Send), not answered yet.
 - **Gwinnett's rookie draft day board** (Dec 16 evening, the PR on `claude/project-thread-eu2oa8`; live once merged,
   the jobs deploy (a PC deploy while Actions is at its limit) and Vercel builds; no migration, no new secret;
   `docs/BASEBALL-DRAFT-DAY.md`). Kyle: "lets do all of them. take your time and build them correct" (item 6). The CBA
@@ -448,9 +449,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   draft (start, FODS's room, the pick clock, Gwinnett's slot, straight or snake, the pool table, CB picks and their
   money, leftover pool) are Q10 of the unsent questions; set `leagues/baseball/draft.json` `order.slot` /
   `pool.amount` / `cbPicks.addPool` by hand when he answers.
-- **Gwinnett's money plan** (Session 6x): merge PR #264 (it rides the next jobs deploy, a PC deploy while Actions is at
+- **Gwinnett's money plan** (Session 6y): merge PR #264 (it rides the next jobs deploy, a PC deploy while Actions is at
   its limit, and Vercel for `/baseball/money`). His call: release Woodruff, Cortes and Winker (FODS's waiver form, his
-  to make; before the bids land saves 2027 money too, else by Dec 11 2027). Five CBA questions for Justin, unsent.
+  to make; before the bids land saves 2027 money too, else by Dec 11 2027; without them 2028 is $15.1M over on the
+  $274M list). Five CBA questions sent to Justin Dec 21 5:20 PM PST; his answers come in as DM pushes.
 - **Gwinnett's deadline plan** (Session 6t, PR #260 merged): live with the one jobs deploy (the PC deploy from main),
   with its values refresh (PR #262: values v3, the reads on the $274M list) merged first, and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
   deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the
@@ -471,8 +473,9 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **Gwinnett's offseason autopilot** (Session 6n): Woodruff's restructure is done (the commissioner applied the
   request by Dec 16); merge the small fix PR (a request reads confirmed, never sent twice; jobs deploy after it).
   Tender accepts wait for the 2027 TC salary; non-tenders work now, on FODS's Team Control page, by Kyle.
-- **Gwinnett's free-agent bids** (Session 6x): merge the PR that raises the ceiling to $274M (his card "Go to $30M over
-  ($274M)", Dec 16 8:56 PM PST) and rewrites the bid list on the new values, then the one PC deploy (his card "Deploy
+- **Gwinnett's free-agent bids** (Session 6x): PR #270, which raises the ceiling to $274M (his card "Go to $30M over
+  ($274M)", Dec 16 8:56 PM PST) and rewrites the bid list on the new values, merged Mon Dec 21 about 5:10 PM PST; it goes
+  live with the one PC deploy (his card "Deploy
   from my PC": GitHub refuses Deploy jobs for the $0 Actions budget). Remote Control needs the
   `C:\Users\Stack\fantasy-autopilot` folder added first (only the PDS folder is listed).
 - **Justin (baseball)**: does a lineup start 1 SP (FODS's Lineup page) or 2 (the CBA)? Gwinnett's lineup uses 1 until
