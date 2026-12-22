@@ -772,8 +772,8 @@ def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
     budgets = O.budgets_for(inputs)
     over = next(o for lab, _, o in budgets if lab == label)
     use_rs = next(r for lab, r, _ in budgets if lab == label)
-    rs = b["best_restructure"] if use_rs else None
-    budget = b["room_after_tenders"] + over + (O.restructure_dollars(rs, "room_2027") if rs else 0.0)
+    rs = b.get("restructure", b["best_restructure"]) if use_rs else None
+    budget = b["room_after_tenders"] + over + O.extra_room(rs)
     gives = {id(p) for c in pk["deals"] for p in c.gives}
     gets = [p for c in pk["deals"] for p in c.gets]
     roster = [p for p in LG.roster(run.players, GWINNETT, 0) if id(p) not in gives] + gets

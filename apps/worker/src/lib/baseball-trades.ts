@@ -329,7 +329,8 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
         source: "baseball-trade-agent",
         actionType: "trade_propose",
         facts,
-        // The run's clock, not the wall clock: the quiet hours and the follow-up wait are judged at `deps.now`.
+        // The run's own clock: quiet hours and the follow-up gap are judged at deps.now, not at whatever the machine's
+        // clock says (the tests' fixed day failed in Kyle's real quiet hours, Dec 22 2026).
         state: { now: deps.now, messagesToCounterpartyToday: rows.filter((r) => r.payload.team === o.team && pacificDay(r.createdAt) === today).length, ...(last ? { lastMessageToCounterparty: new Date(last) } : {}) },
         ...(deps.warn ? { warn: deps.warn } : {}),
       });

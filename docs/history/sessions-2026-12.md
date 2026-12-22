@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7f (packages, Dependabot and the linter) — Mon Dec 21, 2026, about 9:47-10:45 PM PST: the branch `claude/project-thread-la82va`
+## Session 7g (packages, Dependabot and the linter) — Mon Dec 21, 2026, about 9:47-10:45 PM PST: the branch `claude/project-thread-la82va`
 - Kyle, 9:47 PM PST: "do all 4", item 3 (audit H-23, H-24, H-25). Three other threads worked in the repo the same
   night (Gwinnett's planner, database protection, the Hawks' tabs), so the code edits are one token or one line each
   and the PR is meant to merge after theirs, with the linter run again on the merged main.
@@ -26,11 +26,32 @@ entries as they were written.
 - H-25: typescript-eslint's `no-floating-promises` and `no-misused-promises` found no unawaited promise in 928 files
   (a planted one in the worker was caught, so the types reach across packages); 25 unused imports or locals and one
   push button's async handler fixed. Biome was tried too: 18 of the same unused imports, no promise rule hit.
-- Tue Dec 22, about 7:50 AM PST, bringing the PR up to date after PRs #282 and #279: 6 tests of Gwinnett's trade agent
-  and draft board failed on main too. Cause: `planBaseballPitches` judged each pitch on the wall clock, not the run's
-  (`decideAndRecord` got no `now`), so before 8 AM PT the tests' 10 AM pitch fell in Gwinnett's quiet hours (11 PM-8 AM)
-  and waited. One line fixed (`state.now = deps.now`); in the jobs the two clocks are the same moment.
+- Tue Dec 22, about 7:45-8:15 AM PST (Kyle: "merge it"): main merged in after PRs #282, #279 and #280 (the session
+  letters taken, so this one is 7g). The trade agent's time-of-day test failures were found and fixed here with the
+  same one line as PR #280 (`state.now = deps.now`); main's wording kept. `pnpm lint` clean on the merged code.
 - Checks: `pnpm check` in the container (see the PR).
+
+## Session 7f (Gwinnett's offseason planner on what is in force) — Mon Dec 21, 2026, about 9:50-10:45 PM PST: the branch `claude/project-thread-0f1zok`
+- Kyle, 9:47 PM PST: "do all 4" on the coordinator's list; item 1, "Gwinnett offseason planner fix: it still plans a
+  Cole restructure that isn't allowed, and uses its own tender list instead of yours" (the known gap of Session 6z).
+- `mlb/src/fa_mlb/offseason.py`: `build` puts money-plan.json's contract changes on the run (Woodruff) and takes FODS's
+  newer Total Payroll read, stopping when the guaranteed salaries do not add up to it (`payroll_now`, the money plan's
+  guard); the tender list in force (offseason-moves.json) wins over the planner's call, which stays beside it
+  (`planner_call`, the summary's `tender_list`); Kyle's restructure (Woodruff) is the offseason's one and already in
+  the payroll (`restructure_in_force`, `extra_room`), so no other is picked, and contracts restructured before (Cole,
+  Woodruff) leave the table. `trades.respend` reads the plan's restructure the same way.
+- Rerun on values v3 and the Dec 10 rosters: payroll $202.87M, $31.93M under the line after $9.20M of tenders, $61.93M
+  to $274M (the bid list's budget to the dollar); compete at full market the same five signings at $273.2M, 1,487 PAR,
+  2nd in the NL East; at 0.6, six of the bid list's eight, 1st. The planner's own reading would also keep Seigler, Hurt,
+  McArthur and Stewart (about $4.2M, little value; the spring plan takes neither team-control one back): the list
+  stands. Bid list (plan and targets), money plan and spring plan unchanged; the trade agent's sheet (a `--today` run)
+  unchanged. Tables in `/mnt/project-files/mlb-offseason/` (the Dec 21 ones kept in `before-2026-12-22/`).
+- Checks: `pnpm check` in the container (see the PR). The planner change is Python `mlb/` and docs only.
+- Tue Dec 22, about 7:45-8:15 AM PST (Kyle: "merge it", to the coordinator's question on PRs 279-281): main (PRs #282,
+  #279) merged in; both took the next session letters, so this one is 7f. Seven trade agent tests failed on main itself
+  by the time of day: `planBaseballPitches` gave the autopilot no `now`, so quiet hours were judged by the machine's
+  clock, not the tests' fixed Dec 11 run; it passes `deps.now` now (`apps/worker/src/lib/baseball-trades.ts`; no
+  change in production, where `deps.now` is the run's start; rides with the next jobs deploy, none needed for it).
 
 ## Session 7e (the Hawks' tabs in groups, audit U-04) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-toxloh`
 - Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread had item 4, grouping the Hawks' tabs (U-04's

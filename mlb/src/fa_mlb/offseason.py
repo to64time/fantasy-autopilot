@@ -6,7 +6,11 @@ docs/BASEBALL-OFFSEASON.md and the Claude doc it links. Nothing here is a move: 
 
 Inputs: the player values (`report.compute`, one scoring reading), FODS's rosters, and
 `leagues/baseball/offseason-2027.json` (the money, the rules as FODS and the CBA state them, real-life arbitration
-figures and non-tenders, the qualifying offer). Every value is the values model's: dollars of production a season
+figures and non-tenders, the qualifying offer). Since Dec 22 2026 it plans on what is in force rather than its own
+calls of Dec 11: FODS's newer payroll read and the contract changes since the rosters were read
+(`leagues/baseball/money-plan.json` gwinnettRead, Woodruff's restructure among them), the contracts restructured
+before (`restructuredBefore`), and the offseason autopilot's tender list and restructure
+(`leagues/baseball/offseason-moves.json`). Every value is the values model's: dollars of production a season
 (points above replacement x the league's price of a point), weighted by season for a direction:
 
     compete 1.0 / 0.6 / 0.35 / 0.2 / 0.1, retool 0.7 / 0.8 / 0.7 / 0.5 / 0.3, rebuild 0.3 / 0.6 / 0.9 / 1.0 / 0.8.
@@ -14,9 +18,10 @@ figures and non-tenders, the qualifying offer). Every value is the values model'
 The pieces, each a table:
 1. Room: FODS's 2027 payroll counts only dollar salaries. The 26 team-control and arbitration players cost nothing
    there until tendered, so the real room is the line less payroll less the tenders.
-2. Tender calls (team control and arbitration): keep a player when his 2027 value beats his 2027 cost, or when his
-   later controlled years are worth it (each later year can be declined again, so only their surplus counts), or
-   when he is one of the 26 the active roster needs. Real-life arbitration figures and non-tenders come first.
+2. Tender calls (team control and arbitration): the tender list in force (Kyle's calls in it) wins. The planner's own
+   call stays beside it: keep a player when his 2027 value beats his 2027 cost, or when his later controlled years
+   are worth it (each later year can be declined again, so only their surplus counts), or when he is one of the 26
+   the active roster needs. Real-life arbitration figures and non-tenders come first.
 3. Free agents: every pending free agent in the league and the best players on no roster. FODS scores a bid as
    years x AAV x a multiplier (1 year 2.0x ... 5 years 1.2x), so a long bid wins with a far lower AAV. The market's
    bid for a player is the most points a team paying fair value can offer: the best of n x multiplier x his average
@@ -28,7 +33,8 @@ The pieces, each a table:
 5. Qualifying offers: who is eligible, and what a QO at $23.15M (a 1-year bid of 46.3 points) is worth.
 6. Extensions (FODS's calculator: AAV = 3-year WAR x a base rate x a length decay): the break-even WAR for each
    length, since the WAR is Kyle's to look up (Baseball-Reference and FanGraphs forbid scripts).
-7. The one restructure: every legal move of up to 50% of a year's salary, with its room and real-money effect.
+7. The one restructure: Kyle's (Woodruff, on FODS) when he has made it, which uses the offseason's one; else every
+   legal move of up to 50% of a year's salary on a contract never restructured, with its room and real-money effect.
 8. Releases and outrights: what a release saves against the value lost; outrights that free 40-man spots.
 9. The 40-man: who holds the 40 spots after the decisions, in order of what they are worth.
 10. Money: payroll, room and the real dollars (buy-in and tax) by season, before and after the plan.
@@ -46,6 +52,7 @@ from .http import atomic_open, write_atomic
 from . import league as LG
 from . import value as V
 from .money import Money, load_inputs, offenses
+from .payroll import apply_changes, cf, load_moves, load_plan, tenders_in_force
 from .report import Run
 
 from .fods import GWINNETT  # noqa: E402 (the one home of the name, audit H-28)
@@ -93,6 +100,9 @@ class Tender:
     needed: bool = False
     call: str = ""
     why: str = ""
+    planner_call: str = ""  # the planner's own call, kept beside the tender list's
+    planner_why: str = ""
+    listed: bool = False  # on the tender list in force (offseason-moves.json `tenders`)
 
 
 def lookup(table: dict, name: str) -> dict:
@@ -146,8 +156,14 @@ def active_26(players: list[V.PlayerValue], repl, yi: int = 0) -> set[int]:
     return chosen
 
 
-def tender_calls(run: Run, inputs: dict, money: Money) -> list[Tender]:
+def tender_calls(run: Run, inputs: dict, money: Money,
+                 in_force: dict[str, tuple[str, float | None]] | None = None) -> list[Tender]:
+    """Each team-control and arbitration player's call: the tender list in force first (offseason-moves.json
+    `tenders`, the list the offseason autopilot pushes to Kyle with his own calls in it: `in_force`, name key ->
+    (call, expected 2027 cost), read from the file when None), else the planner's own call. The planner's call stays
+    beside it (`planner_call`) for comparison."""
     years = list(range(run.season, run.season + 5))
+    listed = tenders_in_force(load_moves()) if in_force is None else in_force
     gw = gwinnett(run)
     staying = [p for p in gw if LG.on_team(p, GWINNETT, 0)]
     needed = active_26(staying, run.repl)
@@ -158,6 +174,9 @@ def tender_calls(run: Run, inputs: dict, money: Money) -> list[Tender]:
             continue
         kind = "TC" if toks[0] == "TC" else "ARB"
         cost, src, real = tender_cost(p, toks[0], inputs, money, years[0])
+        on_list = listed.get(cf(p.name))
+        if on_list and on_list[0] == "Tender" and on_list[1] is not None:
+            cost, src = float(on_list[1]), "the tender list in force (its expected 2027 salary)"
         vals = values(p)
         t = Tender(p, kind, cost, src, real)
         for d in DIRS:
@@ -175,8 +194,23 @@ def tender_calls(run: Run, inputs: dict, money: Money) -> list[Tender]:
         t.call, t.why = call_for(t, "compete", money.minimum(years[0]))
         if t.player.name.casefold() in kyle and not t.call.startswith("Tender"):
             t.call, t.why = "Tender (Kyle)", kyle[t.player.name.casefold()]
+        t.planner_call, t.planner_why = t.call, t.why
+        on_list = listed.get(cf(t.player.name))
+        if on_list:
+            t.listed = True
+            t.call = on_list[0]
+            t.why = "the tender list in force (offseason-moves.json)"
+            if same_call(on_list[0]) != same_call(t.planner_call):
+                t.why += f"; the planner's own call: {t.planner_call.lower()} ({t.planner_why})"
     out.sort(key=lambda t: -t.keep["compete"])
     return out
+
+
+def same_call(call: str) -> str:
+    """A call's kind: "Tender (depth)" and "Tender (Kyle)" are tenders; "Non-tender" and "Decline" both let him go."""
+    if call.startswith("Tender"):
+        return "tender"
+    return "let go" if call in ("Non-tender", "Decline") else call.casefold()
 
 
 def kyle_tenders(inputs: dict) -> dict[str, str]:
@@ -459,11 +493,16 @@ def extensions(run: Run, inputs: dict, horizon: int = 5) -> list[dict]:
 
 # --- 7. The restructure --------------------------------------------------------------------------------------------
 
-def restructures(run: Run, inputs: dict, money: Money, payroll: dict[int, float]) -> list[dict]:
+def restructures(run: Run, inputs: dict, money: Money, payroll: dict[int, float],
+                 done_before: set[str] | frozenset[str] = frozenset(), used_by: str | None = None) -> list[dict]:
+    """Every move of up to half of one season's salary to another season of the same contract. A contract restructured
+    before is left out (aaa-cba: "Players' contracts can only be restructured one time."; `done_before`, name keys).
+    When this offseason's one restructure is used (`used_by` names the player), each row is kept for reference but
+    not allowed (`allowed` False), so no plan picks it."""
     share = float(inputs["restructure"]["maxShare"])
     rows = []
     for p in gwinnett(run):
-        if not p.fods:
+        if not p.fods or cf(p.name) in done_before:
             continue
         yrs = sorted(y for y in p.fods.contract if (p.fods.salary(y) or 0) > 0)
         if len(yrs) < 2:
@@ -489,9 +528,40 @@ def restructures(run: Run, inputs: dict, money: Money, payroll: dict[int, float]
                     "purpose": ("more 2027 room" if fy == 2027 else "front-load: lighter later years" if ty < fy
                                 else "push money later"),
                     "into_past_season": ty == 2026,
+                    "allowed": used_by is None,
+                    "status": ("legal" if used_by is None
+                               else f"not this offseason: Gwinnett's one restructure went to {used_by}"),
                 })
     rows.sort(key=lambda r: (-(r["room_2027_m"] or 0), r["real_money_change"]))
     return rows
+
+
+def restructure_in_force(moves: dict, plan: dict, season: int) -> dict | None:
+    """This offseason's restructure as Kyle decided it (offseason-moves.json `restructure`), as a row of the
+    restructure table. `applied`: FODS's payroll read already carries it (money-plan.json gwinnettRead.contractChanges
+    names the player as restructured), so it adds no room on top of that payroll."""
+    r = moves.get("restructure") or {}
+    if not r.get("decided") or not r.get("player"):
+        return None
+    amt = float(r["amount"])
+    fy, ty = int(r["fromYear"]), int(r["toYear"])
+    applied = any(c.get("restructured") and (c.get("fodsId") == r.get("fodsId") or cf(c["player"]) == cf(r["player"]))
+                  for c in (plan.get("gwinnettRead") or {}).get("contractChanges") or [])
+    room = amt if fy == season else -amt if ty == season else 0.0
+    return {"player": r["player"], "from": fy, "to": ty, "amount_m": m(amt), "room_2027_m": m(room),
+            "amount": amt, "room_2027": room, "real_money_change": None, "over_line_after": [],
+            "release_cost_after_m": None, "purpose": "Kyle's restructure", "into_past_season": ty == season - 1,
+            "allowed": False, "applied": applied,
+            "status": ("in force, on FODS (in its payroll)" if applied else "in force, not on FODS's payroll yet"),
+            "why": r.get("note", "")}
+
+
+def extra_room(rs: dict | None) -> float:
+    """The 2027 room a plan's restructure adds on top of the payroll it starts from: none when FODS's payroll already
+    carries it."""
+    if not rs or rs.get("applied"):
+        return 0.0
+    return restructure_dollars(rs, "room_2027")
 
 
 # --- 8. Releases and outrights -------------------------------------------------------------------------------------
@@ -596,11 +666,12 @@ class Scenario:
 
 def plan_payroll(base: dict[int, float], season: int, tender_cost: float, signings: list[Signing],
                  restructure: dict | None = None) -> dict[int, float]:
-    """FODS's payroll by season plus the 2027 tenders, the restructure and each signing's AAV for its years (later
-    team-control and arbitration salaries are decided again each winter, so they are left out)."""
+    """FODS's payroll by season plus the 2027 tenders, the restructure (unless FODS's payroll already carries it) and
+    each signing's AAV for its years (later team-control and arbitration salaries are decided again each winter, so
+    they are left out)."""
     pay = {y: v for y, v in base.items() if y >= season}
     pay[season] = pay.get(season, 0.0) + tender_cost
-    if restructure:
+    if restructure and not restructure.get("applied"):
         amt = restructure_dollars(restructure, "amount")
         pay[restructure["from"]] = pay.get(restructure["from"], 0.0) - amt
         pay[restructure["to"]] = pay.get(restructure["to"], 0.0) + amt
@@ -629,8 +700,43 @@ def money_rows(money: Money, pay: dict[int, float], prior_over: int) -> list[dic
 def best_restructure(rows: list[dict], season: int) -> dict | None:
     """The restructure that frees the most 2027 room without moving money into 2026 (an open question) or putting a
     later season over the line; ties go to the later season with the most room."""
-    ok = [r for r in rows if r["from"] == season and not r["into_past_season"] and not r["over_line_after"]]
+    ok = [r for r in rows if r.get("allowed", True) and r["from"] == season and not r["into_past_season"]
+          and not r["over_line_after"]]
     return max(ok, key=lambda r: (r["room_2027_m"], -r["to"])) if ok else None
+
+
+def guaranteed_by_season(run: Run, season: int) -> dict[int, float]:
+    """Gwinnett's guaranteed salaries by season from `season` on, summed as the money plan sums them (`payroll.book`:
+    every contract with a dollar salary in those seasons, credits counted)."""
+    out: dict[int, float] = {}
+    for p in gwinnett(run):
+        sal = {y: float(v) for y, v in p.fods.contract.items()
+               if isinstance(v, (int, float)) and y >= season and v != 0}
+        if any(v > 0 for v in sal.values()):
+            for y, v in sal.items():
+                out[y] = out.get(y, 0.0) + v
+    return out
+
+
+def payroll_now(run: Run, team: dict, years: list[int], plan: dict, tolerance: float = 1.0) -> dict[int, float]:
+    """FODS's Total Payroll by season as it stands now: the rosters read's row, with each season FODS was read for
+    since (money-plan.json gwinnettRead.totalPayroll, the read after Woodruff's restructure) in its place. Gwinnett's
+    guaranteed salaries on the run (with gwinnettRead.contractChanges applied) must add up to that newer read, as in
+    the money plan (`payroll.check_payroll`), or the planner stops: every number after rests on them."""
+    pay = payroll_years(team, years)
+    want = {int(y): float(v) for y, v in ((plan.get("gwinnettRead") or {}).get("totalPayroll") or {}).items()}
+    if not want:
+        return pay
+    got = guaranteed_by_season(run, min(want))
+    off = {y: got.get(y, 0.0) - want[y] for y in want if abs(got.get(y, 0.0) - want[y]) > tolerance}
+    if off:
+        raise SystemExit("offseason planner: Gwinnett's guaranteed salaries differ from FODS's Total Payroll: "
+                         + ", ".join(f"{y} {d:+,.0f}" for y, d in sorted(off.items()))
+                         + " (read the roster again and update money-plan.json gwinnettRead)")
+    for y in years:
+        if y in want:
+            pay[y] = want[y]
+    return pay
 
 
 def gw_team(run: Run, teams: list[dict]) -> dict:
@@ -638,15 +744,25 @@ def gw_team(run: Run, teams: list[dict]) -> dict:
 
 
 def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FACTORS,
-          budgets: tuple[tuple[str, bool, float], ...] | None = None) -> dict:
+          budgets: tuple[tuple[str, bool, float], ...] | None = None, moves: dict | None = None,
+          plan: dict | None = None) -> dict:
+    """The plan on FODS as it stands now: the contract changes since the rosters were read go on the run's players
+    and FODS's newer Total Payroll read replaces the old row (money-plan.json gwinnettRead, `plan`); the tender list
+    in force and this offseason's restructure come from the offseason autopilot's file (offseason-moves.json,
+    `moves`). Kyle's restructure uses the offseason's one (aaa-cba: one a year, once per contract), so the plans
+    pick no other; contracts restructured before (money-plan.json restructuredBefore) are left out of the table."""
     inputs = inputs or load_inputs()
+    moves = load_moves() if moves is None else moves
+    plan = load_plan() if plan is None else plan
     budgets = budgets if budgets is not None else budgets_for(inputs)
     money = Money.from_inputs(inputs)
     years = list(range(run.season - 1, run.season + 5))
     team = gw_team(run, run.teams)
-    pay = payroll_years(team, years)
+    changed = apply_changes(run, plan)
+    pay = payroll_now(run, team, years, plan)
     prior_over = 1 if pay[run.season - 1] > money.line(run.season - 1) else 0
-    tenders = tender_calls(run, inputs, money)
+    in_force = tenders_in_force(moves)
+    tenders = tender_calls(run, inputs, money, in_force)
     kept = [t for t in tenders if t.call.startswith("Tender")]
     matched = [t for t in tenders if t.call == "Match or decline"]
     tcost = sum(t.cost for t in kept)
@@ -658,13 +774,23 @@ def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FAC
     opened = [t for t in tenders if t.player.fods.status in ("active_26", "40man_minors")
               and t.call in ("Non-tender", "Decline")]
     spots = 40 - len(on40) + len(leaving) + len(opened)
-    rs_rows = restructures(run, inputs, money, pay)
-    rs = best_restructure(rs_rows, run.season)
+    rs_done = restructure_in_force(moves, plan, run.season)
+    before_names = list((plan.get("restructuredBefore") or {}).get("players", []))
+    if rs_done and cf(rs_done["player"]) not in {cf(n) for n in before_names}:
+        before_names.append(rs_done["player"])
+    before = {cf(n) for n in before_names}
+    per = int(inputs["restructure"].get("perOffseason", 1))
+    used_by = rs_done["player"] if rs_done and per <= 1 else None
+    rs_rows = restructures(run, inputs, money, pay, before, used_by)
+    rs_best = best_restructure(rs_rows, run.season)
+    rs = rs_done or rs_best  # what the "restructure" budgets carry
+    if rs_done:
+        rs_rows = [rs_done] + rs_rows
     scenarios = []
     for f in factors:
         for label, use_rs, over in budgets:
             r = rs if use_rs else None
-            budget = room_after + over + (restructure_dollars(r, "room_2027") if r else 0.0)
+            budget = room_after + over + extra_room(r)
             for d in DIRS:
                 ss = signing_plan(run, inputs, money, d, budget, spots, f)
                 pp = plan_payroll(pay, run.season, tcost, ss, r)
@@ -674,12 +800,14 @@ def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FAC
     gw = LG.roster(run.players, GWINNETT, 0)
     return {
         "inputs": inputs, "money": money, "payroll": pay, "prior_over": prior_over, "tenders": tenders,
-        "kept_cost": tcost, "matched": matched, "room_fods": room_fods, "room_after_tenders": room_after,
+        "kept_cost": tcost, "matched": matched, "tender_list": tender_list_check(tenders, in_force),
+        "room_fods": room_fods, "room_after_tenders": room_after,
         "spots": spots, "leaving": leaving, "opened": opened, "scenarios": scenarios,
         "money_base": money_rows(money, base_pay, prior_over),
         "free_agents": {f: free_agents(run, inputs, money, factor=f) for f in factors},
         "qos": qualifying_offers(run, inputs), "extensions": extensions(run, inputs),
-        "restructures": rs_rows, "best_restructure": rs, "releases": releases(run, inputs),
+        "restructures": rs_rows, "best_restructure": rs_best, "restructure": rs, "restructure_in_force": rs_done,
+        "restructured_before": before_names, "contract_changes": changed, "releases": releases(run, inputs),
         "strength": strength, "lineup": LG.best_lineup(gw, 0, run.repl),
         "strength_after": {(sc.direction, sc.factor, sc.budget): after_rank(run, sc, strength, inputs)
                            for sc in scenarios},
@@ -735,8 +863,20 @@ def tender_rows(tenders: list[Tender]) -> list[dict]:
                     "cost_source": t.cost_source, "real_life": t.real_life,
                     "keep_compete_m": m(t.keep["compete"]), "keep_retool_m": m(t.keep["retool"]),
                     "keep_rebuild_m": m(t.keep["rebuild"]), "on_26": t.needed, "call": t.call, "why": t.why,
+                    "on_tender_list": t.listed, "planner_call": t.planner_call, "planner_why": t.planner_why,
                     "control": " ".join(f"{y}:{p.fods.token(y) or ''}" for y in range(2027, 2032) if p.fods.token(y))})
     return out
+
+
+def tender_list_check(tenders: list[Tender], in_force: dict[str, tuple[str, float | None]]) -> dict:
+    """How the tender list in force and the planner's own calls compare: who the planner would call another way, who
+    the list leaves out (the planner's call stands for him) and the list's names no Gwinnett control player matches."""
+    names = {cf(t.player.name) for t in tenders}
+    return {"on_list": sum(1 for t in tenders if t.listed),
+            "planner_differs": [f"{t.player.name}: list {t.call.lower()}, planner {t.planner_call.lower()}"
+                                for t in tenders if t.listed and same_call(t.call) != same_call(t.planner_call)],
+            "not_on_list": [t.player.name for t in tenders if not t.listed],
+            "unmatched": sorted(k for k in in_force if k not in names)}
 
 
 def fa_rows(fas: list[FreeAgent], limit: int = 120) -> list[dict]:
@@ -790,7 +930,9 @@ def scenario_rows(scenarios: list[Scenario], after: dict) -> list[dict]:
                                           for s in sc.signings),
                     "aav_2027_m": m(sum(s.bid.aav for s in sc.signings)),
                     "restructure": (f"{sc.restructure['player']} ${sc.restructure['amount_m']}M "
-                                    f"{sc.restructure['from']}->{sc.restructure['to']}" if sc.restructure else ""),
+                                    f"{sc.restructure['from']}->{sc.restructure['to']}"
+                                    + (" (on FODS: in the payroll)" if sc.restructure.get("applied") else "")
+                                    if sc.restructure else ""),
                     "lineup_par_after": round(a["par"], 1), "rank_after": a["rank"],
                     "nl_rank_after": a["league_rank"], "nl_east_rank_after": a["division_rank"],
                     "payroll_2027_m": r27["payroll_m"], "room_2027_m": r27["room_m"],
@@ -826,12 +968,16 @@ def write(run: Run, b: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, Pat
          "contract_2027": p.seasons[0].status} for sl, p, v in lu.hitters + lu.pitchers])
     summary = {
         "season": run.season, "variant": run.variant, "price_per_par": round(run.price["per_par"]),
+        "payroll_2027_m": m(b["payroll"][run.season]), "contract_changes": b.get("contract_changes", []),
         "room_fods_m": m(b["room_fods"]), "tender_cost_m": m(b["kept_cost"]),
         "room_after_tenders_m": m(b["room_after_tenders"]), "forty_man_spots_open": b["spots"],
         "leaving": [p.name for p in b["leaving"]], "non_tenders": [t.player.name for t in b["opened"]],
         "match_or_decline": [t.player.name for t in b["matched"]],
+        "tender_list": b.get("tender_list", {}),
         "lineup_par": round(lu.total, 1),
         "today": ranks(lu.total, b["strength"], b["inputs"]),
+        "restructure_in_force": {k: v for k, v in (b.get("restructure_in_force") or {}).items() if k != "why"} or None,
+        "restructured_before": b.get("restructured_before", []),
         "best_restructure": b["best_restructure"],
         "plans": scenario_rows(b["scenarios"], b["strength_after"]),
     }
