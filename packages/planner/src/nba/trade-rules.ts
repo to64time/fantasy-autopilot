@@ -2,6 +2,7 @@
  * Kyle's trade rules for the Hawks (Oct 31 2026; docs/TRADE-BRAINSTORM.md): `leagues/hawks/front-office.json` →
  * `trades`, read by the worker and carried to the site in the snapshots (no file reads on Vercel).
  */
+import { type PickTermRules, parsePickTermRules } from "./pick-terms";
 
 export interface HawksTradeRules {
   /** Per season of the window, this season first (Kyle: 0.5 / 0.7 / 0.9 / 1.0 / 1.0). */
@@ -28,6 +29,11 @@ export interface HawksTradeRules {
    * "shadow" ranks them as before and saves the salary-weighed ranking beside; "on" (by Kyle's word) ranks by it.
    */
   salaryCost?: "shadow" | "on";
+  /**
+   * Protected picks and swaps in the ideas (Kyle, Dec 21 2026; `pick-terms.ts`): which are made, the protections, and
+   * whether an expiring vet may bring back a protected 1st. Defaults (`DEFAULT_PICK_TERM_RULES`) when absent.
+   */
+  pickTerms?: PickTermRules;
 }
 
 /** `n` seasons, each `decay` of the one before (Kyle's Oct 27 window, today's grade). */
@@ -42,5 +48,5 @@ export function parseTradeRules(raw: unknown, seasons: number): HawksTradeRules 
   }
   if (!r.withhold || !(r.withhold.maxShare >= 0 && r.withhold.maxShare <= 0.5)) throw new Error("front-office.json trades.withhold.maxShare: at most 0.5 (CBA Pg. 5)");
   if (r.salaryCost !== undefined && r.salaryCost !== "shadow" && r.salaryCost !== "on") throw new Error('front-office.json trades.salaryCost: "shadow" or "on"');
-  return r as HawksTradeRules;
+  return { ...(r as HawksTradeRules), pickTerms: parsePickTermRules(r.pickTerms) };
 }

@@ -6,7 +6,8 @@
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, type SeasonStart, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeaturesAt } from "@fa/models";
-import { rankedPickValues } from "./pick-ranks";
+import { type PickRankRatios, rankedPickValues } from "./pick-ranks";
+import { type PickSlotModel, rankPersistence } from "./pick-terms";
 import { type NameGuard, namesakeReason } from "./ids";
 
 export interface DynastyContext {
@@ -162,6 +163,21 @@ export function pickWindowValues(fit: DynastyFit, pick: { year: number; round: 1
   });
   // A pick this season or next, by its original team's rank on the map (B2: firsts v1.3, seconds v1.4); else the round's value.
   return rankedPickValues(values, fit.draft.byRank, pick, currentSeason, ownerRank);
+}
+
+/**
+ * The slot model the protected picks and swaps are valued on (`pick-terms.ts`): the fit's slot curve and round values,
+ * its window, the rank persistence its own B2 ratios imply, and tonight's odds and the lottery's limits when given.
+ */
+export function pickSlotModelOf(fit: DynastyFit, currentSeason: number, extra: Pick<PickSlotModel, "odds" | "limits"> = {}): PickSlotModel {
+  return {
+    currentSeason,
+    seasons: fit.window.seasons,
+    slotValue: (n, y) => draftSlotValue(fit, n, y),
+    roundValue: (round, y) => roundPickValue(fit, round, y),
+    persistence: rankPersistence(fit.draft.byRank as PickRankRatios | undefined),
+    ...extra,
+  };
 }
 
 /** Every pick year the window can reach (this season's draft on), both rounds: what the site needs without the fit. */

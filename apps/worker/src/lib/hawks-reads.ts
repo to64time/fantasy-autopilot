@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, type FodsWriteKind, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FODS_ORIGIN, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, type FodsWriteKind, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readPickLedger, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -241,6 +241,9 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     fetchedAt: read.rostersAt ?? read.myTeamAt,
     payload: { verified, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
   });
+  // Every pick in the league with its protections, swaps and freezes (FODS's Pick Ledger, Dec 2026; one more page in
+  // the same session). The trade ideas price and offer picks from the newest read (docs/TRADE-BRAINSTORM.md).
+  const ledger = await readHawksPickLedger(db, { fods: deps.fods, date });
   // Every team's contract years, once a month (the League Index carries this season's salary only).
   let capTables = "cap tables not due";
   const withIds = read.rosters?.teams.filter((t) => t.teamId) ?? [];
@@ -272,7 +275,25 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     board += `; dynasty plan failed: ${(e as Error).message}`;
   }
   const from = read.myTeamFrom ? ` from the ${read.myTeam.team ?? "team's"} cap table (${read.myTeamProblem})` : "";
-  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts${from}, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${capTables}; ${board}`;
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts${from}, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${ledger}; ${capTables}; ${board}`;
+}
+
+export const PICK_LEDGER_KIND = "fods-pick-ledger";
+
+/**
+ * FODS's Pick Ledger (`fods-pick-ledger`): the parsed page, or, when it does not check out, the error and the slimmed
+ * page to see why (the newest read with a page stays in force). A failure here never stops the salary read.
+ */
+export async function readHawksPickLedger(db: Db, deps: { fods: FodsBrowser; date: string }): Promise<string> {
+  try {
+    const l = await readPickLedger(deps.fods);
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: PICK_LEDGER_KIND, periodKey: deps.date, fetchedAt: l.at, payload: l.page ? { page: l.page } : { error: l.error, html: slimHtml(l.html) } });
+    if (!l.page) return `pick ledger not used (${l.error})`;
+    const terms = l.page.picks.filter((p) => p.swap || p.protected || p.frozen).length;
+    return `pick ledger: ${l.page.picks.length} picks, ${l.page.encumbrances ?? terms} encumbrance${(l.page.encumbrances ?? terms) === 1 ? "" : "s"}`;
+  } catch (e) {
+    return `pick ledger failed (${(e as Error).message})`;
+  }
 }
 
 /**
@@ -406,6 +427,8 @@ const BASEBALL_QUERY = "(league_id|year|transaction_type|team_id|sort|season|pag
 export const FODS_CAPTURE_PATHS: readonly RegExp[] = [
   /^\/nba\/my-team$/,
   /^\/nba\/gleague-fa$/,
+  // The Pick Ledger (Dec 2026): a whole capture checks the nightly parser against the real page.
+  /^\/nba\/pick-ledger(\?encumbered=1)?$/,
   new RegExp(`^/nba/player/${UUID}$`),
   new RegExp(`^/nba/waive\\?player=${UUID}$`),
   // The baseball side (Kyle, Dec 10 2026: his Gwinnett Stripers in the AAA league; docs/BASEBALL-DESK.md): a team's

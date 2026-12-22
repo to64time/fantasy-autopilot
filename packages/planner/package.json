@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./nba-trade": "./src/nba/trade.ts",
     "./nba-pick-ranks": "./src/nba/pick-ranks.ts",
+    "./nba-pick-terms": "./src/nba/pick-terms.ts",
     "./nba-trade-rules": "./src/nba/trade-rules.ts",
     "./nba-brainstorm": "./src/nba/brainstorm.ts",
     "./nba-league": "./src/nba/league.ts",

@@ -77,6 +77,7 @@ export const QUESTION_WORDS: Record<string, RegExp> = {
   "apron2-one-for-many": /\bapron\b|\baggregat/i,
   "trade-band-basis": /\bapron\b|\b110 ?%|\b125 ?%/i,
   "tpmle-length": /\bTPMLE\b|\bmid[- ]?level\b|\bMLE\b/i,
+  "pick-protection-open-points": /\bprotect(?:ed|ion|ions)\b|\btop[- ]?\d{1,2}\b[^.?!\n]{0,20}\bprotect/i,
 };
 
 /** The open questions a text touches, in the ruleset's order. */

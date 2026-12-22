@@ -1,0 +1,53 @@
+The Dynasty Association's Slack, #league-announcements (C02560R45L7), the commissioner's post on pick protections and
+swaps: Memphis Grizzlies (Commish), Sunday, December 20th 2026, 3:35 PM PST, no replies. Read through Kyle's claude.ai
+Slack connector on Mon Dec 21 2026 (PST). Copied as Slack shows it; member mentions are written as the team names Slack
+shows, the poster's email left out. Permalink:
+https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059
+
+@channel
+
+Couple notes heading into trade season:
+
+• You can protect a pick
+    ◦ The website now has functionality to protect a pick
+    ◦ When a pick is protected, it requires a backup provision to be played in the trade. This is negotiated in the deal at which you are making with another team
+        ▪︎ EX: I am sending a top 10 protected 1st to Dallas in the video. If that pick is protected, it can either end up with nothing OR result in another protection to another year OR result in 2nd round picks/other 1st round capital
+        ▪︎ Each protection has to have a end to the chain. If you have questions with how protections work, take a look at the excerpt provided in the CBA.
+        ▪︎ Keep in mind, you cannot protect a 1st round pick 12-15 since the new lottery system was provided.
+• You can trade swaps or swaps on swaps or protected swaps
+    ◦ This is done in the 2nd video below where I select “swap” and offer Dallas a swap on a pick where he receives the best of my pick and his.
+    ◦ This can be done on picks that you own but are not marked to your team (AKA, I own a Boston pick, I can trade that as a swap where BOS/DAL best of/worst of
+    ◦ You can trade a swap on a swap
+        ▪︎ Yes, fellow big short lovers can get spicy and trade swaps on swaps. Easiest way to dumb this down is:
+            • Team B holds a swap with Team A for 2028. Team B receives the better of the two picks and Team A receives the worse. Team B then trades Team C a swap on the pick Team B ends up with. Team A had no say in that trade, so its slot is locked as the worse of its own pick and Team B’s pick. The lottery lands Team B at 7th, Team C at 15th and Team A at 4th. First, the older swap runs. Team B takes 4th and Team A gets 7th. Then Team C’s swap runs. Team C takes 4th and Team B gets 15th. Final result: Team C 4th, Team A 7th, Team B 15th.
+    ◦ You can trade a protected swap
+        ▪︎ You can swap a pick with anther team contingent on a protection. But like pick protections, it needs a backup so the chain has an end. If anyone is brave enough to try this, godspeed.
+The site should be ready to handle all the above. If it doesn’t look correct, shoot me a note and we will make sure the proper notes are added.
+
+Current protections/swaps on picks that are out there:
+
+Current Pick Protections and Swaps
+
+Protections
+1.  2029 1st (Portland Trailblazers / Portland Trail Blazers (Brad)): Portland’s 2029 1st is owed to New Orleans Pelicans (Mike) top 3 protected. If it lands in the top 3, Portland Trailblazers / Portland Trail Blazers (Brad) keeps it and New Orleans Pelicans (Mike) receives Portland’s 2030 1st, unprotected. Portland’s 2030 1st is frozen until the protection resolves.
+Swaps (resolved in order, oldest first)
+
+1. 2027 1st, MEM/NYK (Order #1): New York Knicks has the better pick, Los Angeles Lakers (Justin) / LA Lakers(Chris) has the worse pick.
+2. 2027 1st, ORL/POR (Order #2): Zach (Magic) has the better pick, Portland Trailblazers / Portland Trail Blazers (Brad) has the worse pick.
+3. 2027 2nd, MEM/SAC (Order #3): Sacramento Kings (Calvin) has the better pick, Milwaukee Bucks - scotty has the worse pick.
+4. 2028 1st, DEN/PHI (Order #4): Los Angeles Lakers (Justin) / LA Lakers(Chris) has the better pick, 76ers has the worse pick.
+5. 2029 1st, MEM/NOP (Order #5): Memphis Grizzlies (Commish) has the better pick, New Orleans Pelicans (Mike) has the worse pick.
+6. 2030 1st, LAC/PHI (Order #6): Los Angeles Lakers (Justin) / LA Lakers(Chris) has the better pick, 76ers has the worse pick.
+7. 2031 1st, MEM/NOP (Order #7): Memphis Grizzlies (Commish) has the better pick, New Orleans Pelicans (Mike) has the worse pick.
+These are all noted on the site in your draft pick stash or here: frontofficedynastysports.com/nba/pick-ledger
+
+Other Notes:
+
+• The 7 year lookout on draft picks (right now we see 2033 available) will push to 2034 when the 2027 draft begins.
+    ◦ Keep in mind that a 2nd apron team is prohibited from sending draft picks 7 years out due to their 2nd apron limitations outlined earlier.
+• Following the real NBA rules on the new lottery system, the following draft picks have the following restrictions on them due to the:
+    ◦ (B) No team can receive the 1st overall pick in two consecutive drafts, and no team can receive a top 5 pick in three consecutive drafts, looking back from 2027 onward. This follows a team’s pick NOT a team:
+        ▪︎ Boston 2027 1st (owned by Utah Jazz (Steve)/Jazz (Bradley)): cannot be #1 and cannot be top 5.
+        ▪︎ Houston 2027 1st (owned by Golden State Warriors (Jason)): cannot be top 5.
+            • How this works is where the pick lands, the percentage in which they cannot land (1 to 5), those percentage points are reallocated to the next best available pick. Provided a screenshot from tankathon. WAS/UTA are the real world parallels as UTA cannot be top 5, and WAS cannot be #1.
+I know this is alot, but give it a quick look through and let me know if you have any questions. The TLDR is, if you want to be a real NBA sicko, look at these awesome trading techniques that are now available to follow the real NBA!
