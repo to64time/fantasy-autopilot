@@ -2,7 +2,7 @@
 
 Kyle, Dec 16 2026: "start building them all if you can" (the coordinator's list, item 3: "In-season trade deadline plan
 for Gwinnett: buy and sell rules for the 2027 deadline, using the rival tracker"). Built on his standing calls: compete
-for the NL East in 2027 (his card, Dec 10 2026), up to $20M over the 2027 tax line (his card, Dec 10 2026, 8:32 PM PST),
+for the NL East in 2027 (his card, Dec 10 2026), up to $20M over the 2027 tax line (his card, Dec 10 2026, 8:32 PM PST; raised to $30M over by his card of Dec 16 2026, 8:56 PM PST, "Go to $30M over ($274M)"),
 asks the other GM can accept (Dec 6 and Dec 8 2026: "asking for too much", "way too much"), every pitch on his Approve
 (his card, Dec 11 2026: "Slack DM as you"), nothing posted to the league.
 
@@ -65,7 +65,7 @@ The model's lineup strength is shown beside the race, never used for the posture
 
 - The CBA pays salaries per game: a player traded with 40% of the season left moves 40% of his salary. "You will only
   be charged to increase your payroll", no refund for decreasing.
-- Kyle's ceiling: the $244M line + $20M = **$264M**; never at or past $40M over (the CBA: the first pick moves back 10).
+- Kyle's ceiling: the $244M line + $30M = **$274M** (his card of Dec 16 2026, 8:56 PM PST; $20M before); never at or past $40M over (the CBA: the first pick moves back 10).
 - **With the bid plan signed, Gwinnett reaches the deadline at $263.9M: $87K of room.** So every buy sends back about the
   salary it takes on. The search tries Gwinnett's 25 best-value pieces plus the 8 salaried ones that cost it least to send
   (salary of at least $0.5M left).

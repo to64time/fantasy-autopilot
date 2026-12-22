@@ -32,8 +32,8 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
    roster with what he is worth at his best slot (players signed for 2027 only: a contract that ended at FODS's
    rollover is in the league's week, not a loss).
 2. **Money: 2027 against the tax line.** FODS's own 2027 payroll and line (Gwinnett's roster page, read each morning),
-   the change over the week, Kyle's ceiling (the line plus $20M: his card of Dec 10 2026, "Up to $20M over if
-   needed"), the real dollars at this payroll and at the ceiling (FODS's buy-in of $0.40 per $1M up to the line, plus
+   the change over the week, Kyle's ceiling (the line plus $30M: his card of Dec 16 2026, 8:56 PM PST, "Go to $30M over ($274M)", raising
+   Dec 10's "Up to $20M over if needed"), the real dollars at this payroll and at the ceiling (FODS's buy-in of $0.40 per $1M up to the line, plus
    the CBA's luxury tax by band; Gwinnett paid tax in 2026, so a 2027 over is a second straight season at the
    repeat-offender rates), the CBA's penalties for going over, 2028's commitments, and each NL East rival's room under
    the line.

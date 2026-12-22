@@ -6,7 +6,6 @@ entries as they were written.
 
 ---
 
-
 ## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
 - Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
   all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each
@@ -31,6 +30,22 @@ entries as they were written.
   clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
   reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
+## Session 6x (Gwinnett's free-agent bids: the ceiling to $274M) — Wed Dec 16, 2026, about 7:10-9:10 PM PST: PR on `claude/project-thread-fw7vcs`
+- Pitcher rates v1 merged (#258, 7:08 PM PST). A rerun of `fa-mlb bids` priced Sale at 2y $13.27M and swapped Laureano
+  and King for Stowers, Hicks and Baker; the spring plan scored both lists the same (5,556 vs 5,559). Kyle's card
+  "Keep the current list" (7:15 PM PST).
+- Values v3 merged (#269). The rival tracker: Jacksonville sits at 1,580 PAR before it spends, its best reply 1,653-1,673.
+  `fa-mlb bids` on v3 with the kept seven forced: at $264M King no longer fits (1,566, 2nd); at $274M the seven plus
+  Stowers reach 1,659 (1st); at $283M Yandy Diaz too, 1,695. Kyle's card "Go to $30M over ($274M)" (8:56 PM PST).
+- `budget.overMax` 30,000,000 in the offseason inputs, the autopilot's plan, the deadline plan and the report (their
+  tests follow: ceiling $274M, tax at the ceiling $39.00); the weekly report's ceiling line no longer names a card date.
+  Bid list rewritten (Sale and Bohm now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely).
+- The 0.62 market factor redone on the 2026 bids with v3 values does not reproduce (16 rated winners, ratios 0.3 to
+  over 4, median 1.46): it stays 0.62 until this winter's bids give a measure (the rival bid watch logs them).
+- The tender list stays as written (Blanco tendered, McArthur declined) although the v1 planner flips the two: the
+  spring plan scores 5,661 either way and Blanco is the better depth.
+- Not live until the one PC deploy (Remote Control needs the fantasy-autopilot folder; only PDS is listed).
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball

@@ -348,7 +348,7 @@ describe("the executor", () => {
     expect(fods.posts).toEqual([]);
     const sent = r.find((x) => x.type === "fa_bid")!;
     expect(sent).toMatchObject({ outcome: "failed", posted: false });
-    expect(sent.note).toMatch(/\$40\.00M in other bids out\), over the \$264\.00M ceiling; nothing was posted/);
+    expect(sent.note).toMatch(/\$40\.00M in other bids out\), over the \$274\.00M ceiling; nothing was posted/);
     expect((await rows(db)).find((a) => a.id === bid.id)!.status).toBe("failed");
   });
 
