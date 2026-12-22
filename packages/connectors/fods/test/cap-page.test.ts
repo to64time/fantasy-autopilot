@@ -96,6 +96,20 @@ describe("parseMyTeamPage on Kyle's real page (Oct 20 2026)", () => {
     expect(ngoy.years.map((y) => y.kind)).toEqual([undefined, undefined, "team-option", "qualifying-offer", undefined]);
   });
 
+  it("never reads a tag as the NBA team: a player on the trade block keeps his team, the TB tag stays a tag (Dec 22 2026)", () => {
+    const link = '>Isaiah Jackson</a>';
+    expect(myTeam.split(link)).toHaveLength(2);
+    // FODS puts the trade block's tag between the name and the team, as on Kyle's page of Dec 22 2026.
+    const tagged = parseMyTeamPage(myTeam.replace(link, `${link}<span class="tc-tag" title="On the trade block" style="font-size: 0.55rem;">TB</span>`));
+    const jackson = tagged.units.find((u) => u.unit === "active")!.contracts.find((c) => c.name === "Isaiah Jackson")!;
+    expect(jackson).toMatchObject({ nbaTeam: "IND", tags: ["TB"] });
+    // With no team span at all, no team: never the tag.
+    const noTeam = parseMyTeamPage(myTeam.replace(link, `${link}<span class="tc-tag">TB</span>`).replace(/(<span style="color: var\(--tc-text-faint\)[^>]*>)IND(<\/span>)/, "$1$2"));
+    const bare = noTeam.units.find((u) => u.unit === "active")!.contracts.find((c) => c.name === "Isaiah Jackson")!;
+    expect(bare.nbaTeam).toBeUndefined();
+    expect(bare.tags).toEqual(["TB"]);
+  });
+
   it("a season cell with other text reads as no amount in its own season, never shifting the later seasons left", () => {
     // Isaiah Jackson's '27-'28 cell as text FODS might print there ("UFA", an amount with a mark).
     for (const text of ["UFA", "$16,012,500*"]) {
