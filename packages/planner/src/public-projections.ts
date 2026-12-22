@@ -2,7 +2,8 @@
  * Public projections logged beside ours (review recommendation D1, docs/reviews/model-review-2026-12.md): Sleeper's and
  * ESPN's weekly stat-line projections, scored under the league's own ruleset and keyed by our player id, so the source
  * log carries them point in time. Logged only: no decision reads them, and the source grade (item E) does not score
- * them until a study is pre-registered for them. Pure.
+ * them until a study is pre-registered for them. Pure. Not fed yet: the jobs do not fetch Sleeper or ESPN (PR #229, Dec 21
+ * 2026: no direct ESPN request from Trigger.dev's cloud), so `PlanInput.publicProjections` stays unset (docs/MODEL.md).
  */
 import type { EspnRow, SleeperRow } from "@fa/ingest";
 import { type PlayerIndex, normalizeTeam } from "@fa/players";

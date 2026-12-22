@@ -5,13 +5,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSleeper, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import type { ImportedPlayer } from "@fa/connector-manual";
-import { type LiveFit, type PlanInput, type PublicProjections, espnPoints, sleeperPoints } from "@fa/planner";
+import type { LiveFit, PlanInput } from "@fa/planner";
 import { env, repoFile } from "./env";
 
 export interface LeagueConfig {
@@ -30,38 +30,6 @@ async function pull(db: Db, leagueId: string | undefined, key: keyof typeof SOUR
   const f = await fetchText(spec.url(p), { cacheDir: env.rawDir(), cacheName: `${key}-${p.season}.csv`, maxAgeMs: 30 * 60_000 });
   if (!f.fromCache) await saveSnapshot(db, { leagueId, source: spec.id, kind: spec.kind, periodKey: p.week ? `${p.season}-w${String(p.week).padStart(2, "0")}` : undefined, fetchedAt: f.fetchedAt, payload: { url: f.url, bytes: f.text.length, ...(f.lastModified ? { lastModified: f.lastModified.toISOString() } : {}) }, sha256: f.sha256 });
   return f;
-}
-
-/**
- * ESPN's kona view returns 50 rows without this header; with it, the 600 most-owned QB/RB/WR/TE (filterSlotIds 0, 2,
- * 4, 6). The terms line of `SOURCES.espnProjections` says the same.
- */
-const ESPN_FILTER = JSON.stringify({ players: { limit: 600, filterSlotIds: { value: [0, 2, 4, 6] }, sortPercOwned: { sortPriority: 1, sortAsc: false } } });
-
-/**
- * Sleeper's and ESPN's weekly projections, scored under the league's rules (review D1): logged in the source log only.
- * Optional, each on its own: a failed or refused fetch is a warning, never an input age, so it never holds a plan.
- */
-export async function publicProjections(db: Db, ctx: { season: number; week: number; index: PlanInput["index"]; ruleset: PlanInput["ruleset"] }): Promise<PublicProjections> {
-  const { season, week } = ctx;
-  const weekly = async (key: "sleeperProjections" | "espnProjections", headers?: Record<string, string>) => {
-    const spec = SOURCES[key];
-    const f = await fetchText(spec.url({ season, week }), { cacheDir: env.rawDir(), cacheName: `${key}-${season}-w${String(week).padStart(2, "0")}.json`, maxAgeMs: 30 * 60_000, ...(headers ? { headers } : {}) });
-    if (!f.fromCache) await saveSnapshot(db, { source: spec.id, kind: spec.kind, periodKey: `${season}-w${String(week).padStart(2, "0")}`, fetchedAt: f.fetchedAt, payload: { url: f.url, bytes: f.text.length }, sha256: f.sha256 });
-    return JSON.parse(f.text) as unknown;
-  };
-  const out: { sleeper?: Map<string, number>; espn?: Map<string, number> } = {};
-  try {
-    out.sleeper = sleeperPoints(parseSleeper(await weekly("sleeperProjections")), ctx.index, ctx.ruleset);
-  } catch (e) {
-    console.warn(`Sleeper projections unavailable for ${season} week ${week}: ${(e as Error).message}`);
-  }
-  try {
-    out.espn = espnPoints(parseEspnProjections(await weekly("espnProjections", { "x-fantasy-filter": ESPN_FILTER }), week), ctx.index, ctx.ruleset);
-  } catch (e) {
-    console.warn(`ESPN projections unavailable for ${season} week ${week}: ${(e as Error).message}`);
-  }
-  return out;
 }
 
 /**
@@ -242,7 +210,6 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   // stays unchanged for days between reports, so its rows' week cannot date the file); FantasyPros by the newest scrape
   // date in the rows (DynastyProcess's raw file sends no Last-Modified). Without either, the download time, as before.
   const rosterImport = await latestRosterImport(db, cfg.id);
-  const publicProj = await publicProjections(db, { season, week, index, ruleset });
   // The roster read is an input like the others (audit BUG-083): too old, and the run holds with the stale push. Its
   // age is its oldest team page's (audit O-07): a lineup-only re-read carries the other teams from the import before.
   const inputAges: InputAge[] = [
@@ -261,7 +228,6 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     now,
     rosters: rosterImport.rosters,
     rosterImport: { fetchedAt: rosterImport.fetchedAt, periodKey: rosterImport.periodKey },
-    publicProjections: publicProj,
     preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin, breakouts: league.settings?.breakouts, injuryOverrides: league.settings?.injuryOverrides },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),

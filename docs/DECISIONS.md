@@ -1199,3 +1199,11 @@ Kept verbatim so nothing of the old wording is lost.
   answer, the coordinator's call the same evening on the recommendation (easy to flip): expiring vets bring back swaps,
   not protected 1sts, keeping the Dec 8 rule of no first for an expiring deal (`pickTerms.protectedForExpiring`
   false). The protections offered (top 5 and top 10), the four drafts and two swaps a team are the build's picks.
+
+**Dec 21** (Mon, 8:54 PM PST; the project chat, then the thread "Merge the two leftover pull requests")
+- "merge both", to the coordinator's list of two PRs never merged: #229 (the model review's changes, carrying #208) and
+  #232 (Ask Memphis sent on his Approve). Merged together, each brought up to date with main. Not Kyle's own answer, the
+  coordinator's call on the session's recommendation (easy to flip): #229 without its live Sleeper / ESPN reads (review
+  D1), so the jobs make no direct ESPN request from Trigger.dev's cloud (`docs/MODEL.md` → E → Changes). Merging #232
+  sends nothing: each Ask Memphis DM still waits for his Approve, which works once Set up database writes hawks
+  `league_message: approve`.

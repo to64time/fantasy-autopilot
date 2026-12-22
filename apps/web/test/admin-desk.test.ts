@@ -77,12 +77,14 @@ async function stranded(like: (db: Awaited<ReturnType<typeof openMemoryDb>>["db"
 describe("Ask Memphis whose step to the to-do never happened (audit B-31)", () => {
   it("puts the stranded row on the to-do, the same day or a later one", async () => {
     const ids = deployedDesk().questions.filter((q) => q.status === "open").map((q) => q.id);
+    // The `approve` tier (Kyle's card "Send on my Approve"): the step is to his Approve, with his DM with the commissioner.
+    const posts = [{ channel: { id: "D08V4LPSQM7", kind: "dm" as const }, withTeamName: "Memphis Grizzlies", at: "2026-12-05T01:49:22Z" }];
     for (const date of ["2026-12-08", "2026-12-09"]) {
-      const ask = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], on = "2026-12-08") => askMemphis(db, { leagueId: "hawks", ids, date: on, season: 2026 });
+      const ask = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], on = "2026-12-08") => askMemphis(db, { leagueId: "hawks", ids, date: on, season: 2026, posts });
       const { db, close, strandedId } = await stranded(ask, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} as never });
       const r = await ask(db, date);
-      expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("Drafted on your to-do") });
-      expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "alerted" }]);
+      expect(r).toMatchObject({ ok: true, actionId: strandedId, text: expect.stringContaining("Approve it on your to-do") });
+      expect(await db.select({ id: actions.id, status: actions.status }).from(actions)).toEqual([{ id: strandedId, status: "awaiting_approval" }]);
       expect((await ask(db, date)).text).toBe("Already on your to-do.");
       await close();
     }

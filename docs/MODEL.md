@@ -1804,12 +1804,12 @@ on the real Week 5 page (pinned in the connector's test).
   week" (weeks 8, 11 and 12). A run whose import is from another week is now skipped when picking each player's run (he
   counts as no run before kickoff if none other precedes it); `SourceGrade.otherWeekRuns` says how many were skipped.
   The counting rule itself is unchanged.
-- **Sleeper and ESPN logged (review D1).** Each run also fetches Sleeper's and ESPN's weekly projections (free,
-  `SOURCES.sleeperProjections` / `espnProjections`), scores their stat lines under the league's ruleset
-  (`sleeperPoints` / `espnPoints` in `packages/planner/src/public-projections.ts`) and writes `sleeper` / `espn` into
-  each source-log entry. Logged only: no decision reads them, `gradeSources` does not score them, and a failed fetch is
-  a warning, never an input age. ESPN covers QB/RB/WR/TE (its kona view has no kicker or defense lines we score).
-  Grading them waits for its own pre-registered study once a few weeks are logged.
+- **Sleeper and ESPN (review D1): built, not read.** `sleeperPoints` / `espnPoints` in
+  `packages/planner/src/public-projections.ts` score their stat lines under the league's ruleset, and source-log
+  entries have `sleeper` / `espn` fields, but the jobs do not fetch either feed: merged on Dec 21 2026 (PR #229) without
+  the plan run's direct request, as every ESPN read from Trigger.dev's cloud goes through Browserless (its terms bar a
+  direct one; `docs/NBA-DATA-SOURCES.md`). The fields stay empty; a read through Browserless would fill them, and grading
+  them would wait for its own pre-registered study.
 - **The watchdog tells a stale roster import.** An NFL league in season (a plan run in the last 8 days) whose newest
   roster import is over 24 hours old raises "No Yahoo roster import in 24 hours" once per stale stretch: Nov 2-19 2026
   ran on old rosters with no alert.

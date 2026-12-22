@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 7b (the two leftover PRs) — Mon Dec 21, 2026, about 8:55-9:40 PM PST: the branch `claude/project-thread-mc3dek`
+- Kyle, 8:54 PM PST: "merge both" (PR #229, the model review's changes with #208 under it, stalled since Dec 8; PR
+  #232, Ask Memphis on his Approve, held since he paused Hawks builds on Dec 11).
+- Neither was in main. Both merged into main c32b14b with conflicts only in comments and docs: `context.ts` (the
+  roster read's age note, audit O-07), the watchdog's header list, CLAUDE.md's layout (the Pick Ledger line) and the
+  handoff's admin desk line.
+- Checked against newer work: the roster imports are fresh (newest Dec 21 3:31 PM PST), so the watchdog's new
+  roster-import alert does not fire at deploy; `pitch-send.ts` already sends `league_message`; the hawks row in the
+  database has no `league_message` level yet, so the Approve on Ask Memphis is refused until Set up database runs
+  (Actions blocked until Jan 1, or `pnpm db:seed` from his PC). Found: #229's D1 fetched Sleeper and ESPN straight from
+  the NFL plan run, the only direct ESPN request the jobs would make (every other goes through Browserless: Trigger.dev's
+  terms). Left out on the session's recommendation, the coordinator agreeing (card withdrawn): the fetch, its test
+  fixtures and assertions; the scoring helpers and the source-log fields kept, empty.
+- Checks: the full suite on the merged tree, 3,323 pass, 3 skipped, 1 fail: the audit's B-31 Ask Memphis test was
+  written for the `kyle` tier, now given the commissioner DM and the Approve step; it and `context.test.ts` (after the
+  D1 removal) re-run and pass; typecheck passes; no `mlb/` change.
+
+---
+
 ## Session 7a (protected picks and swaps in the Hawks' trade ideas) — Mon Dec 21, 2026, about 6:45-8:15 PM PST: the branch `claude/project-thread-9vgzha`
 - Kyle, 6:42 PM PST: "yes" to the coordinator's "Next I'd build protected picks and pick swaps for Hawks trades".
 - The rules from the source: Memphis's post in #league-announcements, Sun Dec 20 3:35 PM PST (copied to
