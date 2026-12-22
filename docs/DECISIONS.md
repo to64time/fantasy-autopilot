@@ -1229,6 +1229,19 @@ Kept verbatim so nothing of the old wording is lost.
   Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
   U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
 
+**Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Protect the live database")
+- "do all 4", to the coordinator's list of what was left, item 2: "Extra database protection: a read-only login for
+  lookups and a time limit on slow commands." Built as migration 0021 and the SQL guard (`.claude/hooks/sql-guard.mjs`):
+  a read the guard allows runs as a lookup, read-only, as the role `fa_lookup` (no password, cannot sign in, reads
+  everything, writes nothing), at most 30 s; the app's login gets 60 s a statement, 30 s for a lock, 60 s for a
+  transaction left open (from the server's 2 minutes and no limits). The values are the build's picks from the live
+  database's statistics (the app's slowest statement 0.9 s, a lookup's 4.6 s), not his words. Applying the migration to
+  the live database is a change to it, so it waits for his OK on the exact statements (his "1. yes" of 8:55 PM).
+  CLAUDE.md → Where sessions run; `docs/ARCHITECTURE.md` → Lookups.
+- Dec 22, 7:31 AM PST, his card "Run the database protection statements on the live database now?": "Run them and
+  merge". The statements shown in the thread ran as one step (migration 0021 and drizzle's record of it); checked with
+  reads; PR #282 merged.
+
 **Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Update packages and add code checks")
 - "do all 4", to the coordinator's list of what was left, item 3: "Code upkeep: update the outside packages and add
   automatic code checks" (audit H-23, H-24, H-25, one lockfile change). Built in one PR: the dependency lists fixed,

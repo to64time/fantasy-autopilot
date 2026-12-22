@@ -152,8 +152,11 @@ part for what you change). The session log: `docs/history/` (never required read
   `.claude/settings.json` runs `.claude/hooks/sql-guard.mjs` before every `mcp__Supabase__execute_sql`, read when a
   session starts on this repo: one read-only statement is allowed with no prompt (never ask Kyle before a query), the
   daily GM session's hand-off statement (`gmSubmitSql`, by its exact shape) too, and every other statement shows him
-  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. Never word a
-  write so that it passes as a read. A session that started elsewhere and attached the repo later does not load it:
+  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. A read the hook
+  allows runs as a **lookup** (Kyle, Dec 21 2026, "do all 4": "a read-only login for lookups and a time limit on slow
+  commands"): rewritten into a read-only transaction, as the read-only role `fa_lookup` (migration 0021), stopped after
+  30 seconds; a longer one is narrowed, never re-run as a write. The app's own login has limits too (60 s a statement,
+  30 s for a lock, 60 s for a transaction left open). Never word a write so that it passes as a read. A session that started elsewhere and attached the repo later does not load it:
   then say in one line that a new chat opened on this repo skips the prompt for reads. Writes to the production
   database still go the repo's way (schema through a migration and Set up database, moves through the `@fa/db`
   ledger); the daily GM session's one write is its hand-off statement, and the worker makes every ledger row. Text
