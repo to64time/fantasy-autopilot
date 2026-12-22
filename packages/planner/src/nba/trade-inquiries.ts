@@ -141,7 +141,8 @@ const LABEL: Record<CounterVersion["label"], string> = { ask: "Ask", expected: "
 export function counterPath(teamId: string, v: Pick<CounterVersion, "give" | "get" | "withheld">, league = "hawks"): string {
   const enc = (xs: readonly string[]) => xs.map(encodeURIComponent).join(",");
   const players = (xs: readonly string[]) => xs.filter((x) => !x.startsWith("pick:"));
-  const picks = (xs: readonly string[]) => xs.filter((x) => x.startsWith("pick:")).map((x) => x.slice(5));
+  // A protected pick or a swap is not on the Trades page: the link loads the rest (the card names the term).
+  const picks = (xs: readonly string[]) => xs.filter((x) => x.startsWith("pick:") && !x.includes("~")).map((x) => x.slice(5));
   // The salary the version keeps on a player Kyle sends, as the Trades page's "I keep" takes it ($M): the link grades the
   // trade the row describes (Dec 5 2026: Chicago's "you keep $1.819M of Precious Achiuwa's salary" opened an illegal grade
   // with nothing kept).

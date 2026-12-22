@@ -114,6 +114,8 @@
       "near-firsts",
       "far-firsts"
     ],
+    "pickTerms": { "swaps": true, "protected": true, "protectedTops": [5, 10], "protectedForExpiring": false, "swapsPerTeam": 2, "years": 4 },
+    "pickTermsSource": "Kyle, Dec 21 2026, \"yes\" to building protected picks and pick swaps into the Hawks' trade ideas (the commissioner's post of Dec 20 2026; FODS's Pick Ledger). Expiring vets get swaps, not protected 1sts: the coordinator's call of Dec 21 2026 on the recommendation, keeping the Dec 8 rule of no first for an expiring deal; protectedForExpiring flips it. Protections offered: top 5 and top 10 (top 12 through 15 are barred, CBA Pg. 10 (C)); terms for the 2027-2030 drafts; two swaps a team at most. docs/TRADE-BRAINSTORM.md → Protected picks and swaps.",
     "salaryIn": [
       "paid-to-take-bad-deals",
       "any-for-2029-30-fit"

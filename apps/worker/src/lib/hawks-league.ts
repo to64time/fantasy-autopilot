@@ -24,7 +24,7 @@ import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, stashProjections, tradeWindow } from "./hawks";
-import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, latestPickLedger, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshDynastyPlan } from "./hawks-dynasty-plan";
@@ -567,6 +567,12 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     let market: MarketTrade[] = [];
     let passes: Record<string, number> = {};
     let offerRowsNow: OfferRow[] = [];
+    let pickLedger: Awaited<ReturnType<typeof latestPickLedger>>;
+    try {
+      pickLedger = await latestPickLedger(db, deps.now);
+    } catch (e) {
+      finishNote += `; pick ledger not read: ${(e as Error).message}`;
+    }
     try {
       offerRowsNow = talk ? talkRows(talk.payload, await offerCloses(db), deps.now) : [];
       market = await leagueMarketTrades(db);
@@ -597,6 +603,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           through: salaries.through,
           market,
           passes,
+          // Protected picks and swaps (Kyle, Dec 21 2026): tonight's odds and the ledger the salary read just saved.
+          pickTerms: { fit: dynastyFit, ...(finish ? { finish } : {}), ...(pickLedger ? { ledger: pickLedger } : {}) },
         }
       : undefined;
     const snap = brainstormCtx ? buildBrainstorm(brainstormCtx) : undefined;

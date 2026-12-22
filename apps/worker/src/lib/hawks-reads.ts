@@ -16,6 +16,7 @@ import { connectBrowserless } from "./browserless";
 import { FodsSignInHeldError, type FodsSessionState, fodsLogin, fodsSignInMessage } from "./fods-session";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
+import { PICK_LEDGER_KIND } from "./hawks-brainstorm";
 import { refreshContractBoard } from "./hawks-contracts";
 import { fodsFeeCheck } from "./hawks-fees";
 import { refreshDynastyPlan } from "./hawks-dynasty-plan";
@@ -278,7 +279,8 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts${from}, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${ledger}; ${capTables}; ${board}`;
 }
 
-export const PICK_LEDGER_KIND = "fods-pick-ledger";
+// The kind (`fods-pick-ledger`) and its reader for the ideas live with the brainstorm (`latestPickLedger`).
+export { PICK_LEDGER_KIND };
 
 /**
  * FODS's Pick Ledger (`fods-pick-ledger`): the parsed page, or, when it does not check out, the error and the slimmed

@@ -21,10 +21,15 @@ const VERSION_LABEL: Record<string, string> = { ask: "Ask", expected: "Expected"
 const SALARY_TONE: Record<string, string> = { legal: "good", illegal: "bad", unclear: "warn", unknown: "warn", unchecked: "" };
 const money = (x: number) => `$${(x / 1e6).toFixed(1)}M`;
 const PICK = "pick:";
-/** The Trades page with a version's players and picks (pick ids are `pick:<year>|<round>|<from>`, the page's pick key). */
+/** A protected pick or a swap ("pick:2028|1|PHI~top5~else:none", "pick:2028|1|PHI~swap:ATL"): not on the Trades page. */
+const isTerm = (id: string) => id.startsWith(PICK) && id.includes("~");
+/**
+ * The Trades page with a version's players and picks (pick ids are `pick:<year>|<round>|<from>`, the page's pick key).
+ * A protected pick or a swap is left off (the Trades page grades plain picks only): the row says so.
+ */
 function gradeHref(league: string, teamId: string, v: BrainstormIdea["versions"][number]): string {
   const players = (ids: readonly string[]) => ids.filter((id) => !id.startsWith(PICK)).join(",");
-  const picks = (ids: readonly string[]) => ids.filter((id) => id.startsWith(PICK)).map((id) => encodeURIComponent(id.slice(PICK.length))).join(",");
+  const picks = (ids: readonly string[]) => ids.filter((id) => id.startsWith(PICK) && !isTerm(id)).map((id) => encodeURIComponent(id.slice(PICK.length))).join(",");
   return `/l/${league}/trades?team=${teamId}&give=${players(v.give)}&get=${players(v.get)}&picks=${picks(v.give)}&tpicks=${picks(v.get)}`;
 }
 
@@ -116,6 +121,7 @@ function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; lea
               <td className={SALARY_TONE[v.salary.verdict]}>{v.salary.verdict}{v.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{v.salary.note}</div> : null}</td>
               <td className="nw">
                 <a href={gradeHref(league, idea.teamId, v)}>Grade</a>{" "}
+                {[...v.give, ...v.get].some(isTerm) ? <Why note="A protected pick or a swap is graded here, not on the Trades page: Grade opens the rest of the deal without it."><span className="muted">terms</span></Why> : null}{" "}
                 <form action={actUrl("likeBrainstormAction")} method="post" style={{ display: "inline" }}>
                   <input type="hidden" name="league" value={league} />
                   <input type="hidden" name="date" value={date} />

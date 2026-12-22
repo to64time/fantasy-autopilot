@@ -318,7 +318,8 @@ export function protectedTerms(o: TermOptions, picks: readonly TermPick[]): Pick
         if (!stepienHolds(o.cap, owned, t)) continue;
         const values = protectedPickValues(m, t, o.plain);
         const share = weighted(values, o.weights) / plainW;
-        if (share >= 0.97) break;
+        // Worth all but nothing less than the plain pick with this backup: a weaker backup may make it a real protection.
+        if (share >= 0.97) continue;
         out.push(termAsset(t, values, `top-${top} protected: ${pct(share)} of the plain 1st (${pct(chanceInTop(m, pick, top))} it lands in the top ${top})`));
         break;
       }
@@ -339,14 +340,15 @@ export function swapTerms(o: TermOptions, theirs: readonly TermPick[], ours: rea
   for (let year = m.currentSeason; year < m.currentSeason + o.rules.years; year++) {
     const mine = firstsOf(ours, year).filter((p) => !p.encumbered);
     if (!mine.length) continue;
-    const weakest = [...mine].sort((a, b) => weighted(o.plain(a), o.weights) - weighted(o.plain(b), o.weights))[0]!;
+    const byOdds = (p: TermPick) => weighted(valuesFromOdds(m, p, pickSlotOdds(m, p)), o.weights);
+    const weakest = [...mine].sort((a, b) => byOdds(a) - byOdds(b))[0]!;
     for (const p of firstsOf(theirs, year).filter((x) => !x.encumbered)) {
       const t: PickTerm = { kind: "swap", pick: { year, round: 1, from: p.from }, with: { year, round: 1, from: weakest.from } };
       if (checkPickTerm(o.cap, t).some((f) => f.level !== "note")) continue;
       const values = swapValues(m, t);
       const w = weighted(values, o.weights);
       if (!(w > 0)) continue;
-      const plainW = weighted(o.plain(weakest), o.weights);
+      const plainW = byOdds(weakest);
       found.push({ a: termAsset(t, values, `the better of their ${year} 1st (${p.from}) and ours (${weakest.from}): it adds ${plainW > 0 ? pct(w / plainW) : "?"} of our pick's value`), w });
     }
   }

@@ -318,6 +318,8 @@ interface PickMention {
   origin?: { code?: string; teamId?: string };
   owner?: "poster" | "hawks";
   plural: boolean;
+  /** A protection or a swap is written beside it ("top 5 protected", "swap"): never priced as the plain pick. */
+  terms?: true;
 }
 
 const ROUND_WORDS: Record<string, { round: 1 | 2; plural: boolean; word: boolean }> = {
@@ -335,6 +337,11 @@ const OWNER_WORDS: Record<string, "poster" | "hawks" | "none"> = { my: "poster",
 const OWNER_WORDS_HAWKS: Record<string, "poster" | "hawks" | "none"> = { ...OWNER_WORDS, my: "hawks", our: "hawks", your: "poster", ur: "poster" };
 const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, the: 1, two: 2, three: 3, both: 2, "2": 2, "3": 3 };
 const RELATIVE_WORDS = new Set(["next", "this", "year", "years", "future", "unprotected", "protected"]);
+/** Words that put terms on a pick (the commissioner's post of Dec 20 2026: protections and swaps). "unprotected" is a plain pick. */
+const TERM_WORDS = new Set(["protected", "protection", "protections", "protect", "swap", "swaps", "lottery"]);
+const isTopWord = (t: Tok | undefined, next: Tok | undefined) => !!t && (/^top-?\d{1,2}$/.test(t.key) || (t.key === "top" && !!next && /^\d{1,2}$/.test(next.key)));
+/** Why a pick with terms is left unpriced. */
+export const PICK_TERMS_WHY = "a protected pick or a swap: its terms are yours to read, not priced from a DM";
 
 const pickKeyOf = (p: OfferPickRef) => `${p.year}|${p.round}|${p.from}`;
 const pickLabelOf = (p: OfferPickRef) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
@@ -468,7 +475,16 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
       }
       if (r.word && !context) continue;
       for (let x = first; x <= last; x++) used[x] = true;
-      const mention: PickMention = { text: block.slice(toks[first]!.start, endChar), round: r.round, plural: r.plural || (count ?? 1) > 1, ...(year !== undefined ? { year } : {}), ...(origin ? { origin } : {}), ...(owner && owner !== "none" ? { owner } : {}) };
+      // Terms beside it: a protection or swap word among its own words, just before it, or in the few words after it on
+      // its line (up to the next "for" or the next pick).
+      let terms = false;
+      for (let j = Math.max(0, first - 2); j <= last; j++) if (TERM_WORDS.has(toks[j]!.key) && sameLine(j, i)) terms = true;
+      for (let j = last + 1; j <= last + 6 && j < toks.length && sameLine(j, i); j++) {
+        const t = toks[j]!;
+        if (t.key === "for" || ROUND_WORDS[t.key]) break;
+        if (TERM_WORDS.has(t.key) || isTopWord(t, toks[j + 1])) terms = true;
+      }
+      const mention: PickMention = { text: block.slice(toks[first]!.start, endChar), round: r.round, plural: r.plural || (count ?? 1) > 1, ...(year !== undefined ? { year } : {}), ...(origin ? { origin } : {}), ...(owner && owner !== "none" ? { owner } : {}), ...(terms ? { terms: true as const } : {}) };
       items.push({ kind: "pick", mention, tokStart: first, tokEnd: last, group: group++ });
     }
 
@@ -604,7 +620,10 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
       let pickFits = fits;
       if (pickFits.length > 1 && m.owner) pickFits = pickFits.filter(({ p, t }) => p.fromTeamId === t.teamId || p.from === t.shortName);
       const round = m.round === 1 ? "1st" : "2nd";
-      if (!m.plural && pickFits.length === 1) {
+      if (m.terms) {
+        // Its side when known; the terms stay Kyle's to read (a protected pick is worth less than the plain one, a swap far less).
+        Object.assign(it, { ...(side ? { side } : pickFits.length === 1 ? { side: sideOf(pickFits[0]!.t.teamId) } : {}), why: PICK_TERMS_WHY });
+      } else if (!m.plural && pickFits.length === 1) {
         const { p, t } = pickFits[0]!;
         Object.assign(it, { side: sideOf(t.teamId), resolved: { key: pickKeyOf(p), label: pickLabelOf(p) } });
       } else {

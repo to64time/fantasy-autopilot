@@ -107,7 +107,7 @@
       "kind": "platform-settings",
       "url": "https://frontofficedynastysports.com/nba/pick-ledger",
       "capturedAt": "2026-12-21",
-      "note": "Read in Kyle's Chrome (signed in himself); 420 picks, 8 encumbrances. Parsed by @fa/connector-fods parsePickLedgerPage (fixtures/hawks/fods/pick-ledger-2026-12-21-cut.html); read nightly with the salaries (snapshot fods-pick-ledger)."
+      "note": "Read in Kyle's Chrome (signed in himself); 420 picks, 8 encumbrances. Parsed by @fa/connector-fods parsePickLedgerPage (fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html); read nightly with the salaries (snapshot fods-pick-ledger)."
     }
   ],
   "scoring": {

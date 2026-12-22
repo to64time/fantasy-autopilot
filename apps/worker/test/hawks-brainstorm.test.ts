@@ -6,15 +6,16 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
+import { type PickLedgerPage, parseMyTeamPage, parsePickLedgerPage, parseRostersPage } from "@fa/connector-fods";
 import { leagues, recordTradeReaction, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { DynastyFit } from "@fa/models";
 import { type LeagueTeamView, type SalaryBook, dynastyPickTable } from "@fa/planner";
+import { saveSnapshot } from "@fa/ingest";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { HawksTeamValues } from "../src/lib/hawks";
-import { type BrainstormSnapshot, BRAINSTORM_KIND, DIGEST_KIND, brainstormDigest, buildBrainstorm, dealThrough, franchiseKey, myPicksOf, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
+import { type BrainstormSnapshot, type BuildContext, BRAINSTORM_KIND, DIGEST_KIND, PICK_LEDGER_KIND, brainstormDigest, brainstormInput, buildBrainstorm, dealThrough, franchiseKey, latestPickLedger, ledgerFlags, myPicksOf, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
 import { frontOfficeConfig } from "../src/lib/hawks-contracts";
 import { partnerBook, teamAssets } from "../src/lib/hawks-league";
 
@@ -226,6 +227,72 @@ describe("the brainstorm in the worker", () => {
     expect(pushes[0]!.path).toBe("/l/hawks/brainstorm");
     const kinds = (await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"))).map((s) => s.kind).sort();
     expect(kinds).toEqual([BRAINSTORM_KIND, DIGEST_KIND]);
+    await close();
+  });
+});
+
+describe("protected picks and swaps in the ideas (Kyle, Dec 21 2026)", () => {
+  /** A first round peaked at `peak`. */
+  const dist = (peak: number) => {
+    const d = Array.from({ length: 30 }, (_, k) => Math.exp(-((k + 1 - peak) ** 2) / 18));
+    const t = d.reduce((a, b) => a + b, 0);
+    return d.map((x) => x / t);
+  };
+  // Tonight's odds: the Hawks likely 2nd, Miami likely 18th.
+  const finish = { odds: [{ teamId: "atl", firstDist: dist(2), secondDist: dist(2) }, { teamId: "mia", firstDist: dist(18), secondDist: dist(18) }] } as unknown as NonNullable<BuildContext["pickTerms"]>["finish"];
+  const row = (year: number, round: 1 | 2, from: string, extra: Partial<PickLedgerPage["picks"][number]> = {}): PickLedgerPage["picks"][number] => ({ year, round, from, owner: "Miami Heat", acquired: false, tradeable: true, stepien: false, swap: false, protected: false, frozen: false, tags: ["✓ TRADEABLE"], terms: "Unencumbered", parsed: [{ kind: "none" }], ...extra });
+  // Miami's 2028 1st is in a swap stream on FODS (as real ones are, Dec 21 2026).
+  const ledger: PickLedgerPage = { picks: [row(2028, 1, "MIA", { swap: true, tags: ["⇄ SWAP STREAM"], terms: "Swap: LAL receives most favorable of MIA/LAL.", parsed: [{ kind: "swap", receiver: "LAL", gets: "better", picks: ["MIA", "LAL"], text: "" }] }), row(2027, 1, "MIA")], events: [] };
+  const ctx = (pickTerms?: BuildContext["pickTerms"]): BuildContext => ({ now, date: "2026-10-30", ruleset, rules, values: [hawks, heat], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions: [], ...(pickTerms ? { pickTerms } : {}) });
+  const termsOf = (c: BuildContext) => brainstormInput(c)!.teams[0]!.pickTerms?.map((a) => a.name) ?? [];
+  const allNames = (b: BrainstormSnapshot) => b.ideas.flatMap((i) => i.versions.flatMap((v) => [...v.giveNames, ...v.getNames]));
+
+  it("no ledger read, no terms: tonight's ideas exactly as before", () => {
+    expect(buildBrainstorm(ctx({ fit: dynastyFit, finish }))!.ideas).toEqual(build().ideas);
+  });
+
+  it("Miami's terms on the fit and the odds: its protected 2029 1st backed by 2nds (the 2030 1st would break the Stepien rule), swaps against our weakest 1st, nothing on its swapped 2028 1st", () => {
+    const names = termsOf(ctx({ fit: dynastyFit, finish, ledger }));
+    expect(names).toContain("2029 1st (MIA) top-5 protected, else 2029 2nd (MIA) + 2030 2nd (MIA)");
+    expect(names.some((n) => /^20\d\d 1st swap \(better of MIA and [A-Z]+\)$/.test(n))).toBe(true);
+    expect(names.some((n) => n.includes("2028"))).toBe(false);
+    // Likely 18th: a protection on its 2027 1st would change nothing.
+    expect(names.some((n) => n.startsWith("2027 1st (MIA) top-5"))).toBe(false);
+    // Without tonight's odds, nothing on this draft or the next (they would be valued as even picks).
+    expect(termsOf(ctx({ fit: dynastyFit, ledger })).every((n) => !/^(2027|2028) /.test(n))).toBe(true);
+  });
+
+  it("a pick FODS shows in a swap is never offered plain; expiring vets bring back no protected 1st; a protected 1st where a first was allowed, salaries checked", () => {
+    const b = buildBrainstorm(ctx({ fit: dynastyFit, finish, ledger }))!;
+    expect(allNames(b)).not.toContain("2028 1st (MIA)");
+    for (const i of b.ideas.filter((x) => ["Kyle Kuzma", "Jordan Poole", "Grant Williams"].includes(x.focus.name))) for (const v of i.versions) expect(v.getNames.some((n) => n.includes("protected"))).toBe(false);
+    const prot = b.ideas.flatMap((i) => i.versions).filter((v) => v.getNames.some((n) => n.includes("protected")));
+    expect(prot.length).toBeGreaterThan(0);
+    for (const v of prot) expect(v.salary.verdict).not.toBe("unchecked");
+  });
+
+  it("reads FODS's ledger by pick: encumbered, Stepien-locked, the lottery's limits", () => {
+    const page = parsePickLedgerPage(readFileSync(root + "fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html", "utf8"));
+    const f = ledgerFlags(page);
+    expect(f.get("2029|1|POR")).toMatchObject({ encumbered: true });
+    expect(f.get("2030|1|POR")).toMatchObject({ encumbered: true });
+    expect(f.get("2027|1|NYK")).toMatchObject({ encumbered: true });
+    // Boston's 2027 1st (Utah's now) can never be #1 or top 5; Houston's (Golden State's) never top 5.
+    expect(f.get("2027|1|BOS")).toMatchObject({ encumbered: false, limit: { noFirst: true, noTop: 5 } });
+    expect(f.get("2027|1|HOU")).toMatchObject({ encumbered: false, limit: { noFirst: false, noTop: 5 } });
+    expect(f.get("2027|1|ATL")).toMatchObject({ encumbered: false });
+    expect([...f.values()].some((x) => x.stepienLocked)).toBe(true);
+  });
+
+  it("uses the newest ledger with a page, only while it is fresh (72 hours)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const at = new Date("2026-12-22T06:45:00Z");
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: PICK_LEDGER_KIND, periodKey: "2026-12-22", fetchedAt: at, payload: { page: ledger } });
+    // A newer read that did not check out never hides the last good one.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: PICK_LEDGER_KIND, periodKey: "2026-12-23", fetchedAt: new Date("2026-12-23T06:45:00Z"), payload: { error: "no picks", html: "" } });
+    expect((await latestPickLedger(db, new Date("2026-12-23T07:00:00Z")))?.picks).toHaveLength(2);
+    expect(await latestPickLedger(db, new Date("2026-12-25T07:00:00Z"))).toBeUndefined();
     await close();
   });
 });

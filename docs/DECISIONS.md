@@ -1178,3 +1178,12 @@ Kept verbatim so nothing of the old wording is lost.
   (`leagues/hawks/deadline-plan.json`: Kuzma `deal`, `keepUpTo` $17.5M, kept-salary targets) and the trade agent's
   pitches (his deal and the kept amount said); Ejiofor untouchable beside Peterson (`front-office.json`
   `trades.untouchable`). "yes 3 and 5 please": finish PR 230.
+
+**Dec 21** (Mon, 6:42 PM PST; the project chat, then the thread "Add protected picks to Hawks trades")
+- "yes" to "Next I'd build protected picks and pick swaps for Hawks trades. FODS just started supporting them. My trade
+  ideas could then include them, which gives other teams easier ways to say yes before the Jan 15 deadline." Built on
+  the commissioner's post of Dec 20 2026 (`leagues/hawks/sources/slack-2026-12-20-picks.txt`) and FODS's Pick Ledger:
+  `front-office.json` `trades.pickTerms`, `docs/TRADE-BRAINSTORM.md` → Protected picks and swaps. Not Kyle's own
+  answer, the coordinator's call the same evening on the recommendation (easy to flip): expiring vets bring back swaps,
+  not protected 1sts, keeping the Dec 8 rule of no first for an expiring deal (`pickTerms.protectedForExpiring`
+  false). The protections offered (top 5 and top 10), the four drafts and two swaps a team are the build's picks.

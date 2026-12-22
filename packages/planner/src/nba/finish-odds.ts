@@ -798,10 +798,16 @@ export function finishReplayer(input: { inputs: FinishInputs; ruleset: Ruleset; 
   };
 }
 
-/** A pick id of the ideas ("pick:2027|1|OKC") → its year, round and original team's code. */
-export function parseIdeaPick(id: string): { year: number; round: number; from: string } | undefined {
-  const m = /^pick:(\d{4})\|([12])\|(.+)$/.exec(id);
-  return m ? { year: Number(m[1]), round: Number(m[2]), from: m[3]! } : undefined;
+/**
+ * A pick id of the ideas ("pick:2027|1|OKC") → its year, round and original team's code; a protected pick or a swap
+ * ("pick:2027|1|OKC~top5~else:none", "pick:2027|1|OKC~swap:ATL", `pick-terms.ts`) → its base pick with `term` set: it
+ * may not convey, so it never counts as the pick changing hands.
+ */
+export function parseIdeaPick(id: string): { year: number; round: number; from: string; term?: "protected" | "swap" } | undefined {
+  const m = /^pick:(\d{4})\|([12])\|([A-Z]{2,4})(~.*)?$/.exec(id);
+  if (!m) return undefined;
+  const base = { year: Number(m[1]), round: Number(m[2]), from: m[3]! };
+  return m[4] ? { ...base, term: m[4].startsWith("~swap:") ? "swap" : "protected" } : base;
 }
 
 /** The lottery effect in one line for an idea's card: mine, then theirs. */

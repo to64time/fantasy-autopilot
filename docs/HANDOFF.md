@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 21, 2026, about 6:45 PM PST (Session 6z: Gwinnett's offseason plan, trade finder and offer sheet rerun on the audit's code; the dynasty file, values, bid list and money plan checked and unchanged; about 6:30 PM PST: realistic trade asks, PR #230 merged; Wed Dec 16, about 10:15 PM PST: Session 6x: the 2027 ceiling raised to $274M on his card, the bid list rewritten on values v3, PR #270 open; about 8:50 PM PST: Session 6w: Gwinnett's in-season pitching plan, PR #268 merged; about 8:30 PM PST: Session 6v: player values on the new models, hitter rates v1 and realized replacement levels, PR #269 merged; the news-watch session: Gwinnett's injury and news watch, PR #267 merged; about 7 PM PST: Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 merged; about 4:30 PM PST: Session 6l, round 2: Gwinnett's trade agent aimed at 2027 needs, PR #254 on `claude/project-thread-t93sre`, on hold by Kyle's card; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
+# Handoff — Mon Dec 21, 2026, about 8 PM PST (Session 7a: protected picks and swaps in the Hawks' trade ideas, the PR on `claude/project-thread-9vgzha`; about 6:45 PM PST: Session 6z: Gwinnett's offseason plan, trade finder and offer sheet rerun on the audit's code; the dynasty file, values, bid list and money plan checked and unchanged; about 6:30 PM PST: realistic trade asks, PR #230 merged; Wed Dec 16, about 10:15 PM PST: Session 6x: the 2027 ceiling raised to $274M on his card, the bid list rewritten on values v3, PR #270 open; about 8:50 PM PST: Session 6w: Gwinnett's in-season pitching plan, PR #268 merged; about 8:30 PM PST: Session 6v: player values on the new models, hitter rates v1 and realized replacement levels, PR #269 merged; the news-watch session: Gwinnett's injury and news watch, PR #267 merged; about 7 PM PST: Session 6u: the pitch-level history pulled and pitcher rates v1 adopted, PR #258 merged; about 4:30 PM PST: Session 6l, round 2: Gwinnett's trade agent aimed at 2027 needs, PR #254 on `claude/project-thread-t93sre`, on hold by Kyle's card; about 4 PM PST: Session 6r: the baseball playing-time model and the bid list on it, PR #261 merged; Session 6t: Gwinnett's 2027 trade deadline plan, PR #260 on `claude/project-thread-l8csee`; about 1:30 PM PST: Gwinnett's spring roster plan and call-ups, PR #257 merged; about 1 PM PST: Session 6q, the NL East rival tracker, PR #255 merged; Fri Dec 11, about 9:30 PM PST: Session 6l: Gwinnett's trade agent, PR #249 merged with PRs #242 and #243 under it; Session 6k (weekly): the weekly Gwinnett report, PR #248 merged; Session 6m: Gwinnett lineups and pickups, PR #250 merged; Session 6n: Gwinnett's offseason autopilot, PRs #247 and #251 merged; Session 6k: Gwinnett's offseason planner, trade finder and draft board, PR #243; Session 6j: baseball player values, PR #242; Session 6i: the Actions minutes plan, PR #245 merged; Thu Dec 10, about 8:30 PM PST: Session 6h: no CI on pull requests, PR #244 merged; about 7:30 PM PST: Session 6g: the baseball GM desk, PR #241 merged; Session 6f: Kyle's baseball team and the league's rules, PR #240 merged; Session 6e: the tank tracker, PR #239 merged; Session 6d: the baseball league's Slack read, PR #238 merged; Session 6c: the baseball league's groundwork, PR #234 merged; Session 6b: the baseball model's Phases 1-2, PR #237 merged; Session 6a: the 2027 offseason tools, PR #235 merged; Session 5z: the daily GM session, PR #233 merged; earlier sessions in `docs/history/`)
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4t), `sessions-2026-12.md` (4u-5g; Session 5b has every grade with its numbers). Decisions: `docs/DECISIONS.md`.
@@ -13,6 +13,21 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **Protected picks and swaps in the Hawks' trade ideas** (Session 7a, Mon Dec 21 2026; Kyle: "yes" to the
+  coordinator's offer; the PR on `claude/project-thread-9vgzha`; live once merged and the jobs deploy runs (his PC while
+  Actions is at its limit; the deploy must be from main at or after this merge) and Vercel builds the Brainstorm page;
+  no migration, no secret, about one more FODS page a night in the salary read's session; `docs/TRADE-BRAINSTORM.md` →
+  Protected picks and swaps). The commissioner's Dec 20 rules are in the ruleset with their quotes (a protection needs
+  a backup, top 12-15 barred by CBA Pg. 10 (C), swaps on any pick a team owns; top 16+, protected 2nds and the Stepien
+  count before a chain resolves are open points for Memphis). FODS's Pick Ledger is read each night with the salaries
+  (`fods-pick-ledger`); a pick already protected, swapped or frozen there leaves the plain ideas. Each team's protected
+  1sts (top 5 and top 10, the best backup the Stepien rule allows) and swaps of its 1st with our weakest are valued on
+  the dynasty fit and tonight's lottery odds and offered in the sells, counters, deadline targets and pitches (a pitch
+  says a swap as "I take the better of your X pick and my Y pick"). Expiring vets get swaps, not protected 1sts (the
+  coordinator's call, `trades.pickTerms.protectedForExpiring`); with the market line keeping every sell from asking a
+  first, tonight's sells will show swaps, and protected 1sts where a first is allowed. A DM offering a protected pick or
+  a swap is left for Kyle to read, never priced as the plain pick. The ledger fixture was rebuilt from the page's
+  structure (Kyle's Chrome, Dec 21): the first nightly read checks itself against FODS's own encumbrance count.
 - **Gwinnett's numbers rerun on the audit's code** (Session 6z, Mon Dec 21 2026; Kyle: "yes 3 and 5 please", item 3:
   "Rerun the trade, offseason and dynasty numbers with the audit fixes"; the PR on `claude/project-thread-c4e4zu`; the
   sheet goes live with the one pending jobs deploy). The offer sheet (`leagues/baseball/trade-offers.json`, asOf
@@ -451,6 +466,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **Protected picks and swaps** (Session 7a): merge the PR on `claude/project-thread-9vgzha`; it goes live with the one
+  pending jobs deploy (his PC) if merged before it. Whether an expiring vet may bring back a protected 1st is his to
+  flip (`front-office.json` `trades.pickTerms.protectedForExpiring`; the coordinator chose no for now).
 - **The rival bid watch**: merge its PR; it goes live with the next jobs deploy (the PC deploy that carries #256-#271,
   if merged before it) and Vercel for `/baseball/bids`.
 - **The audit's fixes** (Dec 17): PR #271 is merged (Dec 17); one jobs deploy (his PC while Actions is at its limit) and Vercel. His calls: how long an `alerted`
@@ -538,6 +556,10 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. Protected picks and swaps: after the merge and the jobs deploy, the next salary read's `fods-pick-ledger` snapshot
+   (about 10:40 PM PT: `{ page }` with the encumbrance count matching FODS's cards, else `{ error, html }` to refit the
+   parser on the real page), then the night's `hawks-brainstorm` with swap names in the sells; tell the thread "Plan the
+   Jan 15 trade deadline" that targets may name terms as the ideas write them.
 0. The rival bid watch: after the deploy, the next morning's `baseball-bid-watch` snapshot (league `gwinnett`, period
    `<day> morning`), the "rival bid watch is on" push and `/baseball/bids`; once a target's auction opens, the 12:30 /
    4:30 PM passes and one booked before its end. Next offseason: move `bid-watch.json` `offseasonFrom` to the rollover.

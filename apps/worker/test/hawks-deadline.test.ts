@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OfferRow } from "@fa/planner";
-import { deadlinePlanConfig, offerState } from "../src/lib/hawks-deadline";
+import { deadlinePiece, deadlinePlanConfig, offerState } from "../src/lib/hawks-deadline";
 
 const row = (teamId: string, status: OfferRow["status"], move: OfferRow["move"], lastAt: string, give: string[]): OfferRow =>
   ({
@@ -24,5 +24,17 @@ describe("the deadline board's reading of the open offers", () => {
   });
   it("the committed plan loads", () => {
     expect(deadlinePlanConfig().sell[0]!.name).toBe("Precious Achiuwa");
+  });
+  it("a target may name a protected pick or a swap as the ideas write them: checked as the term, never as the plain pick", () => {
+    expect(deadlinePiece("2028 1st (PHI) top-5 protected, else 2029 1st (PHI)")).toEqual({
+      id: "pick:2028|1|PHI~top5~else:2029|1|PHI",
+      name: "2028 1st (PHI) top-5 protected, else 2029 1st (PHI)",
+      kind: "pick",
+      pick: { year: 2028, round: 1, from: "PHI" },
+      terms: { kind: "protected", pick: { year: 2028, round: 1, from: "PHI" }, top: 5, else: { kind: "pick", pick: { year: 2029, round: 1, from: "PHI" } } },
+    });
+    expect(deadlinePiece("2028 1st swap (better of PHI and ATL)")).toMatchObject({ id: "pick:2028|1|PHI~swap:ATL", terms: { kind: "swap" } });
+    expect(deadlinePiece("2031 1st (MIN)")).toEqual({ id: "pick:2031|1|MIN", name: "2031 1st (MIN)", kind: "pick", pick: { year: 2031, round: 1, from: "MIN" } });
+    expect(deadlinePiece("Jerami Grant")).toMatchObject({ kind: "player" });
   });
 });
