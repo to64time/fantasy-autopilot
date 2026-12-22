@@ -340,8 +340,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   admin desk". The Admin tab: 14 rulings and the 3 questions still open for the commissioner (Jan 1 cutoff time,
   lottery draw / 3rd-worst tie, G-League salaries in matching), each with its source; his posts that touch an open
   question become Possible rulings (one push each) for Kyle's Confirm; fees, deadlines and the DPE line. Ask Memphis
-  drafts one short DM on the to-do that Kyle sends himself (`commish_question: kyle`); sending it on his Approve is
-  built but off until he says.
+  drafts one short DM, sent from his Slack as him on his Approve (his card "Send on my Approve", Dec 8; PR #232, merged
+  Dec 21). The Approve works once Set up database (or `pnpm db:seed` from his PC) writes hawks `league_message:
+  approve`; until then the site refuses it and the DM is his to send by hand (Done / Skip).
 - **Realistic trade asks** (PR #230, the PR on `claude/project-thread-bnk7zj`, brought up to date Dec 21; live once
   merged and the jobs deployed (from Kyle's PC while Actions is at its limit); worker, planner and the Deadline page, no
   migration). Dec 21: Kuzma's first targets keep half his salary (Kyle's #tradeblock offer) and each pitch says his

@@ -828,6 +828,10 @@ Kept verbatim so nothing of the old wording is lost.
   only in a PR. Ask Memphis ships as a draft he sends himself (`autopilot.json` `commish_question: kyle`); sending it
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
+- On the card "How should Ask Memphis reach the commissioner?" (2:18 PM PST): **"Send on my Approve"** ("One tap
+  sends it from your Slack as you, no Claude tag, like trade pitches"). `autopilot.json` `commish_question: approve`,
+  `leagues.json` hawks `league_message: approve`; CLAUDE.md's Slack rule lists the DM beside the pitches and counter
+  replies. Replaces the draft-only start above.
 
 **Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
 - **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
