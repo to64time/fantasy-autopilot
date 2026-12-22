@@ -1,0 +1,74 @@
+# Hawks trade values from the league's own market
+
+Kyle, Dec 22 2026: "your trade value is so far off", "we need to do a deep dive on trade values. lets brainstrom how we
+can do this correctly"; then, to the six ideas (price from the league's real trades, learn from the offers people turned
+down, price each GM separately, price the contract too, give a range, test it on past trades before it is used): "ok i
+like all these". This file is the study that decides whether market values replace today's in the trade ideas, written
+before it runs, and then what it found.
+
+## Why
+
+Every Hawks trade idea, pitch and grade prices both sides with our own projection: this season's rest-of-season points
+plus the dynasty curve's next four seasons, summed with a window's weights, a pick at its round's average slot inside a
+five-season window, salary at the contracts board's straight line ($12,084 a point on Dec 22, at full weight for the
+other side: `THEIR_SALARY_WEIGHT`). That is what a player should score, not what this league's GMs pay. Kyle has said the
+asks were too high three times (Dec 6, Dec 8, Dec 22).
+
+## MV: market values fit on the league's trades, pre-registered (Dec 22 2026, before the run)
+
+Written and pushed before `pnpm backtest:nba:market --record` runs; nothing below changes after the run.
+
+- **Question:** does a value fit on what this league's GMs really traded predict a trade it never saw (each trade held
+  out in turn) better than today's values do?
+- **Data (recorded, `fixtures/hawks/market/league-trades-2026-12-22.json`):** the 18 trades in the FODS feed in
+  #woj-bombs from Aug 4 to Dec 17 2026, every asset with the values the system had the night before the trade (the
+  `hawks-league` snapshot; the first one, Oct 28, for the three August trades) and its salary by season (the first
+  contracts board, Dec 3); and 8 answers other GMs gave in Kyle's DMs (4 offers they made, 4 they turned down; the
+  file says which year a pick of no named year is read as). A player not in that night's values (Spencer Dinwiddie)
+  counts as nothing.
+- **Baseline B0, today's values:** a player's rest-of-season points plus his next four seasons, with the league's ×0.9
+  window (1, 0.9, 0.81, 0.729, 0.656); a pick by `pickWindowValues` on the live dynasty fit (`nba-dynasty-v1.6`, season
+  2027), so a pick past the window is worth nothing; in units of a 2027 1st's value on the same window. No salary.
+- **The market value M** (one form; the numbers in it are fixed here, the four parameters are fit):
+  - A player's points a game in season `s` (0 = 2026-27): `p₀` = the projection's points a game; for `s` = 1-4,
+    `p_s` = the dynasty value ÷ (82 × 0.75) (the dynasty layer's totals carry missed games; 0.75 is the era's
+    availability in Y1, `docs/NBA-DYNASTY.md`); for `s` = 5-9, `p₄ × q^(s−4)` with `q = min(1, p₄ ÷ p₃)` (0 when
+    `p₃` = 0). Games: `g₀` = rest-of-season points ÷ points a game (0 when the projection has none), `g_s` = 82 × 0.75.
+  - A season's worth: `u_s = g_s × max(0, p_s − R)^α ÷ 82`. The player: `M = k × (c·u₀ + Σ_{s=1..9} 0.9^s u_s) −
+    λ × Σ_{s=0..4} 0.9^s × f_s × salary_s ÷ $10M`, with `f₀` = games left ÷ 82 × (1 − the share the sender keeps) and
+    `f_s` = 1 after; a share the sender keeps counts on the sender's side as `λ × f₀' × kept salary ÷ $10M`.
+  - A pick: a 1st is `0.9^(year − 2027)`, a 2nd `P2 × 0.9^(year − 2027)`. So the unit is a 2027 1st.
+  - **Base (M1):** `c` = 1, `λ` = 0; fit `k`, `R`, `α`, `P2`.
+- **Fit:** least squares of `ln(M(side A sent) + 0.1) − ln(M(side B sent) + 0.1)` over the trades. Grid: `α` in {1,
+  1.25, 1.5, 1.75, 2, 2.5, 3}, `R` in {0, 2, …, 20} points a game, `P2` in {0.05, 0.10, …, 0.50}; for each, `ln k` by
+  golden section on [−16, 2] to 1e-4. Ties: the first in that order. No randomness.
+- **Scored by leaving each trade out:** fit on the other 17, score the one left out by `|ln ratio|` (same 0.1). The
+  score is the mean over the 18 (B0 has nothing fit, so its score is its own mean). Paired difference per trade
+  `d_t = |e_B0| − |e_M|`, SE = sd(d) ÷ √18.
+- **Two variants, each one more parameter, fit jointly with M1's on its grid:** **M-now** (`c` in {0.5, 1, 1.5, 2, 3}:
+  how much this season counts against later ones) and **M-sal** (`λ` in {0, 0.01, 0.02, 0.05, 0.1, 0.2} of a 1st per
+  $10M-season: the contract). A variant is kept only if its left-out score beats M1's by more than one SE of their
+  paired difference; if both are kept, the two together must beat the better one alone the same way, else the better
+  one alone. The model chosen is called M below.
+- **Gates (both must pass):**
+  - **G1, the trades:** M's left-out score below B0's by more than one SE (`mean d_t > SE`).
+  - **G2, the offers:** fit on all 18 trades, M agrees with at least as many of the 8 DM answers as B0 does (an offer:
+    the side the GM gets is worth at least what he gives; a pass: what he would give is worth more).
+- **Reported, not gated:** the fitted numbers; each trade's ratio under B0 and M; the signed left-out errors' spread
+  `σ` (the range: ask and walk-away at `±σ/2` around even, rounded to 0.05); the price of a 1st in points a game (the
+  `p` at which a player scoring `p` a game with half this season left and the same `p` in each later season, nine of
+  them, is worth one 1st); each Hawks asset on tonight's values.
+- **The clean check:** the next 10 trades in the feed after this run, scored once by the frozen fit against B0, and
+  reported to Kyle.
+- **Forking paths, said up front:** before writing this, B0's ratio on each of these 18 trades was computed by hand
+  (mean `|ln ratio|` 0.51, about a 1.7× miss) and the pattern seen: the side getting the best player paid 1.5-3.3× by
+  B0, and picks after 2030 counted as nothing. The form above (worth over a replacement level, convex, picks discounted
+  instead of cut off, salary as an option) was chosen after seeing that. 18 trades is a small sample: the gate is one
+  SE, and the clean check is the next 10.
+- **Then:** a pass ships as `nba-market-v1` (`fixtures/models/nba-market-v1.json`) into the ideas, pitches, counters and
+  deadline targets (what the other GM accepts, and what we never give away below market), with the range as ask,
+  fair and walk-away; live once Kyle merges and the jobs deploy runs. A fail keeps today's values and goes to Kyle with
+  the gate that failed.
+- **Code:** `@fa/planner` `nba/market-value.ts` (M, the same function the live ideas use), `@fa/backtest`
+  `nba-market.ts` (`MV_STUDY`, the fit, the left-out scores, the gates), `tools/backtest-nba-market.ts`
+  (`pnpm backtest:nba:market [--record]`), the result in `docs/backtest/nba-market.json`.
