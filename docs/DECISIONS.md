@@ -424,6 +424,11 @@ session log (`docs/history/`) has the conversations.
   every HypeSeason lineup still waits for his Approve through the 2026 playoffs (`set_lineup` stays `recommend`); in
   2027 lineups go to auto (the plan's Phase 5). No code change now.
 
+**Dec 21** (Mon, 8:55 PM PST; the project chat, then the thread "Find Gwinnett's next trades")
+- "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
+  Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
+  U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
+
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
 Kept verbatim so nothing of the old wording is lost.
