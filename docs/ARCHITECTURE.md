@@ -568,8 +568,8 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   7: 3 balls; a tie across that line reported `on-the-line`, the CBA silent on it; Pg. 10). On `/app/hawks` as the
   "East race" (`lib/today.ts` `raceGap`, `lotteryLine`); `seededConference` is exported for the finish odds. **The
   finish odds and lottery chances** (Kyle, Nov 30 2026: "Build the playoff-chance model", "Every finish zone", "also
-  build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, fit
-  `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
+  build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, confirmed
+  on fresh periods by FO-1c on Dec 21 2026, fit `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
   `teamPeriodMean` (each day's best legal lineup on P(plays) × points per game, players whose NBA team plays, never IR
   or the minors, summed over a period), `habitRatios` (each manager's actual ÷ M, shrunk n / (n + 4)), `foldPending`
   (folds the period that ended yesterday into the habit totals; a missed night skips it, as the study did),

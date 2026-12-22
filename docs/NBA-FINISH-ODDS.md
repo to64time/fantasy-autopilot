@@ -138,8 +138,8 @@ same in both runs, as it should be (a level common to all teams does not move a 
 below B1's. The fit (`fixtures/models/nba-finish-v1.json`): **c = 0.281** (M2's spread over the 420 scored
 team-periods); **τ = 0** (the method of moments found no team-level error beyond the period noise once M2's ratios are
 in; the runs therefore vary a team's strength only period by period, which is too sure over ten weeks if a star is hurt:
-said on the page); each team's habit ratio seeded from periods 5-23 and extended nightly. Still owed: **FO-1c** after
-Dec 15 (periods 24-31, fresh); B1 comes back if M2 does not beat it there.
+said on the page); each team's habit ratio seeded from periods 5-23 and extended nightly. **FO-1c** (periods 24-31,
+fresh; B1 back if M2 did not beat it) ran Dec 21 2026: **M2 held** (below).
 
 ### FO-1c, amendment before the look (Tue Dec 15 2026; written and pushed before any of periods 24-31 was scored)
 Only the data check was run (which periods have both reads, team-periods, results per team); no forecast, score or win
@@ -161,6 +161,28 @@ of periods 24-31 was looked at. Two things in the pre-registration above do not 
   periods 5-23 and keep extending through the scored periods, each forecast using only the periods before it.
 - The export the check uses (Dec 15, 49 reads Oct 28 - Dec 15) reproduces FO-1b's recorded table to the last digit.
 
+### FO-1c. Results and decision (Mon Dec 21 2026; `pnpm backtest:nba:fo1 --study fo1c --record`, `docs/backtest/nba-fo1c.json`)
+Run once, on the 54 nightly reads of Oct 28 - Dec 19 (UTC; the Fri Dec 18 read included), with the amendment above
+pushed first (`1c17c9c`, Dec 15). The same export reproduces FO-1b's recorded table and bootstrap exactly. All six
+scored periods had both reads (24, 25, 28, 29, 30, 31; 180 results).
+
+| Candidate | Brier (180 results) | Score RMSE | 80% range holds | c (last) |
+|---|---|---|---|---|
+| B0 all equal | 0.2500 | 59.0 | 78.3% | 0.536 |
+| B1 season's rate | 0.2137 | 52.2 | 82.8% | 0.521 |
+| M rosters | 0.1855 | 35.0 | 80.6% | 0.275 |
+| **M2 rosters × habit (live)** | **0.1843** | **33.5** | 81.7% | 0.278 |
+
+Paired against B1 (90% bootstrap over periods, information only): M −0.0281 (−0.0398 to −0.0152), **M2 −0.0294
+(−0.0409 to −0.0169)**, B0 +0.0363 (+0.0252 to +0.0482).
+
+**Decision (FO-1c's rule): M2 stays.** Its Brier, 0.1843, is below B1's 0.2137, so `nba-finish-v1` and its fit are
+unchanged. On fresh periods the rosters' edge over the season's rate is about twice FO-1b's (−0.029 against −0.015),
+and the whole 90% interval is below zero. The spread holds up: the 80% range held 81.7% of the scores with the running
+c (0.278), and c over these 180 team-periods comes to 0.294 against the live fit's 0.281, so nothing about the spread
+calls for a refit (none was pre-registered; recorded for the next study). τ again 0. What this does not check is
+unchanged: the season's final table (it ends Feb 10).
+
 ### Reproducing FO-1 / FO-1b, and running FO-1c
 The inputs are gitignored exports of the production `snapshots` table (league `hawks`, kind `hawks-league`), saved as
 JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv` in `data/raw/nba/`:
@@ -174,7 +196,7 @@ JSON arrays in `data/raw/hawks/`, plus sportsdataverse's `nba_schedule_2027.csv`
 
 `pnpm backtest:nba:fo1 --study fo1|fo1b|fo1c` prints the data checks; `--record` runs the comparison once and writes
 `docs/backtest/nba-<study>.json`. FO-1c needs the read of the night of Fri Dec 18 (after period 31; see the
-amendment above) and fails its data check until then. Run on Nov 30 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
+amendment above); it ran on Dec 21 with the 54 reads of Oct 28 - Dec 19 (UTC). Run on Nov 30 2026 with the 33 reads of Oct 28 - Nov 30 (inputs' hashes in the recorded files).
 
 ## In the trade grade (Kyle, Nov 30 2026: "build the lottery effect into trade grades")
 The Hawks' Trades page plays the season out twice for any graded trade: with tonight's rosters and with the two teams'
