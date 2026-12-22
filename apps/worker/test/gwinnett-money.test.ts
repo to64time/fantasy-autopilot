@@ -14,13 +14,13 @@ const file = (p: string) => readFileSync(repoFile(p), "utf8");
 const other = (season: number) => ({ season, taxLine: 250_000_000, overMax: 5_000_000, ceiling: 255_000_000 });
 
 describe("Gwinnett's money in the jobs", () => {
-  it("is the source file's: $264M for 2027 as the files stand", () => {
+  it("is the source file's: $274M for 2027 as the files stand (Kyle's card of Dec 16 2026)", () => {
     const m = gwinnettMoneyInForce(2027);
-    expect([m.taxLine, m.overMax, m.ceiling]).toEqual([244_000_000, 20_000_000, 264_000_000]);
+    expect([m.taxLine, m.overMax, m.ceiling]).toEqual([244_000_000, 30_000_000, 274_000_000]);
     const plan = offseasonMovesConfig();
-    expect(plan.budget.taxLine + plan.budget.overMax).toBe(264_000_000);
+    expect(plan.budget.taxLine + plan.budget.overMax).toBe(274_000_000);
     const cfg = gwinnettLineupConfig();
-    expect([cfg.pickups.taxLineM, cfg.pickups.overAllowedM]).toEqual([244, 20]);
+    expect([cfg.pickups.taxLineM, cfg.pickups.overAllowedM]).toEqual([244, 30]);
   });
   it("the loaders follow the source, not their own file's copy", () => {
     const plan = offseasonMovesConfig(() => file("leagues/baseball/offseason-moves.json"), other);
@@ -39,6 +39,6 @@ describe("Gwinnett's money in the jobs", () => {
     const warned: string[] = [];
     expect(gwinnettMoneyOrCopy(2027, missing, (m) => void warned.push(m))).toBeUndefined();
     expect(warned.join(" ")).toMatch(/own copy/);
-    expect(gwinnettMoneyOrCopy(2027)?.ceiling).toBe(264_000_000);
+    expect(gwinnettMoneyOrCopy(2027)?.ceiling).toBe(274_000_000);
   });
 });

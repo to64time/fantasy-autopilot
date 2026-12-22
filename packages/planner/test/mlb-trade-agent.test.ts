@@ -219,10 +219,10 @@ describe("the picks", () => {
     expect(parseTradeProtections({ ...offseason, trades: { realism: {} } }, { core: { named: [] } }).keep).toEqual([]);
     expect(() => parseTradeProtections({ ...offseason, trades: { realism: { keep: "DL Hall" } } }, { core: { named: [] } })).toThrow(/offseason plan: trades\.realism\.keep/);
     expect(() => parseTradeProtections(offseason, { core: {} })).toThrow(/deadline plan: core\.named/);
-    // The files as committed: Hall is kept, the ceiling is $264M.
+    // The files as committed: Hall is kept, the ceiling is $274M (Kyle's card of Dec 16 2026).
     const real = parseTradeProtections(JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-2027.json", import.meta.url), "utf8")), JSON.parse(readFileSync(new URL("../../../leagues/baseball/deadline-2027.json", import.meta.url), "utf8")));
     expect(real.keep).toContain("DL Hall");
-    expect(real.ceiling).toBe(264_000_000);
+    expect(real.ceiling).toBe(274_000_000);
   });
 
   it("stops on an old sheet or no Gwinnett read", () => {
