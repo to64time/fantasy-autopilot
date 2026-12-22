@@ -38,8 +38,8 @@
  * Pure. Nothing here is a move: every renouncement, signing and trade is Kyle's to make and post on WordPress.
  */
 import { type Cap, stepienGaps, taxBill } from "@fa/rules";
-import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, DEFAULT_COMPETE_SEASON, seasonDeltas } from "./brainstorm";
-import { type GoingRate, rateWorth, seasonText } from "./contracts";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, DEFAULT_COMPETE_SEASON, marketLine, marketMoves, seasonDeltas } from "./brainstorm";
+import { type GoingRate, payAt, rateWorth, seasonText } from "./contracts";
 import { nbaNameKey, timelineWeights } from "./league";
 import { type ResignQuote, resignView } from "./resign";
 import { NBA_TRADE_WEIGHTS } from "./trade";
@@ -69,6 +69,8 @@ export interface SummerContract {
   seasons: number;
   /** Year 1 held to the max, or raised to the minimum, for his tenure. */
   capped?: "max" | "min";
+  /** Year 1 set by what the league pays players of his value (`GoingRate.pay`), above the going rate's straight line. */
+  leaguePay?: boolean;
   /** NBA seasons played, for the max and the minimum; estimated from his age when not read. */
   tenure?: number;
   tenureEstimated?: boolean;
@@ -141,7 +143,27 @@ export interface SummerFill {
   steps: SummerFillStep[];
   /** Uses that gained at their turn but did not fit the room left (`left`: the room then), best first. */
   passed: SummerFillStep[];
+  /** RFAs that would have gained at their turn: the plan does not count on them (their teams match at his worth). */
+  restricted?: string[];
   note: string;
+}
+
+/**
+ * The realism check (Dec 22 2026; Kyle: "ok lets start getting it all done", the coordinator's "Summer plan fix": the
+ * plan still had Houston dumping Jokic and Sacramento Murray, each with two firsts). What it went by, and who it left out.
+ */
+export interface SummerRealism {
+  /** The market's line for a first (`marketLine`): a player at or above it is sold, never paid to move. */
+  line?: number;
+  /** The players behind the line, weakest first ("Isaiah Joe 1078"). */
+  lineFrom: string[];
+  /** The league's trades read, and the most firsts and seconds any side has paid to move a player (`paidToMove`). */
+  trades: number;
+  firsts: number;
+  seconds: number;
+  /** Contracts overpaid at the going rate that the plan did not take: at or above the line or bought with a first here (stars), or on a team with no fee reason. */
+  stars: Array<{ name: string; teamName: string; value: number; next: number }>;
+  noReason: Array<{ name: string; teamName: string; value: number; next: number }>;
 }
 
 export interface SummerUses {
@@ -153,6 +175,8 @@ export interface SummerUses {
   uses: SummerUse[];
   /** The free-agency plan (absent without the room). */
   fill?: SummerFill;
+  /** The realism check behind the contracts taken for picks (absent on snapshots before Dec 22 2026). */
+  realism?: SummerRealism;
   /** Teams and players looked at, for the page's notes. */
   looked: { teams: number; absorbs: number; freeAgents: number; holds: number; signAndTrades?: number; draftees?: number };
   notes: string[];
@@ -199,6 +223,16 @@ export const SUMMER_END_BY = "2028-29";
 export const SUMMER_MIN_SALARY = 2_000_000;
 /** The most of their firsts an absorb asks for (the brainstorm's expected version takes one). */
 export const SUMMER_MAX_FIRSTS = 2;
+/**
+ * A contract is planned for picks only from a team over this line next season on its committed books, against this
+ * season's lines (Dec 22 2026): there the league fee runs $3.30 a $1M and up and the aprons' limits start (CBA Pg. 1,
+ * 7-8). Below it, moving a contract saves a few dollars of fee (Houston $27 for Jokic's $57.7M, Dec 22 2026): no reason
+ * to pay picks.
+ */
+export const SUMMER_DUMP_LINE = "luxuryTax" as const;
+
+/** A player's value next summer as the market's line is read: next season and the one after, averaged. */
+const summerMarketValue = (p: Pick<BrainstormAsset, "values">) => ((p.values[1] ?? 0) + (p.values[2] ?? p.values[1] ?? 0)) / 2;
 
 const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
 const M = (d: number) => `$${(d / 1e6).toFixed(Math.abs(d) >= 1e7 ? 1 : 2)}M`;
@@ -299,14 +333,19 @@ function contractFor(g: Grader, o: SummerInput, p: BrainstormAsset, first?: numb
   const tenure = known ?? (age !== undefined ? Math.max(0, Math.round(age) - 20) : undefined);
   const max = terms ? Math.round(byTenure(terms.maxShare, tenure ?? 0).share * terms.softCap) : o.rate.max;
   const min = terms ? byTenure(terms.minimum, tenure ?? 0).salary : o.rate.min;
-  const want = first ?? rateWorth(o.rate, p.values[1] ?? 0);
+  // Year 1 at the higher of the going rate's straight line and what the league pays players of his value: an agent
+  // takes the best offer, and the line prices a star well under what this league pays its stars (Dec 22 2026).
+  const line = rateWorth(o.rate, p.values[1] ?? 0);
+  const pay = first === undefined ? payAt(o.rate, p.values[1] ?? 0) : undefined;
+  const byPay = pay !== undefined && pay > line;
+  const want = first ?? (byPay ? pay! : line);
   const price = Math.round(Math.min(max, Math.max(min, want)));
   const capped = want > max ? ("max" as const) : want < min ? ("min" as const) : undefined;
   const raise = terms?.raise ?? 0.05;
   const length = age !== undefined && terms && age >= terms.age38.age ? terms.age38.seasons : (terms?.seasons ?? 4);
   const seasons = Math.max(1, Math.min(g.S - 1, length));
   const salBy = Array.from({ length: g.S }, (_, s) => (s >= 1 && s <= seasons ? Math.round(price * (1 + raise * (s - 1))) : 0));
-  return { salBy, min, max, contract: { first: price, raise, seasons, ...(capped ? { capped } : {}), ...(tenure !== undefined ? { tenure } : {}), ...(known === undefined && tenure !== undefined ? { tenureEstimated: true } : {}) } };
+  return { salBy, min, max, contract: { first: price, raise, seasons, ...(capped ? { capped } : {}), ...(byPay && !capped ? { leaguePay: true } : {}), ...(tenure !== undefined ? { tenure } : {}), ...(known === undefined && tenure !== undefined ? { tenureEstimated: true } : {}) } };
 }
 
 /**
@@ -373,7 +412,19 @@ function lastSeason(salBy: readonly number[], currentEnd: number): string {
 /** What each use adds to my roster and books, by its key: the free-agency plan re-grades them as the roster fills. */
 type Tracked = Map<string, { incoming: BrainstormAsset[]; salBy: number[] }>;
 
-function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: BrainstormTeam, me: readonly BrainstormAsset[], track: Tracked): SummerUse[] {
+/** What a contract taken for picks must pass (the realism check), and who it left out. */
+interface AbsorbGate {
+  /** The market's line for a first; a player at or above it is a trade asset, never paid to move. */
+  line: number;
+  /** The most firsts any side in the league has paid to move a player (`paidToMove`). */
+  firsts: number;
+  /** Players a first has bought in this league's trades (`marketLine`'s comps), by name key: never paid to move. */
+  bought: ReadonlySet<string>;
+  stars: SummerRealism["stars"];
+  noReason: SummerRealism["noReason"];
+}
+
+function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: BrainstormTeam, me: readonly BrainstormAsset[], track: Tracked, gate: AbsorbGate): SummerUse[] {
   const currentEnd = endYear(input.currentSeason);
   const endIdx = endYear(o.endBy) - currentEnd;
   const players = team.players.map(summerAsset);
@@ -388,8 +439,12 @@ function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: Bra
     const left = team.picks.filter((p) => p.pick && p.pick.year > currentEnd && !out.has(p.id)).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
     return stepienGaps(nextCap, left).every((x) => gapsBefore.has(x.join("-")));
   };
-  const pickSets = upTo(picks, 2).filter((ps) => ps.filter((p) => p.pick?.round === 1).length <= SUMMER_MAX_FIRSTS && stepienOk(ps));
+  // Firsts only as many as a side in this league has ever paid to move a player (none by Dec 22 2026).
+  const maxFirsts = Math.min(SUMMER_MAX_FIRSTS, gate.firsts);
+  const pickSets = upTo(picks, 2).filter((ps) => ps.filter((p) => p.pick?.round === 1).length <= maxFirsts && stepienOk(ps));
   const committedNext = team.players.reduce((t, p) => t + (summerSalary(input, p.id, g.S)?.[1] ?? 0), 0);
+  // A reason to pay: over the luxury tax line next season on its committed books (`SUMMER_DUMP_LINE`).
+  const reason = committedNext > o.cap.bands[SUMMER_DUMP_LINE];
   const out: SummerUse[] = [];
   for (const p of players) {
     const salBy = summerSalary(input, p.id, g.S);
@@ -397,6 +452,18 @@ function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: Bra
     if (salBy.some((d, s) => s > endIdx && d > 0)) continue;
     // Overpaid next season at the going rate: the only contracts a team pays to move.
     if (salBy[1]! <= rateWorth(o.rate, p.values[1] ?? 0)) continue;
+    // The realism check (Dec 22 2026): a player a first would buy is sold, never paid to move; and a team under the tax
+    // line has no fee worth paying picks to save.
+    const value = Math.round(summerMarketValue(p));
+    const seen = { name: p.name, teamName: team.name, value, next: salBy[1]! };
+    if (value >= gate.line || gate.bought.has(nbaNameKey(p.name))) {
+      gate.stars.push(seen);
+      continue;
+    }
+    if (!reason) {
+      gate.noReason.push(seen);
+      continue;
+    }
     let best: { ps: BrainstormAsset[]; me: number; gross: number; cost: number; them: number } | undefined;
     for (const ps of pickSets) {
       const them = theirSide(g, input, team, players, p, ps, salBy);
@@ -430,7 +497,8 @@ function absorbsFor(input: BrainstormInput, g: Grader, o: SummerInput, team: Bra
       values: p.values.slice(1),
       notes: [
         `${team.name} sheds ${M(salBy[1]!)} next season (worth about ${M(rateWorth(o.rate, p.values[1] ?? 0))} at the going rate)${feeSaved ? `, about $${feeSaved.toFixed(2)} in league fees on its committed ${M(committedNext)}` : ""}`,
-        best.ps.length ? `the most of its picks that still leaves ${team.name} even after the salary it sheds` : "no pick needed: he is worth his salary to you after it",
+        best.ps.length ? `the most of its picks that still leaves ${team.name} even after the salary it sheds${maxFirsts ? "" : " (seconds only: no team in this league has paid a first to move a player)"}` : "no pick needed: he is worth his salary to you after it",
+        `${team.name} is over the luxury tax line next season on its committed ${M(committedNext)} (this season's lines), and he is worth ${value} points a season next summer, under the ${Math.round(gate.line)} a first has bought here`,
         "the Stepien rule is checked on its picks after the 2027 draft; the apron #2 pick freeze and the band are checked at the trade",
       ],
     });
@@ -495,6 +563,7 @@ function contractWhy(c: SummerContract): string {
   const tenure = c.tenure !== undefined ? `${c.tenure} season${c.tenure === 1 ? "" : "s"} in the league${c.tenureEstimated ? " (estimated from his age)" : ""}` : "his tenure unknown";
   if (c.capped === "max") return `his worth at the going rate is above his max (${tenure}), so the max`;
   if (c.capped === "min") return `his worth at the going rate is below his minimum (${tenure}), so the minimum`;
+  if (c.leaguePay) return "what this league pays players of his value next season, above the going rate's straight line (an agent takes the best offer)";
   return "his worth at the going rate on next season's value";
 }
 
@@ -641,10 +710,12 @@ function signAndTradesOf(input: BrainstormInput, g: Grader, o: SummerInput): Sum
 
 /**
  * The free-agency plan: the best use first, each re-graded on my roster with the ones before it signed (a second
- * starter at a full position counts less), while it fits the room left; one contract per team taken for picks.
+ * starter at a full position counts less), while it fits the room left; one contract per team taken for picks. An RFA
+ * is never counted on (Dec 22 2026): priced at his worth, his team matches within 48 hours (CBA Pg. 9).
  */
 function fillRoom(g: Grader, me: readonly BrainstormAsset[], uses: readonly SummerUse[], track: Tracked, room: number, steps: number): SummerFill {
-  const cands = uses.filter((u) => (u.kind === "free-agent" || u.kind === "absorb") && track.has(u.key));
+  const cands = uses.filter((u) => (u.kind === "free-agent" || u.kind === "absorb") && !u.restricted && track.has(u.key));
+  const restricted = uses.filter((u) => u.kind === "free-agent" && u.restricted && u.me > 0).map((u) => u.name);
   let roster = [...me];
   let left = room;
   const taken = new Set<string>();
@@ -677,6 +748,7 @@ function fillRoom(g: Grader, me: readonly BrainstormAsset[], uses: readonly Summ
     room,
     steps: out,
     passed: [...passed.values()].filter((x) => !taken.has(x.key)).sort((a, b) => b.me - a.me).slice(0, 5),
+    ...(restricted.length ? { restricted } : {}),
     note: out.length
       ? `${out.length} use${out.length === 1 ? "" : "s"} of the ${M0(room)} room, best first, each graded with the ones before it signed; ${M0(left)} left.`
       : `No use of the ${M0(room)} room gains tonight.`,
@@ -699,9 +771,23 @@ export function summerUses(o: SummerInput): SummerUses {
   const draftees = drafteesOf(input);
   const me = rosterOf(input).map(summerAsset);
   const track: Tracked = new Map();
+  // The realism check (Dec 22 2026): the market's line for a first and what teams here have paid to move a player.
+  const line = marketLine(input);
+  const moves = marketMoves(input);
+  const gate: AbsorbGate | undefined = line.line !== undefined ? { line: line.line, firsts: moves.firsts, bought: new Set(line.comps.map((c) => nbaNameKey(c.player))), stars: [], noReason: [] } : undefined;
   let absorbs: SummerUse[] = [];
-  for (const team of input.teams) absorbs.push(...absorbsFor(input, g, o, team, me, track));
+  if (gate) for (const team of input.teams) absorbs.push(...absorbsFor(input, g, o, team, me, track, gate));
   absorbs = absorbs.sort((a, b) => b.me - a.me).slice(0, o.absorbs ?? 25);
+  const byValue = <T extends { value: number }>(xs: readonly T[]) => [...xs].sort((a, b) => b.value - a.value);
+  const realism: SummerRealism = {
+    ...(line.line !== undefined ? { line: line.line } : {}),
+    lineFrom: line.comps.slice(0, 3).map((c) => `${c.player} ${c.pace}`),
+    trades: moves.trades,
+    firsts: moves.firsts,
+    seconds: moves.seconds,
+    stars: byValue(gate?.stars ?? []),
+    noReason: byValue(gate?.noReason ?? []),
+  };
   const freeAgents = freeAgentsOf(input, g, o, me, track);
   const resigns = resignsOf(input, g, o);
   const signAndTrades = signAndTradesOf(input, g, o);
@@ -715,8 +801,9 @@ export function summerUses(o: SummerInput): SummerUses {
   };
   const notes = [
     `Graded as trades are (Kyle, Dec 5 2026: "Graded by window"): each season's lineup value by your weights (${input.rules.weights.join(" / ")}), less the salary; this season counts nothing. ${chargeNote[charge]}`,
-    `A contract taken for picks ends by ${o.endBy} (Kyle: "End by ${o.endBy}"), is overpaid next season at the going rate, and comes with the most of its team's picks (2028 drafts on, two at most, ${SUMMER_MAX_FIRSTS} firsts at most) that leaves that team even after the salary it sheds.`,
-    `A free agent signs as the league signs them: year 1 at his worth at the going rate on next season's value, ${terms ? `held to his max (${terms.maxShare.map((m) => `${Math.round(m.share * 100)}%`).join(" / ")} of the soft cap by tenure) and his minimum, then ${terms.seasons} seasons with ${Math.round(terms.raise * 100)}% raises (${terms.age38.seasons} from age ${terms.age38.age})` : "four seasons with 5% raises"}; a re-sign at his agent's quote when one is on record, else the same. Agents set the real prices; "up to" is the most year 1 that still gains.`,
+    `A contract taken for picks ends by ${o.endBy} (Kyle: "End by ${o.endBy}"), is overpaid next season at the going rate, and comes with the most of its team's picks (2028 drafts on, two at most) that leaves that team even after the salary it sheds.`,
+    realismNote(realism, input.market?.length ?? 0),
+    `A free agent signs as the league signs them: year 1 at his worth at the going rate on next season's value (or what this league pays players of his value, when more: the straight line prices stars under what they are paid here), ${terms ? `held to his max (${terms.maxShare.map((m) => `${Math.round(m.share * 100)}%`).join(" / ")} of the soft cap by tenure) and his minimum, then ${terms.seasons} seasons with ${Math.round(terms.raise * 100)}% raises (${terms.age38.seasons} from age ${terms.age38.age})` : "four seasons with 5% raises"}; a re-sign at his agent's quote when one is on record, else the same. Agents set the real prices; "up to" is the most year 1 that still gains.`,
     "A sign-and-trade (your Dec 5 answer, \"Checker + summer plan\") signs a hold at the re-sign price and sends him to the team that gives the most picks while coming out even, among teams that take him into their room next summer and end below apron #1 on this season's lines (CBA Pg. 5-6); a team sending salary back is checked on the Trades page.",
   ];
   if (draftees.length) notes.push(`Your ${draftees.length} pick${draftees.length === 1 ? "" : "s"} in the ${currentEnd} draft are on next summer's roster (${draftees.map((d) => d.name).join(", ")}): a signing who would sit behind them counts as bench.`);
@@ -725,11 +812,27 @@ export function summerUses(o: SummerInput): SummerUses {
     season: seasonText(currentEnd + 1),
     endBy: o.endBy,
     charge,
+    realism,
     uses,
     looked: { teams: input.teams.length, absorbs: absorbs.length, freeAgents: freeAgents.length, holds: resigns.length, signAndTrades: signAndTrades.length, draftees: draftees.length },
     notes,
   };
   const room = o.room?.(out);
   if (room !== undefined && Number.isFinite(room)) out.fill = fillRoom(g, me, uses, track, Math.max(0, room), o.fillSteps ?? 8);
+  if (out.fill?.restricted?.length) out.notes.push(`Not counted on in the free-agency plan: ${out.fill.restricted.join(", ")}, restricted free agent${out.fill.restricted.length === 1 ? "" : "s"}: at the price the plan pays (his worth), his team matches an offer sheet within 48 hours (CBA Pg. 9). Each stays graded below for an offer sheet above it.`);
   return out;
+}
+
+/** The realism check in words, for the page's notes. */
+function realismNote(r: SummerRealism, trades: number): string {
+  if (r.line === undefined) return trades ? `No contract taken for picks tonight: none of the league's ${trades} trade${trades === 1 ? "" : "s"} read sent a first for a better player, so the plan cannot tell a star his team would sell from a contract it would pay to move.` : "No contract taken for picks tonight: no league trades read, so the plan cannot tell a star his team would sell from a contract it would pay to move.";
+  const names = (xs: SummerRealism["stars"], n = 6) => xs.slice(0, n).map((x) => `${x.name} (${x.teamName}, ${x.value})`).join(", ") + (xs.length > n ? ` and ${xs.length - n} more` : "");
+  const picks = r.firsts ? `up to ${r.firsts} first${r.firsts === 1 ? "" : "s"} (the most a team here has paid to move a player)` : `seconds only: in the league's ${r.trades} trade${r.trades === 1 ? "" : "s"} this season no team has paid a first to move a player (every first bought a better one)${r.seconds ? "" : ", and none has paid any pick without a better player back"}`;
+  return [
+    `Realism check (Dec 22 2026): a contract is planned for picks only when its team would really pay to move it. Never a player worth at least ${Math.round(r.line)} points a season next summer (next season and the one after), the least a first has bought in this league (${r.lineFrom.join(", ")}), nor one a first has bought here: his team would sell him for a first.`,
+    `Only from a team over the luxury tax line next season on its committed books, where the fee and the aprons bite; below it moving him saves a few dollars of fee.`,
+    `The picks: ${picks}.`,
+    r.stars.length ? `Left out as stars: ${names(r.stars)}.` : "",
+    r.noReason.length ? `Left out, no fee reason: ${names(r.noReason, 4)}.` : "",
+  ].filter(Boolean).join(" ");
 }

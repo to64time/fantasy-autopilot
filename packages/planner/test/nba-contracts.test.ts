@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parseMyTeamPage } from "@fa/connector-fods";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { type BoardContractInput, type BoardInput, type BoardValue, contractBoard, contractKind, goingRate, parseHawksCalendar, rateSamples, rateWorth, rookieOptionDue, starterLine } from "../src/nba";
+import { type BoardContractInput, type BoardInput, type BoardValue, boardKind, contractBoard, contractKind, goingRate, leaguePay, parseHawksCalendar, payAt, rateSamples, rateWorth, rookieOptionDue, starterLine } from "../src/nba";
 
 const root = join(__dirname, "../../../");
 const page = parseMyTeamPage(readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8"));
@@ -196,6 +196,35 @@ describe("the going rate and the starter line", () => {
     expect(goingRate(samples.map((s, i) => ({ ...s, salary: 50_000_000 - i * 1_000_000 })), "2026-27")).toBeUndefined();
   });
 
+  it("reads what the league pays by value in blocks, never falling, beside the line (Dec 22 2026)", () => {
+    // Stars paid well over the line, mid-tier players under it: the shape the line alone misprices.
+    const samples = Array.from({ length: 48 }, (_, i) => {
+      const value = 100 + i * 50;
+      const salary = value >= 2_000 ? 40_000_000 + (value - 2_000) * 20_000 : 2_000_000 + value * 5_000 + (i % 3 === 0 ? 3_000_000 : 0);
+      return { value, salary };
+    });
+    const pay = leaguePay(samples, 6);
+    expect(pay).toHaveLength(6);
+    for (let i = 1; i < pay.length; i++) {
+      expect(pay[i]!.value).toBeGreaterThan(pay[i - 1]!.value);
+      expect(pay[i]!.salary).toBeGreaterThanOrEqual(pay[i - 1]!.salary);
+    }
+    expect(pay.at(-1)!.salary).toBeGreaterThan(40_000_000);
+    expect(leaguePay(samples.slice(0, 11), 6)).toEqual([]);
+    // A dip in the middle is pooled with its neighbour, so pay never falls with value.
+    const dip = leaguePay([...Array.from({ length: 8 }, (_, i) => ({ value: 100 + i, salary: 5_000_000 })), ...Array.from({ length: 8 }, (_, i) => ({ value: 500 + i, salary: 3_000_000 })), ...Array.from({ length: 8 }, (_, i) => ({ value: 900 + i, salary: 9_000_000 }))], 3);
+    expect(dip.map((b) => b.salary)).toEqual([4_000_000, 4_000_000, 9_000_000]);
+    // Between blocks: on the straight line between their medians; past the ends: the end block's pay.
+    const r = { pay: [{ value: 1_000, salary: 10_000_000 }, { value: 2_000, salary: 40_000_000 }] };
+    expect(payAt(r, 1_500)).toBe(25_000_000);
+    expect(payAt(r, 500)).toBe(10_000_000);
+    expect(payAt(r, 3_000)).toBe(40_000_000);
+    expect(payAt({}, 1_500)).toBeUndefined();
+    const rate = goingRate(samples, "2026-27")!;
+    expect(rate.pay).toHaveLength(12);
+    expect(payAt(rate, 2_300)!).toBeGreaterThan(rateWorth(rate, 2_300));
+  });
+
   it("samples only standard main-roster contracts with one name match and a value", () => {
     const vals: BoardValue[] = [{ name: "Kyle Kuzma", seasons: [1700] }, { name: "Zuby Ejiofor", seasons: [200] }, { name: "Jordan Poole", seasons: [1100] }, { name: "Jordan Poole", seasons: [10] }, { name: "Gary Trent Jr.", seasons: [700] }];
     const s = rateSamples([{ contracts, values: vals }]);
@@ -236,6 +265,30 @@ describe("next season and the deadlines", () => {
     // Jan 2: the extensions have closed (Dec 31), the sales are still open; Jan 16: both dates have passed.
     expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => [x.id, x.daysLeft])).toEqual([["trade-deadline", 13]]);
     expect(contractBoard(input({ date: "2027-01-16" })).deadlines.map((x) => x.id)).toEqual([]);
+  });
+
+  it("never lists a rookie deal whose option was declined for a Dec 31 extension: FODS shows it as standard (Topic, Dec 22 2026)", () => {
+    // Topic's 2027-28 option declined Nov 25: FODS now shows this season's salary, then a cap hold and no QO year.
+    const topic = contracts.find((c) => c.name === "Nikola Topic")!;
+    const salary = topic.years[0]!.salary!;
+    const declined = { ...topic, years: topic.years.map((y, i) => (i === 0 ? y : i === 1 ? { season: y.season, salary, kind: "cap-hold" } : { season: y.season, salary: null })) };
+    const after = contracts.map((c) => (c.name === "Nikola Topic" ? declined : c));
+    expect(contractKind(declined).kind).toBe("standard");
+    const extensions = (b: ReturnType<typeof contractBoard>) => b.deadlines.find((x) => x.id === "final-year-extensions")!.items.map((i) => i.name);
+    expect(extensions(contractBoard(input({ contracts: after })))).toContain("Nikola Topic");
+    const NOTED = { "Nikola Topic": "his 2027-28 option declined Nov 25 2026, #rostertransactions" };
+    const b = contractBoard(input({ contracts: after, declinedRookieOptions: NOTED }));
+    expect(extensions(b)).not.toContain("Nikola Topic");
+    const t = card(b, "Nikola Topic");
+    expect(t).toMatchObject({ kind: "rookie-scale", through: "2026-27", after: { status: "UFA", hold: salary }, call: "keeper", decisions: [] });
+    expect(t.kindNote).toMatch(/team option declined \(his 2027-28 option declined Nov 25 2026, #rostertransactions\)/);
+    expect(t.why).toMatch(/his rookie deal ends this season with its option declined: no extension in season \(CBA Pg\. 11\), re-sign him with Bird rights in the offseason/);
+    // Below the line, an expiring rookie deal is an expiring deal: sold by the deadline, never "develop".
+    const low = contractBoard(input({ contracts: after, declinedRookieOptions: NOTED, values: values.map((v) => (v.name === "Nikola Topic" ? { ...v, seasons: [300, 300, 300, 300, 300] } : v)) }));
+    expect(card(low, "Nikola Topic").call).toBe("sell-by-deadline");
+    // A name not on the list, or a deal FODS already reads as a rookie deal, is read as before.
+    expect(boardKind(declined, { "Someone Else": "x" }).kind).toBe("standard");
+    expect(boardKind(topic, NOTED).note).toBe(contractKind(topic).note);
   });
 
   it("lists the rookie-scale options due Nov 30 (the commissioner's ruling): one item each, undecided = accepted", () => {

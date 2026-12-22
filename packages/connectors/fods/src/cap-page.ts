@@ -172,8 +172,9 @@ function contractRow(tr: HTMLElement, seasons: readonly string[], unit: FodsUnit
   const cells = tr.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "TD");
   const nameCell = cells.find((td) => td.querySelector('a[href^="/nba/player/"]'));
   const tags = (nameCell?.querySelectorAll("span.tc-tag") ?? []).map(txt).filter(Boolean);
-  // The faint span after the name: the NBA team's code.
-  const team = (nameCell?.querySelectorAll("span") ?? []).map(txt).find((t) => /^[A-Z]{2,4}$/.test(t));
+  // The faint span after the name: the NBA team's code. FODS's tags sit in the same cell, before it ("TB" on a player on
+  // the trade block, Dec 2026), so a tag span is never read as the team.
+  const team = (nameCell?.querySelectorAll("span") ?? []).filter((s) => !s.classList.contains("tc-tag")).map(txt).find((t) => /^[A-Z]{2,4}$/.test(t));
   const idx = nameCell ? cells.indexOf(nameCell) : -1;
   const position = idx >= 0 ? txt(cells[idx + 1]?.querySelector("span.tc-tag")) || undefined : undefined;
   // The season cells by position, from the first one that reads as money, a dash or a blank (a column before them is
