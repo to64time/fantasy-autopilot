@@ -6,6 +6,20 @@ entries as they were written.
 
 ---
 
+## Session 6t, part 2 (the deadline plan's values on the new models) — Wed Dec 16, 2026, about 4:15-9 PM PST: the branch `claude/project-thread-l8csee`
+- PR #260 merged on Kyle's card "Merge now" (main 557ac20). PR #261 then moved every fa-mlb tool to the playing-time
+  model v1, PR #258 (7:08 PM PST) added pitcher rates v1 and PR #269 (about 8:45 PM PST) values v3; `pnpm mlb:dynasty`
+  rerun on each, last on v3's tables ($158,018 per PAR; the fixture's model line names the playing time, rate models
+  and replacement file now). On Dec 10 rosters with the v1 bid list: $1.2M of room at the deadline; buys Jo Adell
+  (NOR) and Lars Nootbaar (IOW) as rentals, Canzone (DUR) and Gusto (SYR) smaller; the sell Sale to El Paso for two
+  prospects.
+- After PR #254 (the trade agent's round 2, `pitchWhy`) merged: each deadline offer carries the partner's talent ratio
+  into the trade agent's sheet, and a deadline pitch's push says "the deadline plan" (it said "the trade finder").
+- Dec 17, after the audit (PR #271): `value.pricePerPar` in `leagues/baseball/deadline-2027.json` set to v3's $158,018
+  (it was Dec 11's $177,858: the audit's B-15, which the dynasty builder now reports); the dynasty file stamped with the
+  values file's model date (2026-12-17, the same tables). Reads unchanged in shape: Adell, Nootbaar; Sale to El Paso.
+
+---
 ## Session: the rival bid watch — Wed Dec 16, 2026, from about 7:15 PM PST to Thu Dec 17: the branch `claude/project-thread-0dyukw`
 - Kyle: "lets do all of them. take your time and build them correct" (7:14 PM PST) to the project chat's list of
   baseball builds; this thread's item: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival

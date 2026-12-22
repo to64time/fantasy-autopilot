@@ -265,6 +265,8 @@ describe("the buy offers", () => {
     expect(o!.restPar).toBeGreaterThan(0);
     expect(o!.gwinnettGainM).toBeGreaterThanOrEqual(1);
     expect(o!.partnerGainM).toBeGreaterThanOrEqual(1);
+    // The partner gets at least the realism floor's share of the talent it sends.
+    expect(o!.partnerTalentRatio).toBeGreaterThanOrEqual(0.8);
     for (const g of o!.give) expect(["Gee Star", "Gee Old Deal"]).not.toContain(g.name);
     // Hold: nothing pitched.
     expect(p.pitch).toEqual([]);
@@ -354,6 +356,7 @@ describe("the trade agent's sheet", () => {
     expect(withDeadlinePitches(sheet, [], "2027-06-20")).toBe(sheet);
     // The deadline offers pass the agent's own sheet check.
     expect(() => parseTradeSheet({ ...sheet, offers: deadlineSheetOffers(offers) })).not.toThrow();
+    expect(deadlineSheetOffers(offers)[0]!.partnerTalentRatio).toBe(offers[0]!.partnerTalentRatio);
   });
 });
 

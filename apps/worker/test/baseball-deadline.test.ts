@@ -82,6 +82,7 @@ describe("the trade agent", () => {
     neutralBalanceM: 0.5,
     payrollChange: -6_000_000,
     payrollAfter: 240_000_000,
+    partnerTalentRatio: 1.1,
     notes: [],
   };
   const stale: TradeSheet = { version: 1, asOf: "2027-01-02", maxAgeDays: 21, offers: [] };
@@ -119,6 +120,10 @@ describe("the trade agent", () => {
       expect(row).toMatchObject({ type: "trade_propose", status: "awaiting_approval" });
       expect(row!.payload).toMatchObject({ ideaKey: offer.key, team: "Durham Bulls", give: ["Nasim Nunez", "Joe Musgrove"], get: ["Drew Rasmussen"] });
       expect((row!.payload as { text: string }).text).toBe("Would you do Nasim Nunez + Joe Musgrove for Drew Rasmussen?");
+      // Kyle's push says where the offer came from and why Durham should say yes.
+      const ex = row!.explanation as { text: string; why?: string };
+      expect(ex.text).toContain("(the deadline plan, 2027-06-20)");
+      expect(ex.why).toContain("1.10x the talent they send");
     } finally {
       await h.close();
     }

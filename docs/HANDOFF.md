@@ -103,15 +103,16 @@ Once the daily GM session runs (below), start from the later of this time and th
   $50.74M likely, 1,199 PAR on v1 (5th, 1st NL East; the refit's list 1,119); Drew Sommers in `notInPool`. Until the jobs
   deploy (Kyle's PC deploy), the worker's list is the older one. `fa-mlb spring` projects through v1 too (its share
   scaling skips `pt_model == "pt-v1"`); the spring thread reruns it on the new primaries.
-- **Gwinnett's 2027 trade deadline plan** (Session 6t, the PR on `claude/project-thread-l8csee`; live once merged, Deploy
-  jobs runs and Vercel builds; no migration, no secret, no Browserless unit beyond one standings page a morning
+- **Gwinnett's 2027 trade deadline plan** (Session 6t, PR #260 merged Dec 16 4:01 PM PST on Kyle's card "Merge now";
+  live with the one jobs deploy and Vercel; no migration, no secret, no Browserless unit beyond one standings page a morning
   March-October; `docs/BASEBALL-DEADLINE.md`). Kyle: "start building them all if you can". Each morning in the rival
   tracker's run: the deadline (FODS's 2027 calendar when it has one, else Wed Jul 14), the phase (deal from Jun 16, last
   call from Jul 7), buy / hold / sell from FODS's standings (buy within one luck-width of a playoff spot, sell beyond two
   with 75 or fewer games left; FODS's 2026 table was mostly ties, read as no race), the money under his $274M ceiling,
   the buy and sell offers both teams should take; in deal and last call the trade agent pitches that list first, each on
-  his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the bid plan: $87K of room at the
-  deadline, so each buy sends salary back (Rasmussen, Contreras, Rutschman as rentals).
+  his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the v1 bid plan and values v3
+  (`pnpm mlb:dynasty` rerun Dec 16): $1.2M of room at the deadline, so each buy sends salary back (Jo Adell, Lars
+  Nootbaar as rentals).
 - **Gwinnett's Opening Day roster plan and call-ups** (Dec 16, PR on `claude/project-thread-pwpjhd`; live once merged
   and Deploy jobs runs; no migration, no new secret; `docs/BASEBALL-SPRING.md`). Kyle: "lets start all of these".
   `cd mlb && .venv/bin/fa-mlb spring`: the 26-man from simulated daily lineups at MLB playing time, the depth chart,
@@ -421,8 +422,8 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **Gwinnett's news watch** (the news-watch session): PR #267 is merged; the one jobs deploy (his PC: `pnpm run deploy`
   in `apps/worker`) and Vercel for `/baseball/news`. Who is watched beyond the roster and targets is his to add
   (`leagues/baseball/news.json` `extra`); the push threshold (3) and the role numbers are the build's picks.
-- **Gwinnett's deadline plan** (Session 6t): merge PR #260, then one jobs deploy (a PC deploy while Actions is at its
-  limit; it misses the one that carries #256, #257 and #259 unless merged first), and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
+- **Gwinnett's deadline plan** (Session 6t, PR #260 merged): live with the one jobs deploy (the PC deploy from main),
+  with its values refresh (PR #262: values v3) merged first, and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
   deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the
   per-game rule and the tax count, the 28-man and postseason date).
 - **Gwinnett's spring plan** (Dec 16, PR #257 merged 3:24 PM PST on his card "Merge now"): live with the one jobs
