@@ -1235,6 +1235,24 @@ nightly sweep (`hawks-league.ts`, into the brainstorm and the deadline board) an
 the counter autopilot; `hawks-slack` loaded at run time there). `trade-agent.ts` `pitchVersion`: the walk-away, else the
 expected.
 
+### Asks capped, far picks counted (Dec 22 2026; `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid)
+`@fa/planner` `nba/pick-ranks.ts` `tradePickValues` / `FAR_PICK_DECAY` (a later pick = this draft's of its round ×0.9 a
+year × its rank ratio), used by the worker's brainstorm `pickValues` (`lib/hawks-brainstorm.ts`: the ideas, counters,
+summer plan and their pick terms; the league map and the dynasty plan keep `pickWindowValues`). `nba/brainstorm.ts`:
+`firstsPaidFor` (the most firsts a comp at or under a value brought), `sellFirstsCap` returns an `AskCap` (`max`,
+`bench`, `why`), `sellCandidates` takes it (`benchOk`: no first or term, one 2nd at most, no rising young player), a
+buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it.
+
+### Market values, a study (Dec 22 2026; `docs/NBA-MARKET-VALUES.md`)
+Nothing live reads it yet. `@fa/planner` `nba/market-value.ts`: the market value M (`marketSeasons`,
+`marketPlayValue`, `marketSalaryCost`, `marketPickValue`, `marketSideValue`, `marketLogRatio`; a fit is
+`NbaMarketFit`), the function the live ideas would use. `@fa/backtest` `nba-market.ts`: `MV_STUDY` (the
+pre-registered grid), B0 (`b0SideValue`: today's values on `pickWindowValues`), `sideParts` / `fitMv` (grid plus golden
+section on ln k), `leaveOneOut`, `beats`, `runMv` (variants, G1, G2, σ, the price of a 1st).
+`tools/backtest-nba-market.ts` (`pnpm backtest:nba:market [--record] [--write-fit]`; `--write-fit` refuses unless both
+gates passed). The trades: `fixtures/hawks/market/league-trades-2026-12-22.json`. MV failed (Dec 22); MV-c scores the
+frozen fit in `docs/backtest/nba-market.json` on the next 10 trades.
+
 ### Protected picks and swaps (Dec 21 2026, Session 7a; `docs/TRADE-BRAINSTORM.md` → Protected picks and swaps)
 Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 12-15 barred, swaps and swaps on swaps).
 - `@fa/rules` `picks.ts`: `PickTerm` (protected: pick, top, else = nothing / a pick (itself protected, with its own else)

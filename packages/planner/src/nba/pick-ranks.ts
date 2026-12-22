@@ -34,3 +34,27 @@ export function rankedPickValues(values: readonly number[], byRank: PickRankRati
   const r = pickRankRatio(byRank, pick, currentSeason, rank);
   return r === 1 ? [...values] : values.map((v) => Math.round(v * r));
 }
+
+/**
+ * Far-off picks in trades (Kyle's card, Dec 22 2026, "Build them now": "Far-off picks count (×0.9 a year, never
+ * zero)"; docs/NBA-MARKET-VALUES.md → MV-c's B1). The window cut a pick off where its rookie season fell past it: a 1st
+ * after 2030 was worth nothing and a 2029 or 2030 1st nearly nothing, though this league paid a 2033 1st for LaVine and
+ * two 2032 1sts for Fox. A pick after this season's draft is now this draft's pick of its round (on the same window),
+ * ×0.9 a year after it, × its rank ratio when it has one; this draft's picks keep their own values. Untested on fresh
+ * trades: MV-c scores it on the league's next 10.
+ */
+export const FAR_PICK_DECAY = 0.9;
+
+export function tradePickValues(
+  table: ReadonlyArray<{ year: number; round: 1 | 2; values: readonly number[] }>,
+  byRank: PickRankRatios | undefined,
+  pick: { year: number; round: 1 | 2 },
+  currentSeason: number,
+  rank: number | undefined,
+): number[] {
+  const own = table.find((x) => x.year === pick.year && x.round === pick.round)?.values;
+  const now = table.find((x) => x.year === currentSeason && x.round === pick.round)?.values;
+  if (pick.year <= currentSeason || !now) return rankedPickValues(own ?? now?.map(() => 0) ?? [], byRank, pick, currentSeason, rank);
+  const f = FAR_PICK_DECAY ** (pick.year - currentSeason) * pickRankRatio(byRank, pick, currentSeason, rank);
+  return now.map((v) => Math.round(v * f));
+}

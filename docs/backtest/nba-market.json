@@ -1,0 +1,419 @@
+{
+  "study": "MV",
+  "trades": 18,
+  "offers": 8,
+  "b0": {
+    "meanAbs": 0.44199955791300666,
+    "errors": [
+      -0.13428916101236055,
+      -0.39020706532529315,
+      -0.530083228863198,
+      0.005286590907409239,
+      0.8699791512017236,
+      -0.030311880956286563,
+      1.1152515571753874,
+      0.28415186711366613,
+      -0.35357294276637674,
+      0.3064386202196282,
+      1.7968961758202164,
+      -0.5964310429596835,
+      -0.16710702246279013,
+      -0.4663901645073854,
+      -0.002205493305555306,
+      -0.27194944503584395,
+      -0.08607994002335431,
+      0.5493606927779606
+    ]
+  },
+  "models": {
+    "M1": {
+      "all": {
+        "k": 0.00009631690714109162,
+        "replacement": 0,
+        "alpha": 3,
+        "second": 0.5,
+        "now": 1,
+        "salary": 0,
+        "loss": 3.3879991603974027
+      },
+      "loo": [
+        -0.3112600919790091,
+        -0.3494266799913084,
+        -0.3973234727160351,
+        -0.03025643728364935,
+        0.4495161589520146,
+        -0.7987578823266673,
+        0.760458017546068,
+        0.34114660942775243,
+        0.07195675030878756,
+        -0.05302688797129086,
+        0.3444629692141991,
+        -0.7021218685885496,
+        -1.1063146061273845,
+        0.3845427383562183,
+        0.05911531454764041,
+        -0.025478889615337064,
+        -0.0488548341079319,
+        0.6188767788642587
+      ],
+      "meanAbs": 0.38071649932911683
+    },
+    "M-now": {
+      "all": {
+        "k": 0.0002962105593094786,
+        "replacement": 0,
+        "alpha": 2.5,
+        "second": 0.5,
+        "now": 2,
+        "salary": 0,
+        "loss": 2.9806875154144503
+      },
+      "loo": [
+        -0.15791216704244904,
+        -0.27133738390047624,
+        -0.08725271390665812,
+        -0.044315142409052655,
+        0.16665531280229895,
+        -0.6952767885171146,
+        1.0486563909592979,
+        0.2676936227103289,
+        -0.01811415345069811,
+        -0.017110090436996447,
+        0.13381657972455438,
+        -0.8430514890010856,
+        -1.0261471934259654,
+        0.06293532843824845,
+        0.22792036940414906,
+        -0.1706802272766295,
+        -0.017067275516155667,
+        0.5009096890237698
+      ],
+      "meanAbs": 0.3198251065525516
+    },
+    "M-sal": {
+      "all": {
+        "k": 0.00009631690714109162,
+        "replacement": 0,
+        "alpha": 3,
+        "second": 0.5,
+        "now": 1,
+        "salary": 0,
+        "loss": 3.3879991603974027
+      },
+      "loo": [
+        -0.3112600919790091,
+        -0.3494266799913084,
+        -0.3973234727160351,
+        -0.03025643728364935,
+        0.4495161589520146,
+        -0.7987578823266673,
+        0.760458017546068,
+        0.34114660942775243,
+        0.07195675030878756,
+        -0.05302688797129086,
+        0.3444629692141991,
+        -0.7021218685885496,
+        -1.1063146061273845,
+        0.3845427383562183,
+        0.05911531454764041,
+        -0.025478889615337064,
+        -0.0488548341079319,
+        0.6188767788642587
+      ],
+      "meanAbs": 0.38071649932911683
+    }
+  },
+  "selection": {
+    "now": {
+      "mean": 0.06089139277656522,
+      "se": 0.03965426870197012,
+      "beats": true
+    },
+    "salary": {
+      "mean": 0,
+      "se": 0,
+      "beats": false
+    },
+    "chosen": "M-now"
+  },
+  "g1": {
+    "meanD": 0.12217445136045502,
+    "se": 0.12624695239216766,
+    "pass": false
+  },
+  "g2": {
+    "agreeM": 4,
+    "agreeB0": 5,
+    "pass": false,
+    "offers": [
+      {
+        "id": "O1",
+        "kind": "offer",
+        "b0": {
+          "gets": 1.925568437198528,
+          "gives": 1.459074838302495,
+          "agrees": true
+        },
+        "m": {
+          "gets": 1.7015020401434224,
+          "gives": 1.9945445420421213,
+          "agrees": false
+        }
+      },
+      {
+        "id": "O2",
+        "kind": "offer",
+        "b0": {
+          "gets": 1.1395171492422898,
+          "gives": 0.8250819022449684,
+          "agrees": true
+        },
+        "m": {
+          "gets": 1.1165600722546976,
+          "gives": 0.6667639360932853,
+          "agrees": true
+        }
+      },
+      {
+        "id": "O3",
+        "kind": "offer",
+        "b0": {
+          "gets": 0.9391337556246562,
+          "gives": 0.7570261658023527,
+          "agrees": true
+        },
+        "m": {
+          "gets": 0.8451282855518286,
+          "gives": 0.9316058048816239,
+          "agrees": false
+        }
+      },
+      {
+        "id": "O4",
+        "kind": "offer",
+        "b0": {
+          "gets": 0.7311551860677279,
+          "gives": 0.740183888077459,
+          "agrees": false
+        },
+        "m": {
+          "gets": 0.4806400400768669,
+          "gives": 0.9005559444957345,
+          "agrees": false
+        }
+      },
+      {
+        "id": "O5",
+        "kind": "pass",
+        "b0": {
+          "gets": 0.7311551860677279,
+          "gives": 1.1451157978404973,
+          "agrees": true
+        },
+        "m": {
+          "gets": 0.4806400400768669,
+          "gives": 1.71,
+          "agrees": true
+        }
+      },
+      {
+        "id": "O6",
+        "kind": "pass",
+        "b0": {
+          "gets": 0.5755422869850689,
+          "gives": 0.2696997187850576,
+          "agrees": false
+        },
+        "m": {
+          "gets": 0.3729592954202145,
+          "gives": 0.4505559444957345,
+          "agrees": true
+        }
+      },
+      {
+        "id": "O7",
+        "kind": "pass",
+        "b0": {
+          "gets": 1.3315979975911123,
+          "gives": 0.6261878069141028,
+          "agrees": false
+        },
+        "m": {
+          "gets": 0.9919000261128684,
+          "gives": 0.6179507113170757,
+          "agrees": false
+        }
+      },
+      {
+        "id": "O8",
+        "kind": "pass",
+        "b0": {
+          "gets": 1.0938062904228236,
+          "gives": 1.1389081886842398,
+          "agrees": true
+        },
+        "m": {
+          "gets": 0.9627897859831358,
+          "gives": 1.753150352068604,
+          "agrees": true
+        }
+      }
+    ]
+  },
+  "pass": false,
+  "sigma": 0.4660200718996251,
+  "range": {
+    "ask": 1.25,
+    "walkAway": 0.8
+  },
+  "firstPrice": 13.671529327853595,
+  "perTrade": [
+    {
+      "id": "T1",
+      "line": "Denver Nuggets send Aaron Nesmith, 2027 2nd (MIN), 2027 2nd (TOR) to Los Angeles Lakers for Yves Missi, Patrick Williams.",
+      "b0": 0.8743372038153555,
+      "m": 0.864194906667051,
+      "mLoo": 0.8539247814137996
+    },
+    {
+      "id": "T2",
+      "line": "Cleveland Cavaliers send DeAaron Fox, Yanic Konan Niederhauser to Memphis Grizzlies for Bilal Coulibaly, Spencer Dinwiddie, Jordan Hawkins, Herbert Jones, Dereck Lively, 2029 2nd (NO), 2032 1st (MEM), 2032 1st (NYK).",
+      "b0": 0.6769166940099648,
+      "m": 0.7681384361398447,
+      "mLoo": 0.7623592452755756
+    },
+    {
+      "id": "T3",
+      "line": "Toronto Raptors send Dean Wade, Trae Young to Washington Wizards for Haywood Highsmith, Keldon Johnson, Terance Mann, Jaylon Tyson, 2029 2nd (TOR), 2030 1st (WSH).",
+      "b0": 0.5885559827944458,
+      "m": 0.9174441198137362,
+      "mLoo": 0.9164454678521843
+    },
+    {
+      "id": "T4",
+      "line": "Memphis Grizzlies send Amen Thompson to Milwaukee Bucks for Donovan Clingan.",
+      "b0": 1.0053005895866791,
+      "m": 0.9566524282123605,
+      "mLoo": 0.9566524282123605
+    },
+    {
+      "id": "T5",
+      "line": "Los Angeles Lakers send Kyle Filipowski, AJ Green, Leonard Miller, 2027 2nd (MIN) to Sacramento Kings for Paul George.",
+      "b0": 2.3868610898201466,
+      "m": 1.1799031225870837,
+      "mLoo": 1.1813469999358934
+    },
+    {
+      "id": "T6",
+      "line": "Denver Nuggets send Mikal Bridges, Adou Thiero, 2029 2nd (NYK) to Detroit Pistons for Darius Garland.",
+      "b0": 0.9701429172600627,
+      "m": 0.5065597867038556,
+      "mLoo": 0.4989363290245013
+    },
+    {
+      "id": "T7",
+      "line": "Golden State Warriors send Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant.",
+      "b0": 3.050335416437962,
+      "m": 2.4326370703793483,
+      "mLoo": 2.85381413046861
+    },
+    {
+      "id": "T8",
+      "line": "Minnesota Timberwolves send Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC).",
+      "b0": 1.328634691347699,
+      "m": 1.3059053464602637,
+      "mLoo": 1.3069466598936588
+    },
+    {
+      "id": "T9",
+      "line": "Miami Heat send LeBron James to Los Angeles Lakers for Aaron Nesmith, 2027 2nd (TOR), 2029 1st (OKC).",
+      "b0": 0.7021747721496487,
+      "m": 0.9835342218505003,
+      "mLoo": 0.9820489216863476
+    },
+    {
+      "id": "T10",
+      "line": "Atlanta Hawks send Jordan Poole to Indiana Pacers for Deandre Ayton, 2031 2nd (IND), 2032 2nd (IND).",
+      "b0": 1.358578075694087,
+      "m": 0.9842750873694046,
+      "mLoo": 0.9830354558746229
+    },
+    {
+      "id": "T11",
+      "line": "Atlanta Hawks send Isaiah Jackson to New Orleans Pelicans for Keon Johnson, Ben Simmons, 2031 2nd (NO), 2033 2nd (NO).",
+      "b0": 6.030899532526921,
+      "m": 1.11868445339714,
+      "mLoo": 1.1431831174511302
+    },
+    {
+      "id": "T12",
+      "line": "Indiana Pacers send Zach LaVine to Los Angeles Lakers for Luguentz Dort, Jake LaRavia, 2033 2nd (LAC), 2033 1st (LAL).",
+      "b0": 0.5507738206398772,
+      "m": 0.48279721709114864,
+      "mLoo": 0.430395171426934
+    },
+    {
+      "id": "T13",
+      "line": "Indiana Pacers send Demar Derozan, Jarred Vanderbilt, 2029 2nd (IND) to Chicago Bulls for OG Anunoby.",
+      "b0": 0.8461090538167018,
+      "m": 0.4430497937760078,
+      "mLoo": 0.3583850924668597
+    },
+    {
+      "id": "T14",
+      "line": "Boston Celtics send Lonzo Ball, 2030 2nd (BOS) to Atlanta Hawks for Matisse Thybulle.",
+      "b0": 0.6272625007329655,
+      "m": 1.0576865745180362,
+      "mLoo": 1.064957964509447
+    },
+    {
+      "id": "T15",
+      "line": "Sacramento Kings send Harrison Barnes, Dylan Cardwell, Kyrie Irving to Minnesota Timberwolves for Donte DiVincenzo, Asa Newell, Taurean Prince, 2027 2nd (OKC).",
+      "b0": 0.9977969370077968,
+      "m": 1.2466921394952033,
+      "mLoo": 1.2559853065917732
+    },
+    {
+      "id": "T16",
+      "line": "Memphis Grizzlies send Moritz Wagner, 2029 2nd (DAL) to Oklahoma City Thunder for DeAnthony Melton.",
+      "b0": 0.7618927775782907,
+      "m": 0.8543088156544133,
+      "mLoo": 0.843091127917267
+    },
+    {
+      "id": "T17",
+      "line": "Chicago Bulls send Isaiah Joe to Portland Trail Blazers for Brandon Boston, Duop Reath, 2027 1st (NO), 2028 2nd (GS).",
+      "b0": 0.9175208816476998,
+      "m": 0.9861984192901643,
+      "mLoo": 0.9830775453608724
+    },
+    {
+      "id": "T18",
+      "line": "Dallas Mavericks send Jett Howard, Scotty Pippen, JaKobe Walter, 2030 1st (DEN) to LA Clippers for Isaiah Hartenstein.",
+      "b0": 1.7321452908221298,
+      "m": 1.6424348095456187,
+      "mLoo": 1.650221776736799
+    }
+  ],
+  "fit": {
+    "version": "nba-market-v1",
+    "k": 0.0002962105593094786,
+    "replacement": 0,
+    "alpha": 2.5,
+    "second": 0.5,
+    "now": 2,
+    "salary": 0,
+    "form": {
+      "availability": 0.75,
+      "decay": 0.9,
+      "laterSeasons": 4,
+      "tailSeasons": 5,
+      "firstYear": 2027
+    }
+  },
+  "ranAt": "2026-12-22T19:24:57.128Z",
+  "inputs": {
+    "fixtures/hawks/market/league-trades-2026-12-22.json": "321d43b45e40a718f46b158a2839ff846e2d1bb90634d851cabad2fa8ffa0234",
+    "fixtures/models/nba-dynasty-v1.json": "c324b8dcd235014c1cef9bf67691c67108e340475a39b56bc804a09ba212cc84"
+  }
+}

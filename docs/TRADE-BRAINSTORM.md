@@ -117,6 +117,25 @@ values):
   player; buy and absorb: theirs). One lowers the least we take by `PRICE_STEP` (0.25 a game; it may go below 0 by our
   model, since our model overrates our vets); two (`PASSES_TO_STOP`) and that team gets no idea for him.
 
+## Asks capped at what the league has paid, far picks counted (Kyle's card, Dec 22 2026: "Build them now")
+After the market-value study failed its gates (`docs/NBA-MARKET-VALUES.md` → MV), the coordinator offered rules from
+real deals ahead of the Jan 15 deadline; Kyle tapped "Build them now" on "Build the ask rules now, before the Jan 15
+deadline?" ("Far-off picks count (×0.9 a year, never zero). Asks are capped: two 1sts only for a star, one for a
+starter, a 2nd or less for bench vets. Every pitch still waits on your tap."). Rules from the league's trades, not a
+tested model: MV-c scores the pick rule (its B1) on the next 10 trades.
+- **Far-off picks** (`pick-ranks.ts` `tradePickValues`, in the worker's `pickValues`, so the ideas, the buyer screen,
+  the counters, the pitches and the summer plan's absorbs): a pick after this season's draft is this draft's pick of
+  its round, ×0.9 a year (`FAR_PICK_DECAY`), × its owner-rank ratio when it has one; this draft's picks unchanged. The
+  window had cut a pick off where its rookie season fell past it: a 1st after 2030 worth nothing, a 2029 or 2030 1st
+  nearly nothing, so asks piled far 1sts in and pitches threw ours away (a 2031 1st for Julian Reese). Protected picks
+  follow (they are a share of the plain pick); swaps and a protection's linked next 1st stay on the slot model.
+- **Firsts by what was paid** (`firstsPaidFor`, `sellFirstsCap` → `AskCap`): no more firsts than any trade here paid
+  for a player of his market value or less: none under the line, one for a starter, two only at the value two bought
+  (Fox, for two 2032 1sts, Aug 2026). The same cap holds our firsts on a buy. With no trade read, the old caps.
+- **Bench vets** (`AskCap.bench`, `benchOk`): a player under the line who is not a rising young player brings back a
+  2nd at most and no young player (filler for matching still), in every version and an inquiry's counters.
+- When the cap leaves nothing that gains Kyle anything, the buyer screen says so (no longer "fails the salary check").
+
 ## Protected picks and swaps (Kyle, Dec 21 2026: "yes")
 The commissioner's post of Sun Dec 20 2026 (#league-announcements, `leagues/hawks/sources/slack-2026-12-20-picks.txt`)
 and FODS's new Pick Ledger (`/nba/pick-ledger`) let a trade carry a protected 1st or a pick swap: easier ways for the

@@ -49,6 +49,7 @@
     "backtest:nba:y1:fix": "tsx tools/backtest-nba-y1-fix.ts",
     "backtest:nba:y1:level": "tsx tools/backtest-nba-y1-level.ts",
     "backtest:nba:real-drafts": "tsx tools/backtest-nba-real-drafts.ts",
+    "backtest:nba:market": "tsx tools/backtest-nba-market.ts",
     "backtest:prospect": "tsx tools/backtest-prospect-rating.ts",
     "backtest:nba:fo1": "tsx tools/backtest-nba-fo1.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
