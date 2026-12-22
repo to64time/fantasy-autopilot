@@ -184,6 +184,39 @@ entries as they were written.
 
 ---
 
+## Session 6x (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
+- Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
+  coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
+  with extensions, when to dump salary and how much tax room is left."
+- Read: the CBA's money rules (tax line a year behind MLB, bands and repeat offenders, billing with no refunds, release
+  75/50 and waiver claims, extensions, restructures, arbitration), FODS's Gwinnett read of Dec 16 6:42 PM PST (Total
+  Payroll 2027-2033), the Dec 10 / Dec 13 / Dec 16 reads compared by FODS id (only Woodruff's restructure changed a
+  guaranteed salary), the bid and tender lists in force, the AP's Nov 30 report of both MLB proposals.
+- Built: `leagues/baseball/money-plan.json` (every input with its source, three readings of the line, the dump rule,
+  five questions), `mlb/src/fa_mlb/payroll.py` (`fa-mlb money`, 19 tests), the fixture
+  `fixtures/models/mlb-money-2027.json`, `@fa/planner/mlb-money` (7 tests), `lib/baseball-money.ts` in the
+  `baseball-rivals` task, `/baseball/money`, `docs/BASEBALL-MONEY.md`.
+- Found: 2027 $262.8M ($1.2M under the $264M ceiling, second straight season over); 2028 $242.7M ($1.3M of room) as it
+  stands, $224.0M with releasing Woodruff, Cortes and Winker (all three give up $6.2M of production for $99.5M); 2029
+  falls to about $105M with Marte extended ($139M of room); extensions Marte (2028 winter) and Holliday (2029 winter);
+  no restructure needed (the walk-away case would use Arozarena's in the 2028 winter). Holliday's FODS labels run a
+  year ahead of real life (priced as real life). A release before the bids land would also take $9M off 2027's bill:
+  a question for Justin with four others.
+- About 8:50 PM PST, after values v3 merged (#269, $158,018 a point, replacement levels from 2025-26 as they happened)
+  and the news watch (#267): merged main in and reran `fa-mlb money --write-fixture`. Control years cost more on the
+  new values (2028: ten kept for $15.9M), so 2028 as it stands is $248.5M, $4.5M over (a third straight season);
+  with the same three releases $229.8M, $14.2M under (they now give up $17.0M for the same $99.5M). Marte's extension
+  shortens to 2029-30 (surplus $4.6M); Holliday's estimate rises to about $13.1M (surplus $28.5M). 2029 room $128.5M;
+  2027 on paper 1,591 PAR vs Jacksonville's 1,580. The walk-away case now leaves 2028 $6.5M over after Arozarena's
+  restructure. Python and TypeScript plans agree; `pnpm check` passed on the merged tree.
+- About 9:15 PM PST: Kyle's card in the bids thread (8:56 PM PST), "Go to $30M over ($274M)" (PR #270). `payroll.py`
+  now reads the 2027 ceiling as the line plus `offseason-2027.json` budget.overMax at each run (`ceilings`, a test).
+  On #270's eight-bid list ($61.39M likely): 2027 $273.5M; 2028 $259.1M as it stands ($15.1M over, a third straight
+  season), $240.4M with the three releases ($3.6M under); the walk-away case 2028 $26.0M over even with them. Told the
+  bids thread and Kyle; the fixture is rewritten on the new list once #270 merges.
+
+---
+
 ## Session 6l, round 2 (Gwinnett's trade agent aimed at 2027 needs) — Wed Dec 16, 2026, from about 12:05 PM PST: the branch `claude/project-thread-t93sre`
 - Kyle: "lets start all of these" to the project chat's four baseball builds; this one is "Trade agent round 2":
   refresh the offer sheet, aim it at Gwinnett's 2027 needs, keep each offer realistic for the other GM.

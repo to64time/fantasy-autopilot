@@ -47,6 +47,7 @@
     "./mlb-rivals": "./src/mlb/rivals.ts",
     "./mlb-deadline": "./src/mlb/deadline.ts",
     "./mlb-bid-watch": "./src/mlb/bid-watch.ts",
+    "./mlb-money": "./src/mlb/money.ts",
     "./mlb-news": "./src/mlb/news.ts"
   },
   "dependencies": {
