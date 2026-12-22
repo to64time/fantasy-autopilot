@@ -87,6 +87,27 @@ Not priced: prospects without a projection (the draft and prospect board adds th
 dollars a salary trade saves. Open question for Justin: does a covered share hold for every year of the contract (the
 finder assumes so)?
 
+## Rerun on the audit's code (Mon Dec 21 2026, PST)
+
+The Dec 17 audit's fixes (`AUDIT.md` B-14, B-62 to B-65, H-02) changed what the finder and the sheet may hold, and its
+tables had not been rerun: `fa-mlb trades` (from the plan), `fa-mlb trades --today --offers` (the sheet) and
+`fa-mlb offseason`, on the same Dec 10 rosters and values v3 (`fa-mlb values` reproduces the live tables byte for
+byte, and so do `fa-mlb bids` and `fa-mlb money`).
+
+- **The sheet** (`leagues/baseball/trade-offers.json`, asOf 2026-12-22, so pitchable to Jan 12): the same four gets as
+  Dec 17 (Reynolds, Clemens, Munoz, Rodriguez, below), in the same order. The 15 salary moves are gone from it
+  (`leftOff`: a salary move only for a player Kyle names in `trade-agent.json` `moveNames`, empty); the agent never
+  pitched them (`kinds: ["get"]`). The sheet now carries `keep` (DL Hall), so the agent refuses him by name too.
+- **From the plan** (the planner's plan at the $274M ceiling, `budget.overMax` now read from the file: Bednar,
+  Arozarena, Luzardo, Happ, Bauers, 1,487 PAR): two fair gets, Grayson Rodriguez from Reno for Jared Young + Spence
+  (+25.9, flagged as adding $0.42M with $0.14M left: `fits_2027_budget` false) and Royce Lewis from Columbus for Roupp
+  + Musgrove at 50% (+11.6). The package is two salary moves (Musgrove at 50% + Spence to Norfolk, Winker + Roupp to
+  Syracuse, -35.7 lineup points, -$24.56M); spent again in free agency 1,596 PAR, 5th, 1st in the NL East, $273.2M.
+- **Kept players everywhere**: Keaschall's "what it takes" no longer offers Marte; no package sends DL Hall. Semien and
+  Stephenson now show the cheapest package a team would take (not fair to Gwinnett) where Hall had crowded them out.
+- Tables: `/mnt/project-files/mlb-trades/` (plan) and `today/` (the sheet's); Dec 17's `today/` kept in
+  `today-2026-12-17/`.
+
 ## Round 2 (Dec 16 2026, rule scoring, today's roster)
 
 The sheet in the branch is on values v3 (PR #269, the night of Dec 16: playing time v1, pitcher rates v1, hitter rates
