@@ -162,7 +162,7 @@ describe("Gwinnett's trade agent", () => {
   });
 
   it("pitches nothing when the kept names cannot be read, and reads them from the plan files", async () => {
-    expect(loadTradeProtections()).toMatchObject({ ceiling: 264_000_000, season: 2027 });
+    expect(loadTradeProtections()).toMatchObject({ ceiling: 274_000_000, season: 2027 });
     expect(loadTradeProtections().keep).toContain("DL Hall");
     expect(() => loadTradeProtections(() => "{}")).toThrow(/offseason plan/);
   });

@@ -32,8 +32,8 @@
   },
   "money": {
     "taxLine": 244000000,
-    "overMax": 20000000,
-    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "overMax": 30000000,
+    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\"); raised to $30M over by Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" (on \"Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?\")",
     "pickPenaltyOver": 40000000,
     "pickPenaltySource": "aaa-cba (FYPD): \"Any team that exceeds the luxury tax by $40,000,000+ has their first selection moved back 10 slots.\"",
     "perGameSource": "aaa-cba (Trades): \"Players are paid on a PER GAME basis, which means that if you trade a player after games have been played, you are NOT trading their full salary, but only what remains to be paid. To calculate this, take their yearly salary for the current year and divide it by 162; then multiply that number by however many games we have played at the time of the trade.\"",
