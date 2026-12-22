@@ -48,7 +48,9 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   0/1") and the team-control page. A desk read older than 30 hours, or one without Gwinnett's roster, means no run.
 - Then one read-only Browserless browser: AAA's pending bids and the league's bid history (every team's bids: the
   rival bid watch, `docs/BASEBALL-BID-WATCH.md`), a free-agent search for each target in AAA's own pool (FODS's player
-  uuids differ by league), and the page of each one found (his status, the high bid this offseason, his team; an
+  uuids differ by league; sent as FODS's own form, `type=mlb&league_id=&q=&sort=points`; the sorted column's header
+  carries an arrow, dropped; a list whose table has headers the reader does not know is an error, that target's
+  `readError`, never "not a free agent": Dec 22 2026), and the page of each one found (his status, the high bid this offseason, his team; an
   earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`).
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):

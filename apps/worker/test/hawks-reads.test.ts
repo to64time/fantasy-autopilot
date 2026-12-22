@@ -454,13 +454,13 @@ describe("a FODS page kept whole (Dec 7 2026, for the G-League drop)", () => {
 
   it("reads the baseball side's read pages too, saved with no league (Kyle's Gwinnett Stripers, Dec 10 2026)", () => {
     const team = "1db017ca-548e-4e3c-a419-863e4981d64d";
-    for (const ok of ["/baseball", `/baseball/roster/${team}`, `/baseball/player/${id}`, "/baseball/activity?league_id=22222222-2222-2222-2222-222222222222&transaction_type=", "/baseball/calendar?league_id=22222222-2222-2222-2222-222222222222&year=2027", "/baseball/team-control"]) {
+    for (const ok of ["/baseball", `/baseball/roster/${team}`, `/baseball/player/${id}`, "/baseball/activity?league_id=22222222-2222-2222-2222-222222222222&transaction_type=", "/baseball/calendar?league_id=22222222-2222-2222-2222-222222222222&year=2027", "/baseball/team-control", "/baseball/free-agents?type=mlb&league_id=22222222-2222-2222-2222-222222222222&q=Alec%20Bohm&sort=points"]) {
       expect(fodsCapturePath(ok)).toBe(ok);
       expect(captureLeague(ok)).toBeUndefined();
     }
     expect(captureLeague("/nba/my-team")).toBe("hawks");
     // A query the read pages do not take, a write path, the NBA side's pages by the baseball door: refused.
-    for (const bad of ["/baseball/team-control?accept=1", `/baseball/roster/${team}/drop`, "/baseball/extension/submit", "/baseball/trades/new", "/baseball/../nba/my-team", "/baseballx"]) expect(() => fodsCapturePath(bad)).toThrow(/not a FODS page/);
+    for (const bad of ["/baseball/team-control?accept=1", "/baseball/free-agents?q=<script>", `/baseball/roster/${team}/drop`, "/baseball/extension/submit", "/baseball/trades/new", "/baseball/../nba/my-team", "/baseballx"]) expect(() => fodsCapturePath(bad)).toThrow(/not a FODS page/);
   });
 
   it("cuts only values whose name says token, never the form's own fields", () => {

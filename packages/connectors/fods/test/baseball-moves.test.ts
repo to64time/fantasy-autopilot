@@ -18,6 +18,7 @@ import {
   baseballPendingBidsUrl,
   baseballPlayerUrl,
   bidPoints,
+  findLeagueFreeAgent,
   highBid,
   parseBaseballBidHistory,
   parseBaseballFreeAgents,
@@ -109,6 +110,30 @@ describe("the baseball lists", () => {
     const rows = parseBaseballFreeAgents(html);
     expect(rows.map((r) => r.name)).toEqual(["Randy Arozarena", "Chris Sale", "Ian Happ"]);
     expect(rows[0]).toEqual({ id: "790e8ebe-374f-4eed-9369-83639586bb7c", name: "Randy Arozarena", pos: "OF", mlbTeam: "TB", status: "Available", milb: false });
+  });
+  it("reads the list sorted by name, whose Name header carries the sort arrow (Dec 22 2026)", () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/free-agents-aaa-by-name-2026-12-22.html", import.meta.url), "utf8");
+    expect(html).toContain("<th>Name ▲</th>");
+    const rows = parseBaseballFreeAgents(html);
+    expect(rows.map((r) => r.name)).toEqual(["Bryan Abreu", "Alec Bohm", "Aroldis Chapman"]);
+    expect(rows[1]).toEqual({ id: "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a", name: "Alec Bohm", pos: "3B", mlbTeam: "PHI", status: "Available", milb: false });
+  });
+  it("finds a target on a name-sorted search page, by FODS's own form's address", async () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/free-agents-aaa-by-name-2026-12-22.html", import.meta.url), "utf8");
+    expect(baseballFreeAgentsUrl(AAA, "Alec Bohm")).toBe(`${FODS_ORIGIN}/baseball/free-agents?type=mlb&league_id=${AAA}&q=Alec+Bohm&sort=points`);
+    const b = new RecordedBrowser({ [baseballFreeAgentsUrl(AAA, "Alec Bohm")]: html, [baseballPendingBidsUrl(AAA)]: EMPTY_PENDING });
+    expect(await findLeagueFreeAgent(b, AAA, "Alec Bohm", "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a")).toEqual({ id: "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a", name: "Alec Bohm", via: "free-agents" });
+  });
+  it("says so when a list's table has headers it does not know, and reads a page with no table as empty", () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/free-agents-aaa-by-name-2026-12-22.html", import.meta.url), "utf8");
+    const changed = html.replace("<th>Status</th>", "<th>State</th>");
+    expect(() => parseBaseballFreeAgents(changed)).toThrow(/FODS changed the free-agent search: its table's headers are Name \| Position \| MLB Team \| 2026 Pts \| State \| Action/);
+    expect(() => parseBaseballPendingBids(changed)).toThrow(/FODS changed the pending bids/);
+    expect(() => parseBaseballBidHistory(changed)).toThrow(/FODS changed the bid history/);
+    const empty = "<html><body><main><h2>MLB Free Agents</h2><p>No players found.</p></main></body></html>";
+    expect(parseBaseballFreeAgents(empty)).toEqual([]);
+    expect(parseBaseballPendingBids(empty)).toEqual([]);
+    expect(parseBaseballBidHistory(empty)).toEqual([]);
   });
   it("reads the pending bids with each bid's end", () => {
     const rows = parseBaseballPendingBids(moves("bids-pending-mlb"));

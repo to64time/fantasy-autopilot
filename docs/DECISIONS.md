@@ -1184,6 +1184,10 @@ Kept verbatim so nothing of the old wording is lost.
   `leagues/baseball/desk.json` `windows`, and `ownedOnAaa` reads the rosters snapshot's `teams`. Live with the next jobs
   deploy (his PC while Actions is at its limit); no deploy of its own.
 
+**Dec 21** (Mon, 5:07 PM PST; the thread "Plan Gwinnett's free-agent bids")
+- On "Merge the $274M ceiling and the rewritten bid list (PR 270)?": **"Merge now"** (his card; not "Hold for now"). PR
+  #270 merged (main b080434); live with the PC deploy of 8:13 PM PST (20261222.1).
+
 **Dec 21** (Mon, 5:36-6:02 PM PST; the project chat)
 - "put the rest of my team besides ejiofor and peterson on the FODS trade block"; "when you post about kuzma i want you
   to say his deal and that i will keep up to half his salalry for the right deal". In the deadline plan

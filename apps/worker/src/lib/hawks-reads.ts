@@ -425,7 +425,7 @@ export const FODS_PAGE_KIND = "fods-page";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** The baseball side's read pages a capture may name (nothing there acts on a GET), and the query keys they take. */
 const BASEBALL_READ_PAGES = ["activity", "bids/pending", "bids/history", "waivers", "trade-block", "calendar", "standings", "team-control", "team-options", "qualifying-offers", "arbitration", "draft-room", "rule5-draft", "rule5/eligible", "fypd-lottery", "free-agents", "player-database", "lineup", "league/irl-financials", "prospects", "trophy-room", "matchups", "rotations", "stats/hitting", "stats/pitching", "past-standings", "past-brackets"];
-const BASEBALL_QUERY = "(league_id|year|transaction_type|team_id|sort|season|page|position)=[A-Za-z0-9_%.-]*";
+const BASEBALL_QUERY = "(league_id|year|transaction_type|team_id|sort|season|page|position|type|q|pos)=[A-Za-z0-9_%.-]*";
 export const FODS_CAPTURE_PATHS: readonly RegExp[] = [
   /^\/nba\/my-team$/,
   /^\/nba\/gleague-fa$/,

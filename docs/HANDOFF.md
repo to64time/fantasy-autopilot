@@ -543,10 +543,12 @@ Once the daily GM session runs (below), start from the later of this time and th
   request by Dec 16); merge the small fix PR (a request reads confirmed, never sent twice; jobs deploy after it).
   Tender accepts wait for the 2027 TC salary; non-tenders work now, on FODS's Team Control page, by Kyle.
 - **Gwinnett's free-agent bids** (Session 6x): PR #270, which raises the ceiling to $274M (his card "Go to $30M over
-  ($274M)", Dec 16 8:56 PM PST) and rewrites the bid list on the new values, merged Mon Dec 21 about 5:10 PM PST; it goes
-  live with the one PC deploy (his card "Deploy
-  from my PC": GitHub refuses Deploy jobs for the $0 Actions budget). Remote Control needs the
-  `C:\Users\Stack\fantasy-autopilot` folder added first (only the PDS folder is listed).
+  ($274M)", Dec 16 8:56 PM PST) and rewrites the bid list on the new values, merged Mon Dec 21 about 5:10 PM PST (his
+  card "Merge now"), live since the PC deploy of Dec 21 8:13 PM PST (20261222.1). **Its first plan (Tue Dec 22, 9:01 AM
+  PST) found no target in AAA's pool**: FODS's free-agent table puts a sort arrow in the sorted column's header ("Name
+  ▲"), which the reader did not know, so every target read "not a free agent". The fix PR (Session 7h: arrows dropped,
+  the search sent as FODS's own form, a table the reader does not know now an error) waits on his merge and one more
+  jobs deploy; until then no bid is proposed and none could be sent.
 - **Justin (baseball)**: does a lineup start 1 SP (FODS's Lineup page) or 2 (the CBA)? Gwinnett's lineup uses 1 until
   he says (`docs/BASEBALL-LINEUPS.md`).
 - **The $0 Actions budget** (Session 6i; his card Dec 11, 8:04 AM PST: "Yes, I'll set the $0 budget"): he sets it
