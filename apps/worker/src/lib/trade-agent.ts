@@ -187,7 +187,7 @@ export interface DeadlinePitches {
 
 /** Who the pitches go to: the league talk's DMs and Kyle's owners list (leagues/hawks/slack.json). */
 export interface PitchRouting {
-  talk?: Pick<LeagueTalk, "posts">;
+  talk?: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">>;
   owners?: Record<string, string>;
 }
 
@@ -220,7 +220,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
     if (v.outcome === "ask" || v.outcome === "act" || v.outcome === "veto") {
       const id = v.journalId;
       if (!to) {
-        if (id) await recordDecisionResult(db, id, `not sent: no DM with ${p.team}'s owner on record (add him to leagues/hawks/slack.json owners)`);
+        if (id) await recordDecisionResult(db, id, `not sent: no DM with ${p.team}'s owner on record and no one Slack member named for the team (add him to leagues/hawks/slack.json owners)`);
         outcomes.push("no recipient");
         continue;
       }

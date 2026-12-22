@@ -44,7 +44,13 @@ const seller = (): BrainstormTeam => ({
   timeline: "middle",
   payroll: 180_000_000,
   // A thin roster (a seller): the picks and a vet coming back reach its lineup.
-  players: [...depth("s", 5, 600, 6_000_000), player("star", [900, 1200, 1500, 1700, 1800], { name: "Young Star", age: 22, salary: 14_000_000 })],
+  // Its young core (`YOUNG_CORE`: the two best rising players) is never asked for; Young Star is the next one.
+  players: [
+    ...depth("s", 5, 600, 6_000_000),
+    player("star", [900, 1200, 1500, 1700, 1800], { name: "Young Star", age: 22, salary: 14_000_000 }),
+    player("core1", [1000, 1400, 1800, 2000, 2100], { name: "Franchise One", age: 21, salary: 12_000_000 }),
+    player("core2", [950, 1300, 1700, 1900, 2000], { name: "Franchise Two", age: 20, salary: 10_000_000 }),
+  ],
   picks: [],
   shopping: ["Young Star"],
 });
@@ -477,6 +483,13 @@ describe("the buyer screen (Kyle's build D, Dec 3 2026: \"Picks first\", \"Sell 
     expect(kuz.rows.at(-1)).toMatchObject({ teamId: "emp", deal: "none", reason: "Empty has nothing to send back: no picks, rising young players or salary to match" });
   });
 
+  it("never asks a team for its young core (Kyle, Dec 22 2026: realistic asks)", () => {
+    const b = brainstormTrades(input());
+    const asked = [...b.ideas.flatMap((i) => i.versions.flatMap((v) => v.get)), ...b.buyers!.screens.flatMap((s) => s.rows.flatMap((r) => r.version?.get ?? []))];
+    expect(asked).not.toContain("core1");
+    expect(asked).not.toContain("core2");
+  });
+
   it("ranks deals that cost them nothing first, then firsts back, then the picks' value, then my gain", () => {
     const row = (o: Partial<BuyerRow>): BuyerRow => ({ teamId: "t", deal: "expected", firsts: 0, seconds: 0, pickValue: 0, fits: [], takeBack: [], notes: [], ...o });
     const rows = [
@@ -521,7 +534,7 @@ describe("the buyer screen (Kyle's build D, Dec 3 2026: \"Picks first\", \"Sell 
     // Every version for the seller costs it: its thin roster cannot spare a player for Cam Thomas.
     const b = brainstormTrades(input());
     expect(b.buyers!.screens.map((s) => s.rows.find((r) => r.teamId === "sel")!.deal)).toEqual(["best-for-you", "best-for-you"]);
-    expect(b.buyers!.screens[0]!.rows.find((r) => r.teamId === "sel")!.reason).toBe("no version leaves Seller even: of those that gain you anything, the one that costs them least costs them 11.07 a game");
+    expect(b.buyers!.screens[0]!.rows.find((r) => r.teamId === "sel")!.reason).toBe("no version leaves Seller even: of those that gain you anything, the one that costs them least costs them 9.63 a game");
     for (const s of b.buyers!.screens) {
       for (const r of s.rows.filter((x) => x.deal === "best-for-you")) {
         const counter = inquiryCounters(input(), { teamId: r.teamId, focusId: s.focus.id })!;

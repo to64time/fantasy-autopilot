@@ -58,6 +58,8 @@ export interface TalkUser {
   displayName: string;
   realName?: string;
   isBot?: boolean;
+  /** A deactivated account: never a team's member to write to. */
+  deleted?: boolean;
 }
 
 export interface TalkTeam {
@@ -128,6 +130,12 @@ export interface TeamTalk {
   name: string;
   /** The Slack names seen posting for this team. */
   owners: string[];
+  /**
+   * The Slack user ids whose names point to this team by the same rule as a post's author (Kyle's `owners` list first,
+   * then a unique franchise match), from the workspace's whole member list, so an owner who never posted in the window
+   * can still be reached: the trade agent's DM to a team it has no chat with (Dec 22 2026).
+   */
+  ownerIds?: string[];
   posts: number;
   lastAt?: string;
   /** Players shopped in the window, newest post first, with the post's date. */
@@ -739,6 +747,12 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
 
   const teams: TeamTalk[] = o.teams.map((t) => ({ teamId: t.teamId, name: t.name, owners: [], posts: 0, shopping: [], needs: [], offers: [], openToAll: false, deals: [], dms: 0 }));
   const byTeam = new Map(teams.map((t) => [t.teamId, t]));
+  for (const u of o.users ?? []) {
+    if (u.isBot || u.deleted || !/^[UW][A-Z0-9]{6,12}$/.test(u.id)) continue;
+    const team = ownerTeam(u.id, undefined).team;
+    const t = team && team.teamId !== o.myTeamId ? byTeam.get(team.teamId) : undefined;
+    if (t && !(t.ownerIds ??= []).includes(u.id)) t.ownerIds.push(u.id);
+  }
   const unmatchedOwners = new Map<string, number>();
   const channels = new Map<string, LeagueTalk["channels"][number]>();
   const agentPosts: LeagueTalk["agentPosts"] = [];
