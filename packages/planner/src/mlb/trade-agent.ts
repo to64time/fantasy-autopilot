@@ -25,11 +25,16 @@ const sheetPlayer = z.object({
   fodsId: z.string().min(1).optional(),
   /** The share of his salary Gwinnett keeps paying (the CBA: "teams can elect to cover a player's salary up to 50%"). */
   cover: z.number().gt(0).max(0.5).optional(),
+  /**
+   * A draft pick, not a player (the draft day board's offer for another team's competitive-balance pick; the CBA trades
+   * no regular pick): checked against the draft room by the board that made it, never against a roster.
+   */
+  pick: z.object({ overall: z.number().int().positive(), round: z.string().optional() }).optional(),
 });
 const m = z.number().nullable();
 const sheetOffer = z.object({
   key: z.string().min(3),
-  source: z.enum(["package", "idea", "alternative", "move", "deadline"]),
+  source: z.enum(["package", "idea", "alternative", "move", "deadline", "draft"]),
   kind: z.enum(["get", "move"]),
   team: z.string().min(1),
   teamId: z.string().optional(),
@@ -308,6 +313,7 @@ const DAY = 86_400_000;
 const PENDING = new Set(["proposed", "awaiting_approval", "alerted", "submitted"]);
 
 function onRoster(p: TradeSheetPlayer, r: RosterView | undefined): boolean {
+  if (p.pick) return true; // a draft pick: the draft day board checked it against the room the same day
   if (!r) return false;
   if (p.fodsId) return r.ids.has(p.fodsId);
   return r.names.has(nameKey(p.name));
@@ -414,7 +420,7 @@ export function pickPitches(input: PickInput): PickResult {
     // Still true on FODS.
     const gone = o.give.find((p) => !onRoster(p, input.gwinnett));
     if (gone) { skip(`${gone.name} is no longer on Gwinnett's roster`); continue; }
-    if (o.get.length) {
+    if (o.get.some((p) => !p.pick)) {
       const theirs = rosterOf(o);
       if (!fresh(theirs)) { skip(`no recent read of ${o.team}'s roster`); continue; }
       const left = o.get.find((p) => !onRoster(p, theirs));

@@ -105,6 +105,34 @@ entries as they were written.
 - The tender list stays as written (Blanco tendered, McArthur declined) although the v1 planner flips the two: the
   spring plan scores 5,661 either way and Blanco is the better depth.
 - Not live until the one PC deploy (Remote Control needs the fantasy-autopilot folder; only PDS is listed).
+---
+
+## Session: Gwinnett's rookie draft day board — Wed Dec 16, 2026, from about 7:15 PM PST: the branch `claude/project-thread-eu2oa8`
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's six baseball builds; this
+  thread's item: "Rookie draft day. A live board that updates as picks are made and suggests trading up or down".
+- Found: the CBA trades no regular pick ("Regular draft picks CANNOT be traded"; competitive-balance picks only, by the
+  team given them), so "trading up or down" can only mean another team's CB pick. The draft is not scheduled: FODS's
+  draft room is closed, the FYPD lottery page 404s since the rollover, Justin tied the draft to filling the league (full
+  since Dec 10). Gwinnett picks 19-28 (a division winner out before the final). The draft questions went into Q10 of
+  the questions for Justin (that thread, still unsent).
+- `mlb/studies/PREREG-fypd-v1.md` committed and pushed (36c3b14) before the run: does the curve read at the pick a
+  player's real bonus would buy rank outcomes better than at his own pick? 2017-2019 classes, 1,040 picks: Spearman
+  0.3345 vs 0.3257, +0.009 (needed +0.02), better in 2 of 3 years: the pick stays (`mlb/models/fypd-v1.json`).
+  `fa-mlb fypd` writes `fixtures/models/mlb-fypd-2026.json` (565 signed picks, bonus, slot, value; the slot table).
+- Built: `@fa/planner` `mlb/draft-day.ts` (the room read by words, Gwinnett's picks and pool, the pick to make over 200
+  seeded simulations with an exact knapsack over the pool for the later picks, only players with a 15% or better chance
+  of lasting, σ learned from the room's picks, a plan per slot 19-28 before the order is known, pushes at 3, 1 and 0
+  picks away and for each pick made, CB-pick offers when both sides gain, the read cadence); the worker's
+  `baseball-draft` task started by `scans-dispatch` (the morning build from the desk's read, live reads of
+  `/baseball/draft-room` while open hourly 7 AM-11 PM PT and every 15 minutes near Gwinnett's pick, an evening check and
+  a check after a commissioner Slack post while closed); draft offers first in the trade agent's sheet with a 3-hour
+  Approve and a send-time check that the pick is still to come; `/baseball/draft`. 22 planner tests, 7 worker tests.
+- On the slot reading (real 2026 slot values as the pool): slot 19 $44.1M of value for $9.18M, slot 24 $37.6M for
+  $6.96M of $8.18M, slot 28 $36.3M for $6.12M of $7.44M; mostly college after the first round.
+- Not live until merged and the jobs deploy (Deploy jobs refused by the Actions spending limit until Jan 1: Kyle's PC
+  deploy or Jan 1). No migration, no new secret. Browserless: about 30 units a month while the room is closed.
+
+---
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball

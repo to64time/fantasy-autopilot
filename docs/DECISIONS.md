@@ -1079,6 +1079,15 @@ Kept verbatim so nothing of the old wording is lost.
   `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
   Musgrove + Hall); `trades.realism.coreAllowed` stays empty.
 
+**Dec 16** (Wed, about 7:14 PM PST; the project chat, then the thread "Build the rookie draft day board")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's six baseball builds; item 6 is
+  the rookie draft day board ("A live board that updates as picks are made and suggests trading up or down";
+  `packages/planner/src/mlb/draft-day.ts`, `apps/worker/src/lib/baseball-draft.ts`, `docs/BASEBALL-DRAFT-DAY.md`).
+  Kyle makes each pick on FODS; the only trade it can suggest under the CBA is for another team's competitive-balance
+  pick, sent as his DM only after his Approve (the trade agent, his Dec 11 card "Slack DM as you"). Its readings until
+  Justin answers (slot 24 of 19-28, a straight order, the real draft's slot values as the pool, a CB pick bringing its
+  slot money) are the build's picks in `leagues/baseball/draft.json`: his word or Justin's changes them.
+
 **Dec 16** (Wed, about 7:08-7:15 PM PST; the threads "Pull the pitch-level history" and "Plan Gwinnett's free-agent bids", then the project chat and the thread "Rebuild player values on the new models")
 - On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST). Pitcher rates v1 in every
   `fa-mlb` tool (`mlb/models/pitcher-rates.json`, `docs/MLB-PITCHES.md`).

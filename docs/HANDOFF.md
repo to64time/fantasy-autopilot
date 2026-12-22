@@ -92,6 +92,17 @@ Once the daily GM session runs (below), start from the later of this time and th
   Marte in the 2028 winter (2029-30 at $22.8M) and Holliday in the 2029 winter (2030-36, about $13.1M), no
   restructure needed. 2028 under the line resets the repeat-offender count; 2029 is the reload ($128.5M of room, 2nd in
   the NL East on contracts held). Five questions for Justin in `money-plan.json`.
+- **Gwinnett's rookie draft day board** (Dec 16 evening, the PR on `claude/project-thread-eu2oa8`; live once merged,
+  the jobs deploy (a PC deploy while Actions is at its limit) and Vercel builds; no migration, no new secret;
+  `docs/BASEBALL-DRAFT-DAY.md`). Kyle: "lets do all of them. take your time and build them correct" (item 6). The CBA
+  trades no regular pick, so "trading up or down" is only another team's competitive-balance pick (both sides gaining,
+  through the trade agent on his Approve, never sent once the pick is made). `scans-dispatch` starts `baseball-draft`:
+  the morning board from the desk's read of FODS's draft room (closed on Dec 16: a plan for each slot 19-28, slot 24
+  $37.6M of value for $6.96M of an assumed $8.18M pool); once the room opens, live reads hourly 7 AM-11 PM PT, every 15
+  minutes near Gwinnett's pick, the pick to make over simulated drafts inside the pool, pushes at 3, 1 and 0 picks
+  away. Values: the draft curve at the pick (study fypd-v1: the real bonus did not rank better); class file
+  `fixtures/models/mlb-fypd-2026.json` (`fa-mlb fypd`). `/baseball/draft`. The room's layout is unknown until it opens:
+  an unreadable room is kept as `baseball-draft-room-html` for a session to fit `readDraftRoom`.
 - **The pitch-level history and pitcher rates v1** (Session 6u, PR #258 merged Dec 16 7:08 PM PST on Kyle's card "Merge it
   now"; live for every `fa-mlb` run; the report's `fixtures/models/mlb-values-2027.json` (rebuilt on it in the PR) rides the next
   deploy; `docs/MLB-PITCHES.md`). Kyle: "start building them all if you can" (item 2), his card "Pull it from the cloud
@@ -433,6 +444,10 @@ Once the daily GM session runs (below), start from the later of this time and th
 - **Gwinnett's news watch** (the news-watch session): PR #267 is merged; the one jobs deploy (his PC: `pnpm run deploy`
   in `apps/worker`) and Vercel for `/baseball/news`. Who is watched beyond the roster and targets is his to add
   (`leagues/baseball/news.json` `extra`); the push threshold (3) and the role numbers are the build's picks.
+- **The draft day board**: merge its PR, then one jobs deploy (PC deploy or Jan 1) and Vercel. Justin's answers on the
+  draft (start, FODS's room, the pick clock, Gwinnett's slot, straight or snake, the pool table, CB picks and their
+  money, leftover pool) are Q10 of the unsent questions; set `leagues/baseball/draft.json` `order.slot` /
+  `pool.amount` / `cbPicks.addPool` by hand when he answers.
 - **Gwinnett's money plan** (Session 6x): merge PR #264 (it rides the next jobs deploy, a PC deploy while Actions is at
   its limit, and Vercel for `/baseball/money`). His call: release Woodruff, Cortes and Winker (FODS's waiver form, his
   to make; before the bids land saves 2027 money too, else by Dec 11 2027). Five CBA questions for Justin, unsent.

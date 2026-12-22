@@ -10,6 +10,7 @@
   fa-mlb money [--write-fixture fixtures/models/mlb-money-2027.json]
                                      Gwinnett's payroll 2027-2031: tax room each season, releases, extensions,
                                      restructures (docs/BASEBALL-MONEY.md)
+  fa-mlb fypd [--year 2026]          the draft class for the rookie draft day board (fixtures/models/mlb-fypd-2026.json)
   fa-mlb pitches pull [--until 07:00] [--minutes N] [--max-requests N] [--levels MLB,AAA] [--seasons 2015-2026]
                                      every MLB pitch since 2015 and Triple-A since 2022 from Savant, resumable
   fa-mlb pitches pack | status | build | verify --level MLB --season 2025
@@ -289,6 +290,22 @@ def cmd_prospects(client: PoliteClient, args) -> None:
         print(f"  {k}: {pth}")
 
 
+def cmd_fypd(client: PoliteClient, args) -> None:
+    """The 2026 class for the rookie draft day board (docs/BASEBALL-DRAFT-DAY.md): every signed pick with his real bonus
+    and his value (the draft curve read as studies/PREREG-fypd-v1.md chose), into fixtures/models/mlb-fypd-2026.json."""
+    from pathlib import Path
+
+    from . import fypd as F, scoring
+    rs = scoring.variant(scoring.load_ruleset(), "rule")
+    fx = F.build_fixture(client, rs, args.year, args.summary)
+    path = F.write_fixture(fx, Path(args.out) if args.out else F.FIXTURE)
+    top = sorted(fx["players"], key=lambda p: -p["valueM"])[:5]
+    print(f"{len(fx['players'])} signed {args.year} picks, reading '{fx['reading']}', $ a point "
+          f"{fx['inputs']['price_per_par']:,.0f}: {path}")
+    for p in top:
+        print(f"  #{p['pick']} {p['name']} ({p['kind']}, ${p['bonus'] / 1e6:.2f}M): ${p['valueM']:.1f}M")
+
+
 def _seasons(spec: str | None) -> list[int] | None:
     """"2015-2026" or "2024, 2025" as a list of seasons; no spec is None, which the callers read as every season.
     The one parser for `pitches pull` and `matchups pull` (audit B-61: a second copy without the None case replaced
@@ -438,6 +455,11 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("prospects")
     p.add_argument("--rosters", default=None)
     p.add_argument("--out", default="/mnt/project-files/mlb-prospects/")
+    p = sub.add_parser("fypd")
+    p.add_argument("--year", type=int, default=2026)
+    p.add_argument("--summary", default="/mnt/project-files/mlb-valuation/values-2027-rule-summary.json",
+                   help="the values run whose replacement rates and $ a point price the curve")
+    p.add_argument("--out", default=None, help="default: fixtures/models/mlb-fypd-2026.json")
     p = sub.add_parser("trades")
     p.add_argument("--season", type=int, default=2027)
     p.add_argument("--variant", choices=["rule", "observed"], default="rule")
@@ -483,7 +505,7 @@ def main(argv: list[str] | None = None) -> None:
     client = PoliteClient()
     {"probe": cmd_probe, "ids": cmd_ids, "txns": cmd_txns, "seed": cmd_seed, "asof": cmd_asof, "callups": cmd_callups,
      "values": cmd_values, "offseason": cmd_offseason, "money": cmd_money, "bids": cmd_bids, "trades": cmd_trades, "offers": cmd_offers,
-     "prospects": cmd_prospects, "spring": cmd_spring, "pt": cmd_pt, "pitches": cmd_pitches,
+     "prospects": cmd_prospects, "fypd": cmd_fypd, "spring": cmd_spring, "pt": cmd_pt, "pitches": cmd_pitches,
      "matchups": cmd_matchups}[args.cmd](
         client, args)
 

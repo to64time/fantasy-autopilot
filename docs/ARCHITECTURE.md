@@ -1647,6 +1647,47 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
 - `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.
 
+### Gwinnett's rookie draft day board (Dec 16 2026; `docs/BASEBALL-DRAFT-DAY.md`)
+- `mlb/` `src/fa_mlb/fypd.py` (`fa-mlb fypd --year`): the class file `fixtures/models/mlb-fypd-<year>.json` (every
+  signed pick of the year's Rule 4 draft: bonus, slot, the bonus's pick on the rounds 1-10 slot table, value at the pick
+  and at the bonus pick, the reading in use from `mlb/models/fypd-v1.json`; the slot table by overall pick) and the
+  fypd-v1 study's rows (`studies/fypd_v1.py`, `PREREG-fypd-v1.md`: the bonus did not rank outcomes better, the pick
+  stays).
+- `@fa/planner` `mlb/draft-day.ts` (subpath `mlb-draft-day`; pure): `parseClassFile`, `parseDraftConfig`
+  (`leagues/baseball/draft.json` + `desk.json`'s `myTeam` and `teams` as `franchises`), `pickNumber` ("1.05", "R2 P3",
+  "#12"), `readDraftRoom` (closed / open / done by words; pick tables by a player column with a pick or round column,
+  competitive-balance rows, the pool table or words, "on the clock"; `layoutKnown` false for an open room without a pick
+  table), `slotPicks`, `poolFromSlots`, `simQueue` (log real pick + σ noise), `bestFuture` (the exact knapsack over the
+  pool for the picks still to come: place q is there for the j-th pick when q − j ≥ the others' picks before it; the
+  most value over every number of picks made), `planFor` (σ = 0, the picks named), `observedSigma` (σ matched by
+  simulation to the room's picks), `weighCandidates` (shared seeded queues; every player's chance of lasting; candidates
+  past `LONG_SHOT` the pool can pay with the later picks made, ranked by value plus the expected best later picks),
+  `buildDraftBoard` (who is gone, Gwinnett's picks and pool, σ shrunk to the prior, the recommendation only from a live
+  readable open room, the slot plans before the order is known, the trades, the notes, the push), `draftTrades`
+  (another team's CB pick still to come: Gwinnett's gain with and without it and its slot money, the holder's value at
+  the pick, the cheapest one or two prospects between them), `draftSheetOffers` / `withDraftPitches` (the trade
+  agent's sheet, `source: "draft"`, the get a `pick`), `draftPush` (each event's key once: `open`, `next-<n>-<step>`,
+  `made-<n>`, `done`, `layout`), `draftReadDue` (the live read cadence), `draftSummary`.
+- `@fa/planner` `mlb/trade-agent.ts`: a sheet player may be a `pick` (never checked against a roster); source `draft`.
+- `apps/worker` `lib/baseball-draft.ts`: `loadDraftConfig`, `loadClassFile`, `startBaseballDraftIfDue` (from
+  `trigger/scans.ts` every 15 minutes: a live read when `draftReadDue` says so, key `baseball-draft-live-<quarter
+  hour>`, else the morning's desk build once today's desk read is in, key `baseball-draft-desk-<day>`; global scope;
+  live reads and failed reads (`baseball-draft-read-failed`) counted from the snapshots, the commissioner's newest Slack
+  post with "draft" or "FYPD" from the stored hourly read), `gatherDraft`, `readRoomLive` (`getBaseball` from
+  `lib/baseball-desk.ts`, now exported: `/baseball/draft-room` only), `runBaseballDraft` (a `baseball-draft` snapshot,
+  league null, period key the day, `source` room or desk; the room's HTML as `baseball-draft-room-html` once a day, or
+  hourly while unreadable; at most one push, notice id `baseball-draft-<year>-<first key>`, urgent for the clock and a
+  pick made, sent before the board is stored and its events left untold when it fails (the Dec 17 audit's B-19 pattern);
+  a failed live read pushed once a day while open), `draftPitches` (the newest open board's ideas, at most 2
+  hours old) and `draftPitchStillGood` (board under 3 hours old, room open, the pick not made or passed).
+  `trigger/baseball-draft.ts`: task `baseball-draft` (`{ live }`; the FODS concurrency slot; `push` group `intel`, kind
+  `baseball-draft`, path `/baseball/draft`, `dueBy` an hour out when urgent).
+- `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` puts `draftPitches` first (`withDraftPitches`), records a
+  draft pitch with `draftPick` and a 3-hour Approve; `sendBaseballPitches` passes a `check` that closes a draft pitch
+  expired once `draftPitchStillGood` says no. `lib/pitch-send.ts`: `PitchPayload.draftPick`, `recordPitch`'s
+  `expiresAt`, `sendSubmittedPitches`' `check` (after the "sending" check).
+- `apps/web` `app/baseball/draft/page.tsx`: the newest board, linked from `/baseball`.
+
 ### Gwinnett's news watch (Dec 16-17 2026; `docs/BASEBALL-NEWS.md`)
 - `@fa/ingest` `mlb/news.ts`: `mlbAllTransactionsUrl` / `parseMlbTransactions` (every level, one row per player and
   transaction id, the announced `date` and the `effectiveDate` apart; rows with no player left out), `mlbClubsUrl` /

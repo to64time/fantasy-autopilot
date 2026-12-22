@@ -48,6 +48,7 @@
     "./mlb-deadline": "./src/mlb/deadline.ts",
     "./mlb-bid-watch": "./src/mlb/bid-watch.ts",
     "./mlb-money": "./src/mlb/money.ts",
+    "./mlb-draft-day": "./src/mlb/draft-day.ts",
     "./mlb-news": "./src/mlb/news.ts"
   },
   "dependencies": {

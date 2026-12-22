@@ -68,7 +68,10 @@ Vries for Leo De Vries) keeps him off that list.
 ## Limits
 - The binned model ties players in tiers ($54.8M for every young AA hitter in the top rate quintile); it ranks better
   than age alone but does not tell two tier-mates apart. Scouting grades (FanGraphs, Pipeline) are not scraped.
-- The 2026 class is valued only by where it was drafted; a pick's real bonus is its cost, not part of its value.
+- The 2026 class is valued only by where it was drafted; a pick's real bonus is its cost, not part of its value. A
+  pre-registered study (fypd-v1, Dec 16 2026 PST) tested the bonus as a reading of value: on the 2017-2019 classes it
+  ranked outcomes at Spearman 0.3345 against the pick's 0.3257, short of the +0.02 needed, so the pick stays
+  (`docs/BASEBALL-DRAFT-DAY.md`, the live board on draft day).
 - 2010-2016 outcomes under 2027 scoring and prices; the minor-league rate has no quality starts (none in the
   summaries), read against its own level.
 - Open with Justin: Gwinnett's exact slot and the FYPD date, the bonus pool table, straight or snake, whether
