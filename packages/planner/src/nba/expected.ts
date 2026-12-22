@@ -27,8 +27,29 @@ export const AVAILABILITY_FACTOR: Record<string, number> = { OUT: 0, OFS: 0, GTD
  * hold: 0.5). The one table for today's expectation and the rest of season's next game (audit BUG-062: the rest of
  * season read "unknown" as healthy and GTD as half the healthy rate).
  */
-export function availabilityFactor(status: string): number {
+export function availabilityFactor(status: string, comment?: string): number {
+  if (status === "GTD" && comment) {
+    const cue = gtdCommentCue(comment);
+    if (cue) return GTD_CUE_FACTOR[cue];
+  }
   return AVAILABILITY_FACTOR[status] ?? 0.5;
+}
+
+/**
+ * P(plays) for a GTD player by the word in ESPN's short comment (docs/reviews/model-review-2026-12.md → GTD study;
+ * docs/NBA-MODEL.md → Round 6). Rates from ESPN's daily injury snapshots of the 2026-27 season through Dec 5 2026, joined to that day's box scores,
+ * GTD player-days with the cue word: probable 0.95 (n 87), questionable 0.56 (n 300), doubtful 0.03 (n 40). Walk-forward
+ * (rates learned on ISO weeks 43-45, Oct 19 – Nov 8; scored on weeks 46-49, Nov 9 – Dec 5): Brier 0.250 → 0.200. A comment with no clear cue keeps
+ * the flat GTD 0.5. Data with a source: re-learn monthly (`docs/reviews/model-review-2026-12/nba_gtd.py`).
+ */
+export const GTD_CUE_FACTOR = { probable: 0.95, questionable: 0.56, doubtful: 0.03 } as const;
+export type GtdCue = keyof typeof GTD_CUE_FACTOR;
+
+/** The cue word in an ESPN injury comment, checked doubtful → questionable → probable (the study's order). */
+export function gtdCommentCue(comment: string): GtdCue | undefined {
+  const s = comment.toLowerCase();
+  for (const c of ["doubtful", "questionable", "probable"] as const) if (s.includes(c)) return c;
+  return undefined;
 }
 
 export interface ExpectationInput {
@@ -93,7 +114,7 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
   if (!input.tipoff) return { expected: 0, perGame, availability: 0, games: played.length, note: "no game today", minutesFallback: placeholder };
   if (input.onIl) return { expected: 0, perGame, availability: 0, games: played.length, note: "on IL (FODS)", minutesFallback: placeholder };
   const status = input.injury?.fantasyStatus;
-  const availability = status ? availabilityFactor(status) : 1;
+  const availability = status ? availabilityFactor(status, input.injury?.comment) : 1;
   const why = status ? `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}` : "healthy";
   const unit = placeholder ? "min" : "pts";
   const note = `${why}; ${perGame.toFixed(1)} ${unit}/g over ${played.length}${prior}${placeholder ? "; minutes stand in for points until the scoring is fitted" : ""}`;
@@ -119,7 +140,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   let availability: number;
   let why: string;
   if (status) {
-    availability = availabilityFactor(status);
+    availability = availabilityFactor(status, input.injury?.comment);
     why = `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}`;
   } else if (fit.params.appearance && input.appearances?.length) {
     availability = tonightPlayRate(input.appearances, fit.params);

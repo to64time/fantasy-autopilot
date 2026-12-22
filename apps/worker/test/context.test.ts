@@ -106,6 +106,9 @@ describe("buildPlanInput", () => {
     expect(input.factsLastSeason.some((f) => f.id === allen[0]!.id && f.season === 2025)).toBe(true);
     expect(input.factsThisSeason.some((f) => f.id === "DEF:CIN" && f.week === 4)).toBe(true); // the games fixture has few Week 5 finals
     expect(input.streamingThreshold).toBe(1.5);
+    // Review D1's live Sleeper and ESPN reads are left out of the jobs (Dec 21 2026: no direct ESPN request from
+    // Trigger.dev's cloud; every ESPN read goes through Browserless): the plan carries no public projections.
+    expect(input.publicProjections).toBeUndefined();
     // Nothing was fetched (the cache was fresh), but this week's consensus rows and the rest-of-season page were kept.
     expect((await handle.db.select().from(snapshots)).map((s) => s.kind).sort()).toEqual(["ecr-ros", "ecr-weekly", "roster-import"]);
     // Earlier weeks come from the committed seed until the snapshots cover them: Oct 9 is the latest scrape before this one.

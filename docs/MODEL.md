@@ -1798,6 +1798,22 @@ and the tally line; `apps/pc-executor run --loop` re-imports rosters when the la
 `--reimport-hours` (default 6) or from another week. A played row keeps its pre-game projection and a bye row projects 0
 on the real Week 5 page (pinned in the connector's test).
 
+#### Changes (Dec 6, 2026; the December model review, `docs/reviews/model-review-2026-12.md`)
+- **The same-week rule, fixed.** Tuesday's plan opens the new week on last week's roster import. A player dropped
+  before the next run had only that run before his kickoff, so it was chosen and flagged the week "import from another
+  week" (weeks 8, 11 and 12). A run whose import is from another week is now skipped when picking each player's run (he
+  counts as no run before kickoff if none other precedes it); `SourceGrade.otherWeekRuns` says how many were skipped.
+  The counting rule itself is unchanged.
+- **Sleeper and ESPN (review D1): built, not read.** `sleeperPoints` / `espnPoints` in
+  `packages/planner/src/public-projections.ts` score their stat lines under the league's ruleset, and source-log
+  entries have `sleeper` / `espn` fields, but the jobs do not fetch either feed: merged on Dec 21 2026 (PR #229) without
+  the plan run's direct request, as every ESPN read from Trigger.dev's cloud goes through Browserless (its terms bar a
+  direct one; `docs/NBA-DATA-SOURCES.md`). The fields stay empty; a read through Browserless would fill them, and grading
+  them would wait for its own pre-registered study.
+- **The watchdog tells a stale roster import.** An NFL league in season (a plan run in the last 8 days) whose newest
+  roster import is over 24 hours old raises "No Yahoo roster import in 24 hours" once per stale stretch: Nov 2-19 2026
+  ran on old rosters with no alert.
+
 #### Evidence in hand (seed, never counted)
 `pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` (`docs/backtest/sources-seed.json`): ATMFL's `lineups_2026.csv`
 gives Yahoo's number for all 12 rosters (192 players a week); ours is rebuilt point in time with the live fit from the

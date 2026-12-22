@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 7b (the two leftover PRs) — Mon Dec 21, 2026, about 8:55-9:40 PM PST: the branch `claude/project-thread-mc3dek`
+- Kyle, 8:54 PM PST: "merge both" (PR #229, the model review's changes with #208 under it, stalled since Dec 8; PR
+  #232, Ask Memphis on his Approve, held since he paused Hawks builds on Dec 11).
+- Neither was in main. Both merged into main c32b14b with conflicts only in comments and docs: `context.ts` (the
+  roster read's age note, audit O-07), the watchdog's header list, CLAUDE.md's layout (the Pick Ledger line) and the
+  handoff's admin desk line.
+- Checked against newer work: the roster imports are fresh (newest Dec 21 3:31 PM PST), so the watchdog's new
+  roster-import alert does not fire at deploy; `pitch-send.ts` already sends `league_message`; the hawks row in the
+  database has no `league_message` level yet, so the Approve on Ask Memphis is refused until Set up database runs
+  (Actions blocked until Jan 1, or `pnpm db:seed` from his PC). Found: #229's D1 fetched Sleeper and ESPN straight from
+  the NFL plan run, the only direct ESPN request the jobs would make (every other goes through Browserless: Trigger.dev's
+  terms). Left out on the session's recommendation, the coordinator agreeing (card withdrawn): the fetch, its test
+  fixtures and assertions; the scoring helpers and the source-log fields kept, empty.
+- Checks: the full suite on the merged tree, 3,323 pass, 3 skipped, 1 fail: the audit's B-31 Ask Memphis test was
+  written for the `kyle` tier, now given the commissioner DM and the Approve step; it and `context.test.ts` (after the
+  D1 removal) re-run and pass; typecheck passes; no `mlb/` change.
+
+---
+
 ## Session 7a (protected picks and swaps in the Hawks' trade ideas) — Mon Dec 21, 2026, about 6:45-8:15 PM PST: the branch `claude/project-thread-9vgzha`
 - Kyle, 6:42 PM PST: "yes" to the coordinator's "Next I'd build protected picks and pick swaps for Hawks trades".
 - The rules from the source: Memphis's post in #league-announcements, Sun Dec 20 3:35 PM PST (copied to
@@ -1207,6 +1226,27 @@ entries as they were written.
   would send. Nothing is sent: `trade_pitch` is shadow.
 - Open for Kyle in the doc's comments: how messages go out (the GM session with the connector's tag, or a posting
   token), the G-League limits, and NFL lineups on a veto window.
+
+---
+
+## Session 5l (model review, then its changes) — Sun Dec 6, 2026, about 9 AM to 1:45 PM PST
+- Asked by Kyle: a read-only review of the NFL and NBA models through four lenses (code audit, point-in-time backtest of
+  this season, points left on the bench, public projections). Report: `docs/reviews/model-review-2026-12.md`. NFL weeks
+  7-12: ours MAE 4.23, Yahoo 4.47, blend 50/50 4.30; Kyle's lineups took 90.1% of the best. NBA: 96.2% of the best; GTD
+  players played 53.3%, and ESPN's comment word sorts them (probable 0.95, questionable 0.56, doubtful 0.03). Found:
+  ATMFL's three Claude scheduled tasks were setting the Yahoo lineup outside the ledger; no roster import Nov 2-19 with
+  no alert; the source grade's "same-week import" failed weeks 8, 11 and 12 on Tuesday's run alone.
+- Kyle: "start doing all hte changes". A1 the three ATMFL tasks paused (they can be resumed). B1 the watchdog's stale
+  roster import alert and the same-week fix (`gradeSources` skips other-week import runs, `otherWeekRuns`). C1 the GTD
+  comment cue (`GTD_CUE_FACTOR`, `gtdCommentCue`; today's expectation, the rest of season and the matchup odds), written
+  up as G1 with the ledger line: it was not pre-registered and read the 2027 holdout's play rates, said so up front. D1
+  Sleeper's and ESPN's weekly NFL projections fetched each run (free, fail-soft), scored under the league's rules and
+  logged per source-log entry; checked live on week 14 (Sleeper 2,183 of 3,305 rows mapped, every DEF; ESPN 340 of 340).
+- Not built: Fantrax's NBA projections. The roster read would need Fantrax's projection view (`seasonOrProjection`
+  `PROJECTION_0_41n_EVENT_PROJECTED_WEEKLY`), unverified, and the selection may stick on Kyle's own Fantrax view; it
+  needs a live check on his PC first.
+
+---
 
 ## Session 5k (#tradeblock asks) — Sun Dec 6, 2026, about 12:20 to 12:45 PM PST: two missed needs now parse
 - Asked by Kyle ("also read the #tradeblock"; then "can you check everything in slack every hour"). Found: the hourly
