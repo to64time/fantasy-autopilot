@@ -14,7 +14,7 @@ Once the daily GM session runs (below), start from the later of this time and th
 
 ## Live now
 - **The Hawks' finish odds passed their post-Dec 15 check** (FO-1c, Mon Dec 21 2026; `docs/NBA-FINISH-ODDS.md` → FO-1c;
-  `docs/backtest/nba-fo1c.json`; PR on `claude/project-thread-td4mx4`, no deploy, no migration). The one-time re-test
+  `docs/backtest/nba-fo1c.json`; PR #273 on `claude/project-thread-td4mx4`, no deploy, no migration). The one-time re-test
   of the live model (`nba-finish-v1`, M2: rosters × each manager's habit) on periods it had never seen: Brier 0.1843
   against the season's-rate fallback's 0.2137 (coin flip 0.25), 90% interval of the gap −0.041 to −0.017, so **M2
   stays and nothing changes live**. Before the look (pushed Dec 15, `1c17c9c`): periods 24-31 really run to Dec 18,
