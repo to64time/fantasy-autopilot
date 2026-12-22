@@ -1427,7 +1427,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   set; `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
 - `apps/worker` `lib/hawks-reads.ts`: the `fods-page` read also takes `/baseball/(roster|player)/<uuid>` and the
   baseball side's read pages (`/baseball`, `/baseball/<page>` from `BASEBALL_READ_PAGES`: the desk's and the deep
-  dive's, with only league_id, year, transaction_type, team_id, sort, season, page or position in the query; never a
+  dive's, with only league_id, year, transaction_type, team_id, sort, season, page, position, type, q or pos in the query (q and type since Dec 22 2026: the free-agent search as the moves run sends it); never a
   submit, accept, drop or extension path); `captureLeague` stores a baseball capture with no league (the Hawks'
   otherwise).
 - `apps/web` `app/baseball/page.tsx`: the newest `baseball-desk` snapshot ("Gwinnett desk"), linked from home.

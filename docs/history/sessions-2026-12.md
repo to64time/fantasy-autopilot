@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## Session 7h (Gwinnett's free-agent search after the deploy) — Tue Dec 22, 2026, about 9:45-10:40 AM PST: the branch `claude/project-thread-fw7vcs`
+- Kyle's card Mon Dec 21 5:07 PM PST, "Merge now": PR #270 (the $274M ceiling, the bid list on values v3) merged at
+  main b080434; FODS still had no AAA free-agent bid and no target signed, so the list stood. The audit thread's PC
+  deploy (8:13 PM PST, 20261222.1, main c32b14b) put it live.
+- The first morning plan on it (Tue 9:01 AM PST) had the $274M ceiling and the new list, and every target "not a free
+  agent in AAA on FODS yet". A capture of the free-agent list sorted by name (9:52 AM) showed why: the sorted column's
+  header carries an arrow and no link ("Name ▲"; "2026 Pts ▼" on the default sort), and the reader wanted a first
+  header of exactly "Name". The Dec 16 fix (the "2026 Pts" column) was right for the default sort; the search page
+  sorts otherwise.
+- Fix (`packages/connectors/fods/src/baseball-moves.ts`): `headersOf` drops sort arrows; the search is sent as FODS's
+  own form (`type=mlb&league_id=&q=&sort=points`); the free-agent search, the pending bids and the bid history throw
+  "FODS changed ..." when a table is there but none has the known headers (a page with no table is still the empty
+  state), so a new layout is a `readError` and never "not a free agent" or "nobody has bid" (the bid watch thread's
+  ask). The `fods-page` capture takes `type`, `q` and `pos` in a baseball query, so a named search can be captured.
+  Fixture `fixtures/baseball/fods/moves/free-agents-aaa-by-name-2026-12-22.html` (three rows of the real page).
+- Waits on Kyle's merge and one more jobs deploy; until then no bid is proposed, and an approved one could not be sent
+  (the executor finds the player with the same search).
+
 ## Session 7g (packages, Dependabot and the linter) — Mon Dec 21, 2026, about 9:47-10:45 PM PST: the branch `claude/project-thread-la82va`
 - Kyle, 9:47 PM PST: "do all 4", item 3 (audit H-23, H-24, H-25). Three other threads worked in the repo the same
   night (Gwinnett's planner, database protection, the Hawks' tabs), so the code edits are one token or one line each

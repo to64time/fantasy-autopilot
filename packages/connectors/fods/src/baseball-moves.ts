@@ -11,7 +11,8 @@
  *   when it ends (`#bid-countdown[data-end]`) and the Bid History (Team, Bid Points, Years, AAV, Date). On Kyle's own
  *   player the restructure form (`#restructureForm`: `player_id`, `team_id`, `from_year`, `to_year`, `amount` in steps
  *   of $10,000; the page's script posts it as FormData to `/baseball/restructure` and reads `{message}` or `{error}`).
- * - The free agents (`/baseball/free-agents?league_id=&q=`): Name (a `/player/<uuid>` link), Position, MLB Team, Status.
+ * - The free agents (`/baseball/free-agents?type=mlb&league_id=&q=&sort=points`): Name (a `/player/<uuid>` link),
+ *   Position, MLB Team, 2026 Pts (since the 2027 rollover), Status; the sorted column's header carries an arrow.
  *   A player's uuid is the league's own (the MLB league's Eduardo Rodriguez is not AAA's), so a bid goes only to a
  *   player found in AAA's own pool or AAA's pending bids.
  * - My Bids (`/baseball/bids/my-bids`): My Open Bids and Outbid, each a table or "You have no ...".
@@ -30,10 +31,18 @@ export const BASEBALL_RESTRUCTURE_URL = `${FODS_ORIGIN}/baseball/restructure`;
 export const BASEBALL_MY_BIDS_URL = `${FODS_ORIGIN}/baseball/bids/my-bids`;
 
 export const baseballPlayerUrl = (id: string) => `${FODS_ORIGIN}/baseball/player/${id}`;
+/**
+ * The free-agent search as FODS's own form sends it (read Dec 22 2026: `type=mlb`, the league, the name, the sort),
+ * ranked by 2026 points so the Name header carries no sort arrow (`headersOf` drops one anyway).
+ */
 export function baseballFreeAgentsUrl(leagueId: string, q?: string): string {
   const u = new URL("/baseball/free-agents", FODS_ORIGIN);
+  u.searchParams.set("type", "mlb");
   u.searchParams.set("league_id", leagueId);
-  if (q) u.searchParams.set("q", q);
+  if (q) {
+    u.searchParams.set("q", q);
+    u.searchParams.set("sort", "points");
+  }
   return u.toString();
 }
 export function baseballPendingBidsUrl(leagueId: string): string {
@@ -67,8 +76,24 @@ const mainOf = (html: string) => {
   const root = parse(html);
   return root.querySelector("main") ?? root;
 };
-const headersOf = (table: HTMLElement) => table.querySelectorAll("thead th").map((th) => txt(th));
+/**
+ * A table's header texts. The column a FODS list is sorted by carries an arrow and loses its link ("Name ▲",
+ * "2026 Pts ▼", read Dec 22 2026), so the arrow is dropped: a name-sorted free-agent search read as no table at all, and
+ * no target was found in the pool (Dec 22 2026, the first plan on the $274M list).
+ */
+const headersOf = (table: HTMLElement) => table.querySelectorAll("thead th").map((th) => clean(txt(th).replace(/[\u25B2-\u25BF\u2191\u2193\u21E7\u21E9]/g, "")));
 const rowsOf = (table: HTMLElement) => (table.querySelector("tbody") ?? table).querySelectorAll("tr").filter((tr) => tr.querySelectorAll("td").length > 0);
+/**
+ * A list page's table by its headers. A page with no table at all is FODS's empty state (no bids, no match); a page
+ * whose tables all have other headers is a layout this reader does not know, and says so rather than read as empty
+ * (Dec 22 2026: a sort arrow in the free-agent search's header read as "not a free agent" for every target).
+ */
+function listTable(html: string, what: string, match: (headers: string[]) => boolean): HTMLElement | undefined {
+  const tables = mainOf(html).querySelectorAll("table");
+  const table = tables.find((t) => match(headersOf(t)));
+  if (!table && tables.length) throw new Error(`FODS changed ${what}: its table's headers are ${headersOf(tables[0]!).join(" | ") || "(none)"}, not the ones this reader knows`);
+  return table;
+}
 
 /* ------------------------------------------------------------------ the player page ------------------------------------------------------------------ */
 
@@ -233,10 +258,7 @@ export interface BaseballFreeAgentRow {
  * missed, so no target was ever found in the pool.
  */
 export function parseBaseballFreeAgents(html: string): BaseballFreeAgentRow[] {
-  const table = mainOf(html).querySelectorAll("table").find((t) => {
-    const h = headersOf(t);
-    return h[0] === "Name" && h.includes("Position") && h.includes("Status");
-  });
+  const table = listTable(html, "the free-agent search", (h) => h[0] === "Name" && h.includes("Position") && h.includes("Status"));
   const out: BaseballFreeAgentRow[] = [];
   if (!table) return out;
   const h = headersOf(table);
@@ -275,7 +297,7 @@ export interface BaseballPendingBid {
 
 /** The pending bids table (`/baseball/bids/pending?league_id=`), typed. */
 export function parseBaseballPendingBids(html: string): BaseballPendingBid[] {
-  const table = mainOf(html).querySelectorAll("table").find((t) => headersOf(t).includes("High Bidder"));
+  const table = listTable(html, "the pending bids", (h) => h.includes("High Bidder"));
   if (!table) return [];
   const h = headersOf(table);
   const out: BaseballPendingBid[] = [];
@@ -326,10 +348,7 @@ export interface BaseballLeagueBid {
  * not read are left out.
  */
 export function parseBaseballBidHistory(html: string, o: { minAav?: number } = {}): BaseballLeagueBid[] {
-  const table = mainOf(html).querySelectorAll("table").find((t) => {
-    const h = headersOf(t);
-    return h.includes("Player") && h.includes("Team") && h.includes("Bid Points") && h.includes("Date");
-  });
+  const table = listTable(html, "the bid history", (h) => h.includes("Player") && h.includes("Team") && h.includes("Bid Points") && h.includes("Date"));
   if (!table) return [];
   const h = headersOf(table);
   const at = (tds: HTMLElement[], label: string) => tds[h.indexOf(label)];
