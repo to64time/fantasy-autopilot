@@ -26,6 +26,10 @@ entries as they were written.
 - H-25: typescript-eslint's `no-floating-promises` and `no-misused-promises` found no unawaited promise in 928 files
   (a planted one in the worker was caught, so the types reach across packages); 25 unused imports or locals and one
   push button's async handler fixed. Biome was tried too: 18 of the same unused imports, no promise rule hit.
+- Tue Dec 22, about 7:50 AM PST, bringing the PR up to date after PRs #282 and #279: 6 tests of Gwinnett's trade agent
+  and draft board failed on main too. Cause: `planBaseballPitches` judged each pitch on the wall clock, not the run's
+  (`decideAndRecord` got no `now`), so before 8 AM PT the tests' 10 AM pitch fell in Gwinnett's quiet hours (11 PM-8 AM)
+  and waited. One line fixed (`state.now = deps.now`); in the jobs the two clocks are the same moment.
 - Checks: `pnpm check` in the container (see the PR).
 
 ## Session 7e (the Hawks' tabs in groups, audit U-04) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-toxloh`
