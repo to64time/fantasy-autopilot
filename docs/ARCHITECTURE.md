@@ -266,7 +266,7 @@ When a change alters what a section below says, update the section in the same c
   2026; subpath `nba-brainstorm`): `nba/brainstorm.ts` `brainstormTrades` (sell: the contracts ending this season and
   `trades.sell.names` for picks, young players or salary back; buy: a player a team shops on Slack who fits 2029-30,
   for our picks and expiring salary; absorb: a bad contract from a team over apron 2 with picks or a young player
-  attached; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
+  attached; never a team's young core, its two best rising players, `YOUNG_CORE`, Dec 22 2026; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
   timeline, their currency (picks, rising young players) at the league's ×0.9 and one first at most in the expected
   version, two in the ask (Kyle, Nov 5 2026, "going rate + cap"; `isCurrency`, `MAX_FIRSTS_EXPECTED`); Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
   when a version fails on salary, flagged; picks by their round (`nba-dynasty-v1.2`, Nov 5 2026: the round's outcome spread in a lineup, `docs/BRAINSTORM-STUDY.md` → B1), a rebuilder's first a tie-break; the Red

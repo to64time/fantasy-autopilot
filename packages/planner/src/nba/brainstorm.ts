@@ -759,16 +759,26 @@ function keepHalfOf(input: BrainstormInput, team: BrainstormTeam, focus: Brainst
 }
 
 /**
+ * A team's young core: its best rising young players by the compete season's value, this many, never asked for (Kyle,
+ * Dec 22 2026, the trade push: "realistic" asks; the night before, Kuzma's ideas asked Cleveland for Paolo Banchero,
+ * Chicago for Franz Wagner and the Lakers for Scottie Barnes, and a bench guard bought New Orleans's Cameron Boozer: no
+ * GM trades the two young players he is building around for a vet, whatever our model makes of their salaries).
+ */
+export const YOUNG_CORE = 2;
+
+/**
  * What a team can send back for one of ours (the sell's returns): up to two of its picks, alone or with one of its
  * rising young players or one of its cheapest salaries (filler for matching), or a young player alone or with filler.
- * The young players and the filler are four each at most.
+ * The young players and the filler are four each at most; its young core (`YOUNG_CORE`) is neither.
  */
-function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: BrainstormAsset[]; returns: BrainstormAsset[][] } {
+function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: BrainstormAsset[]; core: BrainstormAsset[]; returns: BrainstormAsset[][] } {
   const compete = competeOf(input);
   const competeValue = (a: BrainstormAsset) => a.values[compete.k] ?? 0;
   const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
-  const young = [...team.players].filter((a) => isRising(input, a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
-  const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
+  const rising = [...team.players].filter((a) => isRising(input, a)).sort((a, b) => competeValue(b) - competeValue(a));
+  const core = rising.slice(0, YOUNG_CORE);
+  const young = rising.slice(YOUNG_CORE, YOUNG_CORE + 4);
+  const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a) && !core.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
   const returns: BrainstormAsset[][] = [];
   for (const ps of subsets(team.picks, 2)) {
     returns.push(ps);
@@ -787,7 +797,7 @@ function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: Bra
     for (const f of filler) returns.push([f, t]);
     for (const p of team.picks) if ((t.terms?.kind === "swap" || p.pick?.round === 2) && !picksClash([t, p])) returns.push([t, p]);
   }
-  return { young, returns };
+  return { young, core, returns };
 }
 
 /**
@@ -1070,7 +1080,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
   const competeValue = (a: BrainstormAsset) => a.values[compete.k] ?? 0;
   for (const team of input.teams) {
     const theirPicks = team.picks;
-    const { young, returns } = sellReturns(input, team);
+    const { young, core, returns } = sellReturns(input, team);
 
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
     if (sells.length) buyerTeams.push(buyerTeam(input, team));
@@ -1121,7 +1131,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
 
     // ---- Absorb: a team over apron 2 dumps a contract, with picks or a young player attached ----
     if (input.apron2 !== undefined && team.payroll !== undefined && team.payroll > input.apron2) {
-      const bad = [...team.players].filter((a) => (a.salary ?? 0) >= 10_000_000 && !young.includes(a)).sort((a, b) => (a.values.reduce((s, v) => s + v, 0) / a.salary!) - b.values.reduce((s, v) => s + v, 0) / b.salary!).slice(0, 2);
+      const bad = [...team.players].filter((a) => (a.salary ?? 0) >= 10_000_000 && !young.includes(a) && !core.includes(a)).sort((a, b) => (a.values.reduce((s, v) => s + v, 0) / a.salary!) - b.values.reduce((s, v) => s + v, 0) / b.salary!).slice(0, 2);
       const outSets = subsets(sells, 2);
       for (const focus of bad) {
         const banned = wrongPlayers("absorb", focus.name);

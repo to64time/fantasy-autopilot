@@ -90,16 +90,20 @@ export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply" | "ask" | "gm"
 
 /**
  * Where a pitch to a team goes: Kyle's newest DM conversation with that team's owner, as the league talk matched it,
- * else the owner's Slack user id from `leagues/hawks/slack.json` `owners` (Kyle's own list). None: the pitch is not
- * sent (never a guess at who owns a team).
+ * else the owner's Slack user id from `leagues/hawks/slack.json` `owners` (Kyle's own list), else the one Slack member
+ * whose name the league talk matched to the team (`ownerIds`: the franchise in his Slack name, the rule every post's
+ * author is matched by). None, or two: the pitch is not sent (never a guess at who owns a team).
  */
-export function pitchRecipient(teamId: string, talk: Pick<LeagueTalk, "posts"> | undefined, owners: Record<string, string> = {}): string | undefined {
+export function pitchRecipient(teamId: string, talk: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">> | undefined, owners: Record<string, string> = {}): string | undefined {
   const dms = (talk?.posts ?? []).filter((p) => p.channel.kind === "dm" && p.withTeamId === teamId && /^D[A-Z0-9]{6,12}$/.test(p.channel.id));
   const ids = new Set(dms.map((p) => p.channel.id));
   if (ids.size === 1) return [...ids][0];
   if (ids.size > 1) return [...dms].sort((a, b) => b.at.localeCompare(a.at))[0]!.channel.id;
   const users = Object.entries(owners).filter(([k, t]) => t === teamId && /^[UW][A-Z0-9]{6,12}$/.test(k)).map(([k]) => k);
-  return users.length === 1 ? users[0] : undefined;
+  if (users.length) return users.length === 1 ? users[0] : undefined;
+  // No chat and no listed owner: the one Slack member whose name points to the team (two co-owners: nobody, never a guess).
+  const named = (talk?.teams ?? []).find((t) => t.teamId === teamId)?.ownerIds ?? [];
+  return named.length === 1 ? named[0] : undefined;
 }
 
 /** A message cut at a word for a one-line summary ("…" when cut). */

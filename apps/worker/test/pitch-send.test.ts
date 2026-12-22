@@ -50,6 +50,13 @@ describe("pitchRecipient", () => {
     expect(pitchRecipient("den", { posts: [] }, { U0775H13VJ4: "den", U0999999XX: "den" })).toBeUndefined();
     expect(pitchRecipient("den", undefined, {})).toBeUndefined();
   });
+  it("then the one Slack member named for the team, never one of two co-owners", () => {
+    const team = (ownerIds: string[]) => ({ posts: [], teams: [{ teamId: "sas", ownerIds }] as never });
+    expect(pitchRecipient("sas", team(["U0SPURS01"]))).toBe("U0SPURS01");
+    expect(pitchRecipient("sas", team(["U0SPURS01", "U0SPURS02"]))).toBeUndefined();
+    // Kyle's own list wins over a name match.
+    expect(pitchRecipient("sas", team(["U0SPURS01"]), { U0SPURS09: "sas" })).toBe("U0SPURS09");
+  });
 });
 
 describe("a pitch behind Kyle's Approve", () => {

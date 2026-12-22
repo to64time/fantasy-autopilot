@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7i (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:15 AM PST: the branch `claude/project-thread-u2ozbf`
+## Session 7j (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:45 AM PST: the branch `claude/project-thread-u2ozbf`
 - Kyle, 10:27-10:36 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all
   done" on the coordinator's list, which had "Summer plan fix: it still assumes teams will dump stars like Jokic on
   you". The coordinator later asked for two small fixes alongside (one PR: this thread pushes to its own branch only).
@@ -29,6 +29,24 @@ entries as they were written.
   so Topic's declined rookie deal is no Dec 31 extension (a keeper re-signs with Bird rights in the offseason, below
   the line it sells by the deadline).
 - `pnpm check` passed. Waits on Kyle's merge and one jobs deploy.
+
+## Session 7i (the Hawks' trade push to Jan 15) — Tue Dec 22, 2026, about 10:40 AM-11:30 AM PST: the branch `claude/project-thread-bnk7zj`
+
+Kyle, 10:27-10:37 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all
+done" to the coordinator's trade push (Kuzma and the block before Jan 15, Essengue's price). The first night on PR
+#230's prices showed two gaps, both fixed here:
+- **Pitches to a team Kyle never DM'd were never sent.** Last night's Kuzma pitch to San Antonio (Wiggins, keeping
+  $17.5M) and the Simmons pitch to Utah stopped at "no DM with ... owner on record": a pitch went only to a team with a
+  DM in the window (10 teams) or in `slack.json` `owners` (3). The league talk now keeps each team's `ownerIds`, every
+  Slack member whose name points to it by the rule each post's author is matched by (bots and deactivated accounts
+  left out), and `pitchRecipient` falls back to the one member (two: nobody). From the claude.ai Slack connector's
+  user search, one member each for San Antonio (Nick), Chicago, Brooklyn, Detroit, Miami, Milwaukee, Philadelphia,
+  Portland, Toronto; Utah has two ("Jazz (Bradley)", "Utah Jazz (Steve)"), so it still needs Kyle's word.
+- **Ideas asked teams for their young stars** (Banchero, Franz Wagner, Scottie Barnes for Kuzma; Cameron Boozer for
+  Lonzo Ball; Kon Knueppel for Keon Johnson). `YOUNG_CORE` = 2: a team's two best rising players are never asked for.
+`pnpm check` passed (see the PR).
+
+---
 
 ## Session 7h (Gwinnett's free-agent search after the deploy) — Tue Dec 22, 2026, about 9:45-10:40 AM PST: the branch `claude/project-thread-fw7vcs`
 - Kyle's card Mon Dec 21 5:07 PM PST, "Merge now": PR #270 (the $274M ceiling, the bid list on values v3) merged at

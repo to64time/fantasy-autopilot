@@ -28,6 +28,32 @@ const teams: TalkTeam[] = [
 const now = new Date("2026-10-28T21:00:00Z");
 const talk = () => parseLeagueTalk({ messages: fx.messages, conversations: fx.conversations, users: fx.users, teams, myTeamId: ATL, nicknames: { Wemby: "Victor Wembanyama" }, now, days: 30 });
 
+describe("each team's Slack members", () => {
+  it("lists every member whose name points to the team, posts or not; never Kyle's team or a bot", () => {
+    const t = parseLeagueTalk({
+      messages: [],
+      users: [
+        { id: "U0WIZARDS1", handle: "joey", displayName: "Washington Wizards (Joey)" },
+        { id: "U0DEN00001", handle: "sam", displayName: "Sam", realName: "Denver Nuggets (Sam)" },
+        { id: "U0DEN00002", handle: "nug2", displayName: "Nuggets co-owner" },
+        { id: "U0HAWKS001", handle: "kyle", displayName: "Atlanta Hawks (Kyle)" },
+        { id: "U0BOTBOS01", handle: "bot", displayName: "Boston Celtics bot", isBot: true },
+        { id: "U0NOBODY01", handle: "dave", displayName: "Dave" },
+        { id: "U0OLDWAS01", handle: "gone", displayName: "Washington Wizards (old)", deleted: true },
+      ],
+      teams,
+      myTeamId: ATL,
+      now,
+    });
+    const ids = (id: string) => t.teams.find((x) => x.teamId === id)?.ownerIds;
+    expect(ids(WAS)).toEqual(["U0WIZARDS1"]);
+    expect(ids(DEN)).toEqual(["U0DEN00001", "U0DEN00002"]);
+    expect(ids(ATL)).toBeUndefined();
+    expect(ids(BOS)).toBeUndefined();
+    expect(ids(DET)).toBeUndefined();
+  });
+});
+
 describe("owners to franchises", () => {
   const la: TalkTeam[] = [{ teamId: "lal", name: "Los Angeles Lakers", players: [] }, { teamId: "lac", name: "LA Clippers", players: [] }, { teamId: "nyk", name: "New York Knicks", players: [] }, { teamId: "bkn", name: "Brooklyn Nets", players: [] }];
   it("matches the whole franchise name or exactly one nickname, else nothing", () => {
