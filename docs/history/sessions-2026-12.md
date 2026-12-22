@@ -6,6 +6,30 @@ entries as they were written.
 
 ---
 
+## Session 7i (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:15 AM PST: the branch `claude/project-thread-u2ozbf`
+- Kyle, 10:27-10:36 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all
+  done" on the coordinator's list, which had "Summer plan fix: it still assumes teams will dump stars like Jokic on
+  you". The coordinator later asked for two small fixes alongside (one PR: this thread pushes to its own branch only).
+- Replayed Dec 22's nightly snapshots (hawks-league, cap tables, My Team, pick ledger, rosters, contracts, offseason,
+  finish odds) through `summerUses`: the live plan to the dollar (fill: Jokic from Houston $57.7M with DAL's 2028 and
+  HOU's 2030 firsts, Murray from Sacramento $36.3M with SAC's 2029 and 2031 firsts, $15.1M left).
+- Cause: the going rate is a straight line (288 contracts, $12,084 a point, r² 0.343) that prices stars under what the
+  league pays them (top 24 by value: median $43.6M at about 2,451 points; the line $35.3M) and mid-tier players over
+  it, so every max star was "overpaid" and his team "gained" by shedding him even with two firsts. The league's 12
+  trades this season: every first bought a better player; no side paid any pick to move a player without a better one
+  back. Houston would save $27 of fee on Jokic's $57.7M.
+- Built: `paidToMove` (`nba/market.ts`), `marketMoves` (`nba/brainstorm.ts`), `leaguePay` / `payAt` and
+  `GoingRate.pay` (`nba/contracts.ts`), the realism gate in `absorbsFor` (stars by the market line or bought with a
+  first, `SUMMER_DUMP_LINE` luxury tax on committed books, firsts capped by `paidToMove`), league pay for free agents,
+  RFAs out of the fill (`SummerFill.restricted`, passed in step 4 with the reason), `realismNote`. Replay after: absorbs
+  White (MEM), Suggs (MIL), Aldama (GSW) with no picks, $24.5M of $109.1M left; Wembanyama (RFA, $41.2M at max) not
+  counted on; Luka priced $43.6M; 29 stars and 24 no-reason contracts left out.
+- Fixes: `cap-page.ts` `contractRow` skips `tc-tag` spans for the team (all 20 tagged Hawks read "TB" on Dec 22; the
+  team only reaches the Cap and Contracts tabs); `boardKind` + `front-office.json` `offseason.declinedRookieOptions`
+  so Topic's declined rookie deal is no Dec 31 extension (a keeper re-signs with Bird rights in the offseason, below
+  the line it sells by the deadline).
+- `pnpm check` passed. Waits on Kyle's merge and one jobs deploy.
+
 ## Session 7h (Gwinnett's free-agent search after the deploy) — Tue Dec 22, 2026, about 9:45-10:40 AM PST: the branch `claude/project-thread-fw7vcs`
 - Kyle's card Mon Dec 21 5:07 PM PST, "Merge now": PR #270 (the $274M ceiling, the bid list on values v3) merged at
   main b080434; FODS still had no AAA free-agent bid and no target signed, so the list stood. The audit thread's PC

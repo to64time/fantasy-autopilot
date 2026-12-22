@@ -152,7 +152,8 @@ When a change alters what a section below says, update the section in the same c
   (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs. Salaries
   (`cap-page.ts`, Oct 27): `parseMyTeamPage` (verified on the Oct 20 My Team page: space to each line, billing,
   MLE/BAE, capacity, every unit's contracts by season with FODS's option / QO / cap-hold colours, the picks with their
-  Stepien status), `parseRostersPage` (**verified on Kyle's read of Oct 30 2026**,
+  Stepien status; the NBA team is the name cell's faint span, never a `tc-tag` span, since FODS put its "TB" trade-block
+  tag before it in Dec 2026 and every listed player read as team "TB"), `parseRostersPage` (**verified on Kyle's read of Oct 30 2026**,
   `fixtures/hawks/fods/rosters-2026-10-30-southeast.html`: FODS's League Index, one card per franchise with each
   player's position and this season's salary only, "G-League Contract" rows, the player count and "2026 total", which
   is the active unit's payroll (the Hawks' equals My Team's; the G-League unit's salaries are listed but not in it);
@@ -492,7 +493,10 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   league sweep, `fetchJsonsInBrowser` one connection for every player), the call
   against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
-  Rosters page × the league map), next season's books; subpath `nba-contracts`). **Every contract in the league** (Kyle, Nov 30
+  Rosters page × the league map; since Dec 22 2026 with `pay`, what the league pays by value in 12 blocks, medians,
+  never falling: `leaguePay`, read by `payAt`), next season's books; a deal named in front-office.json
+  `offseason.declinedRookieOptions` is read as a rookie deal (`boardKind`: FODS shows a declined rookie option as a
+  standard deal ending with a cap hold), so it is never listed for a Dec 31 extension; subpath `nba-contracts`). **Every contract in the league** (Kyle, Nov 30
   2026: "League contracts page"): `@fa/planner` `nba/league-contracts.ts` (`leagueContracts`, subpath
   `nba-league-contracts`): each cap-table contract priced at the board's going rate season by season (worth, surplus
   this season and over the deal's own seasons, options in, holds and QOs out), a display grade by the average surplus a
@@ -523,7 +527,14 @@ free agents and re-signs priced as real contracts on the ruleset's `cap.contract
 rate on next season's value, max / min by tenure, four seasons at 5%, two from 38; `SummerUse.contract`, `most`,
 `restricted`), my coming draft's picks on my roster (`me.draftees`), the salary's charge (`SummerCharge`:
 `compete` default / `surplus` / `rate`; front-office.json `summer.charge`) and the free-agency plan (`fill`, re-graded
-as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.ts` since Dec 8 also the QO calendar
+as the roster fills, within the room `SummerInput.room` gives); since Dec 22 2026 the **realism check**
+(`SummerUses.realism`): an absorb never takes a player worth the market's line for a first or more on his next two
+seasons, nor one a first has bought here (`marketLine`, `realism.stars`), only from a team over `SUMMER_DUMP_LINE`
+(the luxury tax line) next season on its committed books (`realism.noReason` otherwise), with firsts only as many as a
+team here has paid to move a player (`marketMoves`, `nba/market.ts` `paidToMove`; none so far: seconds only), and none
+at all with no league trades read; a free agent's year 1 is the larger of the going rate's line and what the league
+pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the plan's fill skips RFAs
+(`SummerFill.restricted`, passed on the Cap tab with the reason)), `nba/offseason.ts` since Dec 8 also the QO calendar
 (`qualifyingOfferCalendar`, `qualifyingOffers`), the class's RFAs (`restricted`) and the draft board's picks
 (`OffseasonInput.board`), `nba/summer-plan.ts`
   (`summerPlan`: the holds with Kyle's switches (Keep / Renounce / Sign-and-trade; `SummerHoldRow.signAndTrade`, tonight's
@@ -1212,7 +1223,8 @@ Kept salary in the deadline plan (Dec 21 2026): `DeadlineSell.deal` / `keepUpTo`
 says the deal and the kept amount (`pitchMessage` `deal`, "his salary" when he is the only player sent).
 Kyle: "the trades you keep asking for are way to much"; his card "Apply all five fixes". `@fa/planner` `nba/market.ts`:
 `parseMarketTrade` / `marketTrades` (the feed's `*Trade*` lines, once each), `firstsLine` (the weakest player a first
-bought), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
+bought), `paidToMove` (Dec 22 2026: the most picks a side sent with a player for no better player and no pick back; the
+summer plan's cap on an absorb's firsts), `isPass` / `offerPasses` / `countPasses` / `passKey` (`PASSES_TO_STOP` 2). `nba/brainstorm.ts`: input `market`
 and `passes`; `marketValueOf`, `marketLine`, `sellFirstsCap` (0 firsts for an expiring deal or a player under the line,
 through `threeVersions`, `bestForYouOf`, the buyer screen and `inquiryCounters`); `evaluate` takes off their side the
 salary they take on past this season (`THEIR_SALARY_WEIGHT`, when `salaryCost` is given); a pass lowers the floor by
