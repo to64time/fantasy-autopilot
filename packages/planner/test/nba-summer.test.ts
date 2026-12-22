@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parseMyTeamPage } from "@fa/connector-fods";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { type BoardValue, type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type OffseasonInput, type SummerUse, contractBoard, offseasonPlan, parseHawksCalendar, parseTradeRules, rateWorth, renounceDraft, summerPlan, summerUses } from "../src/nba";
+import { type BoardValue, type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type OffseasonInput, type SummerUse, contractBoard, marketTrades, offseasonPlan, parseHawksCalendar, parseTradeRules, rateWorth, renounceDraft, summerPlan, summerUses } from "../src/nba";
 
 const root = join(__dirname, "../../../");
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
@@ -27,6 +27,8 @@ const SAL: Record<string, number[]> = {
   long: [8_000_000, 8_000_000, 8_000_000, 8_000_000, 8_000_000],
   good: [5_000_000, 5_000_000, 5_000_000, 0, 0],
   fa: [6_000_000, 0, 0, 0, 0],
+  star: [60_000_000, 60_000_000, 60_000_000, 0, 0],
+  book: [80_000_000, 80_000_000, 80_000_000, 80_000_000, 80_000_000],
 };
 for (let i = 0; i < 4; i++) SAL[`a${i}`] = [5_000_000, 5_000_000, 5_000_000, 0, 0];
 for (let i = 0; i < 7; i++) SAL[`d${i}`] = [6_000_000, 6_000_000, 6_000_000, 0, 0];
@@ -60,9 +62,23 @@ const dumper = (): BrainstormTeam => ({
   shopping: [],
 });
 
+/**
+ * Dumper with a max star and a big long deal: over the luxury tax line next season on its committed books ($209.0M), so
+ * it has a reason to pay to move a contract (the realism check, Dec 22 2026).
+ */
+const taxed = (): BrainstormTeam => ({
+  ...dumper(),
+  players: [...dumper().players, player("star", [2300, 2400, 2300, 0, 0], { name: "Star Max", salary: 60_000_000, through: "2028-29" }), player("book", [1500, 1500, 1500, 1500, 1500], { name: "Big Book", salary: 80_000_000, through: "2030-31" })],
+});
+
+/** The league's trades: a first bought Good Deal (the market's line for a first, 1980). */
+const feed = (...lines: string[]) => marketTrades(lines.map((x, i) => ({ at: String(i), text: `:left_right_arrow: *Trade* — ${x} /nba/trades` })));
+const MARKET = feed("Atlanta Hawks send 2028 1st (ATL) to Dumper for Good Deal.");
+
 const brainstorm = (over: Partial<BrainstormInput> = {}): BrainstormInput => ({
   me: me(),
-  teams: [dumper()],
+  teams: [taxed()],
+  market: MARKET,
   rules,
   decay: 0.9,
   gamesLeft: 50,
@@ -78,18 +94,52 @@ const byKey = (u: ReturnType<typeof summerUses>, key: string) => u.uses.find((x)
 describe("the uses of next summer's room, graded as trades are (Kyle: \"Graded by window\")", () => {
   const u = uses();
 
-  it("takes an overpaid contract ending by 2028-29 with picks, the most that leaves its team even after the salary it sheds", () => {
+  it("takes an overpaid contract ending by 2028-29 from a team over the tax line, with the most seconds that leave it even", () => {
     const a = byKey(u, "absorb:dmp:bad")!;
     expect(a).toBeDefined();
     expect(a.through).toBe("2028-29");
     expect(a.next).toBe(14_000_000);
     expect(a.salaryBySeason[0]).toBe(0);
     expect(a.picks.length).toBeGreaterThan(0);
+    // No team in this league has paid a first to move a player: seconds only.
+    expect(a.picks.every((p) => p.round === 2)).toBe(true);
     expect(a.them).toBeGreaterThanOrEqual(0);
     expect(a.me).toBeGreaterThan(0);
     expect(a.me).toBeCloseTo(a.gross - a.cost, 1);
     // The 2027 picks are players by July: never part of a summer deal.
     expect(a.picks.some((p) => p.year === 2027)).toBe(false);
+    expect(a.notes.join(" ")).toMatch(/seconds only: no team in this league has paid a first to move a player/);
+    expect(a.notes.join(" ")).toMatch(/Dumper is over the luxury tax line next season on its committed \$209\.0M/);
+  });
+
+  it("never plans a star his team would sell for a first (the realism check, Dec 22 2026)", () => {
+    // Star Max is overpaid at the going rate's straight line, but worth more than the least a first has bought here.
+    expect(byKey(u, "absorb:dmp:star")).toBeUndefined();
+    expect(u.realism).toMatchObject({ line: 1980, lineFrom: ["Good Deal 1980"], trades: 1, firsts: 0, seconds: 0, stars: [{ name: "Star Max", teamName: "Dumper", value: 2350, next: 60_000_000 }], noReason: [] });
+    expect(u.notes.join(" ")).toMatch(/Realism check \(Dec 22 2026\).*Left out as stars: Star Max \(Dumper, 2350\)/);
+    // A player a first has bought here is sold, never paid to move, whatever his value now.
+    const bought = uses({ market: feed("Atlanta Hawks send 2028 1st (ATL) to Dumper for Good Deal.", "Atlanta Hawks send 2029 1st (ATL) to Dumper for Bad Deal.") });
+    expect(byKey(bought, "absorb:dmp:bad")).toBeUndefined();
+    expect(bought.realism!.stars.map((x) => x.name)).toContain("Bad Deal");
+  });
+
+  it("plans no contract from a team under the tax line, nor any without league trades to read", () => {
+    const under = uses({ teams: [dumper()] });
+    expect(under.uses.filter((x) => x.kind === "absorb")).toEqual([]);
+    expect(under.realism!.noReason).toEqual([{ name: "Bad Deal", teamName: "Dumper", value: 70, next: 14_000_000 }]);
+    const { market: _none, ...noMarket } = brainstorm();
+    const blind = summerUses({ brainstorm: noMarket, rate: RATE, cap, endBy: "2028-29", holds: [] });
+    expect(blind.uses.filter((x) => x.kind === "absorb")).toEqual([]);
+    expect(blind.notes.join(" ")).toMatch(/No contract taken for picks tonight: no league trades read/);
+  });
+
+  it("asks a first only when a team here has paid one to move a player, and never more", () => {
+    // Dumper once sent d0 and its 2029 first for a lesser player and no pick: one first is what moving a player costs here.
+    const paid = uses({ market: feed("Atlanta Hawks send 2028 1st (ATL) to Dumper for Good Deal.", "Dumper send d0, 2029 1st (DMP) to Atlanta Hawks for a0.") });
+    expect(paid.realism).toMatchObject({ firsts: 1, seconds: 0 });
+    const a = byKey(paid, "absorb:dmp:bad")!;
+    expect(a.picks.filter((p) => p.round === 1).length).toBeLessThanOrEqual(1);
+    expect(paid.notes.join(" ")).toMatch(/up to 1 first \(the most a team here has paid to move a player\)/);
   });
 
   it("never takes a contract past 2028-29 (\"End by 2028-29\"), nor one paid under its worth", () => {
@@ -105,7 +155,7 @@ describe("the uses of next summer's room, graded as trades are (Kyle: \"Graded b
   });
 
   it("counts nothing this season: this season's values and salaries do not move a grade", () => {
-    const other = uses({ teams: [{ ...dumper(), players: dumper().players.map((p) => (p.id === "bad" ? { ...p, values: [5000, 80, 60, 0, 0] } : p)) }] });
+    const other = uses({ teams: [{ ...taxed(), players: taxed().players.map((p) => (p.id === "bad" ? { ...p, values: [5000, 80, 60, 0, 0] } : p)) }] });
     expect(byKey(other, "absorb:dmp:bad")!.gross).toBeCloseTo(byKey(u, "absorb:dmp:bad")!.gross, 6);
   });
 
@@ -118,6 +168,17 @@ describe("the uses of next summer's room, graded as trades are (Kyle: \"Graded b
     expect(f.through).toBe("2030-31");
     // Signed, his values count (not the walk build C gives a player I would get).
     expect(f.gross).toBeGreaterThan(0);
+  });
+
+  it("prices a free agent at what the league pays players of his value, when that is more than the straight line", () => {
+    // The line prices a 1400 at $18.0M; the league pays $30.0M at that value (the stars' end of the curve).
+    const paid = summerUses({ brainstorm: brainstorm(), rate: { ...RATE, pay: [{ value: 500, salary: 5_000_000 }, { value: 1400, salary: 30_000_000 }] }, cap, endBy: "2028-29", holds: [] });
+    const f = byKey(paid, "fa:dmp:fa")!;
+    expect(f.contract).toMatchObject({ first: 30_000_000, leaguePay: true });
+    // Paid under the line: the line stands (agents ask at least the going rate).
+    const cheap = summerUses({ brainstorm: brainstorm(), rate: { ...RATE, pay: [{ value: 500, salary: 1_000_000 }, { value: 1400, salary: 9_000_000 }] }, cap, endBy: "2028-29", holds: [] });
+    expect(byKey(cheap, "fa:dmp:fa")!.contract).toMatchObject({ first: Math.round(rateWorth(RATE, 1400)) });
+    expect(byKey(cheap, "fa:dmp:fa")!.contract!.leaguePay).toBeUndefined();
   });
 
   it("grades each hold re-signed at the going rate, or at his agent's quote when one is on record", () => {
@@ -255,10 +316,15 @@ describe("summer 2027 in order (Kyle: \"Switch per player\", \"Cap tab + pushes\
   it("follows tonight's free-agency plan first (each graded with the ones before it signed), then the rest by grade", () => {
     const list = [use("absorb:t1:a", "absorb", "A", 10_000_000, 3, "t1"), use("fa:t3:d", "free-agent", "D", 4_000_000, 1, "t3"), { ...use("fa:t4:f", "free-agent", "F", 6_000_000, 2, "t4"), contract: { first: 6_000_000, raise: 0.05, seasons: 4 }, most: 8_000_000, restricted: { qo: 5_000_000 } }];
     const fill = { room: 50_000_000, steps: [{ key: "fa:t3:d", me: 1, next: 4_000_000, left: 46_000_000 }, { key: "fa:t4:f", me: 0.8, next: 6_000_000, left: 40_000_000 }], passed: [], note: "" };
+    // F is an RFA (a fill saved before Dec 22 2026 could hold one): never counted on, whatever the order.
     const s = summerPlan({ plan, cap, uses: { endBy: "2028-29", uses: list, fill } });
-    expect(s.taken.map((u) => u.name)).toEqual(["D", "F", "A"]);
+    expect(s.taken.map((u) => u.name)).toEqual(["D", "A"]);
+    expect(s.passed.find((p) => p.use.name === "F")!.why).toMatch(/^an RFA: t4 may match an offer sheet within 48 hours, and at his worth it would/);
     const items = s.steps.find((x) => x.id === "room")!.items;
-    expect(items[1]!.text).toMatch(/^sign F \(4 seasons from \$6\.00M, up to \$8\.00M still gains, from t4; an RFA, t4 may match\): \+0\.80 a game after salary with the ones above signed$/);
+    expect(items[1]!.text).toMatch(/^take A \(\$10\.0M, through 2028-29\) from t1: \+3\.00 a game after salary$/);
+    const { restricted: _rfa, ...unrestricted } = list[2]!;
+    const signed = summerPlan({ plan, cap, uses: { endBy: "2028-29", uses: [unrestricted, list[0]!], fill: { ...fill, steps: [fill.steps[1]!] } } });
+    expect(signed.steps.find((x) => x.id === "room")!.items[0]!.text).toMatch(/^sign F \(4 seasons from \$6\.00M, up to \$8\.00M still gains, from t4\): \+0\.80 a game after salary$/);
     expect(s.steps.find((x) => x.id === "room")!.note).toMatch(/free-agency plan's order/);
   });
 

@@ -19,7 +19,11 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   colours: a QO year with the CBA's 2nd-round salaries ($2.00M / $2.25M / $2.75M TO / $3.50M, Pg. 11) is a 2nd-round
   deal; any other QO year is a 1st-round rookie-scale deal; no QO is a standard contract; FODS's two-way unit is a
   two-way. The deal runs through its last salaried season that is not a cap hold or a QO; what follows is a UFA (a
-  cap-hold year: Bird rights) or an RFA (a QO year).
+  cap-hold year: Bird rights) or an RFA (a QO year). **A declined rookie option** (Dec 22 2026): FODS then shows the
+  deal ending with a cap hold and no QO year, as a standard one would, so front-office.json
+  `offseason.declinedRookieOptions` names it (Nikola Topic: his 2027-28 option declined Nov 25 2026) and the board reads
+  it as a rookie deal (`boardKind`): no Dec 31 extension (a rookie deal is extended only in the offseason, Pg. 11), a
+  keeper re-signed with Bird rights in the offseason, one below the line sold by the deadline like any expiring deal.
 - **Decisions** (CBA Pg. 8-11):
   - standard and 2nd-round deals: an extension only in the final season, from the offseason's start to **Dec 31** (Kyle, Dec 6 2026; the CBA says "to January 1st"; the calendar's `final-year-extensions`)
     (`final-year-extensions` in `leagues/hawks/calendar.json`); after it he is a UFA with Bird rights. Whether a

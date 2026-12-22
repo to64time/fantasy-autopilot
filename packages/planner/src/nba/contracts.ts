@@ -77,6 +77,13 @@ export interface GoingRate {
   /** The fit's lowest and highest salary: a price is held inside them. */
   min: number;
   max: number;
+  /**
+   * What the league actually pays by value (Dec 22 2026, the summer plan's realism check): the same contracts in
+   * `PAY_BLOCKS` blocks by value, each block's median value and median salary, the salaries made never to fall as value
+   * rises. The straight line above misreads the top: it prices a 2,450-point player at about $35M where this league's
+   * top 24 contracts pay a median $43.6M (Dec 22 2026). Absent on rates saved before it.
+   */
+  pay?: Array<{ value: number; salary: number }>;
 }
 
 export interface StarterLine {
@@ -250,6 +257,18 @@ export function contractKind(c: Pick<BoardContractInput, "unit" | "years">): { k
   return { kind: "rookie-scale", note: "a QO year off the 2nd-round scale: a 1st-round rookie-scale contract (Pg. 11)" };
 }
 
+/**
+ * The board's reading of a contract: `contractKind`, except a deal named in `declined` (a first-round rookie-scale deal
+ * whose team option was declined, with its source) that FODS's colours read as standard.
+ */
+export function boardKind(c: Pick<BoardContractInput, "name" | "unit" | "years">, declined?: Readonly<Record<string, string>>): { kind: ContractKind; note: string } {
+  const read = contractKind(c);
+  if (read.kind !== "standard" || !declined) return read;
+  const key = nbaNameKey(c.name);
+  const source = Object.entries(declined).find(([name]) => nbaNameKey(name) === key)?.[1];
+  return source ? { kind: "rookie-scale", note: `a 1st-round rookie-scale contract with its team option declined (${source}): FODS shows no QO year, and a rookie deal is extended only in the offseason (Pg. 11)` } : read;
+}
+
 /** The deal's own seasons (options included; holds and QO years are not the deal). */
 const dealYears = (years: readonly BoardYear[]) => years.filter((y) => y.salary !== null && !isHold(y.kind) && !isQo(y.kind));
 /** The newest agent's quote on record for a player, by name (a later quote replaces an earlier one). */
@@ -339,7 +358,56 @@ export function goingRate(samples: ReadonlyArray<{ salary: number; value: number
   }
   if (sxx === 0 || sxy <= 0) return undefined;
   const perPoint = sxy / sxx;
-  return { season, n, intercept: ms - perPoint * mv, perPoint, r2: syy ? (sxy * sxy) / (sxx * syy) : 0, min: Math.min(...samples.map((x) => x.salary)), max: Math.max(...samples.map((x) => x.salary)) };
+  const pay = leaguePay(samples);
+  return { season, n, intercept: ms - perPoint * mv, perPoint, r2: syy ? (sxy * sxy) / (sxx * syy) : 0, min: Math.min(...samples.map((x) => x.salary)), max: Math.max(...samples.map((x) => x.salary)), ...(pay.length ? { pay } : {}) };
+}
+
+/** Blocks of the league's pay curve (`GoingRate.pay`): 288 contracts on Dec 22 2026, 24 a block. */
+export const PAY_BLOCKS = 12;
+
+const median = (xs: readonly number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+/**
+ * What the league pays by value: the contracts sorted by value in `blocks` blocks of (nearly) equal size, each its
+ * median value and median salary; then blocks whose salary would fall as value rises are pooled (their salaries
+ * averaged, weighted by size) until it never does. Fewer than two contracts a block: no curve.
+ */
+export function leaguePay(samples: ReadonlyArray<{ salary: number; value: number }>, blocks = PAY_BLOCKS): Array<{ value: number; salary: number }> {
+  if (samples.length < blocks * 2) return [];
+  const s = [...samples].sort((a, b) => a.value - b.value);
+  const raw = Array.from({ length: blocks }, (_, i) => s.slice(Math.floor((i * s.length) / blocks), Math.floor(((i + 1) * s.length) / blocks))).map((b) => ({ value: median(b.map((x) => x.value)), salary: median(b.map((x) => x.salary)), n: b.length }));
+  // Pool adjacent violators: each pooled run keeps its blocks' count and the size-weighted mean salary.
+  const runs: Array<{ salary: number; n: number; count: number }> = [];
+  for (const b of raw) {
+    runs.push({ salary: b.salary, n: b.n, count: 1 });
+    while (runs.length > 1 && runs.at(-2)!.salary > runs.at(-1)!.salary) {
+      const y = runs.pop()!;
+      const x = runs.pop()!;
+      runs.push({ salary: (x.salary * x.n + y.salary * y.n) / (x.n + y.n), n: x.n + y.n, count: x.count + y.count });
+    }
+  }
+  const salaries = runs.flatMap((r) => Array.from({ length: r.count }, () => r.salary));
+  return raw.map((b, i) => ({ value: Math.round(b.value), salary: Math.round(salaries[i]!) }));
+}
+
+/**
+ * What the league pays a player of this value (`GoingRate.pay`): between two blocks' medians by a straight line, below
+ * the first or above the last that block's salary (never past what the league has paid). Undefined without a curve.
+ */
+export function payAt(rate: Pick<GoingRate, "pay">, value: number): number | undefined {
+  const p = rate.pay;
+  if (!p?.length) return undefined;
+  if (value <= p[0]!.value) return p[0]!.salary;
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1]!;
+    const b = p[i]!;
+    if (value <= b.value) return b.value === a.value ? b.salary : a.salary + ((b.salary - a.salary) * (value - a.value)) / (b.value - a.value);
+  }
+  return p.at(-1)!.salary;
 }
 
 /** The going rate's price for a value, held inside the fit's salaries. */
@@ -412,6 +480,12 @@ export interface BoardInput {
   nbaNews?: Readonly<Record<string, readonly NbaContractNote[]>>;
   /** Agents' quotes on record (front-office.json `quotes`), matched to a card by name. */
   quotes?: readonly ResignQuote[];
+  /**
+   * First-round rookie-scale deals whose team option was declined, by name: the source (front-office.json
+   * `offseason.declinedRookieOptions`). FODS then shows the deal ending with a cap hold and no QO year, as a standard
+   * one would, but it is still a rookie deal: no extension in season (CBA Pg. 11).
+   */
+  declinedRookieOptions?: Readonly<Record<string, string>>;
 }
 
 function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): { call: BoardCall; why: string } {
@@ -432,9 +506,12 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   const tradeBy = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
   const extendBy = input.calendar?.dates.find((d) => d.id === "final-year-extensions")?.date ?? extensionLastDay(input.currentSeason);
   const passed = (date: string | undefined) => date !== undefined && daysUntil(input.date, date) < 0;
+  // A rookie-scale deal ending this season with no QO year: its option was declined, and he is a UFA next summer.
+  const declined = card.kind === "rookie-scale" && endsNow && card.after?.status !== "RFA";
   if (card.keeper) {
     const base = `${trend}, above the ${competeText} starter line (${pts(line.value)})`;
     if (runsThrough) return { call: "keeper", why: `${base}; under contract through ${card.through}` };
+    if (declined) return { call: "keeper", why: `${base}; his rookie deal ends this season with its option declined: no extension in season (CBA Pg. 11), re-sign him with Bird rights in the offseason${worthNext}` };
     if (endsNow && (card.kind === "standard" || card.kind === "second-round")) {
       const hold = card.after?.hold ? ` (cap hold ${M(card.after.hold)})` : "";
       if (passed(extendBy)) return { call: "keeper", why: `${base}; his deal ends this season and the extension window closed ${longDay(extendBy)}: re-sign him with Bird rights in the offseason${worthNext}${hold}` };
@@ -443,7 +520,7 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
     return { call: "keeper", why: `${base}; his deal ends ${card.through}: keep him through the decisions below` };
   }
   const below = `${trend}, below the ${competeText} starter line (${pts(line.value)})`;
-  if (card.kind === "rookie-scale" || card.kind === "second-round") return { call: "develop", why: `${below}; a rookie deal: cheap control, the decisions below` };
+  if ((card.kind === "rookie-scale" && !declined) || card.kind === "second-round") return { call: "develop", why: `${below}; a rookie deal: cheap control, the decisions below` };
   if (endsNow) {
     const hold = card.after?.hold ? ` and renounce his ${M(card.after.hold)} cap hold for room` : "";
     if (input.expiringDefault === "sell" && passed(tradeBy)) return { call: "let-expire", why: `${below}; his deal ends this season and the trade deadline passed (${longDay(tradeBy!)}): unsold, let him expire (Bird rights kept)${hold} in the offseason` };
@@ -550,7 +627,7 @@ export function contractBoard(input: BoardInput): ContractBoard {
   const k = Math.max(0, input.competeSeason - input.currentSeason);
   const unmatched: string[] = [];
   const cards: ContractCard[] = input.contracts.map((c) => {
-    const { kind, note } = contractKind(c);
+    const { kind, note } = boardKind(c, input.declinedRookieOptions);
     const deal = dealYears(c.years);
     const through = deal.at(-1)?.season;
     const nextIdx = through ? c.years.findIndex((y) => y.season === through) + 1 : -1;

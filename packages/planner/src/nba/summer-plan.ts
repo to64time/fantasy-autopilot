@@ -11,7 +11,8 @@
  *    partner for its picks: his hold comes off once he signs and goes; with no partner tonight it stays.
  * 4. Use the room, best first: the nightly free-agency plan's order (`SummerUses.fill`: each use re-graded with the
  *    ones before it signed), then the rest of the contracts taken for picks and free agents by their grade, each while
- *    it fits the room left under the soft cap (one contract per team; a use that does not gain is not taken).
+ *    it fits the room left under the soft cap (one contract per team; a use that does not gain is not taken; an RFA is
+ *    not counted on, Dec 22 2026: at his worth his team matches).
  * 5. Re-sign last each kept hold whose new deal is above his hold: Bird rights go over the cap (Pg. 9), and his hold held
  *    only that much room while the room was used.
  * 6. Sign the draft picks: draftees may be signed over the cap (Pg. 7); whether an unsigned pick holds room is not
@@ -216,6 +217,11 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
   for (const u of candidates) {
     const room = soft[0]! - roomPayroll;
     if (playersUsed.has(u.playerId)) continue;
+    // An RFA is never counted on (Dec 22 2026): at the price the plan pays, his team matches (CBA Pg. 9).
+    if (u.restricted) {
+      passed.push({ use: u, why: `an RFA: ${u.teamName ?? "his team"} may match an offer sheet within 48 hours, and at his worth it would (CBA Pg. 9); an offer sheet above it is yours to weigh` });
+      continue;
+    }
     if (u.kind === "absorb" && u.teamId && teamsUsed.has(u.teamId)) {
       passed.push({ use: u, why: `one contract from ${u.teamName} is already taken` });
       continue;
@@ -231,7 +237,7 @@ export function summerPlan(input: SummerPlanInput, team = "Atlanta Hawks"): Summ
     const what =
       u.kind === "absorb"
         ? `take ${u.name} (${M(u.next)}, through ${u.through}) from ${u.teamName}${u.picks.length ? ` with ${u.picks.map((p) => p.name).join(" and ")}` : ""}`
-        : `sign ${u.name} (${u.contract ? `${u.contract.seasons} seasons from ${M(u.next)}` : `${M(u.next)} next season`}${u.most !== undefined ? `, up to ${M(u.most)} still gains` : ""}${u.teamName ? `, from ${u.teamName}` : ""}${u.restricted ? `; an RFA, ${u.teamName ?? "his team"} may match` : ""})`;
+        : `sign ${u.name} (${u.contract ? `${u.contract.seasons} seasons from ${M(u.next)}` : `${M(u.next)} next season`}${u.most !== undefined ? `, up to ${M(u.most)} still gains` : ""}${u.teamName ? `, from ${u.teamName}` : ""})`;
     const me = fillMe.get(u.key) ?? u.me;
     roomItems.push({ text: `${what}: ${me >= 0 ? "+" : ""}${me.toFixed(2)} a game after salary${fillMe.has(u.key) && taken.length > 1 ? " with the ones above signed" : ""}`, change: u.next, use: u.key });
   }
