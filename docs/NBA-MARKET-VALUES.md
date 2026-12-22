@@ -72,3 +72,12 @@ Written and pushed before `pnpm backtest:nba:market --record` runs; nothing belo
 - **Code:** `@fa/planner` `nba/market-value.ts` (M, the same function the live ideas use), `@fa/backtest`
   `nba-market.ts` (`MV_STUDY`, the fit, the left-out scores, the gates), `tools/backtest-nba-market.ts`
   (`pnpm backtest:nba:market [--record]`), the result in `docs/backtest/nba-market.json`.
+- **Amendment, Dec 22 2026 11:22 AM PST, before the run (no fit made, no score read):** the kept share was counted
+  twice above (once in `f₀`, which already lowers what the receiver pays, and again on the sender's side). It counts
+  once: a player's `M` with `f₀ = games left ÷ 82 × (1 − the share kept)` is what the side sending him gives; nothing
+  more is added. Only the offers carry a kept share (O2, O3), so only G2 under a salary variant can feel it. Also named
+  here, as the text left them open: the grid runs `α`, then `R`, then `P2`, then `c`, then `λ` (ties to the first);
+  the golden section stops when its bracket is under 1e-4 wide and takes the bracket's middle; `SE` uses the sample
+  sd (n − 1); `σ` is the root mean square of the signed left-out errors about 0 (which side is "A" is the feed's order,
+  so the errors' sign means nothing); the price of a 1st takes "half this season" as half a counted season, 30.75
+  games; G2 compares the sides' values as they are, before the 0.1 floor.

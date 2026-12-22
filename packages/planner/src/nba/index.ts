@@ -7,6 +7,7 @@ export * from "./ros";
 export * from "./trade";
 export * from "./trade-rules";
 export * from "./brainstorm";
+export * from "./market-value";
 export * from "./market";
 export * from "./matchup";
 export * from "./dynasty";
