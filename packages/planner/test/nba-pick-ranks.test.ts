@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DynastyFit } from "@fa/models";
-import { type LeagueTeamInput, type PickRankRatios, leagueMap, pickRankRatio, pickWindowValues, rankedPickValues } from "../src";
+import { type LeagueTeamInput, type PickRankRatios, dynastyPickTable, leagueMap, pickRankRatio, pickWindowValues, rankedPickValues, tradePickValues } from "../src";
 
 const fit = JSON.parse(readFileSync(join(__dirname, "../../../fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
 const byRank: PickRankRatios = { rule: "own-first-by-rank", bucket: 5, horizons: [{ k: 0, ratios: [0.6, 0.8, 1, 1.05, 1.2, 1.3] }, { k: 1, ratios: [0.75, 0.9, 1, 1.05, 1.05, 1.2] }] };
@@ -83,3 +83,25 @@ describe("seconds by their own row (B2-2nd, nba-dynasty-v1.4)", () => {
   });
 });
 
+
+describe("far-off picks in trades (Kyle's card, Dec 22 2026)", () => {
+  const table = dynastyPickTable(fit, 2027);
+  const sum = (a: readonly number[]) => a.reduce((s, v) => s + v, 0);
+  const now1 = table.find((x) => x.year === 2027 && x.round === 1)!.values;
+
+  it("keeps this draft's picks as the window values them, rank included", () => {
+    expect(tradePickValues(table, byRank, { year: 2027, round: 1 }, 2027, 1)).toEqual(rankedPickValues(now1, byRank, { year: 2027, round: 1 }, 2027, 1));
+    expect(tradePickValues(table, undefined, { year: 2027, round: 2 }, 2027, undefined)).toEqual(pickWindowValues(fit, { year: 2027, round: 2 }, 2027));
+  });
+
+  it("counts a later pick as this draft's of its round ×0.9 a year (its rank ratio kept), never zero past the window", () => {
+    const y31 = tradePickValues(table, undefined, { year: 2031, round: 1 }, 2027, undefined);
+    expect(sum(pickWindowValues(fit, { year: 2031, round: 1 }, 2027))).toBe(0);
+    expect(sum(y31)).toBeCloseTo(sum(now1) * 0.9 ** 4, -1);
+    expect(sum(tradePickValues(table, undefined, { year: 2040, round: 1 }, 2027, undefined))).toBeGreaterThan(0);
+    // Next year's 1st of the best team: the ratio for k = 1 (0.75) still applies.
+    expect(sum(tradePickValues(table, byRank, { year: 2028, round: 1 }, 2027, 1))).toBeCloseTo(sum(now1) * 0.9 * 0.75, -1);
+    // A 2029 1st now counts more than the window gave it (two of its seasons were cut off).
+    expect(sum(tradePickValues(table, undefined, { year: 2029, round: 1 }, 2027, undefined))).toBeGreaterThan(sum(pickWindowValues(fit, { year: 2029, round: 1 }, 2027)));
+  });
+});

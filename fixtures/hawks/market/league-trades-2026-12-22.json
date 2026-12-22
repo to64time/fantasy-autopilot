@@ -1,0 +1,2291 @@
+{
+ "note": "The league's real trades and the other GMs' answers to offers, with the values the system had the night before each (recorded inputs of the MV study, docs/NBA-MARKET-VALUES.md). Read once from the live database on Dec 22 2026; never edited by hand after the study's run.",
+ "builtAt": "2026-12-22",
+ "currentSeason": 2027,
+ "sources": {
+  "trades": "every '*Trade*' line of the FODS feed in #woj-bombs in the stored Slack reads (snapshots kind slack-messages), Aug 4 to Dec 17 2026: 18 trades",
+  "values": "the hawks-league snapshot created before each trade (payload.values[team].dynasty.values: age, later; payload.values[team].ros: perGame, gamesRemaining, ros); the first one (Oct 28 2026) for the three August trades. 'later' = the 82-game-scale points of 2027-28 to 2030-31; 'ros' = this season's rest-of-season points; 'perGame' = the projection's points a game",
+  "salaries": "the first hawks-league-contracts snapshot (Dec 3 2026): each season's salary 2026-27 to 2030-31, options in, cap holds and qualifying offers out",
+  "offers": "Kyle's Slack DMs in the stored Slack reads: each other GM's own offer (he would make it) or pass (he turned it down); a team's later withdrawal of its own offer (New York, Bagley + Proctor for Achiuwa) is left out as contradictory; Kyle's own declines are left out (his view is what the study tests, not the market's)"
+ },
+ "trades": [
+  {
+   "id": "T1",
+   "at": "2026-08-04T20:17:18Z",
+   "snapshot": "a164d140-9412-4805-aff2-f3a12dd96577",
+   "line": "Denver Nuggets send Aaron Nesmith, 2027 2nd (MIN), 2027 2nd (TOR) to Los Angeles Lakers for Yves Missi, Patrick Williams.",
+   "sides": [
+    {
+     "team": "Denver Nuggets",
+     "sent": [
+      {
+       "name": "Aaron Nesmith",
+       "age": 27,
+       "perGame": 13.17,
+       "gamesRemaining": 76,
+       "ros": 814.7,
+       "later": [
+        780,
+        700,
+        593,
+        509
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 2nd (MIN)",
+       "year": 2027,
+       "round": 2,
+       "from": "MIN"
+      },
+      {
+       "pick": "2027 2nd (TOR)",
+       "year": 2027,
+       "round": 2,
+       "from": "TOR"
+      }
+     ]
+    },
+    {
+     "team": "Los Angeles Lakers",
+     "sent": [
+      {
+       "name": "Yves Missi",
+       "age": 23,
+       "perGame": 17.08,
+       "gamesRemaining": 77,
+       "ros": 811.8,
+       "later": [
+        1074,
+        1005,
+        1037,
+        965
+       ],
+       "salary": [
+        3800000,
+        5800000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Patrick Williams",
+       "age": 25,
+       "perGame": 13.81,
+       "gamesRemaining": 76,
+       "ros": 150.3,
+       "later": [
+        683,
+        642,
+        591,
+        528
+       ],
+       "salary": [
+        10000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T2",
+   "at": "2026-08-06T03:25:18Z",
+   "snapshot": "a164d140-9412-4805-aff2-f3a12dd96577",
+   "line": "Cleveland Cavaliers send DeAaron Fox, Yanic Konan Niederhauser to Memphis Grizzlies for Bilal Coulibaly, Spencer Dinwiddie, Jordan Hawkins, Herbert Jones, Dereck Lively, 2029 2nd (NO), 2032 1st (MEM), 2032 1st (NYK).",
+   "sides": [
+    {
+     "team": "Cleveland Cavaliers",
+     "sent": [
+      {
+       "name": "De'Aaron Fox",
+       "age": 29,
+       "perGame": 25.95,
+       "gamesRemaining": 76,
+       "ros": 1795.0,
+       "later": [
+        1455,
+        1279,
+        1097,
+        910
+       ],
+       "salary": [
+        46500000,
+        51900000,
+        54400000,
+        56900000,
+        59300000
+       ]
+      },
+      {
+       "name": "Yanic Konan Niederhauser",
+       "age": 24,
+       "perGame": 12.4,
+       "gamesRemaining": 77,
+       "ros": 143.0,
+       "later": [
+        396,
+        373,
+        338,
+        309
+       ],
+       "salary": [
+        1900000,
+        2200000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Memphis Grizzlies",
+     "sent": [
+      {
+       "name": "Bilal Coulibaly",
+       "age": 22,
+       "perGame": 17.7,
+       "gamesRemaining": 76,
+       "ros": 1236.3,
+       "later": [
+        1175,
+        1168,
+        1162,
+        1082
+       ],
+       "salary": [
+        6100000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Spencer Dinwiddie",
+       "missing": "not in the league's values on Oct 28 (left the league): counted as nothing"
+      },
+      {
+       "name": "Jordan Hawkins",
+       "age": 25,
+       "perGame": 6.81,
+       "gamesRemaining": 76,
+       "ros": 283.0,
+       "later": [
+        392,
+        361,
+        328,
+        280
+       ],
+       "salary": [
+        4500000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Herbert Jones",
+       "age": 28,
+       "perGame": 8.34,
+       "gamesRemaining": 77,
+       "ros": 584.6,
+       "later": [
+        614,
+        537,
+        440,
+        368
+       ],
+       "salary": [
+        27400000,
+        28600000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Dereck Lively",
+       "age": 23,
+       "perGame": 13.12,
+       "gamesRemaining": 76,
+       "ros": 134.2,
+       "later": [
+        462,
+        445,
+        442,
+        325
+       ],
+       "salary": [
+        6500000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2029 2nd (NO)",
+       "year": 2029,
+       "round": 2,
+       "from": "NO"
+      },
+      {
+       "pick": "2032 1st (MEM)",
+       "year": 2032,
+       "round": 1,
+       "from": "MEM"
+      },
+      {
+       "pick": "2032 1st (NYK)",
+       "year": 2032,
+       "round": 1,
+       "from": "NYK"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T3",
+   "at": "2026-08-20T15:37:29Z",
+   "snapshot": "a164d140-9412-4805-aff2-f3a12dd96577",
+   "line": "Toronto Raptors send Dean Wade, Trae Young to Washington Wizards for Haywood Highsmith, Keldon Johnson, Terance Mann, Jaylon Tyson, 2029 2nd (TOR), 2030 1st (WSH).",
+   "sides": [
+    {
+     "team": "Toronto Raptors",
+     "sent": [
+      {
+       "name": "Dean Wade",
+       "age": 30,
+       "perGame": 15.76,
+       "gamesRemaining": 76,
+       "ros": 790.5,
+       "later": [
+        477,
+        384,
+        289,
+        213
+       ],
+       "salary": [
+        3300000,
+        3300000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Trae Young",
+       "age": 28,
+       "perGame": 32.74,
+       "gamesRemaining": 76,
+       "ros": 2286.9,
+       "later": [
+        1073,
+        931,
+        771,
+        669
+       ],
+       "salary": [
+        39200000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Washington Wizards",
+     "sent": [
+      {
+       "name": "Haywood Highsmith",
+       "age": 30,
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        296,
+        228,
+        139,
+        117
+       ],
+       "salary": [
+        7000000,
+        7000000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Keldon Johnson",
+       "age": 27,
+       "perGame": 17.34,
+       "gamesRemaining": 76,
+       "ros": 1199.7,
+       "later": [
+        1205,
+        1108,
+        985,
+        849
+       ],
+       "salary": [
+        26400000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Terance Mann",
+       "age": 30,
+       "perGame": 11.06,
+       "gamesRemaining": 76,
+       "ros": 134.6,
+       "later": [
+        563,
+        460,
+        362,
+        277
+       ],
+       "salary": [
+        11000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Jaylon Tyson",
+       "age": 24,
+       "perGame": 15.21,
+       "gamesRemaining": 77,
+       "ros": 1065.9,
+       "later": [
+        1112,
+        1068,
+        995,
+        946
+       ],
+       "salary": [
+        2700000,
+        5000000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2029 2nd (TOR)",
+       "year": 2029,
+       "round": 2,
+       "from": "TOR"
+      },
+      {
+       "pick": "2030 1st (WSH)",
+       "year": 2030,
+       "round": 1,
+       "from": "WSH"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T4",
+   "at": "2026-11-06T04:51:43Z",
+   "snapshot": "6bd9c963-e9ab-41d5-b809-0b2b638fbea3",
+   "line": "Memphis Grizzlies send Amen Thompson to Milwaukee Bucks for Donovan Clingan.",
+   "sides": [
+    {
+     "team": "Memphis Grizzlies",
+     "sent": [
+      {
+       "name": "Amen Thompson",
+       "age": 24,
+       "perGame": 25.13,
+       "gamesRemaining": 71,
+       "ros": 1668.5,
+       "later": [
+        1936,
+        1885,
+        1788,
+        1675
+       ],
+       "salary": [
+        7500000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Milwaukee Bucks",
+     "sent": [
+      {
+       "name": "Donovan Clingan",
+       "age": 23,
+       "perGame": 26.21,
+       "gamesRemaining": 73,
+       "ros": 1778.4,
+       "later": [
+        1859,
+        1794,
+        1760,
+        1695
+       ],
+       "salary": [
+        7500000,
+        9500000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T5",
+   "at": "2026-11-06T17:53:02Z",
+   "snapshot": "97540aef-b028-45f7-8bd5-0dd24f3c0048",
+   "line": "Los Angeles Lakers send Kyle Filipowski, AJ Green, Leonard Miller, 2027 2nd (MIN) to Sacramento Kings for Paul George.",
+   "sides": [
+    {
+     "team": "Los Angeles Lakers",
+     "sent": [
+      {
+       "name": "Kyle Filipowski",
+       "age": 23,
+       "perGame": 8.07,
+       "gamesRemaining": 72,
+       "ros": 374.0,
+       "later": [
+        1036,
+        931,
+        896,
+        811
+       ],
+       "salary": [
+        2700000,
+        4900000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "AJ Green",
+       "age": 27,
+       "perGame": 10.5,
+       "gamesRemaining": 72,
+       "ros": 707.2,
+       "later": [
+        756,
+        652,
+        547,
+        447
+       ],
+       "salary": [
+        6000000,
+        6000000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Leonard Miller",
+       "age": 23,
+       "perGame": 12.08,
+       "gamesRemaining": 72,
+       "ros": 813.0,
+       "later": [
+        802,
+        774,
+        725,
+        663
+       ],
+       "salary": [
+        4700000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 2nd (MIN)",
+       "year": 2027,
+       "round": 2,
+       "from": "MIN"
+      }
+     ]
+    },
+    {
+     "team": "Sacramento Kings",
+     "sent": [
+      {
+       "name": "Paul George",
+       "age": 37,
+       "perGame": 27.55,
+       "gamesRemaining": 72,
+       "ros": 1496.8,
+       "later": [
+        1096,
+        945,
+        704,
+        479
+       ],
+       "salary": [
+        13000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T6",
+   "at": "2026-11-12T03:35:42Z",
+   "snapshot": "e36fcc24-4cc1-4011-95b4-04f748b66e8b",
+   "line": "Denver Nuggets send Mikal Bridges, Adou Thiero, 2029 2nd (NYK) to Detroit Pistons for Darius Garland.",
+   "sides": [
+    {
+     "team": "Denver Nuggets",
+     "sent": [
+      {
+       "name": "Mikal Bridges",
+       "age": 30,
+       "perGame": 13.3,
+       "gamesRemaining": 70,
+       "ros": 872.4,
+       "later": [
+        1038,
+        875,
+        719,
+        566
+       ],
+       "salary": [
+        40000000,
+        42000000,
+        44000000,
+        46000000,
+        0
+       ]
+      },
+      {
+       "name": "Adou Thiero",
+       "age": 23,
+       "perGame": 5.32,
+       "gamesRemaining": 68,
+       "ros": 215.1,
+       "later": [
+        320,
+        301,
+        282,
+        254
+       ],
+       "salary": [
+        2900000,
+        3000000,
+        5500000,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2029 2nd (NYK)",
+       "year": 2029,
+       "round": 2,
+       "from": "NYK"
+      }
+     ]
+    },
+    {
+     "team": "Detroit Pistons",
+     "sent": [
+      {
+       "name": "Darius Garland",
+       "age": 27,
+       "perGame": 24.36,
+       "gamesRemaining": 70,
+       "ros": 1598.0,
+       "later": [
+        1336,
+        1199,
+        1058,
+        920
+       ],
+       "salary": [
+        39100000,
+        40800000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T7",
+   "at": "2026-11-19T22:24:01Z",
+   "snapshot": "49750e3e-ef0d-47f4-8a2b-88eea95979ae",
+   "line": "Golden State Warriors send Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant.",
+   "sides": [
+    {
+     "team": "Golden State Warriors",
+     "sent": [
+      {
+       "name": "Spencer Jones",
+       "age": 26,
+       "perGame": 8.39,
+       "gamesRemaining": 67,
+       "ros": 377.6,
+       "later": [
+        475,
+        418,
+        353,
+        295
+       ],
+       "salary": [
+        1900000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Kelly Oubre Jr.",
+       "age": 31,
+       "perGame": 16.27,
+       "gamesRemaining": 65,
+       "ros": 927.0,
+       "later": [
+        833,
+        679,
+        498,
+        407
+       ],
+       "salary": [
+        15700000,
+        16500000,
+        17200000,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Tristan Vukcevic",
+       "age": 24,
+       "perGame": 14.71,
+       "gamesRemaining": 64,
+       "ros": 86.9,
+       "later": [
+        666,
+        626,
+        593,
+        541
+       ],
+       "salary": [
+        1900000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 1st (NO)",
+       "year": 2027,
+       "round": 1,
+       "from": "NO"
+      },
+      {
+       "pick": "2028 2nd (GS)",
+       "year": 2028,
+       "round": 2,
+       "from": "GS"
+      }
+     ]
+    },
+    {
+     "team": "Portland Trail Blazers",
+     "sent": [
+      {
+       "name": "Ja Morant",
+       "age": 27,
+       "perGame": 22.88,
+       "gamesRemaining": 66,
+       "ros": 327.6,
+       "later": [
+        1062,
+        964,
+        863,
+        768
+       ],
+       "salary": [
+        17000000,
+        34000000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T8",
+   "at": "2026-11-22T04:37:15Z",
+   "snapshot": "29c55cf6-d688-4183-a993-3f0064d1f853",
+   "line": "Minnesota Timberwolves send Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC).",
+   "sides": [
+    {
+     "team": "Minnesota Timberwolves",
+     "sent": [
+      {
+       "name": "Reed Sheppard",
+       "age": 23,
+       "perGame": 12.65,
+       "gamesRemaining": 63,
+       "ros": 686.6,
+       "later": [
+        1146,
+        1089,
+        1011,
+        990
+       ],
+       "salary": [
+        10000000,
+        12600000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 1st (MIN)",
+       "year": 2027,
+       "round": 1,
+       "from": "MIN"
+      }
+     ]
+    },
+    {
+     "team": "Miami Heat",
+     "sent": [
+      {
+       "name": "Julian Champagnie",
+       "age": 26,
+       "perGame": 16.79,
+       "gamesRemaining": 64,
+       "ros": 1015.2,
+       "later": [
+        1150,
+        1060,
+        947,
+        836
+       ],
+       "salary": [
+        11000000,
+        11000000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 2nd (OKC)",
+       "year": 2027,
+       "round": 2,
+       "from": "OKC"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T9",
+   "at": "2026-12-02T22:30:57Z",
+   "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
+   "line": "Miami Heat send LeBron James to Los Angeles Lakers for Aaron Nesmith, 2027 2nd (TOR), 2029 1st (OKC).",
+   "sides": [
+    {
+     "team": "Miami Heat",
+     "sent": [
+      {
+       "name": "LeBron James",
+       "age": 42,
+       "perGame": 28.73,
+       "gamesRemaining": 59,
+       "ros": 1190.8,
+       "later": [
+        1266,
+        1019,
+        597,
+        224
+       ],
+       "salary": [
+        30000000,
+        30000000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Los Angeles Lakers",
+     "sent": [
+      {
+       "name": "Aaron Nesmith",
+       "age": 27,
+       "perGame": 16.18,
+       "gamesRemaining": 61,
+       "ros": 740.2,
+       "later": [
+        826,
+        736,
+        599,
+        510
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 2nd (TOR)",
+       "year": 2027,
+       "round": 2,
+       "from": "TOR"
+      },
+      {
+       "pick": "2029 1st (OKC)",
+       "year": 2029,
+       "round": 1,
+       "from": "OKC"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T10",
+   "at": "2026-12-03T03:48:24Z",
+   "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
+   "line": "Atlanta Hawks send Jordan Poole to Indiana Pacers for Deandre Ayton, 2031 2nd (IND), 2032 2nd (IND).",
+   "sides": [
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Jordan Poole",
+       "age": 28,
+       "perGame": 17.5,
+       "gamesRemaining": 60,
+       "ros": 843.9,
+       "later": [
+        969,
+        837,
+        716,
+        599
+       ],
+       "salary": [
+        30200000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Indiana Pacers",
+     "sent": [
+      {
+       "name": "Deandre Ayton",
+       "age": 28,
+       "perGame": 7.82,
+       "gamesRemaining": 61,
+       "ros": 451.3,
+       "later": [
+        773,
+        677,
+        510,
+        432
+       ],
+       "salary": [
+        30000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2031 2nd (IND)",
+       "year": 2031,
+       "round": 2,
+       "from": "IND"
+      },
+      {
+       "pick": "2032 2nd (IND)",
+       "year": 2032,
+       "round": 2,
+       "from": "IND"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T11",
+   "at": "2026-12-03T07:00:09Z",
+   "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
+   "line": "Atlanta Hawks send Isaiah Jackson to New Orleans Pelicans for Keon Johnson, Ben Simmons, 2031 2nd (NO), 2033 2nd (NO).",
+   "sides": [
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Isaiah Jackson",
+       "age": 25,
+       "perGame": 11.97,
+       "gamesRemaining": 62,
+       "ros": 683.3,
+       "later": [
+        868,
+        823,
+        708,
+        628
+       ],
+       "salary": [
+        15200000,
+        16000000,
+        16700000,
+        17500000,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "New Orleans Pelicans",
+     "sent": [
+      {
+       "name": "Keon Johnson",
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        118,
+        74,
+        59,
+        23
+       ],
+       "salary": [
+        12000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Ben Simmons",
+       "age": 30,
+       "perGame": 1.44,
+       "gamesRemaining": 62,
+       "ros": 0,
+       "later": [
+        16,
+        0,
+        0,
+        0
+       ],
+       "salary": [
+        5300000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2031 2nd (NO)",
+       "year": 2031,
+       "round": 2,
+       "from": "NO"
+      },
+      {
+       "pick": "2033 2nd (NO)",
+       "year": 2033,
+       "round": 2,
+       "from": "NO"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T12",
+   "at": "2026-12-03T14:23:08Z",
+   "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
+   "line": "Indiana Pacers send Zach LaVine to Los Angeles Lakers for Luguentz Dort, Jake LaRavia, 2033 2nd (LAC), 2033 1st (LAL).",
+   "sides": [
+    {
+     "team": "Indiana Pacers",
+     "sent": [
+      {
+       "name": "Zach LaVine",
+       "age": 32,
+       "perGame": 22.82,
+       "gamesRemaining": 61,
+       "ros": 608.6,
+       "later": [
+        1174,
+        1029,
+        767,
+        600
+       ],
+       "salary": [
+        32000000,
+        32000000,
+        32000000,
+        32000000,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Los Angeles Lakers",
+     "sent": [
+      {
+       "name": "Luguentz Dort",
+       "age": 28,
+       "perGame": 15.13,
+       "gamesRemaining": 60,
+       "ros": 859.2,
+       "later": [
+        842,
+        707,
+        581,
+        457
+       ],
+       "salary": [
+        2800000,
+        10000000,
+        10500000,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Jake LaRavia",
+       "age": 25,
+       "perGame": 15.17,
+       "gamesRemaining": 60,
+       "ros": 839.9,
+       "later": [
+        1004,
+        935,
+        846,
+        760
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        17300000,
+        0
+       ]
+      },
+      {
+       "pick": "2033 2nd (LAC)",
+       "year": 2033,
+       "round": 2,
+       "from": "LAC"
+      },
+      {
+       "pick": "2033 1st (LAL)",
+       "year": 2033,
+       "round": 1,
+       "from": "LAL"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T13",
+   "at": "2026-12-03T14:26:11Z",
+   "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
+   "line": "Indiana Pacers send Demar Derozan, Jarred Vanderbilt, 2029 2nd (IND) to Chicago Bulls for OG Anunoby.",
+   "sides": [
+    {
+     "team": "Indiana Pacers",
+     "sent": [
+      {
+       "name": "DeMar DeRozan",
+       "age": 37,
+       "perGame": 12.96,
+       "gamesRemaining": 62,
+       "ros": 619.8,
+       "later": [
+        856,
+        503,
+        326,
+        214
+       ],
+       "salary": [
+        29600000,
+        31000000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Jarred Vanderbilt",
+       "age": 28,
+       "perGame": 6.09,
+       "gamesRemaining": 60,
+       "ros": 311.1,
+       "later": [
+        419,
+        329,
+        229,
+        158
+       ],
+       "salary": [
+        14100000,
+        14700000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2029 2nd (IND)",
+       "year": 2029,
+       "round": 2,
+       "from": "IND"
+      }
+     ]
+    },
+    {
+     "team": "Chicago Bulls",
+     "sent": [
+      {
+       "name": "OG Anunoby",
+       "age": 29,
+       "perGame": 23.96,
+       "gamesRemaining": 60,
+       "ros": 1044.0,
+       "later": [
+        1372,
+        1223,
+        1053,
+        879
+       ],
+       "salary": [
+        41100000,
+        41900000,
+        42700000,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T14",
+   "at": "2026-12-04T14:35:37Z",
+   "snapshot": "08fc726a-1d76-42ab-82c0-905de1b31d2b",
+   "line": "Boston Celtics send Lonzo Ball, 2030 2nd (BOS) to Atlanta Hawks for Matisse Thybulle.",
+   "sides": [
+    {
+     "team": "Boston Celtics",
+     "sent": [
+      {
+       "name": "Lonzo Ball",
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        371,
+        302,
+        227,
+        178
+       ],
+       "salary": [
+        10000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2030 2nd (BOS)",
+       "year": 2030,
+       "round": 2,
+       "from": "BOS"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Matisse Thybulle",
+       "age": 30,
+       "perGame": 14.15,
+       "gamesRemaining": 60,
+       "ros": 797.2,
+       "later": [
+        524,
+        378,
+        237,
+        161
+       ],
+       "salary": [
+        9000000,
+        9300000,
+        9700000,
+        10000000,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T15",
+   "at": "2026-12-04T14:37:15Z",
+   "snapshot": "08fc726a-1d76-42ab-82c0-905de1b31d2b",
+   "line": "Sacramento Kings send Harrison Barnes, Dylan Cardwell, Kyrie Irving to Minnesota Timberwolves for Donte DiVincenzo, Asa Newell, Taurean Prince, 2027 2nd (OKC).",
+   "sides": [
+    {
+     "team": "Sacramento Kings",
+     "sent": [
+      {
+       "name": "Harrison Barnes",
+       "age": 35,
+       "perGame": 6.24,
+       "gamesRemaining": 58,
+       "ros": 325.2,
+       "later": [
+        312,
+        103,
+        0,
+        0
+       ],
+       "salary": [
+        5500000,
+        5500000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Dylan Cardwell",
+       "age": 25,
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        682,
+        626,
+        542,
+        472
+       ],
+       "salary": [
+        1900000,
+        0,
+        0,
+        0,
+        0
+       ],
+       "note": "no rest-of-season row that night: counted as no games this season"
+      },
+      {
+       "name": "Kyrie Irving",
+       "age": 35,
+       "perGame": 25.16,
+       "gamesRemaining": 60,
+       "ros": 1096.5,
+       "later": [
+        807,
+        662,
+        554,
+        389
+       ],
+       "salary": [
+        33000000,
+        34600000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Minnesota Timberwolves",
+     "sent": [
+      {
+       "name": "Donte DiVincenzo",
+       "age": 30,
+       "perGame": 13.91,
+       "gamesRemaining": 59,
+       "ros": 71.6,
+       "later": [
+        1009,
+        851,
+        710,
+        556
+       ],
+       "salary": [
+        18000000,
+        18000000,
+        18000000,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Asa Newell",
+       "age": 21,
+       "perGame": 8.05,
+       "gamesRemaining": 60,
+       "ros": 94.9,
+       "later": [
+        493,
+        491,
+        460,
+        449
+       ],
+       "salary": [
+        3800000,
+        4000000,
+        6200000,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Taurean Prince",
+       "age": 33,
+       "perGame": 6.22,
+       "gamesRemaining": 60,
+       "ros": 58.5,
+       "later": [
+        110,
+        76,
+        0,
+        19
+       ],
+       "salary": [
+        5100000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 2nd (OKC)",
+       "year": 2027,
+       "round": 2,
+       "from": "OKC"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T16",
+   "at": "2026-12-10T06:30:50Z",
+   "snapshot": "eb885eea-257a-4af6-96a9-7fea7b06bb06",
+   "line": "Memphis Grizzlies send Moritz Wagner, 2029 2nd (DAL) to Oklahoma City Thunder for DeAnthony Melton.",
+   "sides": [
+    {
+     "team": "Memphis Grizzlies",
+     "sent": [
+      {
+       "name": "Moritz Wagner",
+       "age": 30,
+       "perGame": 11.92,
+       "gamesRemaining": 60,
+       "ros": 324.2,
+       "later": [
+        578,
+        428,
+        312,
+        224
+       ],
+       "salary": [
+        14800000,
+        15500000,
+        16200000,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2029 2nd (DAL)",
+       "year": 2029,
+       "round": 2,
+       "from": "DAL"
+      }
+     ]
+    },
+    {
+     "team": "Oklahoma City Thunder",
+     "sent": [
+      {
+       "name": "De'Anthony Melton",
+       "age": 29,
+       "perGame": 17.04,
+       "gamesRemaining": 60,
+       "ros": 967.6,
+       "later": [
+        759,
+        629,
+        471,
+        376
+       ],
+       "salary": [
+        14200000,
+        14900000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T17",
+   "at": "2026-12-13T18:53:39Z",
+   "snapshot": "cc73e8a8-9805-486d-9c22-25cf054112a0",
+   "line": "Chicago Bulls send Isaiah Joe to Portland Trail Blazers for Brandon Boston, Duop Reath, 2027 1st (NO), 2028 2nd (GS).",
+   "sides": [
+    {
+     "team": "Chicago Bulls",
+     "sent": [
+      {
+       "name": "Isaiah Joe",
+       "age": 27,
+       "perGame": 22.56,
+       "gamesRemaining": 59,
+       "ros": 1001.5,
+       "later": [
+        1014,
+        918,
+        841,
+        721
+       ],
+       "salary": [
+        13100000,
+        13700000,
+        14300000,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Portland Trail Blazers",
+     "sent": [
+      {
+       "name": "Brandon Boston",
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        33,
+        0,
+        0,
+        0
+       ],
+       "salary": [
+        3800000,
+        3800000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Duop Reath",
+       "age": 31,
+       "perGame": 2.49,
+       "gamesRemaining": 58,
+       "ros": 67.1,
+       "later": [
+        35,
+        0,
+        0,
+        0
+       ],
+       "salary": [
+        3000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2027 1st (NO)",
+       "year": 2027,
+       "round": 1,
+       "from": "NO"
+      },
+      {
+       "pick": "2028 2nd (GS)",
+       "year": 2028,
+       "round": 2,
+       "from": "GS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "T18",
+   "at": "2026-12-18T04:48:35Z",
+   "snapshot": "8325419e-babc-4ee1-bfa3-61a44b62b9f1",
+   "line": "Dallas Mavericks send Jett Howard, Scotty Pippen, JaKobe Walter, 2030 1st (DEN) to LA Clippers for Isaiah Hartenstein.",
+   "sides": [
+    {
+     "team": "Dallas Mavericks",
+     "sent": [
+      {
+       "name": "Jett Howard",
+       "age": 23,
+       "perGame": 2.54,
+       "gamesRemaining": 57,
+       "ros": 34.5,
+       "later": [
+        286,
+        241,
+        211,
+        177
+       ],
+       "salary": [
+        5400000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Scotty Pippen Jr.",
+       "age": 26,
+       "perGame": 10.17,
+       "gamesRemaining": 54,
+       "ros": 297.5,
+       "later": [
+        518,
+        439,
+        393,
+        319
+       ],
+       "salary": [
+        3000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Ja'Kobe Walter",
+       "age": 22,
+       "perGame": 16.06,
+       "gamesRemaining": 56,
+       "ros": 851.4,
+       "later": [
+        1172,
+        1163,
+        1164,
+        1141
+       ],
+       "salary": [
+        3200000,
+        5400000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2030 1st (DEN)",
+       "year": 2030,
+       "round": 1,
+       "from": "DEN"
+      }
+     ]
+    },
+    {
+     "team": "LA Clippers",
+     "sent": [
+      {
+       "name": "Isaiah Hartenstein",
+       "age": 29,
+       "perGame": 24.74,
+       "gamesRemaining": 56,
+       "ros": 1006.7,
+       "later": [
+        1254,
+        1093,
+        896,
+        767
+       ],
+       "salary": [
+        28000000,
+        29400000,
+        30800000,
+        32200000,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "offers": [
+  {
+   "id": "O1",
+   "at": "2026-11-24T17:16:00Z",
+   "snapshot": "26c6144d-2fdc-4168-b6ba-d840b18d880c",
+   "kind": "offer",
+   "decider": 0,
+   "quote": "Memphis (DM, Nov 24 9:16 AM PST): \"Would you consider Fox For Kuzma Poole\"",
+   "sides": [
+    {
+     "team": "Memphis Grizzlies",
+     "sent": [
+      {
+       "name": "De'Aaron Fox",
+       "age": 29,
+       "perGame": 20.42,
+       "gamesRemaining": 62,
+       "ros": 1152.8,
+       "later": [
+        1375,
+        1211,
+        1036,
+        872
+       ],
+       "salary": [
+        46500000,
+        51900000,
+        54400000,
+        56900000,
+        59300000
+       ]
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Kyle Kuzma",
+       "age": 31,
+       "perGame": 18.43,
+       "gamesRemaining": 62,
+       "ros": 905.2,
+       "later": [
+        939,
+        743,
+        594,
+        456
+       ],
+       "salary": [
+        35000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Jordan Poole",
+       "age": 28,
+       "perGame": 16.81,
+       "gamesRemaining": 61,
+       "ros": 852.9,
+       "later": [
+        896,
+        769,
+        653,
+        546
+       ],
+       "salary": [
+        30200000,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "at": "2026-12-02T23:59:00Z",
+   "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
+   "kind": "offer",
+   "decider": 0,
+   "quote": "Lakers (DM, Dec 2 3:59 PM PST): \"Deandre Jordan Svi Mykhailiuk 2033 2nd for Achiuwa(you cover half)\"",
+   "sides": [
+    {
+     "team": "Los Angeles Lakers",
+     "sent": [
+      {
+       "name": "DeAndre Jordan",
+       "age": 38,
+       "perGame": 13.16,
+       "gamesRemaining": 60,
+       "ros": 286.7,
+       "later": [
+        333,
+        409,
+        263,
+        118
+       ],
+       "salary": [
+        2400000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "Svi Mykhailiuk",
+       "age": 30,
+       "perGame": 13.63,
+       "gamesRemaining": 60,
+       "ros": 598.0,
+       "later": [
+        449,
+        325,
+        181,
+        111
+       ],
+       "salary": [
+        5000000,
+        5200000,
+        5500000,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2033 2nd (LAL)",
+       "year": 2033,
+       "round": 2,
+       "from": "LAL"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Precious Achiuwa",
+       "age": 27,
+       "perGame": 16.77,
+       "gamesRemaining": 62,
+       "ros": 909.7,
+       "later": [
+        1040,
+        946,
+        818,
+        703
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        17300000,
+        0
+       ],
+       "keepShare": 0.5
+      }
+     ]
+    }
+   ],
+   "assumed": "the 2nd read as the Lakers' own 2033 2nd"
+  },
+  {
+   "id": "O3",
+   "at": "2026-12-03T07:10:00Z",
+   "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
+   "kind": "offer",
+   "decider": 0,
+   "quote": "Indiana (DM, Dec 2 11:10 PM PST): \"Offering two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50% salary).\"",
+   "sides": [
+    {
+     "team": "Indiana Pacers",
+     "sent": [
+      {
+       "name": "Jarred Vanderbilt",
+       "age": 28,
+       "perGame": 6.09,
+       "gamesRemaining": 61,
+       "ros": 316.3,
+       "later": [
+        418,
+        327,
+        226,
+        155
+       ],
+       "salary": [
+        14100000,
+        14700000,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2028 2nd (IND)",
+       "year": 2028,
+       "round": 2,
+       "from": "IND"
+      },
+      {
+       "pick": "2029 2nd (IND)",
+       "year": 2029,
+       "round": 2,
+       "from": "IND"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Kyle Kuzma",
+       "age": 31,
+       "perGame": 18.43,
+       "gamesRemaining": 60,
+       "ros": 855.7,
+       "later": [
+        933,
+        740,
+        592,
+        454
+       ],
+       "salary": [
+        35000000,
+        0,
+        0,
+        0,
+        0
+       ],
+       "keepShare": 0.5
+      }
+     ]
+    }
+   ],
+   "assumed": "two 2nds of no named year read as Indiana's 2028 and 2029 2nds"
+  },
+  {
+   "id": "O4",
+   "at": "2026-12-04T01:37:00Z",
+   "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
+   "kind": "offer",
+   "decider": 0,
+   "quote": "New Orleans (DM, Dec 3 5:37 PM PST): \"Harris and a 1st for zuby\"",
+   "sides": [
+    {
+     "team": "New Orleans Pelicans",
+     "sent": [
+      {
+       "name": "Gary Harris",
+       "age": 32,
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        90,
+        33,
+        0,
+        0
+       ],
+       "salary": [
+        2200000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2028 1st (NO)",
+       "year": 2028,
+       "round": 1,
+       "from": "NO"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Zuby Ejiofor",
+       "age": 23,
+       "perGame": 10.84,
+       "gamesRemaining": 60,
+       "ros": 522.8,
+       "later": [
+        588,
+        620,
+        574,
+        582
+       ],
+       "salary": [
+        2000000,
+        2200000,
+        2700000,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "assumed": "a 1st of no named year read as New Orleans's 2028 1st"
+  },
+  {
+   "id": "O5",
+   "at": "2026-12-04T02:58:00Z",
+   "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
+   "kind": "pass",
+   "decider": 0,
+   "quote": "New Orleans (DM, Dec 3 6:58 PM PST), to Kyle's \"2 firsts\": \"Hes not even really worth a 1st and 2nd\"",
+   "sides": [
+    {
+     "team": "New Orleans Pelicans",
+     "sent": [
+      {
+       "pick": "2028 1st (NO)",
+       "year": 2028,
+       "round": 1,
+       "from": "NO"
+      },
+      {
+       "pick": "2029 1st (NO)",
+       "year": 2029,
+       "round": 1,
+       "from": "NO"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Zuby Ejiofor",
+       "age": 23,
+       "perGame": 10.84,
+       "gamesRemaining": 60,
+       "ros": 522.8,
+       "later": [
+        588,
+        620,
+        574,
+        582
+       ],
+       "salary": [
+        2000000,
+        2200000,
+        2700000,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "assumed": "two firsts of no named year read as New Orleans's 2028 and 2029 1sts"
+  },
+  {
+   "id": "O6",
+   "at": "2026-12-03T20:16:00Z",
+   "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
+   "kind": "pass",
+   "decider": 0,
+   "quote": "New Orleans (DM, Dec 3 12:16 PM PST), to Gary Harris and a 2nd for Thybulle: \"I dont wanna give away all my picks\"",
+   "sides": [
+    {
+     "team": "New Orleans Pelicans",
+     "sent": [
+      {
+       "name": "Gary Harris",
+       "age": 32,
+       "perGame": 0,
+       "gamesRemaining": 0,
+       "ros": 0,
+       "later": [
+        90,
+        33,
+        0,
+        0
+       ],
+       "salary": [
+        2200000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2028 2nd (NO)",
+       "year": 2028,
+       "round": 2,
+       "from": "NO"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Matisse Thybulle",
+       "age": 30,
+       "perGame": 14.15,
+       "gamesRemaining": 60,
+       "ros": 797.2,
+       "later": [
+        524,
+        378,
+        237,
+        161
+       ],
+       "salary": [
+        9000000,
+        9300000,
+        9700000,
+        10000000,
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "assumed": "the 2nd (his pick of them) read as New Orleans's 2028 2nd"
+  },
+  {
+   "id": "O7",
+   "at": "2026-12-06T19:58:00Z",
+   "snapshot": "0ae226de-ced4-41ce-9fdc-9da42e93157a",
+   "kind": "pass",
+   "decider": 0,
+   "quote": "Minnesota (DM, Dec 6 11:58 AM PST): \"I'll pass. I value Grant's expiring contract and not super interested in Achiuwa or Trent.\"",
+   "sides": [
+    {
+     "team": "Minnesota Timberwolves",
+     "sent": [
+      {
+       "name": "Jerami Grant",
+       "age": 33,
+       "perGame": 12.71,
+       "gamesRemaining": 57,
+       "ros": 251.8,
+       "later": [
+        731,
+        559,
+        385,
+        292
+       ],
+       "salary": [
+        34500000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2030 2nd (MIA)",
+       "year": 2030,
+       "round": 2,
+       "from": "MIA"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Precious Achiuwa",
+       "age": 27,
+       "perGame": 14.29,
+       "gamesRemaining": 61,
+       "ros": 762.5,
+       "later": [
+        1040,
+        946,
+        818,
+        703
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        17300000,
+        0
+       ]
+      },
+      {
+       "name": "Gary Trent Jr.",
+       "age": 28,
+       "perGame": 5.18,
+       "gamesRemaining": 59,
+       "ros": 140.1,
+       "later": [
+        300,
+        221,
+        155,
+        97
+       ],
+       "salary": [
+        14100000,
+        14700000,
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O8",
+   "at": "2026-12-07T01:21:00Z",
+   "snapshot": "0ae226de-ced4-41ce-9fdc-9da42e93157a",
+   "kind": "pass",
+   "decider": 0,
+   "quote": "Denver (DM, Dec 6 5:21 PM PST), to Achiuwa for Poeltl + the 2032 2nd: \"Meh Precious doesn't do much for me\"",
+   "sides": [
+    {
+     "team": "Denver Nuggets",
+     "sent": [
+      {
+       "name": "Jakob Poeltl",
+       "age": 31,
+       "perGame": 22.81,
+       "gamesRemaining": 61,
+       "ros": 1250.9,
+       "later": [
+        1017,
+        853,
+        641,
+        523
+       ],
+       "salary": [
+        14000000,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "pick": "2032 2nd (DEN)",
+       "year": 2032,
+       "round": 2,
+       "from": "DEN"
+      }
+     ]
+    },
+    {
+     "team": "Atlanta Hawks",
+     "sent": [
+      {
+       "name": "Precious Achiuwa",
+       "age": 27,
+       "perGame": 14.29,
+       "gamesRemaining": 61,
+       "ros": 762.5,
+       "later": [
+        1040,
+        946,
+        818,
+        703
+       ],
+       "salary": [
+        15000000,
+        15700000,
+        16500000,
+        17300000,
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "assumed": "the 2032 2nd read as Denver's own"
+  }
+ ]
+}

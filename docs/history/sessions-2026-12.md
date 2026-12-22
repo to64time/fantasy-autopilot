@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7k (the Dec 31 Hawks extensions) — Tue Dec 22, 2026, about 10:37 AM-12:40 PM PST: the branch `claude/project-thread-azrzss`
+## Session 7l (the Dec 31 Hawks extensions) — Tue Dec 22, 2026, about 10:37 AM-12:40 PM PST: the branch `claude/project-thread-azrzss`
 - Kyle, 10:36 AM PST: "ok lets start getting it all done" on the coordinator's list; this thread had the Dec 31
   extensions (the trade push and the summer plan had their own). Read only: no code, no database write.
 - Eligible (CBA Pg. 11, standard and 2nd-round deals in their final season, to Jan 1; Kyle's Dec 31): Kuzma $35M,
@@ -22,6 +22,27 @@ entries as they were written.
   Simmons).
 - The trade deadline thread was told: all nine stay expiring, and a buyer can extend one only until Dec 31.
 - Kyle's card, 12:34 PM PST: **"Extend nobody"** (DECISIONS, Dec 22).
+
+## Session 7k (Hawks trade values from the league's market) — Tue Dec 22, 2026, about 11:05 AM-11:50 AM PST: the branch `claude/project-thread-wy9qxc`
+- Kyle, 11:04 AM PST: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
+  values. lets brainstrom how we can do this correctly" (two Memphis firsts asked for Essengue); 11:08 AM: "ok i like
+  all these" to the coordinator's six ideas.
+- Evidence first: the 18 trades in the FODS feed in #woj-bombs (Aug 4-Dec 17) with each asset's values from the
+  `hawks-league` snapshot of the night before and the contracts board's salaries, and 8 answers GMs gave in Kyle's DMs,
+  recorded in `fixtures/hawks/market/league-trades-2026-12-22.json`. Today's values missed them by ×1.67 (raw); the side
+  getting the best player paid 1.5-3.3× by them; picks after 2030 counted as nothing; salary at the contracts board's
+  straight line (the same line the summer plan's thread found).
+- MV pre-registered and pushed (b378c2d) before any fit; amended before the run (the kept share counted once; the
+  open details named). Code: `nba/market-value.ts`, `@fa/backtest` `nba-market.ts`, `pnpm backtest:nba:market`.
+- Run once (11:25 AM PST, commit 817c1b2): B0 0.442, M1 0.381, M-now 0.320 (kept), M-sal = M1 (contracts never
+  helped). G1 0.122 vs SE 0.126: FAIL; G2 4 of 8 vs 5: FAIL. Today's values stay. MV-c pre-registered: the frozen fit and
+  B1 (today's values with picks never cut off at the window, written before its score on any trade) on the next 10
+  trades decide.
+- 12:38 PM PST Kyle: "ok what do dyou need from me"; card "Build the ask rules now, before the Jan 15 deadline?" →
+  "Build them now" (12:42 PM). Built in the same PR: `tradePickValues` (far picks ×0.9 a year), `firstsPaidFor` /
+  `AskCap` (two firsts only at a star's value, Fox; one for a starter; bench vets a 2nd or less, no young player; our
+  firsts on buys capped too), the buyer screen's reason when the cap binds. One worker test changed with it: Miami's
+  plain 2029 1st now beats its protected forms for Achiuwa.
 
 ## Session 7j (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:45 AM PST: the branch `claude/project-thread-u2ozbf`
 - Kyle, 10:27-10:36 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all

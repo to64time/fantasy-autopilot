@@ -27,3 +27,4 @@ export * from "./nba-real-drafts";
 export * from "./nba-finish-odds";
 export * from "./prospect";
 export * from "./mlb-data";
+export * from "./nba-market";
