@@ -1817,8 +1817,22 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   browser slot; the limit of one browser at a time is unchanged.
 - **Database waits** (`@fa/db` `locks.ts`, `client.ts`): every transaction that takes a row or advisory lock sets
   `lock_timeout` 10 s and `statement_timeout` 60 s for itself (`boundWaits`; the session pooler does not carry
-  start-up settings); the driver closes idle connections after 30 s and gives up connecting after 15 s. Statements
-  outside those transactions have no server timeout.
+  start-up settings); the driver closes idle connections after 30 s and gives up connecting after 15 s. Every other
+  statement has its login's limits (migration 0021, Dec 22 2026, Kyle's "do all 4": 60 s a statement, 30 s waiting for
+  a lock, 60 s for a transaction left open; the server's default had been 2 minutes, with no limit on either wait). The
+  app's slowest statement from Oct 19 to Dec 22 took 0.9 s (pg_stat_statements). A limit reaches a connection opened
+  after it is set, so the pooler's open connections keep the old values until renewed.
+- **Lookups** (`.claude/hooks/sql-guard.mjs`, migration 0021; audit S-01, Kyle's "do all 4": "a read-only login for
+  lookups"): a session's read that runs without asking is rewritten by the guard (`updatedInput`) into one implicit
+  transaction: `set transaction read only`, a 30 s `statement_timeout`, then a DO block that runs
+  `set_config('role', 'fa_lookup', true)` when that role exists and the login may switch to it, then the read as
+  written. Supabase's query endpoint answers with the last result that has rows, so nothing before the read returns
+  one (a switch written as a SELECT came back in place of a read that found nothing, Dec 22 2026). `fa_lookup` has no password and cannot sign in; it is in `pg_read_all_data` and
+  `pg_monitor`, reads past row-level security (`BYPASSRLS`, as every table has RLS with no policies) and can write
+  nothing; the app's login has SET on it, not INHERIT. So a statement the guard's words misjudge as a read (a function
+  that writes) is refused twice over; a write the guard asks about runs as written, as the app's login. Catalog views
+  and read-only `pg_` functions (`READ_CATALOG`) no longer ask; every other `pg_` name still does. A login that may
+  not create such a role (a plain owner) skips it, and its lookups still run read-only (`packages/db/test/lookup-role.test.ts`).
 - **The autopilot's limits** (`@fa/autopilot`): `autoMovesPerDay` counts today's `act` verdicts in the journal
   (`@fa/db` `autoActsSince`, fed by `decideAndRecord`), lineups and reads aside (`DAILY_CAP_EXEMPT`); a count or a
   G-League spend nobody read lifts the move to Approve. The G-League plan checks each bid against the file's limits
