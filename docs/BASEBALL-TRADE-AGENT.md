@@ -42,8 +42,9 @@ The sheet in its order (the trade finder's package deals first, then its listed 
    set on Kyle's word only.
 3. **The right GM**: the team's owner in `trade-agent.json` `owners` (Slack user id, matched from the AAA Slack's names
    and FODS's owners, Dec 11 2026), not gone from the Slack. Rochester is Brandon (U0C3VNNDLFN) since round 2, from
-   the commissioner's #general post of Sep 22 2026 ("New redwings owner"); Sacramento has none yet (`noOwner`): Kyle
-   says who owns it.
+   the commissioner's #general post of Sep 22 2026 ("New redwings owner"); Sacramento is Joe Henderson (U09L2DNGXB9,
+   FODS's "Joe") on Kyle's word of Dec 21 2026, "just do joe", so every other team has its owner on record (the test
+   checks the 29 against the desk's list of FODS team ids).
 4. **Not twice**: an offer waiting for Approve or the send, sent, or failed is never picked again; one Kyle rejected waits
    30 days, one he let expire 7.
 5. **One talk a team**: no new offer to a team with an open talk; a player in an open offer is in no other; after a pass
@@ -124,10 +125,11 @@ Jan 12).
 
 ## Open
 
-- **The send token**: Kyle pastes the "Gwinnett pitches" app's user token (app A0CRW72GA76, OAuth & Permissions) into
-  Trigger.dev Production as `SLACK_BASEBALL_SEND_TOKEN` himself (SETUP §17). Until then no pitch can go.
-- The owner for Sacramento (FODS "Joe"; Slack "Joe Henderson" U09L2DNGXB9 names no team): Kyle's word. Rochester is
-  Brandon ("Red Wings (Brandon)", U0C3VNNDLFN) from Justin's #general post of Sep 22 2026; Kyle's word overrides it.
+- **The send token** is set: Kyle pasted the "Gwinnett pitches" app's user token into Trigger.dev Production as
+  `SLACK_BASEBALL_SEND_TOKEN` himself, Mon Dec 21 2026 about 8:25 PM PST (SETUP §17; a session filled in only the
+  name and checked that the name is listed). An approved pitch now sends.
+- Rochester is Brandon ("Red Wings (Brandon)", U0C3VNNDLFN) from Justin's #general post of Sep 22 2026, and Sacramento
+  Joe Henderson on Kyle's "just do joe" (Dec 21 2026); Kyle's word overrides either.
 - The reply words are a first set: a reply read wrong is still pushed with its words, so Kyle sees it either way.
 - From the 2027 deal phase (Jun 16 by the working dates), the deadline plan's pitches come first, ahead of this sheet,
   through the same picker and Approve (`withDeadlinePitches`; docs/BASEBALL-DEADLINE.md).

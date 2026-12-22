@@ -175,6 +175,14 @@
       "evidence": "FODS owner Chris; Slack \"Round Rock (Chris)\""
     },
     {
+      "team": "Sacramento River Cats",
+      "teamId": "f11229f9-73bd-48a3-ae42-8bcd8fc38f77",
+      "slackUser": "U09L2DNGXB9",
+      "slackName": "Joe Henderson",
+      "fodsOwner": "Joe",
+      "evidence": "FODS owner Joe; Slack \"Joe Henderson\" (Slack's member list read Dec 11 2026), the only Joe in the workspace, his Slack name carries no team; Kyle, Dec 21 2026 (8:55 PM PST), asked whether it is Joe Henderson: \"just do joe\""
+    },
+    {
       "team": "Salt Lake Bees",
       "teamId": "4fd26c0f-4d65-4b40-87c2-dadb4f85ce0f",
       "slackUser": "U06QDELV64U",
@@ -239,10 +247,5 @@
       "evidence": "FODS owner Nathan; Slack \"WooSox (Nathan)\""
     }
   ],
-  "noOwner": [
-    {
-      "team": "Sacramento River Cats",
-      "why": "FODS names the owner Joe; the only Joe in the Slack (Joe Henderson) names no team: Kyle confirms."
-    }
-  ]
+  "noOwner": []
 }

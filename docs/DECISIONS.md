@@ -1200,7 +1200,6 @@ Kept verbatim so nothing of the old wording is lost.
   not protected 1sts, keeping the Dec 8 rule of no first for an expiring deal (`pickTerms.protectedForExpiring`
   false). The protections offered (top 5 and top 10), the four drafts and two swaps a team are the build's picks.
 
-<<<<<<< HEAD
 **Dec 21** (Mon, 7:52 PM PST; the thread "Audit the fantasy-autopilot repo")
 - "take over and get it done": the audit's jobs deploy from his PC (his card of Dec 21, "Deploy from my PC"). Done at
   8:13 PM PST: Trigger.dev 20261222.1 from main c32b14b. For the next PC deploy: `claude remote-control` run in the
@@ -1217,7 +1216,6 @@ Kept verbatim so nothing of the old wording is lost.
   (contract deadline reminders, a trade's fee row) are kept, since they end by their own rule.
 - "3. no" to "Sign out everywhere: Do you want a button that logs every device out of the site?". Not built.
 
-=======
 **Dec 21** (Mon, 8:54 PM PST; the project chat, then the thread "Merge the two leftover pull requests")
 - "merge both", to the coordinator's list of two PRs never merged: #229 (the model review's changes, carrying #208) and
   #232 (Ask Memphis sent on his Approve). Merged together, each brought up to date with main. Not Kyle's own answer, the
@@ -1225,4 +1223,8 @@ Kept verbatim so nothing of the old wording is lost.
   D1), so the jobs make no direct ESPN request from Trigger.dev's cloud (`docs/MODEL.md` → E → Changes). Merging #232
   sends nothing: each Ask Memphis DM still waits for his Approve, which works once Set up database writes hawks
   `league_message: approve`.
->>>>>>> origin/main
+
+**Dec 21** (Mon, 8:55 PM PST; the project chat, then the thread "Find Gwinnett's next trades")
+- "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
+  Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
+  U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.

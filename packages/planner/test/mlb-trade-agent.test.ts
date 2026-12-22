@@ -93,6 +93,16 @@ describe("the files", () => {
     expect(c.owners.length).toBeGreaterThan(20);
     // Every owner on record names a team on the sheet's league (no owner listed twice).
     expect(new Set(c.owners.map((o) => o.slackUser)).size).toBe(c.owners.length);
+    // Every other AAA team has its owner on record, under FODS's own team id (the desk's list of the 30): Sacramento
+    // is Joe Henderson since Kyle's "just do joe" (Dec 21 2026), so no team is left without one.
+    const desk = JSON.parse(readFileSync(new URL("../../../leagues/baseball/desk.json", import.meta.url), "utf8")) as {
+      myTeam: { id: string };
+      teams: { id: string; name: string }[];
+    };
+    const others = desk.teams.filter((t) => t.id !== desk.myTeam.id);
+    expect(others).toHaveLength(29);
+    expect(c.owners.map((o) => [o.teamId, o.team]).sort()).toEqual(others.map((t) => [t.id, t.name]).sort());
+    expect(c.noOwner ?? []).toEqual([]);
     // Round 2 (Dec 16 2026): gets only, each one raising Gwinnett's 2027 lineup and filling a slot, from today's roster.
     // On the playing-time model v1 (PR #261) the finder found no fair get without a core player, so the sheet may
     // hold none: then the agent pitches nothing, which is the honest answer.
