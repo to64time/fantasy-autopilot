@@ -1167,6 +1167,12 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   held `site-login-failed` warning in the inbox, which the worker's 15-minute sweep rings (`lib/login-guard.ts`).
   `next.config.ts` sets the security headers; `/a/<token>` and `/api/act` answers are `no-store`. No file under
   `app/` but the sign-in page may hold a `"use server"` directive (`test/no-server-actions.test.ts`).
+- **A league's tabs (audit U-04, Dec 21 2026)**: `apps/web/lib/league-tabs.ts` `leagueTabs` gives each league its
+  tabs by sport. The Hawks' 17 pages are in five groups (Week, Trades, Money, Future, More; `components/TabGroups.tsx`):
+  a row of group buttons that always fits a phone's width, and under it the open group's pages as the band's chips. A
+  group's button only switches the row under it (no page load); a page loads with its own group open. The football
+  team's seven and the baseball team's five stay one strip (`NavLinks`, scrolled to the current tab).
+  `test/league-tabs.test.ts` fails when a page folder under `app/l/[league]/` is in no group.
 - **The site's reads (audit fixes, Dec 17 2026)**: the freshness strip probes the newest row per (league, kind) and
   gives a baseball league chips from its desk read and, in season, its lineup run (`lib/freshness.ts`
   `baseballChips`); the app's start page (`/app/hawks`, the manifest's `start_url`) and Home's cards read only the

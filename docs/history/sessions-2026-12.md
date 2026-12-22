@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 7e (the Hawks' tabs in groups, audit U-04) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-toxloh`
+- Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread had item 4, grouping the Hawks' tabs (U-04's
+  other half, the scroll to the current tab and the fade, was done in the audit's leftovers).
+- Built: `apps/web/lib/league-tabs.ts` (each league's tabs by sport; the Hawks' in five groups) and
+  `components/TabGroups.tsx` (a row of group buttons in a grid that always fits, the open group's pages under it as the
+  band's chips; a group button switches the row without a page load; `aria-expanded`, `aria-current`). The layout picks
+  grouped or one strip; `NavLinks` shares `isCurrent`. Tests: `apps/web/test/league-tabs.test.ts` (every page folder in
+  exactly one group, the open group and marked page, the other teams' strips).
+- Checked on a local copy of the site (a throwaway Postgres, `pnpm db:seed`, `next dev`) at 320, 375, 393, 430 and 1280
+  px: the groups never scroll or cut off; at 320 px a group of four pages wraps its last chip to a second line. The
+  pictures for Kyle: `/mnt/project-files/hawks-tabs/hawks-tabs-phone.png` (now vs new, iPhone size, no live data).
+
 ## Session 7d (the lookups' read-only login and the database's time limits) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-rd7qwd`
 - Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread has item 2, "a read-only login for lookups and a
   time limit on slow commands" (audit S-01's other half and R-11's role-level default).

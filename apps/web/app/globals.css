@@ -241,6 +241,23 @@ body:has(.bc-band) > .topbar { display: none; }
 .band-tabs .tab:hover { color: #FFFFFF; }
 .band-tabs .tab[aria-current="page"] { color: #FFFFFF; border-bottom-color: #FFFFFF; }
 .band-tabs .tab:focus-visible { outline: 3px solid var(--go); outline-offset: -3px; }
+/*
+ * The Hawks' tabs in groups (audit U-04, Dec 21 2026; components/TabGroups.tsx): the five groups share one row that fits
+ * any phone's width, and the open group's pages sit under it as the band's chips. The group of the page you are on stays
+ * white while another group is open.
+ */
+.tgroups { display: flex; flex-direction: column; gap: 8px; }
+.tg-row { display: grid; gap: 2px; max-width: 520px; }
+.tg-group {
+  min-height: 44px; min-width: 0; padding: 0 2px; margin: 0; background: none; border: 0; border-bottom: 3px solid transparent;
+  border-radius: 0; cursor: pointer; font-family: var(--body); font-weight: 700; font-size: 15px; color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tg-group:hover, .tg-group[aria-current="true"] { color: #FFFFFF; }
+.tg-group[aria-expanded="true"] { color: #FFFFFF; border-bottom-color: #FFFFFF; }
+.tg-group:focus-visible { outline: 3px solid var(--go); outline-offset: -3px; }
+.tg-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-pages .bc-tab { padding: 0 12px; }
 .ticker { display: flex; align-items: center; min-height: 36px; background: var(--bar); font-size: 12px; font-weight: 600; overflow: hidden; }
 .ticker .live { align-self: stretch; display: flex; align-items: center; padding: 0 10px; background: var(--go); color: var(--go-ink); font-weight: 800; white-space: nowrap; }
 .ticker .items { padding: 6px 12px; color: var(--ink-2); text-transform: uppercase; }
