@@ -1,7 +1,9 @@
 import { type ReactNode, Suspense } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { Strip } from "@/components/Strip";
+import { TabGroups } from "@/components/TabGroups";
 import { leagueOr404 } from "@/lib/data";
+import { leagueTabs } from "@/lib/league-tabs";
 import { teamColor, teamLabel } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
@@ -16,23 +18,7 @@ export default async function LeagueLayout({ children, params }: { children: Rea
   const teams = Object.keys(l.registry?.teamNames ?? {}).length;
   const myTeam = l.registry?.myTeam;
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, myTeam ? `team ${myTeam}${teams ? ` of ${teams}` : ""}` : undefined, l.registry?.mode === "observe" ? "observe only" : undefined].filter(Boolean).join(" · ");
-  // The baseball team (Dec 11 2026): only the pages built for it; the NFL and Hawks pages do not apply.
-  const tabs = l.sport === "mlb" ? [
-    { href: base, label: "To-do" },
-    { href: `${base}/lineup`, label: "Lineup" },
-    { href: "/baseball", label: "Desk" },
-    { href: `${base}/activity`, label: "Activity" },
-    { href: `${base}/settings`, label: "Settings" },
-  ] : [
-    { href: base, label: "This week" },
-    { href: `${base}/lineup`, label: "Lineup" },
-    { href: `${base}/matchup`, label: "Matchup" },
-    { href: `${base}/trades`, label: "Trades" },
-    ...(l.sport === "nba" ? [{ href: `${base}/cap`, label: "Cap" }, { href: `${base}/contracts`, label: "Contracts" }, { href: `${base}/league`, label: "League" }, { href: `${base}/odds`, label: "Odds" }, { href: `${base}/tank`, label: "Tank" }, { href: `${base}/draft`, label: "Draft" }, { href: `${base}/plan`, label: "Plan" }, { href: `${base}/brainstorm`, label: "Brainstorm" }, { href: `${base}/deadline`, label: "Deadline" }, { href: `${base}/admin`, label: "Admin" }] : []),
-    { href: `${base}/scorecard`, label: "Scorecard" },
-    { href: `${base}/activity`, label: "Activity" },
-    { href: `${base}/settings`, label: "Settings" },
-  ];
+  const tabs = leagueTabs(l.sport, base);
   return (
     <>
       <div className="bc-band" style={{ background: teamColor(l.id) }}>
@@ -47,9 +33,13 @@ export default async function LeagueLayout({ children, params }: { children: Rea
               <a className="bc-tab" href="/" aria-label="The whole site: home, activity, exceptions, system">MENU</a>
             </div>
           </div>
-          <nav aria-label="League" className="tabs band-tabs">
-            <NavLinks className="tab" links={tabs} exact={[base]} />
-          </nav>
+          {tabs.kind === "grouped" ? (
+            <TabGroups label="League" groups={tabs.groups} exact={[base]} />
+          ) : (
+            <nav aria-label="League" className="tabs band-tabs">
+              <NavLinks className="tab" links={tabs.links} exact={[base]} />
+            </nav>
+          )}
         </div>
       </div>
       <main className="wrap stack">

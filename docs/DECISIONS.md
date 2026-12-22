@@ -1242,6 +1242,12 @@ Kept verbatim so nothing of the old wording is lost.
   merge". The statements shown in the thread ran as one step (migration 0021 and drizzle's record of it); checked with
   reads; PR #282 merged.
 
+**Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Group the Hawks page tabs")
+- "do all 4", to the coordinator's list of builds left (item 4: "Hawks page cleanup: group the tabs so the page is
+  easier to use on your phone"; audit U-04). His word for this one Hawks build (Dec 11: "dont do anything for the
+  hawks"). The groups are the build's pick, shown to him in phone-size pictures before the merge (easy to change in
+  `apps/web/lib/league-tabs.ts`): Week, Trades, Money, Future, More.
+
 **Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Update packages and add code checks")
 - "do all 4", to the coordinator's list of what was left, item 3: "Code upkeep: update the outside packages and add
   automatic code checks" (audit H-23, H-24, H-25, one lockfile change). Built in one PR: the dependency lists fixed,
