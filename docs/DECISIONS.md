@@ -860,6 +860,21 @@ Kept verbatim so nothing of the old wording is lost.
 - About 2:21 PM: the project's cloud environment switched to "fantasy-autopilot" (open internet), so threads can read
   MLB's Stats API.
 
+**Dec 8** (Tue, 1:00-1:04 PM PST; the project chat and a project thread, Session 6j: realistic trade asks)
+- "the trades you keep asking for are way to much"; "lets first see why you are doing that and learn from it" (after
+  Dec 6's "asking for too much" on the Kuzma shortlist). The diagnosis: the asks were the Brainstorm's *expected*
+  version, even by our own model, which prices every first at its round's average and likes our vets more than other
+  owners do; the salary a partner takes on was never counted on their side; passes never fed back. His card "Apply all
+  five fixes" (1:04 PM): (1) pitches send the **walk-away** version (`trade-agent.ts` `pitchVersion`); (2) **no first**
+  in any version for a contract ending this season (`sellFirstsCap`); (3) the salary they take on past this season
+  counts against the trade **on their side** at the going rate (`THEIR_SALARY_WEIGHT`); (4) **passes** (an owner's
+  "pass" in his DM, a dead conversation, Kyle's Reject of a pitch or counter reply) per team and player: one lowers the
+  price a step (`PRICE_STEP`; the deadline board goes to the floor at once), two and that team is not pitched him again
+  (`PASSES_TO_STOP`); (5) the league's **real trades** (#woj-bombs) set the line for a first: no first asked for a player
+  worth less than the weakest one a first bought here (`firstsLine`, `docs/TRADE-BRAINSTORM.md` → What the market pays).
+  The deadline plan's asks were repriced the same day (no firsts). Kyle rejected the three 1st-laden pitches himself
+  from Slack at 9:20 AM ("reject them all for now").
+
 **Dec 9** (Wed, about 12:34-12:52 PM PST; the project chat, then the thread "Read the baseball league's Slack")
 - Earlier (Dec 8, 9:07 PM): **"we can wait until im in the league"** for reading the baseball league's Slack. Dec 9:
   **"im in the slack for the baseball league just dont have my team yet"**; on the offer to set up its read now, so
@@ -1156,3 +1171,10 @@ Kept verbatim so nothing of the old wording is lost.
   was left: a team whose roster page fails is kept from the last read (`carriedFrom`), the FYPD lottery page is out of
   `leagues/baseball/desk.json` `windows`, and `ownedOnAaa` reads the rosters snapshot's `teams`. Live with the next jobs
   deploy (his PC while Actions is at its limit); no deploy of its own.
+
+**Dec 21** (Mon, 5:36-6:02 PM PST; the project chat)
+- "put the rest of my team besides ejiofor and peterson on the FODS trade block"; "when you post about kuzma i want you
+  to say his deal and that i will keep up to half his salalry for the right deal". In the deadline plan
+  (`leagues/hawks/deadline-plan.json`: Kuzma `deal`, `keepUpTo` $17.5M, kept-salary targets) and the trade agent's
+  pitches (his deal and the kept amount said); Ejiofor untouchable beside Peterson (`front-office.json`
+  `trades.untouchable`). "yes 3 and 5 please": finish PR 230.

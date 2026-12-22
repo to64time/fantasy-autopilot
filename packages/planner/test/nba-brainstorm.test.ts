@@ -267,11 +267,16 @@ describe("the Hawks' trade brainstorm", () => {
     };
     const cost = (rank: boolean) => ({ salaryCost: { salary, perPoint: 15_000, rank } });
 
-    it("in shadow the same ideas and versions as without it, each version carrying its salary's cost", () => {
+    it("in shadow my side ranks by the points alone, each version carrying its salary's cost", () => {
       const plain = brainstormTrades(base());
       const shadow = brainstormTrades(base(cost(false)));
-      const shape = (b: typeof plain) => b.ideas.map((i) => [i.key, i.score, i.versions.map((v) => `${v.label}:${v.give.join("+")}>${v.get.join("+")}`)]);
-      expect(shape(shadow)).toEqual(shape(plain));
+      // Their side counts the salary they take on past this season whenever it is known (Dec 8 2026, fix 3), so the
+      // versions may differ from the plain run; my side's ranking still ignores salary in shadow.
+      for (const i of shadow.ideas) {
+        const exp = i.versions.find((v) => v.label === "expected")!;
+        expect(i.score).toBeGreaterThanOrEqual(exp.mePerGame - 0.6);
+        expect(i.score).toBeLessThanOrEqual(exp.mePerGame + 0.2);
+      }
       for (const v of shadow.ideas.flatMap((i) => i.versions)) {
         expect(v.salaryPerGame).toBeDefined();
         expect(v.mePerGameNet).toBeCloseTo(v.mePerGame - v.salaryPerGame!, 1);

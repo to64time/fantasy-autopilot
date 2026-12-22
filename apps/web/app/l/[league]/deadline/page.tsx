@@ -10,7 +10,7 @@ const STATE_LABEL: Record<DeadlineTargetState, string> = { due: "tonight", later
 const STATE_TONE: Record<DeadlineTargetState, string> = { due: "good", later: "", pitched: "", busy: "warn", dead: "bad", blocked: "bad", stale: "bad", queued: "" };
 const STATUS_LABEL: Record<string, string> = { sold: "Sold", "in-talks": "In talks", open: "Pitch tonight", waiting: "Waiting", "out-of-targets": "Out of targets", "not-yet": "Not yet", closed: "Closed" };
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const deal = (t: Pick<DeadlineBoardTarget, "give" | "get">) => `${t.give.join(" + ")} for ${t.get.join(" + ")}`;
+const deal = (t: Pick<DeadlineBoardTarget, "give" | "get" | "keep">) => `${t.give.join(" + ")} for ${t.get.join(" + ")}${t.keep ? `, keeping $${(t.keep.amount / 1e6).toFixed(1)}M of ${t.keep.name}'s salary` : ""}`;
 
 /**
  * The sell plan to the Jan 15 trade deadline (Kyle, Dec 6 2026: "a week-by-week sell plan for Kuzma, Achiuwa, Grant

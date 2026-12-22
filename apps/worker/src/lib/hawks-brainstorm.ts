@@ -85,6 +85,10 @@ export interface BuildContext {
    * first (build D, Dec 3 2026). Other teams' players have no deal end without it (the Rosters page has this season only).
    */
   through?: (id: string) => string | undefined;
+  /** The league's real trades (`leagueMarketTrades`): what a first buys here (Kyle, Dec 8 2026, fix 5). */
+  market?: BrainstormInput["market"];
+  /** Passes per team and player (`tradePasses`): one lowers the price a step, two and no more pitches (fix 4). */
+  passes?: BrainstormInput["passes"];
 }
 
 /** What the brainstorm reads of a team's values: the sweep's, or the `hawks-league` snapshot's. */
@@ -213,6 +217,8 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
     // (audit BUG-061) instead of the planner's default.
     competeSeason: frontOfficeConfig().competeSeason,
     ...(ctx.salaryCost ? { salaryCost: ctx.salaryCost } : {}),
+    ...(ctx.market?.length ? { market: ctx.market } : {}),
+    ...(ctx.passes ? { passes: ctx.passes } : {}),
   };
   return input;
 }

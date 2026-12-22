@@ -6,7 +6,8 @@ import type { BrainstormIdea } from "@fa/planner";
 import type { BrainstormSnapshot } from "../src/lib/hawks-brainstorm";
 import { deadlinePitches } from "../src/lib/hawks-deadline";
 import { PITCH_HELD } from "../src/lib/pitch-send";
-import { deadlinePitch, journalPitches, ownerStates, pickPitches, pitchJudgedAt, pitchMessage, recentPitchKeys, teamsHeld } from "../src/lib/trade-agent";
+import { deadlinePitch, journalPitches, ownerStates, pickPitches, pitchJudgedAt, pitchMessage, pitchVersion, recentPitchKeys, teamsHeld } from "../src/lib/trade-agent";
+import { pitchFocus } from "../src/lib/trade-market";
 
 const idea = (key: string, teamId: string, focusId: string, score: number, v: { me?: number; them?: number; verdict?: "legal" | "illegal" | "unclear" | "unchecked" } = {}): BrainstormIdea =>
   ({
@@ -59,7 +60,23 @@ describe("the trade agent's pitches", () => {
     expect(all[1]!.tank?.line).toBe("Hurts the tank: +1.6 wins, bottom 3 98% → 86%.");
   });
   it("writes the DM short and to the point", () => {
-    expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of Kyle Kuzma's salary?");
+    expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of his salary?");
+  });
+});
+
+describe("what a pitch sends (Kyle, Dec 8 2026: \"the trades you keep asking for are way to much\")", () => {
+  it("the walk-away version when there is one, else the expected", () => {
+    const i = idea("w", "den", "kuz", 5);
+    expect(pitchVersion(i)!.label).toBe("expected");
+    const walk = { ...i.versions[1]!, label: "walk-away" as const, get: ["p3"], getNames: ["2029 2nd"], mePerGame: 0.4, themPerGame: 1.5 };
+    const withWalk = { ...i, versions: [...i.versions, walk] };
+    expect(pitchVersion(withWalk)!.label).toBe("walk-away");
+    expect(pickPitches([withWalk], new Set())[0]!.message).toBe("Would you do Player kuz for 2029 2nd?");
+  });
+  it("a Reject counts against the player pitched: ours for a sell or a deadline target, theirs for a buy", () => {
+    expect(pitchFocus({ ideaKey: "sell:kylekuzma:den", give: ["Kyle Kuzma"], get: ["2029 2nd"] })).toBe("Kyle Kuzma");
+    expect(pitchFocus({ ideaKey: "deadline|deandre ayton|min|ask", give: ["Deandre Ayton"], get: ["Jerami Grant"] })).toBe("Deandre Ayton");
+    expect(pitchFocus({ ideaKey: "buy:jakelaravia:lal", give: ["Grant Williams"], get: ["Jake LaRavia"] })).toBe("Jake LaRavia");
   });
 });
 
@@ -75,6 +92,11 @@ describe("the deadline plan in the trade agent", () => {
     expect(p.message).toBe("Would you do Deandre Ayton for Jerami Grant + 2030 1st (MEM)?");
     expect(p.kind).toBe("deadline");
     expect(p.ideaKey).toBe("deadline|deandre ayton|min|ask");
+  });
+  it("says Kuzma's deal and the salary Kyle keeps (Dec 21 2026)", () => {
+    const p = deadlinePitch({ teamId: "sas", team: "San Antonio Spurs", price: "floor", give: ["Kyle Kuzma"], get: ["Andrew Wiggins"], key: "deadline|kyle kuzma|sas|floor|andrew wiggins|keep17500000", state: "due", why: "", from: "2026-12-22", keep: { name: "Kyle Kuzma", amount: 17_500_000 }, deal: "$35M expiring" }, "Kyle Kuzma");
+    expect(p.message).toBe("Would you do Kyle Kuzma ($35M expiring) for Andrew Wiggins, with me keeping $17.5M of his salary?");
+    expect(p.line).toBe("San Antonio Spurs: Kyle Kuzma for Andrew Wiggins (keep $17.5M)");
   });
 });
 
