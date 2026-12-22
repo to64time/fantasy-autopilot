@@ -73,7 +73,7 @@ describe("the morning moves run", () => {
     const pushes: Array<{ title: string; mode: string; actionId?: string }> = [];
     const armed: string[] = [];
     const browser = market();
-    const r = await runBaseballMoves(db, { now: NOW, openFods: () => browser, notify: async (p) => void pushes.push(p), arm: async (id) => void armed.push(id) });
+    const r = await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => browser, notify: async (p) => void pushes.push(p), arm: async (id) => void armed.push(id) });
     expect(browser.posts).toEqual([]);
     expect(r.outcome?.bids).toEqual([]);
     const made = await rows(db);
@@ -83,7 +83,7 @@ describe("the morning moves run", () => {
     expect(armed).toEqual([made[0]!.id]);
     expect(r.outcome?.tenders.open).toBe(false);
     // Once a morning: the second start finds today's plan and does nothing.
-    const again = await runBaseballMoves(db, { now: new Date(NOW.getTime() + 3_600_000), openFods: () => market(), notify: async (p) => void pushes.push(p) });
+    const again = await runBaseballMoves(db, { watchConfig: null, now: new Date(NOW.getTime() + 3_600_000), openFods: () => market(), notify: async (p) => void pushes.push(p) });
     expect(again.skipped).toMatch(/done/);
     expect(pushes).toHaveLength(1);
   });
@@ -91,7 +91,7 @@ describe("the morning moves run", () => {
   it("free agency open: a bid at the plan's price, a summary push for the two moves", async () => {
     const { db } = await setup();
     const pushes: Array<{ title: string; mode: string }> = [];
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async (p) => void pushes.push(p) });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async (p) => void pushes.push(p) });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     expect(bid.status).toBe("awaiting_approval");
     expect(bid.payload).toEqual({ player: "Randy Arozarena", fodsId: AROZARENA, years: 5, aav: 18_270_000, points: 109.62, maxAav: 18_860_000, source: "offseason" });
@@ -104,10 +104,10 @@ describe("the morning moves run", () => {
     expect(open).not.toBe(teamControl);
     await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-11", fetchedAt: new Date("2026-12-11T17:00:00Z"), sha256: "z", payload: { readAt: "2026-12-11T17:00:00Z", myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(open) } } as never });
     const pushes: Array<{ title: string; body: string }> = [];
-    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async (p) => void pushes.push(p) });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async (p) => void pushes.push(p) });
     expect(pushes.map((p) => p.title)).toContain("Gwinnett: the tender window is open on FODS");
     expect(pushes.find((p) => /tender window/.test(p.title))!.body).toMatch(/^Tender \(7\): Jackson Holliday, DL Hall/);
-    await runBaseballMoves(db, { now: new Date("2026-12-12T17:30:00Z"), openFods: () => market(), notify: async (p) => void pushes.push(p), force: true });
+    await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T17:30:00Z"), openFods: () => market(), notify: async (p) => void pushes.push(p), force: true });
     expect(pushes.filter((p) => /tender window/.test(p.title))).toHaveLength(1);
   });
 
@@ -131,7 +131,7 @@ describe("the morning moves run", () => {
     // A read past the run's 30-hour limit starts nothing.
     expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBeUndefined();
     const warned: string[] = [];
-    const r = await runBaseballMoves(db, { now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
+    const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
     expect(r.recorded).toHaveLength(1);
     expect(warned).toContain("baseball moves: today's desk read is missing: this run used the read of 2026-12-11");
     const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, MOVES_PLAN_KIND)));
@@ -146,13 +146,13 @@ describe("the morning moves run", () => {
     const keys: string[] = [];
     const start = async (k: string) => void keys.push(k);
     // The first pass records the bid, then dies before the restructure and the push.
-    await expect(runBaseballMoves(db, { now: NOW, openFods: open, notify, arm: async () => Promise.reject(new Error("the database connection dropped")) })).rejects.toThrow(/connection dropped/);
+    await expect(runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: open, notify, arm: async () => Promise.reject(new Error("the database connection dropped")) })).rejects.toThrow(/connection dropped/);
     expect((await rows(db)).map((a) => [a.type, a.status])).toEqual([["fa_bid", "awaiting_approval"]]);
     expect(pushes).toEqual([]);
     // Not done: the executor's pass starts it again under its own key, and the second pass finishes the day.
     expect(await startBaseballMovesIfDue(db, NOW, start)).toBe("baseball-moves-2026-12-11-r1");
     const armed: string[] = [];
-    const second = await runBaseballMoves(db, { now: new Date(NOW.getTime() + 900_000), openFods: open, notify, arm: async (id) => void armed.push(id) });
+    const second = await runBaseballMoves(db, { watchConfig: null, now: new Date(NOW.getTime() + 900_000), openFods: open, notify, arm: async (id) => void armed.push(id) });
     expect(second.skipped).toBeUndefined();
     const made = await rows(db);
     expect(made.map((a) => [a.type, a.status]).sort()).toEqual([["fa_bid", "awaiting_approval"], ["restructure", "awaiting_approval"]]);
@@ -160,8 +160,8 @@ describe("the morning moves run", () => {
     expect(pushes).toEqual([expect.objectContaining({ mode: "info", title: "Gwinnett: 2 offseason moves for your Approve" })]);
     // Done now: nothing more starts, and a forced third pass pushes neither row again.
     expect(await startBaseballMovesIfDue(db, new Date(NOW.getTime() + 1_800_000), start)).toBeUndefined();
-    expect((await runBaseballMoves(db, { now: new Date(NOW.getTime() + 1_800_000), openFods: open, notify })).skipped).toMatch(/done/);
-    await runBaseballMoves(db, { now: new Date(NOW.getTime() + 2_700_000), openFods: open, notify, force: true });
+    expect((await runBaseballMoves(db, { watchConfig: null, now: new Date(NOW.getTime() + 1_800_000), openFods: open, notify })).skipped).toMatch(/done/);
+    await runBaseballMoves(db, { watchConfig: null, now: new Date(NOW.getTime() + 2_700_000), openFods: open, notify, force: true });
     expect(pushes).toHaveLength(1);
     expect(await rows(db)).toHaveLength(2);
   });
@@ -170,7 +170,7 @@ describe("the morning moves run", () => {
     const { db } = await setup();
     const open = () => market({ search: arozarenaSearch, page: arozarenaPage });
     const deskRead = (iso: string) => db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: iso.slice(0, 10), fetchedAt: new Date(iso), sha256: iso, payload: { readAt: iso, myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(teamControl) } } as never });
-    const run = (iso: string) => runBaseballMoves(db, { now: new Date(iso), openFods: open, notify: async () => undefined });
+    const run = (iso: string) => runBaseballMoves(db, { watchConfig: null, now: new Date(iso), openFods: open, notify: async () => undefined });
     const first = await run(NOW.toISOString());
     expect(first.recorded).toHaveLength(2);
     // Dec 12, inside the 30 hours: both still wait, and the plan holds the bid's money.
@@ -195,13 +195,13 @@ describe("the morning moves run", () => {
 
   it("the run closes lapsed asks before it plans, and reads one not yet swept as lapsed, never as waiting (audit B-02)", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async () => undefined });
     expect((await rows(db)).map((a) => a.status)).toEqual(["awaiting_approval"]);
     // Unswept, two days on: the ledger's read already says expired, dated at the lapse.
     const later = new Date("2026-12-13T17:30:00Z");
     expect((await ledgerMoves(db, later)).restructures).toEqual([{ status: "expired", player: "Brandon Woodruff", updatedAt: new Date(NOW.getTime() + 30 * 3_600_000) }]);
     const over = { ...offseasonMovesConfig(), activeUntil: "2026-12-10" };
-    await runBaseballMoves(db, { now: later, plan: over, openFods: () => market(), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: later, plan: over, openFods: () => market(), notify: async () => undefined });
     expect((await rows(db)).map((a) => a.status)).toEqual(["expired"]);
   });
 
@@ -212,7 +212,7 @@ describe("the morning moves run", () => {
     const keys: string[] = [];
     expect(await startBaseballMovesIfDue(db, NOW, async (k) => void keys.push(k), () => over)).toBeUndefined();
     let opened = 0;
-    const r = await runBaseballMoves(db, { now: NOW, plan: over, openFods: () => (opened++, market()), notify: async () => undefined });
+    const r = await runBaseballMoves(db, { watchConfig: null, now: NOW, plan: over, openFods: () => (opened++, market()), notify: async () => undefined });
     expect(r.skipped).toMatch(/offseason is over/);
     expect(keys).toEqual([]);
     expect(opened).toBe(0);
@@ -228,7 +228,7 @@ describe("the executor", () => {
 
   it("sends nothing without Kyle's Approve", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     expect(await submittedBaseballMoves(db)).toEqual([]);
     let opened = false;
     expect(await executeBaseballSubmitted(db, { browser: () => ((opened = true), market()), now: NOW })).toEqual([]);
@@ -237,7 +237,7 @@ describe("the executor", () => {
 
   it("places an approved bid from his page and confirms it from the Bid History", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     await approved(db);
     const fods = new RecordedBrowser(
       {
@@ -288,7 +288,7 @@ describe("the executor", () => {
 
   it("a bid FODS took although Kyle's Reject landed under the send keeps the row cancelled and is told (audit B-06)", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     await approved(db);
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     const fods = new RecordedBrowser(
@@ -325,7 +325,7 @@ describe("the executor", () => {
 
   it("fails a row, posting nothing, when its price is over the plan's walk-away (the plan lowered since)", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
     const lowered = { ...plan, bids: plan.bids.map((b) => (b.player === "Randy Arozarena" ? { ...b, aav: 18_000_000, walkAwayAav: 18_000_000 } : b)) };
@@ -338,7 +338,7 @@ describe("the executor", () => {
 
   it("checks the ceiling again when the bid is sent: other bids out since put it over, so nothing is posted (audit S-04)", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
     // Asked since the Arozarena row was proposed: a pickup bid waiting on Kyle, which takes the room that was left.
@@ -354,7 +354,7 @@ describe("the executor", () => {
 
   it("does not send a bid when the payroll is not on a recent desk read: no figure is never room (audit S-04)", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
     await db.delete(snapshots).where(eq(snapshots.kind, "baseball-desk-read"));
@@ -375,7 +375,7 @@ describe("the executor", () => {
   it("a sign-in stop while sending is said once: the reads' exception and a notice naming the move (audit R-05)", async () => {
     const { db } = await setup();
     await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} as never });
-    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async () => undefined });
     await approved(db);
     const stopped = () => {
       throw new FodsSignInRefusedError("the form came back");
@@ -390,7 +390,7 @@ describe("the executor", () => {
 
   it("leaves the rows approved when FODS stops it before answering", async () => {
     const { db } = await setup();
-    await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });
+    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async () => undefined });
     await approved(db);
     const r = await executeBaseballSubmitted(db, {
       browser: () => {

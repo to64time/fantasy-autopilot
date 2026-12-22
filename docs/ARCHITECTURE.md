@@ -1412,6 +1412,42 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   s, no schedule); `trigger/hawks-execute.ts`: each pass sends the approved rows in a browser opened for the two writes,
   then starts the morning run when due.
 
+### The rival bid watch (Dec 16-17 2026; `docs/BASEBALL-BID-WATCH.md`)
+- `@fa/connector-fods` `baseball-moves.ts`: `baseballBidHistoryUrl` (`/baseball/bids/history?league_id=&type=mlb`),
+  `parseBaseballBidHistory` (every team's bids; a row kept only when its points are FODS's own for its years and AAV
+  and the AAV is at least $700,000: the MLB tab's minor-league and international rows dropped; FODS's zone-less time
+  read as UTC), `readBaseballBidHistory`; `highBid(page, { since })` (an earlier season's rows on his page are no high
+  bid now; it returns the high row's terms and time); `submitBaseballBid` `since` and `onlyOver` (a stretched raise
+  posts nothing unless that team holds the high bid).
+- `@fa/planner` `mlb/bid-watch.ts` (subpath `mlb-bid-watch`; pure, zod): `parseBidWatchConfig`
+  (`leagues/baseball/bid-watch.json` with the rival tracker's `RivalsConfig`), `stretchRivals` (division teams
+  whose direction is compete), `stretchCap`, `valuePerPar` (median of value over best-slot PAR), `offseasonBids`,
+  `auctionsOf`, `readClock` (rolling 48 h, fixed close, unknown), `overlayMarket` (the morning's market with the newest
+  pages laid over it; `ended` for an auction gone from the pending page), `watchBids` (targets with the answer and the
+  stretch: min(20% past, the race value = the PAR the player adds to the rival × value per PAR × `denyWeight` over the
+  contract's compete weights); teams with leads and room after their tenders and leads; the market's share; fresh bids
+  against the last watch's `seen`; `live`; `matters`; five site sections), `pacificInstant`, `passDue`,
+  `endGameBooking`, `bidWatchPush`. `mlb/offseason-moves.ts`: `LedgerBid.id`, `MarketEntry.high` terms, `endsAt`,
+  `ended`; `OffseasonState.stretch` / `closeAt` / `lastCallHours`; `supersede` (an untapped ask another bid passed, or
+  moot: signed or closed), `ProposedBid.vs` / `stretch`.
+- `apps/worker` `lib/baseball-bid-watch.ts` (`bidWatchConfig`, `readBidMarket` (pending + history, a page's failure is
+  `missed`, a sign-in stop thrown), `watchContext` (values, the 30 rosters with division teams carried, the desk's
+  Gwinnett roster, the last watch), `saveWatch` (`baseball-bid-watch`, league `gwinnett`, period `<day> morning`, `<day>
+  <slot>` or `<day> end <endsAt>`), `watchPasses`, `cancelSuperseded` (awaiting approval or proposed → cancelled by
+  `planner:baseball-bid-watch`), `bookEndGame`, `watchSummary`), `lib/baseball-bid-watch-pass.ts` (`startBidWatchIfDue`,
+  `runBidWatchPass`: after the morning run, while the last watch is live, inside the caps; the pending page must read
+  or nothing is planned; restructure and tenders left to the morning), `lib/baseball-moves.ts` (`runBaseballMoves`
+  reads the two pages and builds, saves and pushes the morning's watch and books the end-game pass;
+  `recordOffseasonMoves` shared, its single Approve push naming the ask it replaces, each row's first step in one
+  transaction with the row (audit R-01), today's rows an earlier pass never pushed swept in and each row pushed once
+  by the `baseball-moves-pushed` ids (audit B-19; the morning passes its own set and saves it with the tenders', a
+  watch pass reads and saves them itself); `bidPayloadProblem` with the stretch; the executor runs the ceiling check
+  of the moment (audit S-04), then passes `since` and `onlyOver`), `trigger/baseball-bid-watch.ts` (task
+  `baseball-bid-watch`, the executor's concurrency slot, 1 attempt, no schedule, a heartbeat, FODS opened with the kept
+  session and the login hold; books its own end-game run with the global key `baseball-bid-watch-<key>`),
+  `trigger/hawks-execute.ts` (starts a slot pass when due).
+- `apps/web` `app/baseball/bids/page.tsx`: the newest `baseball-bid-watch` snapshot, linked from `/baseball`.
+
 ### Gwinnett's trade agent (Dec 11 2026; `docs/BASEBALL-TRADE-AGENT.md`, SETUP §17)
 - `mlb/src/fa_mlb/trade_offers.py` (`fa-mlb offers`, or `fa-mlb trades --offers PATH`): the trade finder's tables or
   run → `leagues/baseball/trade-offers.json` (version 1; offers in pitching order: package, listed gets, other gets,

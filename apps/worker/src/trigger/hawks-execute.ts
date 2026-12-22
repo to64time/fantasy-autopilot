@@ -40,6 +40,9 @@ import { BASEBALL_MOVES_TASK, baseballMoveOutcomePush, executeBaseballSubmitted,
 import type { baseballMoves } from "./baseball-moves";
 import { BASEBALL_RIVALS_TASK, startBaseballRivalsIfDue } from "../lib/baseball-rivals";
 import type { baseballRivals } from "./baseball-rivals";
+import { BASEBALL_BID_WATCH_TASK } from "../lib/baseball-bid-watch";
+import { startBidWatchIfDue } from "../lib/baseball-bid-watch-pass";
+import type { baseballBidWatch } from "./baseball-bid-watch";
 import { BASEBALL_NEWS_TASK, startBaseballNewsIfDue } from "../lib/baseball-news";
 import type { baseballNews } from "./baseball-news";
 
@@ -408,6 +411,15 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
       if (started) logger.info("started the gwinnett moves run", { key: started });
     } catch (e) {
       logger.warn("gwinnett moves run not started", { error: (e as Error).message });
+    }
+    // The rival bid watch's passes between mornings (Kyle, Dec 16 2026: "lets do all of them"): at its Pacific slots, only
+    // while one of the bid plan's targets or a Gwinnett bid is in a live auction, after the morning's moves run (its own
+    // task, about one Browserless unit; lib/baseball-bid-watch-pass.ts).
+    try {
+      const started = await startBidWatchIfDue(db, new Date(), async (key, slot) => tasks.trigger<typeof baseballBidWatch>(BASEBALL_BID_WATCH_TASK, { slot, reason: "a watch slot" }, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) }));
+      if (started) logger.info("started a bid watch pass", { key: started });
+    } catch (e) {
+      logger.warn("bid watch pass not started", { error: (e as Error).message });
     }
     // The NL East rival tracker (Kyle, Dec 16 2026: "lets start all of these"), once today's desk read is in: no site, no
     // Browserless unit, its own task (lib/baseball-rivals.ts).

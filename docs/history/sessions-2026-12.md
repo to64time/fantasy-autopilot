@@ -6,6 +6,31 @@ entries as they were written.
 
 ---
 
+## Session: the rival bid watch — Wed Dec 16, 2026, from about 7:15 PM PST to Thu Dec 17: the branch `claude/project-thread-0dyukw`
+- Kyle: "lets do all of them. take your time and build them correct" (7:14 PM PST) to the project chat's list of
+  baseball builds; this thread's item: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival
+  moves on one of its targets. His card (7:25 PM PST): "Up to 20% past, vs Jacksonville" (a raise may pass the
+  walk-away by up to 20% while Jacksonville is high, never past the race value or $264M).
+- Found on FODS (Dec 16 capture): `/baseball/bids/history?league_id=<AAA>` lists every team's every bid, the losing
+  ones too, one page, 142 rows for 2026; its MLB tab also carries minor-league and international rows. 2026's wars ran
+  over days (Wacha 6 bids in 23 hours to 50.4 points). A player's page keeps earlier seasons' bids (Civale's of February
+  2026), which the morning read had counted as a high bid now: fixed with `offseasonFrom` (the Dec 12 rollover). AAA's
+  pending list was empty as of Dec 17 about 3 AM UTC.
+- Built (docs/BASEBALL-BID-WATCH.md): the history reader; `mlb/bid-watch.ts` (auctions, targets with the answer and the
+  stretch, teams' money after their leads, AAA's clock, what is new, when a pass is due, the push); the planner's
+  supersede (an untapped ask another bid passed is withdrawn for a point over the new high), `ended`, the stretch and a
+  fixed close's last call; the morning run reads the two pages and saves the watch; passes at 12:30 and 4:30 PM PT and
+  one before the first live end, only while a target is live (at most 3 a day, 75 a month); the executor's stretch check
+  and `onlyOver`; `/baseball/bids`. `pnpm check`: 284 files, 2,747 passed.
+- Race value on the Dec 10 rosters and Dec 17 values: Sale adds about 101 points to Jacksonville, about $11.5M a year
+  over 2 years at $182,650 a point, so the 20% binds.
+- Kept current with main (#267 news, #268 pitching, #269 values v3, #254 trade agent, #271 the Dec 17 audit's fixes).
+  With the audit: `recordOffseasonMoves` takes R-01's one-transaction first step and B-19's rows of an earlier pass and
+  pushed-once ids (the watch's passes read and save the ids themselves), the morning saves its plan `complete: false`
+  then `true` around the watch, the executor runs S-04's ceiling check before the stretch's `onlyOver`, and the watch's
+  task opens FODS with the kept session and records a heartbeat. The push's "A raise is on your to-do" now says "A bid".
+
+---
 ## The finish-odds check session — Tue Dec 15, 2026, about 10 AM PST, then Mon Dec 21, about 5 PM PST: the branch `claude/project-thread-td4mx4`
 - A reminder Kyle set ("the model check after Dec 15"; his "do all of this" of Dec 6 on the model review's follow-ups)
   started the thread. The check is **FO-1c** (`docs/NBA-FINISH-ODDS.md`): the finish odds' one-time confirmation on

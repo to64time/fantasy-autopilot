@@ -189,6 +189,72 @@ describe("when to bid (the free-agent bid strategy, Dec 16 2026; fa-mlb bids)", 
   });
 });
 
+describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"; his card \"Up to 20% past, vs Jacksonville\")", () => {
+  const after = PAYROLL - 14_500_000;
+  const ask = (over: Partial<LedgerBid> = {}) => row("Randy Arozarena", "awaiting_approval", 18_270_000, { id: "ask-1", points: 109.62, ...over });
+  const aro = (high?: MarketEntry["high"], extra: Partial<MarketEntry> = {}): MarketEntry => ({ ...found("Randy Arozarena", 1, high), ...extra });
+
+  it("withdraws an untapped ask another team's bid has passed, and asks a point over the new high in its place", () => {
+    const o = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 110, years: 5, aav: 18_340_000 })], bids: [ask()] }));
+    expect(o.supersede).toEqual([{ id: "ask-1", player: "Randy Arozarena", why: "Durham Bulls bid 110.00 points since: your 5y $18.27M (109.62) can no longer win" }]);
+    expect(o.bids[0]).toMatchObject({ player: "Randy Arozarena", aav: 18_500_000, points: 111, vs: { team: "Durham Bulls", points: 110 } });
+    expect(o.bids[0]!.why).toMatch(/Durham Bulls holds 110\.00 points \(5y \$18\.34M\); this is a point over/);
+    expect(offseasonMovesPush(o)!.body).toMatch(/Bid: Randy Arozarena 5y \$18\.50M \(111\.0 pts, over Durham Bulls at 110\.0; walk-away \$18\.86M\)/);
+    // Still ahead of the new high: the ask stands and waits.
+    const ahead = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 100 })], bids: [ask()] }));
+    expect(ahead.supersede).toEqual([]);
+    expect(ahead.waiting.find((w) => w.player === "Randy Arozarena")?.why).toMatch(/waiting on your Approve/);
+    // An approved one is never withdrawn: the send reads FODS first and fails clean if it is short.
+    const sent = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 110 })], bids: [ask({ status: "submitted" })] }));
+    expect(sent.supersede).toEqual([]);
+    expect(sent.bids).toEqual([]);
+  });
+
+  it("withdraws the ask when he signs elsewhere, or his auction closes with another team high, and never counts a close as lost", () => {
+    const signed = planOffseasonMoves(plan, state({ payroll: after, market: [aro(undefined, { fantasyTeam: "Durham Bulls" })], bids: [ask()] }));
+    expect(signed.supersede.map((x) => x.why)).toEqual(["Durham Bulls signed him: the ask is moot"]);
+    const closed = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 110 }, { ended: true })], bids: [ask()] }));
+    expect(closed.supersede.map((x) => x.why)).toEqual(["his auction closed with Durham Bulls high at 110.00 points: the ask is moot"]);
+    expect(closed.waiting.find((w) => w.player === "Randy Arozarena")?.why).toMatch(/has closed .*the morning's read of his page confirms who signed him/);
+    // Not lost on the close alone: the first backup still waits for a lost primary.
+    expect(closed.waiting.find((w) => w.player === "Ramon Laureano")?.why).toMatch(/backup/);
+    const mine = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Gwinnett Stripers", points: 109.62 }, { ended: true })], bids: [row("Randy Arozarena", "confirmed", 18_270_000)] }));
+    expect(mine.supersede).toEqual([]);
+    expect(mine.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ holds: 18_270_000 });
+  });
+
+  it("goes past the walk-away only against the rival Kyle allowed it against, while that rival is high, up to the allowance", () => {
+    const stretch = { randyarozarena: { rival: "Jacksonville Jumbo Shrimp", aav: 20_000_000, why: "20% cap, race value $3.10M a year" } };
+    // A point over 113.50 at 5 years is $19.09M: past the $18.86M walk-away, inside the $20.00M allowed against Jacksonville.
+    const jax = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 113.5 })], stretch }));
+    expect(jax.bids[0]).toMatchObject({ player: "Randy Arozarena", aav: 19_090_000, points: 114.54, maxAav: 20_000_000, stretch: { rival: "Jacksonville Jumbo Shrimp", walkAwayAav: 18_860_000 } });
+    expect(jax.bids[0]!.why).toMatch(/this is \$0\.23M past it, inside the \$20\.00M you allowed against Jacksonville Jumbo Shrimp \(20% cap, race value \$3\.10M a year\)/);
+    expect(offseasonMovesPush(jax)!.body).toMatch(/walk-away \$20\.00M, stretched\)/);
+    // The same bid by anyone else: let go at the plan's walk-away.
+    const durham = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 113.5 })], stretch }));
+    expect(durham.bids).toEqual([]);
+    expect(durham.waiting[0]!.why).toMatch(/over your walk-away \$18\.86M: let go/);
+    // Past the allowance too: let go, saying both.
+    const far = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 125 })], stretch }));
+    expect(far.bids).toEqual([]);
+    expect(far.waiting[0]!.why).toMatch(/over your walk-away \$18\.86M and the \$20\.00M you allowed against Jacksonville Jumbo Shrimp: let go/);
+    // Inside the walk-away, a stretch changes nothing but the row's top.
+    const near = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 110 })], stretch }));
+    expect(near.bids[0]).toMatchObject({ aav: 18_500_000, maxAav: 20_000_000 });
+    expect(near.bids[0]!.stretch).toBeUndefined();
+  });
+
+  it("opens an answer target before a fixed close when nobody has bid (FODS's MLB league closed every auction at once)", () => {
+    const timed: OffseasonMovesPlan = { ...plan, lateFrom: "2027-02-01", bids: plan.bids.map((b) => (b.player === "Ian Happ" ? { ...b, open: "answer" as const } : { ...b, open: "now" as const })) };
+    const closeAt = "2027-01-05T07:59:00Z"; // Jan 4 11:59 PM PST
+    const early = planOffseasonMoves(timed, state({ now: new Date("2027-01-03T19:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
+    expect(early.bids.find((b) => b.player === "Ian Happ")).toBeUndefined();
+    expect(early.waiting.find((w) => w.player === "Ian Happ")?.why).toMatch(/opened from 2027-02-01 or 36 hours before AAA's close if nobody bids/);
+    const last = planOffseasonMoves(timed, state({ now: new Date("2027-01-03T20:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
+    expect(last.bids.find((b) => b.player === "Ian Happ")!.why).toMatch(/no bid on him yet, and AAA's auctions close within 36 hours: opened at the plan's price/);
+  });
+});
+
 describe("the ceiling counts every bid already out, whatever the order (audit B-04)", () => {
   // The bid list of Dec 16 2026 (fixtures/baseball/offseason-moves-2026-12-16.json, before the $274M ceiling): Sale,
   // Laureano, Happ, Arozarena, Bohm, ... FODS's Dec 10 payroll, $9.2M of tenders.

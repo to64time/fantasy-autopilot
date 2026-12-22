@@ -20,6 +20,15 @@ Once the daily GM session runs (below), start from the later of this time and th
   stays and nothing changes live**. Before the look (pushed Dec 15, `1c17c9c`): periods 24-31 really run to Dec 18,
   not Dec 15, and 26-27 were left out (no nightly read Dec 6-7, the OOM crashes), so 6 periods, 180 results. Kyle's
   Dec 11 "dont do anything for the hawks" held: a read-only check.
+- **The rival bid watch** (Dec 16-17, the PR on `claude/project-thread-0dyukw`; live once merged and the jobs deploy (a
+  PC deploy while Actions is at its limit) and Vercel builds; no migration, no secret; `docs/BASEBALL-BID-WATCH.md`).
+  Kyle: "lets do all of them. take your time and build them correct"; his card "Up to 20% past, vs Jacksonville". The
+  morning `baseball-moves` run also reads FODS's AAA bid history (every team's bids); while a target is in a live
+  auction, passes at 12:30 and 4:30 PM PT and one before its end read the pending bids and the history again (about 1
+  Browserless unit each, at most 3 a day, 75 a month). An untapped ask another bid passed is withdrawn for a point over
+  the new high; against Jacksonville a raise may go 20% past the walk-away (never past the race value or $264M), sent
+  only while Jacksonville is high. Every bid still on his Approve. `/baseball/bids`. Fixed on the way: a player's page
+  keeps earlier seasons' bids, which the morning read counted as a high bid now (`offseasonFrom`, the Dec 12 rollover).
 - **The Dec 17 audit and its first fixes** (the audit session, Thu Dec 17 2026, PR on `claude/project-thread-8mp39g`; live once
   merged, the jobs deploy runs (his PC while Actions is at its limit) and Vercel builds; no migration, no secret).
   `AUDIT.md`: 175 verified findings and a fix order in 12 batches (its "Fix status" table says what is done). Batch 1:
@@ -399,6 +408,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   DMs** are read too (Dec 6): credited to the one team they fit, else left out.
 
 ## Waiting on Kyle (sent only on his say-so; nothing posted on WordPress)
+- **The rival bid watch**: merge its PR; it goes live with the next jobs deploy (the PC deploy that carries #256-#271,
+  if merged before it) and Vercel for `/baseball/bids`.
 - **The audit's fixes** (Dec 17): PR #271 is merged (Dec 17); one jobs deploy (his PC while Actions is at its limit) and Vercel. His calls: how long an `alerted`
   by-hand row may wait before it expires; "sign out everywhere" (a migration, or one sign-out of every device); S-01
   (sessions' no-prompt SQL), salary moves to pitch (`trade-agent.json` `moveNames`, empty). B-10 is settled (Dec 17: Gwinnett's lineup saves wait for his Approve until he accepts the baseball ruleset; accepting it is his). Batches 7, 11 and 12 are fixed too (waiver claims end "posted, unverified" until he checks Yahoo; trades on Yahoo are refused until real pages are captured; one lockfile change for H-23 to H-25 is his call). Batch 10 (the Python model) and the leftovers are fixed too; only Batch 5 (S-01, S-13) is open, with the model reruns the fixes did not make (`pnpm mlb:dynasty` and the deadline price 177,858 to 158,018; `fa-mlb offseason`), B-66's new pre-registration, the Hawks' tab grouping (U-04) and an iPhone test before client navigation (O-05); his card on B-10 (draft ruleset and auto lineups) and the date trading reopens after the season (B-41). Rerun `fa-mlb trades` and `fa-mlb offers` (the sheet still lists salary moves the agent now refuses).
@@ -475,6 +486,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   FA closes Jan 1, DPE to Feb 10, extensions to Jan 1. Doc: https://claude.ai/artifact/SutL1ALjGyaDNZyk2v9Uwm
 
 ## Next
+0. The rival bid watch: after the deploy, the next morning's `baseball-bid-watch` snapshot (league `gwinnett`, period
+   `<day> morning`), the "rival bid watch is on" push and `/baseball/bids`; once a target's auction opens, the 12:30 /
+   4:30 PM passes and one booked before its end. Next offseason: move `bid-watch.json` `offseasonFrom` to the rollover.
 0. Gwinnett's news watch: after the merge and the deploy, the next morning's `baseball-news` snapshot (league null,
    periodKey `<day>-morning`, about 9-11 AM PT), the "Gwinnett news watch is on" push and `/baseball/news` live; from
    then a push only for a priority-3 item. If the read fails on ESPN, the mirror is tried in a second connection.
