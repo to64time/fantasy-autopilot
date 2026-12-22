@@ -141,6 +141,12 @@ Once the daily GM session runs (below), start from the later of this time and th
   order, under the $274M ceiling, a point over the high bid up to the walk-away) and the restructure (his card:
   "Woodruff: $14.5M, 2027 to 2031") on his to-do; his Approve sends it from FODS's own form, confirmed from a re-read.
   Tenders: one push with the list when FODS's form opens; he sends them. Stops after 2027-03-23 (`activeUntil`).
+  Live since Deploy jobs Dec 11, 9:35 PM PST (with lineups, the trade agent and the report). First morning, Dec 12:
+  Woodruff's restructure approved by Kyle at 9:18 AM and sent; FODS took it as a **request for the commissioner**
+  (counter "Restructures 1/1, Brandon Woodruff", contract unchanged until Justin approves). That row reads failed
+  (before the fix that confirms a request); the tender list went out once (FODS's 2027 rollover listed his TC players;
+  the 2027 TC salary is still unset). By Dec 16 the commissioner had applied it (FODS: his 2027 $14,514,448, 2031
+  $43,514,448; 2027 payroll $202,873,067).
 - **Gwinnett's lineups, pickups and IL moves** (Session 6m, PR #250, merged on Kyle's card "Merge, deploy with the batch", Dec 11
   9:11 PM PST; live once the batch's Deploy jobs runs; no new migration, no new secret;
   `docs/BASEBALL-LINEUPS.md`). Kyle's card Dec 11: "Lineups auto, pickups on Approve". From MLB's opening day (Mar 24
@@ -414,9 +420,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   so no approved pitch can go); who owns Sacramento (Rochester is Brandon, from Justin's Sep 22 post); round 2 merged (his card
   Dec 16 10:10 PM PST, "Merge it, gets only"); DL Hall stays out of every offer (`trades.realism.keep`, his 4:32 PM
   hold) until he says; salary moves are not pitched until he says.
-- **Gwinnett's offseason autopilot** (Session 6n): merge the second PR, then one Deploy jobs run for the baseball
-  batch. The first morning after it puts Woodruff's restructure on his to-do (Approve sends it); bids come when the
-  targets are free agents in AAA. Open with Justin: the TC salary (the tender form), the league's 2027 dates.
+- **Gwinnett's offseason autopilot** (Session 6n): Woodruff's restructure is done (the commissioner applied the
+  request by Dec 16); merge the small fix PR (a request reads confirmed, never sent twice; jobs deploy after it).
+  Tender accepts wait for the 2027 TC salary; non-tenders work now, on FODS's Team Control page, by Kyle.
 - **Gwinnett's free-agent bids** (Session 6x): merge the PR that raises the ceiling to $274M (his card "Go to $30M over
   ($274M)", Dec 16 8:56 PM PST) and rewrites the bid list on the new values, then the one PC deploy (his card "Deploy
   from my PC": GitHub refuses Deploy jobs for the $0 Actions budget). Remote Control needs the

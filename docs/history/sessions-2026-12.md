@@ -386,6 +386,21 @@ entries as they were written.
 
 ---
 
+## Session 6n, continued (the first offseason morning) — Sat Dec 12, 2026, about 10:15 AM PST: the branch `claude/project-thread-s4tii7`
+- The baseball batch (PRs #251, #250, #248, #249) went live in one Deploy jobs run, Fri 9:35 PM PST (run 48936854310,
+  main c786a3d; the repo's month at 1,497 minutes before it).
+- 9:01 AM: `baseball-moves` saved its plan (no target a free agent in AAA yet; payroll $217.4M + $6.08M tenders),
+  put Woodruff's restructure on the to-do with one Approve push, and pushed the tender list (FODS's 2027 rollover put
+  his TC players on Team Control; "The commissioner hasn't set the 2027 TC salary yet. Non-tenders still work.").
+- 9:18 AM Kyle approved from Slack; 9:25 AM the executor sent FODS's form. FODS answered with a **request** for the
+  commissioner: the contract stayed, the roster's counter read "Restructures 1/1" with Woodruff's name, and the log
+  said "to64time submitted a restructure request for Brandon Woodruff". The row was marked failed with an
+  `unverified-write` exception and a "not placed" push, which was wrong. The counter keeps the next morning from
+  proposing it again, and the sender refuses a used counter, so nothing could be sent twice.
+- Fix: a post that leaves the contract as it was but makes the counter name the player is confirmed as a request
+  (`request: true`, `fods:restructure-request:...`, the push "requested on FODS"); a counter that already names him
+  means the request is in, confirmed, nothing sent. 3 new tests. The exception was resolved with what FODS showed.
+
 ## Session 6o (the baseball desk read once a day) — Fri Dec 11, 2026, from about 8:12 AM PST: the branch `claude/project-thread-ursdc4`
 - Found by the weekly-report and Gwinnett offseason threads: the desk (PR #241) read FODS every hour, not once a day.
   Supabase: 5 `baseball-desk-read` snapshots for Dec 10 (7:42 to 11:44 PM PST), about 1,200 Browserless units a

@@ -92,6 +92,14 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   more than half). FODS's form (`POST /baseball/restructure`, multipart: `player_id`, `team_id`, `from_year`,
   `to_year`, `amount`), then **confirmed only when his re-read contract shows the from-year down and the to-year up by
   the amount**. FODS's refusal with the contract unchanged is a clean failure.
+- **FODS takes a restructure as a request the commissioner approves** (Dec 12 2026, the first one: Kyle approved
+  Woodruff's at 9:18 AM PST, the post left his contract as it was, the roster's counter read "Restructures 1/1" with
+  his name and the log said "to64time submitted a restructure request for Brandon Woodruff"). So a post that leaves the
+  contract as it was but makes the counter name the player is **confirmed as a request** (`platformRef`
+  `fods:restructure-request:...`, the push "requested on FODS"); his contract moves when the commissioner approves it,
+  and the desk's morning read shows it. A counter that already names the player means the request is in: confirmed,
+  nothing sent again. (That first row was marked failed with an `unverified-write` before this was known; the
+  counter kept the next morning from proposing it again.)
 - A send that FODS may have taken but the re-read does not show fails the row and raises an `unverified-write`
   exception (not blocking): check his page on FODS. Never sent twice: a stop before FODS answered (a sign-in, Browserless
   down) leaves the row approved for the next pass, which reads FODS again first.
