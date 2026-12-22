@@ -6,7 +6,28 @@ entries as they were written.
 
 ---
 
-## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
+## Session 7d (packages, Dependabot and the linter) — Mon Dec 21, 2026, about 9:47-10:45 PM PST: the branch `claude/project-thread-la82va`
+- Kyle, 9:47 PM PST: "do all 4", item 3 (audit H-23, H-24, H-25). Three other threads worked in the repo the same
+  night (Gwinnett's planner, database protection, the Hawks' tabs), so the code edits are one token or one line each
+  and the PR is meant to merge after theirs, with the linter run again on the merged main.
+- H-23: the audit's list plus what it missed (the autopilot package imports `@fa/core` without declaring it; the site's
+  tests import five workspace packages through the root; the players package reads `csv-parse` at run time as a
+  devDependency). The root drops `@fa/decisions`, `@fa/pc-executor`, `@fa/scoring` and `fast-check`.
+- H-24: `pnpm audit` 79 → 3. Trigger.dev 4.9.10 (CLI, SDK, build together; a `deploy --dry-run` needs a login, so the
+  next jobs deploy is its test), vitest 3.2.7 → 4.1.12 (no test or config change needed; `vite` 7.3.8 declared because
+  vitest 4 takes it as a peer and kept the old one), Next 16.5.3, React 19.3.1, tsx, hyparquet-compressors; the
+  Trigger.dev CLI's MCP server's dependencies refreshed within range; overrides only on dev-tool paths (drizzle-kit's
+  esbuild: `pnpm --filter @fa/db generate` still says "No schema changes"; `@prisma/config`, loaded only by Trigger.dev's
+  Prisma extension). Held back: `hyparquet` 1.35 (throws "parquet column not found" in `parquetColumnRows`, which reads
+  a missing column as empty; `packages/ingest/test/nba.test.ts` caught it), `node-html-parser` 9 (the 3 `css-what`
+  findings; its entity and attribute decoding changes would reach the FODS and Yahoo parsers), Playwright (Kyle's PC
+  browser is installed per version).
+- Dependabot: free per GitHub's billing docs; `pnpm actions:minutes` counts its runs as free (`isDependabotRun`).
+- H-25: typescript-eslint's `no-floating-promises` and `no-misused-promises` found no unawaited promise in 928 files
+  (a planted one in the worker was caught, so the types reach across packages); 25 unused imports or locals and one
+  push button's async handler fixed. Biome was tried too: 18 of the same unused imports, no promise rule hit.
+- Checks: `pnpm check` in the container (see the PR).
+ (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
   folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude
   app cannot be driven by computer use; he ran `cd $HOME\fantasy-autopilot; claude remote-control`, which made the

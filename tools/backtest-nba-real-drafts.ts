@@ -38,7 +38,6 @@ const LEDGER = "docs/backtest/ledger.json";
 guardHoldout(Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i));
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const t0 = Date.now();
-const pct = (x: number) => `${x >= 0 ? "+" : ""}${(100 * x).toFixed(1)}%`;
 const inputs: Record<string, string> = {};
 const read = (file: string) => {
   const buf = readFileSync(file);

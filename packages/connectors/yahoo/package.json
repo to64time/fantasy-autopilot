@@ -15,5 +15,9 @@
     "@fa/rules": "workspace:*",
     "drizzle-orm": "0.45.4",
     "node-html-parser": "7.0.1"
+  },
+  "devDependencies": {
+    "@fa/models": "workspace:*",
+    "@fa/scoring": "workspace:*"
   }
 }

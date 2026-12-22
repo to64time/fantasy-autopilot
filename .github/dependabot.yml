@@ -1,0 +1,55 @@
+# Dependabot (audit H-24; Kyle, Dec 21 2026, "do all 4": "update the outside packages"). It proposes package and
+# pinned-action updates as pull requests; nothing merges by itself.
+#
+# Free: Dependabot's runs use GitHub's standard hosted runners, which GitHub's billing docs list as free "For
+# Dependabot", so they use none of the account's 2,000 Actions minutes (`pnpm actions:minutes` counts them as free).
+# No workflow runs on its pull requests (CI is by hand, CLAUDE.md → Commands) and Vercel builds none of its branches
+# (apps/web/vercel.json). Before one is merged, a session checks out its branch, runs `pnpm check` and says so in the
+# pull request; a Trigger.dev update also needs one jobs deploy to be tried.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm: read from pnpm-lock.yaml and pnpm-workspace.yaml at the root, every workspace package
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: America/Los_Angeles
+    # A release must be a week old before it is proposed.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      # The CLI and the SDK must stay on one version, and an update needs a deploy to be tried: its own pull request.
+      trigger-dev:
+        patterns: ["trigger.dev", "@trigger.dev/*"]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # A major version is a session's own work with its own checks (typescript 7, vitest 5, postgres 4,
+      # node-html-parser 9, fast-check 5, web-push 4; @types/node follows the Node 22 runtime).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Kyle's PC executor runs the browser downloaded for this exact Playwright version (`playwright install` on his
+      # PC); the worker's playwright-core stays on the same version.
+      - dependency-name: "playwright"
+      - dependency-name: "playwright-core"
+      # 1.15 and later throw on a column the file does not have; parquetColumnRows reads one as empty
+      # (packages/ingest/src/nba/parquet.ts, its test in packages/ingest/test/nba.test.ts).
+      - dependency-name: "hyparquet"
+  - package-ecosystem: github-actions # the SHA-pinned actions in .github/workflows
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      # A new major can change how a workflow runs, and a workflow can only be tried by running it (Actions minutes).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

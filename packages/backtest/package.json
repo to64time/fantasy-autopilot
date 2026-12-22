@@ -15,7 +15,9 @@
     "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
-    "@fa/scoring": "workspace:*",
-    "csv-parse": "7.0.3"
+    "@fa/scoring": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }

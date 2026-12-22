@@ -264,7 +264,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 
 ## Commands
-- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both, then `pnpm check:mlb`: the Python tests when `mlb/.venv` exists, a one-line skip otherwise; a PR touching `mlb/` runs `pnpm check:mlb --require`) ·
+- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm lint` (ESLint with TypeScript's types, correctness rules only: an unawaited or misused promise, an unused import or local; no style or formatting rules; `eslint.config.mjs`, audit H-25) · `pnpm test` · `pnpm check` (typecheck, lint, tests, then `pnpm check:mlb`: the Python tests when `mlb/.venv` exists, a one-line skip otherwise; a PR touching `mlb/` runs `pnpm check:mlb --require`) ·
   `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
   `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed) ·
   `pnpm nba:drafts` (the real NBA drafts from Wikipedia into `fixtures/ingest/nba/drafts-wikipedia.csv`, after each June
@@ -289,8 +289,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | pt | values | offseason | bids | trades | offers | prospects | fypd | spring | money | pitches | matchups` (`matchups pull | file`: MLB's day-by-day pitching lines into `/mnt/project-files/mlb-pitching/`, never git, and the pitching plan's matchup file `fixtures/models/mlb-matchups-<season>.json`, `docs/BASEBALL-PITCHING.md`; `pitches pull | pack | status | build | verify`: every MLB pitch since 2015 and Triple-A since 2022 from Savant, kept only in `/mnt/project-files/mlb-pitches/`, never git: Kyle's cards Dec 10 and Dec 16 2026, `docs/MLB-PITCHES.md`; `pt`: each player's MLB playing time 1-3 seasons ahead, Marcel's beside it, tables in `/mnt/project-files/mlb-playing-time/`; `FA_MLB_PT=off` runs any command on Marcel's time; `values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `bids`: Gwinnett's free-agent bids priced against the other teams' room and need, timed now or answer, tables in `/mnt/project-files/mlb-bids/`, `--write-plan` rewrites the autopilot's bid list (`docs/BASEBALL-FA-BIDS.md`); `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`; `offers`: the trade agent's offer sheet `leagues/baseball/trade-offers.json` from those tables; `prospects`: the draft and prospect board, tables in `/mnt/project-files/mlb-prospects/`; `fypd`: the FYPD class file `fixtures/models/mlb-fypd-<year>.json` for the draft day board (`docs/BASEBALL-DRAFT-DAY.md`); `spring`: Gwinnett's Opening Day roster plan, tables in `/mnt/project-files/mlb-spring/`; `money`: Gwinnett's payroll 2027-2031 and its money moves, tables in `/mnt/project-files/mlb-money/`, `--write-fixture` rewrites `fixtures/models/mlb-money-2027.json` (commit it)) and `.venv/bin/python -m pytest` (no network in tests).
 - **CI** (`.github/workflows/ci.yml`; Kyle, Dec 10 2026, 8:20 PM PST: "how can i make it so i dont run out", after CI
   used about 1,400 of December's 2,000 free Actions minutes in 10 days, 134 runs at about 11 minutes each): **no CI on
-  pull requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck and the
-  full test suite) in its own container, which costs no Actions minutes, and says in the PR that it passed; a PR
+  pull requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck, lint and
+  the full test suite) in its own container, which costs no Actions minutes, and says in the PR that it passed; a PR
   changing only markdown needs no run. Never start the CI workflow from a session: Actions → CI → Run workflow is
   Kyle's, by hand. A PR no longer needs to open as a draft (that rule, Nov 30 2026, was for CI's minutes).
 - **Actions minutes** (Kyle, Dec 11 2026: "we need to come up with a plan that makes this stop"): the free plan's 2,000
@@ -307,8 +307,14 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   which uses no Actions minutes). Kyle sets a $0 Actions budget himself (his card, Dec 11 2026: "Yes, I'll set the $0
   budget"; never a session). If GitHub refuses a run for the account's spending limit, say so in one line and
   offer the PC deploy; the automations are not affected.
+- **Dependabot** (`.github/dependabot.yml`; audit H-24, Kyle's "do all 4", Dec 21 2026): monthly, grouped pull
+  requests for the packages' minor and patch updates (Trigger.dev's CLI and SDK in a PR of their own) and for the
+  pinned actions; majors, Playwright and `hyparquet` are left to a session. Its runs are free (GitHub's billing docs list
+  standard hosted runners as free "For Dependabot"; `pnpm actions:minutes` counts them as free), no workflow runs on its
+  pull requests and Vercel builds none of its branches. Before one is merged, a session checks out its branch, runs
+  `pnpm check` and says so in the PR; a Trigger.dev update also needs one jobs deploy to be tried.
 - **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
-  `claude/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
+  `claude/**` and `dependabot/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
   preview link on a PR: check a change on the live site after the merge. A merge to `main` builds the site only when
   something it is built from changed (`apps/web/ignore-build.sh`: markdown, `docs/`, `.claude/`, `.github/`,
   `apps/worker`, `apps/pc-executor` and tests skip it), plus Vercel's "skip unaffected projects" setting. Put the

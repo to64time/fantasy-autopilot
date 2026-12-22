@@ -8,12 +8,12 @@
     "deploy": "trigger deploy"
   },
   "dependencies": {
+    "@fa/autopilot": "workspace:*",
     "@fa/connector-fantrax": "workspace:*",
     "@fa/connector-fods": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-slack": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
-    "@fa/autopilot": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/ingest": "workspace:*",
@@ -22,12 +22,13 @@
     "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
-    "@trigger.dev/sdk": "4.8.10",
+    "@trigger.dev/sdk": "4.9.10",
     "drizzle-orm": "0.45.4",
     "playwright-core": "1.64.0"
   },
   "devDependencies": {
-    "@trigger.dev/build": "4.8.10",
-    "trigger.dev": "4.8.10"
+    "@fa/scoring": "workspace:*",
+    "@trigger.dev/build": "4.9.10",
+    "trigger.dev": "4.9.10"
   }
 }

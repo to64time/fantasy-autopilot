@@ -1228,3 +1228,11 @@ Kept verbatim so nothing of the old wording is lost.
 - "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
   Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
   U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
+
+**Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Update packages and add code checks")
+- "do all 4", to the coordinator's list of what was left, item 3: "Code upkeep: update the outside packages and add
+  automatic code checks" (audit H-23, H-24, H-25, one lockfile change). Built in one PR: the dependency lists fixed,
+  the packages updated within their majors (Trigger.dev 4.9.10, vitest 4.1.12, Next 16.5.3), `.github/dependabot.yml`
+  and `pnpm lint` in `pnpm check`. Not his words, the build's picks: ESLint with typescript-eslint (typed promise rules)
+  over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
+  9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.

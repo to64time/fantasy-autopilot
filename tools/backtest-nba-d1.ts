@@ -26,10 +26,9 @@ import {
   openFinalHoldout,
   prescore,
   runPass,
-  twoWayClusteredSe,
   zBar,
 } from "@fa/backtest";
-import { type NbaPlayerGame, parseCsv, parseNbaPlayerBox } from "@fa/ingest";
+import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { requireBoxFiles, LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";

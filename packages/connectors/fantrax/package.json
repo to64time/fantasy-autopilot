@@ -7,7 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@fa/core": "workspace:*",
     "@fa/rules": "workspace:*"
   }
 }

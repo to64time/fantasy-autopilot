@@ -11,7 +11,6 @@
  */
 import { injuriesByPlayer } from "@fa/ingest";
 import { HAZARD_HORIZON, HAZARD_POSITIONS, type HealthyHazard, type HealthyHazardSample, type Tier, fitHealthyHazard, hazardPlayAhead, tierOf } from "@fa/models";
-import type { FantasyPosition } from "@fa/players";
 import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 
 export type RankBand = "top12" | "rest";

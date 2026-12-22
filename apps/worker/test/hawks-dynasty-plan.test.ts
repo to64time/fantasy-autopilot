@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type FodsCapPage, parseCapTablePage, parseMyTeamPage, withCapTableContracts } from "@fa/connector-fods";
+import { type FodsCapPage, parseCapTablePage, parseMyTeamPage } from "@fa/connector-fods";
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";

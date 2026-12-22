@@ -43,7 +43,7 @@ import {
   rostersDue,
 } from "@fa/planner/mlb-desk";
 import { pacificHour } from "@fa/autopilot";
-import { and, desc, eq, isNull, lt, ne } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { BASEBALL_SLACK_DIGEST_KIND } from "./baseball-slack";
 import { repoFile } from "./env";
 

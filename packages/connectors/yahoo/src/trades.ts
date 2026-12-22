@@ -20,7 +20,7 @@ import { rowKeyFor } from "./lineup";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import {
-  type TradeDecision, type TradeOfferOnPage, buildProposeBody, confirmationStep, decisionControl, parseProposeForm, parseTradeOffers, parseTradeReviewPage,
+  type TradeDecision, buildProposeBody, confirmationStep, decisionControl, parseProposeForm, parseTradeOffers, parseTradeReviewPage,
 } from "./trade-page";
 import { proposeTradeUrl, resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
 

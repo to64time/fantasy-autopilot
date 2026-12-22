@@ -24,7 +24,6 @@ import { type EcrRow, type InjuryRow, type TeamGameView, injuriesByPlayer, reser
 import { tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import { type HazardLike, type LaterRankRule, type LiveFit as PlannerFit, type PlanInput, type RestOfSeasonPlayer, makeForecaster, restOfSeason } from "@fa/planner";
-import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 import { laterRankAt } from "./ranks";

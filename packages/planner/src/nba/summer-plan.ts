@@ -98,7 +98,6 @@ export interface SummerPlanInput {
 }
 
 const M = (d: number) => `${d < 0 ? "-" : ""}$${(Math.abs(d) / 1e6).toFixed(Math.abs(d) >= 1e7 ? 1 : 2)}M`;
-const signed = (d: number) => (d > 0 ? `+${M(d)}` : M(d));
 
 /** The WordPress post for a renouncement (Kyle posts it; CBA Pg. 8: "formally announces the renouncement ... on WordPress"). */
 export function renounceDraft(team: string, name: string, season: string, hold: number): string {
