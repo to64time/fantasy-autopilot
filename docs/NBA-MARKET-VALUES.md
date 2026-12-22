@@ -128,3 +128,8 @@ The clean check above, now with a gate, so a market value can still earn its pla
 - **Then:** M passing ships the frozen fit as `nba-market-v1` into the ideas, pitches, counters and deadline targets,
   with the range from MV's `σ`; B1 passing ships its pick rule into today's values (`pickWindowValues`' users). A
   candidate that fails is dropped; with neither, today's values stay.
+
+**B1 live ahead of MV-c (Kyle's card, Dec 22 2026, 12:42 PM PST, "Build them now"):** the far-pick rule went into the
+trade ideas before its test (`docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid). MV-c still scores
+it on the next 10 trades against B0 as written; if it does not pass, that goes to Kyle with the numbers, and the rule
+stays only on his word.

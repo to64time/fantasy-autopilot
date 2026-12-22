@@ -262,12 +262,16 @@ describe("protected picks and swaps in the ideas (Kyle, Dec 21 2026)", () => {
     expect(termsOf(ctx({ fit: dynastyFit, ledger })).every((n) => !/^(2027|2028) /.test(n))).toBe(true);
   });
 
-  it("a pick FODS shows in a swap is never offered plain; expiring vets bring back no protected 1st; a protected 1st where a first was allowed, salaries checked", () => {
+  it("a pick FODS shows in a swap is never offered plain; expiring vets bring back no protected 1st; a far 1st counted plain beats its protected form; salaries checked", () => {
     const b = buildBrainstorm(ctx({ fit: dynastyFit, finish, ledger }))!;
     expect(allNames(b)).not.toContain("2028 1st (MIA)");
     for (const i of b.ideas.filter((x) => ["Kyle Kuzma", "Jordan Poole", "Grant Williams"].includes(x.focus.name))) for (const v of i.versions) expect(v.getNames.some((n) => n.includes("protected"))).toBe(false);
+    // Since far-off picks count (Kyle's card, Dec 22 2026: no longer cut off at the window), Miami's plain 2029 1st is
+    // worth more to us than its protected forms and Miami can still afford it: Achiuwa's idea takes it plain (on Dec 21
+    // it took the top-5 protected one). Wherever a protected 1st does show, its salaries are checked.
+    const achiuwa = b.ideas.find((i) => i.focus.name === "Precious Achiuwa")!;
+    expect(achiuwa.versions.find((v) => v.label === "expected")!.getNames).toContain("2029 1st (MIA)");
     const prot = b.ideas.flatMap((i) => i.versions).filter((v) => v.getNames.some((n) => n.includes("protected")));
-    expect(prot.length).toBeGreaterThan(0);
     for (const v of prot) expect(v.salary.verdict).not.toBe("unchecked");
   });
 

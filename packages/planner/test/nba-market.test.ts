@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, brainstormTrades, countPasses, firstsLine, gradeTrade, inquiryCounters, isPass, marketLine, marketTrades, offerPasses, paidToMove, parseMarketTrade, parseTradeRules, passKey, sellFirstsCap } from "../src";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, brainstormTrades, countPasses, firstsLine, firstsPaidFor, gradeTrade, inquiryCounters, isPass, marketLine, marketTrades, offerPasses, paidToMove, parseMarketTrade, parseTradeRules, passKey, sellFirstsCap } from "../src";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -123,6 +123,67 @@ describe("the asks", () => {
     expect(marketLine(input).line).toBeGreaterThan(2000);
     expect(sellFirstsCap(input, ayton)).toMatchObject({ max: 0, why: expect.stringMatching(/under the least a first has bought in this league \(Big Star/) });
     for (const i of brainstormTrades(input).ideas.filter((x) => x.focus.name === "Deandre Ayton")) for (const v of i.versions) expect(firstsIn(v.getNames)).toBe(0);
+  });
+
+  // Kyle's card, Dec 22 2026 ("Build them now"): asks capped at what this league has really paid.
+  const twoMarkets = () =>
+    marketTrades([
+      { at: "1", text: ":left_right_arrow: *Trade* — Contender send Big Star to Somebody for c0, 2030 1st (SOM), 2031 1st (SOM). /nba/trades" },
+      { at: "2", text: ":left_right_arrow: *Trade* — Contender send c1 to Other for 2029 1st (OTH). /nba/trades" },
+    ]);
+  // A vet worth a lot now and little later: selling him gains Kyle something.
+  const oldVet = player("vet", [1600, 900, 500, 200, 100], { name: "Old Vet", salary: 6_000_000, through: "2028-29", age: 30 });
+  const withVet = (over: Partial<BrainstormInput> = {}) => {
+    const b = base(over);
+    return { ...b, me: { ...b.me, players: [...b.me.players, oldVet] }, rules: { ...b.rules, sell: { ...b.rules.sell, names: ["Old Vet"] } } };
+  };
+
+  it("one first for a starter, two only for a star: no more firsts than the league has paid for a player of his value", () => {
+    const input = withVet({ market: twoMarkets() });
+    const line = marketLine(input);
+    expect(line.comps.map((c) => [c.player, c.firsts])).toEqual([["c1", 1], ["Big Star", 2]]);
+    expect(firstsPaidFor(line, 500)).toEqual({ max: 0 });
+    expect(firstsPaidFor(line, 1600)?.max).toBe(1);
+    expect(firstsPaidFor(line, 3300)?.max).toBe(2);
+    expect(firstsPaidFor({ comps: [] }, 3300)).toBeUndefined();
+    expect(sellFirstsCap(input, oldVet)).toMatchObject({ max: 1, why: expect.stringMatching(/at most 1 first asked: .*2 went only for Big Star/) });
+    const ideas = brainstormTrades(input).ideas.filter((x) => x.focus.name === "Old Vet");
+    expect(ideas.length).toBeGreaterThan(0);
+    for (const i of ideas) for (const v of i.versions) expect(firstsIn(v.getNames)).toBeLessThanOrEqual(1);
+  });
+
+  it("a bench vet brings back a 2nd or less and no young player; a rising young player under the line is no bench vet", () => {
+    const market = marketTrades([{ at: "1", text: ":left_right_arrow: *Trade* — Contender send Big Star to Somebody for c0, 2030 1st (SOM). /nba/trades" }]);
+    const kid = player("kid", [300, 500, 700, 900, 1000], { name: "The Kid", age: 21, salary: 3_000_000, through: "2028-29" });
+    const youngThem = player("yng", [600, 700, 800, 900, 1000], { name: "Their Kid", age: 22, salary: 4_000_000, through: "2028-29" });
+    const b = withVet({ market, teams: [{ ...contender(), players: [...contender().players, youngThem] }] });
+    const input = { ...b, me: { ...b.me, players: [...b.me.players, kid] } };
+    expect(sellFirstsCap(input, oldVet)).toMatchObject({ max: 0, bench: true, why: expect.stringMatching(/bench vet here.*a 2nd or less/) });
+    expect(sellFirstsCap(input, kid).bench).toBeFalsy();
+    const ideas = brainstormTrades(input).ideas.filter((x) => x.focus.name === "Old Vet");
+    expect(ideas.length).toBeGreaterThan(0);
+    for (const i of ideas)
+      for (const v of i.versions) {
+        expect(firstsIn(v.getNames)).toBe(0);
+        expect(v.getNames.filter((n) => / 2nd /.test(` ${n} `)).length).toBeLessThanOrEqual(1);
+        expect(v.getNames).not.toContain("Their Kid");
+      }
+    // Without the market (no line) the same sale may ask more: the rule is what binds.
+    const free = brainstormTrades(withVet({ teams: [{ ...contender(), players: [...contender().players, youngThem] }] })).ideas.filter((x) => x.focus.name === "Old Vet");
+    expect(free.some((i) => i.versions.some((v) => v.getNames.filter((n) => / (1st|2nd) /.test(` ${n} `)).length > 1 || v.getNames.includes("Their Kid")))).toBe(true);
+  });
+
+  it("a buy pays no more of our firsts than the league has paid for a player of his value", () => {
+    const target = player("tgt", [1500, 1500, 1500, 1500, 1500], { name: "Young Gun", age: 24, salary: 5_000_000, through: "2029-30" });
+    const teams = [{ ...contender(), players: [...contender().players, target], shopping: ["Young Gun"] }];
+    const picks = [2027, 2028, 2029, 2030].map((y) => pick(y, 1, "ATL", [0, 900, 900, 900, 900]));
+    const input = base({ market: twoMarkets(), teams, me: { ...me(), picks: [...me().picks, ...picks] } });
+    const buys = brainstormTrades(input).ideas.filter((x) => x.kind === "buy" && x.focus.name === "Young Gun");
+    expect(buys.length).toBeGreaterThan(0);
+    for (const i of buys) {
+      for (const v of i.versions) expect(firstsIn(v.giveNames)).toBeLessThanOrEqual(1);
+      expect(i.notes.join(" ")).toMatch(/at most 1 of our firsts/);
+    }
   });
 
   it("one pass lowers the least we take a step; two and that team gets no idea for him", () => {

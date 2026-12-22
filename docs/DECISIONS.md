@@ -1268,3 +1268,8 @@ Kept verbatim so nothing of the old wording is lost.
   "ok i like all these". The test came first: MV (`docs/NBA-MARKET-VALUES.md`) failed both gates, so today's values
   stay; MV-c, the frozen fit and today's values with picks never cut off, scored on the next 10 league trades, decides
   whether either ever ships.
+- 12:42 PM PST, his card "Build them now" on "Build the ask rules now, before the Jan 15 deadline?": far-off picks count
+  (×0.9 a year, never zero); asks capped at what this league has paid (two 1sts only for a star, one for a starter, a
+  2nd or less for bench vets; our firsts on a buy the same); every pitch still on his tap. Rules from real deals ahead
+  of their test (his override of "no model change without beating the current version" for this rule): MV-c still
+  scores the pick rule. `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid.

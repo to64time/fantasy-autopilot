@@ -1235,6 +1235,14 @@ nightly sweep (`hawks-league.ts`, into the brainstorm and the deadline board) an
 the counter autopilot; `hawks-slack` loaded at run time there). `trade-agent.ts` `pitchVersion`: the walk-away, else the
 expected.
 
+### Asks capped, far picks counted (Dec 22 2026; `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid)
+`@fa/planner` `nba/pick-ranks.ts` `tradePickValues` / `FAR_PICK_DECAY` (a later pick = this draft's of its round ×0.9 a
+year × its rank ratio), used by the worker's brainstorm `pickValues` (`lib/hawks-brainstorm.ts`: the ideas, counters,
+summer plan and their pick terms; the league map and the dynasty plan keep `pickWindowValues`). `nba/brainstorm.ts`:
+`firstsPaidFor` (the most firsts a comp at or under a value brought), `sellFirstsCap` returns an `AskCap` (`max`,
+`bench`, `why`), `sellCandidates` takes it (`benchOk`: no first or term, one 2nd at most, no rising young player), a
+buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it.
+
 ### Market values, a study (Dec 22 2026; `docs/NBA-MARKET-VALUES.md`)
 Nothing live reads it yet. `@fa/planner` `nba/market-value.ts`: the market value M (`marketSeasons`,
 `marketPlayValue`, `marketSalaryCost`, `marketPickValue`, `marketSideValue`, `marketLogRatio`; a fit is

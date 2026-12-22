@@ -21,6 +21,11 @@ entries as they were written.
   helped). G1 0.122 vs SE 0.126: FAIL; G2 4 of 8 vs 5: FAIL. Today's values stay. MV-c pre-registered: the frozen fit and
   B1 (today's values with picks never cut off at the window, written before its score on any trade) on the next 10
   trades decide.
+- 12:38 PM PST Kyle: "ok what do dyou need from me"; card "Build the ask rules now, before the Jan 15 deadline?" →
+  "Build them now" (12:42 PM). Built in the same PR: `tradePickValues` (far picks ×0.9 a year), `firstsPaidFor` /
+  `AskCap` (two firsts only at a star's value, Fox; one for a starter; bench vets a 2nd or less, no young player; our
+  firsts on buys capped too), the buyer screen's reason when the cap binds. One worker test changed with it: Miami's
+  plain 2029 1st now beats its protected forms for Achiuwa.
 
 ## Session 7j (the Hawks' summer plan made realistic) — Tue Dec 22, 2026, about 10:40 AM-11:45 AM PST: the branch `claude/project-thread-u2ozbf`
 - Kyle, 10:27-10:36 AM PST: "lets focus on nba for a minunte whats left with thta", then "ok lets start getting it all

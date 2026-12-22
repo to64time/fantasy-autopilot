@@ -17,7 +17,7 @@ import type { TradeLotteryView } from "./finish-odds";
 import { isProtectedPlayer } from "@fa/core";
 import { type Cap, type CapBand, type PickTerm, capBand, pickTermPicks, stepienGaps, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, nbaNameKey, timelineWeights } from "./league";
-import { type FirstsLine, type MarketTrade, type PaidToMove, PASSES_TO_STOP, firstsLine, paidToMove, passKey } from "./market";
+import { type FirstComp, type FirstsLine, type MarketTrade, type PaidToMove, PASSES_TO_STOP, firstsLine, paidToMove, passKey } from "./market";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
 
@@ -682,20 +682,59 @@ export function marketMoves(input: BrainstormInput): PaidToMove {
   return paidToMove(input.market ?? [], marketPaceOf(input));
 }
 
+/** What an ask may hold (`sellFirstsCap`): its firsts, and for a bench vet one 2nd at most and no young player. */
+export interface AskCap {
+  max: number;
+  /** A bench vet (under the market's line, not a rising young player): a 2nd or less (Kyle's card, Dec 22 2026). */
+  bench?: boolean;
+  why?: string;
+}
+
 /**
- * The most firsts a sell of `focus` asks for (Kyle, Dec 8 2026, fixes 1 and 5): none for a contract ending this season
- * (an expiring vet goes for players and seconds), none for a player under the market's line (no first in this league
- * bought anyone weaker); else the usual caps. With the reason, for the idea's notes.
+ * The most firsts this league has paid for a player worth `value` or less (the market's comps: a first bought a starter,
+ * two firsts only a star, Fox, on Dec 22 2026), at most `MAX_FIRSTS_ASK`; 0 under the line. Undefined with no trade read
+ * (no line), as before.
  */
-export function sellFirstsCap(input: BrainstormInput, focus: BrainstormAsset, line: FirstsLine = marketLine(input)): { max: number; why?: string } {
-  const expiring = !!focus.through && seasonEnd(focus.through) <= seasonEnd(input.currentSeason);
-  if (expiring) return { max: 0, why: `no first asked: ${focus.name}'s contract ends this season, and expiring vets go for players and seconds` };
+export function firstsPaidFor(line: FirstsLine, value: number): { max: number; comp?: FirstComp } | undefined {
+  if (line.line === undefined) return undefined;
+  const paid = line.comps.filter((c) => c.pace <= value).sort((a, b) => b.firsts - a.firsts || b.pace - a.pace)[0];
+  return paid ? { max: Math.min(MAX_FIRSTS_ASK, paid.firsts), comp: paid } : { max: 0 };
+}
+
+/**
+ * The most an ask for `focus` holds (Kyle, Dec 8 2026, fixes 1 and 5; his card Dec 22 2026, "Build them now": "Asks are
+ * capped: two 1sts only for a star, one for a starter, a 2nd or less for bench vets"): no first for a contract ending
+ * this season (an expiring vet goes for players and seconds) or a player under the market's line (no first in this
+ * league bought anyone weaker); else no more firsts than this league has paid for a player of his value or less
+ * (`firstsPaidFor`). A bench vet (under the line and not a rising young player) brings back a 2nd at most and no young
+ * player. With the reason, for the idea's notes.
+ */
+export function sellFirstsCap(input: BrainstormInput, focus: BrainstormAsset, line: FirstsLine = marketLine(input)): AskCap {
   const value = marketValueOf(input, focus);
+  const bench = line.line !== undefined && value < line.line && !isRising(input, focus);
+  const benchWhy = bench ? `${focus.name} is a bench vet here (under the least a first has bought, and not a rising young player): a 2nd or less, no young player` : undefined;
+  const withBench = (cap: AskCap): AskCap => (bench ? { ...cap, bench, why: [cap.why, benchWhy].filter(Boolean).join("; ") } : cap);
+  const expiring = !!focus.through && seasonEnd(focus.through) <= seasonEnd(input.currentSeason);
+  if (expiring) return withBench({ max: 0, why: `no first asked: ${focus.name}'s contract ends this season, and expiring vets go for players and seconds` });
   if (line.line !== undefined && value < line.line) {
     const weakest = line.comps[0];
-    return { max: 0, why: `no first asked: ${focus.name}'s value (${Math.round(value)} points a season, now and next) is under the least a first has bought in this league (${weakest ? `${weakest.player}, ${weakest.pace}` : line.line})` };
+    return withBench({ max: 0, why: `no first asked: ${focus.name}'s value (${Math.round(value)} points a season, now and next) is under the least a first has bought in this league (${weakest ? `${weakest.player}, ${weakest.pace}` : line.line})` });
+  }
+  const paid = firstsPaidFor(line, value);
+  if (paid && paid.max < MAX_FIRSTS_ASK) {
+    const stars = line.comps.filter((c) => c.firsts > paid.max).sort((a, b) => a.pace - b.pace);
+    const star = stars[0];
+    return { max: paid.max, why: `at most ${paid.max} first asked: no team in this league has paid more for a player of ${focus.name}'s value (${Math.round(value)} points a season, now and next) or less${star ? ` (${star.firsts} went only for ${star.player}, ${star.pace})` : ""}` };
   }
   return { max: MAX_FIRSTS_ASK };
+}
+
+/** A bench vet's ask (`AskCap.bench`): no first of any kind (a swap or a protected one included), one 2nd at most, no rising young player. */
+function benchOk(input: BrainstormInput, get: readonly BrainstormAsset[]): boolean {
+  const picks = get.filter((a) => a.kind === "pick");
+  if (picks.some((a) => a.pick?.round === 1 || a.terms)) return false;
+  if (picks.length > 1) return false;
+  return !get.some((a) => isRising(input, a));
 }
 
 /** Passes on this team and player (`BrainstormInput.passes`). */
@@ -806,9 +845,11 @@ function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: Bra
  * buyer screen's reasons. `protectedFree`: a protected 1st does not count as a first (front-office.json
  * `trades.pickTerms.protectedForExpiring`, for a sell whose cap is the expiring rule).
  */
-function sellCandidates(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, returns: readonly BrainstormAsset[][], banned: ReadonlySet<string>, maxFirsts = MAX_FIRSTS_ASK, protectedFree = false): Candidate[] {
+function sellCandidates(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, returns: readonly BrainstormAsset[][], banned: ReadonlySet<string>, cap: AskCap = { max: MAX_FIRSTS_ASK }, protectedFree = false): Candidate[] {
+  const maxFirsts = cap.max;
   return returns
     .filter((r) => r.filter((a) => a.kind === "player").length <= input.rules.maxPerSide && !r.some((a) => banned.has(nameKey(a.name))))
+    .filter((r) => !cap.bench || benchOk(input, r))
     .map((get) => ({ get, counts: countFirsts(get, protectedFree) }))
     .filter(({ get, counts }) => !get.some((a) => a.terms) || counts.firsts <= maxFirsts)
     .map(({ get, counts }) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...counts }));
@@ -877,7 +918,7 @@ function inquiryCountersUncached(input: BrainstormInput, q: { teamId: string; fo
   const floor = raised - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
   const banned = new Set(reactions.filter((r) => r.kind === "sell" && nameKey(r.focus) === nameKey(focus.name) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));
   const cap = sellFirstsCap(input, focus);
-  const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned, cap.max, protectedFreeFor(input, focus));
+  const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned, cap, protectedFreeFor(input, focus));
   const versions: CounterVersion[] = threeVersions(input, team, cands, "sell", floor, cap.max) ?? [];
   const notes: string[] = [
     ...(raised ? [`your "gives too much" on this idea raised the least we take by ${raised.toFixed(2)} a game`] : []),
@@ -988,6 +1029,7 @@ function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: Brainstor
             : `no version leaves ${team.name} even: of those that gain you anything, the one that costs them least costs them ${Math.abs(them).toFixed(2)} a game`;
     } else if (!cands.length) reason = `${team.name} has nothing to send back: no picks, rising young players or salary to match`;
     else if (!cands.some((c) => c.v.me > floor)) reason = `nothing ${team.name} can send gains you anything${floor ? ` past your raised floor (${floor.toFixed(2)} a game)` : ""}`;
+    else if (!cands.some((c) => c.v.me > floor && c.firsts <= Math.min(MAX_FIRSTS_ASK, maxFirsts))) reason = `only a return with more firsts than this league has paid for him gains you anything (${maxFirsts === 0 ? "no first" : `at most ${maxFirsts}`})`;
     else {
       const top = [...cands].filter((c) => c.v.me > floor).sort((a, b) => better(a, b, (c) => c.v.me))[0]!;
       const note = version(input, team, "expected", top, true)?.salary.note;
@@ -1086,7 +1128,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
     if (sells.length) buyerTeams.push(buyerTeam(input, team));
     for (const focus of sells) {
       const cap = sellFirstsCap(input, focus, line);
-      const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name), cap.max, protectedFreeFor(input, focus));
+      const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name), cap, protectedFreeFor(input, focus));
       const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
       const passed = passesOn(input, team.teamId, focus.name);
       const floor = priceFloor(key) - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
@@ -1114,8 +1156,11 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
       const salarySets: BrainstormAsset[][] = [[], ...subsets(sells, 2)];
       for (const focus of targets) {
         const banned = wrongPlayers("buy", focus.name);
+        // Never more of our firsts than this league has paid for a player of his value (Kyle's card, Dec 22 2026).
+        const paid = firstsPaidFor(line, marketValueOf(input, focus));
         const cands: Candidate[] = [];
         for (const ps of pickSets) {
+          if (paid && countFirsts(ps).firsts > paid.max) continue;
           for (const ss of salarySets) {
             if (ss.length > maxPlayers || ss.some((a) => banned.has(nameKey(a.name))) || ps.some((a) => banned.has(nameKey(a.name)))) continue;
             const give = [...ss, ...ps];
@@ -1125,7 +1170,8 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
         const key = `buy:${nameKey(focus.name)}:${team.teamId}`;
         const floor = priceFloor(key);
         if (passesOn(input, team.teamId, focus.name) >= PASSES_TO_STOP) continue;
-        finish("buy", team, focus, threeVersions(input, team, cands, "buy", floor), [`on ${team.name}'s trade block (Slack)`, ...(floor ? [`your "gives too much" lowered the most we pay by ${floor.toFixed(2)} a game`] : [])]);
+        const paidNote = paid && paid.max < MAX_FIRSTS_ASK ? [`at most ${paid.max} of our firsts: no team in this league has paid more for a player of ${focus.name}'s value (${Math.round(marketValueOf(input, focus))} points a season, now and next)`] : [];
+        finish("buy", team, focus, threeVersions(input, team, cands, "buy", floor), [`on ${team.name}'s trade block (Slack)`, ...(floor ? [`your "gives too much" lowered the most we pay by ${floor.toFixed(2)} a game`] : []), ...paidNote]);
       }
     }
 

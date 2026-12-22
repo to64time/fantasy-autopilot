@@ -8,7 +8,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage, PickLedgerPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormInput, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, pickSlotModelOf, rankedPickValues, seasonText } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormInput, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, pickSlotModelOf, seasonText, tradePickValues } from "@fa/planner";
 import type { DynastyFit } from "@fa/models";
 import type { FinishSnapshot } from "@fa/planner/nba-finish-odds";
 import { DEFAULT_PICK_TERM_RULES, type PickTermAsset, type TermPick, protectedTerms, swapTerms } from "@fa/planner/nba-pick-terms";
@@ -156,14 +156,10 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
   // A pick this season or next by its original team's rank on tonight's map (B2: firsts v1.3, seconds v1.4); else the round's.
   // (on the whole league's scale when the map is partial, as the map prices them: audit BUG-131)
   const rankOf = new Map(ctx.map.map((t) => [t.teamId, leagueScaleRank(t.nowRank, t.partial)]));
+  // A pick after this season's draft: this draft's pick of its round, ×0.9 a year, never cut off at the window (Kyle's
+  // card, Dec 22 2026: "Far-off picks count"; `tradePickValues`).
   const pickValues = (p: { year: number; round: 1 | 2; from: string; fromTeamId?: string }) =>
-    rankedPickValues(
-      pickTable.find((x) => x.year === p.year && x.round === p.round)?.values ?? pickTable[0]?.values.map(() => 0) ?? [],
-      mine.dynasty!.pickRanks,
-      p,
-      mine.dynasty!.currentSeason,
-      rankOf.get(p.fromTeamId ?? teamOfCode.get(p.from) ?? ""),
-    );
+    tradePickValues(pickTable, mine.dynasty!.pickRanks, p, mine.dynasty!.currentSeason, rankOf.get(p.fromTeamId ?? teamOfCode.get(p.from) ?? ""));
   const ageOf = (v: BrainstormValues) => new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
   const myContracts = ctx.capRead?.payload.page.units.flatMap((u) => u.contracts) ?? [];
   const contractFor = <T extends { name: string }>(contracts: readonly T[], name: string): T | undefined => {
