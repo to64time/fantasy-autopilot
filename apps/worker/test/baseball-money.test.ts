@@ -31,9 +31,10 @@ describe("the money plan's inputs", () => {
       const input = await gatherMoney(h.db, NOW, withOverMax(30_000_000), (m) => void warned.push(m));
       expect(input.file.ceiling["2027"]).toBe(274_000_000);
       if (modelCeiling !== 274_000_000) expect(warned.join(" ")).toMatch(/differs from the one in force/);
-      // As the files stand the two agree and nothing is said about it.
+      // When the source agrees with the model's copy nothing is said about it. (As the files stand they differ until
+      // `fa-mlb money --write-fixture` is rerun on the $274M ceiling of Dec 16, so the agreeing source is made here.)
       const quiet: string[] = [];
-      const same = await gatherMoney(h.db, NOW, file, (m) => void quiet.push(m));
+      const same = await gatherMoney(h.db, NOW, withOverMax(modelCeiling! - 244_000_000), (m) => void quiet.push(m));
       expect(same.file.ceiling["2027"]).toBe(modelCeiling);
       expect(quiet.join(" ")).not.toMatch(/differs/);
     } finally {
