@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 6z (Gwinnett's numbers rerun on the audit's code) — Mon Dec 21, 2026, about 6:00-7:00 PM PST: the branch `claude/project-thread-c4e4zu`
+- Kyle, 6:01 PM PST: "yes 3 and 5 please" to the coordinator's list (3: "Rerun the trade, offseason and dynasty numbers
+  with the audit fixes"; 5, PR 230, went to its own thread).
+- A fresh container: `uv sync --extra dev` (the pinned `mlb/uv.lock`), the MLB cache rebuilt from the Stats API (about
+  120 requests, 2.5 minutes for the first run), the Dec 10 rosters (the only file in the project's folder).
+- Reproduced exactly: `fa-mlb values` (all three rule tables and the summary byte for byte), `fa-mlb bids` (the $274M
+  list in force: plan, targets, rivals), `fa-mlb money` (the fixture, all but its date). `pnpm mlb:dynasty` gives the
+  committed file's 1,763 players and $158,018 (its OUT OF STEP line is only the date: the tables' Pacific day is Dec 16,
+  the committed file says Dec 17 by `--date`). So no fixture, bid or money change.
+- `fa-mlb offseason`: only the three "restructure, up to $20M over" plans per market changed, now spending to $274M
+  (H-02 reads `overMax`): compete full market Bednar, Arozarena, Luzardo, Happ, Bauers ($273.9M, 1,487 PAR, 2nd NL East).
+  Found: the planner still restructures Cole and makes its own tender calls ($13.36M), older than Kyle's Woodruff card
+  and tender list; documented, not changed (the bid list and money plan carry the real ones).
+- `fa-mlb trades` (plan): two fair gets (Rodriguez flagged over the budget left, Royce Lewis), a package of two salary
+  moves re-spent to 1,596 PAR, 1st NL East. `fa-mlb trades --today --offers`: the sheet's four gets unchanged; the 15
+  salary moves in `leftOff`; `keep` in the sheet; asOf 2026-12-22. Young talent and bad contracts no longer use Marte or
+  Hall.
+- Docs: BASEBALL-TRADES.md and BASEBALL-OFFSEASON.md ("Rerun on the audit's code"), BASEBALL-TRADE-AGENT.md, AUDIT.md's
+  fix status, the handoff.
+
 ## Realistic trade asks, finished (PR #230) — Mon Dec 21, 2026, about 6:00-7:00 PM PST: `claude/project-thread-bnk7zj`
 - Kyle (project chat): "yes 3 and 5 please" (5 = finish PR 230). On hold since his Dec 11 "dont do anything for the
   hawks"; main merged in (222 commits: the audit, Dec 21's seven PRs).

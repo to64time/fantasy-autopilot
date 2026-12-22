@@ -67,6 +67,21 @@ and the CBA disagree, or a rule is unclear, the file says so in an `openQuestion
 - Muncy: QO only if FODS counts him eligible (FODS did not track 2026). Marte: extension break-even ~12.6-14.1 3-year
   WAR on FODS's calculator; positive under the CBA's 150% rule.
 
+## Rerun on the audit's code (Mon Dec 21 2026, PST)
+
+On values v3 and the Dec 10 rosters, after the audit (H-02: the allowance over the line is `budget.overMax`, $30M since
+Kyle's card of Dec 16; B-65: the restructure in exact dollars). Only the plans "restructure, up to $20M over" (the
+label stays; trades.py finds the plan by it) moved; every other table is the same. Compete, full market: Bednar,
+Arozarena, Luzardo, Happ, Bauers, $273.9M, 1,487 PAR (9th, 5th in the NL, 2nd in the NL East); at the 2026 market's
+prices (0.6): Bednar, Arozarena, Luzardo, Happ, Stowers, King, Bohm, Newcomb, $270.8M, 1,687 PAR (4th, 1st in the NL
+East).
+
+Two of its inputs are older than Kyle's decisions, so **the bid list and the money plan are the numbers in force**
+(`docs/BASEBALL-FA-BIDS.md`, `docs/BASEBALL-MONEY.md`): the planner still restructures Cole ($18M 2027 into 2028),
+though Cole was restructured once already and Gwinnett's one restructure went to Woodruff (Kyle's card of Dec 11, on
+FODS since Dec 16: "Restructures 1/1"), and it makes its own tender calls ($13.36M; Kyle's list is $9.2M). Its 2027
+budget comes out close by chance ($61.3M against the bid list's $61.9M under $274M); its 2028-31 payrolls do not.
+
 ## Questions for Justin (in the Claude doc)
 Which season is "current" for a release or restructure now (75% of 2026 or of 2027); can a restructure move money
 into 2026; FODS's extension calculator or the CBA's 150%; team options in bid points; whether the 1-5 year calculator

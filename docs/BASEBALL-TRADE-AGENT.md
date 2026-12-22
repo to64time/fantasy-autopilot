@@ -118,6 +118,10 @@ sheet from today's roster, gets only, and the why line in each push. Kyle held i
 fair get needed DL Hall; Hall stays out (`trades.realism.keep`). On values v3 (#269) the sheet has four gets with no
 core player: Reynolds from Syracuse for Roupp + Musgrove first (`docs/BASEBALL-TRADES.md` → Round 2).
 
+Rerun on the audit's code Mon Dec 21 2026 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the audit's code): the same four
+gets, the salary moves left off the sheet (`leftOff`), Kyle's kept names in it (`keep`), asOf 2026-12-22 (pitchable to
+Jan 12).
+
 ## Open
 
 - **The send token**: Kyle pastes the "Gwinnett pitches" app's user token (app A0CRW72GA76, OAuth & Permissions) into
