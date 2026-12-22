@@ -101,6 +101,55 @@ export function firstsLine(trades: readonly MarketTrade[], paceOf: (name: string
   return { ...(line !== undefined ? { line } : {}), comps: comps.sort((x, y) => x.pace - y.pace) };
 }
 
+/** A side that sent picks with a player and got no better player back (and no pick): what it paid to move him. */
+export interface MoveComp {
+  team: string;
+  /** The best player it sent (by `paceOf`). */
+  player: string;
+  firsts: number;
+  seconds: number;
+  line: string;
+}
+
+export interface PaidToMove {
+  /** Trades read. */
+  trades: number;
+  /** The most firsts and seconds any one side paid to move a player; 0 when none did. */
+  firsts: number;
+  seconds: number;
+  comps: MoveComp[];
+}
+
+/**
+ * What a team has paid in this league to move a player off its books (Dec 22 2026, the summer plan's realism check): a
+ * side that sent a player and picks, got no pick back, and got back no player better than the best it sent (by
+ * `paceOf`, the Brainstorm's value now and next) paid those picks to move him; a side that got a better player bought
+ * him (`firstsLine`). A trade with a player whose value is unknown is left out, never guessed.
+ */
+export function paidToMove(trades: readonly MarketTrade[], paceOf: (name: string) => number | undefined): PaidToMove {
+  const comps: MoveComp[] = [];
+  for (const t of trades) {
+    for (const [payer, other] of [
+      [t.a, t.b],
+      [t.b, t.a],
+    ] as const) {
+      const firsts = payer.sent.filter(isFirst).length;
+      const seconds = payer.sent.filter((x) => isPickItem(x) && !isFirst(x) && !/\bcash\b/i.test(x)).length;
+      if (!firsts && !seconds) continue;
+      if (other.sent.some((x) => isPickItem(x) && !/\bcash\b/i.test(x))) continue;
+      const sent = payer.sent.filter((x) => !isPickItem(x)).map((n) => ({ n, pace: paceOf(n) }));
+      const got = other.sent.filter((x) => !isPickItem(x)).map((n) => ({ n, pace: paceOf(n) }));
+      if (!sent.length || [...sent, ...got].some((x) => x.pace === undefined)) continue;
+      const best = (xs: ReadonlyArray<{ n: string; pace?: number }>) => [...xs].sort((x, y) => y.pace! - x.pace!)[0];
+      const sentBest = best(sent)!;
+      const gotBest = best(got);
+      if (gotBest && gotBest.pace! > sentBest.pace!) continue;
+      comps.push({ team: payer.team, player: sentBest.n, firsts, seconds, line: t.line });
+    }
+  }
+  return { trades: trades.length, firsts: Math.max(0, ...comps.map((c) => c.firsts)), seconds: Math.max(0, ...comps.map((c) => c.seconds)), comps };
+}
+
 /** Two passes on the same player by the same team and that team is not pitched him again. */
 export const PASSES_TO_STOP = 2;
 

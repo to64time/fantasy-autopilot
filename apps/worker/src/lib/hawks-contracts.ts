@@ -43,7 +43,7 @@ export interface FrontOffice {
   /** The pickups' rules (Kyle, Dec 7 2026: "Auto NBA waivers"; docs/PICKUPS.md), over `DEFAULT_PICKUP_POLICY`. */
   pickups?: Partial<PickupPolicy>;
   /** The offseason plan (Kyle, Nov 23 2026; docs/OFFSEASON-PLANNER.md): the choices he already made, by player name. */
-  offseason?: { decided?: Record<string, OffseasonAction> };
+  offseason?: { decided?: Record<string, OffseasonAction>; declinedRookieOptions?: Record<string, string> };
   /** Agents' quotes (build C, Dec 3 2026: "Tell a chat"): a re-sign is priced on them (`@fa/planner` resign.ts). */
   quotes?: ResignQuote[];
   /** The summer plan (docs/OFFSEASON-PLANNER.md → Summer 2027): how a signing's salary is charged (`SummerCharge`). */
@@ -220,6 +220,7 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     ...(page.units.find((u) => u.unit === "active")?.totals ? { fodsTotals: page.units.find((u) => u.unit === "active")!.totals } : {}),
     ...(input.nbaNews ? { nbaNews: input.nbaNews } : {}),
     ...(fo.quotes?.length ? { quotes: fo.quotes } : {}),
+    ...(fo.offseason?.declinedRookieOptions ? { declinedRookieOptions: fo.offseason.declinedRookieOptions } : {}),
   });
   return {
     ...board,

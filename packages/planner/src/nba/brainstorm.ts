@@ -17,7 +17,7 @@ import type { TradeLotteryView } from "./finish-odds";
 import { isProtectedPlayer } from "@fa/core";
 import { type Cap, type CapBand, type PickTerm, capBand, pickTermPicks, stepienGaps, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, nbaNameKey, timelineWeights } from "./league";
-import { type FirstsLine, type MarketTrade, PASSES_TO_STOP, firstsLine, passKey } from "./market";
+import { type FirstsLine, type MarketTrade, type PaidToMove, PASSES_TO_STOP, firstsLine, paidToMove, passKey } from "./market";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
 
@@ -664,12 +664,22 @@ export function marketValueOf(input: Pick<BrainstormInput, "gamesLeft">, a: Pick
   return (paceOf(input, a) + (a.values[1] ?? 0)) / 2;
 }
 
+/** Each player's market value (`marketValueOf`) by name across the league, for the market's reads. */
+function marketPaceOf(input: BrainstormInput): (name: string) => number | undefined {
+  const pace = new Map<string, number>();
+  for (const a of [...input.me.players, ...input.teams.flatMap((t) => t.players)]) if (a.kind === "player") pace.set(nbaNameKey(a.name), marketValueOf(input, a));
+  return (n) => pace.get(nbaNameKey(n));
+}
+
 /** The market's line for a first (`firstsLine`) on this input's values, by name across the league. */
 export function marketLine(input: BrainstormInput): FirstsLine {
   if (!input.market?.length) return { comps: [] };
-  const pace = new Map<string, number>();
-  for (const a of [...input.me.players, ...input.teams.flatMap((t) => t.players)]) if (a.kind === "player") pace.set(nbaNameKey(a.name), marketValueOf(input, a));
-  return firstsLine(input.market, (n) => pace.get(nbaNameKey(n)));
+  return firstsLine(input.market, marketPaceOf(input));
+}
+
+/** What teams have paid in this league to move a player (`paidToMove`), on this input's values. */
+export function marketMoves(input: BrainstormInput): PaidToMove {
+  return paidToMove(input.market ?? [], marketPaceOf(input));
 }
 
 /**

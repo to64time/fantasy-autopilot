@@ -150,9 +150,12 @@
     "decided": {
       "Nikola Topic": "decline",
       "Noa Essengue": "exercise"
+    },
+    "declinedRookieOptions": {
+      "Nikola Topic": "his 2027-28 option declined Nov 25 2026, #rostertransactions"
     }
   },
-  "offseasonSource": "Kyle, Nov 22 2026 (\"ok can you deline topic and accept essengue for me\"): decline Nikola Topic's 2027-28 team option, accept Noa Essengue's, on FODS by Nov 30 (docs/DECISIONS.md Nov 22). The offseason plan (docs/OFFSEASON-PLANNER.md) treats them as made; FODS still lists them until they are.",
+  "offseasonSource": "Kyle, Nov 22 2026 (\"ok can you deline topic and accept essengue for me\"): decline Nikola Topic's 2027-28 team option, accept Noa Essengue's, on FODS by Nov 30 (docs/DECISIONS.md Nov 22). The offseason plan (docs/OFFSEASON-PLANNER.md) treats them as made; FODS still lists them until they are. declinedRookieOptions: first-round rookie-scale deals whose option was declined, which FODS then shows as a deal ending with a cap hold and no QO year, like a standard one; the contracts board reads them as rookie deals, so none is listed for a final-season extension (a rookie deal is extended only in the offseason, CBA Pg. 11; Dec 22 2026).",
   "quotes": [],
   "quotesSource": "Kyle, Dec 3 2026 (build C, multiple choice: \"Tell a chat\"): an agent's extension numbers, recorded here by a chat when Kyle reports them: {name, kind: \"extension\", years: [{season, salary}], date, from, wording}. A re-sign is priced on the quote's seasons, the league's going rate on the rest (\"League rate\"); docs/TRADE-BRAINSTORM.md → Re-sign or walk. None yet: Billy (Kuzma) asked Dec 3, no reply.",
   "summer": {

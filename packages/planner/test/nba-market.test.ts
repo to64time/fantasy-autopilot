@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, brainstormTrades, countPasses, firstsLine, gradeTrade, inquiryCounters, isPass, marketLine, marketTrades, offerPasses, parseMarketTrade, parseTradeRules, passKey, sellFirstsCap } from "../src";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, brainstormTrades, countPasses, firstsLine, gradeTrade, inquiryCounters, isPass, marketLine, marketTrades, offerPasses, paidToMove, parseMarketTrade, parseTradeRules, passKey, sellFirstsCap } from "../src";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -29,6 +29,35 @@ describe("the league's real trades", () => {
     expect(line.line).toBe(3300);
     expect(line.comps.map((c) => c.player)).toEqual(["LeBron James"]);
     expect(firstsLine([], () => 1).line).toBeUndefined();
+  });
+
+  it("what a team paid to move a player: picks sent with him for no better player and no pick back (Dec 22 2026)", () => {
+    // The 12 trades of the season to Dec 22 2026, with each player's value as the Brainstorm read it that night: every
+    // pick went with a trade that brought back a better player, so no team has paid anything to move a player.
+    const FEED = [
+      "Golden State Warriors send Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant.",
+      "Minnesota Timberwolves send Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC).",
+      "Miami Heat send LeBron James to Los Angeles Lakers for Aaron Nesmith, 2027 2nd (TOR), 2029 1st (OKC).",
+      "Atlanta Hawks send Jordan Poole to Indiana Pacers for Deandre Ayton, 2031 2nd (IND), 2032 2nd (IND).",
+      "Atlanta Hawks send Isaiah Jackson to New Orleans Pelicans for Keon Johnson, Ben Simmons, 2031 2nd (NO), 2033 2nd (NO).",
+      "Indiana Pacers send Zach LaVine to Los Angeles Lakers for Luguentz Dort, Jake LaRavia, 2033 2nd (LAC), 2033 1st (LAL).",
+      "Indiana Pacers send Demar Derozan, Jarred Vanderbilt, 2029 2nd (IND) to Chicago Bulls for OG Anunoby.",
+      "Boston Celtics send Lonzo Ball, 2030 2nd (BOS) to Atlanta Hawks for Matisse Thybulle.",
+      "Sacramento Kings send Harrison Barnes, Dylan Cardwell, Kyrie Irving to Minnesota Timberwolves for Donte DiVincenzo, Asa Newell, Taurean Prince, 2027 2nd (OKC).",
+      "Memphis Grizzlies send Moritz Wagner, 2029 2nd (DAL) to Oklahoma City Thunder for DeAnthony Melton.",
+      "Chicago Bulls send Isaiah Joe to Portland Trail Blazers for Brandon Boston, Duop Reath, 2027 1st (NO), 2028 2nd (GS).",
+      "Dallas Mavericks send Jett Howard, Scotty Pippen, JaKobe Walter, 2030 1st (DEN) to LA Clippers for Isaiah Hartenstein.",
+    ].map((x, i) => ({ at: String(i), text: `:left_right_arrow: *Trade* — ${x} /nba/trades` }));
+    const pace: Record<string, number> = { "Spencer Jones": 304, "Kelly Oubre Jr.": 1177, "Tristan Vukcevic": 333, "Ja Morant": 1227, "Reed Sheppard": 1047, "Julian Champagnie": 1247, "LeBron James": 1626, "Aaron Nesmith": 1097, "Jordan Poole": 929, "Deandre Ayton": 639, "Isaiah Jackson": 832, "Keon Johnson": 59, "Ben Simmons": 8, "Zach LaVine": 1359, "Luguentz Dort": 949, "Jake LaRavia": 1125, "Demar Derozan": 864, "Jarred Vanderbilt": 347, "OG Anunoby": 1455, "Lonzo Ball": 186, "Matisse Thybulle": 635, "Harrison Barnes": 354, "Dylan Cardwell": 341, "Kyrie Irving": 902, "Donte DiVincenzo": 552, "Asa Newell": 282, "Taurean Prince": 83, "Moritz Wagner": 594, "DeAnthony Melton": 722, "Isaiah Joe": 1078, "Brandon Boston": 17, "Duop Reath": 45, "Jett Howard": 164, "Scotty Pippen": 499, "JaKobe Walter": 1258, "Isaiah Hartenstein": 1423 };
+    const trades = marketTrades(FEED);
+    expect(trades).toHaveLength(12);
+    expect(paidToMove(trades, (n) => pace[n])).toEqual({ trades: 12, firsts: 0, seconds: 0, comps: [] });
+    expect(firstsLine(trades, (n) => pace[n]).line).toBe(1078);
+    // A dump: a player and picks out, a lesser player back and no pick.
+    const dump = marketTrades([{ at: "1", text: ":left_right_arrow: *Trade* — Golden State Warriors send Draymond Green, 2029 1st (GS), 2030 2nd (GS) to Utah Jazz for Kevin Love. /nba/trades" }]);
+    expect(paidToMove(dump, (n) => ({ "Draymond Green": 600, "Kevin Love": 100 })[n])).toMatchObject({ trades: 1, firsts: 1, seconds: 1, comps: [{ team: "Golden State Warriors", player: "Draymond Green", firsts: 1, seconds: 1 }] });
+    // A player whose value is unknown: never guessed.
+    expect(paidToMove(dump, (n) => ({ "Draymond Green": 600 })[n]).comps).toEqual([]);
   });
 });
 
