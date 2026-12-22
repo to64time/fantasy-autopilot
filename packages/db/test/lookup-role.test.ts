@@ -81,6 +81,16 @@ describe("the lookups' read-only login (migration 0021)", () => {
     await client.close();
   });
 
+  it("returns rows from the read alone, so a read that finds nothing comes back empty", async () => {
+    // Supabase's endpoint answers with the last result that has rows (Dec 22 2026): nothing before the read may have any.
+    const client = await databaseAs("supa");
+    const results = await client.exec(lookupSql("select id from leagues where id = 'nobody'"));
+    expect(results.every((r) => r.rows.length === 0)).toBe(true);
+    const found = await client.exec(lookupSql("select id from leagues"));
+    expect(found.map((r) => r.rows.length)).toEqual([0, 0, 0, 1]);
+    await client.close();
+  });
+
   it("changes nothing even for a statement the guard took for a read", async () => {
     const client = await databaseAs("supa");
     await client.exec(`create function rename_league() returns int language sql as $$ update leagues set name = 'changed' returning 1 $$`);

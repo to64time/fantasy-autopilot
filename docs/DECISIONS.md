@@ -1238,3 +1238,6 @@ Kept verbatim so nothing of the old wording is lost.
   database's statistics (the app's slowest statement 0.9 s, a lookup's 4.6 s), not his words. Applying the migration to
   the live database is a change to it, so it waits for his OK on the exact statements (his "1. yes" of 8:55 PM).
   CLAUDE.md → Where sessions run; `docs/ARCHITECTURE.md` → Lookups.
+- Dec 22, 7:31 AM PST, his card "Run the database protection statements on the live database now?": "Run them and
+  merge". The statements shown in the thread ran as one step (migration 0021 and drizzle's record of it); checked with
+  reads; PR #282 merged.

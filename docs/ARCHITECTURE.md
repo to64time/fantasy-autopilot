@@ -1818,9 +1818,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   after it is set, so the pooler's open connections keep the old values until renewed.
 - **Lookups** (`.claude/hooks/sql-guard.mjs`, migration 0021; audit S-01, Kyle's "do all 4": "a read-only login for
   lookups"): a session's read that runs without asking is rewritten by the guard (`updatedInput`) into one implicit
-  transaction: `set transaction read only`, a 30 s `statement_timeout`, then `set_config('role', 'fa_lookup', true)`
-  when that role exists and the login may switch to it, then the read as written (Supabase's query endpoint returns
-  the last statement's rows). `fa_lookup` has no password and cannot sign in; it is in `pg_read_all_data` and
+  transaction: `set transaction read only`, a 30 s `statement_timeout`, then a DO block that runs
+  `set_config('role', 'fa_lookup', true)` when that role exists and the login may switch to it, then the read as
+  written. Supabase's query endpoint answers with the last result that has rows, so nothing before the read returns
+  one (a switch written as a SELECT came back in place of a read that found nothing, Dec 22 2026). `fa_lookup` has no password and cannot sign in; it is in `pg_read_all_data` and
   `pg_monitor`, reads past row-level security (`BYPASSRLS`, as every table has RLS with no policies) and can write
   nothing; the app's login has SET on it, not INHERIT. So a statement the guard's words misjudge as a read (a function
   that writes) is refused twice over; a write the guard asks about runs as written, as the app's login. Catalog views

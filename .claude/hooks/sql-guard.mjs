@@ -54,15 +54,17 @@ export function isRead(query) {
 
 /**
  * A read as a lookup: one implicit transaction (Supabase's query endpoint sends the text as one simple query, so its
- * statements share a transaction and only the last one's rows come back, checked Dec 22 2026), read-only from its
- * start, stopped after LOOKUP_TIMEOUT, and switched to `fa_lookup` when that login exists and this one may use it (so
- * the guard works the same before and after migration 0021 is applied). The read goes last, on its own line, as written.
+ * statements share a transaction, checked Dec 22 2026), read-only from its start, stopped after LOOKUP_TIMEOUT, and
+ * switched to `fa_lookup` when that login exists and this one may use it (so the guard works the same before and after
+ * migration 0021 is applied). The read goes last, on its own line, as written. Nothing before it returns a row: the
+ * endpoint answers with the last result that has rows, so a switch written as a SELECT came back in place of a read
+ * that found none (Dec 22 2026); the switch is a DO block, which returns none.
  */
 export function lookupSql(query) {
   return [
     "set transaction read only;",
     `set local statement_timeout = '${LOOKUP_TIMEOUT}';`,
-    "select pg_catalog.set_config('role', rolname::text, true) from pg_catalog.pg_roles where rolname = 'fa_lookup' and pg_catalog.pg_has_role(session_user, oid, 'SET');",
+    "do $lookup$ begin if exists (select from pg_catalog.pg_roles where rolname = 'fa_lookup' and pg_catalog.pg_has_role(session_user, oid, 'SET')) then perform pg_catalog.set_config('role', 'fa_lookup', true); end if; end $lookup$;",
     query,
   ].join("\n");
 }

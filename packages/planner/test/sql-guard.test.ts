@@ -40,7 +40,7 @@ describe("the SQL guard (Kyle, Dec 21 2026: ask before a command on the live dat
     const sqlText: string = out.updatedInput.query;
     expect(sqlText.startsWith("set transaction read only;\n")).toBe(true);
     expect(sqlText).toContain(`set local statement_timeout = '${LOOKUP_TIMEOUT}';`);
-    expect(sqlText).toContain("pg_catalog.set_config('role', rolname::text, true) from pg_catalog.pg_roles where rolname = 'fa_lookup'");
+    expect(sqlText).toContain("perform pg_catalog.set_config('role', 'fa_lookup', true)");
     // The read itself goes last, untouched, so its rows are the ones that come back.
     expect(sqlText.endsWith(`\n${read}`)).toBe(true);
     // A call that names the statement `sql` keeps that name.

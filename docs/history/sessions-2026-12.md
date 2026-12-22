@@ -23,8 +23,13 @@ entries as they were written.
   skipped with a notice for a login that may not make it) and the login's 60 s / 30 s / 60 s. Tests: `lookup-role.test.ts`
   runs the migrations as a Supabase-like owner and as a plain one in PGlite and checks a function that writes, called as
   a "read", is refused twice over.
-- Waiting on Kyle: his OK to apply 0021 by hand (with drizzle's record, so the Deploy jobs check stays green), then the
-  merge. Not done: S-13 (the runs workflow on any branch), not part of his item.
+- Kyle's card, Tue Dec 22 7:31 AM PST: "Run them and merge". The statements ran as one step (0021 by hand with
+  drizzle's record, so the Deploy jobs check stays green); reads showed `fa_lookup` (no login, BYPASSRLS, the two read
+  roles, `postgres` with SET only), the login's three limits, the record as migration 22, and a lookup as `fa_lookup`
+  that is read-only at 30 s and refuses `for update`. Found then: the endpoint answers with the last result that has
+  rows, so the role switch, a SELECT, came back in place of a read that found nothing; it is a DO block now (no rows).
+  Some connector calls got Bad Gateway (its log query too); retried once each. Not done: S-13 (the runs workflow on
+  any branch), not part of his item.
 
 ## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
