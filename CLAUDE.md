@@ -105,7 +105,7 @@ part for what you change). The session log: `docs/history/` (never required read
   rival; one push when a rival moves, `/baseball/rivals`. **A 2027 trade deadline plan** (Kyle, Dec 16 2026: "start
   building them all if you can"; `docs/BASEBALL-DEADLINE.md`): each morning in the rival tracker's run, from stored
   reads only, the deadline (FODS's calendar, else Wed Jul 14), buy, hold or sell from FODS's standings by a luck rule,
-  the money under his $264M ceiling, and the buy and sell offers both teams should take (no salary dumps, never the
+  the money under his $274M ceiling, and the buy and sell offers both teams should take (no salary dumps, never the
   core); in the deal and last-call phases its list goes to the trade agent first, each pitch on his Approve;
   `/baseball/deadline`. **Money beyond 2027** (Kyle, Dec 16 2026: "lets do all of them. take your time and build them
   correct"; `docs/BASEBALL-MONEY.md`): the payroll 2027-2031 against the line, when to dump salary, extensions and

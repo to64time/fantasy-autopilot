@@ -5,7 +5,7 @@ autopilot": place the planner's bids and tenders (and the restructure) on FODS f
 Approve.** His cards that day: **"Woodruff: $14.5M, 2027 to 2031"** (the restructure; Cole's contract already shows an
 earlier one) and **"Merge, set up database"** (PR #247, the groundwork: Gwinnett registered as `gwinnett`, the move
 types `fa_bid`, `tender`, `restructure`, `roster_move`). The plan it carries out is the offseason planner's (PR #243,
-`docs/BASEBALL-OFFSEASON.md`), under his cards of Dec 10: compete for the NL East, up to $20M over the 2027 tax line.
+`docs/BASEBALL-OFFSEASON.md`), under his cards of Dec 10: compete for the NL East, up to $20M over the 2027 tax line (raised to $30M over by his card of Dec 16, 8:56 PM PST: "Go to $30M over ($274M)").
 
 **Nothing goes on FODS without his tap.** Every bid, every raise after an outbid and the restructure is its own row on
 his to-do with Approve / Reject (`leagues/autopilot.json` `gwinnett`: `offseason_bid` and `restructure` at approve;
@@ -20,7 +20,7 @@ what he asked for. Nothing is ever posted in the league's Slack.
   Sale 2y $16.53M and Arozarena 5y $11.69M now; Happ, Bednar, Hernandez and Civale answer (primaries); Bohm, Crawford
   and Yandy Diaz (backups). The Dec 11 list is kept in
   `fixtures/baseball/offseason-moves-2026-12-11.json` for the worker's tests.
-- `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($20M): a **$264M ceiling**.
+- `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($30M since his card of Dec 16 2026, 8:56 PM PST; $20M before): a **$274M ceiling**.
 - `restructure`: Woodruff, $14,500,000 from 2027 to 2031 (half of his 2027 $29,014,448 is $14,507,224; FODS takes
   $10,000 steps), `decided: true` on Kyle's card.
 - `tenders`: the planner's calls (tender 7, non-tender 11, decline 6, match-or-decline 2) with the salary each tender
@@ -58,7 +58,7 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: Arozarena's
     5 × 18.27 × 1.2 = 109.62.
   - Every bid must leave FODS's payroll, plus the tenders not yet in dollars, plus the bids already out, plus the bids
-    ahead of it, under the $264M ceiling. Otherwise it waits.
+    ahead of it, under the $274M ceiling. Otherwise it waits.
   - An open row (awaiting his Approve, or approved and being sent) holds its place. Gwinnett holding the high bid
     means wait. A bid FODS confirmed but whose page no longer shows a high bid means wait (no second bid on a guess). An
     expired row keeps quiet 2 days, a failed one (not an outbid) 1 day. A target Kyle rejected is not read again.

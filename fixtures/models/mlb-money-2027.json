@@ -7,7 +7,7 @@
   2030,
   2031
  ],
- "modelDate": "2026-12-17",
+ "modelDate": "2026-12-22",
  "model": "money-v1",
  "source": "fa-mlb money (rule scoring, playing time pt-v1): mlb/src/fa_mlb/payroll.py, docs/BASEBALL-MONEY.md",
  "baseline": "fods",
@@ -68,7 +68,7 @@
   2026
  ],
  "ceiling": {
-  "2027": 264000000
+  "2027": 274000000
  },
  "readingAdjust": {
   "fods": {
@@ -1042,8 +1042,8 @@
    },
    "fodsId": "616a715b-6f65-4db7-9267-222ce1f0a74f",
    "salary": {
-    "2027": 15.1,
-    "2028": 15.1
+    "2027": 14.74,
+    "2028": 14.74
    }
   },
   {
@@ -1058,11 +1058,11 @@
    },
    "fodsId": "2b3a5037-18bb-4fa3-b9db-4414e79be992",
    "salary": {
-    "2027": 1.52,
-    "2028": 1.52,
-    "2029": 1.52,
-    "2030": 1.52,
-    "2031": 1.52
+    "2027": 2.03,
+    "2028": 2.03,
+    "2029": 2.03,
+    "2030": 2.03,
+    "2031": 2.03
    }
   },
   {
@@ -1077,11 +1077,11 @@
    },
    "fodsId": "98ac2000-1dd7-4723-a2fe-ce81bdbb523b",
    "salary": {
-    "2027": 6.79,
-    "2028": 6.79,
-    "2029": 6.79,
-    "2030": 6.79,
-    "2031": 6.79
+    "2027": 7.02,
+    "2028": 7.02,
+    "2029": 7.02,
+    "2030": 7.02,
+    "2031": 7.02
    }
   },
   {
@@ -1096,11 +1096,11 @@
    },
    "fodsId": "790e8ebe-374f-4eed-9369-83639586bb7c",
    "salary": {
-    "2027": 9.7,
-    "2028": 9.7,
-    "2029": 9.7,
-    "2030": 9.7,
-    "2031": 9.7
+    "2027": 9.1,
+    "2028": 9.1,
+    "2029": 9.1,
+    "2030": 9.1,
+    "2031": 9.1
    }
   },
   {
@@ -1115,11 +1115,11 @@
    },
    "fodsId": "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a",
    "salary": {
-    "2027": 7.97,
-    "2028": 7.97,
-    "2029": 7.97,
-    "2030": 7.97,
-    "2031": 7.97
+    "2027": 9.64,
+    "2028": 9.64,
+    "2029": 9.64,
+    "2030": 9.64,
+    "2031": 9.64
    }
   },
   {
@@ -1134,11 +1134,11 @@
    },
    "fodsId": "849b328a-e6ba-4db1-999d-986770a7ce7f",
    "salary": {
-    "2027": 4.28,
-    "2028": 4.28,
-    "2029": 4.28,
-    "2030": 4.28,
-    "2031": 4.28
+    "2027": 4.9,
+    "2028": 4.9,
+    "2029": 4.9,
+    "2030": 4.9,
+    "2031": 4.9
    }
   },
   {
@@ -1153,11 +1153,30 @@
    },
    "fodsId": "4daa9ba1-938d-481f-9547-71d3f4c96efb",
    "salary": {
-    "2027": 5.38,
-    "2028": 5.38,
-    "2029": 5.38,
-    "2030": 5.38,
-    "2031": 5.38
+    "2027": 7.19,
+    "2028": 7.19,
+    "2029": 7.19,
+    "2030": 7.19,
+    "2031": 7.19
+   }
+  },
+  {
+   "name": "Kyle Stowers",
+   "kind": "signing",
+   "value": {
+    "2027": 14.28,
+    "2028": 11.77,
+    "2029": 9.43,
+    "2030": 8.92,
+    "2031": 8.44
+   },
+   "fodsId": "f61c6188-8b25-4b16-81c1-5cacb90fc295",
+   "salary": {
+    "2027": 6.77,
+    "2028": 6.77,
+    "2029": 6.77,
+    "2030": 6.77,
+    "2031": 6.77
    }
   }
  ],
@@ -1215,7 +1234,7 @@
  "strength": [
   {
    "season": 2027,
-   "gwinnett_par": 1590.7,
+   "gwinnett_par": 1647.5,
    "gwinnett_par_without_bids": 1070.5,
    "league_rank": 5,
    "division_rank": 1,
@@ -1225,7 +1244,7 @@
   },
   {
    "season": 2028,
-   "gwinnett_par": 1328.2,
+   "gwinnett_par": 1378.2,
    "gwinnett_par_without_bids": 879.4,
    "league_rank": 6,
    "division_rank": 1,
@@ -1235,7 +1254,7 @@
   },
   {
    "season": 2029,
-   "gwinnett_par": 884.5,
+   "gwinnett_par": 920.9,
    "gwinnett_par_without_bids": 583.5,
    "league_rank": 13,
    "division_rank": 2,
@@ -1245,7 +1264,7 @@
   },
   {
    "season": 2030,
-   "gwinnett_par": 815.6,
+   "gwinnett_par": 849.8,
    "gwinnett_par_without_bids": 535.3,
    "league_rank": 4,
    "division_rank": 1,
@@ -1255,7 +1274,7 @@
   },
   {
    "season": 2031,
-   "gwinnett_par": 548.2,
+   "gwinnett_par": 586.8,
    "gwinnett_par_without_bids": 266.7,
    "league_rank": 6,
    "division_rank": 2,
@@ -1287,7 +1306,7 @@
    "league_year": 2027,
    "opens": "2026-12-12",
    "what": "room",
-   "text": "9.83M over the 244.0M line"
+   "text": "20.48M over the 244.0M line"
   },
   {
    "league_year": 2028,
@@ -1311,13 +1330,13 @@
    "league_year": 2028,
    "opens": "2027-12-12",
    "what": "room",
-   "text": "14.22M under the 244.0M line"
+   "text": "3.57M under the 244.0M line"
   },
   {
    "league_year": 2029,
    "opens": "2028-12-12",
    "what": "contracts end",
-   "text": "Ketel Marte (15.2M), Marcus Semien (37.5M), Gerrit Cole (36.0M), Logan Webb (18.0M), Jason Alexander (1.0M), Chris Sale (15.1M)"
+   "text": "Ketel Marte (15.2M), Marcus Semien (37.5M), Gerrit Cole (36.0M), Logan Webb (18.0M), Jason Alexander (1.0M), Chris Sale (14.74M)"
   },
   {
    "league_year": 2029,
@@ -1335,7 +1354,7 @@
    "league_year": 2029,
    "opens": "2028-12-12",
    "what": "room",
-   "text": "128.52M under the 244.0M line"
+   "text": "117.51M under the 244.0M line"
   },
   {
    "league_year": 2030,
@@ -1347,7 +1366,7 @@
    "league_year": 2030,
    "opens": "2029-12-12",
    "what": "room",
-   "text": "105.84M under the 244.0M line"
+   "text": "94.83M under the 244.0M line"
   },
   {
    "league_year": 2031,
@@ -1365,7 +1384,7 @@
    "league_year": 2031,
    "opens": "2030-12-12",
    "what": "room",
-   "text": "140.01M under the 244.0M line"
+   "text": "129.0M under the 244.0M line"
   }
  ]
 }

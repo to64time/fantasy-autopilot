@@ -23,7 +23,10 @@ the league, nothing acts for it, and nothing is posted in its Slack.
   `docs/BASEBALL-REPORT.md`, sees that morning's rosters), the read also covers all 30 AAA rosters. It does the same on any morning when
   no rosters were read in the last 8 days, which includes the very first read. The rosters are stored as
   `baseball-league-rosters` for the player values and a future trade finder. The thread "Build the baseball projection
-  model" uses them.
+  model" uses them. A team whose roster page fails that morning is kept from the last stored read, marked
+  `carriedFrom` (when it was really read) and listed under `carried`, so the snapshot always has every team the last
+  read had (Dec 13 2026: Lehigh Valley's `/baseball/roster/<id>` answered HTTP 404 after FODS's 2027 rollover, and the
+  first Sunday read stored 29 teams). The missed page is still listed under `missed`.
 
 ## What it reads
 Only FODS's `/baseball/` pages, never the NBA side (Kyle, Dec 10: "make sure its the baseball one"). It uses the
@@ -40,9 +43,11 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 | Trade block | `/baseball/trade-block?league_id=` | `parseTradeBlock`: team, player, contract, notes |
 | Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
 | Standings, March-October (the deadline plan's race) | `/baseball/standings?league_id=&year=` | `parseBaseballStandings` |
-| Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5, FYPD lottery | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
+| Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5 | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
 
-That is 14 pages a morning, plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
+That is 13 pages a morning, 14 from March to October with the standings (one more until Dec 15 2026: the FYPD lottery page, `/baseball/fypd-lottery`, has answered HTTP
+404 since FODS's 2027 rollover on Dec 12 and is gone from FODS's menu, so it left `windows`; `windowsNote` says to add
+it back if it returns), plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
 the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).
 
 If one page fails, it is listed under "Not read" and the rest of the read stands; the market lines say "not read this
@@ -101,7 +106,7 @@ Each kind's period key is the Pacific date. `pruneBaseballDesk` keeps 45 days, a
 - A refused stored login is the same login the Hawks' salary reads use, so their own exception will say the same thing.
 
 ## Cost
-About 2-3 Browserless units a morning (14 pages in one or two connections, including the sign-in), plus about 4 more
+About 2-3 Browserless units a morning (13 pages in one or two connections, including the sign-in), plus about 4 more
 on Sundays for the rosters. That comes to about 90 a month out of the free plan's 1,000. No new service, no new
 secret, no migration.
 

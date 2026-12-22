@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { GWINNETT_MONEY_SOURCE, gwinnettMoney } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import type { BaseballDeskRead, BaseballRosterPage, BaseballRosterPlayer, ContractCell } from "../src/mlb/desk";
 import { type MoneyFile, buildMoneyPlan, MLB_MONEY_FILE, parseMoneyFile } from "../src/mlb/money";
@@ -67,7 +68,8 @@ describe("the model's file", () => {
   it("parses the committed plan", () => {
     const f = parseMoneyFile(repoJson(MLB_MONEY_FILE(2027)));
     expect(f.years).toEqual([2027, 2028, 2029, 2030, 2031]);
-    expect(f.ceiling["2027"]).toBe(264 * M);
+    // The committed plan carries Kyle's ceiling in force when it was built ($274M since PR #270): the one source.
+    expect(f.ceiling["2027"]).toBe(gwinnettMoney(repoJson(GWINNETT_MONEY_SOURCE), 2027).ceiling);
     expect(f.deals.some((d) => d.kind === "signing")).toBe(true);
     const plan = buildMoneyPlan({ now: at("2026-12-17"), file: f });
     expect(plan.payrollFrom).toBe("plan");

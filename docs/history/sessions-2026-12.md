@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 6y, continued (Gwinnett's money beyond 2027 on the $274M list) — Mon Dec 21, 2026, about 5:10-5:45 PM PST: PR #264 on `claude/project-thread-iawaib`
+- PR #270 merged (Kyle's card "Merge now"): the $274M ceiling and the rewritten bid list (Sale 2y $14.74M, Bohm 5y
+  $9.64M now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely) are in force. Merged main into
+  #264 (only the handoff's header conflicted; both sessions had taken the label 6x, so this one is 6y) and reran
+  `fa-mlb money --write-fixture` on the new list. FODS's payroll unchanged since Dec 16 ($202,873,067), so no
+  gwinnettRead change.
+- What moved: 2027 as it stands $273.5M ($0.5M under the ceiling, $9.5M under if the releases come before 2027's bill);
+  2028 as it stands $259.1M ($15.1M over, was $4.5M), with the three releases $240.4M ($3.6M under, was $14.2M; owners'
+  line $2.4M). 2029-31 with the plan: $126.5M / $149.2M / $115.0M. Strength with the plan 1,648 / 1,378 / 921 / 850 /
+  587 PAR (1st, 1st, 2nd, 1st, 2nd in the NL East). Same moves: the three releases, Marte and Holliday extended, no
+  restructure. Walk-away case: 2028 $26.0M over with the releases, Peterson's restructure ($7.25M) leaves $18.75M.
+- The releases card was reposted on these numbers (its old "Keep them" said 2028 $4.5M over).
 
 ## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
 - Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
@@ -31,6 +43,22 @@ entries as they were written.
   clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
   reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
+## Session 6x (Gwinnett's free-agent bids: the ceiling to $274M) — Wed Dec 16, 2026, about 7:10-9:10 PM PST: PR on `claude/project-thread-fw7vcs`
+- Pitcher rates v1 merged (#258, 7:08 PM PST). A rerun of `fa-mlb bids` priced Sale at 2y $13.27M and swapped Laureano
+  and King for Stowers, Hicks and Baker; the spring plan scored both lists the same (5,556 vs 5,559). Kyle's card
+  "Keep the current list" (7:15 PM PST).
+- Values v3 merged (#269). The rival tracker: Jacksonville sits at 1,580 PAR before it spends, its best reply 1,653-1,673.
+  `fa-mlb bids` on v3 with the kept seven forced: at $264M King no longer fits (1,566, 2nd); at $274M the seven plus
+  Stowers reach 1,659 (1st); at $283M Yandy Diaz too, 1,695. Kyle's card "Go to $30M over ($274M)" (8:56 PM PST).
+- `budget.overMax` 30,000,000 in the offseason inputs, the autopilot's plan, the deadline plan and the report (their
+  tests follow: ceiling $274M, tax at the ceiling $39.00); the weekly report's ceiling line no longer names a card date.
+  Bid list rewritten (Sale and Bohm now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely).
+- The 0.62 market factor redone on the 2026 bids with v3 values does not reproduce (16 rated winners, ratios 0.3 to
+  over 4, median 1.46): it stays 0.62 until this winter's bids give a measure (the rival bid watch logs them).
+- The tender list stays as written (Blanco tendered, McArthur declined) although the v1 planner flips the two: the
+  spring plan scores 5,661 either way and Blanco is the better depth.
+- Not live until the one PC deploy (Remote Control needs the fantasy-autopilot folder; only PDS is listed).
 
 ## Session 6w (Gwinnett's in-season pitching plan) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #268 on `claude/project-thread-fht37n`, merged
 - Kyle: "lets do all of them. take your time and build them correct" to the coordinator's list of six more baseball
@@ -110,7 +138,7 @@ entries as they were written.
 
 ---
 
-## Session 6x (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
+## Session 6y (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
 - Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
   coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
   with extensions, when to dump salary and how much tax room is left."
@@ -399,6 +427,28 @@ entries as they were written.
   30 teams, Lehigh Valley 3rd in the division at 746, Gwinnett 18th of 30, farm 28th of 30); losses count only
   players signed for the season; an empty window is one sentence. 4 new tests. The desk thread was told about the
   404 (and that the desk still reads hourly while #246 is held).
+
+---
+
+## Session 6o (the baseball desk read once a day) — Fri Dec 11, 2026, from about 8:12 AM PST: the branch `claude/project-thread-ursdc4`
+- Found by the weekly-report and Gwinnett offseason threads: the desk (PR #241) read FODS every hour, not once a day.
+  Supabase: 5 `baseball-desk-read` snapshots for Dec 10 (7:42 to 11:44 PM PST), about 1,200 Browserless units a
+  month at that pace. Cause: `hawks-slack` passed `deskStartKey(...)` as a plain string, which Trigger.dev scopes to
+  the parent run, so each hourly run had a new key.
+- Fixed: `idempotencyKeys.create(key, { scope: "global" })`, as daily-planner does, and `runBaseballDesk` stops with no
+  browser when today's read is stored (`force` reads again by hand). One test added; `pnpm check` passed in the
+  container (no CI on PRs since Session 6h).
+- Mon Dec 15 (from the weekly-report thread): the first Sunday roster read (Dec 13, 8:43 AM PST) stored 29 teams,
+  Lehigh Valley's roster page answering HTTP 404, and the Draft lottery window 404s too. Both read again from the cloud
+  (a `fods-page` read request, Dec 14): Lehigh's page still 404 (its id unchanged on the trade block), FODS's
+  `/baseball` menu no longer links the lottery. Both began with FODS's 2027 rollover (Dec 12, 2:25 AM PT). Fixed on the
+  same branch: the lottery left `desk.json` `windows` (`windowsNote`), and `carryMissedRosters` keeps a missed team from
+  the last read (`carriedFrom`, `carried`). Also `lib/gwinnett.ts`'s pickups read `payload.rosters` from that snapshot,
+  which is stored as `teams`: fixed, so the pickups see who is owned. Still on PR #246, held by Kyle.
+- Thu Dec 17: the audit's PR #271 merged its own once-a-day fix (`deskStartIfDue`, audit B-01); this branch took
+  main's version of the start and the guard, so PR #246 now holds only the missed-roster carry, the lottery page out and
+  `ownedOnAaa`'s key (`teams`; #268's pitching plan reads it too). The desk read 16 times a day Dec 11-16.
+- Kyle's card Dec 17, 1:38 PM PST: "Merge it". PR #246 merged; live with the next jobs deploy.
 
 ---
 
