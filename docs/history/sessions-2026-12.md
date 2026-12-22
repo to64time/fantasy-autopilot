@@ -43,6 +43,8 @@ entries as they were written.
   pushed-once ids (the watch's passes read and save the ids themselves), the morning saves its plan `complete: false`
   then `true` around the watch, the executor runs S-04's ceiling check before the stretch's `onlyOver`, and the watch's
   task opens FODS with the kept session and records a heartbeat. The push's "A raise is on your to-do" now says "A bid".
+  With #270 (Kyle's card "Go to $30M over ($274M)") and #246: the stretch is capped by the ceiling in force, now $274M
+  (it reads the plan's budget from the money file; the docs said $264M, now the ceiling in force).
 
 ---
 ## The finish-odds check session — Tue Dec 15, 2026, about 10 AM PST, then Mon Dec 21, about 5 PM PST: the branch `claude/project-thread-td4mx4`

@@ -72,8 +72,8 @@ Then `planOffseasonMoves` runs again over the morning's market read with the new
 - **Kyle's stretch** (his card): while a division rival whose direction is compete (today Jacksonville) holds the high
   bid on a target, the walk-away may rise by the smaller of **20%** and the **race value**: the PAR the player adds to
   that rival's lineup at the model's price per PAR (its 2027 values over each player's best-slot PAR, about $182,650 on
-  Dec 17 2026), spread over the contract's compete-weighted seasons (1.0, 0.6, 0.35, 0.2, 0.1). The $264M ceiling still
-  holds. On the Dec 10 rosters and Dec 17 values, Sale adds about 101 points to Jacksonville: about $11.5M a year over
+  Dec 17 2026), spread over the contract's compete-weighted seasons (1.0, 0.6, 0.35, 0.2, 0.1). The ceiling in force still
+  holds ($274M since his card of Dec 16 2026, "Go to $30M over ($274M)"). On the Dec 10 rosters and Dec 17 values, Sale adds about 101 points to Jacksonville: about $11.5M a year over
   his 2 years, so the 20% binds.
 - The restructure and the tenders stay the morning's.
 
