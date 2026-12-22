@@ -140,6 +140,13 @@ describe("ESPN's MLB injury list (Dec 16 2026)", () => {
     ]);
   });
 
+  it("says the injury once when ESPN repeats it as type and detail (Jared Young, Dec 22 2026)", () => {
+    const one = (details: Record<string, string>) => parseEspnMlbInjuries({ injuries: [{ injuries: [{ date: "2026-10-23T20:56Z", athlete: { id: "41575", displayName: "Jared Young" }, status: "Out", details }] }] })![0]!.injury;
+    expect(one({ type: "Concussion", detail: "Concussion" })).toBe("Concussion");
+    expect(one({ side: "Right", type: "Hip", detail: "Surgery" })).toBe("Right Hip Surgery");
+    expect(one({ side: "Not Specified", type: "Elbow", detail: "elbow" })).toBe("Elbow");
+  });
+
   it("is a source with its terms", () => {
     const s = SOURCES.espnMlbInjuriesLive;
     expect(s.url({ season: 2027 })).toBe(ESPN_MLB_INJURIES);
