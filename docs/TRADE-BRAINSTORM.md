@@ -55,6 +55,12 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   timeline's window; *ask* = more, at most 0.5 a game against them; *walk-away* = the least we take (our gain at the
   floor, 0 plus 0.25 a game per "gives too much"). Buying (we pay): *expected* = the cheapest that costs them nothing;
   *ask* = cheaper still, within 0.5 a game against them; *walk-away* = the most we pay while our gain stays at the floor.
+- **Never a team's young core** (Kyle, Dec 22 2026, the trade push, after "the trades you keep asking for are way to
+  much"): a team's two best rising young players by the compete season's value (`YOUNG_CORE`) are never asked for,
+  neither as a sell's return, nor a dump's sweetener, nor the dump itself. The night of Dec 22 asked Cleveland for
+  Paolo Banchero, Chicago for Franz Wagner and the Lakers for Scottie Barnes for an expiring Kuzma, and New Orleans
+  for Cameron Boozer for Lonzo Ball: counting a young star's next contract as a cost on their side (fix 3, Dec 8) made
+  him look like salary they would be glad to shed. The rest of their young players are still currency.
 - **Their currency at the going rate, one first at most** (Kyle, Nov 5 2026, multiple choice: "Going rate + cap"). Their
   side is the trade without its currency by their timeline's window, plus what the currency adds by the league's ×0.9
   window, in their window's points a game; currency = picks and rising young players (25 or under, worth their 82-game
