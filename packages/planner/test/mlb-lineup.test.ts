@@ -5,7 +5,7 @@ import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -73,12 +73,24 @@ describe("a player's day", () => {
   it("a starter scores only on a day he starts; unannounced, a fifth of a start", () => {
     expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }))).toMatchObject({ value: 11.72, why: "probable starter" });
     expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [1] }))).toMatchObject({ value: 0, why: "not starting today" });
+    // The pitching plan's matchup term (docs/BASEBALL-PITCHING.md) moves a probable's start, never below zero.
+    const adj = (a: number) => (id: number) => (id === 657277 ? { adj: a, note: "at COL, matchup " + a.toFixed(1) } : undefined);
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }), undefined, adj(-1.5))).toMatchObject({ value: 10.22, why: "probable starter at COL, matchup -1.5" });
+    expect(projectPlayerDay(row("Logan Webb"), webb, day({ probables: [657277] }), undefined, adj(-40)).value).toBe(0);
     expect(projectPlayerDay(row("Logan Webb"), webb, day()).value).toBeCloseTo(11.72 * 0.2, 2);
   });
 
   it("a reliever: points per appearance times his share; a missing projection falls back", () => {
     expect(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value).toBeCloseTo(1.76 * 0.367, 2);
     expect(projectPlayerDay(row("DL Hall"), undefined, day({ probables: [1] }))).toMatchObject({ fallback: true });
+  });
+
+  it("a reliever-rated pitcher MLB names the starter is valued as a starter that day (audit B-53)", () => {
+    expect(hall.sp).toBeUndefined();
+    const r = projectPlayerDay(row("DL Hall"), hall, day({ probables: [hall.mlbam!] }));
+    expect(r.value).toBe(FALLBACK_RATES.sp.sp!.perStart);
+    expect(r.why).toMatch(/^probable starter/);
+    expect(r.value).toBeGreaterThan(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value);
   });
 });
 

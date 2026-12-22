@@ -42,12 +42,13 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .http import atomic_open, write_atomic
 from . import league as LG
 from . import value as V
 from .money import Money, load_inputs, offenses
 from .report import Run
 
-GWINNETT = "Gwinnett Stripers"
+from .fods import GWINNETT  # noqa: E402 (the one home of the name, audit H-28)
 DIRS = ("compete", "retool", "rebuild")
 TAIL = 0.8  # weight of each season after 2031, relative to the one before, when a contract runs past the values
 MARGIN = 1.0  # bid points above the market's best bid
@@ -169,10 +170,19 @@ def tender_calls(run: Run, inputs: dict, money: Money) -> list[Tender]:
             t.keep[d] = k
         t.needed = id(p) in needed
         out.append(t)
+    kyle = kyle_tenders(inputs)
     for t in out:
         t.call, t.why = call_for(t, "compete", money.minimum(years[0]))
+        if t.player.name.casefold() in kyle and not t.call.startswith("Tender"):
+            t.call, t.why = "Tender (Kyle)", kyle[t.player.name.casefold()]
     out.sort(key=lambda t: -t.keep["compete"])
     return out
+
+
+def kyle_tenders(inputs: dict) -> dict[str, str]:
+    """The team-control players Kyle chose to tender over the planner's call (teamControl.kyleTenders), name -> why."""
+    k = (inputs.get("teamControl") or {}).get("kyleTenders") or {}
+    return {n.casefold(): k.get("decided", "Kyle's call") for n in k.get("players", [])}
 
 
 DEPTH_COST = 1.3  # a depth tender is worth it only near the minimum: anyone else at the minimum fills the spot
@@ -471,6 +481,7 @@ def restructures(run: Run, inputs: dict, money: Money, payroll: dict[int, float]
                 rows.append({
                     "player": p.name, "from": fy, "to": ty, "amount_m": m(amt),
                     "room_2027_m": m(-(after.get(2027, 0) - payroll.get(2027, 0))),
+                    "amount": amt, "room_2027": -(after.get(2027, 0) - payroll.get(2027, 0)),  # exact dollars
                     "room_2028_m": m(-(after.get(2028, 0) - payroll.get(2028, 0))),
                     "real_money_change": round(cost, 2),
                     "over_line_after": [y for y in (fy, ty) if y in after and after[y] > money.line(y)],
@@ -553,6 +564,21 @@ def payroll_years(team: dict, years: list[int]) -> dict[int, float]:
 # season with room, at no real cost); plus up to $20M over the line (real dollars and the CBA's penalties shown).
 BUDGETS = (("under the line", False, 0.0), ("restructure, under the line", True, 0.0),
            ("restructure, up to $20M over", True, 20e6))
+
+
+def budgets_for(inputs: dict) -> tuple[tuple[str, bool, float], ...]:
+    """The three budgets with the allowance over the line read from the inputs (`budget.overMax`, the figure
+    `bids.py` and the TypeScript bid gate read), so a change to Kyle's ceiling moves the plan and the bid list
+    together (audit H-02). The labels are the ones `budget.chosen` names and stay as they are."""
+    over = float(inputs.get("budget", {}).get("overMax", BUDGETS[2][2]))
+    return tuple((label, rs, over if o > 0 else 0.0) for label, rs, o in BUDGETS)
+
+
+def restructure_dollars(r: dict, key: str) -> float:
+    """A restructure row's amount or 2027 room in dollars: the exact figure when the row carries it, else the
+    table's $M rounded to two places (audit B-65: the rounded figure was multiplied back and lost up to $5,000)."""
+    exact = r.get(key)
+    return float(exact) if exact is not None else float(r[f"{key}_m"]) * 1e6
 FACTORS = (1.0, 0.6)
 
 
@@ -575,7 +601,7 @@ def plan_payroll(base: dict[int, float], season: int, tender_cost: float, signin
     pay = {y: v for y, v in base.items() if y >= season}
     pay[season] = pay.get(season, 0.0) + tender_cost
     if restructure:
-        amt = restructure["amount_m"] * 1e6
+        amt = restructure_dollars(restructure, "amount")
         pay[restructure["from"]] = pay.get(restructure["from"], 0.0) - amt
         pay[restructure["to"]] = pay.get(restructure["to"], 0.0) + amt
     for s in signings:
@@ -612,8 +638,9 @@ def gw_team(run: Run, teams: list[dict]) -> dict:
 
 
 def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FACTORS,
-          budgets: tuple[tuple[str, float], ...] = BUDGETS) -> dict:
+          budgets: tuple[tuple[str, bool, float], ...] | None = None) -> dict:
     inputs = inputs or load_inputs()
+    budgets = budgets if budgets is not None else budgets_for(inputs)
     money = Money.from_inputs(inputs)
     years = list(range(run.season - 1, run.season + 5))
     team = gw_team(run, run.teams)
@@ -637,7 +664,7 @@ def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FAC
     for f in factors:
         for label, use_rs, over in budgets:
             r = rs if use_rs else None
-            budget = room_after + over + (r["room_2027_m"] * 1e6 if r else 0.0)
+            budget = room_after + over + (restructure_dollars(r, "room_2027") if r else 0.0)
             for d in DIRS:
                 ss = signing_plan(run, inputs, money, d, budget, spots, f)
                 pp = plan_payroll(pay, run.season, tcost, ss, r)
@@ -684,14 +711,14 @@ def ranks(par: float, strength: list[dict], inputs: dict) -> dict:
 
 def _csv(path: Path, rows: list[dict]) -> Path:
     if not rows:
-        path.write_text("")
+        write_atomic(path, "")
         return path
     cols = list(rows[0].keys())
     for r in rows[1:]:
         for k in r:
             if k not in cols:
                 cols.append(k)
-    with path.open("w", newline="") as f:
+    with atomic_open(path) as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         for r in rows:
@@ -809,6 +836,6 @@ def write(run: Run, b: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, Pat
         "plans": scenario_rows(b["scenarios"], b["strength_after"]),
     }
     p = out / f"offseason-{tag}-summary.json"
-    p.write_text(json.dumps(summary, indent=2))
+    write_atomic(p, json.dumps(summary, indent=2))
     paths["summary"] = p
     return paths

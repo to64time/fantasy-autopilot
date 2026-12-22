@@ -10,14 +10,28 @@ opening day (Mar 24); nothing runs before it. The ledger: `set_lineup` at `auto`
 
 | When (PT) | What | Browserless |
 | --- | --- | --- |
-| 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`) | none |
-| 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule and yesterday's and today's roster moves (one connection), FODS's Lineup page; saves the best lineup; IL moves; on Mondays the pickups; books the later runs | about 2 |
+| 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`), and on each of the 7 days before it (`spring`) | none |
+| 8:30 AM, Mar 17-23 | `gwinnett-lineup` (spring roster check, no lineup): FODS's roster page, where MLB has each player and MLB's season dates; the call-ups (`docs/BASEBALL-SPRING.md`) | about 2 |
+| 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule, yesterday's and today's roster moves and where MLB has each player (one connection), FODS's Lineup page; saves the best lineup; IL moves; call-ups; on Mondays the pickups; books the later runs | about 2 |
 | 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
 | every 15 min, 9 AM-7 PM, and on Approve | `hawks-execute` runs approved roster moves and any approved lineup left for today | about 1 per approved row |
 
 A slate is the games starting within two hours of the first one; the morning run looks at the clubs of Gwinnett's
 active players. About 3-4 units a game day, ~110 a month in season (CLAUDE.md → Commands → the Browserless budget).
 An off day (no regular-season game, the All-Star break) costs one short MLB read and opens no FODS browser.
+
+**When a run stops** (audit R-02, Dec 17 2026): the later slates are booked as soon as MLB's schedule is read, and again
+from the stopped run (the clubs of the last stored Lineup page, else every club playing); a morning run that set no
+lineup is tried again 30 minutes on, twice at most; a planner started after 8:30 AM PT books the morning run for now
+when no lineup run of the day left a heartbeat (until 8 PM PT). The push says whether the lineup was saved before the
+stop and the time of the next booked try. A start time MLB has not set (`startTimeTBD`) is no first pitch: the club
+takes the slate's earliest known start. **Held** (audit R-03): with Stop on, a pause or an open blocking exception for
+Gwinnett the save posts nothing and says so once a day (`gwinnett-lineup-held`). **Made again** (audit B-05): a lineup
+whose row failed, expired or was cancelled by policy is recorded again as its next revision when the page read by this
+run (newer than the row's end) still differs; never one Kyle rejected. The roster page failing after the save leaves
+the lineup's result as it is and says the IL moves, call-ups and pickups were not looked at (`gwinnett-moves-not-read`).
+A pitcher who is MLB's probable starter is valued as a starter that day whatever his role rating. **The watchdog**
+(audit R-04) follows each booked run by its heartbeat (`lib/watchdog.ts`).
 
 ## The lineup (`@fa/planner/mlb-lineup`)
 
@@ -53,6 +67,8 @@ MLB's transactions (`@fa/ingest` `parseMlbRosterEvents`) each morning:
 - **A Gwinnett active player on MLB's IL**: FODS's IL (10 days for a hitter, 15 for a pitcher, 60 for MLB's 60; the
   7-day concussion list → 10) and the best call-up for his spot: a 40-man player in the minors who plays his position,
   else one of his role; a player off the 40-man only when the 40-man has a spot (a 60-day IL move opens one).
+  A call-up from off the 40-man is two steps, the 40-man then the 26-man (FODS's `40man` move alone leaves him in the
+  40-man's minors; fixed Dec 16 2026).
 - **A Gwinnett player on FODS's IL whom MLB activated**: back on the 26-man, after optioning the least projected
   optionable active player of his role when the 26-man is full. FODS warns that a refused activation leaves the whole
   lineup scoring 0 until fixed, so an activation without both rooms is never tried: the push says what Kyle must clear.
@@ -60,11 +76,23 @@ MLB's transactions (`@fa/ingest` `parseMlbRosterEvents`) each morning:
 One `roster_move` row per event, its steps in order, one tap for all of them; the executor stops at the first step FODS
 refuses (and opens an exception when a step before it went through).
 
+
+## Call-ups (`@fa/planner/mlb-pickups` `callUpIdeas`; `docs/BASEBALL-SPRING.md`)
+
+Each morning (and each morning of the week before Opening Day), where MLB has every Gwinnett player (the Stats API's
+people with their roster entries, `@fa/ingest` `parseMlbPeople`): a minor leaguer MLB has on an active roster comes up
+for the active player of his side who scores least now (one MLB has in the minors or without a club first; never one
+of the last two catchers for a non-catcher), when the
+season left times the difference is 15 points or more (`callUps`); option, 40-man and call-up in one `roster_move` row
+for Kyle's Approve. Someone who cannot be optioned is his DFA or release: the push says so and the row has no steps.
+Starters count against the six as FODS counts them (listed at SP alone).
 ## Pickups (`pickupIdeas`, Mondays)
 
 What a player adds to Gwinnett's projected points for the rest of the season, against the man he would replace: a
-hitter, the best season lineup with him less without him; a starter, his points less the fifth-best active starter's;
-a reliever, less the fourth-best active reliever's. Two ideas at most, each worth 15 points or more. Candidates: the
+hitter, the best season lineup with him less without him; a pitcher, what he adds to Gwinnett's SP and RP slot-days
+over the days left, with the six starters FODS counts kept (`slotAwareGain`, the pitching plan:
+`docs/BASEBALL-PITCHING.md`; without the plan's matchup file: his points less the fifth-best active starter's or the
+fourth-best active reliever's). Two ideas at most, each worth 15 points or more. Candidates: the
 rates file's players not on an AAA roster (the desk's Monday read of all 30, `baseball-league-rosters`) and the
 waiver wire (the desk's read). Each free agent is checked on FODS's Player Database first (the model's free-agent list
 is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); one that is not there is skipped.
@@ -82,7 +110,8 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 - **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and
   a refreshed projection are the next step; until then rerun `pnpm baseball:rates` on the projection thread's newer
   files and commit.
-- **Platoons and matchups** (left/right pitcher, park) are not in the day value.
+- **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
+  (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.
 - **The SP count** (1 or 2) waits on Justin.
 - **Two-way players** take the larger of their hitting and pitching value in one slot.
@@ -94,4 +123,5 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 `packages/connectors/fods/src/baseball-lineup.ts`, `baseball-roster-moves.ts`, `baseball-players.ts` (FODS's pages; write
 gate kinds `baseball-lineup` and `baseball-roster-move`), `packages/planner/src/mlb/lineup.ts` and `pickups.ts`,
 `apps/worker/src/lib/gwinnett.ts`, `apps/worker/src/trigger/gwinnett-lineup.ts`, the site's
-`apps/web/components/GwinnettLineup.tsx`.
+`apps/web/components/GwinnettLineup.tsx`. The pitching plan in the same run: `docs/BASEBALL-PITCHING.md`
+(`packages/planner/src/mlb/pitching.ts`, `apps/worker/src/lib/gwinnett-pitching.ts`, `apps/web/components/GwinnettPitching.tsx`).

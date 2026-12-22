@@ -11,6 +11,12 @@
  *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat of its own (same task, league and reason)
  *     from 5 minutes before its time to an hour after, checked from 30 minutes after it for 6 hours;
  *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours.
+ *   - a booked Gwinnett lineup run (`gwinnett-lineup`: the planner's morning booking, and the later slates and the
+ *     retry the lineup run records in its own heartbeat) with no heartbeat, as the plan runs above (audit R-04);
+ *   - a watched feed (`WATCHED_FEEDS`: the baseball desk, moves, news and Slack read, the Hawks' Slack read and the
+ *     nightly league map, one entry a task) that has not
+ *     run by the time its own last heartbeat said the next run was due (`nextBy`, from the task's own start rule), or
+ *     whose newest runs failed without telling Kyle themselves (`ok: false`, not `told`).
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
  * is new; the exception's message carries the day or the slot, so the same gap is told once, also after Kyle clears it
  * (one cleared in the last three days counts). Exceptions of this kind older than three days are closed, so the to-do
@@ -19,12 +25,39 @@
 import { type Db, exceptions, openPostgres, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { localInstant, localParts } from "@fa/planner";
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 
 export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
 /** The jobs whose runs the watchdog checks; others may record heartbeats too. */
-export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily"] as const;
+export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup"] as const;
+/** What a watched run is called in a gap. A task not listed goes by its id. */
+export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup" };
+
+/**
+ * A feed the watchdog follows by its own heartbeats (audit R-04): a task with no booking, started by another job on a
+ * rule of its own. Its heartbeat says when the next run is due (`nextBy`) and whether the run went through (`ok`). A
+ * new task is one entry here, plus a heartbeat in the task (`withHeartbeat` with `beat`).
+ */
+export interface WatchedFeed {
+  task: string;
+  /** How a gap names it ("The baseball desk"). */
+  label: string;
+  /** Failed runs in a row before a failure the task did not tell itself is a gap (1: the first). */
+  failAfter: number;
+}
+export const WATCHED_FEEDS: readonly WatchedFeed[] = [
+  { task: "baseball-desk", label: "The baseball desk", failAfter: 1 },
+  { task: "baseball-moves", label: "Gwinnett's offseason moves run", failAfter: 1 },
+  { task: "baseball-news", label: "Gwinnett's news watch", failAfter: 1 },
+  // Hourly: one bad hour (Slack's rate limit) is not news, three in a row are.
+  { task: "baseball-slack", label: "The baseball Slack read", failAfter: 3 },
+  // The Hawks' league Slack (audit R-06): the rulings, counter replies, every DM's read and the trade feed hang on it.
+  { task: "hawks-slack", label: "The Hawks' Slack read", failAfter: 3 },
+  // The nightly league map (audit R-17): one failed night is told the next quarter hour, with the error, instead of
+  // by the 30-hour map check a day later.
+  { task: "hawks-league", label: "The nightly league map", failAfter: 1 },
+];
 /** Tuesday's 6 AM grade-week is late when it has not finished by this Pacific time (the schedule fires up to an hour late). */
 export const GRADE_WEEK_DUE = "08:30";
 /** The 4 AM planner is late when it has not finished by this Pacific time. */
@@ -60,6 +93,14 @@ export interface HeartbeatPayload {
   booked?: BookedRun[];
   /** Errors the run caught and carried on past (the planner's per-league bookings). */
   errors?: Array<{ league?: string; message: string }>;
+  /** False when the run caught a failure and returned normally (audit R-04); absent or true: it went through. */
+  ok?: boolean;
+  /** The failure, in a line. */
+  error?: string;
+  /** The run told Kyle of its failure itself (its own exception and push): the watchdog does not tell it again. */
+  told?: boolean;
+  /** When the task's own start rule says its next run is due by (ISO): later than that with no newer heartbeat is a gap. */
+  nextBy?: string;
 }
 
 /** Record that a job finished. Never throws: a heartbeat lost is a false alarm at worst. */
@@ -86,6 +127,8 @@ export interface Gap {
    * 24: a London Sunday's lineup locks at 6:30 AM PT). Absent: held to 7 AM like any warning.
    */
   dueBy?: Date;
+  /** More for the push (an error's text), never part of what names the gap. */
+  detail?: string;
 }
 
 /**
@@ -95,13 +138,13 @@ export interface Gap {
 const plannerDue = (now: Date, tz: string): Date | undefined => (new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(now) === "Sun" ? now : undefined);
 
 const clock = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(d);
-const taskLabel = (task: string) => (task === "hawks-daily" ? "Hawks plan" : task === "plan-and-alert" ? "NFL plan" : task);
+const taskLabel = (task: string) => RUN_LABELS[task] ?? task;
 
 /** What should have run and did not, as of `now`. Pure over the database's snapshots. */
 export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]> {
   const today = localParts(now, tz).date;
   const since = new Date(now.getTime() - 2 * 86_400_000);
-  const beats = (await db.select().from(snapshots).where(and(eq(snapshots.kind, HEARTBEAT_KIND), gte(snapshots.fetchedAt, since)))).map((s) => ({
+  const beats = (await db.select({ leagueId: snapshots.leagueId, periodKey: snapshots.periodKey, fetchedAt: snapshots.fetchedAt, payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.kind, HEARTBEAT_KIND), gte(snapshots.fetchedAt, since)))).map((s) => ({
     leagueId: s.leagueId,
     periodKey: s.periodKey,
     at: s.fetchedAt,
@@ -163,6 +206,38 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     }
   }
 
+  // The watched feeds (audit R-04), each by its own newest heartbeats. A feed with none yet is not checked: its first
+  // run starts the watch.
+  for (const feed of WATCHED_FEEDS) {
+    const rows = await db
+      .select({ at: snapshots.fetchedAt, payload: snapshots.payload })
+      .from(snapshots)
+      .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${feed.task}`)))
+      .orderBy(desc(snapshots.fetchedAt))
+      .limit(Math.max(1, feed.failAfter));
+    const newest = rows[0];
+    if (!newest) continue;
+    const p = newest.payload as HeartbeatPayload;
+    const due = p.nextBy ? new Date(p.nextBy) : undefined;
+    if (due && !Number.isNaN(due.getTime()) && now.getTime() > due.getTime() + RUN_GRACE_MS) {
+      gaps.push({
+        leagueId: null,
+        title: `${feed.label} did not run`,
+        message: `${feed.label} (${feed.task}) has not run since ${clock(newest.at, tz)} PT on ${localParts(newest.at, tz).date}: its next run was due by ${clock(due, tz)} PT on ${localParts(due, tz).date}.`,
+      });
+    }
+    const streak = rows.slice(0, feed.failAfter).map((r) => r.payload as HeartbeatPayload);
+    if (streak.length === feed.failAfter && streak.every((h) => h.ok === false) && !p.told) {
+      // The day alone names the gap, so a feed failing every hour is told once a day; the error rides in the push.
+      gaps.push({
+        leagueId: null,
+        title: `${feed.label} is failing`,
+        message: `${feed.label} (${feed.task}) failed ${feed.failAfter === 1 ? "its last run" : `its last ${feed.failAfter} runs`} as of ${today}.`,
+        ...(p.error ? { detail: `The newest error: ${p.error.slice(0, 300)}` } : {}),
+      });
+    }
+  }
+
   // Tuesday's grade-week (the scorecard, the expiry of the finished week's open moves, the week's trade values): told
   // when an NFL league planned within eight days and no run has finished by 8:30 AM PT (audit, Dec 1 2026).
   if (new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(now) === "Tue" && now >= localInstant(today, GRADE_WEEK_DUE, tz) && !beats.some((b) => b.payload.task === "grade-week" && b.periodKey === today)) {
@@ -214,10 +289,18 @@ export async function runWatchdog(
   return { gaps: gaps.length, raised };
 }
 
-/** A word for what a run returned: "skipped: <why>" when it says it skipped, else "done". */
+/** A word for what a run returned: "skipped: <why>" when it says it skipped, "failed: <why>" when it caught a failure, else "done". */
 export function outcomeOf(out: unknown): string {
-  if (out && typeof out === "object" && "skipped" in out) return `skipped: ${String((out as { skipped: unknown }).skipped)}`;
+  if (out && typeof out === "object" && typeof (out as { failed?: unknown }).failed === "string") return `failed: ${(out as { failed: string }).failed}`.slice(0, 300);
+  if (out && typeof out === "object" && "skipped" in out && (out as { skipped: unknown }).skipped !== undefined) return `skipped: ${String((out as { skipped: unknown }).skipped)}`;
   return "done";
+}
+
+/** A Pacific clock time on the day after `now` (a feed's "due by" for tomorrow's run), as an instant. */
+export function tomorrowBy(now: Date, tz: string, hhmm: string): Date {
+  const today = localParts(now, tz).date;
+  const next = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return localInstant(next, hhmm, tz);
 }
 
 /**
@@ -225,14 +308,23 @@ export function outcomeOf(out: unknown): string {
  * for). The heartbeat has its own short connection, so it is written after the job's own connection is closed.
  */
 export async function withHeartbeat<T>(
-  job: { task: string; leagueId: string | null; reason?: string; databaseUrl: string; tz: string; warn?: (message: string, data: Record<string, unknown>) => void },
+  job: {
+    task: string;
+    leagueId: string | null;
+    reason?: string;
+    databaseUrl: string;
+    tz: string;
+    warn?: (message: string, data: Record<string, unknown>) => void;
+    /** More for the heartbeat from what the run returned: a caught failure (`ok: false`), its bookings, when the next run is due. */
+    beat?: (out: T) => Partial<Pick<HeartbeatPayload, "ok" | "error" | "told" | "nextBy" | "booked" | "outcome">>;
+  },
   run: () => Promise<T>,
 ): Promise<T> {
   const out = await run();
   try {
     const { db, close } = openPostgres(job.databaseUrl);
     try {
-      await recordHeartbeat(db, { task: job.task, leagueId: job.leagueId, reason: job.reason, outcome: outcomeOf(out), now: new Date(), tz: job.tz }, { warn: job.warn });
+      await recordHeartbeat(db, { task: job.task, leagueId: job.leagueId, reason: job.reason, outcome: outcomeOf(out), ...(job.beat?.(out) ?? {}), now: new Date(), tz: job.tz }, { warn: job.warn });
     } finally {
       await close();
     }

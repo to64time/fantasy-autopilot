@@ -131,6 +131,22 @@ export function detectSentOffers(posts: readonly TalkPost[], o: DetectOffersOpti
   return out;
 }
 
+/** A row's key: the conversation, and for a group DM or a channel thread (which can hold several teams' offers) the team. */
+export function offerRowKey(conversation: string, kind: TalkPost["channel"]["kind"], teamId: string): string {
+  return kind === "dm" ? conversation : `${conversation}|${teamId}`;
+}
+
+/** The conversation part of a row's key. */
+export const offerRowConversation = (key: string): string => key.split("|")[0]!;
+
+/**
+ * Whether a stored close belongs to a row: the same conversation and the same team. Keys written before audit B-48
+ * carried the team only sometimes, so the key's conversation and the close's own `teamId` decide, in either form.
+ */
+export function closeIsFor(close: Pick<OfferClose, "key" | "teamId">, thread: Pick<OfferThread, "key" | "teamId">): boolean {
+  return close.teamId === thread.teamId && offerRowConversation(close.key) === offerRowConversation(thread.key);
+}
+
 /** One trade conversation: a DM (or a channel thread) with an offer in it, either way. Stored on the talk snapshot. */
 export interface OfferThread {
   key: string;
@@ -151,9 +167,11 @@ export function offerThreads(posts: readonly TalkPost[], received: readonly Trad
   const byKey = new Map<string, OfferThread>();
   const all: Array<{ o: AnyOffer; by: "me" | "them" }> = [...received.map((o) => ({ o, by: "them" as const })), ...sent.map((o) => ({ o, by: "me" as const }))].sort((a, b) => Date.parse(a.o.at) - Date.parse(b.o.at));
   for (const { o, by } of all) {
-    // A conversation is one team's: an offer from another team in the same group DM or thread is its own row.
-    const base = conversationKey(o);
-    const key = !byKey.has(base) || byKey.get(base)!.teamId === o.teamId ? base : `${base}|${o.teamId}`;
+    // A conversation is one team's: an offer from another team in the same group DM or thread is its own row. The key
+    // never depends on which other offers are still in the talk (audit B-48: the team suffix came and went as another
+    // team's older offer aged out, and a Done or Dead stored under the old key stopped matching): a one-to-one DM is
+    // its conversation, a group DM or a channel thread is its conversation and the team.
+    const key = offerRowKey(conversationKey(o), o.channel.kind, o.teamId);
     const t = byKey.get(key);
     const entry = { id: o.id, at: o.at, by };
     const last = { id: o.id, at: o.at, by, text: o.text, ...(o.permalink ? { permalink: o.permalink } : {}) };
@@ -168,7 +186,7 @@ export function offerThreads(posts: readonly TalkPost[], received: readonly Trad
   for (const t of threads) {
     const newest = Date.parse(t.offers[t.offers.length - 1]!.at);
     const after = posts
-      .filter((p) => (p.mine ? (sentTo.get(p.id) ?? t.teamId) === t.teamId : p.teamId === t.teamId) && Date.parse(p.at) >= newest && conversationKey(p) === t.key.split("|")[0])
+      .filter((p) => (p.mine ? (sentTo.get(p.id) ?? t.teamId) === t.teamId : p.teamId === t.teamId) && Date.parse(p.at) >= newest && conversationKey(p) === offerRowConversation(t.key))
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const p = after[after.length - 1];
     if (p && Date.parse(p.at) >= Date.parse(t.last.at)) t.last = { id: p.id, at: p.at, by: p.mine ? "me" : "them", text: p.text, ...(p.permalink ? { permalink: p.permalink } : {}) };
@@ -235,7 +253,7 @@ export function offerRows(input: { threads: readonly OfferThread[]; offers: read
     const newest = thread.offers[thread.offers.length - 1]!;
     const offer = byId.get(newest.id);
     // The newest close for this conversation, if it was made on its newest offer (a newer offer opens the row again).
-    const closed = [...(input.closes ?? [])].filter((c) => c.key === thread.key).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    const closed = [...(input.closes ?? [])].filter((c) => closeIsFor(c, thread)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
     const holds = closed && closed.offerId === newest.id ? closed : undefined;
     const quiet = input.now.getTime() - Date.parse(thread.last.at) > quietMs;
     const status: OfferRowStatus = holds ? holds.how : quiet ? "quiet" : "open";
@@ -351,19 +369,19 @@ export function aboutTheOffer(post: Pick<TalkPost, "at" | "text" | "mentions">, 
   return post.mentions.some((m) => names.has(playerNameKey(m.name)));
 }
 
+/** The players one version of an offer names, either side (picks left out). */
+function versionPlayers(v: TradeOffer["versions"][number]): string[] {
+  return [...v.giveNames.slice(0, v.give?.length ?? 0), ...v.getNames.slice(0, v.get?.length ?? 0)];
+}
+
 /** Every player named in an offer, either side, every version (picks left out). */
 export function offerPlayers(o: Pick<TradeOffer, "versions">): string[] {
-  const out = new Set<string>();
-  for (const v of o.versions) {
-    v.giveNames.slice(0, v.give?.length ?? 0).forEach((n) => out.add(n));
-    v.getNames.slice(0, v.get?.length ?? 0).forEach((n) => out.add(n));
-  }
-  return [...out];
+  return [...new Set(o.versions.flatMap(versionPlayers))];
 }
 
 /**
  * The rows the feed's trades close, oldest trade first, each row at most once: an open row whose newest offer came
- * before the trade and names a player the trade moved. Kyle's own trade marks its partner's row Done when the offer
+ * before the trade and names, in every version, a player the trade moved from one of the row's two teams. Kyle's own trade marks its partner's row Done when the offer
  * there names a player who moved (the deal that went through) and every other such row Dead (Thybulle sold to Boston
  * kills the Charlotte, Denver and New Orleans offers); another team's trade marks such a row Dead (the player Kyle asked
  * for went elsewhere). A trade with the partner that moved nobody in the offer leaves the row open. Picks are not checked.
@@ -373,17 +391,27 @@ export function feedCloses(input: { rows: readonly OfferRow[]; trades: readonly 
   const done = new Set<string>();
   const trades = [...input.trades].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (const t of trades) {
-    const moved = new Map<string, string>();
-    for (const side of t.teams) for (const n of side.sent) moved.set(playerNameKey(n), n);
+    // Each moved player with the team that sent him: a name alone is not the player (audit B-50: suffixes are
+    // stripped, and 30 teams share names), so he counts for a row only when one of the row's two teams sent him.
+    const moved = new Map<string, Set<string>>();
+    for (const side of t.teams) for (const n of side.sent) moved.set(playerNameKey(n), (moved.get(playerNameKey(n)) ?? new Set<string>()).add(side.teamId));
     if (!moved.size) continue;
     const mine = t.teams.some((x) => x.teamId === input.myTeamId);
     for (const r of input.rows) {
       if (r.status !== "open" || !r.offer || done.has(r.thread.key)) continue;
       const newest = r.thread.offers[r.thread.offers.length - 1]!;
       if (Date.parse(newest.at) >= Date.parse(t.at)) continue;
-      const hit = offerPlayers(r.offer).filter((n) => moved.has(playerNameKey(n)));
+      const went = (n: string) => {
+        const from = moved.get(playerNameKey(n));
+        return !!from && (from.has(input.myTeamId) || from.has(r.thread.teamId));
+      };
+      const hit = offerPlayers(r.offer).filter(went);
       if (!hit.length) continue;
       const partner = mine && t.teams.some((x) => x.teamId === r.thread.teamId);
+      // An offer written as alternatives ("Thybulle for Miller, or Kuzma for Miller") is dead only when every version
+      // names a player who moved; a version nobody touched is still a live offer, so the row stays open. The deal with
+      // the partner itself went through in whichever version it took, so that row is Done on any.
+      if (!partner && !r.offer.versions.every((v) => versionPlayers(v).some(went))) continue;
       done.add(r.thread.key);
       out.push({ key: r.thread.key, offerId: newest.id, teamId: r.thread.teamId, teamName: r.thread.teamName, how: partner ? "done" : "dead", moved: hit, postId: t.postId, mine, note: `the trade of ${offerTime(t.at)}: ${t.line}` });
     }

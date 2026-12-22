@@ -14,10 +14,12 @@
  * at once; a name two of them share is left out. `known` lists the first 8 characters of every rostered player's FODS id
  * at the run, so a rostered player is never matched by name.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { parseCsv } from "@fa/ingest";
+import { modelDateArg } from "./lib/cli-args";
+import { modelStampProblems, readJsonIfThere } from "./lib/model-stamp";
 import { type MlbValue, type MlbValuesFile, playerNameKey } from "@fa/planner/mlb-strength";
 
 const { values: args } = parseArgs({
@@ -35,7 +37,15 @@ const PITCHER_SLOTS = new Set(["SP", "RP", "SP(relief)", "RP(starts)"]);
 const n = (s: string | undefined) => (s === undefined || s.trim() === "" ? undefined : Number(s));
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; replacement_points_per_opportunity: Record<string, number> };
+const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as {
+  season: number;
+  price_per_par?: number;
+  variant?: string;
+  playing_time?: string;
+  rate_models?: string[];
+  replacement_source?: string;
+  replacement_points_per_opportunity: Record<string, number>;
+};
 const rate = summary.replacement_points_per_opportunity;
 const players: Record<string, MlbValue> = {};
 const known = new Set<string>();
@@ -91,17 +101,35 @@ for (const [k, entries] of [...unrostered].sort(([a], [b]) => a.localeCompare(b)
   freeAgents[k] = entries.reduce<MlbValue>((m, e) => ({ ...m, ...e.value, elig: m.elig.length ? m.elig : e.value.elig }), { name: entries[0]!.value.name, elig: [] });
 }
 
-const date = args.date ?? new Date().toISOString().slice(0, 10);
+// The newest input's own day (Pacific) unless --date says otherwise: the same tables give the same file (audit H-27).
+const date = modelDateArg(args.date, [args.values!, args.summary!, args.prospects!].map((p) => statSync(p).mtime));
 const file: MlbValuesFile = {
   season: summary.season,
   modelDate: date,
-  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values) and the prospect board (fa-mlb prospects)`,
+  model:
+    `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values` +
+    (summary.playing_time && summary.playing_time !== "marcel" ? `, playing time ${summary.playing_time}` : "") +
+    (summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : "") +
+    (summary.replacement_source && summary.replacement_source !== "projections"
+      ? `, replacement from ${summary.replacement_source}`
+      : "") +
+    `) and the prospect board (fa-mlb prospects)`,
   sources: { values: args.values!, summary: args.summary!, prospects: args.prospects! },
   replacement: rate,
   players: Object.fromEntries(Object.entries(players).sort(([a], [b]) => a.localeCompare(b))),
   freeAgents,
   known: [...known].sort(),
 };
+// An empty league table (a values run that failed, audit R-32) must never become a fixture with no values.
+if (!Object.keys(players).length) throw new Error(`${args.values}: no player with points above replacement or a prospect value; nothing written`);
 const out = resolve(args.out ?? `fixtures/models/mlb-values-${summary.season}.json`);
 writeFileSync(out, `${JSON.stringify(file)}\n`);
 console.log(`${out}: ${Object.keys(players).length} rostered and ${Object.keys(file.freeAgents ?? {}).length} free agents (${hitters} hitters, ${pitchers} pitchers with PAR; ${prospects} prospect values); ${known.size} rostered ids known; ${ambiguous} shared names left out`);
+// Are the dynasty file and the deadline plan's price from this model too (audit B-15)? Said, never changed here.
+const read = (p: string) => readFileSync(p, "utf8");
+for (const problem of modelStampProblems({
+  values: file,
+  dynasty: readJsonIfThere(resolve(`fixtures/models/mlb-dynasty-${summary.season}.json`), read),
+  deadlinePrice: readJsonIfThere<{ value?: { pricePerPar?: number } }>(resolve(`leagues/baseball/deadline-${summary.season}.json`), read)?.value?.pricePerPar,
+  summaryPrice: summary.price_per_par,
+})) console.error(`OUT OF STEP: ${problem}`);

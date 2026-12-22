@@ -2,7 +2,6 @@
 // origin before it calls these. As server actions they were also reachable by a POST to the public /login path with
 // an action id, with no session check of their own. Sign-in's own action is the only server action (app/login).
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type LeagueSettings, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
@@ -10,12 +9,11 @@ import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
 import { ownPickup, setOwnLineup } from "@/lib/own-moves";
-import { type OwnMovesPlan, parseLineupForm, rosterFromPlan } from "@/lib/own-moves-form";
+import { LINEUP_CHOICES_PARAM, type OwnMovesPlan, lineupChoicesParam, parseLineupForm, rosterFromPlan } from "@/lib/own-moves-form";
 
 type RosterImport = { rosters: Record<string, Array<{ id: string }>> };
 
 function back(league: string, tone: "good" | "bad", text: string): never {
-  revalidatePath("/", "layout");
   redirect(withFlash(`/l/${league}/lineup`, tone, text));
 }
 
@@ -31,12 +29,19 @@ async function latestPlan(league: string) {
 /** "Save my lineup": checked by the rules, then sent (or put on the to-do while lineups are off the ladder). */
 export async function saveOwnLineup(formData: FormData): Promise<void> {
   const { l, plan } = await latestPlan(String(formData.get("league") ?? ""));
-  if (String(formData.get("period") ?? "") !== plan.periodKey) back(l.id, "bad", "A newer plan arrived while you edited; check the lineup and save again.");
-  if (!plan.ruleset) back(l.id, "bad", "This plan predates the lineup editor (it carries no rules to check against); the next plan run fixes it.");
   const roster = rosterFromPlan(plan);
+  // A save that is refused goes back to the editor with Kyle's choices still in it (audit U-06): they came back reset
+  // to the plan's best, at the top of the page. The choices ride in the address and are checked again on the next save.
+  const refused = (text: string): never => {
+    const choices = lineupChoicesParam(formData, roster);
+    redirect(`${withFlash(`/l/${l.id}/lineup`, "bad", text)}${choices ? `&${new URLSearchParams({ [LINEUP_CHOICES_PARAM]: choices }).toString()}` : ""}#own-lineup`);
+  };
+  if (String(formData.get("period") ?? "") !== plan.periodKey) refused("A newer plan arrived while you edited; check the lineup and save again.");
+  if (!plan.ruleset) back(l.id, "bad", "This plan predates the lineup editor (it carries no rules to check against); the next plan run fixes it.");
   const lineup = parseLineupForm(formData, roster, plan.previousLineup);
   const r = await setOwnLineup(db(), { leagueId: l.id, periodKey: plan.periodKey, ruleset: requireRuleset(plan.ruleset), roster, previous: plan.previousLineup, lineup, nameOf: (id) => plan.forecasts[id]?.name ?? id });
-  back(l.id, r.ok ? "good" : "bad", r.text);
+  if (!r.ok) refused(r.text);
+  back(l.id, "good", r.text);
 }
 
 /** "Add / drop": a free agent from the plan's list, a player of mine, or both. */

@@ -100,7 +100,7 @@ const grades: SourceGrade[] = [];
 const plans: Record<number, Plan> = {};
 for (const week of weeks) {
   const rosters = rostersFor(week);
-  const kickoffs = [...thisSeason.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(week).padStart(2, "0")}`)).map((g) => g.kickoff.getTime());
+  const kickoffs = [...thisSeason.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(week).padStart(2, "0")}`)).flatMap((g) => (g.kickoff ? [g.kickoff.getTime()] : []));
   const firstKick = new Date(Math.min(...kickoffs));
   const lastKick = new Date(Math.max(...kickoffs));
   const now = new Date(firstKick.getTime() - 3_600_000);

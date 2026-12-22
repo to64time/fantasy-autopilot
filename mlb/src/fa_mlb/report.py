@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fods, idmaps, lines as L, project as P, scoring, value as V
-from .http import PoliteClient
+from . import fods, idmaps, lines as L, pt as PT, scoring, value as V
+from .http import atomic_open, PoliteClient, write_atomic
 
 
 @dataclass
@@ -24,13 +25,14 @@ class Run:
     price: dict
     link: dict
     teams: list[dict]
+    repl_source: str = "projections"  # or the replacement file PREREG-values-v3.md adopted
 
 
 def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", rosters: str | None = None,
             projections: dict | None = None, people=None) -> Run:
     if projections is None:
         data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
-        projections = P.project_all(data, ppl, season)
+        projections = PT.project(client, data, ppl, season)
     fp, teams, meta = fods.load_rosters(rosters)
     if people is None:
         people, _ = idmaps.stats_people(client, [season - 3, season - 2, season - 1])
@@ -39,6 +41,14 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
     years = list(range(season, season + 5))
     pl = V.build(projections, fp, rs, years)
     repl = V.replacement(pl)
+    fixed = V.load_replacement(season, variant)
+    source = "projections"
+    if fixed is None and os.environ.get("FA_MLB_REPL") != "projected":
+        print(f"values: no models/replacement-{season}.json, so replacement comes from the projections (the method "
+              f"PREREG-values-v3.md replaced); write it with studies/values_v3.py --replacement {season}")
+    if fixed:  # PREREG-values-v3.md: the rates seasons gave, not the projections' (their names at the line stay)
+        repl = V.Replacement(fixed["rates"], repl.cut)
+        source = f"{fixed['source']} (realized {', '.join(str(y) for y in fixed['seasons'])})"
     for p in pl:
         p.y1.par = V.par_of(p.y1, p.elig, repl, p.proj.start_share if p.proj else 0.0)[0]
     price = V.price_per_par(pl, season)
@@ -50,7 +60,7 @@ def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", ros
             p.maybe_rostered = True
     link = {"fods_players": len(fp), "linked": sum(1 for p in fp if p.mlbam_id), "conflicts": cw.conflicts,
             "unmatched": cw.unmatched, "rosters_read": meta.get("read_at_pt")}
-    return Run(variant, season, pl, repl, price, link, teams)
+    return Run(variant, season, pl, repl, price, link, teams, source)
 
 
 def _m(x: float | None) -> str:
@@ -104,12 +114,15 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rs = rows(run)
+    if not rs:
+        # `pnpm mlb:values` would turn an empty league table into a fixture with no values.
+        raise ValueError("the values run has no players: nothing written, the tables of the last run stay")
     paths = {}
     tag = f"{run.season}-{run.variant}"
     for name, sel in (("league", rs), ("gwinnett", [r for r in rs if r["fantasy_team"] == fods.GWINNETT]),
                       ("free-agents", [r for r in rs if r["roster_status"] == "unrostered" and r["rank"]][:300])):
         p = out / f"values-{tag}-{name}.csv"
-        with p.open("w", newline="") as f:
+        with atomic_open(p) as f:
             w = csv.DictWriter(f, fieldnames=COLUMNS)
             w.writeheader()
             w.writerows(sel)
@@ -117,13 +130,18 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
     summary = {
         "season": run.season, "variant": run.variant,
         "replacement_points_per_opportunity": {k: round(v, 3) for k, v in run.repl.rate.items()},
+        "replacement_source": run.repl_source,
         "replacement_players": run.repl.cut,
         "price_per_par": round(run.price["per_par"]), "price_ratio_of_sums": round(run.price["ratio"]),
         "market_contracts": run.price["n"],
         "link": {k: (len(v) if isinstance(v, list) else v) for k, v in run.link.items()},
         "directions": V.DIRECTIONS, "arb_share": V.ARB_SHARE,
+        # Who set the projections' playing time: "pt-v1" (pt.py, studies/PREREG-playing-time-v1.md) or Marcel's.
+        "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
+        # The adopted rate fits on top of v0b (models/pitcher-rates.json, models/hitter-rates.json), or none.
+        "rate_models": sorted({m for p in run.players if p.proj for m in p.proj.rate_models}),
     }
     p = out / f"values-{tag}-summary.json"
-    p.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    write_atomic(p, json.dumps(summary, indent=2, ensure_ascii=False))
     paths["summary"] = p
     return paths

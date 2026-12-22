@@ -3,8 +3,8 @@
 1. Points: each projection scored under the league's ruleset (`scoring.py`, either reading).
 2. Replacement: the league starts 15 a day in 30 teams, so the lineup slots are filled scarcest first (C, SS, 2B, 3B,
    1B, OF x3, UT; SP x6 per team, the active roster's cap; RP x4), by projected points. A slot's replacement rate is
-   the points per opportunity (game for a hitter, start for a starter, appearance for a reliever) of the five best
-   players left over who are eligible there. Points above replacement (PAR) = opportunities x (rate - replacement
+   the points per opportunity (game for a hitter, start for a starter, appearance for a reliever) of the ten best
+   players left over (`REPL_N`) who are eligible there. Points above replacement (PAR) = opportunities x (rate - replacement
    rate), at the player's best eligible slot. Below replacement counts as 0: a team benches or cuts him.
 3. Dollars: the league's own price of a point, from its market contracts (every guaranteed 2027 salary of $2M or more
    on the 30 rosters): ($ paid above the minimum) / (their PAR). Value = PAR x that price.
@@ -13,15 +13,19 @@
    both of which the team may decline (so never below 0); after the last controlled year he is gone.
 5. Dynasty: 2027-2031 weighted by the direction Kyle picks (compete, retool, rebuild).
 
-Future seasons: the 2027 rates aged a year at a time (Marcel's curve), and playing time moving to a full role
-(halfway in 2028, all of it from 2029) times an availability that falls with age. Optimistic for young part-timers
-and deliberately simple: Phase 3's playing-time model replaces it.
+Future seasons: the 2027 rates aged a year at a time (Marcel's curve). Playing time comes from playing-time model v1
+(`pt.py`, studies/PREREG-playing-time-v1.md) where its study adopted it; otherwise the first rule: moving to a full
+role (halfway in 2028, all of it from 2029) times an availability that falls with age, optimistic for young
+part-timers.
 """
 
 from __future__ import annotations
 
+import json
 import math
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .fods import FodsPlayer
 from .project import (FLD_RATES, HIT_RATES, PIT_RATES, RELIEF_OUTS, REL_RATES, START_RATES, Projection, age_mult,
@@ -127,23 +131,46 @@ def _aged(rates: dict[str, float], age0: float | None, age: float | None) -> dic
     return {k: v * age_mult(age, k) / age_mult(age0, k) for k, v in rates.items()}
 
 
+def ahead(pr: Projection, side: str, k: int) -> float | None:
+    """Playing time k seasons after the projection's from playing-time model v1 (`pr.pa_ahead` / `pr.outs_ahead`,
+    keyed by h = k + 1), or None where the study kept the rule. Past h = 3 (no test season reaches that far): h = 3's
+    time times the change in `availability` between the ages (studies/PREREG-playing-time-v1.md, decision 2)."""
+    d = pr.pa_ahead if side == "H" else pr.outs_ahead
+    h = k + 1
+    if h in d:
+        return d[h]
+    if h > 3 and 3 in d:
+        a3 = pr.age + 2 if pr.age is not None else None
+        ak = pr.age + k if pr.age is not None else None
+        base = availability(a3, side == "P")
+        return d[3] * (availability(ak, side == "P") / base if base > 0 else 1.0)
+    return None
+
+
 def season_lines(pr: Projection, year: int) -> tuple[dict[str, float], dict[str, float]]:
-    """(hitter line, pitcher line) for `year`: the projection itself for its season, aged and re-timed after it."""
+    """(hitter line, pitcher line) for `year`: the projection itself for its season, aged and re-timed after it.
+
+    Later seasons' playing time is playing-time model v1's where it was adopted (`ahead`), else the rule: halfway to
+    a full role the next season and all of it after, times an availability that falls with age."""
     if year == pr.season:
         return pr.hitter, pr.pitcher
     k = year - pr.season
     age = pr.age + k if pr.age is not None else None
     h, p = {}, {}
     if pr.hitter:
-        g0 = pr.hitter["b_pa"] / pr.pa_per_g
-        g = (g0 + FULL["H"]) / 2 if k == 1 else FULL["H"]
-        g = min(g, 162) * availability(age, False)
-        h = hitter_line(_aged(pr.hit_rates, pr.age, age), g * pr.pa_per_g)
+        pa = ahead(pr, "H", k)
+        if pa is None:
+            g0 = pr.hitter["b_pa"] / pr.pa_per_g
+            g = (g0 + FULL["H"]) / 2 if k == 1 else FULL["H"]
+            pa = min(g, 162) * availability(age, False) * pr.pa_per_g
+        h = hitter_line(_aged(pr.hit_rates, pr.age, age), pa)
     if pr.pitcher:
-        role = "SP" if pr.start_share >= 0.5 else "RP"
-        outs0 = pr.pitcher["p_outs"]
-        full = FULL["SP"] * 3 * pr.ip_per_gs if role == "SP" else FULL["RP"] * RELIEF_OUTS
-        outs = ((outs0 + full) / 2 if k == 1 else full) * availability(age, True)
+        outs = ahead(pr, "P", k)
+        if outs is None:
+            role = "SP" if pr.start_share >= 0.5 else "RP"
+            outs0 = pr.pitcher["p_outs"]
+            full = FULL["SP"] * 3 * pr.ip_per_gs if role == "SP" else FULL["RP"] * RELIEF_OUTS
+            outs = ((outs0 + full) / 2 if k == 1 else full) * availability(age, True)
         p = pitcher_line(_aged(pr.pit_rates, pr.age, age), outs, pr.start_share, pr.ip_per_gs)
     return h, p
 
@@ -198,6 +225,30 @@ def replacement(players: list[PlayerValue], teams: int = TEAMS) -> Replacement:
     left = rps[RP_PER_TEAM * teams: RP_PER_TEAM * teams + REPL_N]
     rate["RP"], cut["RP"] = rate_of(left, "RP"), [p.name for p in left]
     return Replacement(rate, cut)
+
+
+MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
+
+
+def load_replacement(season: int, variant: str, path: Path | None = None) -> dict | None:
+    """The replacement rates studies/PREREG-values-v3.md adopted for `season`: each slot's realized rate in the two
+    seasons before it (`models/replacement-<season>.json`, written by `studies/values_v3.py`), in the scoring reading
+    asked. None without a file, or with FA_MLB_REPL=projected in the environment (the projections' own, as before)."""
+    if os.environ.get("FA_MLB_REPL") == "projected":
+        return None
+    p = path or MODEL_DIR / f"replacement-{season}.json"
+    if not p.exists():
+        return None
+    body = json.loads(p.read_text())
+    if "checksum" in body:  # written by studies/values_v3.py; a hand edit or a bad merge no longer goes unseen
+        from .pt import checksum
+
+        if body["checksum"] != checksum({k: v for k, v in body.items() if k != "checksum"}):
+            raise ValueError(f"{p}: checksum does not match its contents")
+    reading = body["readings"].get(variant)
+    if not reading:
+        return None
+    return {"rates": dict(reading["rates"]), "seasons": body["seasons"], "source": p.name}
 
 
 def par_of(s: Season, elig: set[str], repl: Replacement, start_share: float = 0.0) -> tuple[float, str | None]:

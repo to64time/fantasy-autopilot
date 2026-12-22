@@ -14,8 +14,12 @@ what he asked for. Nothing is ever posted in the league's Slack.
 
 ## The plan file: `leagues/baseball/offseason-moves.json`
 - `bids`: in order, each with `years` (FODS's form takes 1-5), the opening `aav`, the `walkAwayAav` (the most a raise
-  may reach) and a `role`. Today: Arozarena 5y $18.27M, Newcomb 3y $8.71M, Happ 5y $14.62M, Bednar 5y $6.70M, Ward 3y
-  $9.97M (primaries); Laureano 5y $4.37M and Luzardo 5y $23.77M (backups).
+  may reach), a `role` and `open` (now, or answer: wait for another team's bid, answered a point over it, and open at
+  the plan's price from `lateFrom` if nobody bids). Written by the free-agent bid strategy (`fa-mlb bids
+  --write-plan`, `docs/BASEBALL-FA-BIDS.md`, Dec 16 2026, with Kyle's Sale swap, refit for his four depth tenders):
+  Sale 2y $16.53M and Arozarena 5y $11.69M now; Happ, Bednar, Hernandez and Civale answer (primaries); Bohm, Crawford
+  and Yandy Diaz (backups). The Dec 11 list is kept in
+  `fixtures/baseball/offseason-moves-2026-12-11.json` for the worker's tests.
 - `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($20M): a **$264M ceiling**.
 - `restructure`: Woodruff, $14,500,000 from 2027 to 2031 (half of his 2027 $29,014,448 is $14,507,224; FODS takes
   $10,000 steps), `decided: true` on Kyle's card.
@@ -32,7 +36,14 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - No schedule of its own. Each `hawks-execute` pass (every 15 minutes, 9 AM-7 PM PT) starts it once **today's desk
   read** (`baseball-desk-read`, after 8 AM PT) is in and today's run is not, with the key `baseball-moves-<Pacific
   date>` in Trigger.dev's **global** scope (a plain string from inside a task is scoped to that run in v4). So it runs
-  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`.
+  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. From 11 AM PT it starts without today's desk
+  read, on the last one still inside the 30 hours, and the plan's `deskNote` and the log say so (audit R-12).
+- The day's plan is saved first with `complete: false` and again with `complete: true` once the rows are recorded and
+  the push attempted; only a complete plan counts as the day's run. A pass that stopped part way is started again (keys
+  `-r1`, `-r2`), and it pushes the rows the earlier pass recorded and never pushed, each once (`baseball-moves-pushed`
+  keeps the row ids; audit B-19).
+- The run first expires Gwinnett's asks whose Approve ran out (`@fa/db` `expireLapsed`, audit B-02). A bid, raise or
+  restructure that lapsed is asked again two days after the lapse.
 - It uses the desk's read for FODS's 2027 Total Payroll, the roster's contracts, the restructure count ("Restructures
   0/1") and the team-control page. A desk read older than 30 hours, or one without Gwinnett's roster, means no run.
 - Then one read-only Browserless browser: AAA's pending bids, a free-agent search for each target in AAA's own pool
@@ -88,6 +99,15 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   (`openFods({ writes })`). The write gate (`packages/connectors/fods/src/browser.ts`) allows exactly `/baseball/bid`
   and `/baseball/restructure`, and refuses `/baseball/extension`, `/baseball/real-life-extension`, `/admin/*` and every
   commissioner control. The minor-league bid form (`milb=1`) is never sent.
+
+### The ceiling counts every bid out, and is checked again at the send (audit Batch 2, Dec 17 2026)
+The payroll a bid is weighed against is FODS's Total Payroll, the tenders not on it, and **every** bid of Gwinnett's
+that is out, whatever its place in the plan: a row waiting or approved, a high bid FODS shows as Gwinnett's, a
+confirmed bid FODS does not show as beaten (`bidsOut`; a confirmed bid with no market read of him counts for 14 days,
+`OTHER_BID_OUT_MS`). The pickups' bids are in the same sum, and the pickups take the offseason's bids off their room.
+When an approved bid is about to be sent, the executor checks the ceiling again on the newest desk read and the ledger
+as it stands (`bidOverCeilingNow`): over the ceiling, or no payroll on a desk read of the last 30 hours, fails the row
+with the reason and posts nothing.
 
 ## Where to see it
 - The to-do and the activity page for each row (`/l/gwinnett/activity/<id>`), the pushes (Slack DM and the app, tagged

@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, leagues, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -90,6 +90,115 @@ describe("the G-League run", () => {
       // The waiting bid holds its spot and its money in the next hour's plan.
       expect(again.plan?.spots).toMatchObject({ waiting: 1 });
       expect(again.plan?.money).toMatchObject({ waiting: 1_000 });
+      // A third hour with nothing changed stores no third copy of the plan (audit P-05): the first plan, then the one
+      // with the waiting bid.
+      const plans = async () => (await db.select({ id: snapshots.id }).from(snapshots).where(eq(snapshots.kind, "hawks-gleague-plan"))).length;
+      expect(await plans()).toBe(2);
+      const third = await planGleagueRun(db, deps);
+      expect(third.plan?.spots).toMatchObject({ waiting: 1 });
+      expect(await plans()).toBe(2);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a bid Kyle never tapped stops holding its spot, is expired by the sweep, and is asked again only after the quiet days (audit B-02)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: string[] = [];
+      const at = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+      const run = (hours: number) => planGleagueRun(db, { now: at(hours), policy, messages: [], notify: async (p: { title: string }) => void pushes.push(p.title) });
+      await run(0);
+      expect((await bids(db)).map((b) => b.status)).toEqual(["awaiting_approval"]);
+      // A day on, the 20 hours to approve have run out and no sweep has run yet: the bid holds no spot and no money
+      // any more, and the player is still left alone (his row is open).
+      const lapsed = await run(24);
+      expect(lapsed.plan?.spots.waiting ?? 0).toBe(0);
+      expect(lapsed.plan?.money.waiting ?? 0).toBe(0);
+      expect(lapsed.plan?.bids).toEqual([]);
+      // The executor's sweep closes it; a row already alerted (by hand) or approved is never swept.
+      expect(await expireLapsed(db, at(24))).toHaveLength(1);
+      expect((await bids(db)).map((b) => b.status)).toEqual(["expired"]);
+      // Inside three days of the lapse nothing is asked again; after them the bid comes back as a new row, one push.
+      expect((await run(48)).plan?.bids).toEqual([]);
+      expect(await bids(db)).toHaveLength(1);
+      const back = await run(20 + 73);
+      expect(back.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
+      expect((await bids(db)).map((b) => b.status).sort()).toEqual(["awaiting_approval", "expired"]);
+      expect(pushes).toEqual(["Hawks G League: 1 bid to approve", "Hawks G League: 1 bid to approve"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a row stranded in proposed holds its player for an hour, not for 14 days; the rows' endings come in one query (audit H-05)", async () => {
+    const { db, close } = await setup();
+    try {
+      const row = (id: string, status: string, player: string, hoursAgo: number) => ({ id, leagueId: "hawks", type: "gleague_bid", status, periodKey: `2026-27-${id}`, idempotencyKey: id, payload: { player }, createdAt: new Date(NOW.getTime() - hoursAgo * 3_600_000), updatedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000) });
+      await db.insert(actions).values([row("p-new", "proposed", "Fresh Proposal", 0.2), row("p-old", "proposed", "Stranded Proposal", 30), row("w", "awaiting_approval", "Waiting Player", 30), row("c-kyle", "cancelled", "Refused Player", 100), row("f-won", "failed", "Won Already", 200)] as never);
+      await db.insert(actionEvents).values([
+        { id: "e1", actionId: "c-kyle", fromStatus: "awaiting_approval", toStatus: "cancelled", actor: "kyle:site", at: new Date(NOW.getTime() - 100 * 3_600_000) },
+        { id: "e2", actionId: "f-won", fromStatus: "submitted", toStatus: "failed", actor: "executor:fods", note: "FODS: this player has already been won", at: new Date(NOW.getTime() - 200 * 3_600_000) },
+      ] as never);
+      const pending = await pendingPlayers(db, NOW);
+      expect([...pending].sort()).toEqual(["freshproposal", "refusedplayer", "waitingplayer", "wonalready"]);
+      const h = await histories(db, ["c-kyle", "f-won", "p-old"]);
+      expect(h.get("c-kyle")!.map((e) => e.actor)).toEqual(["kyle:site"]);
+      expect(h.get("f-won")!.at(-1)!.note).toMatch(/already been won/);
+      expect(h.get("p-old")).toEqual([]);
+      expect((await histories(db, [])).size).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the autopilot file's money limits on a bid: over the budget is not recorded, over the bid maximum never goes by itself (audit H-03)", async () => {
+    // At the `auto` level a bid inside the limits is submitted by itself, as before.
+    const inside = await setup({ gleague_bid: "auto" });
+    try {
+      await planGleagueRun(inside.db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      expect((await bids(inside.db)).map((b) => b.status)).toEqual(["submitted"]);
+      expect(await inside.db.select().from(autopilotDecisions)).toEqual([]);
+    } finally {
+      await inside.close();
+    }
+    // Over the file's bid maximum: the same bid waits for Kyle's Approve, and the journal says why.
+    const over = await setup({ gleague_bid: "auto" });
+    try {
+      await planGleagueRun(over.db, { now: NOW, policy, limits: { gleagueBidMax: 500, gleagueBudget: 100_000 }, messages: [], notify: async () => undefined });
+      const [row] = await bids(over.db);
+      expect(row?.status).toBe("awaiting_approval");
+      expect((row?.explanation as { held?: string[] }).held?.join(" ")).toMatch(/bid over \$500/);
+      expect((await over.db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.source])).toEqual([["gleague_bid", "ask", "gleague-plan"]]);
+    } finally {
+      await over.close();
+    }
+    // Past the season's budget: no row at all.
+    const broke = await setup({ gleague_bid: "auto" });
+    try {
+      const warned: string[] = [];
+      await planGleagueRun(broke.db, { now: NOW, policy, limits: { gleagueBudget: 500 }, messages: [], notify: async () => undefined, warn: (m) => void warned.push(m) });
+      expect(await bids(broke.db)).toEqual([]);
+      expect(warned.join(" ")).toMatch(/limit refuses/);
+      expect((await broke.db.select().from(autopilotDecisions)).map((d) => d.outcome)).toEqual(["refuse"]);
+    } finally {
+      await broke.close();
+    }
+  });
+
+  it("counts the day's automatic moves from the journal, lineups and reads aside", async () => {
+    const { db, close } = await setup();
+    try {
+      const row = (kind: string, outcome: string) => recordDecision(db, { leagueId: "hawks", kind, subject: kind, tier: "auto", outcome, reasons: [], source: "test" });
+      await row("set_lineup", "act");
+      await row("fa_offer", "act");
+      await row("fa_offer", "ask");
+      await row("roster_move", "act");
+      const dayAgo = new Date(Date.now() - 86_400_000);
+      expect(await autoActsSince(db, "hawks", dayAgo)).toBe(3);
+      expect(await autoActsSince(db, "hawks", dayAgo, ["set_lineup", "late_swap", "read_refresh"])).toBe(2);
+      expect(await autoActsSince(db, "gwinnett", dayAgo)).toBe(0);
+      expect(await autoActsSince(db, "hawks", new Date(Date.now() + 60_000))).toBe(0);
     } finally {
       await close();
     }
@@ -120,10 +229,54 @@ describe("the G-League run", () => {
         pages.set(gleagueFaUrl("Tobi Lawal"), led);
         return JSON.stringify({ message: "Bid placed" });
       });
-      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      // A pass near its time limit does not start the row: no browser, nothing posted, the bid still approved (audit R-15).
+      let opened = 0;
+      const late = await executeGleagueSubmitted(db, { browser: () => (opened++, browser), now: NOW, policy, canStart: () => false });
+      expect(late).toEqual([{ actionId: row!.id, type: "gleague_bid", outcome: "skipped", note: "left for the next pass: this one is near its time limit" }]);
+      expect(opened).toBe(0);
+      expect(browser.posts).toEqual([]);
+      expect((await bids(db))[0]?.status).toBe("submitted");
+      const r = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy, canStart: () => true });
       expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
       expect(browser.posts).toEqual([{ url: GLEAGUE_BID_URL, body: { player_id: "29af8f2a-a889-4b82-b1b8-f802ad41896d", team_id: HAWKS_TEAM_ID, amount: "1000", encoding: "multipart" } }]);
       expect((await bids(db))[0]?.status).toBe("confirmed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("a bid FODS took although Kyle's Reject landed under the send keeps the row cancelled and is told (audit B-06)", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const led = lawalPage
+        .replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$1,000</td>")
+        .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Atlanta Hawks (you)")
+        .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d',  1000 )");
+      const fods = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, (_u, _b, pages) => {
+        pages.set(gleagueFaUrl("Tobi Lawal"), led);
+        return JSON.stringify({ message: "Bid placed" });
+      });
+      // His Reject lands inside the send: the bid form goes through, the confirm is refused.
+      const reject = async (url: string) => {
+        if (url === GLEAGUE_BID_URL) await applyDecision(db, { actionIds: [row!.id], decision: "reject", actor: "kyle:site" });
+      };
+      const racing = {
+        get: (u: string) => fods.get(u),
+        postJson: async (u: string, b: unknown) => (await reject(u), fods.postJson(u, b)),
+        postForm: async (u: string, f: Record<string, string>, enc: "multipart" | "urlencoded") => (await reject(u), fods.postForm(u, f, enc)),
+      };
+      const [r] = await executeGleagueSubmitted(db, { browser: () => racing, now: NOW, policy });
+      expect(fods.posts).toHaveLength(1);
+      expect(r).toMatchObject({ actionId: row!.id, type: "gleague_bid", outcome: "skipped", posted: true, afterEnd: "cancelled" });
+      expect(r!.note).toMatch(/^A G-League bid on Tobi Lawal went through on FODS although its row was cancelled/);
+      expect((await bids(db))[0]?.status).toBe("cancelled");
+      const raised = await db.select().from(exceptions).where(eq(exceptions.kind, "wrote-after-end"));
+      expect(raised).toHaveLength(1);
+      expect(raised[0]).toMatchObject({ actionId: row!.id, blocks: false });
+      expect(gleagueOutcomePush(r!, "Tobi Lawal")).toMatchObject({ title: "Hawks G League: the bid for Tobi Lawal went through although it was cancelled", body: r!.note });
     } finally {
       await close();
     }

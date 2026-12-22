@@ -1,17 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { PushSubscriptionError, savePushSubscription } from "@fa/db";
-import { sameSite } from "@/lib/act";
+import { cookieFrom, sameSite } from "@/lib/act";
+import { SESSION_COOKIE, validSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { deviceName } from "@/lib/vapid";
 
 /**
  * The home-screen app signs this phone up for its own web push (docs/NOTIFICATIONS-APP.md step 2): the browser's
- * subscription (endpoint and keys), stored in `push_subscriptions`. The middleware has checked the sign-in; another
- * site's post is refused, as for every button.
+ * subscription (endpoint and keys), stored in `push_subscriptions`. The proxy has checked the sign-in and this checks it again (audit
+ * H-06: a subscription gets every alert's title and text); another site's post is refused, as for every button.
  */
 export async function POST(req: NextRequest) {
   const hosts = [req.nextUrl.host, req.headers.get("host"), req.headers.get("x-forwarded-host")].filter((h): h is string => !!h);
   if (!sameSite(req.headers, hosts)) return NextResponse.json({ ok: false, error: "Refused: posted from another site." }, { status: 403 });
+  if (!(await validSession(cookieFrom(req.headers, SESSION_COOKIE), process.env.SITE_SECRET))) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
   let body: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   try {
     body = await req.json();

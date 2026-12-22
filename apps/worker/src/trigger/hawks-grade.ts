@@ -18,9 +18,16 @@ import { HAWKS_LEAGUE_ID } from "./hawks-daily";
 export interface HawksGradeReport {
   graded: string[];
   waiting: string[];
+  /** Days graded without a team that never got box rows (a postponed game), with the teams and why. */
+  gradedWithout: string[];
   /** Lineup rows of days already over that were still open, now expired (`expirePastLineups`). */
   expired: string[];
 }
+
+/** A day waits this many days for a team whose game the schedule does not show final (postponed), then is graded without it. */
+export const GRADE_POSTPONED_WAIT_DAYS = 2;
+/** A day waits this many days for box rows of a game the schedule shows final, then is graded without them. */
+export const GRADE_MAX_WAIT_DAYS = 4;
 
 /** A lineup row still open: waiting on Kyle, alerted, or approved and not run. */
 const OPEN_LINEUP: ActionStatus[] = ["proposed", "awaiting_approval", "alerted", "submitted"];
@@ -67,7 +74,7 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
     if (!latestPerDay.has(key)) latestPerDay.set(key, p.payload as HawksPlanForGrade);
     firstPerDay.set(key, p.payload as HawksPlanForGrade); // newest first: the last set is the day's first plan
   }
-  const report: HawksGradeReport = { graded: [], waiting: [], expired };
+  const report: HawksGradeReport = { graded: [], waiting: [], gradedWithout: [], expired };
   if (!latestPerDay.size) return report;
   const { schedule, box } = await deps.sources();
   for (const [date, plan] of [...latestPerDay.entries()].sort()) {
@@ -75,9 +82,22 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
     const rows = boxOfDay(box, date);
     const teamsWithRows = new Set([...rows.values()].map((r) => r.team));
     const missing = [...day.teams.keys()].filter((t) => !teamsWithRows.has(t));
+    // A team with no rows (audit R-17). When the schedule does not show its game final, the game was most likely
+    // postponed: the day used to wait without a word until it left the 10-day window, ungraded. Now the wait says so
+    // and ends: such a day is graded without that game after two days, and any day after four (the box file is a
+    // night behind at most), the missing teams' players scoring nothing, with the teams named in the grade.
+    let without: string[] | undefined;
     if (missing.length) {
-      report.waiting.push(`${date} (no box rows yet for ${missing.join(", ")})`);
-      continue;
+      const notFinal = missing.filter((t) => day.games.some((g) => (g.home === t || g.away === t) && !g.completed));
+      const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
+      const bound = notFinal.length === missing.length ? GRADE_POSTPONED_WAIT_DAYS : GRADE_MAX_WAIT_DAYS;
+      if (age < bound) {
+        const from = new Date(Date.parse(`${date}T00:00:00Z`) + bound * 86_400_000).toISOString().slice(0, 10);
+        report.waiting.push(`${date} (no box rows yet for ${missing.join(", ")}${notFinal.length ? `; the schedule does not show ${notFinal.join(", ")} final, so the game may be postponed` : ""}${age >= 1 && (notFinal.length || age >= 2) ? `; graded without ${missing.length === 1 ? "it" : "them"} from ${from}` : ""})`);
+        continue;
+      }
+      without = missing;
+      report.gradedWithout.push(`${date} (${missing.join(", ")}: ${notFinal.length === missing.length ? "not final in the schedule after" : "no box rows after"} ${age} days)`);
     }
     // The lineup actually saved on Fantrax that day (audit BUG-156): the newest confirmed lineup row of the day.
     const [confirmed] = await db
@@ -88,7 +108,7 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
       .limit(1);
     const saved = (confirmed?.payload as { lineup?: Array<{ slot: string; playerId: string }> } | undefined)?.lineup;
     const grade = gradeHawksDay(ruleset, plan, rows, { first: firstPerDay.get(date), ...(saved?.length ? { saved } : {}) });
-    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "grader:hawks", kind: "hawks-grade", periodKey: date, fetchedAt: now, payload: grade });
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "grader:hawks", kind: "hawks-grade", periodKey: date, fetchedAt: now, payload: without ? { ...grade, gradedWithout: without } : grade });
     logger.info("hawks grade", { date, recommended: grade.recommended, atPlanTime: grade.atPlanTime, oracle: grade.oracle });
     report.graded.push(date);
   }

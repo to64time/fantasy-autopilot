@@ -18,7 +18,7 @@ import { collectRecommendations, describeRecommendations, gradeRecommendations, 
 import { requireRuleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import { recordIntent, snapshots as snapshotsTable } from "@fa/db";
-import { buildPlanInput, latestStandings, latestTradeOffers, latestWaiverPriority, type LeagueConfig } from "../src/lib/context";
+import { buildPlanInput, latestRosterImport, latestStandings, latestTradeOffers, latestWaiverPriority, type LeagueConfig } from "../src/lib/context";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const now = new Date("2026-10-15T12:00:00Z"); // Thu Oct 15, 05:00 PT: before Week 6's first kickoff
@@ -179,6 +179,25 @@ describe("buildPlanInput", () => {
     const snap = (await db.select().from(snapshotsTable)).filter((s) => s.kind === "recommendations");
     expect(snap).toHaveLength(1);
     expect((snap[0]!.payload as { headline: string }).headline).toBe(line);
+  });
+  it("ages a roster import by its oldest team page when teams were carried over (audit O-07)", async () => {
+    await handle.db.insert(leagues).values({ id: "carried", name: "Carried", sport: "nfl", platform: "yahoo" });
+    const save = (fetchedAt: string, extra: Record<string, unknown>) => saveSnapshot(handle.db, { leagueId: "carried", source: "yahoo-page", kind: "roster-import", periodKey: "2026-w05", fetchedAt: new Date(fetchedAt), payload: { rosters: { "6": [], "4": [] }, ...extra } });
+    // A full read: one time for every page.
+    await save("2026-10-14T20:00:00Z", {});
+    expect(await latestRosterImport(handle.db, "carried")).toMatchObject({ fetchedAt: new Date("2026-10-14T20:00:00Z"), oldestReadAt: new Date("2026-10-14T20:00:00Z") });
+    // A lineup-only re-read 40 hours later: my page is new, team 4's is the old read. The snapshot is minutes old, the
+    // stale check still holds the plan (the limit is 36 hours).
+    await save("2026-10-16T12:00:00Z", { readAt: { "6": "2026-10-16T12:00:00.000Z", "4": "2026-10-14T20:00:00.000Z" }, oldestReadAt: "2026-10-14T20:00:00.000Z", carriedTeams: [4] });
+    const carried = await latestRosterImport(handle.db, "carried");
+    expect(carried).toMatchObject({ fetchedAt: new Date("2026-10-16T12:00:00Z"), oldestReadAt: new Date("2026-10-14T20:00:00Z") });
+    expect(checkFreshness([{ source: "yahooRosterImport", fetchedAt: carried.fetchedAt }], new Date("2026-10-16T12:05:00Z")).ok).toBe(true);
+    expect(checkFreshness([{ source: "yahooRosterImport", fetchedAt: carried.oldestReadAt }], new Date("2026-10-16T12:05:00Z")).stale.map((s) => s.source)).toEqual(["yahooRosterImport"]);
+    // A time that is not one, or later than the snapshot, is not believed.
+    await save("2026-10-16T13:00:00Z", { oldestReadAt: "soon" });
+    expect((await latestRosterImport(handle.db, "carried")).oldestReadAt).toEqual(new Date("2026-10-16T13:00:00Z"));
+    await save("2026-10-16T14:00:00Z", { oldestReadAt: "2026-10-17T00:00:00.000Z" });
+    expect((await latestRosterImport(handle.db, "carried")).oldestReadAt).toEqual(new Date("2026-10-16T14:00:00Z"));
   });
   it("fails loudly when the league has no roster import", async () => {
     await handle.db.insert(leagues).values({ id: "empty", name: "Empty", sport: "nfl", platform: "yahoo" });

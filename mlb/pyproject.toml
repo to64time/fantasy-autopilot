@@ -12,6 +12,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Fitting the playing-time model's boosted trees (studies/playing_time_v1.py, `fa-mlb pt-fit`); predicting needs numpy only.
+fit = ["scikit-learn>=1.5"]
 
 [project.scripts]
 fa-mlb = "fa_mlb.cli:main"

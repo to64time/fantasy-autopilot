@@ -1,3 +1,4 @@
+import { Why } from "@/components/Why";
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type RegisteredLeague, dpeInForce } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
@@ -263,21 +264,21 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
               </label>
             ) : null}
             <label className="field">I keep (salary withheld)
-              <select name="keep" defaultValue={keepId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="keepm" inputMode="decimal" placeholder="$M this season, e.g. 12.15" defaultValue={keepAmount ? String(keepAmount / 1e6) : ""} />
+              <select name="keep" aria-label="The player whose salary I keep" defaultValue={keepId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="keepm" inputMode="decimal" aria-label="Salary I keep, in $M this season" placeholder="$M this season, e.g. 12.15" defaultValue={keepAmount ? String(keepAmount / 1e6) : ""} />
             </label>
             <label className="field">They keep (salary withheld)
-              <select name="tkeep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="tkeepm" inputMode="decimal" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
+              <select name="tkeep" aria-label="The player whose salary they keep" defaultValue={tkeepId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tkeepm" inputMode="decimal" aria-label="Salary they keep, in $M this season" placeholder="$M this season" defaultValue={tkeepAmount ? String(tkeepAmount / 1e6) : ""} />
             </label>
             {/* No G-League cash fields: cash is no trade asset in this league (Kyle, Dec 6 2026); an old link's cash is still checked (illegal). */}
             <label className="field">Sign-and-trade: I sign and send (offseason)
-              <select name="st" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="stm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
+              <select name="st" aria-label="The player I sign and send" defaultValue={stId ?? ""}><option value="">Nobody</option>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="stm" inputMode="decimal" aria-label="My sign-and-trade's new salary, in $M, first year" placeholder="new salary $M, first year" defaultValue={stAmount ? String(stAmount / 1e6) : ""} />
             </label>
             <label className="field">Sign-and-trade: they sign and send
-              <select name="tst" defaultValue={tstId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="tstm" inputMode="decimal" placeholder="new salary $M, first year" defaultValue={tstAmount ? String(tstAmount / 1e6) : ""} />
+              <select name="tst" aria-label="The player they sign and send" defaultValue={tstId ?? ""}><option value="">Nobody</option>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="tstm" inputMode="decimal" aria-label="Their sign-and-trade's new salary, in $M, first year" placeholder="new salary $M, first year" defaultValue={tstAmount ? String(tstAmount / 1e6) : ""} />
             </label>
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
@@ -610,7 +611,7 @@ export function Books({ books, competeSeason }: { books: BooksRow[]; competeSeas
             <td>{b.season}{b.season === compete ? " (compete)" : ""}</td>
             <td className="r">{b.out ? money(b.out) : "—"}</td>
             <td className="r">{b.in ? money(b.in) : "—"}</td>
-            <td className="r">{b.known ? <b className={b.net > 0 ? "warn" : "good"}>{booksChange(b)}</b> : <span className="muted" title={b.unknown.map((u) => `${u.name}: ${u.why}`).join("; ")}>unknown</span>}</td>
+            <td className="r">{b.known ? <b className={b.net > 0 ? "warn" : "good"}>{booksChange(b)}</b> : <Why note={b.unknown.map((u) => `${u.name}: ${u.why}`).join("; ")}><span className="muted">unknown</span></Why>}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -761,7 +762,7 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
                 return (
                   <tr key={side + a.id}>
                     <td>{side === "give" ? "I give" : "I get"}: {a.name}</td>
-                    {(a.mine ?? a.values).map((v, i) => <td key={i} className="r">{a.mine && a.mine[i] !== a.values[i] ? <span className="muted" title={`${a.values[i]!.toFixed(0)} if he re-signed`}>{v.toFixed(0)}*</span> : v.toFixed(0)}</td>)}
+                    {(a.mine ?? a.values).map((v, i) => <td key={i} className="r">{a.mine && a.mine[i] !== a.values[i] ? <Why note={`${a.values[i]!.toFixed(0)} if he re-signed`}><span className="muted">{v.toFixed(0)}*</span></Why> : v.toFixed(0)}</td>)}
                     <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? `by its round; ${timelineOf(undefined, a.name.replace(/.*\(([^)]+)\).*/, "$1"))}` : "")}</td>
                     <td className="wrap-text">{a.kind === "pick" ? "rookie scale (CBA Pg. 11)" : c?.found ? `${c.salary != null ? money(c.salary) : "—"} this season${c.through ? `, through ${c.through}` : ""}${c.flags.length ? ` (${c.flags.join(", ")})` : ""}` : "not read"}</td>
                   </tr>
@@ -788,7 +789,7 @@ function TradeResult({ result, keepHref, resignHref, theirName, timelineOf, book
               <tr key={f.season}>
                 <td>{f.season}</td>
                 <td className="r">{money(f.payrollBefore)}</td>
-                <td className="r">{f.known ? money(f.payrollAfter) : <span className="muted" title="A traded salary is unknown for this season: see the note below">unknown</span>}</td>
+                <td className="r">{f.known ? money(f.payrollAfter) : <Why note="A traded salary is unknown for this season: see the note below."><span className="muted">unknown</span></Why>}</td>
                 <td className="r">${f.feeBefore.toFixed(2)}</td>
                 <td className="r">{f.known ? `$${f.feeAfter.toFixed(2)}` : <span className="muted">unknown</span>}</td>
               </tr>

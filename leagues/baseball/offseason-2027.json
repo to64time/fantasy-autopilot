@@ -75,7 +75,11 @@
   "teamControl": {
     "salary": null,
     "assumed": 780000,
-    "source": "FODS /baseball/team-control (Dec 10): \"The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work.\" Accept = the league's TC salary for the season; non-tender = free agent with no dead cap (aaa-cba Team Control). The planner assumes the 2027 minimum until Justin sets it."
+    "source": "FODS /baseball/team-control (Dec 10): \"The commissioner hasn't set the 2026 TC salary yet. Non-tenders still work.\" Accept = the league's TC salary for the season; non-tender = free agent with no dead cap (aaa-cba Team Control). The planner assumes the 2027 minimum until Justin sets it.",
+    "kyleTenders": {
+      "players": ["Pedro Pages", "Alex Lange", "Jake Mangum", "Jared Young"],
+      "decided": "Kyle's card, Wed Dec 16 2026 1:32 PM PST: \"Tender all four\" on \"Tender Pages, Lange, Mangum and Young for depth instead of letting them go?\" (the spring plan, fa-mlb spring: +104-112 simulated points for about $3.12M; Pages the only real backup catcher)"
+    }
   },
   "arbitration": {
     "rule": "aaa-cba Arbitration: the player's real-life arbitration salary; accept it or decline (he becomes a free agent). Non-Tendered Players: if his MLB club non-tendered him, Gwinnett still controls him through his control years and may match the contract he signs in real life, or decline.",
@@ -338,7 +342,21 @@
       "maxPerGive": 2,
       "maxPerPartner": 2,
       "lopsided": 10000000,
-      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged."
+      "lopsidedNote": "aaa-cba, Trades: \"If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours after it was posted and accepted by both teams.\" A deal more than $10M apart on the neutral (retool) reading is flagged.",
+      "talentFloor": 0.8,
+      "talentFloorNote": "Round 2 (Dec 16 2026): a GM also weighs what he gives and gets as players, salary aside (the values model's talent: each season's value, weighted his team's way). He must get back at least 80% of what he gives by that reading. The two readings above count salary, so a star on a market contract looked free to trade (Yamamoto or Crochet for two spare parts): no GM does that. Kyle tapped none of the 10 pitches made Dec 12-16 2026.",
+      "rebuildYouth": true,
+      "rebuildYouthNote": "Round 2: a rebuilding team's main incoming player must be under rebuildAge: it trades veterans away for youth, not for other veterans.",
+      "youngAge": 25,
+      "youngAgeNote": "Round 2: a team whose FODS block note asks for prospects (\"ONLY want very good or top prospects near MLB\", \"Prospects\", \"looking for SP specs\") gets an offer only if Gwinnett sends a player this young or a minor leaguer.",
+      "coreGives": false,
+      "coreGivesNote": "Round 2: the gets never offer a core player (the trade agent never pitches one), so each target's best deal without one is found.",
+      "keep": ["DL Hall"],
+      "keepNote": "Never offered, core or not, until Kyle says: his card of Dec 16 2026 (4:32 PM PST) answered \"Hold for now\" to \"Allow DL Hall in a trade pitch to Syracuse for Bryan Reynolds?\". Since pitcher rates v1 (#258) the model no longer counts Hall as core, so without this the finder would offer him.",
+      "coreAllowed": [],
+      "coreAllowedNote": "Core players Kyle says may go, by name; their offers are marked allowCore so the trade agent may pitch them. Empty until his word. On values v3 (Dec 16 2026, night) the four fair gets send no core player.",
+      "minLineupPar2027": 10,
+      "minLineupPar2027Note": "Round 2: Kyle's direction is \"Compete for the NL East\" in 2027. A get must raise Gwinnett's 2027 lineup by at least 10 points above replacement (about $1.8M of value) after what Gwinnett sends: the 2027 holes (3B, then the sixth starter and catcher on the plan's roster), not a salary saving that lowers the lineup. Of the five gets of Dec 11, three lowered it (Royce Lewis -15, Spencer Horwitz -15, Eury Perez -22)."
     }
   },
   "budget": {
@@ -346,6 +364,29 @@
     "overMax": 20000000,
     "restructure": true,
     "decided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
-    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the Cole restructure."
+    "note": "The offseason planner's plan in force and the trade finder's budget: 2027 payroll up to $20M over the line, after the restructure (Woodruff, Kyle's card of Dec 11 2026: leagues/baseball/offseason-moves.json; the plan first had Cole). The line and this allowance are read from this file (`gwinnettMoney` in @fa/rules); the copies in offseason-moves, deadline-2027, lineups, rivals and report must agree (packages/rules/test/baseball-money.test.ts)."
+  },
+  "bidStrategy": {
+    "note": "Settings of the free-agent bid strategy (fa-mlb bids, mlb/src/fa_mlb/bids.py; docs/BASEBALL-FA-BIDS.md). Kyle, Dec 16 2026: \"lets start all of these\" (the free-agent bid strategy: time and price Gwinnett's bids on the remaining 2027 free agents, weighed against other teams' payroll room). The numbers below are the build's own picks, each with its reason; his word changes them.",
+    "marketFactor": 0.62,
+    "marketFactorSource": "freeAgency.market2026: FODS's 2026 winning bids were a median 0.62 of what a team paying full value could have bid. The likely price of a target is the top rival's full most times this; the high price is its full most.",
+    "gwinnett": {
+      "payroll": 202873067,
+      "payrollSource": "FODS 2027 Total Payroll on Gwinnett's roster page, the desk's read of Wed Dec 16 2026 (after the Woodruff restructure: 2027 $14,514,448, 2031 $43,514,448; 'Restructures 1/1')",
+      "tenders": 9200000,
+      "tendersSource": "the tender list (offseason-moves.json tenders: Holliday, Hall, Roupp, Sogard, Nunez, Loftin, and Kyle's four depth tenders of Dec 16 2026, Pages, Lange, Mangum, Young, at the $780,000 minimum; Blanco $1.4M); FODS carries them at $0 until tendered"
+    },
+    "rivalRoom": "Each rival's 2027 room = the $244M line - FODS's 2027 Total Payroll (Dec 10/13 2026 reads; the sum of its guaranteed salaries where FODS shows none) - its team-control and arbitration starters' estimated cost. A team over the 2026 line may go over again by as much as it did; one under stays under.",
+    "rivalDirection": "The trade finder's: what a team said (trades.directions), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).",
+    "lateFrom": "2027-02-01",
+    "lateFromNote": "An 'answer' target nobody has bid on is opened from this day: about seven weeks before MLB's 2027 opening day (Mar 24), when FODS's 2026 market was still signing players (its bids ran Feb 23 to Aug). The league has no 2027 dates yet (FODS calendar, Dec 16 2026): move it when Justin sets them.",
+    "minValue": 1000000,
+    "maxTargets": 60,
+    "maxSignings": 8,
+    "backups": 3,
+    "must": ["Chris Sale"],
+    "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply).",
+    "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
+    "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
   }
 }

@@ -180,4 +180,83 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(outcomeOf({ snapshotId: "x" })).toBe("done");
     expect(outcomeOf(undefined)).toBe("done");
   });
+
+  it("watches Gwinnett's booked lineup runs, the later slates the run booked itself among them (audit R-04)", async () => {
+    const { db } = await setup();
+    await db.insert(leagues).values({ id: "gwinnett", name: "Gwinnett Stripers", sport: "mlb", platform: "fods" });
+    const morning: BookedRun = { league: "gwinnett", task: "gwinnett-lineup", at: pt("08:30").toISOString(), reason: "08:30 lineup" };
+    const slate: BookedRun = { league: "gwinnett", task: "gwinnett-lineup", at: pt("09:40").toISOString(), reason: "before the 10:20 AM PT slate" };
+    await recordHeartbeat(db, { task: "daily-planner", leagueId: null, booked: [morning], now: pt("04:10"), tz });
+    // The morning run finished and booked the slate's run; that one was killed (no heartbeat).
+    await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: "gwinnett", reason: "08:30 lineup", outcome: "saved", booked: [slate], now: pt("08:33"), tz });
+    expect(await watchdogGaps(db, pt("09:30"), tz)).toEqual([]);
+    const gaps = await watchdogGaps(db, pt("10:15"), tz);
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]).toMatchObject({ leagueId: "gwinnett", title: "Gwinnett lineup: a run did not finish" });
+    expect(gaps[0]!.message).toContain('"before the 10:20 AM PT slate" booked for 9:40 AM PT');
+    // A run that failed and told Kyle itself still left its heartbeat: no second alarm.
+    await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: "gwinnett", reason: slate.reason, outcome: "failed", ok: false, told: true, error: "Browserless is down", now: pt("09:42"), tz });
+    expect(await watchdogGaps(db, pt("10:15"), tz)).toEqual([]);
+  });
+
+  it("tells a baseball feed that did not run by the time its last run said the next was due (audit R-04)", async () => {
+    const { db } = await setup();
+    await recordHeartbeat(db, { task: "daily-planner", leagueId: null, now: pt("04:10"), tz });
+    // No heartbeat yet: the feed's first run starts the watch.
+    expect(await watchdogGaps(db, pt("13:30"), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "baseball-desk", leagueId: null, nextBy: pt("12:30").toISOString(), now: pt("08:20", "2026-11-18"), tz });
+    expect(await watchdogGaps(db, pt("12:45"), tz)).toEqual([]);
+    const told: Gap[] = [];
+    expect(await runWatchdog(db, { now: pt("13:15"), tz, notify: async (g) => void told.push(g) })).toEqual({ gaps: 1, raised: 1 });
+    expect(told[0]).toMatchObject({ leagueId: null, title: "The baseball desk did not run" });
+    expect(told[0]!.message).toBe("The baseball desk (baseball-desk) has not run since 8:20 AM PT on 2026-11-18: its next run was due by 12:30 PM PT on 2026-11-19.");
+    expect(await runWatchdog(db, { now: pt("13:30"), tz, notify: async (g) => void told.push(g) })).toEqual({ gaps: 1, raised: 0 });
+    // Today's run: quiet again.
+    await recordHeartbeat(db, { task: "baseball-desk", leagueId: null, nextBy: pt("12:30", "2026-11-20").toISOString(), now: pt("13:40"), tz });
+    expect(await watchdogGaps(db, pt("13:45"), tz)).toEqual([]);
+  });
+
+  it("tells a feed whose run caught its failure and said nothing, not one that told Kyle itself (audit R-04)", async () => {
+    const { db } = await setup();
+    await recordHeartbeat(db, { task: "daily-planner", leagueId: null, now: pt("04:10"), tz });
+    await recordHeartbeat(db, { task: "baseball-desk", leagueId: null, ok: false, told: true, error: "FODS asked for a sign-in", now: pt("08:20"), tz });
+    expect(await watchdogGaps(db, pt("08:30"), tz)).toEqual([]);
+    // The hourly Slack read: one bad hour is not news, three in a row are.
+    await recordHeartbeat(db, { task: "baseball-slack", leagueId: null, ok: false, error: "ratelimited", now: pt("08:05"), tz });
+    await recordHeartbeat(db, { task: "baseball-slack", leagueId: null, ok: false, error: "ratelimited", now: pt("09:05"), tz });
+    expect(await watchdogGaps(db, pt("09:10"), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "baseball-slack", leagueId: null, ok: false, error: "fetch failed", now: pt("10:05"), tz });
+    const gaps = await watchdogGaps(db, pt("10:10"), tz);
+    expect(gaps).toEqual([{ leagueId: null, title: "The baseball Slack read is failing", message: "The baseball Slack read (baseball-slack) failed its last 3 runs as of 2026-11-19.", detail: "The newest error: fetch failed" }]);
+    await recordHeartbeat(db, { task: "baseball-slack", leagueId: null, now: pt("11:05"), tz });
+    expect(await watchdogGaps(db, pt("11:10"), tz)).toEqual([]);
+  });
+
+  it("watches the Hawks' Slack read and the nightly league map by their heartbeats (audit R-06, R-17)", async () => {
+    const { db } = await setup();
+    await recordHeartbeat(db, { task: "daily-planner", leagueId: null, now: pt("04:10"), tz });
+    // The Slack read: a refused token told Kyle itself; three other failures in a row are a gap; a late read is one too.
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, told: true, error: "invalid_auth", now: pt("06:05"), tz });
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, told: true, error: "invalid_auth", now: pt("07:05"), tz });
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, told: true, error: "invalid_auth", now: pt("08:05"), tz });
+    expect(await watchdogGaps(db, pt("08:10"), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, error: "parse error", now: pt("09:05"), tz });
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, error: "parse error", now: pt("10:05"), tz });
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, ok: false, error: "users is not iterable", nextBy: pt("20:05").toISOString(), now: pt("11:05"), tz });
+    expect(await watchdogGaps(db, pt("11:10"), tz)).toEqual([{ leagueId: null, title: "The Hawks' Slack read is failing", message: "The Hawks' Slack read (hawks-slack) failed its last 3 runs as of 2026-11-19.", detail: "The newest error: users is not iterable" }]);
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, nextBy: pt("21:05").toISOString(), now: pt("12:05"), tz });
+    expect(await watchdogGaps(db, pt("12:10"), tz)).toEqual([]);
+    expect((await watchdogGaps(db, pt("21:40"), tz)).map((g) => g.title)).toEqual(["The Hawks' Slack read did not run"]);
+    await recordHeartbeat(db, { task: "hawks-slack", leagueId: null, now: pt("21:45"), tz });
+    // The league map: one failed night is told with its error, unless the plan run tells that kind itself.
+    await recordHeartbeat(db, { task: "hawks-league", leagueId: null, ok: false, told: true, outcome: "failed: FANTRAX_COOKIE is not set", error: "FANTRAX_COOKIE is not set", now: pt("22:50"), tz });
+    expect(await watchdogGaps(db, pt("22:55"), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "hawks-league", leagueId: null, ok: false, error: "Cannot read properties of undefined (reading 'players')", now: pt("23:00"), tz });
+    expect(await watchdogGaps(db, pt("23:05"), tz)).toEqual([{ leagueId: null, title: "The nightly league map is failing", message: "The nightly league map (hawks-league) failed its last run as of 2026-11-19.", detail: "The newest error: Cannot read properties of undefined (reading 'players')" }]);
+  });
+
+  it("reads a run that caught its failure as failed (audit R-04)", () => {
+    expect(outcomeOf({ failed: "FODS asked for a sign-in" })).toBe("failed: FODS asked for a sign-in");
+    expect(outcomeOf({ skipped: undefined, recorded: 2 })).not.toMatch(/^skipped/);
+  });
 });

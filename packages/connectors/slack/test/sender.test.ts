@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SlackAuthError, SlackSender } from "../src/index";
+import { SlackAuthError, SlackSender, sameSlackText, slackPlainText } from "../src/index";
 
 type Answer = Record<string, unknown>;
 function fake(answers: Record<string, Answer | ((body: URLSearchParams) => Answer)>) {
@@ -58,5 +58,71 @@ describe("SlackSender", () => {
   it("surfaces a refused token as an auth error", async () => {
     const { fetchFn } = fake({ "chat.postMessage": { ok: false, error: "missing_scope" } });
     await expect(new SlackSender("xoxp-test", { fetchFn }).sendDm("D095YV7KX6U", "hi")).rejects.toBeInstanceOf(SlackAuthError);
+  });
+});
+
+describe("SlackSender: a post Slack never answered (audit B-08)", () => {
+  /** `chat.postMessage` fails the given way; the history answers with `messages`, or fails too. */
+  function noAnswer(post: "timeout" | "network" | 502 | 429, history: Answer | "down") {
+    const seen: string[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      const method = url.split("/api/")[1]!;
+      seen.push(method);
+      if (method === "chat.postMessage") {
+        if (post === "timeout") throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+        if (post === "network") throw new TypeError("fetch failed");
+        return new Response("upstream", { status: post });
+      }
+      if (history === "down") return new Response("upstream", { status: 503 });
+      void init;
+      return new Response(JSON.stringify(history), { status: 200 });
+    }) as unknown as typeof fetch;
+    return { fetchFn, seen };
+  }
+
+  it.each(["timeout", "network", 502] as const)("%s: confirms from the DM's re-read when the message is there", async (how) => {
+    const { fetchFn, seen } = noAnswer(how, { ok: true, messages: [{ ts: "1796610000.000200", text: "Would you do A for B?" }, { ts: "1796600000.000100", text: "older" }] });
+    const r = await new SlackSender("xoxp-test", { fetchFn }).sendDm("D095YV7KX6U", "Would you do A for B?");
+    expect(r).toMatchObject({ channel: "D095YV7KX6U", ts: "1796610000.000200", verified: true });
+    expect(seen).toEqual(["chat.postMessage", "conversations.history"]);
+  });
+  it("is uncertain, never 'nothing sent', when the DM does not show it or cannot be read; never posts twice", async () => {
+    const absent = noAnswer("timeout", { ok: true, messages: [{ ts: "1.1", text: "something else" }] });
+    const a = await new SlackSender("xoxp-test", { fetchFn: absent.fetchFn }).sendDm("D095YV7KX6U", "hi");
+    expect(a).toMatchObject({ verified: false, uncertain: true, ts: "" });
+    expect(a.note).toMatch(/did not answer the post.*does not show it yet/);
+    const down = noAnswer(502, "down");
+    const b = await new SlackSender("xoxp-test", { fetchFn: down.fetchFn }).sendDm("D095YV7KX6U", "hi");
+    expect(b).toMatchObject({ verified: false, uncertain: true });
+    expect(b.note).toMatch(/could not be re-read/);
+    expect(down.seen.filter((m) => m === "chat.postMessage")).toHaveLength(1);
+  });
+  it("still throws on a definite refusal (429, ok: false): nothing was sent", async () => {
+    const { fetchFn, seen } = noAnswer(429, { ok: true, messages: [] });
+    await expect(new SlackSender("xoxp-test", { fetchFn }).sendDm("D095YV7KX6U", "hi")).rejects.toThrow(/HTTP 429/);
+    expect(seen).toEqual(["chat.postMessage"]);
+    const refused = fake({ "chat.postMessage": { ok: false, error: "channel_not_found" } });
+    await expect(new SlackSender("xoxp-test", { fetchFn: refused.fetchFn }).sendDm("D095YV7KX6U", "hi")).rejects.toThrow(/channel_not_found/);
+  });
+});
+
+describe("the re-read's text comparison (audit B-09)", () => {
+  it.each([
+    ["Smith & Jones for Lee?", "Smith &amp; Jones for Lee?"],
+    ["a < b > c", "a &lt; b &gt; c"],
+    ["see https://example.com/x?a=1&b=2 for it", "see <https://example.com/x?a=1&amp;b=2> for it"],
+    ["check example.com today", "check <http://example.com|example.com> today"],
+    ["Deal 👍", "Deal :+1:"],
+    ["Deal 👍🏽 done", "Deal :+1::skin-tone-4: done"],
+    ["two  spaces\nand a line", "two spaces and a line"],
+  ])("%j is confirmed when Slack hands back %j", async (sent, stored) => {
+    expect(sameSlackText(sent, stored)).toBe(true);
+    const { fetchFn } = fake({ "chat.postMessage": { ok: true, ts: "1.2" }, "conversations.history": { ok: true, messages: [{ ts: "1.2", text: stored }] } });
+    expect((await new SlackSender("xoxp-test", { fetchFn }).sendDm("D095YV7KX6U", sent)).verified).toBe(true);
+  });
+  it("still refuses a different text, and reads mentions the same on both sides", () => {
+    expect(sameSlackText("Smith for Lee?", "Smith for Jones?")).toBe(false);
+    expect(sameSlackText("a & b", "a &amp;amp; b")).toBe(false);
+    expect(slackPlainText("hi <@U0775H13VJ4> in <#C02560R45L7|trade-block>")).toBe("hi @U0775H13VJ4 in #trade-block");
   });
 });

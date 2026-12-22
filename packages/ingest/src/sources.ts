@@ -2,6 +2,11 @@
  * Every data source we use, with its URL, license and freshness limit. Data older than `maxAgeMs`
  * blocks automatic action (the decision cycle holds and raises an exception) instead of being used.
  */
+import { INJURIES_COLUMNS } from "./injuries";
+import { NBA_PLAYER_BOX_COLUMNS } from "./nba/boxscore";
+import { NBA_SCHEDULE_COLUMNS } from "./nba/schedule";
+import { GAMES_COLUMNS } from "./schedule";
+
 export interface SourceSpec {
   id: string;
   kind: string;
@@ -11,6 +16,13 @@ export interface SourceSpec {
   maxAgeMs: number;
   /** How often the scheduler should pull it in quiet periods. */
   cadence: string;
+  /**
+   * A CSV source's header columns its parser cannot work without (a list entry: any one of the spellings). `fetchText`
+   * refuses, and never caches, a body whose first line lacks one (audit R-26): an error message served with a 200.
+   */
+  columns?: ReadonlyArray<string | readonly string[]>;
+  /** The source's own shape check on a downloaded body: the problem in words, or undefined when it is sound. */
+  validate?: (text: string) => string | undefined;
 }
 
 const H = 3_600_000;
@@ -30,7 +42,7 @@ const SOURCES_DEF = {
   },
   nflverseSchedule: {
     id: "nflverse", kind: "schedule", url: () => `${NFLVERSE}/schedules/games.csv`,
-    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 24 * H, cadence: "hourly",
+    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 24 * H, cadence: "hourly", columns: GAMES_COLUMNS,
   },
   nflversePlayerWeek: {
     id: "nflverse", kind: "stats-player-week", url: ({ season }) => `${NFLVERSE}/stats_player/stats_player_week_${season}.csv`,
@@ -44,7 +56,7 @@ const SOURCES_DEF = {
     id: "nflverse", kind: "injuries", url: ({ season }) => `${NFLVERSE}/injuries/injuries_${season}.csv`,
     // 48 h, not 24: the file is uploaded once a day, and the stale-data guard measures its own Last-Modified (audit
     // BUG-023), so one late upload must not hold a T-90; two missed days still do.
-    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 48 * H, cadence: "daily; snapshot kept for practice-report history",
+    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 48 * H, cadence: "daily; snapshot kept for practice-report history", columns: INJURIES_COLUMNS,
   },
   nflverseSnapCounts: {
     id: "nflverse", kind: "snap-counts", url: ({ season }) => `${NFLVERSE}/snap_counts/snap_counts_${season}.csv`,
@@ -100,7 +112,7 @@ const SOURCES_DEF = {
   // --- NBA (the Hawks on FODS). Kyle, Oct 20 2026: sportsdataverse + Sleeper players/nba + ESPN fantasy projections.
   sdvNbaSchedule: {
     id: "sportsdataverse", kind: "nba-schedule", url: ({ season }) => `${SDV}/espn_nba_schedules/nba_schedule_${season}.csv`,
-    terms: SDV_TERMS, maxAgeMs: 36 * H, cadence: "daily after 07:00 UTC (11:30 UTC seen)",
+    terms: SDV_TERMS, maxAgeMs: 36 * H, cadence: "daily after 07:00 UTC (11:30 UTC seen)", columns: NBA_SCHEDULE_COLUMNS,
   },
   sdvNbaInjuries: {
     id: "sportsdataverse", kind: "nba-injuries", url: ({ season }) => `${SDV}/espn_nba_injuries/injuries_${season}.parquet`,
@@ -112,7 +124,7 @@ const SOURCES_DEF = {
   },
   sdvNbaPlayerBox: {
     id: "sportsdataverse", kind: "nba-player-box", url: ({ season }) => `${SDV}/espn_nba_player_boxscores/player_box_${season}.csv`,
-    terms: SDV_TERMS, maxAgeMs: 7 * 24 * H, cadence: "daily after 07:00 UTC; seasons 2003-present",
+    terms: SDV_TERMS, maxAgeMs: 7 * 24 * H, cadence: "daily after 07:00 UTC; seasons 2003-present", columns: NBA_PLAYER_BOX_COLUMNS,
   },
   sdvNbaRosters: {
     id: "sportsdataverse", kind: "nba-rosters", url: ({ season }) => `${SDV}/espn_nba_rosters/rosters_${season}.csv`,
@@ -182,6 +194,13 @@ const SOURCES_DEF = {
     terms: "MLB Advanced Media's notice on the API's data: \"Only individual, non-commercial, non-bulk use of the Materials is permitted\" (gdx.mlb.com/components/copyright.txt). Kyle's personal fantasy use, a few requests a day; a history pull of past minor-league seasons is bulk and waits for Kyle's word (docs/MLB-DATA-SOURCES.md)",
     maxAgeMs: 36 * H, cadence: "daily in season",
   },
+  // ESPN's live MLB injury list for Gwinnett's news watch (docs/BASEBALL-NEWS.md): day-to-day injuries and offseason
+  // surgery notes, which MLB's API does not carry.
+  espnMlbInjuriesLive: {
+    id: "espn", kind: "mlb-injuries-live", url: () => "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/injuries",
+    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that for his personal use (Oct 20 and Oct 24 2026; this read: his card Dec 16 2026, \"Yes, add ESPN's notes\"). Read only through the Browserless browser from Trigger.dev, in the news watch's one connection (site.web.api.espn.com the other address)",
+    maxAgeMs: 36 * H, cadence: "each news watch read: once a morning, twice a day in season",
+  },
 } satisfies Record<string, SourceSpec>;
 
 export type SourceKey = keyof typeof SOURCES_DEF;
@@ -196,24 +215,51 @@ export function termsUnchecked(spec: SourceSpec): boolean {
   return /\bunchecked\b/i.test(spec.terms);
 }
 
-/** Each source's URL as a pattern: its season and week as digits, the rest literal. */
+/** A URL without its query and fragment: the origin and path a source is declared by. */
+function originAndPath(url: string): string {
+  const cut = url.search(/[?#]/);
+  return cut < 0 ? url : url.slice(0, cut);
+}
+
+/**
+ * Each source's URL as a pattern over its origin and path: the season and week as digits, a `{name}` placeholder
+ * (`{table}`, `{id}`, `{part}`) as one path piece, the rest literal. The query is left out on both sides (audit S-12: a
+ * query string appended to a refused source's URL got past the gate, and the templated sources never matched).
+ */
 const URL_PATTERNS: ReadonlyArray<{ key: SourceKey; spec: SourceSpec; pattern: RegExp }> = (Object.keys(SOURCES_DEF) as SourceKey[]).map((key) => {
   const spec: SourceSpec = SOURCES_DEF[key];
-  const template = spec.url({ season: "\u0000S" as unknown as number, week: "\u0000W" as unknown as number });
-  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\u0000[SW]/g, "\\d+");
+  const template = originAndPath(spec.url({ season: "\u0000S" as unknown as number, week: "\u0000W" as unknown as number }));
+  const escaped = template
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\u0000[SW]/g, "\\d+")
+    .replace(/\\\{[a-z]+\\\}/gi, "[^/?#]+");
   return { key, spec, pattern: new RegExp(`^${escaped}$`) };
 });
 
-/** The declared source a URL belongs to, if any. */
+/** The declared source a URL belongs to, if any: matched on origin and path, whatever its query. */
 export function sourceForUrl(url: string): { key: SourceKey; spec: SourceSpec } | undefined {
-  const hit = URL_PATTERNS.find((p) => p.pattern.test(url));
+  const bare = originAndPath(url);
+  const hit = URL_PATTERNS.find((p) => p.pattern.test(bare));
   return hit ? { key: hit.key, spec: hit.spec } : undefined;
 }
 
-/** Throws for a URL of a source whose terms are unchecked: it is neither downloaded nor read from a cache. */
-export function assertTermsChecked(url: string): void {
-  const source = sourceForUrl(url);
-  if (source && termsUnchecked(source.spec)) throw new Error(`not fetched: ${source.key}: its terms are unchecked ("${source.spec.terms}"); hard rule 5 needs them checked and written into SOURCES first`);
+/** A URL for an error message or a log: its query string dropped, since a key or a filter can travel there (audit S-12). */
+export function redactUrl(url: string): string {
+  const bare = originAndPath(url);
+  return bare === url ? url : `${bare}?…`;
+}
+
+/**
+ * The gate every fetcher passes first (hard rule 5: data sources must be free and their terms checked). Closed by
+ * default (audit S-12): a URL that belongs to no declared source is refused, as is a source whose terms are unchecked;
+ * neither is downloaded nor read from a cache. `sourceKey` names the source outright for a URL its pattern cannot show.
+ * Returns the source, for its shape check and limits.
+ */
+export function assertTermsChecked(url: string, sourceKey?: SourceKey): { key: SourceKey; spec: SourceSpec } {
+  const source = sourceKey ? { key: sourceKey, spec: SOURCES[sourceKey] } : sourceForUrl(url);
+  if (!source) throw new Error(`not fetched: ${redactUrl(url)} belongs to no declared source; hard rule 5 needs every source written into SOURCES with its terms first`);
+  if (termsUnchecked(source.spec)) throw new Error(`not fetched: ${source.key}: its terms are unchecked ("${source.spec.terms}"); hard rule 5 needs them checked and written into SOURCES first`);
+  return source;
 }
 
 /** Is a snapshot fetched at `fetchedAt` still usable for an automatic move at `now`? */

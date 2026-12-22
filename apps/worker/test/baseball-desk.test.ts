@@ -11,7 +11,7 @@ import { exceptions, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDesk, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, eq, isNull } from "drizzle-orm";
-import { BASEBALL_DESK_EXCEPTION, baseballDeskConfig, baseballDeskFailed, deskStartKey, runBaseballDesk } from "../src/lib/baseball-desk";
+import { BASEBALL_DESK_EXCEPTION, baseballDeskConfig, baseballDeskFailed, carryMissedRosters, deskStartIfDue, deskStartKey, runBaseballDesk } from "../src/lib/baseball-desk";
 
 const fixture = (name: string) => readFileSync(new URL(`../../../fixtures/baseball/fods/${name}-2026-12-10.html`, import.meta.url), "utf8");
 const config = baseballDeskConfig();
@@ -72,7 +72,7 @@ describe("the baseball desk run", () => {
     expect(b.closed).toBe(1);
     // No rosters stored yet: the first morning reads all 30 (here only two are recorded; the rest are noted as missed).
     expect(b.asked.filter((u) => u.includes("/baseball/roster/"))).toHaveLength(30);
-    expect(r.desk.first).toBe(true);
+    expect(r.desk!.first).toBe(true);
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.title).toBe("Gwinnett Stripers desk is on");
     expect(pushes[0]!.body).toContain("26-man 25/26 · 40-man 40/40 (full)");
@@ -82,13 +82,13 @@ describe("the baseball desk run", () => {
     expect(read!.payload.myTeam!.players).toHaveLength(52);
     expect(read!.payload.activity).toHaveLength(30); // the last 60 days (none here) and at least the newest 30 rows
     expect(read!.payload.tradeBlock).toHaveLength(55);
-    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "lottery", "qualifying-offers", "rule5", "team-control", "team-options"]);
+    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "qualifying-offers", "rule5", "team-control", "team-options"]);
     expect(read!.payload.missed.map((m) => m.page)).toHaveLength(28);
     const [rosters] = await latest<{ teams: Array<{ team: string; teamId: string }> }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
     expect(rosters!.payload.teams.map((t) => t.team).sort()).toEqual(["Durham Bulls", "Gwinnett Stripers"]);
     const [desk] = await latest<BaseballDesk>(db, BASEBALL_DESK_KIND);
     expect(desk!.payload.sections.find((s) => s.id === "windows")!.lines.some((l) => l.startsWith("Qualifying offers: ") && l.includes("Yours: Yandy Diaz 1B,DH"))).toBe(true);
-    expect(r.note).toMatch(/^read 14 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
+    expect(r.note).toMatch(/^read 13 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
     await close();
   });
 
@@ -104,14 +104,14 @@ describe("the baseball desk run", () => {
     const b = new Browser(next);
     const r = await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => b, notify, config });
     expect(b.asked.filter((u) => u.includes("/baseball/roster/"))).toHaveLength(1); // a Saturday: Gwinnett's only
-    expect(r.desk.matters).toEqual([
+    expect(r.desk!.matters).toEqual([
       "Your roster: Pedro Pages's contract: 2027 TC → $780K",
       "Trade: Reno Aces traded Clay Holmes to Durham Bulls",
       "Team control on FODS: The 2026 TC salary is $780,000. Non-tenders still work.",
     ]);
     expect(pushes.at(-1)!.title).toBe("Gwinnett Stripers desk, Sat, Dec 12");
     const quiet = await runBaseballDesk(db, { now: new Date("2026-12-13T16:30:00Z"), openFods: () => new Browser(next), notify, config });
-    expect(quiet.desk.matters).toEqual([]);
+    expect(quiet.desk!.matters).toEqual([]);
     expect(quiet.pushed).toBe(false);
     expect(pushes).toHaveLength(2);
     await close();
@@ -139,6 +139,62 @@ describe("the baseball desk run", () => {
     await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => new Browser(pages()), notify, config, rosters: false });
     const open = await db.select().from(exceptions).where(and(eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
     expect(open).toEqual([]);
+    await close();
+  });
+
+  it("is started only while no read of today is stored, from its hour, for four hours at most (audit B-01, R-12)", async () => {
+    const { db, close, notify } = await setup();
+    const at = (iso: string) => deskStartIfDue(db, new Date(iso), config);
+    expect(await at("2026-12-11T15:30:00Z")).toBeUndefined(); // 7:30 AM PST: before its hour
+    expect(await at("2026-12-11T16:05:00Z")).toBe("baseball-desk-2026-12-11-h8"); // 8:05 AM PST
+    // The morning's read failed (nothing stored): each later hourly run tries again, with its own key, until 11 AM.
+    expect(await at("2026-12-11T17:05:00Z")).toBe("baseball-desk-2026-12-11-h9");
+    expect(await at("2026-12-11T19:05:00Z")).toBe("baseball-desk-2026-12-11-h11");
+    expect(await at("2026-12-11T20:05:00Z")).toBeUndefined(); // noon: left until tomorrow
+    // Once today's read is stored, no later hour starts it again; the next morning does.
+    await runBaseballDesk(db, { now: new Date("2026-12-11T17:10:00Z"), openFods: () => new Browser(pages()), notify, config });
+    expect(await at("2026-12-11T18:05:00Z")).toBeUndefined();
+    expect(await at("2026-12-12T16:05:00Z")).toBe("baseball-desk-2026-12-12-h8");
+    await close();
+  });
+
+  it("a second start the same Pacific day opens nothing on FODS, unless it is forced or the rosters are asked (audit B-01)", async () => {
+    const { db, close, notify, pushes } = await setup();
+    await runBaseballDesk(db, { now: new Date("2026-12-11T16:30:00Z"), openFods: () => new Browser(pages()), notify, config });
+    const reads = async () => (await latest(db, "baseball-desk-read")).length;
+    expect(await reads()).toBe(1);
+    const sent = pushes.length;
+    let opened = 0;
+    const open = () => (opened++, new Browser(pages()));
+    const second = await runBaseballDesk(db, { now: new Date("2026-12-11T19:00:00Z"), openFods: open, notify, config });
+    expect(second).toMatchObject({ skipped: true, pushed: false });
+    expect(second.note).toContain("already read today");
+    expect(opened).toBe(0);
+    expect(await reads()).toBe(1);
+    expect(pushes).toHaveLength(sent);
+    await runBaseballDesk(db, { now: new Date("2026-12-11T19:30:00Z"), openFods: open, notify, config, force: true });
+    expect(opened).toBe(1);
+    expect(await reads()).toBe(2);
+    await runBaseballDesk(db, { now: new Date("2026-12-11T20:00:00Z"), openFods: open, notify, config, rosters: true });
+    expect(opened).toBe(2);
+    await close();
+  });
+
+  it("keeps a team whose roster page failed from the last read, with when it was really read", async () => {
+    const { db, close, notify } = await setup();
+    await runBaseballDesk(db, { now: new Date("2026-12-11T16:30:00Z"), openFods: () => new Browser(pages()), notify, config });
+    const noDurham = pages();
+    delete noDurham[baseballUrls.roster(DURHAM)];
+    const r = await runBaseballDesk(db, { now: new Date("2026-12-13T16:30:00Z"), openFods: () => new Browser(noDurham), notify, config, rosters: true });
+    const [rosters] = await latest<{ teams: Array<{ team: string; carriedFrom?: string }>; carried?: Array<{ team: string; from?: string }> }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
+    expect(rosters!.payload.teams.map((t) => t.team).sort()).toEqual(["Durham Bulls", "Gwinnett Stripers"]);
+    expect(rosters!.payload.teams.find((t) => t.team === "Durham Bulls")!.carriedFrom).toBe("2026-12-11T16:30:00.000Z");
+    expect(rosters!.payload.teams.find((t) => t.team === "Gwinnett Stripers")!.carriedFrom).toBeUndefined();
+    expect(rosters!.payload.carried).toEqual([{ teamId: DURHAM, team: "Durham Bulls", from: "2026-12-11T16:30:00.000Z" }]);
+    expect(r.note).toContain("1 rosters (Durham Bulls kept from the last read)");
+    // Kept again a week later, it keeps the time it was really read.
+    expect(carryMissedRosters([], { readAt: "2026-12-13T16:30:00.000Z", teams: [{ ...rosters!.payload.teams[0]!, teamId: DURHAM, carriedFrom: "2026-12-11T16:30:00.000Z" } as never] }, config)[0]!.carriedFrom).toBe("2026-12-11T16:30:00.000Z");
+    expect(carryMissedRosters([], undefined, config)).toEqual([]);
     await close();
   });
 

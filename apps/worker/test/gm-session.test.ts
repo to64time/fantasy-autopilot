@@ -154,6 +154,36 @@ describe("runGmIntake", () => {
     await words.close();
   });
 
+  it("refuses words that carry a trade the grade never saw (audit S-02) and takes no row for them", async () => {
+    const words = (kind: string, text: string, over: object = {}) => ({ conv: DM, team: "Denver Nuggets", read: "r", action: "reply", reply: { replyTo: theirs.id, kind, text, ...over } });
+    const cases: Array<[unknown, RegExp]> = [
+      [words("dm_reply", "I'd send you Darryn Peterson for Star straight up, let me know"), /untouchable/],
+      [words("offer_decline", "No thanks, but I'd send you Achiuwa and a first for Star"), /propose a trade/],
+      [words("trade_counter", "I'll give you Achiuwa for Poeltl and Star", { give: ["Precious Achiuwa"], get: ["Jakob Poeltl"] }), /names a player the graded trade does not have \(Big Star\)/],
+      [words("trade_counter", "Achiuwa and my 2030 1st for Poeltl?", { give: ["Precious Achiuwa"], get: ["Jakob Poeltl"] }), /names a pick/],
+    ];
+    for (const [conv, why] of cases) {
+      const t = await setup(session([conv]));
+      const r = await runGmIntake(t.db, t.draftId, t.deps);
+      expect(r.record.replies[0]!.status).toBe("refused");
+      expect(r.record.replies[0]!.reasons.join(" ")).toMatch(why);
+      expect(await t.db.select().from(actions)).toEqual([]);
+      await t.close();
+    }
+  });
+
+  it("holds the hand-off's times to the clock and the talk (audit B-46)", async () => {
+    const late = await setup(session([], { readThrough: "2026-12-10T06:00:00Z" }));
+    const r = await runGmIntake(late.db, late.draftId, late.deps);
+    // The newest stored post is the commissioner's, 10 PM PST on Dec 8.
+    expect(r.record.session.readThrough).toBe("2026-12-09T06:00:00.000Z");
+    expect(r.record.timeNotes?.join(" ")).toMatch(/readThrough 2026-12-10T06:00:00Z is later than/);
+    await late.close();
+    const future = await setup(session([], { ranAt: "2026-12-11T17:15:00Z" }));
+    await expect(runGmIntake(future.db, future.draftId, future.deps)).rejects.toThrow(/ranAt .* is in the future/);
+    await future.close();
+  });
+
   it("records a words-only reply, and never a second one to the same owner while one waits", async () => {
     const { db, close, draftId, deps } = await setup(session([{ conv: DM, team: "Denver Nuggets", read: "Hold: nothing new until Friday.", action: "reply", reply: { replyTo: theirs.id, kind: "dm_reply", text: "Still open on it. Let me look at your roster and get back to you Friday." } }]));
     const r = await runGmIntake(db, draftId, deps);

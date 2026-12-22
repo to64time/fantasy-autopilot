@@ -116,6 +116,15 @@ describe("draftCounterReply", () => {
     expect(d.message).toBe("Darryn Peterson isn't available.");
   });
 
+  it("reads the untouchable list by the system's one matcher: an initial, a suffix, an accent (audit H-17)", () => {
+    const list = ["Darryn Peterson", "Nikola Jokić"];
+    expect(untouchableIn(["Kyle Kuzma", "D. Peterson"], list)).toBe("D. Peterson");
+    expect(untouchableIn(["Darryn Peterson Jr."], list)).toBe("Darryn Peterson Jr.");
+    expect(untouchableIn(["Nikola Jokic"], list)).toBe("Nikola Jokic");
+    expect(untouchableIn(["Drew Peterson", "Kyle Kuzma"], list)).toBeUndefined();
+    expect(untouchableIn(["Drew Peterson"], ["Peterson"])).toBe("Drew Peterson");
+  });
+
   it("never accepts a counter the salary check rejects", () => {
     const strict: BrainstormInput["salary"] = (_t, _give, get) => (get.some((a) => a.id === "vet") ? { verdict: "illegal", note: "over the matching allowance" } : { verdict: "legal" });
     const theirs = ov(["a0"], ["vet"], { give: ["A Depth0"], get: ["Old Vet"] });

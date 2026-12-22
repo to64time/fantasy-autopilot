@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,7 @@ def run_values(client: PoliteClient):
     """The 2027 replacement rates and $ per point the player values use (rule reading)."""
     s = 2027
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
-    proj = P.project_all(data, ppl, s)
+    proj = P.project_all(data, ppl, s, pitcher_model=None)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     return report.compute(client, s, "rule", None, projections=proj, people=people)
 
@@ -63,10 +64,24 @@ def curve_table(curve: X.Curve) -> list[dict]:
     return rows
 
 
+def results_path(given: str | None, overwrite: bool = False, today: date | None = None,
+                 folder: Path | None = None) -> str:
+    """Where a run's results go: the path given, else a file named for today. A file already there is never replaced
+    without `--overwrite`: a study's recorded run stays as it was."""
+    p = Path(given) if given else (folder or Path(__file__).parent / "results") / (
+        f"prospects-v1-{(today or date.today()).isoformat()}.json")
+    if p.exists() and not overwrite:
+        raise SystemExit(f"{p} is already there; pass --json with another name, or --overwrite")
+    return str(p)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--json", default=str(Path(__file__).parent / "results" / "prospects-v1-2026-12-11.json"))
+    ap.add_argument("--json", help="default: results/prospects-v1-<today>.json")
+    ap.add_argument("--overwrite", action="store_true", help="replace a results file that is already there")
     args = ap.parse_args()
+    # The default was the pre-registered run's own file name, so a rerun replaced its results (audit R-32).
+    args.json = results_path(args.json, args.overwrite)
     client = PoliteClient()
     run = run_values(client)
     rs = scoring.variant(scoring.load_ruleset(), "rule")

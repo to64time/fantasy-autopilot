@@ -287,3 +287,43 @@ it("reads an idea's pick id and words its lottery effect on one line", () => {
   );
   expect(line).toBe("you 24.7 → 22.6 wins, play-in 13% → 3%, bottom 3 7% → 19%, #1 pick 8% · Indiana playoffs 65% → 75% · 2027 1st (OKC) (you get) #1 6% → 7%");
 });
+
+describe("tied games and the paired comparison (audit B-47)", () => {
+  const league = (mu: (i: number, p: number) => number): FinishTeam[] =>
+    ids.map((t, i) => ({ teamId: t.id, name: t.name, wins: 10 + (i % 7), losses: 12 - (i % 5), ties: 0, pointsFor: 4000 + i * 37, mu: Array.from({ length: 12 }, (_, p) => mu(i, p)) }));
+  const normal = (i: number, p: number) => 180 + ((i * 13 + p * 7) % 60);
+  const digest = async (r: unknown) => (await import("node:crypto")).createHash("sha256").update(JSON.stringify(r)).digest("hex");
+
+  it("a season with no tied game gives exactly the numbers it gave before the fix", async () => {
+    // Digests recorded from the code before the change (commit 0f55c9a), same inputs.
+    const plain = simulateFinish({ teams: league(normal), c: 0.18, tau: 0.08, sims: 400, seed: 20261217 });
+    expect(await digest(plain)).toBe("f46f52756e0c20e85e44feced10af2bc69156eed1e7d30e8780a278c6165bd4b");
+    const watched = simulateFinish({ teams: league(normal), c: 0.18, tau: 0.08, sims: 400, seed: 20261217, watch: { teamId: ids[0]!.id, opponentId: ids[1]!.id, period: 0 } });
+    expect(await digest(watched)).toBe("757e0983114e5daaa8053a0e48dc5c3816e1a7e9ec11ddce4cd0e8430aa3bc35");
+  });
+
+  it("stays reproducible per seed with tied games in it", () => {
+    const zeros = (i: number, p: number) => (i === 3 || i === 4 ? 0 : normal(i, p));
+    const a = simulateFinish({ teams: league(zeros), c: 0.18, tau: 0.08, sims: 300, seed: 9 });
+    const b = simulateFinish({ teams: league(zeros), c: 0.18, tau: 0.08, sims: 300, seed: 9 });
+    expect(b).toEqual(a);
+    expect(simulateFinish({ teams: league(zeros), c: 0.18, tau: 0.08, sims: 300, seed: 10 })).not.toEqual(a);
+    // The coin is fair enough: two teams that only ever tie each other split those games.
+    const [t3, t4] = [a.teams.find((t) => t.teamId === ids[3]!.id)!, a.teams.find((t) => t.teamId === ids[4]!.id)!];
+    expect(Math.abs(t3.expectedWins - t4.expectedWins)).toBeLessThan(1.5);
+  });
+
+  it("a tie in one season and not in the other leaves every other team's draws the same", () => {
+    // Teams 3 and 4 score 0 every period, so they tie whenever they meet. In the second season team 3 scores a hair
+    // above 0: it now beats team 4 outright and still loses to everyone else, so no game between any other two teams,
+    // and no game of theirs against 3 or 4, has a different result unless the random stream has slipped.
+    const before = simulateFinish({ teams: league((i, p) => (i === 3 || i === 4 ? 0 : normal(i, p))), c: 0.18, tau: 0.08, sims: 600, seed: 31 });
+    const after = simulateFinish({ teams: league((i, p) => (i === 4 ? 0 : i === 3 ? 1e-6 : normal(i, p))), c: 0.18, tau: 0.08, sims: 600, seed: 31 });
+    const others = (r: typeof before) => r.teams.filter((t) => t.teamId !== ids[3]!.id && t.teamId !== ids[4]!.id).map((t) => ({ id: t.teamId, wins: t.expectedWins, losses: t.expectedLosses }));
+    expect(others(after)).toEqual(others(before));
+    // And the two seasons do differ where they should: team 3 wins the games it used to split.
+    const w = (r: typeof before, i: number) => r.teams.find((t) => t.teamId === ids[i]!.id)!.expectedWins;
+    expect(w(after, 3)).toBeGreaterThan(w(before, 3));
+    expect(w(after, 4)).toBeLessThan(w(before, 4));
+  });
+});

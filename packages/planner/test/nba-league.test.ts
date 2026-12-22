@@ -326,7 +326,7 @@ describe("the salary check and the drafted post", () => {
   it("another team's mid-level is taken as unused: a trade that needs it is legal on that named condition (Kyle, Dec 5 2026)", () => {
     // A $12M player for a 2nd: Boston, over the cap and under the tax after, takes him under its full mid-level ($15.044M).
     const me = { team: "Atlanta Hawks", payroll: 201_578_270, contracts: [{ name: "Role Player", salary: 12_000_000, unit: "active" }] };
-    const them = { team: "Boston Celtics", payroll: 180_000_000, contracts: [{ name: "Jaylen Brown", salary: 53_000_000, unit: "active" }] };
+    const them = { team: "Boston Celtics", payroll: 180_000_000, contracts: [{ name: "Jaylen Brown", salary: 53_000_000, unit: "active" }], ownedPicks: [{ year: 2029, round: 2 as const, from: "BOS" }] };
     const give: CheckPiece[] = [{ id: "r", name: "Role Player", kind: "player" }];
     const pick: CheckPiece[] = [{ id: "pick:2029|2|BOS", name: "2029 2nd (BOS)", kind: "pick", pick: { year: 2029, round: 2, from: "BOS" } }];
     const r = brainstormSalaryCheck(ruleset, "2026-12-10", me, them, give, pick);

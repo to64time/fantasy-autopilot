@@ -5,10 +5,10 @@
  * and posts himself. Nothing is sent to Slack from here or anywhere else.
  */
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, recordIntent, transition } from "@fa/db";
+import { type Db, type FirstStep, recordIntent } from "@fa/db";
 import { type LeagueIdea, draftTradePost } from "@fa/planner/nba-league";
 import { type IdeaTalk, type LeagueTalk, type TalkPost, type TeamTalk, draftSlackReply } from "@fa/planner/nba-league-talk";
-import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, finishDraft, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 export type { IdeaTalk, LeagueTalk, TalkPost, TeamTalk };
 
@@ -74,7 +74,13 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
   const payload = { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] };
   // The same idea liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
   const live = await liveDraft(db, input.leagueId, "trade_propose", payload, input.date);
-  if (live) return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
+  // The row and its step to the to-do are one transaction; a row found still `proposed` takes the step now (B-31).
+  const step: FirstStep = { to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the Slack reply and the WordPress post; Kyle sends and posts them himself" };
+  const drafted = `${summary}: the reply is drafted on your to-do and on this page. Edit it, send it in Slack, then tap Done once the trade is made.`;
+  if (live) {
+    const f = await finishDraft(db, live, step);
+    return { ok: true, text: f.placed ? drafted : alreadyDraftedText(f.status, live), actionId: live.id };
+  }
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: input.date },
@@ -82,6 +88,7 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
     payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
+    firstStep: step,
     note: "liked on the League tab (league talk)",
     explanation: {
       summary,
@@ -92,7 +99,6 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
       trade: { mePerGame: idea.mePerGame, themPerGame: idea.themPerGame, timeline: idea.timeline, salary: idea.salary },
     },
   });
-  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the Slack reply and the WordPress post; Kyle sends and posts them himself" });
-  return { ok: true, text: `${summary}: the reply is drafted on your to-do and on this page. Edit it, send it in Slack, then tap Done once the trade is made.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
+  if (!recorded.placed) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
+  return { ok: true, text: `${drafted}${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }

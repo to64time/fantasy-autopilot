@@ -99,7 +99,7 @@ describe("draftCounterReplies", () => {
     const sent: Array<{ to: string; text: string }> = [];
     const sender = { sendDm: async (to: string, text: string) => (sent.push({ to, text }), { channel: to, ts: "1765137600.000100", verified: true } as SentDm) } as unknown as SlackSender;
     const out = await sendSubmittedPitches(db, sender, new Date(NOON.getTime() + 60_000), { quietHoursPT: [23, 8] });
-    expect(out).toEqual([{ actionId: id, outcome: "confirmed", note: "sent to Denver Nuggets", reply: true }]);
+    expect(out).toEqual([{ actionId: id, outcome: "confirmed", sent: "yes", note: "sent to Denver Nuggets", reply: true }]);
     expect(sent).toEqual([{ to: DM, text: "Deal: Kyle Kuzma for 2027 1st (DEN). Send it over and I'll accept." }]);
     expect(await sendSubmittedPitches(db, sender, new Date(NOON.getTime() + 120_000))).toEqual([]);
     await close();

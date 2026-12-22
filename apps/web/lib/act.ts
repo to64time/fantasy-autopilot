@@ -5,8 +5,8 @@
  * on Oct 29 were lost; Vercel's skew protection is a paid plan). `/api/act/<name>` never changes: the form posts its
  * fields there, the same server action runs, and its redirect becomes a 303 to the page with its flash.
  *
- * The middleware has checked the sign-in (the session cookie is SameSite=Lax, so a cross-site post carries none); this
- * checks it again before any action runs (audit BUG-203: nothing here relies on the middleware's path list alone), and
+ * The proxy (proxy.ts) has checked the sign-in (the session cookie is SameSite=Lax, so a cross-site post carries none); this
+ * checks it again before any action runs (audit BUG-203: nothing here relies on the proxy's path list alone), and
  * refuses a post whose Origin (or, without one, Referer) is another site.
  */
 import { getAccessFallbackHTTPStatus, isHTTPAccessFallbackError } from "next/dist/client/components/http-access-fallback/http-access-fallback";
@@ -14,6 +14,7 @@ import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { safeBack, withFlash } from "./flash";
 import { SESSION_COOKIE, validSession } from "./session";
+import { loginUrl } from "./sign-in";
 
 export type FormAction = (form: FormData) => Promise<void>;
 
@@ -23,7 +24,7 @@ export const actUrl = (name: string) => `/api/act/${name}`;
 /** Whether the post comes from this site: its Origin, else its Referer, names one of the hosts the site answers on. */
 export function sameSite(headers: Headers, hosts: readonly string[]): boolean {
   const from = headers.get("origin") ?? headers.get("referer");
-  if (!from || from === "null") return true; // no header to judge by: the Lax cookie and the middleware decide
+  if (!from || from === "null") return true; // no header to judge by: the Lax cookie and the proxy decide
   try {
     return hosts.includes(new URL(from).host);
   } catch {
@@ -60,7 +61,7 @@ export interface ActResult {
 export async function runFormAction(name: string, form: FormData, headers: Headers, hosts: readonly string[], actions: Readonly<Record<string, FormAction>>): Promise<ActResult> {
   if (!sameSite(headers, hosts)) return { status: 403, outcome: "refused", text: "Refused: that form was posted from another site." };
   const back = safeBack(form.get("back"));
-  if (!(await validSession(cookieFrom(headers, SESSION_COOKIE), process.env.SITE_SECRET))) return { status: 303, outcome: "signin", location: `/login?next=${encodeURIComponent(back)}` };
+  if (!(await validSession(cookieFrom(headers, SESSION_COOKIE), process.env.SITE_SECRET))) return { status: 303, outcome: "signin", location: loginUrl(back, true) };
   const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
   if (!action) return { status: 303, outcome: "unknown-action", location: withFlash(back, "bad", "That button is from an older version of the site: reload the page and tap it again.") };
   try {

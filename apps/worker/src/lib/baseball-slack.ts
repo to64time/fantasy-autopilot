@@ -16,10 +16,18 @@ import { saveSnapshot } from "@fa/ingest";
 import { type BaseballPush, type BaseballSlackConfig, type BaseballSlackDigest, MAX_BASEBALL_PUSHES, baseballPushes, digestBaseballSlack, firstReadPush, pushable } from "@fa/planner/mlb-league-slack";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { repoFile } from "./env";
+import { directoryHash } from "./hawks-slack";
 
 export const BASEBALL_SLACK_MESSAGES_KIND = "baseball-slack-messages";
 export const BASEBALL_SLACK_DIGEST_KIND = "baseball-slack-digest";
 export const BASEBALL_SLACK_PUSHED_KIND = "baseball-slack-pushed";
+/**
+ * The rolling copy of what the digest reads (audit P-04): the message batches of the last `BASEBALL_DIGEST_DAYS` days
+ * in one row, so an hourly read loads that row instead of every archive row of four months. Written only when a batch
+ * is stored; rebuilt from the archive whenever it is missing or behind it. The archive itself
+ * (`baseball-slack-messages`) is never touched: this is a working copy, pruned after a few days (lib/prune.ts).
+ */
+export const BASEBALL_SLACK_WINDOW_KIND = "baseball-slack-window";
 export const BASEBALL_SLACK_EXCEPTION = "baseball-slack-login-required";
 /** The first read goes this far back (Slack's free plan keeps 90 days). */
 export const BASEBALL_BACKFILL_DAYS = 90;
@@ -34,12 +42,33 @@ export interface BaseballMessagesSnapshot {
   count: number;
   newest?: string;
   messages: SlackMessage[];
-  conversations: SlackConversation[];
-  users: SlackUser[];
+  /**
+   * The workspace's directories, stored only when they differ from the last batch's (`directory` names the version;
+   * audit P-04: every batch used to repeat both lists). `goneUsers` (lib/baseball-trades.ts) reads the newest batch
+   * that carries them.
+   */
+  conversations?: SlackConversation[];
+  users?: SlackUser[];
+  /** A hash of the directories as of this read. */
+  directory?: string;
   identity?: SlackIdentity;
   /** The pinned messages, on the day's first read. */
   pins?: SlackMessage[];
   backfill?: boolean;
+}
+
+interface StoredBatch {
+  /** When the archive row was fetched: a batch leaves the window by this time, as the archive's rows do. */
+  fetchedAt: string;
+  messages: SlackMessage[];
+  pins: SlackMessage[];
+}
+
+export interface BaseballWindowSnapshot {
+  /** The `fetched_at` of the newest archive row in this copy: a newer archive row means the copy is behind. */
+  through: string;
+  /** Newest first, as the archive reads. */
+  batches: StoredBatch[];
 }
 
 export interface BaseballPushedSnapshot {
@@ -79,14 +108,31 @@ async function latest<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt:
 }
 
 /** The messages (and pins) of every baseball snapshot fetched since `since`, newest first. */
-async function stored(db: Db, since: Date): Promise<Array<{ messages: SlackMessage[]; pins: SlackMessage[] }>> {
+async function stored(db: Db, since: Date): Promise<StoredBatch[]> {
   const rows = await db
-    .select({ messages: sql<SlackMessage[] | null>`${snapshots.payload} -> 'messages'`, pins: sql<SlackMessage[] | null>`${snapshots.payload} -> 'pins'` })
+    .select({ fetchedAt: snapshots.fetchedAt, messages: sql<SlackMessage[] | null>`${snapshots.payload} -> 'messages'`, pins: sql<SlackMessage[] | null>`${snapshots.payload} -> 'pins'` })
     .from(snapshots)
     .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_SLACK_MESSAGES_KIND), gte(snapshots.fetchedAt, since)))
     .orderBy(desc(snapshots.fetchedAt));
   const list = (v: unknown): SlackMessage[] => (Array.isArray(v) ? (v as SlackMessage[]) : typeof v === "string" ? (JSON.parse(v) as SlackMessage[]) : []);
-  return rows.map((r) => ({ messages: list(r.messages), pins: list(r.pins) }));
+  return rows.map((r) => ({ fetchedAt: new Date(r.fetchedAt).toISOString(), messages: list(r.messages), pins: list(r.pins) }));
+}
+
+/**
+ * The stored batches since `since`, newest first: from the rolling copy when it is level with the archive (its
+ * `through` is the newest archive row's time), else from the archive itself, as before the copy existed. `fromWindow`
+ * says which, so the caller knows whether a copy must be written.
+ */
+async function storedWindow(db: Db, since: Date, newestArchive: Date | undefined): Promise<{ batches: StoredBatch[]; fromWindow: boolean }> {
+  if (newestArchive) {
+    const w = await latest<BaseballWindowSnapshot>(db, BASEBALL_SLACK_WINDOW_KIND);
+    const p = w?.payload;
+    if (p && Array.isArray(p.batches) && Date.parse(p.through) === newestArchive.getTime()) {
+      const batches = p.batches.filter((b) => b && Array.isArray(b.messages) && Array.isArray(b.pins) && Date.parse(b.fetchedAt) >= since.getTime());
+      return { batches, fromWindow: true };
+    }
+  }
+  return { batches: await stored(db, since), fromWindow: false };
 }
 
 export interface ReadBaseballSlackDeps {
@@ -147,24 +193,33 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
     if (missed) pinNote += `; pins of ${missed} channel${missed === 1 ? "" : "s"} not read`;
   }
 
-  const history = await stored(db, new Date(deps.now.getTime() - BASEBALL_DIGEST_DAYS * 86_400_000));
+  const windowStart = new Date(deps.now.getTime() - BASEBALL_DIGEST_DAYS * 86_400_000);
+  const { batches: history, fromWindow } = await storedWindow(db, windowStart, prev?.fetchedAt);
   const seen = new Set(history.flatMap((h) => h.messages).map((m) => m.id));
   const fresh = read.messages.filter((m) => !seen.has(m.id));
   const newestSeen = read.messages.reduce<string | undefined>((a, m) => (!a || m.at > a ? m.at : a), prev?.payload.newest);
   if (fresh.length || backfill || pins) {
+    const directory = directoryHash(conversations, users);
     const payload: BaseballMessagesSnapshot = {
       since: afterDay,
       readAt: deps.now.toISOString(),
       count: fresh.length,
       ...(newestSeen ? { newest: newestSeen } : {}),
       messages: fresh,
-      conversations,
-      users,
+      ...(prev?.payload.directory === directory ? {} : { conversations, users }),
+      directory,
       ...(identity ? { identity } : {}),
       ...(pins ? { pins } : {}),
       ...(backfill ? { backfill: true } : {}),
     };
     await saveSnapshot(db, { source: "slack", kind: BASEBALL_SLACK_MESSAGES_KIND, periodKey: today, fetchedAt: deps.now, payload });
+    // The rolling copy follows the archive: the batches still in the window and this one, level with the row above.
+    // A copy that cannot be written is only logged: the next read finds it behind the archive and reads the archive.
+    const batch: StoredBatch = { fetchedAt: deps.now.toISOString(), messages: fresh, pins: pins ?? [] };
+    await saveSnapshot(db, { source: "worker", kind: BASEBALL_SLACK_WINDOW_KIND, periodKey: today, fetchedAt: deps.now, payload: { through: deps.now.toISOString(), batches: [batch, ...history] } satisfies BaseballWindowSnapshot }).catch((e) => console.warn(`baseball Slack: the rolling copy was not stored (${(e as Error).message})`));
+  } else if (!fromWindow && prev) {
+    // A quiet read that had to read the archive (no copy yet, or one behind it): write the copy for the next hour.
+    await saveSnapshot(db, { source: "worker", kind: BASEBALL_SLACK_WINDOW_KIND, periodKey: today, fetchedAt: deps.now, payload: { through: prev.fetchedAt.toISOString(), batches: history } satisfies BaseballWindowSnapshot }).catch((e) => console.warn(`baseball Slack: the rolling copy was not stored (${(e as Error).message})`));
   }
 
   // A good read closes the refused-token exception.
