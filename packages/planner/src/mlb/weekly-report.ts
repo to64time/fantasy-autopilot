@@ -269,7 +269,7 @@ function moneySection(input: GwinnettReportInput, season: number, teams: Basebal
   const cost = realCost(payroll, line, config.money, offense);
   const lines = [
     `${season} payroll ${money(payroll)} on FODS${changeText ? ` (${changeText})` : ""}: ${room >= 0 ? `${money(room)} under` : `${money(-room)} over`} the ${money(line)} tax line.`,
-    `Your ceiling, up to ${money(config.money.overMax)} over (your card of Dec 10): ${money(ceiling)}, ${toCeiling >= 0 ? `${money(toCeiling)} of room left` : `${money(-toCeiling)} past it`}.`,
+    `Your ceiling, up to ${money(config.money.overMax)} over (your card): ${money(ceiling)}, ${toCeiling >= 0 ? `${money(toCeiling)} of room left` : `${money(-toCeiling)} past it`}.`,
     `What it costs at this payroll: ${usd(cost.total)} (buy-in ${usd(cost.buyIn)}${cost.tax ? `, luxury tax ${usd(cost.tax)} at the ${offense === 2 ? "repeat-offender" : offense >= 3 ? "third-season" : "first-season"} rate` : ""}).`,
   ];
   if (room > 0) {

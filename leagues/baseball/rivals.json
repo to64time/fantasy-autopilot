@@ -45,8 +45,8 @@
     }
   },
   "directionsNote": "A rebuilding rival's free-agent reach is shown but never counted as the threat; change a direction here when a team says otherwise (a Slack post, a spree of veteran signings).",
-  "myOverMax": 20000000,
-  "myOverMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+  "myOverMax": 30000000,
+  "myOverMaxDecided": "Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" (replaces Dec 10's \"Up to $20M over if needed\")",
   "multipliers": {
     "1": 2.0,
     "2": 1.8,

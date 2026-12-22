@@ -111,11 +111,11 @@ describe("buildGwinnettReport", () => {
   });
 
   it("puts the money against the tax line and Kyle's ceiling, in real dollars", () => {
-    expect(head(r, "money")).toBe("Money: 2027 $217.4M, $26.6M under the line, $46.6M to your ceiling (+$2.1M this week).");
+    expect(head(r, "money")).toBe("Money: 2027 $217.4M, $26.6M under the line, $56.6M to your ceiling (+$2.1M this week).");
     const money = lines(r, "money");
-    expect(money[1]).toBe("Your ceiling, up to $20M over (your card of Dec 10): $264M, $46.6M of room left.");
+    expect(money[1]).toBe("Your ceiling, up to $30M over (your card): $274M, $56.6M of room left.");
     expect(money[2]).toBe("What it costs at this payroll: $86.95 (buy-in $86.95).");
-    expect(money[3]).toMatch(/^At the ceiling it would be \$122\.60 \(tax \$25\.00: 2026 was over, so a 2027 over is a second straight season\)\. Over the line:/);
+    expect(money[3]).toMatch(/^At the ceiling it would be \$136\.60 \(tax \$39\.00: 2026 was over, so a 2027 over is a second straight season\)\. Over the line:/);
     expect(money).toContain("2028 already committed: $180M ($64M under its line).");
     expect(money).toContain("NL East rivals' 2027 room: Lehigh Valley IronPigs $124M (payroll $120M); Jacksonville Jumbo Shrimp $14M (payroll $230M).");
   });
@@ -153,7 +153,7 @@ describe("buildGwinnettReport", () => {
     expect(head(bare, "moves")).toBe("Open: nothing waiting on you.");
     const first = buildGwinnettReport(input({ rostersBefore: undefined, deskBefore: undefined }));
     expect(lines(first, "race")).toContain("The week's change starts with next Sunday's report (no earlier roster read to compare).");
-    expect(head(first, "money")).toBe("Money: 2027 $217.4M, $26.6M under the line, $46.6M to your ceiling.");
+    expect(head(first, "money")).toBe("Money: 2027 $217.4M, $26.6M under the line, $56.6M to your ceiling.");
   });
 });
 

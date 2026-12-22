@@ -7,7 +7,7 @@
   "followUps": 2,
   "ratesPath": "leagues/baseball/day-rates-2027.json",
   "rulesetPath": "leagues/baseball/ruleset.v1.json",
-  "pickups": { "weekday": 1, "maxIdeas": 2, "minGain": 15, "minAav": 780000, "taxLineM": 244, "overAllowedM": 20, "approvalHours": 48 },
+  "pickups": { "weekday": 1, "maxIdeas": 2, "minGain": 15, "minAav": 780000, "taxLineM": 244, "overAllowedM": 30, "approvalHours": 48 },
   "ilMoves": { "approvalHours": 24 },
   "spring": { "windowDays": 7 },
   "callUps": { "minGain": 15, "maxIdeas": 3, "spMax": 6, "approvalHours": 24 },

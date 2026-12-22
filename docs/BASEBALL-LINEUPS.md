@@ -99,7 +99,7 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 
 - **Free agent**: an `fa_bid` row for Kyle's Approve, a one-year bid at the league minimum ($780,000 in 2027: in-season
   deals are one year, CBA "Free Agency"; 1.56 bid points), walking away at 2× (a gain of 40+) or 4× (80+), inside the
-  money Kyle allowed (up to $20M over the 2027 tax line). The offseason autopilot's bid writer sends it (payload
+  money Kyle allowed (up to $30M over the 2027 tax line since his card of Dec 16 2026; $20M before). The offseason autopilot's bid writer sends it (payload
   `{ player, fodsId, years: 1, aav, points, maxAav, source: "pickups" }`).
 - **Waiver claim**: told only (`alerted`): FODS's claim button has not been read yet, so Kyle claims him himself.
 - **Roster room**: a full 40-man (40/40 on Dec 10) means a release or DFA first, Kyle's own move (the write gate
