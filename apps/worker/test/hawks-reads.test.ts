@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { FodsBrowserUnavailableError, type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
+import { FodsBrowserUnavailableError, type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, PICK_LEDGER_URL, type PickLedgerPage, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, FODS_PAGE_KIND, captureLeague, MissingFodsCookieError, capTablePages, fodsCapturePath, scrubCapturedPage, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, FODS_PAGE_KIND, PICK_LEDGER_KIND, captureLeague, MissingFodsCookieError, capTablePages, fodsCapturePath, scrubCapturedPage, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readHawksPickLedger, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -55,6 +55,35 @@ function deps(over: Partial<ReadDeps> = {}): ReadDeps & { pushes: string[] } {
   const pushes: string[] = [];
   return { now: () => now, openFods: fods({ [MY_TEAM_URL]: myTeam }), openFantrax: fantrax().session, sources, notify: async (t) => void pushes.push(t), pushes, ...over };
 }
+
+describe("FODS's pick ledger, read with the salaries (Dec 21 2026)", () => {
+  const ledger = fx("fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html");
+
+  it("saves the parsed ledger as one snapshot and says what it holds", async () => {
+    const { db, close } = await setup();
+    const note = await readHawksPickLedger(db, { fods: new RecordedBrowser({ [PICK_LEDGER_URL]: ledger }), date: "2026-12-22" });
+    expect(note).toMatch(/^pick ledger: \d+ picks, 8 encumbrances$/);
+    const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, PICK_LEDGER_KIND));
+    const page = (snap!.payload as { page: PickLedgerPage }).page;
+    expect(page.encumbrances).toBe(8);
+    expect(page.picks.find((p) => p.year === 2029 && p.round === 1 && p.from === "POR")).toMatchObject({ protected: true });
+    await close();
+  });
+
+  it("a page that does not check out is kept slimmed with the reason, and never stops the salary read", async () => {
+    const { db, close } = await setup();
+    const note = await readHawksPickLedger(db, { fods: new RecordedBrowser({ [PICK_LEDGER_URL]: "<html><body><h1>Pick Ledger</h1><script>var token = 1;</script></body></html>" }), date: "2026-12-22" });
+    expect(note).toMatch(/^pick ledger not used \(/);
+    const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, PICK_LEDGER_KIND));
+    const kept = snap!.payload as { error: string; html: string };
+    expect(kept.error).toBeTruthy();
+    expect(kept.html).not.toContain("var token");
+    // A browser that fails outright: a note, nothing thrown, nothing saved.
+    const failing = { get: async () => { throw new Error("socket hang up"); } } as never;
+    expect(await readHawksPickLedger(db, { fods: failing, date: "2026-12-23" })).toMatch(/^pick ledger failed \(/);
+    await close();
+  });
+});
 
 describe("the salary read", () => {
   it("archives My Team and the Rosters page (raw while its parser is unverified) and closes the request", async () => {

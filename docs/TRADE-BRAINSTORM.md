@@ -111,6 +111,53 @@ values):
   player; buy and absorb: theirs). One lowers the least we take by `PRICE_STEP` (0.25 a game; it may go below 0 by our
   model, since our model overrates our vets); two (`PASSES_TO_STOP`) and that team gets no idea for him.
 
+## Protected picks and swaps (Kyle, Dec 21 2026: "yes")
+The commissioner's post of Sun Dec 20 2026 (#league-announcements, `leagues/hawks/sources/slack-2026-12-20-picks.txt`)
+and FODS's new Pick Ledger (`/nba/pick-ledger`) let a trade carry a protected 1st or a pick swap: easier ways for the
+other team to say yes. The rules are data (`leagues/hawks/ruleset.v1.json` `cap.picks.protections` / `swaps`,
+provisions `pick-protections`, `pick-swaps`, `pick-lottery-limits`; open points in `pick-protection-open-points`,
+ask-commissioner):
+- **A protection** is top 1 to 11 on a 1st (top 12 through 15 barred on a newly traded pick, CBA Pg. 10 (C); deeper is
+  not written, so never offered), and needs a backup: nothing, another protection on a later year, or 2nds / other 1st
+  capital; every chain ends. A protected 2nd is not written either (never offered). `@fa/rules` `picks.ts`
+  (`checkPickTerm`) checks each term; the CBA check (`checkTradeSalary` `givesTerms`) checks the trade: horizon, held,
+  apron 2's frozen 1st, owned on every way, and the Stepien rule on every way the chain can resolve (broken on every
+  way: illegal; on some: unclear, citing the open point).
+- **A swap** gives the receiver the better of two picks of one draft and round (oldest first when stacked; a pick owned
+  from another team can be swapped). The Stepien rule moves no pick, so a Stepien-locked 1st can still be swapped (CBA
+  Pg. 5).
+- **The ledger** is read each night with the salaries (`readHawksPickLedger`, snapshot `fods-pick-ledger`; about one more
+  page in the same Browserless session). A pick FODS shows protected, in a swap stream, frozen or waiting on another
+  pick's protection (`ledgerFlags`) is never offered plain and gets no new term; a ledger older than 72 hours, or none,
+  means no terms that night (the plain ideas as before). The lottery's limits on a pick (Boston's 2027 1st, Utah's now:
+  never #1 or top 5; Houston's, Golden State's now: never top 5) move the barred slots' chance to the next slot.
+- **Values** (`@fa/planner` `nba/pick-terms.ts`; no new fit: the shipped dynasty fit nba-dynasty-v1 and tonight's finish
+  odds). A pick's slot chances: this season's draft from the finish odds (`firstDist` / `secondDist`), next season's
+  pulled toward even by the rank persistence the fit's own B2 ratios give (0.63), later drafts even. A protected pick =
+  the plain pick's value for the part of the curve past the protection, plus the chance it lands inside times the
+  backup's value (a backup 1st of the same team the next year drawn from the odds given the protection held). A swap =
+  E[max(0, value of their slot − value of ours)], the two slots independent. On even picks a top-10 protection with
+  nothing behind it is about half a 1st, top 5 about 70%; a swap of two even 1sts about a quarter of one.
+- **Which terms** (`front-office.json` `trades.pickTerms`; his settings, the defaults the build's picks): each team's
+  free 1sts of the next four drafts (2027-2030) at top 5 and top 10, with the best backup it can give on every way the
+  Stepien rule allows (its next 1st, else up to two of its 2nds, else nothing; a version worth 97% of the plain pick or
+  more tries the next backup); and its 1st of each draft against our weakest 1st that draft (by the odds) as a swap, the
+  two worth most to us. Ours: our free 1sts protected, for a buy. Without tonight's odds, none on this draft or the next.
+- **In the ideas** (`brainstorm.ts`): a sell's returns add each term alone, with a young player or filler, a protected
+  1st with one of their 2nds, a swap with any of their picks; never two on one pick (`picksClash`). A swap counts as no
+  first. A protected 1st counts as a first, so it shows only where a first is allowed: the market line keeps every
+  Hawks sell from asking a first today (the section above), so the sells show swaps; **an expiring vet brings back a
+  swap, never a protected 1st** (the coordinator's call of Dec 21 2026 on the recommendation, keeping the Dec 8 rule;
+  `protectedForExpiring: true` lets a protected 1st back for an expiring deal). The counters (`inquiryCounters`), the
+  grader (`gradeTrade`: a deadline target may name a term as the ideas write it) and the buyer screen take them too.
+- **Ids and names.** A term keeps a `pick:` id with its terms after "~" (`pick:2028|1|PHI~top5~else:2029|1|PHI`,
+  `pick:2028|1|PHI~swap:ATL`), so whatever sorts players from picks by the prefix still does; the lottery view never
+  counts one as a 1st changing hands (`parseIdeaPick` `term`), the Trades page's Grade link leaves it off (the Brainstorm
+  page marks the version "terms"). Names: "2028 1st (PHI) top-5 protected, else 2029 1st (PHI)", "2028 1st swap
+  (better of PHI and ATL)"; a pitch says a swap as "a 2028 1st-round swap (I take the better of your PHI pick and my
+  ATL pick)". A DM that offers a pick with a protection or a swap beside it is never priced as the plain pick: it is
+  left for Kyle to read (`trade-offers.ts` `PICK_TERMS_WHY`).
+
 ## Salary weighed (Kyle, Nov 22 2026)
 Kyle: "the main thing to thing think of is how much players contracts are", then (multiple choice) **"Weigh cost in
 trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**. In the League tab's ideas

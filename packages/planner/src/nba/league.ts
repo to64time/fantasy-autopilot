@@ -11,8 +11,8 @@
  *   known, drops the illegal ones (the Capologist's veto). The best few per team with different targets.
  */
 import type { TradeLotteryView } from "./finish-odds";
-import type { CapContract, CapTradeSide, DraftPick, Ruleset, TradeCheck } from "@fa/rules";
-import { checkTradeSalary, stepienGaps } from "@fa/rules";
+import type { CapContract, CapTradeSide, DraftPick, PickTerm, Ruleset, TradeCheck } from "@fa/rules";
+import { checkTradeSalary, pickTermOutcomes, stepienGaps } from "@fa/rules";
 import { isProtectedPlayer } from "@fa/core";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 
@@ -645,6 +645,8 @@ export interface CheckPiece {
   name: string;
   kind: "player" | "pick";
   pick?: { year: number; round: 1 | 2; from: string };
+  /** A protected pick or a swap (`pick-terms.ts`): checked as the term, never as its base pick going plain. */
+  terms?: PickTerm;
 }
 
 /**
@@ -653,14 +655,25 @@ export interface CheckPiece {
  * picks are not known.
  */
 function stepienBreak(cap: NonNullable<Ruleset["cap"]>, side: { team?: string; ownedPicks?: DraftPick[] } | undefined, gives: readonly CheckPiece[], gets: readonly CheckPiece[]): string | undefined {
-  const picksOf = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const picksOf = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick && !p.terms).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const protectedOf = (pieces: readonly CheckPiece[]) => pieces.flatMap((p) => (p.terms?.kind === "protected" ? [p.terms] : []));
   const sent = picksOf(gives);
-  if (!cap.picks.stepien || !side?.ownedPicks || !sent.some((p) => p.round === 1)) return undefined;
+  const sentTerms = protectedOf(gives);
+  if (!cap.picks.stepien || !side?.ownedPicks || !(sent.some((p) => p.round === 1) || sentTerms.length)) return undefined;
   const key = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
-  const gone = new Set(sent.map(key));
   const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
-  const gap = stepienGaps(cap, [...side.ownedPicks.filter((p) => !gone.has(key(p))), ...picksOf(gets)]).find((g) => !before.has(g[0]));
-  return gap ? `${side.team ?? "a team"} would own no 1st-round pick in ${gap[0]} or ${gap[1]} (Stepien rule${cap.picks.source.locator ? `, ${cap.picks.source.locator}` : ""})` : undefined;
+  // A protected pick conveys one pick of its chain, or nothing: a break only when every way breaks (as `checkTradeSalary`).
+  const ways = (ts: readonly PickTerm[]): DraftPick[][] => ts.reduce<DraftPick[][]>((acc, t) => acc.flatMap((a) => pickTermOutcomes(t).map((o) => [...a, ...o])), [[]]);
+  let found: [number, number] | undefined;
+  for (const out of ways(sentTerms)) {
+    for (const got of ways(protectedOf(gets))) {
+      const gone = new Set([...sent, ...out].map(key));
+      const gap = stepienGaps(cap, [...side.ownedPicks.filter((p) => !gone.has(key(p))), ...picksOf(gets), ...got]).find((g) => !before.has(g[0]));
+      if (!gap) return undefined;
+      found ??= gap;
+    }
+  }
+  return found ? `${side.team ?? "a team"} would own no 1st-round pick in ${found[0]} or ${found[1]} (Stepien rule${cap.picks.source.locator ? `, ${cap.picks.source.locator}` : ""})` : undefined;
 }
 
 /**
@@ -693,12 +706,14 @@ export function brainstormSalaryCheck(
       const c = contractOf(book, p.id, p.name);
       return keep && keep.id === p.id && c.salary !== undefined ? { ...c, withheld: keep.amount } : c;
     });
-  const picks = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const picks = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick && !p.terms).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const terms = (pieces: readonly CheckPiece[]) => pieces.flatMap((p) => (p.terms ? [p.terms] : []));
   const side = (book: SalaryBook & { ownedPicks?: DraftPick[] }, pieces: readonly CheckPiece[], other: boolean, keep?: { id: string; amount: number }): CapTradeSide => ({
     team: book.team,
     ...(book.payroll !== undefined ? { payroll: book.payroll } : {}),
     gives: players(book, pieces, keep),
     givesPicks: picks(pieces),
+    ...(terms(pieces).length ? { givesTerms: terms(pieces) } : {}),
     ...(book.ownedPicks ? { ownedPicks: book.ownedPicks } : {}),
     ...(book.mainRoster !== undefined ? { mainRoster: book.mainRoster } : {}),
     ...exceptionsOf(ruleset, book, other),

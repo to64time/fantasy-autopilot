@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { type TalkConversation, type TalkMessage, type TalkPost, type TalkTeam, type TalkUser, parseLeagueTalk } from "../src/nba/league-talk";
-import { MAX_OFFER_VERSIONS, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPath, offerPush, offersInOrder, readOffer } from "../src/nba/trade-offers";
+import { MAX_OFFER_VERSIONS, type OfferTeam, PICK_TERMS_WHY, type TradeOffer, detectTradeOffers, offerContracts, offerPath, offerPush, offersInOrder, readOffer } from "../src/nba/trade-offers";
 
 const ATL = "ey8ec4urmo1jpsti";
 const MEM = "mem0000000000001";
@@ -251,6 +251,16 @@ describe("the shapes of an offer", () => {
   it("resolves the poster's pick from another team by its original team, and Kyle's own pick by 'your'", () => {
     const r = readOffer("Fox and the 2028 2nd (LAC) for Kuzma and your 2027 1st", memphis, hawks, { teams });
     expect(r.versions[0]).toMatchObject({ get: ["fox"], getPicks: ["2028|2|LAC"], give: ["kuzma"], givePicks: ["2027|1|ATL"], giveNames: ["Kyle Kuzma", "2027 1st (ATL)"], getNames: ["De'Aaron Fox", "2028 2nd (LAC)"] });
+  });
+
+  it("a pick with a protection or a swap beside it is never priced as the plain pick: left for Kyle to read (Dec 21 2026)", () => {
+    for (const dm of ["Kuzma for my 2027 1st, top 5 protected", "Kuzma for my 2027 1st (top-10 protected)", "Kuzma for a 2027 1st swap", "Kuzma for my protected 2027 1st"]) {
+      const v = readOffer(dm, memphis, hawks, { teams }).versions[0]!;
+      expect(v.getPicks, dm).toEqual([]);
+      expect(v.unresolvedPicks.map((u) => u.why), dm).toEqual([PICK_TERMS_WHY]);
+    }
+    // "Unprotected" is the plain pick.
+    expect(readOffer("Kuzma for my unprotected 2027 1st", memphis, hawks, { teams }).versions[0]).toMatchObject({ getPicks: ["2027|1|MEM"] });
   });
 });
 

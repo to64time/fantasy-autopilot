@@ -217,7 +217,8 @@ export function ideaLotteries(input: {
   let skipped = 0;
   for (const t of input.trades) {
     const players = (ids: readonly string[]) => ids.filter((id) => !id.startsWith("pick:"));
-    const firsts = (ids: readonly string[]) => ids.map(parseIdeaPick).filter((p): p is NonNullable<typeof p> => !!p && p.year === year && p.round === 1);
+    // A protected 1st or a swap may not convey: only a plain 1st changes hands in the lottery view.
+    const firsts = (ids: readonly string[]) => ids.map(parseIdeaPick).filter((p): p is NonNullable<typeof p> => !!p && !p.term && p.year === year && p.round === 1);
     const sig = `${t.teamId}|${[...t.give].sort().join(",")}|${[...t.get].sort().join(",")}`;
     const cached = seen.get(sig);
     if (cached) {

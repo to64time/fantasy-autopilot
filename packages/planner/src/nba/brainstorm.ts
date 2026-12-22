@@ -15,7 +15,7 @@
  */
 import type { TradeLotteryView } from "./finish-odds";
 import { isProtectedPlayer } from "@fa/core";
-import { type Cap, type CapBand, capBand, stepienGaps, taxBill } from "@fa/rules";
+import { type Cap, type CapBand, type PickTerm, capBand, pickTermPicks, stepienGaps, taxBill } from "@fa/rules";
 import { type SalaryVerdict, type Timeline, nbaNameKey, timelineWeights } from "./league";
 import { type FirstsLine, type MarketTrade, PASSES_TO_STOP, firstsLine, passKey } from "./market";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
@@ -63,6 +63,11 @@ export interface BrainstormAsset extends DynastyAsset {
   /** The last season with salary, when FODS's contract years are known ("2026-27"). */
   through?: string;
   pick?: { year: number; round: 1 | 2; from: string; fromTimeline?: Timeline };
+  /**
+   * A protected pick or a swap (`pick-terms.ts`; Kyle, Dec 21 2026): `pick` is its base pick, `values` the term's own.
+   * A protected 1st counts as a first; a swap never does (no pick changes hands unless it is the better one).
+   */
+  terms?: PickTerm;
   /** Fantrax's positions (G, F, C), for my players: the buyer screen's "fits their need". */
   positions?: readonly string[];
 }
@@ -78,6 +83,11 @@ export interface BrainstormTeam {
   payroll?: number;
   players: BrainstormAsset[];
   picks: BrainstormAsset[];
+  /**
+   * Protected versions of its 1sts and swaps it could give us (`protectedTerms`, `swapTerms`): offered in a sell beside
+   * its plain picks, never two on one pick.
+   */
+  pickTerms?: BrainstormAsset[];
   /** Players the team is shopping (Slack), by name. */
   shopping: string[];
   /** The team posted that it listens on everyone. */
@@ -106,7 +116,7 @@ export interface BrainstormInput {
    * `draftees`: every one of my picks in the coming draft, tradeable or not, valued as the draft board expects (the
    * summer plan's roster next summer; `summerUses` falls back to the coming draft's `picks`).
    */
-  me: { name: string; players: BrainstormAsset[]; picks: BrainstormAsset[]; draftees?: BrainstormAsset[] };
+  me: { name: string; players: BrainstormAsset[]; picks: BrainstormAsset[]; draftees?: BrainstormAsset[]; pickTerms?: BrainstormAsset[] };
   teams: BrainstormTeam[];
   rules: HawksTradeRules;
   /** Today's window (×decay a season), shown beside. */
@@ -540,9 +550,28 @@ function better(a: Candidate, b: Candidate, key: (c: Candidate) => number): numb
   return d || b.firsts - a.firsts || b.rebuilderFirsts - a.rebuilderFirsts || a.give.length + a.get.length - (b.give.length + b.get.length);
 }
 
-function countFirsts(picks: readonly BrainstormAsset[]): { firsts: number; rebuilderFirsts: number } {
-  const firsts = picks.filter((p) => p.pick?.round === 1);
+function countFirsts(picks: readonly BrainstormAsset[], protectedFree = false): { firsts: number; rebuilderFirsts: number } {
+  // A swap moves no first; a protected 1st is one, unless Kyle's rule lets one back for an expiring vet (`protectedFree`).
+  const firsts = picks.filter((p) => p.pick?.round === 1 && p.terms?.kind !== "swap" && !(protectedFree && p.terms?.kind === "protected"));
   return { firsts: firsts.length, rebuilderFirsts: firsts.filter((p) => p.pick?.fromTimeline === "rebuilder").length };
+}
+
+/** Every pick an asset stands on: a plain pick's own, each pick of a protected pick's chain, both picks of a swap. */
+function picksUnder(a: BrainstormAsset): string[] {
+  const key = (p: { year: number; round: number; from: string }) => `${p.year}|${p.round}|${p.from}`;
+  if (a.terms?.kind === "swap") return [key(a.terms.pick), key(a.terms.with)];
+  if (a.terms) return pickTermPicks(a.terms).map(key);
+  return a.pick ? [key(a.pick)] : [];
+}
+
+/** Two assets of one trade on the same pick (a pick plain and protected, a swap on a pick that also goes): never offered. */
+export function picksClash(assets: readonly BrainstormAsset[]): boolean {
+  const seen = new Set<string>();
+  for (const k of assets.flatMap(picksUnder)) {
+    if (seen.has(k)) return true;
+    seen.add(k);
+  }
+  return false;
 }
 
 function version<L extends CounterVersion["label"]>(input: BrainstormInput, team: BrainstormTeam, label: L, c: Candidate, keepIllegal = false): (Omit<BrainstormVersion, "label"> & { label: L }) | undefined {
@@ -740,14 +769,35 @@ function sellReturns(input: BrainstormInput, team: BrainstormTeam): { young: Bra
     returns.push([y]);
     for (const f of filler) returns.push([y, f]);
   }
+  // Protected 1sts and swaps (Kyle, Dec 21 2026): each alone, with a young player or filler, a protected 1st with one of
+  // their 2nds, a swap with any one of their picks; never two on one pick.
+  for (const t of team.pickTerms ?? []) {
+    returns.push([t]);
+    for (const y of young) returns.push([y, t]);
+    for (const f of filler) returns.push([f, t]);
+    for (const p of team.picks) if ((t.terms?.kind === "swap" || p.pick?.round === 2) && !picksClash([t, p])) returns.push([t, p]);
+  }
   return { young, returns };
 }
 
-/** Every return for one of ours, graded, without a "wrong player" Kyle named for it. */
-function sellCandidates(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, returns: readonly BrainstormAsset[][], banned: ReadonlySet<string>): Candidate[] {
+/**
+ * Every return for one of ours, graded, without a "wrong player" Kyle named for it. A return with a protected pick or a
+ * swap is left out when it takes more firsts than the sell may (`maxFirsts`): the plain ones stay, as before, for the
+ * buyer screen's reasons. `protectedFree`: a protected 1st does not count as a first (front-office.json
+ * `trades.pickTerms.protectedForExpiring`, for a sell whose cap is the expiring rule).
+ */
+function sellCandidates(input: BrainstormInput, team: BrainstormTeam, focus: BrainstormAsset, returns: readonly BrainstormAsset[][], banned: ReadonlySet<string>, maxFirsts = MAX_FIRSTS_ASK, protectedFree = false): Candidate[] {
   return returns
     .filter((r) => r.filter((a) => a.kind === "player").length <= input.rules.maxPerSide && !r.some((a) => banned.has(nameKey(a.name))))
-    .map((get) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...countFirsts(get) }));
+    .map((get) => ({ get, counts: countFirsts(get, protectedFree) }))
+    .filter(({ get, counts }) => !get.some((a) => a.terms) || counts.firsts <= maxFirsts)
+    .map(({ get, counts }) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...counts }));
+}
+
+/** May a sell's return carry a protected 1st when its cap allows no first (`trades.pickTerms.protectedForExpiring`)? */
+function protectedFreeFor(input: BrainstormInput, focus: BrainstormAsset): boolean {
+  const expiring = !!focus.through && seasonEnd(focus.through) <= seasonEnd(input.currentSeason);
+  return expiring && !!input.rules.pickTerms?.protectedForExpiring;
 }
 
 /** A counter's version: the Brainstorm's three, or the inquiry's own two (Kyle, Dec 1 2026: "3 versions + theirs"). */
@@ -806,8 +856,8 @@ function inquiryCountersUncached(input: BrainstormInput, q: { teamId: string; fo
   const passed = passesOn(input, team.teamId, focus.name);
   const floor = raised - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
   const banned = new Set(reactions.filter((r) => r.kind === "sell" && nameKey(r.focus) === nameKey(focus.name) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));
-  const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned);
   const cap = sellFirstsCap(input, focus);
+  const cands = sellCandidates(input, team, focus, sellReturns(input, team).returns, banned, cap.max, protectedFreeFor(input, focus));
   const versions: CounterVersion[] = threeVersions(input, team, cands, "sell", floor, cap.max) ?? [];
   const notes: string[] = [
     ...(raised ? [`your "gives too much" on this idea raised the least we take by ${raised.toFixed(2)} a game`] : []),
@@ -823,7 +873,7 @@ function inquiryCountersUncached(input: BrainstormInput, q: { teamId: string; fo
     } else notes.push(`no counter with ${team.name} gains you anything for ${focus.name}.`);
   }
   let theirs: CounterVersion | undefined;
-  const named = (q.theirIds ?? []).map((id) => team.players.find((a) => a.id === id) ?? team.picks.find((a) => a.id === id)).filter((a): a is BrainstormAsset => !!a);
+  const named = (q.theirIds ?? []).map((id) => team.players.find((a) => a.id === id) ?? team.picks.find((a) => a.id === id) ?? team.pickTerms?.find((a) => a.id === id)).filter((a): a is BrainstormAsset => !!a);
   if (named.length) {
     const c: Candidate = { give: [focus], get: named, v: evaluate(input, team, [focus], named), ...countFirsts(named) };
     theirs = version(input, team, "theirs", c, true);
@@ -847,8 +897,8 @@ export function gradeTrade(input: BrainstormInput, q: { teamId: string; give: re
 function gradeTradeUncached(input: BrainstormInput, q: { teamId: string; give: readonly string[]; get: readonly string[]; label?: CounterVersion["label"] }): { version?: CounterVersion; missing: string[] } {
   const team = input.teams.find((t) => t.teamId === q.teamId);
   if (!team) return { missing: [] };
-  const mine = [...input.me.players, ...input.me.picks];
-  const theirs = [...team.players, ...team.picks];
+  const mine = [...input.me.players, ...input.me.picks, ...(input.me.pickTerms ?? [])];
+  const theirs = [...team.players, ...team.picks, ...(team.pickTerms ?? [])];
   const missing: string[] = [];
   const find = (pool: readonly BrainstormAsset[], id: string) => {
     const a = pool.find((x) => x.id === id);
@@ -924,7 +974,7 @@ function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: Brainstor
       reason = `every return that gains you anything fails the CBA's salary check${note ? ` (the best: ${note})` : ""}`;
     }
   }
-  const picksBack = lead ? team.picks.filter((p) => lead!.get.includes(p.id)) : [];
+  const picksBack = lead ? [...team.picks, ...(team.pickTerms ?? [])].filter((p) => lead!.get.includes(p.id)) : [];
   const w = input.rules.weights;
   const pickValue = Math.round(picksBack.reduce((t, p) => t + p.values.reduce((u, x, s) => u + (w[s] ?? 0) * x, 0), 0));
   const theirSalary = new Map(team.players.map((a) => [a.id, a.salary ?? 0]));
@@ -948,7 +998,7 @@ function buyerRow(input: BrainstormInput, team: BrainstormTeam, focus: Brainstor
     teamId: team.teamId,
     deal: expected ? "expected" : lead ? "best-for-you" : "none",
     ...(lead ? { version: lead } : {}),
-    firsts: picksBack.filter((p) => p.pick?.round === 1).length,
+    firsts: picksBack.filter((p) => p.pick?.round === 1 && p.terms?.kind !== "swap").length,
     seconds: picksBack.filter((p) => p.pick?.round === 2).length,
     pickValue,
     ...(lead ? { me: lead.mePerGameNet ?? lead.mePerGame } : {}),
@@ -1016,11 +1066,11 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
     if (sells.length) buyerTeams.push(buyerTeam(input, team));
     for (const focus of sells) {
-      const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name));
+      const cap = sellFirstsCap(input, focus, line);
+      const cands = sellCandidates(input, team, focus, returns, wrongPlayers("sell", focus.name), cap.max, protectedFreeFor(input, focus));
       const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
       const passed = passesOn(input, team.teamId, focus.name);
       const floor = priceFloor(key) - PRICE_STEP * Math.min(passed, PASSES_TO_STOP - 1);
-      const cap = sellFirstsCap(input, focus, line);
       const versions = threeVersions(input, team, cands, "sell", floor, cap.max);
       const floorNote = [
         ...(priceFloor(key) ? [`your "gives too much" raised the least we take by ${priceFloor(key).toFixed(2)} a game`] : []),
@@ -1039,7 +1089,9 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
     if (targets.length) {
       const myPicks = [...input.me.picks].sort((a, b) => (b.values.reduce((s, v) => s + v, 0)) - a.values.reduce((s, v) => s + v, 0));
       const firsts = myPicks.filter((p) => p.pick?.round === 1).slice(0, 10);
-      const pickSets = [...subsets(myPicks.slice(0, 14), 2), ...subsets(firsts, 3).filter((s) => s.length === 3)];
+      // Our protected 1sts (Kyle, Dec 21 2026): each alone or with one of our six most valuable picks, never on one pick.
+      const termSets = (input.me.pickTerms ?? []).flatMap((t) => [[t], ...myPicks.slice(0, 6).filter((p) => !picksClash([t, p])).map((p) => [t, p])]);
+      const pickSets = [...subsets(myPicks.slice(0, 14), 2), ...subsets(firsts, 3).filter((s) => s.length === 3), ...termSets];
       const salarySets: BrainstormAsset[][] = [[], ...subsets(sells, 2)];
       for (const focus of targets) {
         const banned = wrongPlayers("buy", focus.name);
@@ -1065,7 +1117,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
       for (const focus of bad) {
         const banned = wrongPlayers("absorb", focus.name);
         const cands: Candidate[] = [];
-        const extras: BrainstormAsset[][] = [[], ...subsets(theirPicks, 2), ...young.map((y) => [y])];
+        const extras: BrainstormAsset[][] = [[], ...subsets(theirPicks, 2), ...young.map((y) => [y]), ...(team.pickTerms ?? []).map((t) => [t])];
         for (const ex of extras) {
           for (const out of outSets) {
             const get = [focus, ...ex];

@@ -61,6 +61,9 @@ describe("the trade agent's pitches", () => {
   });
   it("writes the DM short and to the point", () => {
     expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2030 2nd"], withheld: { name: "Kyle Kuzma", amount: 2_500_000 } })).toBe("Would you do Kyle Kuzma for Zach Collins + 2030 2nd, with me keeping $2.5M of his salary?");
+    // Protected picks read as written; a swap says who takes which pick (Dec 21 2026).
+    expect(pitchMessage({ giveNames: ["Gary Trent"], getNames: ["2029 1st (PHI) top-5 protected, else 2030 1st (PHI)"] })).toBe("Would you do Gary Trent for 2029 1st (PHI) top-5 protected, else 2030 1st (PHI)?");
+    expect(pitchMessage({ giveNames: ["Kyle Kuzma"], getNames: ["Zach Collins", "2028 1st swap (better of PHI and ATL)"] })).toBe("Would you do Kyle Kuzma for Zach Collins + a 2028 1st-round swap (I take the better of your PHI pick and my ATL pick)?");
   });
 });
 

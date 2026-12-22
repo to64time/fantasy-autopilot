@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<!--
+  FODS's NBA Pick Ledger, REBUILT for the parser's tests (fixtures/hawks/fods): the real page was read in Kyle's Chrome on
+  Mon Dec 21 2026 (signed in himself), but could not be saved whole. Its structure (the panel, the two tc-table tables,
+  the header cells, the tags and their classes, the owner cell's ACQUIRED tag, the encumbrance cards' count) and the
+  rows' words are the real page's; the inventory is cut to every 2027 1st, every encumbered pick and the Hawks' picks
+  (the real page lists 420). Rows whose terms were not read word for word (a swap's partner row, Houston's limit) follow
+  their partner's wording. Links are placeholders. Replace with a real capture (`fods-page` read of /nba/pick-ledger).
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>NBA / Pick Ledger - Front Office Dynasty</title></head>
+<body>
+  <header><a href="/nba/home">Front Office Dynasty</a> <a href="/logout">Sign out</a></header>
+  <main>
+    <h1>Pick Ledger</h1>
+    <form action="/nba/pick-ledger" method="get"><label><input type="checkbox" name="encumbered" value="1"> Encumbered only</label> <button type="submit">Filter</button></form>
+    <section class="tc-cards">
+      <h2>ACTIVE PROTECTIONS &amp; SWAP STACKS <span class="tc-tag">8 ENCUMBRANCES</span></h2>
+      <div class="tc-card"><strong>2029 1st (POR)</strong> Top-3 protected <div>Chain: 2029 top-3 protected, then 2030 unprotected.</div></div>
+      <div class="tc-card"><strong>2027 1st MEM/NYK</strong> ORDER #1 <div>Better Rights: New York Knicks (NYK) · Worse Rights: Los Angeles Lakers (LAL)</div></div>
+      <div class="tc-card"><strong>2027 1st ORL/POR</strong> ORDER #2 <div>Better Rights: Orlando Magic (ORL) · Worse Rights: Portland Trail Blazers (POR)</div></div>
+      <div class="tc-card"><strong>2027 2nd MEM/SAC</strong> ORDER #3 <div>Better Rights: Sacramento Kings (SAC) · Worse Rights: Milwaukee Bucks (MIL)</div></div>
+      <div class="tc-card"><strong>2028 1st DEN/PHI</strong> ORDER #4 <div>Better Rights: Los Angeles Lakers (LAL) · Worse Rights: Philadelphia 76ers (PHI)</div></div>
+      <div class="tc-card"><strong>2029 1st MEM/NOP</strong> ORDER #5 <div>Better Rights: Memphis Grizzlies (MEM) · Worse Rights: New Orleans Pelicans (NOP)</div></div>
+      <div class="tc-card"><strong>2030 1st LAC/PHI</strong> ORDER #6 <div>Better Rights: Los Angeles Lakers (LAL) · Worse Rights: Philadelphia 76ers (PHI)</div></div>
+      <div class="tc-card"><strong>2031 1st MEM/NOP</strong> ORDER #7 <div>Better Rights: Memphis Grizzlies (MEM) · Worse Rights: New Orleans Pelicans (NOP)</div></div>
+    </section>
+    <div class="tc-panel">
+      <table class="tc-table">
+        <thead><tr><th>Year</th><th>Round</th><th>Originating</th><th>Current Owner</th><th>Status &amp; Stepien</th><th>Generated Terms / Freeze Reason</th></tr></thead>
+        <tbody>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>BOS</td>
+          <td> <a href="/nba/team/t-uta">Utah Jazz</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Cannot be #1 or top 5 (consecutive-draft lottery rule) </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>BRK</td>
+          <td> <a href="/nba/team/t-brk">Brooklyn Nets</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>CHA</td>
+          <td> <a href="/nba/team/t-cha">Charlotte Hornets</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>CHI</td>
+          <td> <a href="/nba/team/t-chi">Chicago Bulls</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>CLE</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>DAL</td>
+          <td> <a href="/nba/team/t-dal">Dallas Mavericks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>DEN</td>
+          <td> <a href="/nba/team/t-den">Denver Nuggets</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>DET</td>
+          <td> <a href="/nba/team/t-det">Detroit Pistons</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>GS</td>
+          <td> <a href="/nba/team/t-gs">Golden State Warriors</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>HOU</td>
+          <td> <a href="/nba/team/t-gs">Golden State Warriors</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Cannot be top 5 (consecutive-draft lottery rule) </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>IND</td>
+          <td> <a href="/nba/team/t-ind">Indiana Pacers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>LAC</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>LAL</td>
+          <td> <a href="/nba/team/t-lal">Los Angeles Lakers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>MEM</td>
+          <td> <a href="/nba/team/t-lal">Los Angeles Lakers</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: LAL receives least favorable of MEM/NYK. </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>MIA</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>MIL</td>
+          <td> <a href="/nba/team/t-mil">Milwaukee Bucks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>MIN</td>
+          <td> <a href="/nba/team/t-min">Minnesota Timberwolves</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-no">New Orleans Pelicans</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>NYK</td>
+          <td> <a href="/nba/team/t-nyk">New York Knicks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> Swap: NYK receives most favorable of MEM/NYK. </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>OKC</td>
+          <td> <a href="/nba/team/t-okc">Oklahoma City Thunder</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>ORL</td>
+          <td> <a href="/nba/team/t-orl">Orlando Magic</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: ORL receives most favorable of ORL/POR. </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>PHI</td>
+          <td> <a href="/nba/team/t-min">Minnesota Timberwolves</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>PHX</td>
+          <td> <a href="/nba/team/t-phx">Phoenix Suns</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>POR</td>
+          <td> <a href="/nba/team/t-por">Portland Trail Blazers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: POR receives least favorable of ORL/POR. </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>SA</td>
+          <td> <a href="/nba/team/t-sa">San Antonio Spurs</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>SAC</td>
+          <td> <a href="/nba/team/t-sac">Sacramento Kings</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>TOR</td>
+          <td> <a href="/nba/team/t-wsh">Washington Wizards</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>UTA</td>
+          <td> <a href="/nba/team/t-uta">Utah Jazz</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>1st</td>
+          <td>WSH</td>
+          <td> <a href="/nba/team/t-wsh">Washington Wizards</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>IND</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>MIA</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>WSH</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>MEM</td>
+          <td> <a href="/nba/team/t-mil">Milwaukee Bucks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> </div> </td>
+          <td> Swap: MIL receives least favorable of MEM/SAC. </td>
+        </tr>
+        <tr>
+          <td>2027</td>
+          <td>2nd</td>
+          <td>SAC</td>
+          <td> <a href="/nba/team/t-sac">Sacramento Kings</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> </div> </td>
+          <td> Swap: SAC receives most favorable of MEM/SAC. </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>BOS</td>
+          <td> <a href="/nba/team/t-bos">Boston Celtics</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>DEN</td>
+          <td> <a href="/nba/team/t-lal">Los Angeles Lakers</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> Swap: LAL receives most favorable of DEN/PHI. </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>IND</td>
+          <td> <a href="/nba/team/t-ind">Indiana Pacers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>MIA</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>MIN</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>NYK</td>
+          <td> <a href="/nba/team/t-mem">Memphis Grizzlies</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>OKC</td>
+          <td> <a href="/nba/team/t-okc">Oklahoma City Thunder</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>PHI</td>
+          <td> <a href="/nba/team/t-phi">Philadelphia 76ers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> Swap: PHI receives least favorable of DEN/PHI. </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>POR</td>
+          <td> <a href="/nba/team/t-por">Portland Trail Blazers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>TOR</td>
+          <td> <a href="/nba/team/t-tor">Toronto Raptors</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>1st</td>
+          <td>WSH</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>2nd</td>
+          <td>MIA</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2028</td>
+          <td>2nd</td>
+          <td>MIN</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>1st</td>
+          <td>LAC</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>1st</td>
+          <td>MEM</td>
+          <td> <a href="/nba/team/t-mem">Memphis Grizzlies</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: MEM receives most favorable of MEM/NOP. </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>1st</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-no">New Orleans Pelicans</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: NOP receives least favorable of MEM/NOP. </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>1st</td>
+          <td>POR</td>
+          <td> <a href="/nba/team/t-no">New Orleans Pelicans</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag">🛡 PROTECTED</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Top-3 protected (from POR to NOP); if protected, carries over unprotected to 2030 1st (POR). </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>2nd</td>
+          <td>MIA</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2029</td>
+          <td>2nd</td>
+          <td>WSH</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>1st</td>
+          <td>DEN</td>
+          <td> <a href="/nba/team/t-lac">LA Clippers</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>1st</td>
+          <td>LAC</td>
+          <td> <a href="/nba/team/t-lal">Los Angeles Lakers</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: LAL receives most favorable of LAC/PHI. </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>1st</td>
+          <td>PHI</td>
+          <td> <a href="/nba/team/t-phi">Philadelphia 76ers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> Swap: PHI receives least favorable of LAC/PHI. </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>1st</td>
+          <td>POR</td>
+          <td> <a href="/nba/team/t-por">Portland Trail Blazers</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--danger">❄ FROZEN</span> <span class="tc-tag tc-tag--danger">🔒 STEPIEN</span> </div> </td>
+          <td> Frozen/Conditional: conveys unprotected to NOP if 2029 1st (POR) (Top-3 protected) does not convey. </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>2nd</td>
+          <td>BOS</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2030</td>
+          <td>2nd</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>1st</td>
+          <td>LAL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>1st</td>
+          <td>MEM</td>
+          <td> <a href="/nba/team/t-mem">Memphis Grizzlies</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: MEM receives most favorable of MEM/NOP. </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>1st</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-no">New Orleans Pelicans</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--amber">⇄ SWAP STREAM</span> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> Swap: NOP receives least favorable of MEM/NOP. </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>2nd</td>
+          <td>IND</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>2nd</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2031</td>
+          <td>2nd</td>
+          <td>WSH</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2032</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2032</td>
+          <td>2nd</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2032</td>
+          <td>2nd</td>
+          <td>HOU</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2032</td>
+          <td>2nd</td>
+          <td>IND</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2033</td>
+          <td>1st</td>
+          <td>ATL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> </td>
+          <td> <div> <span class="tc-tag tc-tag--success">✓ TRADEABLE</span> </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2033</td>
+          <td>2nd</td>
+          <td>LAL</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        <tr>
+          <td>2033</td>
+          <td>2nd</td>
+          <td>NO</td>
+          <td> <a href="/nba/team/t-atl">Atlanta Hawks</a> <span class="tc-tag">ACQUIRED</span> </td>
+          <td> <div>  </div> </td>
+          <td> <span>Unencumbered</span> </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tc-panel">
+      <table class="tc-table">
+        <thead><tr><th>Timestamp</th><th>Pick / Pool</th><th>Event</th><th>Teams</th><th>Details</th></tr></thead>
+        <tbody>
+        <tr><td>Dec 17, 2026</td><td>2030 R1 (DEN)</td><td>Traded</td><td>DAL → LAC</td><td>Trade approved by the commissioner.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

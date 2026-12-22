@@ -10,6 +10,8 @@
 import { readFileSync } from "node:fs";
 import { type Db, autopilotDecisions } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
+import { parsePickTermLabel, pickTermPicks } from "@fa/rules";
+import { pickTermId } from "@fa/planner/nba-pick-terms";
 import { type CheckPiece, type DeadlineBoard, type DeadlineCheck, type DeadlinePlan, type OfferRow, ANSWER_DAYS, brainstormSalaryCheck, deadlineBoard, hawksSide, nbaNameKey, parseDeadlinePlan, parsePickName } from "@fa/planner";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { myPicksOf } from "./hawks-brainstorm";
@@ -71,16 +73,25 @@ export function offerState(rows: readonly OfferRow[], now: Date): { busyTeams: S
   return { busyTeams, inTalks, dead };
 }
 
+/**
+ * A name of a target as the CBA check takes it: a player, a pick ("2031 1st (MIN)"), or a protected pick or a swap as the
+ * ideas write them ("2028 1st (PHI) top-5 protected, else 2029 1st (PHI)", "2028 1st swap (better of PHI and ATL)"),
+ * checked as the term (Dec 21 2026).
+ */
+export function deadlinePiece(name: string): CheckPiece {
+  const term = parsePickTermLabel(name);
+  if (term) return { id: pickTermId(term), name, kind: "pick", pick: term.pick, terms: term };
+  const pick = parsePickName(name);
+  return pick ? { id: `pick:${pick.year}|${pick.round}|${pick.from}`, name, kind: "pick", pick } : { id: `name:${nbaNameKey(name)}`, name, kind: "player" };
+}
+
 /** Tonight's board from the brainstorm's reads (the same books, picks and CBA check). */
 export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; pitched: ReadonlyMap<string, string>; rows: readonly OfferRow[]; max?: number; passes?: Readonly<Record<string, number>> }): DeadlineSnapshot {
   const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
   const myOwned = myPicksOf(ctx.capRead?.payload.page.picks, mine?.picks).map((p) => ({ year: p.year, round: p.round, from: p.from }));
   // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
   const ownedOf = new Map(ctx.values.filter((v) => v.picks).map((v) => [v.teamId, v.picks!.map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
-  const piece = (name: string): CheckPiece => {
-    const pick = parsePickName(name);
-    return pick ? { id: `pick:${pick.year}|${pick.round}|${pick.from}`, name, kind: "pick", pick } : { id: `name:${nbaNameKey(name)}`, name, kind: "player" };
-  };
+  const piece = deadlinePiece;
   const roster = ctx.myBook?.contracts.length ? ctx.myBook.contracts.map((c) => c.name) : undefined;
   const { busyTeams, inTalks, dead } = offerState(o.rows, ctx.now);
   const board = deadlineBoard({
@@ -93,10 +104,13 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
     dead,
     ...(o.passes ? { passes: o.passes } : {}),
     theirs: (teamId, p) => {
-      const pick = parsePickName(p);
-      if (pick) {
+      // A term's picks are theirs when they own every pick it names (a swap's own pick is ours: `with`).
+      const term = parsePickTermLabel(p);
+      const plain = parsePickName(p);
+      const picks = term ? pickTermPicks(term) : plain ? [plain] : undefined;
+      if (picks) {
         const owned = ownedOf.get(teamId);
-        return owned ? owned.some((x) => x.year === pick.year && x.round === pick.round && x.from === pick.from) : undefined;
+        return owned ? picks.every((pick) => owned.some((x) => x.year === pick.year && x.round === pick.round && x.from === pick.from)) : undefined;
       }
       const book = ctx.bookFor(teamId);
       return book?.contracts.length ? book.contracts.some((c) => nbaNameKey(c.name) === nbaNameKey(p)) : undefined;

@@ -241,7 +241,25 @@ export const Cap = z.object({
   /** Players signed or extended in the offseason may be traded from this day of the season's first year ("MM-DD"). */
   offseasonSignedTradeableFrom: cited(z.string().regex(/^\d{2}-\d{2}$/)),
   /** Picks tradeable this many drafts out; Stepien: a 1st in any two consecutive drafts. */
-  picks: z.object({ yearsOut: z.number().int().min(1), stepien: z.boolean(), source: SourceRef }),
+  picks: z.object({
+    yearsOut: z.number().int().min(1),
+    stepien: z.boolean(),
+    source: SourceRef,
+    /**
+     * Protected picks (`picks.ts`): a top-N protection with N from `bannedTop.from` to `bannedTop.to` may not be attached
+     * to a traded pick (the Hawks' CBA Pg. 10 (C)); a protected pick needs a backup provision and every chain must end
+     * (`backup`). Absent: the league's rules say nothing, and a protected pick is unknown.
+     */
+    protections: z
+      .object({
+        bannedTop: z.object({ from: z.number().int().min(1), to: z.number().int().min(1) }),
+        source: SourceRef,
+        backup: z.object({ required: z.literal(true), source: SourceRef }),
+      })
+      .optional(),
+    /** Whether a swap of two picks may be traded (also in a draft whose 1st the Stepien rule holds back). */
+    swaps: z.object({ allowed: z.boolean(), source: SourceRef }).optional(),
+  }),
   /** Within apron #2 the pick this many drafts out is frozen. */
   apron2FrozenPickYearsOut: cited(z.number().int().min(1)),
   /**

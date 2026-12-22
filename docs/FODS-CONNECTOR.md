@@ -194,3 +194,19 @@ desk refuses any path outside `/baseball`. Leagues by `league_id`: MLB `1111…`
   the Hawks. A post with no answer, or a page that is not his, is `failed` as unverified and holds the Hawks'
   automation until Kyle has looked (a blocking `unverified-write`). An open offer counts as an offer already made only
   when its status is a known open one and its years and salary match.
+
+## The Pick Ledger (Dec 21 2026)
+FODS's `/nba/pick-ledger` (new with the commissioner's Dec 20 2026 rules on protected picks and swaps) is read each night
+with the salaries, in the same session (`readPickLedger`, `@fa/connector-fods` `pick-ledger.ts`; the worker's
+`readHawksPickLedger`, snapshot `fods-pick-ledger`). One server-rendered page, read only (its one form is a GET
+filter): every pick of the league (year, round, the original team's code as the pick column writes it, the current
+owner, ACQUIRED), its status tags (✓ TRADEABLE, 🔒 STEPIEN, ⇄ SWAP STREAM, 🛡 PROTECTED, ❄ FROZEN) and the terms FODS
+generated ("Swap: LAL receives least favorable of MEM/NYK.", "Top-3 protected (from POR to NOP); if protected, carries
+over unprotected to 2030 1st (POR).", "Cannot be #1 or top 5 (consecutive-draft lottery rule)", a frozen backup's
+"Frozen/Conditional: conveys ..."); the cards count the active protections and swap stacks ("8 ENCUMBRANCES"), which
+the parser checks the rows against (`pickLedgerProblem`); an audit log of pick events. A sentence the parser does not
+know is kept whole as `other` (and the pick treated as encumbered by the ideas), never guessed at. The terms use the
+NBA's codes (NOP, GSW, BKN, SAS, WAS); the pick column and Fantrax use NO, GS, BRK, SA, WSH (`LEDGER_CODE_ALIASES`).
+Fixture: `fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html`, rebuilt from the structure of the real page read in
+Kyle's Chrome on Dec 21 (the page could not be saved whole there); replace it with a real capture (a `fods-page` read
+of `/nba/pick-ledger`, which `fodsCapturePath` allows) when one is taken.

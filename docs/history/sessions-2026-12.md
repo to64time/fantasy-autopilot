@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 7a (protected picks and swaps in the Hawks' trade ideas) — Mon Dec 21, 2026, about 6:45-8:15 PM PST: the branch `claude/project-thread-9vgzha`
+- Kyle, 6:42 PM PST: "yes" to the coordinator's "Next I'd build protected picks and pick swaps for Hawks trades".
+- The rules from the source: Memphis's post in #league-announcements, Sun Dec 20 3:35 PM PST (copied to
+  `leagues/hawks/sources/slack-2026-12-20-picks.txt`, team names for mentions), and the CBA (Pg. 5 Stepien and swaps,
+  Pg. 10 (B) lottery limits, (C) no top 12-15 protections). Into the ruleset with checked quotes: `cap.picks.protections`
+  / `swaps`, provisions `pick-protections`, `pick-swaps`, `pick-lottery-limits` (encoded) and
+  `pick-protection-open-points` (ask-commissioner: top 16+, protected 2nds, the Stepien count while a chain is open).
+- FODS's Pick Ledger read in Kyle's Chrome (signed in himself): 420 picks, 8 encumbrances (one protection: POR's 2029
+  1st to NOP, top 3, else its 2030 1st; seven swaps), the lottery limits on BOS's and HOU's 2027 1sts. The raw page could
+  not be taken out of Chrome (the extension blocks page data that looks like cookies), so the fixture is rebuilt from
+  its structure; the nightly read checks each page against FODS's own encumbrance count.
+- Built: `@fa/rules` `picks.ts` and the CBA check on terms; `@fa/connector-fods` `pick-ledger.ts`; the worker's nightly
+  ledger read; `@fa/planner` `pick-terms.ts` (values on nba-dynasty-v1 and the finish odds: rank persistence 0.63 from
+  the fit's B2 ratios; even picks: top-10 protection ≈49% of a 1st, top 5 ≈71%, a swap ≈24%); the brainstorm, counters,
+  grader, buyer screen, deadline targets and pitches take terms; a DM pick with protection words is left unresolved.
+- A card asked Kyle whether an expiring vet may bring back a protected 1st; the coordinator answered for him (swaps yes,
+  protected 1sts no, easy to flip) and the card was withdrawn: `trades.pickTerms.protectedForExpiring` false.
+- Found on the way: today every Hawks sell is under the market line (no first asked), so the sells will show swaps;
+  protected 1sts show only where a first is allowed or with the setting flipped.
+
 ## Session 6z (Gwinnett's numbers rerun on the audit's code) — Mon Dec 21, 2026, about 6:00-7:00 PM PST: the branch `claude/project-thread-c4e4zu`
 - Kyle, 6:01 PM PST: "yes 3 and 5 please" to the coordinator's list (3: "Rerun the trade, offseason and dynasty numbers
   with the audit fixes"; 5, PR 230, went to its own thread).

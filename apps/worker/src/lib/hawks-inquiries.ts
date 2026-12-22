@@ -15,10 +15,11 @@ import { type BrainstormInput, type CounterVersion, type InquiryCounter, type In
 import { type FinishSnapshot, FINISH_KIND, lotteryAlertLines } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
-import { brainstormInput, franchiseKey, tradeReactions } from "./hawks-brainstorm";
+import { brainstormInput, franchiseKey, latestPickLedger, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { ideaLotteries } from "./hawks-finish";
 import { hawksDpeInForce } from "./hawks-dpe";
+import { hawksConfig } from "./hawks";
 import { type HawksLeagueSnapshot, partnerBook, teamAssets, withResign } from "./hawks-league";
 import { offerTeams } from "./hawks-offers";
 import { leagueMarketTrades, tradePasses } from "./trade-market";
@@ -49,7 +50,12 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
   const mine = league.values[league.myTeamId];
   if (!mine) return { note: "the Hawks are not on the league map" };
   const seasons = league.window?.seasons ?? 5;
-  const [capRead, rostersRead] = await Promise.all([latest<{ page: FodsCapPage }>(db, "fods-my-team"), latest<{ page?: FodsRostersPage }>(db, "fods-rosters")]);
+  const [capRead, rostersRead, finish, pickLedger] = await Promise.all([
+    latest<{ page: FodsCapPage }>(db, "fods-my-team"),
+    latest<{ page?: FodsRostersPage }>(db, "fods-rosters"),
+    latest<FinishSnapshot>(db, FINISH_KIND),
+    latestPickLedger(db, deps.now).catch(() => undefined),
+  ]);
   const page = capRead?.payload.page;
   // FODS's own count (its space to the lines), as the nightly brainstorm reads it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = page && deps.ruleset.cap ? fodsPayroll(page, deps.ruleset.cap) : page?.payroll;
@@ -81,6 +87,8 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
     reactions: await tradeReactions(db),
     // What the asks learn from (Kyle, Dec 8 2026: "Apply all five fixes"): the league's trades and the passes.
     ...(await marketAndPasses(db, deps)),
+    // Protected picks and swaps, as the nightly ideas offer them (Kyle, Dec 21 2026).
+    pickTerms: { fit: hawksConfig().dynastyFit, ...(finish ? { finish: finish.payload } : {}), ...(pickLedger ? { ledger: pickLedger } : {}) },
   });
   return input ? { input } : { note: "no dynasty values for the Hawks on the league map" };
 }

@@ -14,6 +14,8 @@ export function lineupUrl(ref: { teamId?: string; date?: string } = {}): string 
 export const LINEUP_SUBMIT_URL = `${FODS_ORIGIN}/nba/lineup/submit`;
 export const TONIGHT_GAMES_URL = `${FODS_ORIGIN}/nba/home/tonight-games`;
 export const MY_TEAM_URL = `${FODS_ORIGIN}/nba/my-team`;
+/** Every pick in the league with its owner, tags and the terms FODS generated (protections, swaps, freezes). */
+export const PICK_LEDGER_URL = `${FODS_ORIGIN}/nba/pick-ledger`;
 export function playerUrl(playerId: string): string {
   return `${FODS_ORIGIN}/nba/player/${playerId}`;
 }

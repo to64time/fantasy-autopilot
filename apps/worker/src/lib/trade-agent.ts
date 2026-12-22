@@ -9,6 +9,7 @@
 import { type Move, type Policy, decide, inQuietHours, pacificHour, quietEnds } from "@fa/autopilot";
 import { type Db, actions, autopilotDecisions, recordDecisionResult } from "@fa/db";
 import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, nbaNameKey, pacificDay } from "@fa/planner";
+import { parsePickTermLabel } from "@fa/rules";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { type TankCost, tankCostOfView, tankGuardFacts } from "@fa/planner/nba-tank";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
@@ -25,7 +26,12 @@ export function pitchMessage(v: { giveNames: readonly string[]; getNames: readon
   const keep = v.withheld ? `, with me keeping $${(v.withheld.amount / 1e6).toFixed(1)}M of ${whose} salary` : "";
   // His deal beside his name (Kyle, Dec 21 2026, on Kuzma: say "his deal" in what goes out about him).
   const give = v.giveNames.map((n) => (v.deal && nbaNameKey(n) === nbaNameKey(v.deal.name) ? `${n} (${v.deal.text})` : n));
-  return `Would you do ${give.join(" + ")} for ${v.getNames.join(" + ")}${keep}?`;
+  // A swap they give says who takes which pick (protected picks read as written: "2028 1st (PHI) top-5 protected, else ...").
+  const get = v.getNames.map((n) => {
+    const t = parsePickTermLabel(n);
+    return t?.kind === "swap" ? `a ${t.pick.year} ${t.pick.round === 1 ? "1st" : "2nd"}-round swap (I take the better of your ${t.pick.from} pick and my ${t.with.from} pick)` : n;
+  });
+  return `Would you do ${give.join(" + ")} for ${get.join(" + ")}${keep}?`;
 }
 
 const HAWKS = "hawks";

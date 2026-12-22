@@ -33,7 +33,10 @@ describe("quotes", () => {
   });
   it("every committed ruleset's quotes are word for word in the source texts the repo holds (audit H-15)", () => {
     const listing: Record<string, string[]> = {};
-    const hawks = checkRulesetQuotes(requireRuleset(read("leagues/hawks/ruleset.v1.json")), new Map([["cba-2026-27", text("leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.txt")]]));
+    const hawks = checkRulesetQuotes(requireRuleset(read("leagues/hawks/ruleset.v1.json")), new Map([
+      ["cba-2026-27", text("leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.txt")],
+      ["slack-picks-2026-12-20", text("leagues/hawks/sources/slack-2026-12-20-picks.txt")],
+    ]));
     expect(hawks.checked).toBeGreaterThanOrEqual(30);
     listing.hawks = hawks.notVerbatim.map((q) => `${q.at}: ${q.quote}`);
     const baseball = checkRulesetQuotes(loadRuleset(read("leagues/baseball/ruleset.v1.json")).ruleset!, new Map([

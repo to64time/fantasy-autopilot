@@ -5,6 +5,7 @@
  * back as "unclear" with the provision to ask about, never as a guess.
  */
 import type { Cap, Ruleset } from "./schema";
+import { checkPickTerm, pickTermLabel, pickTermOutcomes, pickTermPicks, type PickTerm } from "./picks";
 
 export type CapBand = "below-floor" | "under-cap" | "over-cap" | "tax" | "apron1" | "apron2";
 
@@ -137,6 +138,11 @@ export interface CapTradeSide {
   payroll?: number;
   gives: CapContract[];
   givesPicks?: DraftPick[];
+  /**
+   * Protected picks and swaps the team sends (`picks.ts`): a protected pick conveys one of its chain's picks, a swap gives
+   * the other team the better of the two picks of one draft. Checked on their own and against both teams' pick lists.
+   */
+  givesTerms?: PickTerm[];
   /**
    * Every pick the team owns, when known (the Hawks', from FODS's My Team): the Stepien check needs it, and a pick the
    * team sends must be in it (audit B-43). Left out when not read (an empty list means the team owns no pick).
@@ -647,9 +653,18 @@ export function stepienGaps(cap: Cap, owned: readonly DraftPick[]): Array<[numbe
   return gaps;
 }
 
-function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[], band: CapBand | undefined, findings: CapFinding[], date: string): void {
+function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[], band: CapBand | undefined, findings: CapFinding[], date: string, terms: { sends: readonly PickTerm[]; gets: readonly PickTerm[] } = { sends: [], gets: [] }): void {
   const start = Number(cap.season.slice(0, 4));
-  const gives = side.givesPicks ?? [];
+  const plain = side.givesPicks ?? [];
+  // Every pick the team might part with: the plain ones and each pick a protected pick's chain or a swap names (one
+  // of a chain conveys, a swap's pick conveys if it is the better). Each is the team's to send, inside the horizon.
+  const termPicks = terms.sends.flatMap(pickTermPicks);
+  const gives = [...plain, ...termPicks];
+  const swapsGot = terms.gets.filter((t): t is Extract<PickTerm, { kind: "swap" }> => t.kind === "swap");
+  // A pick sent twice (plain and in a term, or in two terms) is no trade (a swap on a swap is not built here).
+  const counts = new Map<string, number>();
+  for (const p of gives) counts.set(pickKey(p), (counts.get(pickKey(p)) ?? 0) + 1);
+  for (const [k, n] of counts) if (n > 1) findings.push({ level: "illegal", team: side.team, text: `${side.team} sends ${pickLabel(gives.find((g) => pickKey(g) === k)!)} twice (plain or in more than one protection or swap)` });
   // The season's draft has no fixed date (announced each offseason, CBA Pg. 11): from June 1 of its year until the cap
   // season is rolled by hand, it may already have been held, so the horizon may be one draft later than the season says.
   // What turns on that is unknown, never illegal (audit, Nov 24).
@@ -657,7 +672,8 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
   const draftMayBeHeld = date >= `${nextDraft}-06-01`;
   const mayBeHeld = `the ${nextDraft} draft may already have been held (the cap season is still ${cap.season}): checked again once it is rolled`;
   // Each pick once, for the team sending it: the other side's check reads the same pick as its own gives (audit BUG-220).
-  for (const p of gives) {
+  // A swap's other pick is the receiver's own, checked here on the receiver's side.
+  for (const p of [...gives, ...swapsGot.map((t) => t.with)]) {
     if (p.year > start + cap.picks.yearsOut) {
       const oneLater = draftMayBeHeld && p.year === start + cap.picks.yearsOut + 1;
       findings.push({ level: oneLater ? "unknown" : "illegal", team: side.team, text: `${pickLabel(p)} is more than ${cap.picks.yearsOut} drafts out${oneLater ? `, unless ${mayBeHeld}` : ""}`, cite: cite(cap.picks) });
@@ -669,27 +685,65 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
     else if (draftMayBeHeld && p.year === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${pickLabel(p)}: ${mayBeHeld}`, cite: cite(cap.picks) });
   }
   const frozen = start + cap.apron2FrozenPickYearsOut.value;
-  if (band === "apron2") for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} picks are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
-  const firsts = gives.filter((p) => p.round === 1);
+  if (band === "apron2") {
+    for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} picks are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
+  }
+  const firsts = [...plain.filter((p) => p.round === 1), ...terms.sends.filter((t) => t.kind === "protected").flatMap(pickTermPicks).filter((p) => p.round === 1)];
+  const mustOwn = [...gives, ...swapsGot.map((t) => t.with)];
   if (!side.ownedPicks) {
     if (cap.picks.stepien && firsts.length) findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so the Stepien rule is not checked for the 1st-round pick${firsts.length > 1 ? "s" : ""} it sends`, cite: cite(cap.picks) });
     // Ownership cannot be told without the list (audit B-43): unknown, never legal on a pick nobody checked.
-    if (gives.length) findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so it is not checked that it still owns ${gives.map(pickLabel).join(", ")}` });
+    if (mustOwn.length) findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so it is not checked that it still owns ${uniq(mustOwn).map(pickLabel).join(", ")}` });
     return;
   }
   // A pick the team does not hold cannot go (audit B-43). The list is only as fresh as its read, so the text names it.
   const owned = new Set(side.ownedPicks.map(pickKey));
   const asOf = side.ownedPicksAsOf ? ` read ${side.ownedPicksAsOf}` : "";
-  for (const p of gives.filter((g) => !owned.has(pickKey(g)))) findings.push({ level: "illegal", team: side.team, text: `${side.team} does not own ${pickLabel(p)} by its pick list${asOf}: traded away already, or the list is out of date` });
+  for (const p of uniq(mustOwn).filter((g) => !owned.has(pickKey(g)))) findings.push({ level: "illegal", team: side.team, text: `${side.team} does not own ${pickLabel(p)} by its pick list${asOf}: traded away already, or the list is out of date` });
+  const protectedSent = terms.sends.filter((t) => t.kind === "protected");
+  const protectedGot = terms.gets.filter((t) => t.kind === "protected");
   if (!cap.picks.stepien || !firsts.length) return;
-  const gone = new Set(gives.map(pickKey));
-  const after = [...side.ownedPicks.filter((p) => !gone.has(pickKey(p))), ...getsPicks];
+  // The Stepien rule on every way the protections can resolve: a protected pick conveys one pick of its chain, or
+  // nothing. A gap on every way is illegal; on some ways only, the rule's reading of an unresolved protection is the
+  // commissioner's (provision pick-protection-open-points).
+  const ways = (ts: readonly PickTerm[]): DraftPick[][] => ts.reduce<DraftPick[][]>((acc, t) => acc.flatMap((a) => pickTermOutcomes(t).map((o) => [...a, ...o])), [[]]);
+  const sentWays = ways(protectedSent);
+  const gotWays = ways(protectedGot);
   const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
-  for (const [a, b] of stepienGaps(cap, after)) {
-    if (before.has(a)) continue;
+  const plainGone = new Set(plain.map(pickKey));
+  const gapsOn: Array<Set<number>> = [];
+  const pairs = new Map<number, number>();
+  for (const sent of sentWays) {
+    for (const got of gotWays) {
+      const gone = new Set([...plainGone, ...sent.map(pickKey)]);
+      const after = [...side.ownedPicks.filter((p) => !gone.has(pickKey(p))), ...getsPicks, ...got];
+      const gaps = new Set<number>();
+      for (const [a, b] of stepienGaps(cap, after)) {
+        if (before.has(a)) continue;
+        gaps.add(a);
+        pairs.set(a, b);
+      }
+      gapsOn.push(gaps);
+    }
+  }
+  const everyWay = [...(gapsOn[0] ?? [])].filter((a) => gapsOn.every((g) => g.has(a)));
+  const someWays = [...new Set(gapsOn.flatMap((g) => [...g]))].filter((a) => !everyWay.includes(a)).sort((x, y) => x - y);
+  for (const a of everyWay) {
+    const b = pairs.get(a)!;
     if (draftMayBeHeld && a === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule), but ${mayBeHeld}`, cite: cite(cap.picks) });
     else findings.push({ level: "illegal", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule)`, cite: cite(cap.picks) });
   }
+  const named = [...protectedSent, ...protectedGot].map(pickTermLabel).join("; ");
+  for (const a of someWays) {
+    findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${pairs.get(a)!} on some ways ${named} can resolve: how the Stepien rule counts a protected pick before it resolves is not written (provision pick-protection-open-points)`, cite: cite(cap.picks) });
+  }
+}
+
+const uniq = (ps: readonly DraftPick[]): DraftPick[] => [...new Map(ps.map((p) => [pickKey(p), p])).values()];
+
+/** The term checks of both sides' protected picks and swaps (`picks.ts`), each for the team sending it. */
+function checkTerms(cap: Cap, side: CapTradeSide, findings: CapFinding[]): void {
+  for (const t of side.givesTerms ?? []) findings.push(...checkPickTerm(cap, t, side.team));
 }
 
 /** A real calendar day written "YYYY-MM-DD" (the checks compare dates as strings). */
@@ -778,14 +832,16 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
     else if (cash > 0 && cashRule && cash < cashRule.value) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: at least ${dollars(cashRule.value)}`, cite: cite(cashRule) });
     else if (cash > 0 && s.cashBudget !== undefined && cash > s.cashBudget) findings.push({ level: "illegal", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash, more than its ${dollars(s.cashBudget)} G-League budget`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
     else if (cash > 0) findings.push({ level: "note", team: s.team, text: `${s.team} sends ${dollars(cash)} of G-League cash: a consideration that moves no payroll`, ...(cashRule ? { cite: cite(cashRule) } : {}) });
-    const sendsNothing = !s.gives.length && !(s.givesPicks ?? []).length && cash <= 0;
-    if (sendsNothing && !noCash && (other.gives.length || (other.givesPicks ?? []).length) && cashRule) findings.push({ level: "note", team: s.team, text: `${s.team} sends nothing: to take a contract without sending an asset, the CBA's way is at least ${dollars(cashRule.value)} of G-League cash`, cite: cite(cashRule) });
+    const sendsNothing = !s.gives.length && !(s.givesPicks ?? []).length && !(s.givesTerms ?? []).length && cash <= 0;
+    if (sendsNothing && !noCash && (other.gives.length || (other.givesPicks ?? []).length || (other.givesTerms ?? []).length) && cashRule) findings.push({ level: "note", team: s.team, text: `${s.team} sends nothing: to take a contract without sending an asset, the CBA's way is at least ${dollars(cashRule.value)} of G-League cash`, cite: cite(cashRule) });
   }
   const withholds = [...a.gives, ...b.gives].some((c) => keptOf(c) > 0);
   const sa = checkSide(rs, cap, a, b.gives, withholds, findings);
   const sb = checkSide(rs, cap, b, a.gives, withholds, findings);
-  checkPicks(cap, a, b.givesPicks ?? [], sa.band, findings, input.date);
-  checkPicks(cap, b, a.givesPicks ?? [], sb.band, findings, input.date);
+  checkTerms(cap, a, findings);
+  checkTerms(cap, b, findings);
+  checkPicks(cap, a, b.givesPicks ?? [], sa.band, findings, input.date, { sends: a.givesTerms ?? [], gets: b.givesTerms ?? [] });
+  checkPicks(cap, b, a.givesPicks ?? [], sb.band, findings, input.date, { sends: b.givesTerms ?? [], gets: a.givesTerms ?? [] });
   // The least to keep (Kyle's pick, Dec 3 2026: "lets start with a"): for a team whose matching fails, under either
   // reading, with the other team keeping nothing, what the other team would have to keep under each reading.
   const withholding: WithholdFit[] = [];

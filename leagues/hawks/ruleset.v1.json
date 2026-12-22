@@ -92,6 +92,22 @@
       "capturedAt": "2026-12-06",
       "url": "https://docs.google.com/spreadsheets/d/1pRcznYV5wsdKDejrDL6XaMobxTAUoVcDj_RLhwskCsQ/edit",
       "note": "League Office: 2026-27 cap lines, MLE $15,044,000, TPMLE $6,064,000, BAE $5,477,000 and the contract-limit notes (\"Tax Payers Mid-Level Exception (TPMLE) tax payer: up to 2 years, 5% variance\"). Franchise Financial Status: each team's payroll and Fees, which the per-tier tax reproduces to the cent for all ten teams checked (Hawks $50.75 on $202,578,270). The CBA calls this sheet the source for limits (\"league office\" tab). The live CBA on Drive was revised Nov 20 2026 (G-League FA closes Jan 1, DPE to the end of the regular season, extensions to Jan 1); this ruleset still cites the Oct 9 page numbers."
+    },
+    {
+      "id": "slack-picks-2026-12-20",
+      "title": "The commissioner's post on pick protections and swaps in #league-announcements, Sun Dec 20 2026 3:35 PM PST",
+      "kind": "rulebook",
+      "url": "https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059",
+      "capturedAt": "2026-12-21",
+      "note": "leagues/hawks/sources/slack-2026-12-20-picks.txt (copied as Slack shows it; no replies). Protections need a backup and an end to the chain, no 1st protected 12-15, swaps, swaps on swaps (oldest first) and protected swaps, the seven swaps and one protection then in force, the lottery limits on BOS's and HOU's 2027 1sts."
+    },
+    {
+      "id": "fods-pick-ledger",
+      "title": "FODS's NBA Pick Ledger page, Mon Dec 21 2026 (every pick: year, round, original team, owner, status tags, the terms FODS generated; the active protections and swap stacks; the audit log)",
+      "kind": "platform-settings",
+      "url": "https://frontofficedynastysports.com/nba/pick-ledger",
+      "capturedAt": "2026-12-21",
+      "note": "Read in Kyle's Chrome (signed in himself); 420 picks, 8 encumbrances. Parsed by @fa/connector-fods parsePickLedgerPage (fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html); read nightly with the salaries (snapshot fods-pick-ledger)."
     }
   ],
   "scoring": {
@@ -539,6 +555,35 @@
         "locator": "Pg. 5 Trades",
         "quote": "Draft picks can be traded up to seven years out ... Following the Stepien Rule, you must have a 1st round draft pick in every other season.",
         "note": "FODS's wording: at least one 1st in any two consecutive future drafts; acquired picks count (source fods-my-team)."
+      },
+      "protections": {
+        "bannedTop": {
+          "from": 12,
+          "to": 15
+        },
+        "source": {
+          "source": "cba-2026-27",
+          "locator": "Pg. 10, Draft Lottery and Rookie Draft (C)",
+          "quote": "(C) Teams cannot attach top 12 through top 15 protections on newly traded picks.",
+          "note": "The commissioner, Dec 20 2026 (slack-picks-2026-12-20): \"Keep in mind, you cannot protect a 1st round pick 12-15 since the new lottery system was provided.\" A top-16 or deeper protection is not written either way (provision pick-protection-open-points)."
+        },
+        "backup": {
+          "required": true,
+          "source": {
+            "source": "slack-picks-2026-12-20",
+            "locator": "#league-announcements, Memphis Grizzlies (Commish), Sun Dec 20 2026 3:35 PM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059)",
+            "quote": "When a pick is protected, it requires a backup provision to be played in the trade. ... If that pick is protected, it can either end up with nothing OR result in another protection to another year OR result in 2nd round picks/other 1st round capital ... Each protection has to have a end to the chain."
+          }
+        }
+      },
+      "swaps": {
+        "allowed": true,
+        "source": {
+          "source": "cba-2026-27",
+          "locator": "Pg. 5 Trades",
+          "quote": "This allows teams to trade every other season’s 1st round draft picks (ex: 2023, 2025, 2027) but leaving the option to trade pick swaps for the other seasons (ex: 2024, 2026, 2028).",
+          "note": "The commissioner, Dec 20 2026 (slack-picks-2026-12-20): \"You can trade swaps or swaps on swaps or protected swaps\", also on a pick owned from another team; swaps resolve oldest first."
+        }
       }
     },
     "apron2FrozenPickYearsOut": {
@@ -920,6 +965,60 @@
         "locator": "#league-announcements, Memphis Grizzlies (Commish), Tue Dec 1 2026 6:24 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1796135070088719)",
         "quote": "Happy trading season until the Trade Deadline of 1/15.",
         "note": "Agrees with cba-2026-27 Pg. 10: \"The trade deadline occurs on January 15th of every season.\" Against fantrax-rules (Oct 21 read): \"Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST\" (audit BUG-081)."
+      }
+    },
+    {
+      "id": "pick-protections",
+      "summary": "A traded 1st may be protected (the commissioner, Dec 20 2026; FODS's pick ledger shows each): top 1 to 11, never top 12 through top 15 (CBA Pg. 10 (C)), with a backup provision negotiated in the deal (nothing, a later pick unprotected or protected again with its own backup, or other picks such as 2nds), every chain ending. Encoded in cap.picks.protections and checked by @fa/rules checkPickTerm and checkTradeSalary (ownership, horizon and the apron #2 freeze on every pick of the chain, the Stepien rule on every way it can resolve). The trade ideas offer top-5 and top-10 protections (docs/TRADE-BRAINSTORM.md); a pick FODS shows frozen is never offered.",
+      "status": "encoded",
+      "encodedBy": [
+        "cap.picks.protections",
+        "@fa/rules checkPickTerm",
+        "@fa/rules checkTradeSalary"
+      ],
+      "source": {
+        "source": "slack-picks-2026-12-20",
+        "locator": "#league-announcements, Memphis Grizzlies (Commish), Sun Dec 20 2026 3:35 PM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059)",
+        "quote": "Keep in mind, you cannot protect a 1st round pick 12-15 since the new lottery system was provided."
+      }
+    },
+    {
+      "id": "pick-swaps",
+      "summary": "Pick swaps may be traded, also for a draft whose 1st the Stepien rule holds back (CBA Pg. 5) and on a pick owned from another team; a swap on a swap runs after the older swap, and a protected swap needs a backup like a protected pick (the commissioner, Dec 20 2026). A swap moves no pick for the Stepien rule: each team still has a 1st that draft. Encoded in cap.picks.swaps and checked by @fa/rules checkPickTerm and checkTradeSalary (both picks owned, same draft and round). The trade ideas make plain swaps only; the swaps already on FODS's ledger are read and valued, never added to.",
+      "status": "encoded",
+      "encodedBy": [
+        "cap.picks.swaps",
+        "@fa/rules checkPickTerm",
+        "@fa/rules checkTradeSalary"
+      ],
+      "source": {
+        "source": "slack-picks-2026-12-20",
+        "locator": "#league-announcements, Memphis Grizzlies (Commish), Sun Dec 20 2026 3:35 PM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059)",
+        "quote": "You can trade swaps or swaps on swaps or protected swaps"
+      }
+    },
+    {
+      "id": "pick-lottery-limits",
+      "summary": "No team receives the 1st overall pick in two straight drafts or a top-5 pick in three straight, from 2027 on, following the pick, not the team: the 2027 1sts of Boston (owned by Utah: never #1, never top 5) and Houston (owned by Golden State: never top 5); the barred slots' chance moves to the next best slot (the commissioner, Dec 20 2026). FODS's pick ledger writes the limit on each such pick; the pick values read it (packages/planner/src/nba/pick-terms.ts).",
+      "status": "encoded",
+      "encodedBy": [
+        "@fa/connector-fods parsePickLedgerPage",
+        "@fa/planner pickSlotOdds"
+      ],
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 10, Draft Lottery and Rookie Draft (B)",
+        "quote": "(B) No team can receive the 1st overall pick in two consecutive drafts, and no team can receive a top 5 pick in three consecutive drafts, looking back from 2027 onward."
+      }
+    },
+    {
+      "id": "pick-protection-open-points",
+      "summary": "Not written: (1) whether a top-16 or deeper protection may be attached (only top 12 through 15 is barred, CBA Pg. 10 (C)); (2) whether a 2nd-round pick may be protected; (3) how the Stepien rule counts a protected pick and its backup before the protection resolves (FODS's ledger freezes Portland's 2030 1st, the backup of its protected 2029 1st, and tags it STEPIEN). The check calls each unknown; the trade ideas never use (1) or (2), and offer a protection only where the Stepien rule holds on every way it can resolve.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "slack-picks-2026-12-20",
+        "locator": "#league-announcements, Memphis Grizzlies (Commish), Sun Dec 20 2026 3:35 PM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1797809700564059)",
+        "quote": "If you have questions with how protections work, take a look at the excerpt provided in the CBA."
       }
     },
     {

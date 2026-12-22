@@ -1217,6 +1217,39 @@ nightly sweep (`hawks-league.ts`, into the brainstorm and the deadline board) an
 the counter autopilot; `hawks-slack` loaded at run time there). `trade-agent.ts` `pitchVersion`: the walk-away, else the
 expected.
 
+### Protected picks and swaps (Dec 21 2026, Session 7a; `docs/TRADE-BRAINSTORM.md` → Protected picks and swaps)
+Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 12-15 barred, swaps and swaps on swaps).
+- `@fa/rules` `picks.ts`: `PickTerm` (protected: pick, top, else = nothing / a pick (itself protected, with its own else)
+  / picks; swap: the sender's pick, the receiver's `with`), `pickTermLabel` / `parsePickTermLabel` (round-trip, property
+  tested), `pickTermPicks`, `pickTermOutcomes` (every way a chain resolves), `pickTermKey`, `checkPickTerm` (top 1-11 ok,
+  12-15 illegal by CBA Pg. 10 (C), deeper and protected 2nds unknown, chains later each step, a protected level needs a
+  backup, a pick once, swaps one draft and round). `cap.ts`: `CapTradeSide.givesTerms`; `checkPicks` counts each term's
+  picks for the horizon, held, apron 2's frozen 1st and ownership (a swap's `with` on the receiver), a pick sent twice is
+  illegal, and the Stepien rule runs on every outcome (all break: illegal; some: unknown, provision
+  `pick-protection-open-points`). Schema: `cap.picks.protections` (`bannedTop`, `backup.required`) and `cap.picks.swaps`.
+- `@fa/connector-fods` `pick-ledger.ts`: `parsePickLedgerPage` (the inventory by its "Generated Terms" header, tags by
+  FODS's words, terms parsed into `LedgerTerm`: lottery-limit, swap, protected, conditional, other kept whole; the audit
+  log), `pickLedgerProblem` (no picks, a pick twice, the encumbrance count against the rows), `readPickLedger`
+  (`PICK_LEDGER_URL`). Codes in the terms are mapped to the pick column's (`LEDGER_CODE_ALIASES`).
+- `@fa/planner` `nba/pick-terms.ts`: `PickSlotModel` (`pickSlotModelOf(fit, season, { odds, limits })` in
+  `dynasty.ts`), `rankPersistence`, `pickSlotOdds`, `withLotteryLimit`, `valuesFromOdds`, `protectedPickValues`,
+  `swapValues`, `pickTermId` / `isTermPickId` / `isSwapPickId`, `termAsset`; `protectedTerms` / `swapTerms` with
+  `PickTermRules` (`trade-rules.ts` `pickTerms`, `parsePickTermRules`). `brainstorm.ts`: `BrainstormAsset.terms`,
+  `BrainstormTeam.pickTerms`, `me.pickTerms`; `sellReturns` adds terms, `picksClash` keeps two off one pick,
+  `countFirsts` counts no swap (and no protected 1st when `protectedForExpiring` frees an expiring sell), the buys and
+  absorb extras, the grader, the buyer screen and the counters read them. `league.ts` `CheckPiece.terms` →
+  `givesTerms`, `stepienBreak` on every outcome. `finish-odds.ts` `parseIdeaPick` returns `term` (no lottery move for a
+  term); `trade-inquiries.ts` `counterPath` leaves terms off the Trades page link; `trade-offers.ts` reads a DM pick with
+  a protection or swap word beside it as unresolved (`PICK_TERMS_WHY`); `dm-reads.ts` asks about protections under the
+  open point.
+- Worker: `lib/hawks-reads.ts` `readHawksPickLedger` in the nightly salary read (snapshot `fods-pick-ledger`, `{ page }`
+  or `{ error, html }`; never stops the read). `lib/hawks-brainstorm.ts`: `PICK_LEDGER_KIND`, `latestPickLedger` (the
+  newest with a page, 72 hours at most), `ledgerFlags`, `BuildContext.pickTerms` (`{ fit, finish, ledger }`, passed by
+  the nightly sweep and `inquiryInput`): encumbered picks leave the plain lists, each team's terms on its Fantrax picks.
+  `lib/hawks-deadline.ts` `deadlinePiece` reads a target's term names; `lib/hawks-finish.ts` counts no term as a 1st;
+  `lib/trade-agent.ts` `pitchMessage` says a swap's sides. Web: the Brainstorm page's Grade link leaves terms off and
+  marks the version "terms".
+
 ### The deadline plan (Dec 6 2026, Session 5p)
 - `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
   `deadlineKey`, `parsePickName`): the week-by-week sell plan to Jan 15 and tonight's board (`docs/DEADLINE-PLAN.md`).

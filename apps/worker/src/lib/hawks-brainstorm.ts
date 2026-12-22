@@ -5,10 +5,13 @@
  * (`leagues.settings.tradeReactions`), saved as one `hawks-brainstorm` snapshot for the site's Brainstorm page; and the
  * Monday digest (9 AM PT run): the best ideas per tag, once a week. Nothing is sent anywhere but Kyle's own push.
  */
-import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
+import type { FodsCapPage, FodsContract, FodsRostersPage, PickLedgerPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormInput, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormInput, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, pickSlotModelOf, rankedPickValues, seasonText } from "@fa/planner";
+import type { DynastyFit } from "@fa/models";
+import type { FinishSnapshot } from "@fa/planner/nba-finish-odds";
+import { DEFAULT_PICK_TERM_RULES, type PickTermAsset, type TermPick, protectedTerms, swapTerms } from "@fa/planner/nba-pick-terms";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
@@ -16,6 +19,10 @@ import { franchiseKey, frontOfficeConfig } from "./hawks-contracts";
 
 export const HAWKS = "hawks";
 export const BRAINSTORM_KIND = "hawks-brainstorm";
+/** FODS's Pick Ledger as the nightly salary read saves it (`readHawksPickLedger`). */
+export const PICK_LEDGER_KIND = "fods-pick-ledger";
+/** A ledger older than this is not used: a protection or swap agreed since would be missed. */
+export const PICK_LEDGER_MAX_AGE_HOURS = 72;
 export const DIGEST_KIND = "hawks-brainstorm-digest";
 
 export interface BrainstormSnapshot extends Brainstorm {
@@ -89,6 +96,45 @@ export interface BuildContext {
   market?: BrainstormInput["market"];
   /** Passes per team and player (`tradePasses`): one lowers the price a step, two and no more pitches (fix 4). */
   passes?: BrainstormInput["passes"];
+  /**
+   * Protected picks and swaps (Kyle, Dec 21 2026; docs/TRADE-BRAINSTORM.md → Protected picks and swaps): the dynasty
+   * fit, tonight's finish odds and FODS's pick ledger. No terms without the ledger (a pick already protected or in a
+   * swap would look free); without the odds, none on this season's or next season's draft.
+   */
+  pickTerms?: { fit: DynastyFit; finish?: Pick<FinishSnapshot, "odds">; ledger?: PickLedgerPage };
+}
+
+/** What FODS's ledger says of one pick, for the ideas. */
+export interface LedgerFlag {
+  /** Protected, in a swap, frozen, a backup waiting on another pick, or terms the parser does not know: never offered plain, no new term on it. */
+  encumbered: boolean;
+  /** 🔒 STEPIEN: cannot go plain (a swap on it still can). */
+  stepienLocked: boolean;
+  /** The lottery's limits (CBA Pg. 10 (B)). */
+  limit?: { noFirst: boolean; noTop?: number };
+}
+
+/** FODS's ledger by pick ("2027|1|NYK"). */
+export function ledgerFlags(ledger: PickLedgerPage | undefined): Map<string, LedgerFlag> {
+  const out = new Map<string, LedgerFlag>();
+  for (const p of ledger?.picks ?? []) {
+    const limit = p.parsed.find((t) => t.kind === "lottery-limit");
+    const encumbered = p.swap || p.protected || p.frozen || p.parsed.some((t) => t.kind !== "none" && t.kind !== "lottery-limit") || (!p.tradeable && !p.stepien);
+    out.set(`${p.year}|${p.round}|${p.from}`, { encumbered, stepienLocked: p.stepien, ...(limit?.kind === "lottery-limit" ? { limit: { noFirst: limit.noFirst, ...(limit.noTop !== undefined ? { noTop: limit.noTop } : {}) } } : {}) });
+  }
+  return out;
+}
+
+/** The newest ledger read with a page, when it is fresh enough to trust (`PICK_LEDGER_MAX_AGE_HOURS`). */
+export async function latestPickLedger(db: Db, now: Date): Promise<PickLedgerPage | undefined> {
+  const rows = await db
+    .select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, PICK_LEDGER_KIND)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(10);
+  const r = rows.find((x) => (x.payload as { page?: PickLedgerPage }).page);
+  return r && now.getTime() - r.fetchedAt.getTime() <= PICK_LEDGER_MAX_AGE_HOURS * 3_600_000 ? (r.payload as { page: PickLedgerPage }).page : undefined;
 }
 
 /** What the brainstorm reads of a team's values: the sweep's, or the `hawks-league` snapshot's. */
@@ -148,7 +194,11 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
     const tl = from ? timelineOf.get(from) : undefined;
     return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
   };
-  const myPicks: BrainstormAsset[] = ownPicks.filter((p) => !("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false).map(pickAsset);
+  // FODS's ledger (when read): a pick already protected, in a swap or frozen is never offered plain (its terms go with it).
+  const flags = ledgerFlags(ctx.pickTerms?.ledger);
+  const flagOf = (p: { year: number; round: 1 | 2; from: string }) => flags.get(`${p.year}|${p.round}|${p.from}`);
+  const plainOk = (p: { year: number; round: 1 | 2; from: string }) => !flagOf(p)?.encumbered;
+  const myPicks: BrainstormAsset[] = ownPicks.filter((p) => (!("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false) && plainOk(p)).map(pickAsset);
   // Every pick in the coming draft, a Stepien-locked one too: players by next summer (the summer plan's roster).
   const draftees = ownPicks.filter((p) => p.year === mine.dynasty!.currentSeason).map(pickAsset);
   const talkOf = new Map((ctx.talk?.teams ?? []).map((t) => [t.teamId, t]));
@@ -169,7 +219,7 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
           const c = book ? contractFor(book.contracts, name) : undefined;
           return c ? { salary: c.salary } : {};
         }),
-        picks: (v.picks ?? []).map((p) => {
+        picks: (v.picks ?? []).filter(plainOk).map((p) => {
           const tl = p.fromTeamId ? timelineOf.get(p.fromTeamId) : undefined;
           return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
         }),
@@ -180,11 +230,20 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
       return team;
     });
   const myOwned = ownPicks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
+  // Protected picks and swaps (Kyle, Dec 21 2026): theirs to us (their protected 1sts, swaps of their 1st with our
+  // weakest), ours to them (our protected 1sts), valued on the fit and tonight's odds.
+  const terms = pickTermsFor(ctx, { mine: mine as BrainstormValues & { dynasty: NonNullable<BrainstormValues["dynasty"]> }, ownPicks, flagOf, pickValues, teamOfCode, timelineOf });
+  if (terms) {
+    for (const t of teams) {
+      const got = terms.theirs(t.teamId);
+      if (got.length) t.pickTerms = got;
+    }
+  }
   // A team whose picks are not read has no list (never an empty one: the check would read that as owning no pick; audit B-43).
   const ownedOf = new Map(ctx.values.filter((v) => v.picks).map((v) => [v.teamId, v.picks!.map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
   const input: BrainstormInput = {
-    me: { name: mine.teamName, players: myPlayers, picks: myPicks, draftees },
+    me: { name: mine.teamName, players: myPlayers, picks: myPicks, draftees, ...(terms?.mine.length ? { pickTerms: terms.mine } : {}) },
     teams,
     rules: ctx.rules,
     decay: ctx.decay,
@@ -221,6 +280,66 @@ export function brainstormInput(ctx: BuildContext): BrainstormInput | undefined 
     ...(ctx.passes ? { passes: ctx.passes } : {}),
   };
   return input;
+}
+
+type PickRef = { year: number; round: 1 | 2; from: string };
+
+/**
+ * The term assets of every team and the Hawks (`@fa/planner/nba-pick-terms`); undefined without the fit, the cap rules or
+ * FODS's ledger, or when Kyle's rules turn both kinds off. Each pick a team owns on Fantrax tonight, flagged by the ledger.
+ */
+function pickTermsFor(
+  ctx: BuildContext,
+  o: {
+    mine: BrainstormValues & { dynasty: NonNullable<BrainstormValues["dynasty"]> };
+    ownPicks: ReadonlyArray<PickRef & { tradeable?: boolean }>;
+    flagOf: (p: PickRef) => LedgerFlag | undefined;
+    pickValues: (p: PickRef) => number[];
+    teamOfCode: ReadonlyMap<string, string>;
+    timelineOf: ReadonlyMap<string, LeagueTeamView["timeline"]>;
+  },
+): { theirs: (teamId: string) => BrainstormAsset[]; mine: BrainstormAsset[] } | undefined {
+  const pt = ctx.pickTerms;
+  const cap = ctx.ruleset.cap;
+  const rules = ctx.rules.pickTerms ?? DEFAULT_PICK_TERM_RULES;
+  if (!pt?.ledger || !cap || !(rules.protected || rules.swaps)) return undefined;
+  const currentSeason = o.mine.dynasty.currentSeason;
+  const finish = pt.finish;
+  const limits = new Map<string, NonNullable<LedgerFlag["limit"]>>();
+  for (const v of ctx.values) for (const p of v.picks ?? []) {
+    const l = o.flagOf(p)?.limit;
+    if (l) limits.set(`${p.year}|${p.round}|${p.from}`, l);
+  }
+  const model = pickSlotModelOf(pt.fit, currentSeason, {
+    ...(finish ? { odds: (from: string, round: 1 | 2) => { const id = o.teamOfCode.get(from); const f = finish.odds.find((x) => x.teamId === id); return round === 1 ? f?.firstDist : f?.secondDist; } } : {}),
+    limits,
+  });
+  // Without the odds a pick of this draft or the next would be valued as an even one: none of those.
+  const firstYear = finish ? currentSeason : currentSeason + 2;
+  const termPick = (p: PickRef & { tradeable?: boolean }): TermPick => {
+    const f = o.flagOf(p);
+    return { year: p.year, round: p.round, from: p.from, ...(f?.encumbered ? { encumbered: true } : {}), ...(f?.stepienLocked || p.tradeable === false ? { stepienLocked: true } : {}) };
+  };
+  const inWindow = (p: PickRef) => p.year >= firstYear;
+  const opts = { model, cap, rules, plain: o.pickValues, weights: ctx.rules.weights };
+  const asAsset = (a: PickTermAsset): BrainstormAsset => {
+    const from = o.teamOfCode.get(a.pick.from);
+    const tl = from ? o.timelineOf.get(from) : undefined;
+    return { id: a.id, name: a.name, kind: "pick", values: a.values, pick: { ...a.pick, ...(tl ? { fromTimeline: tl } : {}) }, terms: a.terms, ...(a.note ? { note: a.note } : {}) };
+  };
+  const ours = o.ownPicks.map(termPick);
+  const oursInWindow = ours.filter(inWindow);
+  const valuesOf = new Map(ctx.values.map((v) => [v.teamId, v]));
+  return {
+    theirs: (teamId) => {
+      const v = valuesOf.get(teamId);
+      if (!v?.picks) return [];
+      // Every pick they own goes in (the Stepien check reads them all); the terms kept are the window's.
+      const all = v.picks.map(termPick);
+      return [...protectedTerms(opts, all), ...swapTerms(opts, all.filter(inWindow), oursInWindow)].filter((a) => inWindow(a.pick)).map(asAsset);
+    },
+    mine: protectedTerms(opts, ours).filter((a) => inWindow(a.pick)).map(asAsset),
+  };
 }
 
 /** The brainstorm from tonight's reads; undefined without dynasty values for the Hawks. */
