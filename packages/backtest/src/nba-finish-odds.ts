@@ -22,7 +22,9 @@ export const FO1_STUDY = {
 /**
  * A run's settings. FO-1 as pre-registered (its score target double-counts the doubleheaders); FO-1b the corrected
  * target (points-for gained ÷ results; B1 as the team's share of points-for × the league's corrected rate); FO-1c the
- * confirmation on fresh periods 24-31 (docs/NBA-FINISH-ODDS.md).
+ * confirmation on fresh periods 24-31 (docs/NBA-FINISH-ODDS.md), less 26 and 27: no nightly read on one side of each
+ * (the league map crashed the nights of Dec 6 and Dec 7 2026), left out before any of 24-31 was scored (amendment of
+ * Dec 15 2026).
  */
 export interface Fo1Options {
   study: "FO-1" | "FO-1b" | "FO-1c";
@@ -32,7 +34,7 @@ export interface Fo1Options {
 }
 export const FO1: Fo1Options = { study: "FO-1", target: "points-for", warmUp: FO1_STUDY.warmUp, scored: FO1_STUDY.scored };
 export const FO1B: Fo1Options = { study: "FO-1b", target: "per-result", warmUp: FO1_STUDY.warmUp, scored: FO1_STUDY.scored };
-export const FO1C: Fo1Options = { study: "FO-1c", target: "per-result", warmUp: [...FO1_STUDY.warmUp, ...FO1_STUDY.scored], scored: [24, 25, 26, 27, 28, 29, 30, 31] };
+export const FO1C: Fo1Options = { study: "FO-1c", target: "per-result", warmUp: [...FO1_STUDY.warmUp, ...FO1_STUDY.scored], scored: [24, 25, 28, 29, 30, 31] };
 export const FO1_OPTIONS: Record<string, Fo1Options> = { fo1: FO1, fo1b: FO1B, fo1c: FO1C };
 
 export type Fo1Candidate = "B0" | "B1" | "M" | "M2";
@@ -261,4 +263,13 @@ export function fo1Decision(s: Record<Fo1Candidate, Fo1Scored>): Fo1Decision {
   if (passes) return { shipped: best, reason: `${best} has the lowest Brier of M and M2 and beats B1 and B0 on Brier and B1 on score RMSE` };
   if (s.B1.brier < s.B0.brier) return { shipped: "B1", reason: `${best} does not pass (Brier ${s[best].brier.toFixed(4)} vs B1 ${s.B1.brier.toFixed(4)}, RMSE ${s[best].rmse.toFixed(1)} vs ${s.B1.rmse.toFixed(1)}); B1 beats B0` };
   return { shipped: "none", reason: "neither the rosters nor the season's rate beats B0" };
+}
+
+/**
+ * FO-1c's own rule, as pre-registered (docs/NBA-FINISH-ODDS.md → FO-1b, before its run): the FO-1b winner (M2) stays if
+ * its Brier over the fresh periods is below B1's; otherwise the odds go back to B1. No RMSE or B0 condition.
+ */
+export function fo1cDecision(s: Record<Fo1Candidate, Fo1Scored>): Fo1Decision {
+  if (s.M2.brier < s.B1.brier) return { shipped: "M2", reason: `M2 stays: Brier ${s.M2.brier.toFixed(4)} below B1's ${s.B1.brier.toFixed(4)} on the fresh periods` };
+  return { shipped: "B1", reason: `M2 does not hold: Brier ${s.M2.brier.toFixed(4)} vs B1's ${s.B1.brier.toFixed(4)} on the fresh periods; the odds go back to B1` };
 }

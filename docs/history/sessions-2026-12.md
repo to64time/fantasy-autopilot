@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## The finish-odds check session — Tue Dec 15, 2026, about 10 AM PST, then Mon Dec 21, about 5 PM PST: the branch `claude/project-thread-td4mx4`
+- A reminder Kyle set ("the model check after Dec 15"; his "do all of this" of Dec 6 on the model review's follow-ups)
+  started the thread. The check is **FO-1c** (`docs/NBA-FINISH-ODDS.md`): the finish odds' one-time confirmation on
+  fresh periods 24-31, M2 kept if its Brier is below B1's, else back to B1. Not a projection check (the Dec 6 model
+  review covered those). Kyle's Dec 11 "dont do anything for the hawks": read-only, no Hawks build.
+- Dec 15: the nightly `hawks-league` reads exported from Supabase (`execute_sql` saves an over-size answer to a file;
+  the JSON pulled out by a throwaway script) into `data/raw/hawks/`, the schedule from sportsdataverse; FO-1b reproduced
+  to the last digit. The data check found two things, written up and pushed before any look (`1c17c9c`): periods 24-31
+  run Nov 30 - Dec 18 (Fantrax's dates, the standings agree), not Dec 15; periods 26 and 27 have no nightly read on one
+  side (the Dec 6-7 OOM crashes), left out. `fo1cDecision` holds the pre-registered rule (the tool used FO-1's gate),
+  `FO1C.scored` 24, 25, 28-31, a test (`nba-fo1c.test.ts`, 3).
+- Dec 21 (the Sat Dec 19 run was cut off): the Fri Dec 18 read in (Dec 19 07:39 UTC), all six periods with both reads;
+  FO-1b reproduced again; **FO-1c run once: M2 0.1843, M 0.1855, B1 0.2137, B0 0.25 Brier over 180 results; M2 − B1
+  −0.0294 (90% −0.0409 to −0.0169); score RMSE 33.5 vs 52.2; 80% range 81.7%. M2 stays.** Same numbers on main after
+  the Dec 17 audit's merge (its finish-odds change is the simulation's tie coin only). c over these periods 0.294 vs
+  the live 0.281: recorded, no refit (none pre-registered).
+- Checks: `pnpm check` (below in the PR). Nothing to deploy (`@fa/backtest` and the tools are not in the worker).
+
 ## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
 - Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
   all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each

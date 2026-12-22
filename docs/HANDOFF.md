@@ -13,6 +13,13 @@ Once the daily GM session runs (below), start from the later of this time and th
 `readThrough` (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
+- **The Hawks' finish odds passed their post-Dec 15 check** (FO-1c, Mon Dec 21 2026; `docs/NBA-FINISH-ODDS.md` → FO-1c;
+  `docs/backtest/nba-fo1c.json`; PR on `claude/project-thread-td4mx4`, no deploy, no migration). The one-time re-test
+  of the live model (`nba-finish-v1`, M2: rosters × each manager's habit) on periods it had never seen: Brier 0.1843
+  against the season's-rate fallback's 0.2137 (coin flip 0.25), 90% interval of the gap −0.041 to −0.017, so **M2
+  stays and nothing changes live**. Before the look (pushed Dec 15, `1c17c9c`): periods 24-31 really run to Dec 18,
+  not Dec 15, and 26-27 were left out (no nightly read Dec 6-7, the OOM crashes), so 6 periods, 180 results. Kyle's
+  Dec 11 "dont do anything for the hawks" held: a read-only check.
 - **The Dec 17 audit and its first fixes** (the audit session, Thu Dec 17 2026, PR on `claude/project-thread-8mp39g`; live once
   merged, the jobs deploy runs (his PC while Actions is at its limit) and Vercel builds; no migration, no secret).
   `AUDIT.md`: 175 verified findings and a fix order in 12 batches (its "Fix status" table says what is done). Batch 1:
