@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7b (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
+## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
   folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude
   app cannot be driven by computer use; he ran `cd $HOME\fantasy-autopilot; claude remote-control`, which made the
