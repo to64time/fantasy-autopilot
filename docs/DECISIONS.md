@@ -1116,9 +1116,26 @@ Kept verbatim so nothing of the old wording is lost.
   the matchup term is in each start's value (`mlb/models/pitching-matchups.json`, `fixtures/models/mlb-matchups-2027.json`).
   Live once the one jobs deploy runs (his PC while Actions is at its limit).
 
+**Dec 16** (Wed, 8:56 PM PST; the thread "Plan Gwinnett's free-agent bids")
+- His card "Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?": **"Go to $30M over ($274M)"**
+  (the recommended option, over "Keep $20M over ($264M)" and "Go to $39M over ($283M)"). Replaces the $20M of Dec 10
+  ("Up to $20M over if needed", which stays on its line above). Why: on values v3 the kept bid list no longer fit under
+  $264M (King out; 1,566 PAR, 2nd in the NL East to Jacksonville's 1,580); at $274M the seven he kept plus Kyle Stowers
+  reach 1,659, 1st. About $14 more real tax ($39.00 at the ceiling, a second straight season over); the $40M-over
+  pick penalty stays $10M away. `budget.overMax` 30,000,000 in `leagues/baseball/offseason-2027.json` (bids, offseason
+  planner, trade finder), `offseason-moves.json` (the morning autopilot's ceiling), `deadline-2027.json` and
+  `report.json`; the bid list rewritten on v3 with the seven as `bidStrategy.must` (`docs/BASEBALL-FA-BIDS.md`).
+
 **Dec 16** (Wed, 10:10 PM PST; the thread "Find Gwinnett's next trades")
 - On "Merge trade agent round 2 now that Reynolds is available without DL Hall?": **"Merge it, gets only"** (his card;
   not "Merge, salary moves too" or "Keep holding"). PR #254 merged: the sheet on values v3 (four gets, no core player,
   Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
   kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
   Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
+
+**Dec 17** (Thu, 1:38 PM PST; the thread "Build the baseball GM desk")
+- On "Merge the baseball desk's three small fixes in PR 246?": **"Merge it"** (his card; not "Keep holding"). His Dec 11
+  "Hold for now" on that PR ends: the once-a-day fix itself came with the audit's PR #271, and PR #246 merged with what
+  was left: a team whose roster page fails is kept from the last read (`carriedFrom`), the FYPD lottery page is out of
+  `leagues/baseball/desk.json` `windows`, and `ownedOnAaa` reads the rosters snapshot's `teams`. Live with the next jobs
+  deploy (his PC while Actions is at its limit); no deploy of its own.

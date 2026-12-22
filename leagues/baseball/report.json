@@ -14,8 +14,8 @@
   "goal": "Compete for the NL East in 2027",
   "goalDecided": "Kyle's card, Thu Dec 10 2026 8:11 PM PST: \"Compete for the NL East\"",
   "money": {
-    "overMax": 20000000,
-    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\")",
+    "overMax": 30000000,
+    "overMaxDecided": "Kyle's card, Thu Dec 10 2026 8:32 PM PST: \"Up to $20M over if needed\" (on \"Go over the luxury tax line in 2027 to win the NL East?\"); raised to $30M over by Kyle's card, Wed Dec 16 2026 8:56 PM PST: \"Go to $30M over ($274M)\" (on \"Raise the 2027 payroll ceiling so Gwinnett stays ahead of Jacksonville?\")",
     "buyInPerMillion": 0.4,
     "buyInSource": "FODS /league/irl-financials (AAA 2026): Gwinnett's buy-in $96.40, the cap at the $241M line (0.40 x 241). The CBA's band table would give more: a question for Justin.",
     "taxRates": [

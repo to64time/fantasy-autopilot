@@ -2,7 +2,8 @@
  * Gwinnett's offseason autopilot: which moves are due, on the plan of Dec 11 2026 (fixtures/baseball/
  * offseason-moves-2026-12-11.json, the file as PR #251 shipped it) and FODS's numbers of Dec 10-11 2026 (2027 Total
  * Payroll $217,373,067; Woodruff's and Cole's contracts as FODS shows them). The live bid list
- * (leagues/baseball/offseason-moves.json) is rewritten by `fa-mlb bids`; it is checked here only for its shape.
+ * (leagues/baseball/offseason-moves.json) is rewritten by `fa-mlb bids`; it is checked here only for its shape, and the
+ * audit's B-04 cases run on the list of Dec 16 2026 (fixtures/baseball/offseason-moves-2026-12-16.json).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,8 @@ import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type Offseas
 
 const raw = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-11.json", import.meta.url), "utf8"));
 const live = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
+// The bid list as it stood on Dec 16 2026 (v1 prices, the $264M ceiling): the audit's B-04 case is pinned to it.
+const dec16 = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-16.json", import.meta.url), "utf8"));
 const plan = validateOffseasonMovesPlan(raw);
 const decided = (over: Partial<NonNullable<OffseasonMovesPlan["restructure"]>> = {}): OffseasonMovesPlan => ({ ...plan, restructure: { ...plan.restructure!, decided: true, ...over } });
 
@@ -149,7 +152,7 @@ describe("when to bid (the free-agent bid strategy, Dec 16 2026; fa-mlb bids)", 
     expect(p.bids.length).toBeGreaterThan(0);
     expect(p.bids.every((b) => b.open === "now" || b.open === "answer")).toBe(true);
     if (p.bids.some((b) => b.open === "answer")) expect(p.lateFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(p.budget.taxLine + p.budget.overMax).toBe(264_000_000);
+    expect(p.budget.taxLine + p.budget.overMax).toBe(274_000_000);
   });
 
   it("waits on an answer target nobody has bid on, holding his place in the budget", () => {
@@ -253,8 +256,9 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
 });
 
 describe("the ceiling counts every bid already out, whatever the order (audit B-04)", () => {
-  // The live bid list of Dec 16 2026: Sale, Laureano, Happ, Arozarena, Bohm, ... FODS's Dec 10 payroll, $9.2M of tenders.
-  const p = validateOffseasonMovesPlan(live);
+  // The bid list of Dec 16 2026 (fixtures/baseball/offseason-moves-2026-12-16.json, before the $274M ceiling): Sale,
+  // Laureano, Happ, Arozarena, Bohm, ... FODS's Dec 10 payroll, $9.2M of tenders.
+  const p = validateOffseasonMovesPlan(dec16);
   const GW = p.team.name;
   const ceiling = p.budget.taxLine + p.budget.overMax;
   const tenders = p.tenders.tender.reduce((t, x) => t + x.expected, 0);

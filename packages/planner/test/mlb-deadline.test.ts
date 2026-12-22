@@ -39,12 +39,12 @@ const realConfig = () => parseDeadlineConfig(repoJson("leagues/baseball/deadline
 const at = (day: string) => new Date(`${day}T17:00:00Z`); // 9 or 10 AM Pacific
 
 describe("the rules file", () => {
-  it("parses, with the working dates, Kyle's $20M over the line and the realism floors", () => {
+  it("parses, with the working dates, Kyle's $30M over the line and the realism floors", () => {
     const c = realConfig();
     expect(c.season).toBe(2027);
     expect(c.dates.deadline).toBe("2027-07-14");
     expect(c.dates.openingDay).toBe("2027-03-24");
-    expect(c.money.taxLine + c.money.overMax).toBe(264_000_000);
+    expect(c.money.taxLine + c.money.overMax).toBe(274_000_000);
     expect(c.money.pickPenaltyOver).toBe(40_000_000);
     expect(c.realism.noFutureDumps).toBe(true);
     expect(c.myTeam.name).toBe(ME);
@@ -272,9 +272,9 @@ describe("the buy offers", () => {
   });
 
   it("sends salary that ends this year back when the room is gone, and buys nothing that would pass the ceiling", () => {
-    const tight = buildDeadlinePlan(input("2027-06-20", 263_900_000));
+    const tight = buildDeadlinePlan(input("2027-06-20", 273_900_000));
     for (const o of tight.buy) {
-      expect(o.payrollAfter).toBeLessThanOrEqual(264_000_000);
+      expect(o.payrollAfter).toBeLessThanOrEqual(274_000_000);
       expect(o.give.some((g) => g.name === "Gee Expiring")).toBe(true);
     }
     expect(tight.turnedDown?.["buy: over the money ceiling"]).toBeGreaterThan(0);
@@ -285,12 +285,12 @@ describe("the buy offers", () => {
     const me = i.rosters!.teams.find((t) => t.team === ME)!;
     const unread: DeadlineInput = { ...i, rosters: { ...i.rosters!, teams: i.rosters!.teams.map((t) => (t === me ? { ...t, financials: { "Luxury Tax Limit": t.financials["Luxury Tax Limit"]! } } : t)) } };
     const p = buildDeadlinePlan(unread);
-    expect(p.money).toMatchObject({ notRead: true, payroll: 0, room: 0, ceiling: 264_000_000 });
+    expect(p.money).toMatchObject({ notRead: true, payroll: 0, room: 0, ceiling: 274_000_000 });
     expect(p.buy).toEqual([]);
     expect(p.sell).toEqual([]);
     expect(p.pitch).toEqual([]);
     expect(p.sections.find((x) => x.id === "money")!.lines.join(" ")).toMatch(/Payroll not read/);
-    expect(JSON.stringify(p.sections)).not.toMatch(/\$264\.00M of room/);
+    expect(JSON.stringify(p.sections)).not.toMatch(/\$274\.00M of room/);
     // The same day with the row read: offers again.
     expect(buildDeadlinePlan(i).buy.length).toBeGreaterThan(0);
   });
