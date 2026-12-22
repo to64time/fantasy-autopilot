@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 7d (the lookups' read-only login and the database's time limits) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-rd7qwd`
+- Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread has item 2, "a read-only login for lookups and a
+  time limit on slow commands" (audit S-01's other half and R-11's role-level default).
+- Read from the live database first (reads only): the app, the migrations and the Supabase connector all sign in as
+  `postgres` (not a superuser; it may create roles, has BYPASSRLS and may grant `pg_read_all_data` and `pg_monitor`);
+  its limits were the server's 2 minutes a statement and nothing for lock waits or open transactions;
+  `pg_stat_statements` since Oct 19 (nothing evicted): the app's slowest statement 0.9 s, a session's lookup 4.6 s;
+  every transaction in the code is database-only, so 60 s for a transaction left open cuts no job. The query endpoint
+  runs a multi-statement text as one implicit transaction and returns the last statement's rows, and `set transaction
+  read only` there refuses a write (`select ... for update` probe, which locks nothing either way).
+- Built: the guard's `updatedInput` rewrites an allowed read into `set transaction read only; set local
+  statement_timeout = '30s'; set_config('role', 'fa_lookup', true)` (only when the role exists and may be used), then
+  the read; catalog views and read-only `pg_` functions no longer ask. Migration 0021 (custom, every statement safe to
+  run twice): `fa_lookup` (NOLOGIN, BYPASSRLS, `pg_read_all_data`, `pg_monitor`; the login gets SET, not INHERIT;
+  skipped with a notice for a login that may not make it) and the login's 60 s / 30 s / 60 s. Tests: `lookup-role.test.ts`
+  runs the migrations as a Supabase-like owner and as a plain one in PGlite and checks a function that writes, called as
+  a "read", is refused twice over.
+- Waiting on Kyle: his OK to apply 0021 by hand (with drizzle's record, so the Deploy jobs check stays green), then the
+  merge. Not done: S-13 (the runs workflow on any branch), not part of his item.
+
 ## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
   folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude
