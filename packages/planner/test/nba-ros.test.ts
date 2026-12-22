@@ -3,7 +3,7 @@ import type { NbaGame, NbaPlayerGame } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { availabilityFactor, dailyExpectation, nbaRestOfSeason, remainingGames } from "../src/nba";
+import { GTD_CUE_FACTOR, availabilityFactor, dailyExpectation, gtdCommentCue, nbaRestOfSeason, remainingGames } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
 const fit = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
@@ -66,5 +66,32 @@ describe("NBA rest of season", () => {
     const rate = untagged.pPlay;
     expect(rate).toBeLessThan(1);
     expect(gtd.pPlay).toBeCloseTo((0.5 + 6 * rate) / 7, 6);
+  });
+});
+
+describe("GTD comment cue (docs/NBA-MODEL.md, Round 6)", () => {
+  it("reads the cue word, doubtful first, case-blind", () => {
+    expect(gtdCommentCue("Young (ankle) is listed as probable for Friday's game.")).toBe("probable");
+    expect(gtdCommentCue("Johnson is QUESTIONABLE for Saturday's matchup.")).toBe("questionable");
+    expect(gtdCommentCue("Doubtful, though he was questionable earlier in the day.")).toBe("doubtful");
+    expect(gtdCommentCue("Capela will be re-evaluated in two weeks.")).toBeUndefined();
+  });
+
+  it("applies the cue only to GTD, and keeps 0.5 without one", () => {
+    expect(availabilityFactor("GTD", "listed as probable")).toBe(GTD_CUE_FACTOR.probable);
+    expect(availabilityFactor("GTD", "questionable vs. BOS")).toBe(GTD_CUE_FACTOR.questionable);
+    expect(availabilityFactor("GTD", "doubtful")).toBe(GTD_CUE_FACTOR.doubtful);
+    expect(availabilityFactor("GTD", "game-time decision")).toBe(0.5);
+    expect(availabilityFactor("GTD")).toBe(0.5);
+    expect(availabilityFactor("OUT", "probable to return next week")).toBe(0);
+    expect(availabilityFactor("unknown", "probable")).toBe(0.75);
+  });
+
+  it("carries the comment into today's expectation and the rest of season's next game", () => {
+    const injury = { asOf: "2026-11-01", athleteId: "x", name: "T", position: "G", status: "Day-To-Day", fantasyStatus: "GTD" as const, comment: "T (knee) is doubtful for Sunday's game." };
+    const daily = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date("2026-11-01T23:30:00Z"), fit, injury });
+    expect(daily.availability).toBe(GTD_CUE_FACTOR.doubtful);
+    const [ros] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "t", name: "T", position: "G", history, team: "ATL", injury }] });
+    expect(ros!.note).toMatch(/GTD \(next game 0\.03, assumed\)/);
   });
 });

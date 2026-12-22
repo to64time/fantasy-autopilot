@@ -441,6 +441,11 @@ Once the daily GM session runs (below), start from the later of this time and th
   lineups `auto`.
 
 ## Broken or waiting
+- **The model review's changes** (Session 5l, PR on `claude/project-thread-vdcbh9`; report
+  `docs/reviews/model-review-2026-12.md`): the watchdog's 24 h roster-import alert, the source grade's same-week fix,
+  the NBA GTD comment cue (G1; forward check Dec 6 – Jan 4, then monthly re-learn) and Sleeper / ESPN projections in
+  the NFL source log. Live once merged and Actions → Deploy jobs has run. **ATMFL's three Yahoo scheduled tasks are
+  paused** (they set lineups outside the ledger); resume only on Kyle's say-so.
 - **The nightly league map crashed Sun Dec 6 and Mon Dec 7, 11:39 PM PST** (`hawks-league`, TASK_PROCESS_OOM_KILLED):
   the college watch list (PR #213) read four seasons of college box scores whole, about 1.4 GB a season, on the 1 GB
   machine. **Fixed** by PR #226 (only the 19 columns it uses; the same list), merged and deployed Tue Dec 8, 7:15 AM

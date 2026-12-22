@@ -367,6 +367,14 @@ session log (`docs/history/`) has the conversations.
   that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE
   is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
   `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
+- **"start doing all hte changes"** (about 1:27 PM PST, Session 5l), after the December model review
+  (`docs/reviews/model-review-2026-12.md`) asked which of its recommendations to build: read as the four recommended
+  options. **A1** ATMFL's three Claude scheduled tasks that set the Yahoo lineup outside the ledger
+  (`yahoo-ff-daily-scan`, `yahoo-ff-gameday-check`, `yahoo-ff-primetime-check`) paused, not deleted. **B1** the watchdog
+  tells a roster import older than 24 h, and the source grade skips other-week import runs (`docs/MODEL.md` → E →
+  Changes). **C1** a GTD player's P(plays) by ESPN's comment cue, probable 0.95 / questionable 0.56 / doubtful 0.03, no
+  cue 0.5 (`docs/NBA-MODEL.md` → G1, forward check through Jan 4). **D1** Sleeper's and ESPN's NFL projections logged
+  in the source log (not graded, no decision reads them); Fantrax's NBA projections not built (see the session log).
 - The Slack read (about 6:05 PM PST, project thread): "if people talk about joining other leagues let me know it doesnt
   matter the sport" (a push of kind `other-league`, `nba/other-leagues.ts`), and "be careful when scaning the general
   chat some of the talk is about the real NBA and some of the chat is about this league" (`talkTopic`: an open
