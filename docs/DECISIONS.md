@@ -367,6 +367,14 @@ session log (`docs/history/`) has the conversations.
   that the CBA's check passes taken alone, best for his lineup this season first, on the Trades page only while the DPE
   is approved and unused, until Jan 15. `@fa/planner` `dpePickups` (`Brainstorm.dpePickups`), the Trades page's
   `DpePickups` section; `docs/TRADE-BRAINSTORM.md` → The DPE pickup list.
+- **"start doing all hte changes"** (about 1:27 PM PST, Session 5l), after the December model review
+  (`docs/reviews/model-review-2026-12.md`) asked which of its recommendations to build: read as the four recommended
+  options. **A1** ATMFL's three Claude scheduled tasks that set the Yahoo lineup outside the ledger
+  (`yahoo-ff-daily-scan`, `yahoo-ff-gameday-check`, `yahoo-ff-primetime-check`) paused, not deleted. **B1** the watchdog
+  tells a roster import older than 24 h, and the source grade skips other-week import runs (`docs/MODEL.md` → E →
+  Changes). **C1** a GTD player's P(plays) by ESPN's comment cue, probable 0.95 / questionable 0.56 / doubtful 0.03, no
+  cue 0.5 (`docs/NBA-MODEL.md` → G1, forward check through Jan 4). **D1** Sleeper's and ESPN's NFL projections logged
+  in the source log (not graded, no decision reads them); Fantrax's NBA projections not built (see the session log).
 - The Slack read (about 6:05 PM PST, project thread): "if people talk about joining other leagues let me know it doesnt
   matter the sport" (a push of kind `other-league`, `nba/other-leagues.ts`), and "be careful when scaning the general
   chat some of the talk is about the real NBA and some of the chat is about this league" (`talkTopic`: an open
@@ -423,11 +431,6 @@ session log (`docs/history/`) has the conversations.
 - On the plan's NFL veto question: **"keep hype season on my approvel for this year. next year we will go to auto"**:
   every HypeSeason lineup still waits for his Approve through the 2026 playoffs (`set_lineup` stays `recommend`); in
   2027 lineups go to auto (the plan's Phase 5). No code change now.
-
-**Dec 21** (Mon, 8:55 PM PST; the project chat, then the thread "Find Gwinnett's next trades")
-- "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
-  Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
-  U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
 
 ## As CLAUDE.md worded the teams until Nov 19 2026
 
@@ -825,6 +828,10 @@ Kept verbatim so nothing of the old wording is lost.
   only in a PR. Ask Memphis ships as a draft he sends himself (`autopilot.json` `commish_question: kyle`); sending it
   from his Slack on his Approve waits for his word, as CLAUDE.md allows only the pitches and counter replies. Lives in
   `docs/ADMIN-DESK.md`.
+- On the card "How should Ask Memphis reach the commissioner?" (2:18 PM PST): **"Send on my Approve"** ("One tap
+  sends it from your Slack as you, no Claude tag, like trade pitches"). `autopilot.json` `commish_question: approve`,
+  `leagues.json` hawks `league_message: approve`; CLAUDE.md's Slack rule lists the DM beside the pitches and counter
+  replies. Replaces the draft-only start above.
 
 **Dec 8** (Tue, about 2:14-3:01 PM PST; a project thread, Session 6a: the 2027 offseason tools)
 - **"lets do 1 and 3"** (2:14 PM, to the coordinator's list): 3 = the 2027 offseason tools, qualifying offers, a
@@ -1192,3 +1199,16 @@ Kept verbatim so nothing of the old wording is lost.
   answer, the coordinator's call the same evening on the recommendation (easy to flip): expiring vets bring back swaps,
   not protected 1sts, keeping the Dec 8 rule of no first for an expiring deal (`pickTerms.protectedForExpiring`
   false). The protections offered (top 5 and top 10), the four drafts and two swaps a team are the build's picks.
+
+**Dec 21** (Mon, 8:54 PM PST; the project chat, then the thread "Merge the two leftover pull requests")
+- "merge both", to the coordinator's list of two PRs never merged: #229 (the model review's changes, carrying #208) and
+  #232 (Ask Memphis sent on his Approve). Merged together, each brought up to date with main. Not Kyle's own answer, the
+  coordinator's call on the session's recommendation (easy to flip): #229 without its live Sleeper / ESPN reads (review
+  D1), so the jobs make no direct ESPN request from Trigger.dev's cloud (`docs/MODEL.md` → E → Changes). Merging #232
+  sends nothing: each Ask Memphis DM still waits for his Approve, which works once Set up database writes hawks
+  `league_message: approve`.
+
+**Dec 21** (Mon, 8:55 PM PST; the project chat, then the thread "Find Gwinnett's next trades")
+- "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
+  Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
+  U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
