@@ -19,7 +19,8 @@ export const DB_CONNECT_TIMEOUT_S = 15;
  * seconds to connect unless told otherwise. A value in the address's query (`idle_timeout`, `connect_timeout`: driver
  * options, never sent to the server; the site sets its own, apps/web/lib/db.ts) wins. An idle connection closed here
  * is opened again by the next query, so a task that waits minutes on a browser between two queries loses nothing.
- * The server-side limits on waits are set per transaction (`boundWaits` in ./locks), which works through a pooler.
+ * The server-side limits on waits are set per transaction (`boundWaits` in ./locks), which works through a pooler,
+ * and on the login itself (migration 0021: 60 s a statement, 30 s for a lock, 60 s for a transaction left open).
  */
 export function driverTimeouts(url: string): { idle_timeout?: number; connect_timeout?: number } {
   let query: URLSearchParams;
