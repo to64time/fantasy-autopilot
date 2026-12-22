@@ -1228,3 +1228,9 @@ Kept verbatim so nothing of the old wording is lost.
 - "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
   Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
   U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.
+
+**Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Group the Hawks page tabs")
+- "do all 4", to the coordinator's list of builds left (item 4: "Hawks page cleanup: group the tabs so the page is
+  easier to use on your phone"; audit U-04). His word for this one Hawks build (Dec 11: "dont do anything for the
+  hawks"). The groups are the build's pick, shown to him in phone-size pictures before the merge (easy to change in
+  `apps/web/lib/league-tabs.ts`): Week, Trades, Money, Future, More.

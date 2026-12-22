@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 7d (the Hawks' tabs in groups, audit U-04) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-toxloh`
+- Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread had item 4, grouping the Hawks' tabs (U-04's
+  other half, the scroll to the current tab and the fade, was done in the audit's leftovers).
+- Built: `apps/web/lib/league-tabs.ts` (each league's tabs by sport; the Hawks' in five groups) and
+  `components/TabGroups.tsx` (a row of group buttons in a grid that always fits, the open group's pages under it as the
+  band's chips; a group button switches the row without a page load; `aria-expanded`, `aria-current`). The layout picks
+  grouped or one strip; `NavLinks` shares `isCurrent`. Tests: `apps/web/test/league-tabs.test.ts` (every page folder in
+  exactly one group, the open group and marked page, the other teams' strips).
+- Checked on a local copy of the site (a throwaway Postgres, `pnpm db:seed`, `next dev`) at 320, 375, 393, 430 and 1280
+  px: the groups never scroll or cut off; at 320 px a group of four pages wraps its last chip to a second line. The
+  pictures for Kyle: `/mnt/project-files/hawks-tabs/hawks-tabs-phone.png` (now vs new, iPhone size, no live data).
+
 ## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
   folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude
