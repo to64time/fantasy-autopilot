@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
+- Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
+  folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude
+  app cannot be driven by computer use; he ran `cd $HOME\fantasy-autopilot; claude remote-control`, which made the
+  folder its own environment, then signed in to Trigger.dev again (the CLI login had expired; the first try was a 403
+  in Chrome until he signed in at cloud.trigger.dev). **Deployed: Trigger.dev production 20261222.1 from main c32b14b,
+  about 8:13 PM PST, 28 tasks (8 scheduled), no task warnings**, from a separate worktree `C:\Users\Stack\fa-deploy`
+  (kept); his checkout and the Yahoo loop untouched. The threads waiting on it were told. Not chased: `pnpm db:check`
+  with the PC's `.env` URL reported all 21 migrations missing although production has them.
+- Kyle, 8:55 PM PST, to the coordinator's four questions: "1. yes 2. yes 3. no 4. just do joe" (4 is the trades thread's).
+  1 (S-01): `.claude/settings.json` drops the allow rule for `execute_sql` and runs `.claude/hooks/sql-guard.mjs`: a
+  read-only statement and the GM session's hand-off run without asking, every other statement asks him. This thread's
+  reading of his yes: reads keep his Oct 29 rule. 2: `expireStaleByHand` in `@fa/db`, run in `hawks-execute`'s pass:
+  an `alerted` row expires 7 days after it was first alerted; `contract` rows (deadline reminders, fee rows) are kept
+  (this build's pick: they end by their own rule). 3: no "sign out everywhere"; nothing built.
+- Checks: `pnpm check` in the container (see the PR).
 ## Session 7b (the two leftover PRs) — Mon Dec 21, 2026, about 8:55-9:40 PM PST: the branch `claude/project-thread-mc3dek`
 - Kyle, 8:54 PM PST: "merge both" (PR #229, the model review's changes with #208 under it, stalled since Dec 8; PR
   #232, Ask Memphis on his Approve, held since he paused Hawks builds on Dec 11).

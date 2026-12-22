@@ -8,6 +8,7 @@ import {
   actions,
   applyDecision,
   expireLapsed,
+  expireStaleByHand,
   expireOpen,
   clearPause,
   history,
@@ -551,5 +552,31 @@ describe("expireLapsed (audit B-02)", () => {
     expect(await expireLapsed(db, now, { exceptTypes: ["set_lineup"] })).toEqual([]);
     expect(await expireLapsed(db, now, { leagueId: "someone-else" })).toEqual([]);
     expect(await expireLapsed(db, now, { leagueId: "hypeseason" })).toEqual([lapsedLineup]);
+  });
+});
+
+describe("expireStaleByHand (Kyle, Dec 21 2026: by-hand reminders clear after 7 days)", () => {
+  it("expires alerted rows a week after they were first alerted, never a contract row, and a note does not restart the clock", async () => {
+    const period = { season: 2026, week: 33 };
+    const make = async (name: string, type: "add_drop" | "contract", to: "alerted" | "awaiting_approval") =>
+      (await recordIntent(db, { leagueId: "hypeseason", period, type, payload: { add: name }, actor: "planner", firstStep: { to, actor: "notifier" } })).action.id;
+    const byHand = await make("s1", "add_drop", "alerted");
+    const noted = await make("s2", "add_drop", "alerted");
+    const contract = await make("s3", "contract", "alerted");
+    const ask = await make("s4", "add_drop", "awaiting_approval");
+    const statusOf = async (id: string) => (await db.select().from(actions).where(sql`${actions.id} = ${id}`))[0]!.status;
+    const day = 86_400_000;
+    // Six days on: nothing is old enough.
+    expect(await expireStaleByHand(db, new Date(Date.now() + 6 * day))).toEqual([]);
+    expect(await recordNote(db, { actionId: noted, status: "alerted", actor: "notifier", note: "nudged again" })).toBe(true);
+    const expired = await expireStaleByHand(db, new Date(Date.now() + 8 * day));
+    expect(expired).toEqual(expect.arrayContaining([byHand, noted]));
+    expect(expired).not.toContain(contract);
+    expect(expired).not.toContain(ask);
+    expect(await Promise.all([byHand, noted, contract, ask].map(statusOf))).toEqual(["expired", "expired", "alerted", "awaiting_approval"]);
+    expect((await history(db, byHand)).at(-1)).toMatchObject({ fromStatus: "alerted", toStatus: "expired", actor: "policy", note: "by hand, not done in 7 days" });
+    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day))).toEqual([]);
+    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [], leagueId: "someone-else" })).toEqual([]);
+    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [] })).toContain(contract);
   });
 });

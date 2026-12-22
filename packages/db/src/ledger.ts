@@ -485,6 +485,42 @@ export async function expireLapsed(db: Db, now: Date, opts: { leagueId?: string;
   return expired;
 }
 
+/** A by-hand reminder Kyle has not answered clears itself after this many days (Kyle, Dec 21 2026: "2. yes"). */
+export const BY_HAND_DAYS = 7;
+/**
+ * Move kinds whose by-hand rows close by their own rule and are never swept: `contract` (a contract deadline's
+ * reminders end with the deadline, a trade's fee row only when FODS shows it paid).
+ */
+export const BY_HAND_KEPT: readonly ActionType[] = ["contract"];
+
+/**
+ * Close the by-hand reminders nobody answered (audit B-02's second half): every `alerted` row that first became
+ * `alerted` more than `days` ago becomes `expired` (actor "policy"). A note on the row does not restart its clock.
+ * `exceptTypes` leaves move kinds out. Returns the ids expired.
+ */
+export async function expireStaleByHand(db: Db, now: Date, opts: { days?: number; leagueId?: string; exceptTypes?: readonly ActionType[] } = {}): Promise<string[]> {
+  const days = opts.days ?? BY_HAND_DAYS;
+  const cutoff = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const except = opts.exceptTypes ?? BY_HAND_KEPT;
+  const rows = await db
+    .select({ id: actions.id })
+    .from(actions)
+    .where(
+      and(
+        eq(actions.status, "alerted"),
+        sql`(select min(e.at) from action_events e where e.action_id = ${actions.id} and e.to_status = 'alerted' and e.from_status is distinct from 'alerted') < ${cutoff}::timestamptz`,
+        opts.leagueId !== undefined ? eq(actions.leagueId, opts.leagueId) : undefined,
+        except.length ? notInArray(actions.type, [...except]) : undefined,
+      ),
+    );
+  const expired: string[] = [];
+  for (const r of rows) {
+    const t = await transition(db, { actionId: r.id, from: "alerted", to: "expired", actor: "policy", note: `by hand, not done in ${days} days` });
+    if (t.ok) expired.push(r.id);
+  }
+  return expired;
+}
+
 /** Open actions for a league (anything not terminal), filtered in SQL rather than after loading every row. */
 export async function openActions(db: Db, leagueId: string): Promise<Action[]> {
   return db

@@ -14,7 +14,7 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy, pacificStamp } from "@fa/core";
-import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -297,6 +297,14 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
       if (lapsed.length) logger.info("expired asks not approved in time", { reason, expired: lapsed });
     } catch (e) {
       logger.warn("hawks execute: the sweep of lapsed asks failed", { error: (e as Error).message });
+    }
+    // By-hand reminders nobody answered in a week clear themselves (Kyle, Dec 21 2026), every league's; contract
+    // deadlines and fee rows keep their own rule (`BY_HAND_KEPT`). Never fails the pass.
+    try {
+      const stale = await expireStaleByHand(db, new Date());
+      if (stale.length) logger.info("expired by-hand reminders older than a week", { reason, expired: stale });
+    } catch (e) {
+      logger.warn("hawks execute: the sweep of old by-hand reminders failed", { error: (e as Error).message });
     }
     const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
     if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });

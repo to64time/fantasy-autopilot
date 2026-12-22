@@ -1200,6 +1200,22 @@ Kept verbatim so nothing of the old wording is lost.
   not protected 1sts, keeping the Dec 8 rule of no first for an expiring deal (`pickTerms.protectedForExpiring`
   false). The protections offered (top 5 and top 10), the four drafts and two swaps a team are the build's picks.
 
+**Dec 21** (Mon, 7:52 PM PST; the thread "Audit the fantasy-autopilot repo")
+- "take over and get it done": the audit's jobs deploy from his PC (his card of Dec 21, "Deploy from my PC"). Done at
+  8:13 PM PST: Trigger.dev 20261222.1 from main c32b14b. For the next PC deploy: `claude remote-control` run in the
+  repo's folder makes it reachable; the deploy copy is `C:\Users\Stack\fa-deploy`.
+
+**Dec 21** (Mon, 8:55 PM PST; the project chat, answering the coordinator's four questions on the audit's open choices)
+- "1. yes" to "Live database: Should I ask you each time before running a command directly on it?" (audit S-01).
+  Changes the Oct 29 rule ("do this automatically and not ask me ... every single time") for anything that can change
+  the database: reads still run without asking (this build's reading of his yes), the daily GM session's hand-off
+  statement too, every other statement asks him. `.claude/settings.json`, `.claude/hooks/sql-guard.mjs`, CLAUDE.md →
+  Where sessions run.
+- "2. yes" to "Old to-dos: Should reminders for things you do by hand clear themselves after 7 days?": `@fa/db`
+  `expireStaleByHand` (`BY_HAND_DAYS`), run in `hawks-execute`'s pass. Not his words, the build's pick: `contract` rows
+  (contract deadline reminders, a trade's fee row) are kept, since they end by their own rule.
+- "3. no" to "Sign out everywhere: Do you want a button that logs every device out of the site?". Not built.
+
 **Dec 21** (Mon, 8:54 PM PST; the project chat, then the thread "Merge the two leftover pull requests")
 - "merge both", to the coordinator's list of two PRs never merged: #229 (the model review's changes, carrying #208) and
   #232 (Ask Memphis sent on his Approve). Merged together, each brought up to date with main. Not Kyle's own answer, the
