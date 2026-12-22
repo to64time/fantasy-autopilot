@@ -6,6 +6,9 @@ down, price each GM separately, price the contract too, give a range, test it on
 like all these". This file is the study that decides whether market values replace today's in the trade ideas, written
 before it runs, and then what it found.
 
+**Result (Dec 22 2026): MV failed both gates (below), so today's values stay; MV-c, the frozen fit on the next 10
+trades, decides whether it ever ships.**
+
 ## Why
 
 Every Hawks trade idea, pitch and grade prices both sides with our own projection: this season's rest-of-season points
@@ -81,3 +84,42 @@ Written and pushed before `pnpm backtest:nba:market --record` runs; nothing belo
   sd (n − 1); `σ` is the root mean square of the signed left-out errors about 0 (which side is "A" is the feed's order,
   so the errors' sign means nothing); the price of a 1st takes "half this season" as half a counted season, 30.75
   games; G2 compares the sides' values as they are, before the 0.1 floor.
+
+## MV: what it found (run Tue Dec 22 2026, 11:25 AM PST, commit 817c1b2, once)
+
+`pnpm backtest:nba:market --record` → `docs/backtest/nba-market.json`. **MV fails both gates: today's values stay.**
+
+| | held out, mean \|ln ratio\| | typical miss | fit on all 18 |
+|---|---|---|---|
+| B0, today's values | 0.442 | ×1.56 | (nothing fit) |
+| M1 | 0.381 | ×1.46 | `R` 0, `α` 3, `P2` 0.5, `k` 9.63e-5 |
+| M-now | **0.320** | ×1.38 | `R` 0, `α` 2.5, `P2` 0.5, `c` 2, `k` 2.96e-4 |
+| M-sal | 0.381 | ×1.46 | the same as M1: `λ` 0 in every fold |
+
+- **Variants:** M-now kept (beats M1 by 0.061, SE 0.040); M-sal not (0.000: the contract never helped). M = M-now.
+- **G1, the trades: FAIL.** B0 − M = 0.122 per trade, SE 0.126 (0.97 SE, short of the bar).
+- **G2, the offers: FAIL.** M agrees with 4 of the 8 DM answers, B0 with 5 (O1 Fox, O3 Kuzma and O4 Zuby offers read
+  as bad for the GM who made them; O6 Thybulle pass read right by M only).
+- **Reported:** `σ` 0.466, so one trade's fair price is known to about ×1.6 either way (ask ×1.25, walk-away ×0.80);
+  a 1st = 13.7 points a game under M-now (which, failing, means little).
+- **Each trade** (A's side over B's: 1 is even): B0's worst misses were picks cut off at the window (T11 Isaiah Jackson
+  for two far 2nds and two players worth nothing: ×6.0; M ×1.1) and stars (T7 Morant ×3.1, M ×2.4; T5 George ×2.4, M
+  ×1.2). M's new misses are where a team took the better star for depth (T6 Bridges for Garland ×0.97 → ×0.51, T13
+  Anunoby ×0.85 → ×0.44, T12 LaVine ×0.55 → ×0.48).
+- **Read, not findings (the study failed):** the fit sits on its grid's edges (`R` 0, `α` 2.5-3, `P2` 0.5), so this form
+  does not describe these trades well; contracts explained nothing in them; and neither model reads the GMs' 8 answers
+  better than a coin. 18 trades are too few to tell a ×1.4 model from a ×1.6 one.
+
+## MV-c: the frozen fit on the next 10 trades, pre-registered (Dec 22 2026, 11:30 AM PST, before any of them)
+
+The clean check above, now with a gate, so a market value can still earn its place on trades no one has seen.
+
+- **Data:** the next 10 trades in the FODS feed in #woj-bombs after Tue Dec 22 2026 11:25 AM PST, built as the first 18
+  were (each asset with the `hawks-league` snapshot of the night before, salaries from the contracts board in force
+  that night, a player not in that night's values counted as nothing), appended to a new file
+  `fixtures/hawks/market/league-trades-<date of the 10th>.json`. A trade the commissioner reverses is left out.
+- **Models, nothing refit:** B0 as in MV, and the frozen M-now fit in `docs/backtest/nba-market.json` → `fit`.
+- **Gate:** on the 10 alone, the frozen fit's mean `|ln ratio|` below B0's by more than one SE of the paired
+  difference (sample sd, n = 10). The DM answers that come in meanwhile are reported, not gated.
+- **Then:** a pass ships the frozen fit as `nba-market-v1` into the ideas, pitches, counters and deadline targets, with
+  the range from MV's `σ`; a fail drops this market form, and today's values stay.

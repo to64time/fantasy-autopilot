@@ -1259,3 +1259,11 @@ Kept verbatim so nothing of the old wording is lost.
   and `pnpm lint` in `pnpm check`. Not his words, the build's picks: ESLint with typescript-eslint (typed promise rules)
   over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
   9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.
+
+**Dec 22** (Tue, 11:04-11:08 AM PST; the project chat, then the thread "Get Hawks trade values right")
+- Trade values: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
+  values. lets brainstrom how we can do this correctly" (the Essengue price of two firsts); to the coordinator's six
+  ideas (price from the league's real trades, learn from offers GMs turned down, price each GM separately, price the
+  contract too, give a range of ask, fair and walk-away, test on past trades and never use what cannot come close):
+  "ok i like all these". The test came first: MV (`docs/NBA-MARKET-VALUES.md`) failed both gates, so today's values
+  stay; MV-c, the frozen fit on the next 10 league trades, decides whether a market value ever ships.
