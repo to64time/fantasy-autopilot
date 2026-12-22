@@ -53,7 +53,7 @@ const configSchema = z.object({
     playoffs: z.object({ divisionWinners: z.number().int().positive(), wildcards: z.number().int().nonnegative() }),
     preseason: z.enum(["compete", "retool", "rebuild"]),
   }),
-  money: z.object({ taxLine: z.number().positive(), overMax: z.number().nonnegative(), pickPenaltyOver: z.number().positive(), minSalary: z.number().positive() }),
+  money: z.object({ taxLine: z.number().positive(), overMax: z.number().nonnegative(), overMaxDecided: z.string().optional(), pickPenaltyOver: z.number().positive(), minSalary: z.number().positive() }),
   value: z.object({ pricePerPar: z.number().positive(), weights: directionMap(weights), prospectShare: directionMap(z.number().nonnegative()), arbShare: z.record(z.string(), z.number()) }),
   buy: z.object({ minGainPar: z.number().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), perPlayer: z.number().int().positive(), maxGive: z.number().int().min(1).max(2), rentalsFirst: z.boolean(), ballast: z.number().int().nonnegative().default(8), ballastMinM: z.number().nonnegative().default(0.5) }),
   sell: z.object({ restWeight: z.number().min(0).max(1).default(0.3), minAge: z.number(), maxYearsAfter: z.number().int().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), maxGet: z.number().int().min(1).max(2), noFutureToDivision: z.boolean() }),
@@ -318,6 +318,8 @@ export interface DeadlineOffer {
   payrollAfter: number;
   /** A division buyer the player would help (buy offers): taking him first keeps him from them. */
   keepsFrom?: { team: string; par: number };
+  /** The talent the partner gets over the talent it sends (controlled years, salary aside; the realism floor's reading). */
+  partnerTalentRatio?: number;
   notes: string[];
 }
 
@@ -445,6 +447,8 @@ interface Pkg {
   payroll: number;
   /** Gwinnett's lineup PAR change over a full season (buy offers). */
   lineup?: number;
+  /** The talent the partner gets over the talent it sends (controlled years, salary aside). */
+  talentRatio?: number;
 }
 
 /** The best of the packages both teams take: the larger of the two smaller gains, then fewer players, then Gwinnett's gain. */
@@ -549,7 +553,8 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       const partner = set.reduce((s, q) => s + q.pRecv, 0) - giveP;
       if (gw < real.minGainM) { tally(ctx, "buy: Gwinnett gains too little"); continue; }
       if (partner < Math.max(real.minGainM, real.partnerShare * Math.max(0, giveP))) { tally(ctx, "buy: partner gains too little"); continue; }
-      if (set.reduce((s, q) => s + q.talent, 0) < real.talentFloor * talentX) { tally(ctx, "buy: talent floor"); continue; }
+      const partnerTalent = set.reduce((s, q) => s + q.talent, 0);
+      if (partnerTalent < real.talentFloor * talentX) { tally(ctx, "buy: talent floor"); continue; }
       const neutral = neutralX - set.reduce((s, q) => s + q.neutral, 0);
       if (neutral > real.lopsidedM) { tally(ctx, "buy: lopsided"); continue; }
       const payroll = x.salary * r.left - set.reduce((s, q) => s + q.rest, 0);
@@ -559,7 +564,7 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       const sentIds = new Set(set.map((q) => q.s.id));
       const lineup = lineupTotal(withX.filter((e) => !sentIds.has(e.id)), repl) - me.base;
       if (lineup < c.buy.minGainPar) { tally(ctx, "buy: lineup not better"); continue; }
-      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll, lineup });
+      best = better(best, { sent: set.map((q) => q.s), gw, partner, neutral, payroll, lineup, ...(talentX > 0 ? { talentRatio: partnerTalent / talentX } : {}) });
     }
     if (!best) continue;
     const exactRest = best.lineup ?? 0;
@@ -586,6 +591,7 @@ export function buyOffers(ctx: DealContext): DeadlineOffer[] {
       payrollChange: Math.round(best.payroll),
       payrollAfter: Math.round(ctx.payroll + best.payroll),
       ...(keepsFrom && keepsFrom.par >= c.buy.minGainPar ? { keepsFrom: { team: keepsFrom.team, par: Math.round(keepsFrom.par) } } : {}),
+      ...(best.talentRatio != null ? { partnerTalentRatio: round2(best.talentRatio) } : {}),
       notes,
     });
   }
@@ -643,12 +649,13 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         const bGives = set.reduce((t, q) => t + Math.max(0, q.bCost), 0);
         if (gw < real.minGainM) { tally(ctx, "sell: Gwinnett gains too little"); continue; }
         if (partner < Math.max(real.minGainM, real.partnerShare * bGives)) { tally(ctx, "sell: partner gains too little"); continue; }
-        if (talentS < real.talentFloor * set.reduce((t, q) => t + q.talent, 0)) { tally(ctx, "sell: talent floor"); continue; }
+        const sentTalent = set.reduce((t, q) => t + q.talent, 0);
+        if (talentS < real.talentFloor * sentTalent) { tally(ctx, "sell: talent floor"); continue; }
         const neutral = set.reduce((t, q) => t + q.neutral, 0) - neutralS;
         if (neutral > real.lopsidedM) { tally(ctx, "sell: lopsided"); continue; }
         const payroll = set.reduce((t, q) => t + q.rest, 0) - s.salary * r.left;
         if (ctx.payroll + payroll > ctx.ceiling && payroll > 0) { tally(ctx, "sell: over the money ceiling"); continue; }
-        best = better(best, { sent: set.map((q) => q.a), gw, partner, neutral, payroll });
+        best = better(best, { sent: set.map((q) => q.a), gw, partner, neutral, payroll, ...(sentTalent > 0 ? { talentRatio: talentS / sentTalent } : {}) });
       }
       if (!best) continue;
       const notes = [s.rental ? "a rental: he leaves after the season anyway" : `${s.age ?? "?"} with ${s.yearsAfter} season${s.yearsAfter === 1 ? "" : "s"} left after this one`, ...spotNotes(best.sent, [s])];
@@ -666,6 +673,7 @@ export function sellOffers(ctx: DealContext): DeadlineOffer[] {
         neutralBalanceM: round2(best.neutral),
         payrollChange: Math.round(best.payroll),
         payrollAfter: Math.round(ctx.payroll + best.payroll),
+        ...(best.talentRatio != null ? { partnerTalentRatio: round2(best.talentRatio) } : {}),
         notes,
       });
     }
@@ -720,6 +728,7 @@ export function deadlineSheetOffers(offers: readonly DeadlineOffer[]): TradeShee
     mayLookLopsided: false,
     salary2027M: Math.round(o.payrollChange / 1e4) / 100,
     lineupPar2027: Math.round(o.restPar * 10) / 10,
+    ...(o.partnerTalentRatio != null ? { partnerTalentRatio: o.partnerTalentRatio } : {}),
     givesCore: [],
     priority: i + 1,
   }));
@@ -996,11 +1005,12 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
 
   if (p.money.ceiling) {
     const pctLeft = Math.round(p.readings.left * 100);
+    const ceilingCard = ceilingCardDate(c.money.overMaxDecided);
     sections.push({
       id: "money",
       title: "Money at the deadline",
       lines: p.money.notRead ? [`Payroll not read: FODS's roster page showed no Total Payroll for ${c.season} today. Kyle's ceiling is ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}); no offer is made until the payroll is read.`] : [
-        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}: his card, Dec 10 2026): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
+        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}${ceilingCard ? `: his card, ${ceilingCard}` : ""}): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
         `The CBA pays salaries per game: ${p.phase === "preview" || p.phase === "early" || p.phase === "scout" ? "at the deadline" : "today"} about ${pctLeft}% of a season is left, so a $10M player costs about ${money(10_000_000 * p.readings.left)} to take on, and a player sent away frees the same share (no refund for what was already billed).`,
         ...(p.money.room < 2_000_000 ? ["With so little room every buy sends back about as much salary as it takes on: the offers below do."] : []),
       ],
@@ -1065,4 +1075,11 @@ function mattersOf(p: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
     if (top && prev.pitch[0]?.key !== top.key) out.push(`New best ${top.kind}: ${offerLine(top)}.`);
   }
   return out;
+}
+
+/** The day of Kyle's latest card on the ceiling, the last date in `money.overMaxDecided` ("... Wed Dec 16 2026 8:56 PM
+ *  PST ..." gives "Dec 16 2026"), so the report never names an older card than the one in force. */
+export function ceilingCardDate(decided: string | undefined): string | null {
+  const last = [...(decided ?? "").matchAll(/\b([A-Z][a-z]{2}) (\d{1,2}),? (\d{4})\b/g)].at(-1);
+  return last ? `${last[1]} ${last[2]} ${last[3]}` : null;
 }

@@ -16,6 +16,7 @@ import {
   type DeadlineInput,
   type MlbDynastyFile,
   buildDeadlinePlan,
+  ceilingCardDate,
   coreOf,
   deadlineOf,
   deadlineSheetOffers,
@@ -49,6 +50,15 @@ describe("the rules file", () => {
     expect(c.realism.noFutureDumps).toBe(true);
     expect(c.myTeam.name).toBe(ME);
     expect(() => parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), {})).toThrow(/myTeam/);
+  });
+
+  it("the money line names Kyle's latest card on the ceiling, never the one it replaced", () => {
+    expect(ceilingCardDate(realConfig().money.overMaxDecided)).toBe("Dec 16 2026");
+    expect(ceilingCardDate("Kyle's card, Thu Dec 10 2026 8:32 PM PST")).toBe("Dec 10 2026");
+    expect(ceilingCardDate(undefined)).toBeNull();
+    const money = buildDeadlinePlan(input("2027-06-20", 200_000_000)).sections.find((x) => x.id === "money")!.lines.join(" ");
+    expect(money).toMatch(/\+ \$30M: his card, Dec 16 2026\)/);
+    expect(money).not.toMatch(/Dec 10/);
   });
 });
 
@@ -265,6 +275,8 @@ describe("the buy offers", () => {
     expect(o!.restPar).toBeGreaterThan(0);
     expect(o!.gwinnettGainM).toBeGreaterThanOrEqual(1);
     expect(o!.partnerGainM).toBeGreaterThanOrEqual(1);
+    // The partner gets at least the realism floor's share of the talent it sends.
+    expect(o!.partnerTalentRatio).toBeGreaterThanOrEqual(0.8);
     for (const g of o!.give) expect(["Gee Star", "Gee Old Deal"]).not.toContain(g.name);
     // Hold: nothing pitched.
     expect(p.pitch).toEqual([]);
@@ -354,6 +366,7 @@ describe("the trade agent's sheet", () => {
     expect(withDeadlinePitches(sheet, [], "2027-06-20")).toBe(sheet);
     // The deadline offers pass the agent's own sheet check.
     expect(() => parseTradeSheet({ ...sheet, offers: deadlineSheetOffers(offers) })).not.toThrow();
+    expect(deadlineSheetOffers(offers)[0]!.partnerTalentRatio).toBe(offers[0]!.partnerTalentRatio);
   });
 });
 

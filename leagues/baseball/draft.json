@@ -1,0 +1,52 @@
+{
+  "note": "The rookie draft day board's rules (docs/BASEBALL-DRAFT-DAY.md; @fa/planner mlb/draft-day.ts). Kyle, Dec 16 2026: \"lets do all of them. take your time and build them correct\" (item 6: \"Rookie draft day. A live board that updates as picks are made and suggests trading up or down\"). The FYPD takes the 2026 Rule 4 class (fixtures/models/mlb-fypd-2026.json, fa-mlb fypd). Every value here that is not the CBA's is a working reading until Justin answers (questions below); the board reads FODS's draft room over it as soon as the room shows the order and the pools.",
+  "draftYear": 2026,
+  "rounds": 6,
+  "teams": 30,
+  "order": {
+    "straight": true,
+    "slot": null,
+    "slotRange": [19, 28],
+    "evidence": "CBA (leagues/baseball/cba/aaa-cba.txt): \"Playoff teams are slotted 19-30 based on their finish in the playoffs (by regular season record). This means that the World Series runner-up will always pick #29, with the Champion picking #30.\" Justin's payouts (AAA Slack, Sep 30 2026): Gwinnett a division winner; Worcester champion, Oklahoma City runner-up. So Gwinnett picks 19-28 until FODS's room shows the order. The CBA names no snake: the same slot each round."
+  },
+  "pool": {
+    "amount": null,
+    "evidence": "CBA: \"teams are allotted a bonus pool of money (based on draft slot)... The signing bonus (based on real life dollar figures) is then taken from this pool... Any draft selection that puts your bonus pool allotment in the negative will be reversed with the loss of the draft pick in question.\" No table: the board reads the real 2026 draft's slot values at Gwinnett's overall picks (about $8.0M at slot 25) until FODS's room or Justin gives the number; set amount by hand when known."
+  },
+  "cbPicks": {
+    "addPool": true,
+    "evidence": "CBA: \"Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.\" Whether such a pick brings its slot's money into the pool (as in MLB) is not written: a question for Justin; read as yes."
+  },
+  "availability": {
+    "sigma": 0.5,
+    "priorPicks": 20
+  },
+  "sims": 200,
+  "candidates": 10,
+  "unit": 25000,
+  "reads": {
+    "everyMinutes": 60,
+    "onDeckMinutes": 15,
+    "onDeckPicks": 3,
+    "fromHourPT": 7,
+    "toHourPT": 23,
+    "maxPerDay": 24,
+    "closedCheckHourPT": 17,
+    "slackMinutes": 30,
+    "note": "Each live read is one Browserless session (about 1 unit). While the room is open: hourly 7 AM-11 PM PT, every 15 minutes when Gwinnett is 3 picks or fewer away, 24 a day at most (a week of draft at most about 170 units). While it is closed: the desk's morning read, one more at 5 PM PT (about 30 a month) and one after any commissioner Slack post about the draft."
+  },
+  "pushPicksAway": [3, 1, 0],
+  "trade": {
+    "minGainM": 1.0,
+    "maxGive": 2,
+    "holderMarginM": 0.5
+  },
+  "questions": [
+    "When does the FYPD start, and does it run in FODS's draft room?",
+    "How long is each pick's clock, and what happens when it runs out?",
+    "Where does Gwinnett pick, and is the order straight or snake?",
+    "What is each team's bonus pool (or the table by slot)?",
+    "Are there competitive-balance picks this year, who has them, and does a CB pick add its slot money to the pool?",
+    "Does leftover pool money go to the MiLB balance (Gwinnett shows $277,600 now)?"
+  ]
+}

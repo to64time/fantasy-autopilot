@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { FO1_CANDIDATES, FO1_OPTIONS, type Fo1Snapshot, fo1Bootstrap, fo1Decision, fo1Score, fo1Tau, fo1TeamPeriods } from "@fa/backtest";
+import { FO1_CANDIDATES, FO1_OPTIONS, type Fo1Snapshot, fo1Bootstrap, fo1cDecision, fo1Decision, fo1Score, fo1Tau, fo1TeamPeriods } from "@fa/backtest";
 import { parseMatchupPeriods } from "@fa/connector-fantrax";
 import { gamesOn, normalizeNbaTeam, parseCsv, parseNbaSchedule } from "@fa/ingest";
 import type { FinishPlayer } from "@fa/planner/nba-finish-odds";
@@ -86,7 +86,8 @@ if (!args.record) {
 }
 
 const scored = fo1Score(rows, options);
-const decision = fo1Decision(scored);
+// FO-1c is a confirmation with its own rule (M2 vs B1 on Brier only); FO-1 and FO-1b use the gate.
+const decision = options.study === "FO-1c" ? fo1cDecision(scored) : fo1Decision(scored);
 const shipped = decision.shipped === "none" ? undefined : scored[decision.shipped];
 const vsB1 = Object.fromEntries((["M", "M2", "B0"] as const).map((c) => [c, fo1Bootstrap(scored[c], scored.B1)]));
 const table = FO1_CANDIDATES.map((c) => ({ candidate: c, brier: scored[c].brier, results: scored[c].results, rmse: scored[c].rmse, rmseLevelled: scored[c].rmseLevelled, coverage80: scored[c].coverage80, lastC: scored[c].rows.at(-1)?.c }));

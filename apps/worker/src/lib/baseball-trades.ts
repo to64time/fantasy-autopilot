@@ -25,6 +25,7 @@ import { type Db, actions, leagues, recordDecisionResult, snapshots } from "@fa/
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { withDeadlinePitches } from "@fa/planner/mlb-deadline";
+import { withDraftPitches } from "@fa/planner/mlb-draft-day";
 import {
   type AgentSnapshot,
   BASEBALL_TRADE_AGENT_KIND,
@@ -56,6 +57,7 @@ import { env, repoFile } from "./env";
 import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
 import { deadlinePitches } from "./baseball-deadline";
+import { DRAFT_PITCH_HOURS, draftPitchStillGood, draftPitches } from "./baseball-draft";
 
 export const GWINNETT = "gwinnett";
 export { BASEBALL_TRADE_AGENT_KIND, BASEBALL_TRADE_TALKS_KIND };
@@ -273,7 +275,9 @@ export interface PlanPitchesResult {
 export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promise<PlanPitchesResult> {
   if (!(await gwinnettRegistered(db))) return { note: "the gwinnett league is not registered yet: no pitches", recorded: [], pushed: [] };
   // The deadline plan's pitches for today come first (its deal and last-call phases; docs/BASEBALL-DEADLINE.md).
-  const sheet = withDeadlinePitches(deps.sheet ?? loadTradeSheet(), await deadlinePitches(db, deps.now), pacificDay(deps.now));
+  // On draft day the board's offers for another team's competitive-balance pick come before both (docs/BASEBALL-DRAFT-DAY.md).
+  const today0 = pacificDay(deps.now);
+  const sheet = withDraftPitches(withDeadlinePitches(deps.sheet ?? loadTradeSheet(), await deadlinePitches(db, deps.now), today0), await draftPitches(db, deps.now), today0);
   const config = deps.config ?? loadTradeAgentConfig();
   const recorded: string[] = [];
   const outcomes: string[] = [];
@@ -334,10 +338,13 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
         outcomes.push(v.outcome);
         continue;
       }
-      const gains = `Gwinnett +$${(o.gwinnettGainM ?? 0).toFixed(1)}M, ${o.team} +$${(o.partnerGainM ?? 0).toFixed(1)}M of value (the trade finder, ${sheet.asOf})`;
+      const draftPick = o.source === "draft" ? o.get.find((x) => x.pick)?.pick?.overall : undefined;
+      const gains = `Gwinnett +$${(o.gwinnettGainM ?? 0).toFixed(1)}M, ${o.team} +$${(o.partnerGainM ?? 0).toFixed(1)}M of value (${draftPick ? "the draft day board, today" : `${o.source === "deadline" ? "the deadline plan" : "the trade finder"}, ${sheet.asOf}`})`;
       const workspace = baseballSlackConfig().workspace;
       const payload: PitchPayload = { channel: "slack-dm", to, teamId: o.teamId ?? o.team, team: o.team, text: p.text, ideaKey: o.key, give, get, toUser: p.owner.slackUser, toName, ...(workspace ? { workspace } : {}) };
-      const rec = await recordPitch(db, { leagueId: GWINNETT, payload, day: today, outcome: "ask", now: deps.now, explanation: `${p.line}. ${gains}.`, actor: "baseball-trade-agent", ...(p.why ? { why: p.why } : {}) });
+      if (draftPick) payload.draftPick = draftPick;
+      // A draft pick is made within hours: its Approve lasts only that long (and the send checks the room again).
+      const rec = await recordPitch(db, { leagueId: GWINNETT, payload, day: today, outcome: "ask", now: deps.now, explanation: `${p.line}. ${gains}.`, actor: "baseball-trade-agent", ...(draftPick ? { expiresAt: new Date(deps.now.getTime() + DRAFT_PITCH_HOURS * 3_600_000) } : {}), ...(p.why ? { why: p.why } : {}) });
       if (v.journalId) await recordDecisionResult(db, v.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (rec.created) recorded.push(rec.action.id);
       picks.push({ key: o.key, team: o.team, line: p.line, text: p.text, to, outcome: "ask" });
@@ -398,7 +405,14 @@ export async function sendBaseballPitches(
       noSender = `Slack refused SLACK_BASEBALL_SEND_TOKEN (${(e as Error).message}): nothing sent (docs/SETUP.md §17)`;
     }
   }
-  return sendSubmittedPitches(db, sender as SlackSender | undefined, deps.now, { leagueId: GWINNETT, noSender, ...(teamId ? { workspace: teamId } : {}), ...(deps.quietHoursPT ? { quietHoursPT: deps.quietHoursPT } : {}) });
+  return sendSubmittedPitches(db, sender as SlackSender | undefined, deps.now, {
+    leagueId: GWINNETT,
+    noSender,
+    ...(teamId ? { workspace: teamId } : {}),
+    ...(deps.quietHoursPT ? { quietHoursPT: deps.quietHoursPT } : {}),
+    // A pitch for a draft pick goes only while the pick is still to be made (the newest draft board).
+    check: async (p) => (p.draftPick ? draftPitchStillGood(db, deps.now, p.draftPick) : undefined),
+  });
 }
 
 /* ------------------------------------------------------------ 3. track ------------------------------------------------------------ */

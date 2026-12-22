@@ -121,6 +121,9 @@ export function gwinnettRates(cfg: GwinnettLineupConfig): DayRates {
   return ratesCache.rates;
 }
 
+/** Why an automatic lineup save waits for Approve while the ruleset is a draft (audit B-10). */
+export const DRAFT_RULESET_ASK = "the baseball ruleset is still a draft; lineups save themselves once you accept it";
+
 export function gwinnettRuleset(cfg: GwinnettLineupConfig): Ruleset {
   const r = loadRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
   if (!r.ruleset) throw new Error(`the baseball ruleset does not load: ${r.issues.map((i) => i.message).join("; ")}`);
@@ -310,6 +313,8 @@ export interface GwinnettLineupSnapshot {
 
 export interface GwinnettRunDeps {
   now: Date;
+  /** The ruleset in force, in place of the config's file (tests: an accepted copy, to reach the automatic save). */
+  ruleset?: Ruleset;
   kind: "morning" | "follow-up";
   /** Public JSON through one Browserless connection (`fetchJsonsInBrowser`). */
   fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>;
@@ -423,7 +428,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   }
   if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date);
   if (!inRegularSeason(cfg, date)) return { date, note: `${date} is not a regular-season day (${cfg.regularSeason.start} to ${cfg.regularSeason.end}): nothing read` };
-  const ruleset = gwinnettRuleset(cfg);
+  const ruleset = deps.ruleset ?? gwinnettRuleset(cfg);
   const rates = gwinnettRates(cfg);
 
   // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves and, for the call-ups,
@@ -719,7 +724,10 @@ async function saveLineup(
     if (raised?.created) await deps.notify({ title: "Gwinnett lineup held", body: message, mode: "info", kind: "gwinnett-lineup", priority: 4 }).catch(() => undefined);
     return { outcome: "not-run", note: `held: ${hold}` };
   }
-  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
+  const decided = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
+  // A ruleset Kyle has not accepted never drives a save by itself (hard rule 2; audit B-10; Kyle's card, Dec 17 2026:
+  // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted".
+  const verdict = decided.outcome === "act" && input.ruleset.status !== "accepted" ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, DRAFT_RULESET_ASK] } : decided;
   const { settings } = await settingsInForce(db, GWINNETT);
   const level = executionPolicy(settings.automation?.set_lineup);
   const wouldSave = level !== "never" && (verdict.outcome === "act" || verdict.outcome === "ask");

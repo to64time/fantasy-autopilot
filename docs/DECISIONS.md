@@ -1048,6 +1048,17 @@ Kept verbatim so nothing of the old wording is lost.
   answer; $50.74M likely); Drew Sommers added to `bidStrategy.notInPool` (not on AAA's free-agent list). This replaces
   the refit's list of the same day (PR #259); his Sale pick (`bidStrategy.must`) stands.
 
+**Dec 16** (Wed, about 7:14-7:25 PM PST; the project chat, then the thread "Watch rival free-agent bids")
+- **"lets do all of them. take your time and build them correct"** (7:14 PM PST), on the coordinator's list of baseball
+  builds; item 2 is the rival bid watch: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival
+  moves on one of its targets, every bid still on his Approve (`docs/BASEBALL-BID-WATCH.md`,
+  `leagues/baseball/bid-watch.json`).
+- On "Let Gwinnett bid past its walk-away when Jacksonville is the high bidder?": **"Up to 20% past, vs Jacksonville"**
+  (7:25 PM PST, his card in that thread: "When Jacksonville leads on one of your targets, a raise may go up to 20% over
+  the walk-away (never past the race value or $264M), each still on your tap."). `bid-watch.json` `stretch.maxOver` 0.2,
+  applied to division rivals whose direction is compete (`rivals.json`: Jacksonville), only while that rival holds the
+  high bid; the executor refuses anything past it and sends with `onlyOver` that rival.
+
 **Dec 16** (Wed, about 1:46-1:55 PM PST; the project chat, then the thread "Pull the pitch-level history")
 - **"start building them all if you can"**, on the project chat's list of what is left on the baseball side; one is the
   pitch-level history pull (every MLB pitch since 2015 and Triple-A since 2022, as his Dec 10 card allowed) used to
@@ -1067,6 +1078,15 @@ Kept verbatim so nothing of the old wording is lost.
   stays unmerged; the live agent keeps the Dec 11 sheet until it stops (Jan 1), and no Approve can send while
   `SLACK_BASEBALL_SEND_TOKEN` is not set. On the playing-time model v1 the only fair get needed DL Hall (Reynolds for
   Musgrove + Hall); `trades.realism.coreAllowed` stays empty.
+
+**Dec 16** (Wed, about 7:14 PM PST; the project chat, then the thread "Build the rookie draft day board")
+- **"lets do all of them. take your time and build them correct"**, on the coordinator's six baseball builds; item 6 is
+  the rookie draft day board ("A live board that updates as picks are made and suggests trading up or down";
+  `packages/planner/src/mlb/draft-day.ts`, `apps/worker/src/lib/baseball-draft.ts`, `docs/BASEBALL-DRAFT-DAY.md`).
+  Kyle makes each pick on FODS; the only trade it can suggest under the CBA is for another team's competitive-balance
+  pick, sent as his DM only after his Approve (the trade agent, his Dec 11 card "Slack DM as you"). Its readings until
+  Justin answers (slot 24 of 19-28, a straight order, the real draft's slot values as the pool, a CB pick bringing its
+  slot money) are the build's picks in `leagues/baseball/draft.json`: his word or Justin's changes them.
 
 **Dec 16** (Wed, about 7:08-7:15 PM PST; the threads "Pull the pitch-level history" and "Plan Gwinnett's free-agent bids", then the project chat and the thread "Rebuild player values on the new models")
 - On "Merge the pitch-data pitcher projections (PR 258)?": **"Merge it now"** (7:08 PM PST). Pitcher rates v1 in every
@@ -1121,6 +1141,14 @@ Kept verbatim so nothing of the old wording is lost.
   Reynolds from Syracuse for Roupp + Musgrove first), `leagues/baseball/trade-agent.json` `kinds: ["get"]`, DL Hall still
   kept out (`offseason-2027.json` `trades.realism.keep`, his 4:32 PM hold). Live once the jobs deploy runs (his PC while
   Actions is at its limit); every pitch still waits for his Approve and `SLACK_BASEBALL_SEND_TOKEN`.
+
+**Dec 17** (Thu; the audit session)
+- "ok lets get to fixing it all", then "ok lets go down to 2 lanes" and, at 1:18 PM PST, "merge": the Dec 17 audit's
+  fixes (PR #271, every batch but 5; `AUDIT.md` "Fix status").
+- On "Decide what Gwinnett's auto lineups do while the baseball ruleset is still a draft" (audit B-10): **"Ask me until
+  it's accepted"** (his card, 1:19 PM PST; not "Accept the ruleset now" or "Keep auto on the draft"). A Gwinnett lineup
+  the autopilot would save by itself waits for his Approve while `leagues/baseball/ruleset.v1.json` `status` is not
+  "accepted" (`apps/worker/src/lib/gwinnett.ts` `DRAFT_RULESET_ASK`); accepting the ruleset is still his.
 
 **Dec 17** (Thu, 1:38 PM PST; the thread "Build the baseball GM desk")
 - On "Merge the baseball desk's three small fixes in PR 246?": **"Merge it"** (his card; not "Keep holding"). His Dec 11

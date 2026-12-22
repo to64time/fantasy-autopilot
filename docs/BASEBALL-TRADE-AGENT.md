@@ -127,3 +127,7 @@ core player: Reynolds from Syracuse for Roupp + Musgrove first (`docs/BASEBALL-T
 - The reply words are a first set: a reply read wrong is still pushed with its words, so Kyle sees it either way.
 - From the 2027 deal phase (Jun 16 by the working dates), the deadline plan's pitches come first, ahead of this sheet,
   through the same picker and Approve (`withDeadlinePitches`; docs/BASEBALL-DEADLINE.md).
+- On draft day, the draft day board's offers for another team's competitive-balance pick come first of all
+  (`withDraftPitches`; docs/BASEBALL-DRAFT-DAY.md): the get is a pick (`pick: { overall, round }`, never checked
+  against a roster), the Approve lasts 3 hours, and the send checks the newest board first (fresh, room open, the pick
+  not made): otherwise the row closes expired, unsent.

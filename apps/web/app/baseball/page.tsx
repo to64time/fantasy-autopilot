@@ -22,7 +22,7 @@ export default async function Baseball() {
   return (
     <main className="wrap stack">
       <h1 className="disp" style={{ fontSize: 34 }}>Gwinnett desk</h1>
-      <p><a href="/baseball/trades">Trade talks</a> · <a href="/baseball/rivals">NL East rivals</a> · <a href="/baseball/deadline">Trade deadline</a> · <a href="/baseball/news">News</a></p>
+      <p><a href="/baseball/trades">Trade talks</a> · <a href="/baseball/rivals">NL East rivals</a> · <a href="/baseball/bids">Free-agent bids</a> · <a href="/baseball/deadline">Trade deadline</a> · <a href="/baseball/money">Money, 2027-2031</a> · <a href="/baseball/draft">Draft day</a> · <a href="/baseball/news">News</a></p>
       {!desk ? (
         <p className="empty">No read yet: the first one comes the next morning after 8 AM.</p>
       ) : (

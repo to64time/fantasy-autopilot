@@ -6,6 +6,89 @@ entries as they were written.
 
 ---
 
+## Session 6y, continued (Gwinnett's money beyond 2027 on the $274M list) — Mon Dec 21, 2026, about 5:10-5:45 PM PST: PR #264 on `claude/project-thread-iawaib`
+- PR #270 merged (Kyle's card "Merge now"): the $274M ceiling and the rewritten bid list (Sale 2y $14.74M, Bohm 5y
+  $9.64M now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely) are in force. Merged main into
+  #264 (only the handoff's header conflicted; both sessions had taken the label 6x, so this one is 6y) and reran
+  `fa-mlb money --write-fixture` on the new list. FODS's payroll unchanged since Dec 16 ($202,873,067), so no
+  gwinnettRead change.
+- What moved: 2027 as it stands $273.5M ($0.5M under the ceiling, $9.5M under if the releases come before 2027's bill);
+  2028 as it stands $259.1M ($15.1M over, was $4.5M), with the three releases $240.4M ($3.6M under, was $14.2M; owners'
+  line $2.4M). 2029-31 with the plan: $126.5M / $149.2M / $115.0M. Strength with the plan 1,648 / 1,378 / 921 / 850 /
+  587 PAR (1st, 1st, 2nd, 1st, 2nd in the NL East). Same moves: the three releases, Marte and Holliday extended, no
+  restructure. Walk-away case: 2028 $26.0M over with the releases, Peterson's restructure ($7.25M) leaves $18.75M.
+- The releases card was reposted on these numbers (its old "Keep them" said 2028 $4.5M over).
+- The five money questions (Q14-18 of the Justin list) went to Justin in a Slack DM at 5:20 PM PST on Kyle's Send, from the
+  questions thread's follow-up card.
+
+## Session 6t, part 3 (the deadline plan on the $274M list) — Mon Dec 21, 2026, about 5:15-5:30 PM PST: the branch `claude/project-thread-l8csee`
+- PR #270 (the ceiling at $274M, Kyle's card of Dec 16, 8:56 PM PST, and the bid list for it) merged; main merged into
+  PR #262 (docs conflicts only: main's $274M ceiling line kept, the $264M list's "$1.2M of room" sentence replaced).
+- The plan's money line named the Dec 10 card ($20M) after the raise: it now names the last card in
+  `money.overMaxDecided` (`ceilingCardDate`, tested), "his card, Dec 16 2026".
+- On Dec 10 rosters with the $274M list ($61.39M likely + $9.2M tenders): $273.5M, $537K of room; one buy, Syracuse's
+  Ryan Gusto for Avinson Pinto + Jared Young; the sell Sale to El Paso. The list's fourth outfielder (Stowers) is what
+  takes the rentals away: a throwaway run without him gave $7.3M of room and Adell, Kwan, Nootbaar, Paredes, Y. Diaz.
+
+## Session 6t, part 2 (the deadline plan's values on the new models) — Wed Dec 16, 2026, about 4:15-9 PM PST: the branch `claude/project-thread-l8csee`
+- PR #260 merged on Kyle's card "Merge now" (main 557ac20). PR #261 then moved every fa-mlb tool to the playing-time
+  model v1, PR #258 (7:08 PM PST) added pitcher rates v1 and PR #269 (about 8:45 PM PST) values v3; `pnpm mlb:dynasty`
+  rerun on each, last on v3's tables ($158,018 per PAR; the fixture's model line names the playing time, rate models
+  and replacement file now). On Dec 10 rosters with the v1 bid list: $1.2M of room at the deadline; buys Jo Adell
+  (NOR) and Lars Nootbaar (IOW) as rentals, Canzone (DUR) and Gusto (SYR) smaller; the sell Sale to El Paso for two
+  prospects.
+- After PR #254 (the trade agent's round 2, `pitchWhy`) merged: each deadline offer carries the partner's talent ratio
+  into the trade agent's sheet, and a deadline pitch's push says "the deadline plan" (it said "the trade finder").
+- Dec 17, after the audit (PR #271): `value.pricePerPar` in `leagues/baseball/deadline-2027.json` set to v3's $158,018
+  (it was Dec 11's $177,858: the audit's B-15, which the dynasty builder now reports); the dynasty file stamped with the
+  values file's model date (2026-12-17, the same tables). Reads unchanged in shape: Adell, Nootbaar; Sale to El Paso.
+
+---
+## Session: the rival bid watch — Wed Dec 16, 2026, from about 7:15 PM PST to Thu Dec 17: the branch `claude/project-thread-0dyukw`
+- Kyle: "lets do all of them. take your time and build them correct" (7:14 PM PST) to the project chat's list of
+  baseball builds; this thread's item: track who else bids in AAA free agency and adjust Gwinnett's bids when a rival
+  moves on one of its targets. His card (7:25 PM PST): "Up to 20% past, vs Jacksonville" (a raise may pass the
+  walk-away by up to 20% while Jacksonville is high, never past the race value or $264M).
+- Found on FODS (Dec 16 capture): `/baseball/bids/history?league_id=<AAA>` lists every team's every bid, the losing
+  ones too, one page, 142 rows for 2026; its MLB tab also carries minor-league and international rows. 2026's wars ran
+  over days (Wacha 6 bids in 23 hours to 50.4 points). A player's page keeps earlier seasons' bids (Civale's of February
+  2026), which the morning read had counted as a high bid now: fixed with `offseasonFrom` (the Dec 12 rollover). AAA's
+  pending list was empty as of Dec 17 about 3 AM UTC.
+- Built (docs/BASEBALL-BID-WATCH.md): the history reader; `mlb/bid-watch.ts` (auctions, targets with the answer and the
+  stretch, teams' money after their leads, AAA's clock, what is new, when a pass is due, the push); the planner's
+  supersede (an untapped ask another bid passed is withdrawn for a point over the new high), `ended`, the stretch and a
+  fixed close's last call; the morning run reads the two pages and saves the watch; passes at 12:30 and 4:30 PM PT and
+  one before the first live end, only while a target is live (at most 3 a day, 75 a month); the executor's stretch check
+  and `onlyOver`; `/baseball/bids`. `pnpm check`: 284 files, 2,747 passed.
+- Race value on the Dec 10 rosters and Dec 17 values: Sale adds about 101 points to Jacksonville, about $11.5M a year
+  over 2 years at $182,650 a point, so the 20% binds.
+- Kept current with main (#267 news, #268 pitching, #269 values v3, #254 trade agent, #271 the Dec 17 audit's fixes).
+  With the audit: `recordOffseasonMoves` takes R-01's one-transaction first step and B-19's rows of an earlier pass and
+  pushed-once ids (the watch's passes read and save the ids themselves), the morning saves its plan `complete: false`
+  then `true` around the watch, the executor runs S-04's ceiling check before the stretch's `onlyOver`, and the watch's
+  task opens FODS with the kept session and records a heartbeat. The push's "A raise is on your to-do" now says "A bid".
+  With #270 (Kyle's card "Go to $30M over ($274M)") and #246: the stretch is capped by the ceiling in force, now $274M
+  (it reads the plan's budget from the money file; the docs said $264M, now the ceiling in force).
+
+---
+## The finish-odds check session — Tue Dec 15, 2026, about 10 AM PST, then Mon Dec 21, about 5 PM PST: the branch `claude/project-thread-td4mx4`
+- A reminder Kyle set ("the model check after Dec 15"; his "do all of this" of Dec 6 on the model review's follow-ups)
+  started the thread. The check is **FO-1c** (`docs/NBA-FINISH-ODDS.md`): the finish odds' one-time confirmation on
+  fresh periods 24-31, M2 kept if its Brier is below B1's, else back to B1. Not a projection check (the Dec 6 model
+  review covered those). Kyle's Dec 11 "dont do anything for the hawks": read-only, no Hawks build.
+- Dec 15: the nightly `hawks-league` reads exported from Supabase (`execute_sql` saves an over-size answer to a file;
+  the JSON pulled out by a throwaway script) into `data/raw/hawks/`, the schedule from sportsdataverse; FO-1b reproduced
+  to the last digit. The data check found two things, written up and pushed before any look (`1c17c9c`): periods 24-31
+  run Nov 30 - Dec 18 (Fantrax's dates, the standings agree), not Dec 15; periods 26 and 27 have no nightly read on one
+  side (the Dec 6-7 OOM crashes), left out. `fo1cDecision` holds the pre-registered rule (the tool used FO-1's gate),
+  `FO1C.scored` 24, 25, 28-31, a test (`nba-fo1c.test.ts`, 3).
+- Dec 21 (the Sat Dec 19 run was cut off): the Fri Dec 18 read in (Dec 19 07:39 UTC), all six periods with both reads;
+  FO-1b reproduced again; **FO-1c run once: M2 0.1843, M 0.1855, B1 0.2137, B0 0.25 Brier over 180 results; M2 − B1
+  −0.0294 (90% −0.0409 to −0.0169); score RMSE 33.5 vs 52.2; 80% range 81.7%. M2 stays.** Same numbers on main after
+  the Dec 17 audit's merge (its finish-odds change is the simulation's tie coin only). c over these periods 0.294 vs
+  the live 0.281: recorded, no refit (none pre-registered).
+- Checks: `pnpm check` (below in the PR). Nothing to deploy (`@fa/backtest` and the tools are not in the worker).
+
 ## The audit session (Thu Dec 17, 2026): a full read-only audit, then Batches 1 and 6 fixed
 - Kyle: "I want a thorough audit of this repository" (read-only, a report to fix from), then "ok lets get to fixing it
   all" and "ok lets go down to 2 lanes". `AUDIT.md`: 13 reviewers by area, six verifiers trying to disprove each
@@ -29,7 +112,53 @@ entries as they were written.
   Slack read's rolling copy, the rival tools on the one money source). `pnpm check` on the merged branch: typecheck
   clean, 311 test files, 3,168 passed, 3 skipped; Python 215 passed, 1 skipped. Open: Batch 5 (S-01, S-13) and the
   reruns (`pnpm mlb:dynasty` with the deadline price, `fa-mlb offseason` / `trades` / `offers`), each on Kyle's word.
+- PR #271 merged on Kyle's "merge" (1:18 PM PST). His card on B-10, "Ask me until it's accepted": a Gwinnett lineup
+  save waits for Approve while the ruleset is a draft (`DRAFT_RULESET_ASK`), in a follow-up PR.
 - Left for Kyle: the rule for `alerted` by-hand rows, session revocation, S-01, B-10.
+
+## Session 6x (Gwinnett's free-agent bids: the ceiling to $274M) — Wed Dec 16, 2026, about 7:10-9:10 PM PST: PR on `claude/project-thread-fw7vcs`
+- Pitcher rates v1 merged (#258, 7:08 PM PST). A rerun of `fa-mlb bids` priced Sale at 2y $13.27M and swapped Laureano
+  and King for Stowers, Hicks and Baker; the spring plan scored both lists the same (5,556 vs 5,559). Kyle's card
+  "Keep the current list" (7:15 PM PST).
+- Values v3 merged (#269). The rival tracker: Jacksonville sits at 1,580 PAR before it spends, its best reply 1,653-1,673.
+  `fa-mlb bids` on v3 with the kept seven forced: at $264M King no longer fits (1,566, 2nd); at $274M the seven plus
+  Stowers reach 1,659 (1st); at $283M Yandy Diaz too, 1,695. Kyle's card "Go to $30M over ($274M)" (8:56 PM PST).
+- `budget.overMax` 30,000,000 in the offseason inputs, the autopilot's plan, the deadline plan and the report (their
+  tests follow: ceiling $274M, tax at the ceiling $39.00); the weekly report's ceiling line no longer names a card date.
+  Bid list rewritten (Sale and Bohm now; Laureano, Happ, Arozarena, Bednar, King, Stowers answer; $61.39M likely).
+- The 0.62 market factor redone on the 2026 bids with v3 values does not reproduce (16 rated winners, ratios 0.3 to
+  over 4, median 1.46): it stays 0.62 until this winter's bids give a measure (the rival bid watch logs them).
+- The tender list stays as written (Blanco tendered, McArthur declined) although the v1 planner flips the two: the
+  spring plan scores 5,661 either way and Blanco is the better depth.
+- Not live until the one PC deploy (Remote Control needs the fantasy-autopilot folder; only PDS is listed).
+---
+
+## Session: Gwinnett's rookie draft day board — Wed Dec 16, 2026, from about 7:15 PM PST: the branch `claude/project-thread-eu2oa8`
+- Kyle: "lets do all of them. take your time and build them correct" to the coordinator's six baseball builds; this
+  thread's item: "Rookie draft day. A live board that updates as picks are made and suggests trading up or down".
+- Found: the CBA trades no regular pick ("Regular draft picks CANNOT be traded"; competitive-balance picks only, by the
+  team given them), so "trading up or down" can only mean another team's CB pick. The draft is not scheduled: FODS's
+  draft room is closed, the FYPD lottery page 404s since the rollover, Justin tied the draft to filling the league (full
+  since Dec 10). Gwinnett picks 19-28 (a division winner out before the final). The draft questions went into Q10 of
+  the questions for Justin (that thread, still unsent).
+- `mlb/studies/PREREG-fypd-v1.md` committed and pushed (36c3b14) before the run: does the curve read at the pick a
+  player's real bonus would buy rank outcomes better than at his own pick? 2017-2019 classes, 1,040 picks: Spearman
+  0.3345 vs 0.3257, +0.009 (needed +0.02), better in 2 of 3 years: the pick stays (`mlb/models/fypd-v1.json`).
+  `fa-mlb fypd` writes `fixtures/models/mlb-fypd-2026.json` (565 signed picks, bonus, slot, value; the slot table).
+- Built: `@fa/planner` `mlb/draft-day.ts` (the room read by words, Gwinnett's picks and pool, the pick to make over 200
+  seeded simulations with an exact knapsack over the pool for the later picks, only players with a 15% or better chance
+  of lasting, σ learned from the room's picks, a plan per slot 19-28 before the order is known, pushes at 3, 1 and 0
+  picks away and for each pick made, CB-pick offers when both sides gain, the read cadence); the worker's
+  `baseball-draft` task started by `scans-dispatch` (the morning build from the desk's read, live reads of
+  `/baseball/draft-room` while open hourly 7 AM-11 PM PT and every 15 minutes near Gwinnett's pick, an evening check and
+  a check after a commissioner Slack post while closed); draft offers first in the trade agent's sheet with a 3-hour
+  Approve and a send-time check that the pick is still to come; `/baseball/draft`. 22 planner tests, 7 worker tests.
+- On the slot reading (real 2026 slot values as the pool): slot 19 $44.1M of value for $9.18M, slot 24 $37.6M for
+  $6.96M of $8.18M, slot 28 $36.3M for $6.12M of $7.44M; mostly college after the first round.
+- Not live until merged and the jobs deploy (Deploy jobs refused by the Actions spending limit until Jan 1: Kyle's PC
+  deploy or Jan 1). No migration, no new secret. Browserless: about 30 units a month while the room is closed.
+
+---
 
 ## Session 6x (Gwinnett's free-agent bids: the ceiling to $274M) — Wed Dec 16, 2026, about 7:10-9:10 PM PST: PR on `claude/project-thread-fw7vcs`
 - Pitcher rates v1 merged (#258, 7:08 PM PST). A rerun of `fa-mlb bids` priced Sale at 2y $13.27M and swapped Laureano
@@ -122,6 +251,39 @@ entries as they were written.
   the bar in 2025 too.
 - `pnpm check` passed in the container; the first read on Dec 16's data (6 watched players in the test) said Teng on
   the 60-day IL, Muncy out after knee surgery (ESPN, back about Feb 1), King signed with San Diego.
+
+---
+
+## Session 6y (Gwinnett's money beyond 2027) — Wed Dec 16, 2026, from about 7:20 PM PST: PR #264 on `claude/project-thread-iawaib`
+- Kyle, 7:14 PM PST in the project chat: "lets do all of them. take your time and build them correct", to the
+  coordinator's six baseball builds; this thread's item 4: "Plan money beyond 2027. Map the payroll for 2028 to 2031,
+  with extensions, when to dump salary and how much tax room is left."
+- Read: the CBA's money rules (tax line a year behind MLB, bands and repeat offenders, billing with no refunds, release
+  75/50 and waiver claims, extensions, restructures, arbitration), FODS's Gwinnett read of Dec 16 6:42 PM PST (Total
+  Payroll 2027-2033), the Dec 10 / Dec 13 / Dec 16 reads compared by FODS id (only Woodruff's restructure changed a
+  guaranteed salary), the bid and tender lists in force, the AP's Nov 30 report of both MLB proposals.
+- Built: `leagues/baseball/money-plan.json` (every input with its source, three readings of the line, the dump rule,
+  five questions), `mlb/src/fa_mlb/payroll.py` (`fa-mlb money`, 19 tests), the fixture
+  `fixtures/models/mlb-money-2027.json`, `@fa/planner/mlb-money` (7 tests), `lib/baseball-money.ts` in the
+  `baseball-rivals` task, `/baseball/money`, `docs/BASEBALL-MONEY.md`.
+- Found: 2027 $262.8M ($1.2M under the $264M ceiling, second straight season over); 2028 $242.7M ($1.3M of room) as it
+  stands, $224.0M with releasing Woodruff, Cortes and Winker (all three give up $6.2M of production for $99.5M); 2029
+  falls to about $105M with Marte extended ($139M of room); extensions Marte (2028 winter) and Holliday (2029 winter);
+  no restructure needed (the walk-away case would use Arozarena's in the 2028 winter). Holliday's FODS labels run a
+  year ahead of real life (priced as real life). A release before the bids land would also take $9M off 2027's bill:
+  a question for Justin with four others.
+- About 8:50 PM PST, after values v3 merged (#269, $158,018 a point, replacement levels from 2025-26 as they happened)
+  and the news watch (#267): merged main in and reran `fa-mlb money --write-fixture`. Control years cost more on the
+  new values (2028: ten kept for $15.9M), so 2028 as it stands is $248.5M, $4.5M over (a third straight season);
+  with the same three releases $229.8M, $14.2M under (they now give up $17.0M for the same $99.5M). Marte's extension
+  shortens to 2029-30 (surplus $4.6M); Holliday's estimate rises to about $13.1M (surplus $28.5M). 2029 room $128.5M;
+  2027 on paper 1,591 PAR vs Jacksonville's 1,580. The walk-away case now leaves 2028 $6.5M over after Arozarena's
+  restructure. Python and TypeScript plans agree; `pnpm check` passed on the merged tree.
+- About 9:15 PM PST: Kyle's card in the bids thread (8:56 PM PST), "Go to $30M over ($274M)" (PR #270). `payroll.py`
+  now reads the 2027 ceiling as the line plus `offseason-2027.json` budget.overMax at each run (`ceilings`, a test).
+  On #270's eight-bid list ($61.39M likely): 2027 $273.5M; 2028 $259.1M as it stands ($15.1M over, a third straight
+  season), $240.4M with the three releases ($3.6M under); the walk-away case 2028 $26.0M over even with them. Told the
+  bids thread and Kyle; the fixture is rewritten on the new list once #270 merges.
 
 ---
 
@@ -383,6 +545,21 @@ entries as they were written.
   404 (and that the desk still reads hourly while #246 is held).
 
 ---
+
+## Session 6n, continued (the first offseason morning) — Sat Dec 12, 2026, about 10:15 AM PST: the branch `claude/project-thread-s4tii7`
+- The baseball batch (PRs #251, #250, #248, #249) went live in one Deploy jobs run, Fri 9:35 PM PST (run 48936854310,
+  main c786a3d; the repo's month at 1,497 minutes before it).
+- 9:01 AM: `baseball-moves` saved its plan (no target a free agent in AAA yet; payroll $217.4M + $6.08M tenders),
+  put Woodruff's restructure on the to-do with one Approve push, and pushed the tender list (FODS's 2027 rollover put
+  his TC players on Team Control; "The commissioner hasn't set the 2027 TC salary yet. Non-tenders still work.").
+- 9:18 AM Kyle approved from Slack; 9:25 AM the executor sent FODS's form. FODS answered with a **request** for the
+  commissioner: the contract stayed, the roster's counter read "Restructures 1/1" with Woodruff's name, and the log
+  said "to64time submitted a restructure request for Brandon Woodruff". The row was marked failed with an
+  `unverified-write` exception and a "not placed" push, which was wrong. The counter keeps the next morning from
+  proposing it again, and the sender refuses a used counter, so nothing could be sent twice.
+- Fix: a post that leaves the contract as it was but makes the counter name the player is confirmed as a request
+  (`request: true`, `fods:restructure-request:...`, the push "requested on FODS"); a counter that already names him
+  means the request is in, confirmed, nothing sent. 3 new tests. The exception was resolved with what FODS showed.
 
 ## Session 6o (the baseball desk read once a day) — Fri Dec 11, 2026, from about 8:12 AM PST: the branch `claude/project-thread-ursdc4`
 - Found by the weekly-report and Gwinnett offseason threads: the desk (PR #241) read FODS every hour, not once a day.

@@ -568,8 +568,8 @@ as the roster fills, within the room `SummerInput.room` gives)), `nba/offseason.
   7: 3 balls; a tie across that line reported `on-the-line`, the CBA silent on it; Pg. 10). On `/app/hawks` as the
   "East race" (`lib/today.ts` `raceGap`, `lotteryLine`); `seededConference` is exported for the finish odds. **The
   finish odds and lottery chances** (Kyle, Nov 30 2026: "Build the playoff-chance model", "Every finish zone", "also
-  build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, fit
-  `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
+  build it out for lottery chances"; `docs/NBA-FINISH-ODDS.md`, model `nba-finish-v1` from study FO-1b, confirmed
+  on fresh periods by FO-1c on Dec 21 2026, fit `fixtures/models/nba-finish-v1.json`): `@fa/planner` `nba/finish-odds.ts` (subpath `nba-finish-odds`):
   `teamPeriodMean` (each day's best legal lineup on P(plays) × points per game, players whose NBA team plays, never IR
   or the minors, summed over a period), `habitRatios` (each manager's actual ÷ M, shrunk n / (n + 4)), `foldPending`
   (folds the period that ended yesterday into the habit totals; a missed night skips it, as the study did),
@@ -1388,7 +1388,9 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
   re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
   unless allowed, at most half, $10,000 steps; the multipart form; confirmed when the contract re-read moved by the
-  amount; FODS's `{error}` with the contract unchanged is a clean failure).
+  amount; FODS's `{error}` with the contract unchanged is a clean failure; a counter that names the player after the
+  post, the contract unchanged, is a request for the commissioner, confirmed with `request: true`, and one that names
+  him before it means the request is in, nothing sent: `restructureNames`).
 - `@fa/planner` `mlb/offseason-moves.ts` (subpath `mlb-offseason-moves`; pure): `validateOffseasonMovesPlan`
   (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
@@ -1409,6 +1411,42 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - `apps/worker` `trigger/baseball-moves.ts` (task `baseball-moves`, the Hawks' executor concurrency slot, 1 retry, 300
   s, no schedule); `trigger/hawks-execute.ts`: each pass sends the approved rows in a browser opened for the two writes,
   then starts the morning run when due.
+
+### The rival bid watch (Dec 16-17 2026; `docs/BASEBALL-BID-WATCH.md`)
+- `@fa/connector-fods` `baseball-moves.ts`: `baseballBidHistoryUrl` (`/baseball/bids/history?league_id=&type=mlb`),
+  `parseBaseballBidHistory` (every team's bids; a row kept only when its points are FODS's own for its years and AAV
+  and the AAV is at least $700,000: the MLB tab's minor-league and international rows dropped; FODS's zone-less time
+  read as UTC), `readBaseballBidHistory`; `highBid(page, { since })` (an earlier season's rows on his page are no high
+  bid now; it returns the high row's terms and time); `submitBaseballBid` `since` and `onlyOver` (a stretched raise
+  posts nothing unless that team holds the high bid).
+- `@fa/planner` `mlb/bid-watch.ts` (subpath `mlb-bid-watch`; pure, zod): `parseBidWatchConfig`
+  (`leagues/baseball/bid-watch.json` with the rival tracker's `RivalsConfig`), `stretchRivals` (division teams
+  whose direction is compete), `stretchCap`, `valuePerPar` (median of value over best-slot PAR), `offseasonBids`,
+  `auctionsOf`, `readClock` (rolling 48 h, fixed close, unknown), `overlayMarket` (the morning's market with the newest
+  pages laid over it; `ended` for an auction gone from the pending page), `watchBids` (targets with the answer and the
+  stretch: min(20% past, the race value = the PAR the player adds to the rival × value per PAR × `denyWeight` over the
+  contract's compete weights); teams with leads and room after their tenders and leads; the market's share; fresh bids
+  against the last watch's `seen`; `live`; `matters`; five site sections), `pacificInstant`, `passDue`,
+  `endGameBooking`, `bidWatchPush`. `mlb/offseason-moves.ts`: `LedgerBid.id`, `MarketEntry.high` terms, `endsAt`,
+  `ended`; `OffseasonState.stretch` / `closeAt` / `lastCallHours`; `supersede` (an untapped ask another bid passed, or
+  moot: signed or closed), `ProposedBid.vs` / `stretch`.
+- `apps/worker` `lib/baseball-bid-watch.ts` (`bidWatchConfig`, `readBidMarket` (pending + history, a page's failure is
+  `missed`, a sign-in stop thrown), `watchContext` (values, the 30 rosters with division teams carried, the desk's
+  Gwinnett roster, the last watch), `saveWatch` (`baseball-bid-watch`, league `gwinnett`, period `<day> morning`, `<day>
+  <slot>` or `<day> end <endsAt>`), `watchPasses`, `cancelSuperseded` (awaiting approval or proposed → cancelled by
+  `planner:baseball-bid-watch`), `bookEndGame`, `watchSummary`), `lib/baseball-bid-watch-pass.ts` (`startBidWatchIfDue`,
+  `runBidWatchPass`: after the morning run, while the last watch is live, inside the caps; the pending page must read
+  or nothing is planned; restructure and tenders left to the morning), `lib/baseball-moves.ts` (`runBaseballMoves`
+  reads the two pages and builds, saves and pushes the morning's watch and books the end-game pass;
+  `recordOffseasonMoves` shared, its single Approve push naming the ask it replaces, each row's first step in one
+  transaction with the row (audit R-01), today's rows an earlier pass never pushed swept in and each row pushed once
+  by the `baseball-moves-pushed` ids (audit B-19; the morning passes its own set and saves it with the tenders', a
+  watch pass reads and saves them itself); `bidPayloadProblem` with the stretch; the executor runs the ceiling check
+  of the moment (audit S-04), then passes `since` and `onlyOver`), `trigger/baseball-bid-watch.ts` (task
+  `baseball-bid-watch`, the executor's concurrency slot, 1 attempt, no schedule, a heartbeat, FODS opened with the kept
+  session and the login hold; books its own end-game run with the global key `baseball-bid-watch-<key>`),
+  `trigger/hawks-execute.ts` (starts a slot pass when due).
+- `apps/web` `app/baseball/bids/page.tsx`: the newest `baseball-bid-watch` snapshot, linked from `/baseball`.
 
 ### Gwinnett's trade agent (Dec 11 2026; `docs/BASEBALL-TRADE-AGENT.md`, SETUP §17)
 - `mlb/src/fa_mlb/trade_offers.py` (`fa-mlb offers`, or `fa-mlb trades --offers PATH`): the trade finder's tables or
@@ -1583,6 +1621,72 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `trigger/baseball-rivals.ts` after the tracker (a failure there leaves the tracker's run standing).
   `lib/baseball-trades.ts` `planBaseballPitches` merges `deadlinePitches` ahead of the sheet. No Browserless unit.
 - `apps/web` `app/baseball/deadline/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's money beyond 2027 (Dec 17 2026; `docs/BASEBALL-MONEY.md`)
+- `mlb/src/fa_mlb/payroll.py` (`fa-mlb money`): `book` (Gwinnett's guaranteed contracts from the values run's FODS rows
+  with `money-plan.json` gwinnettRead.contractChanges applied and re-priced, checked by `check_payroll` against FODS's
+  Total Payroll row; the bid list's primaries found by FODS id; control years by `decide_control`: 2027 the tender list,
+  later kept when value covers the cost, team-control depth at the minimum, an arbitration year never below the one
+  before, `control.realLife` for FODS labels a year ahead of real life), `payroll` (parts: guaranteed, signings, control,
+  extensions, dead 75/50, credits), `money_rows` (three readings of the line, `offenses`, tax at +$10M/+$20M),
+  `release_options` / `pick_releases` (best league year; on the plan at $2M net and at most a quarter given up; by the
+  day before the rollover), `extension_options` / `pick_extensions` (150% of the top year or the last arbitration year,
+  windows, length by age, two a winter, latest window), `restructure_options` / `plan_restructures` (one a winter from
+  2028, only to bring a season under), `strength` (each team's best lineup from its players under contract each season),
+  `ceilings` (Kyle's 2027 ceiling: `offseason-2027.json` money.taxLine + budget.overMax, the file the jobs read it
+  from), `fixture` (`fixtures/models/mlb-money-<season>.json`, with `readingAdjust` for each reading's own minimum).
+- `@fa/planner` `mlb/money.ts` (subpath `mlb-money`; pure): `parseMoneyFile` (zod), `buildMoneyPlan` (FODS's Total
+  Payroll + signings not on the roster + kept control years FODS shows no salary for; the plan's moves not made yet, a
+  release done once he is off the roster; room per reading, Kyle's ceiling, the offense; sections; `mattersOf`: first
+  build a summary, then releases due at 30 and 7 days, a release made, a signing landing, a season crossing the line,
+  2027 past the ceiling, FODS's later payroll moving $1M+).
+- `apps/worker` `lib/baseball-money.ts`: `gatherMoney` (`money-plan.json` season and questions, the fixture with Kyle's
+  ceiling in force put over its copy (`gwinnettMoneyOrCopy`, audit H-14; the copy stands, with a warning, when the
+  source can't be read), the desk's newest read, yesterday's plan), `runBaseballMoney` (one a day unless `force`; a `baseball-money` snapshot; at most one
+  push: group `intel`, kind `baseball-money`, path `/baseball/money`, notice id `baseball-money-<day>`). Run in
+  `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
+- `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's rookie draft day board (Dec 16 2026; `docs/BASEBALL-DRAFT-DAY.md`)
+- `mlb/` `src/fa_mlb/fypd.py` (`fa-mlb fypd --year`): the class file `fixtures/models/mlb-fypd-<year>.json` (every
+  signed pick of the year's Rule 4 draft: bonus, slot, the bonus's pick on the rounds 1-10 slot table, value at the pick
+  and at the bonus pick, the reading in use from `mlb/models/fypd-v1.json`; the slot table by overall pick) and the
+  fypd-v1 study's rows (`studies/fypd_v1.py`, `PREREG-fypd-v1.md`: the bonus did not rank outcomes better, the pick
+  stays).
+- `@fa/planner` `mlb/draft-day.ts` (subpath `mlb-draft-day`; pure): `parseClassFile`, `parseDraftConfig`
+  (`leagues/baseball/draft.json` + `desk.json`'s `myTeam` and `teams` as `franchises`), `pickNumber` ("1.05", "R2 P3",
+  "#12"), `readDraftRoom` (closed / open / done by words; pick tables by a player column with a pick or round column,
+  competitive-balance rows, the pool table or words, "on the clock"; `layoutKnown` false for an open room without a pick
+  table), `slotPicks`, `poolFromSlots`, `simQueue` (log real pick + σ noise), `bestFuture` (the exact knapsack over the
+  pool for the picks still to come: place q is there for the j-th pick when q − j ≥ the others' picks before it; the
+  most value over every number of picks made), `planFor` (σ = 0, the picks named), `observedSigma` (σ matched by
+  simulation to the room's picks), `weighCandidates` (shared seeded queues; every player's chance of lasting; candidates
+  past `LONG_SHOT` the pool can pay with the later picks made, ranked by value plus the expected best later picks),
+  `buildDraftBoard` (who is gone, Gwinnett's picks and pool, σ shrunk to the prior, the recommendation only from a live
+  readable open room, the slot plans before the order is known, the trades, the notes, the push), `draftTrades`
+  (another team's CB pick still to come: Gwinnett's gain with and without it and its slot money, the holder's value at
+  the pick, the cheapest one or two prospects between them), `draftSheetOffers` / `withDraftPitches` (the trade
+  agent's sheet, `source: "draft"`, the get a `pick`), `draftPush` (each event's key once: `open`, `next-<n>-<step>`,
+  `made-<n>`, `done`, `layout`), `draftReadDue` (the live read cadence), `draftSummary`.
+- `@fa/planner` `mlb/trade-agent.ts`: a sheet player may be a `pick` (never checked against a roster); source `draft`.
+- `apps/worker` `lib/baseball-draft.ts`: `loadDraftConfig`, `loadClassFile`, `startBaseballDraftIfDue` (from
+  `trigger/scans.ts` every 15 minutes: a live read when `draftReadDue` says so, key `baseball-draft-live-<quarter
+  hour>`, else the morning's desk build once today's desk read is in, key `baseball-draft-desk-<day>`; global scope;
+  live reads and failed reads (`baseball-draft-read-failed`) counted from the snapshots, the commissioner's newest Slack
+  post with "draft" or "FYPD" from the stored hourly read), `gatherDraft`, `readRoomLive` (`getBaseball` from
+  `lib/baseball-desk.ts`, now exported: `/baseball/draft-room` only), `runBaseballDraft` (a `baseball-draft` snapshot,
+  league null, period key the day, `source` room or desk; the room's HTML as `baseball-draft-room-html` once a day, or
+  hourly while unreadable; at most one push, notice id `baseball-draft-<year>-<first key>`, urgent for the clock and a
+  pick made, sent before the board is stored and its events left untold when it fails (the Dec 17 audit's B-19 pattern);
+  a failed live read pushed once a day while open), `draftPitches` (the newest open board's ideas, at most 2
+  hours old) and `draftPitchStillGood` (board under 3 hours old, room open, the pick not made or passed).
+  `trigger/baseball-draft.ts`: task `baseball-draft` (`{ live }`; the FODS concurrency slot; `push` group `intel`, kind
+  `baseball-draft`, path `/baseball/draft`, `dueBy` an hour out when urgent).
+- `apps/worker` `lib/baseball-trades.ts`: `planBaseballPitches` puts `draftPitches` first (`withDraftPitches`), records a
+  draft pitch with `draftPick` and a 3-hour Approve; `sendBaseballPitches` passes a `check` that closes a draft pitch
+  expired once `draftPitchStillGood` says no. `lib/pitch-send.ts`: `PitchPayload.draftPick`, `recordPitch`'s
+  `expiresAt`, `sendSubmittedPitches`' `check` (after the "sending" check).
+- `apps/web` `app/baseball/draft/page.tsx`: the newest board, linked from `/baseball`.
 
 ### Gwinnett's news watch (Dec 16-17 2026; `docs/BASEBALL-NEWS.md`)
 - `@fa/ingest` `mlb/news.ts`: `mlbAllTransactionsUrl` / `parseMlbTransactions` (every level, one row per player and

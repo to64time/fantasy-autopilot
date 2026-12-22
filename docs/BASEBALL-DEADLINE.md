@@ -66,7 +66,8 @@ The model's lineup strength is shown beside the race, never used for the posture
 - The CBA pays salaries per game: a player traded with 40% of the season left moves 40% of his salary. "You will only
   be charged to increase your payroll", no refund for decreasing.
 - Kyle's ceiling: the $244M line + $30M = **$274M** (his card of Dec 16 2026, 8:56 PM PST; $20M before); never at or past $40M over (the CBA: the first pick moves back 10).
-- **With the bid plan signed, Gwinnett reaches the deadline at $263.9M: $87K of room.** So every buy sends back about the
+- **With the bid plan signed, Gwinnett reaches the deadline at $273.5M: $537K of room** (the $274M bid list, $61.39M
+  likely, and the $9.2M of tenders; $1.2M with the $264M list, $87K with the first plan). So every buy sends back about the
   salary it takes on. The search tries Gwinnett's 25 best-value pieces plus the 8 salaried ones that cost it least to send
   (salary of at least $0.5M left).
 - No salary dumps: Gwinnett never sends a player whose seasons after 2027 the partner reads as a cost (Cole's and
@@ -77,7 +78,7 @@ missing payroll is never read as room.
 
 ## The deals
 
-Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of PAR; the direction weights compete
+Every reading is the model's (`fa-mlb values`, values v3 of Dec 16 2026: $158,018 a point of PAR, `value.pricePerPar`; the direction weights compete
 1.0/0.6/0.35/0.2/0.1, retool 0.7/0.8/0.7/0.5/0.3, rebuild 0.3/0.6/0.9/1.0/0.8):
 
 - **The rest of 2027** counts the lineup PAR a deal adds or costs over the games left, at the team's weight for this
@@ -104,8 +105,10 @@ Every reading is the model's (`fa-mlb values`, Dec 11 2026: $177,858 a point of 
 
 In deal and last call, the posture's list (buy or sell; none on hold) goes ahead of the finder's sheet
 (`withDeadlinePitches`): same picker, same caps (two a day, one talk a team, owners from `trade-agent.json`), each on
-Kyle's Approve. A stale finder sheet stops only its own offers. The push says the offer came from "the trade finder"
-until PR #254's `pitchWhy` merges (then deadline offers can fill `fills2027` and `partnerTalentRatio`).
+Kyle's Approve. A stale finder sheet stops only its own offers. The push says the offer came from "the deadline
+plan", and its why line (`pitchWhy`, PR #254) gives the rest-of-season lineup points, the 2027 salary change and, for the
+other GM, the value by their own reading and the talent they get over the talent they send (`partnerTalentRatio`, the
+realism floor's reading). `fills2027` stays empty: a deadline offer is read on the whole lineup, not one position.
 
 ## Pushes
 
@@ -121,10 +124,19 @@ from scout on begins, the posture changes in season, or a new best pitch leads i
 - Questions for Justin (in the plan and the rules file): the 2027 deadline date; whether the per-game rule also sets the
   luxury-tax count; the 28-man and postseason 40-man date.
 
-## First reads (Dec 16 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
+## First reads (Dec 21 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
 
-Deadline Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $263.9M with the
-plan, $87K under the ceiling. Buys (each sends salary back): Durham's Drew Rasmussen (rental) for Nasim Nunez + Joe
-Musgrove; Las Vegas's William Contreras (rental) for Nick Sogard + Musgrove; Albuquerque's Adley Rutschman (rental) for
-Zach Remillard + Jesse Winker. If it came to selling: Chris Sale to El Paso for two prospects. The lists change with
-every roster read; in July they will be read on July's rosters and standings.
+On values v3 (`fixtures/models/mlb-dynasty-2027.json` rebuilt from `values-2027-rule`: playing time v1, hitter and
+pitcher rates v1, replacement from the 2025-26 seasons as they happened; $158,018 per PAR, the rules file's price set to
+it on Dec 17 after the audit's B-15) and the $274M bid list (PR #270, Kyle's card of Dec 16 2026, 8:56 PM PST): deadline
+Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $273.5M with the plan, $537K
+under the $274M ceiling. On paper Gwinnett 1,659 lineup PAR with the plan, Jacksonville 1,580. One buy: Syracuse's Ryan
+Gusto (signed past 2027) for Avinson Pinto + Jared Young, about even on salary. The list signs four outfielders
+(Laureano, Happ, Arozarena, Stowers), so the outfield rentals no longer add enough to Gwinnett's lineup to pass the plan's rules. If Stowers goes
+elsewhere (an answer bid: Gwinnett waits for a rival's bid, else opens Feb 1) the plan has $7.3M of room and the
+rentals come back: Norfolk's Jo Adell
+for Luke Hayden + Joe Musgrove, Reno's Steven Kwan, Iowa's Lars Nootbaar, Nashville's Isaac Paredes and Memphis's Yainer
+Diaz. If it came to selling: Chris Sale to El Paso for Melvin Hernandez + Sebastian Gongora (prospects). Earlier reads:
+the $264M list on v3 had Adell and Nootbaar as rentals ($1.2M of room); the Marcel-era values and the first bid plan had
+Rasmussen, Contreras and Rutschman. The lists change with every roster read; in July they will be read on July's rosters
+and standings.
