@@ -1207,3 +1207,8 @@ Kept verbatim so nothing of the old wording is lost.
   D1), so the jobs make no direct ESPN request from Trigger.dev's cloud (`docs/MODEL.md` → E → Changes). Merging #232
   sends nothing: each Ask Memphis DM still waits for his Approve, which works once Set up database writes hawks
   `league_message: approve`.
+
+**Dec 21** (Mon, 8:55 PM PST; the project chat, then the thread "Find Gwinnett's next trades")
+- "4. just do joe" to the coordinator's "Sacramento's owner in baseball: Is it Joe Henderson? FODS lists the owner as
+  Joe, and I won't pitch them trades until you confirm." Sacramento's owner for the trade agent is Joe Henderson (Slack
+  U09L2DNGXB9): `leagues/baseball/trade-agent.json` `owners` (out of `noOwner`), `docs/BASEBALL-TRADE-AGENT.md`.

@@ -25,6 +25,23 @@ entries as they were written.
 
 ---
 
+## Session 6l, round 2, continued (the send token and Sacramento's owner) — Mon Dec 21, 2026, about 5:20-9:15 PM PST: the branch `claude/project-thread-t93sre`
+- Kyle, 5:20 PM PST, to the coordinator's item 2 (the baseball send token): "ok one ot number 2 please take over my
+  computer and do what you need to"; 8:18 PM: "take over my coputer and pull up the webage to do that". In his Chrome
+  (Claude in Chrome): Trigger.dev Production's variables read by name only (`SLACK_BASEBALL_SEND_TOKEN` not there), the
+  new-variable form opened with the name typed and Production / Secret set, and the "Gwinnett pitches" app's OAuth page
+  opened beside it, never read (it shows the token). Kyle copied the token, pasted it and saved, about 8:25 PM ("done
+  and saved"); the list then showed the name (21 keys). Both tabs closed.
+- The jobs went live the same evening (the audit thread's PC deploy, Trigger.dev 20261222.1 from main c32b14b, about
+  8:13 PM). Two pitches from the Dec 11 sheet were still waiting for his Approve (Cole + Roupp to Norfolk, Peterson +
+  Blanco to Nashville, created 9:42 AM, 24 hours): he was told that a tap would now send them.
+- Kyle, 8:55 PM PST, "4. just do joe": Sacramento's owner is Joe Henderson (U09L2DNGXB9; FODS's "Joe", team id from
+  the Dec 10 rosters read). `trade-agent.json` `owners` now holds all 29 other teams, `noOwner` empty; the trade agent's
+  file test checks the 29 against `desk.json`'s FODS team ids. No sheet offer is to Sacramento today, so nothing
+  changes until a sheet names them. Docs: BASEBALL-TRADE-AGENT, HANDOFF, DECISIONS.
+
+---
+
 ## Session 7a (protected picks and swaps in the Hawks' trade ideas) — Mon Dec 21, 2026, about 6:45-8:15 PM PST: the branch `claude/project-thread-9vgzha`
 - Kyle, 6:42 PM PST: "yes" to the coordinator's "Next I'd build protected picks and pick swaps for Hawks trades".
 - The rules from the source: Memphis's post in #league-announcements, Sun Dec 20 3:35 PM PST (copied to
