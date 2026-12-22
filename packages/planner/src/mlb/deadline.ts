@@ -53,7 +53,7 @@ const configSchema = z.object({
     playoffs: z.object({ divisionWinners: z.number().int().positive(), wildcards: z.number().int().nonnegative() }),
     preseason: z.enum(["compete", "retool", "rebuild"]),
   }),
-  money: z.object({ taxLine: z.number().positive(), overMax: z.number().nonnegative(), pickPenaltyOver: z.number().positive(), minSalary: z.number().positive() }),
+  money: z.object({ taxLine: z.number().positive(), overMax: z.number().nonnegative(), overMaxDecided: z.string().optional(), pickPenaltyOver: z.number().positive(), minSalary: z.number().positive() }),
   value: z.object({ pricePerPar: z.number().positive(), weights: directionMap(weights), prospectShare: directionMap(z.number().nonnegative()), arbShare: z.record(z.string(), z.number()) }),
   buy: z.object({ minGainPar: z.number().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), perPlayer: z.number().int().positive(), maxGive: z.number().int().min(1).max(2), rentalsFirst: z.boolean(), ballast: z.number().int().nonnegative().default(8), ballastMinM: z.number().nonnegative().default(0.5) }),
   sell: z.object({ restWeight: z.number().min(0).max(1).default(0.3), minAge: z.number(), maxYearsAfter: z.number().int().nonnegative(), maxOffers: z.number().int().nonnegative(), perTeam: z.number().int().positive(), maxGet: z.number().int().min(1).max(2), noFutureToDivision: z.boolean() }),
@@ -1005,11 +1005,12 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
 
   if (p.money.ceiling) {
     const pctLeft = Math.round(p.readings.left * 100);
+    const ceilingCard = ceilingCardDate(c.money.overMaxDecided);
     sections.push({
       id: "money",
       title: "Money at the deadline",
       lines: p.money.notRead ? [`Payroll not read: FODS's roster page showed no Total Payroll for ${c.season} today. Kyle's ceiling is ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}); no offer is made until the payroll is read.`] : [
-        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}: his card, Dec 10 2026): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
+        `Payroll ${money(p.money.payroll)}${p.money.fromPlan ? " with the bid plan and tenders" : ""}; Kyle's ceiling ${money(p.money.ceiling)} (the ${money(p.money.line)} line + ${money(c.money.overMax)}${ceilingCard ? `: his card, ${ceilingCard}` : ""}): ${p.money.room >= 0 ? `${money(p.money.room)} of room` : `${money(-p.money.room)} over it`}.`,
         `The CBA pays salaries per game: ${p.phase === "preview" || p.phase === "early" || p.phase === "scout" ? "at the deadline" : "today"} about ${pctLeft}% of a season is left, so a $10M player costs about ${money(10_000_000 * p.readings.left)} to take on, and a player sent away frees the same share (no refund for what was already billed).`,
         ...(p.money.room < 2_000_000 ? ["With so little room every buy sends back about as much salary as it takes on: the offers below do."] : []),
       ],
@@ -1074,4 +1075,11 @@ function mattersOf(p: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
     if (top && prev.pitch[0]?.key !== top.key) out.push(`New best ${top.kind}: ${offerLine(top)}.`);
   }
   return out;
+}
+
+/** The day of Kyle's latest card on the ceiling, the last date in `money.overMaxDecided` ("... Wed Dec 16 2026 8:56 PM
+ *  PST ..." gives "Dec 16 2026"), so the report never names an older card than the one in force. */
+export function ceilingCardDate(decided: string | undefined): string | null {
+  const last = [...(decided ?? "").matchAll(/\b([A-Z][a-z]{2}) (\d{1,2}),? (\d{4})\b/g)].at(-1);
+  return last ? `${last[1]} ${last[2]} ${last[3]}` : null;
 }

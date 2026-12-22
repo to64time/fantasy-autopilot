@@ -132,9 +132,9 @@ Once the daily GM session runs (below), start from the later of this time and th
   call from Jul 7), buy / hold / sell from FODS's standings (buy within one luck-width of a playoff spot, sell beyond two
   with 75 or fewer games left; FODS's 2026 table was mostly ties, read as no race), the money under his $274M ceiling,
   the buy and sell offers both teams should take; in deal and last call the trade agent pitches that list first, each on
-  his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the v1 bid plan and values v3
-  (`pnpm mlb:dynasty` rerun Dec 16): $1.2M of room at the deadline, so each buy sends salary back (Jo Adell, Lars
-  Nootbaar as rentals).
+  his Approve. `/baseball/deadline`, `pnpm baseball:deadline`. On Dec 10 rosters with the $274M bid list and values v3:
+  $537K of room at the deadline and one buy (Syracuse's Ryan Gusto, even on salary): the list's four outfielders leave
+  the rentals nothing to add; if Stowers goes elsewhere, $7.3M of room and Jo Adell, Steven Kwan, Lars Nootbaar come back.
 - **Gwinnett's Opening Day roster plan and call-ups** (Dec 16, PR on `claude/project-thread-pwpjhd`; live once merged
   and Deploy jobs runs; no migration, no new secret; `docs/BASEBALL-SPRING.md`). Kyle: "lets start all of these".
   `cd mlb && .venv/bin/fa-mlb spring`: the 26-man from simulated daily lineups at MLB playing time, the depth chart,
@@ -452,7 +452,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   its limit, and Vercel for `/baseball/money`). His call: release Woodruff, Cortes and Winker (FODS's waiver form, his
   to make; before the bids land saves 2027 money too, else by Dec 11 2027). Five CBA questions for Justin, unsent.
 - **Gwinnett's deadline plan** (Session 6t, PR #260 merged): live with the one jobs deploy (the PC deploy from main),
-  with its values refresh (PR #262: values v3) merged first, and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
+  with its values refresh (PR #262: values v3, the reads on the $274M list) merged first, and Vercel for `/baseball/deadline`. The ceiling is his $30M over since Dec 16 (his card "Go to $30M over ($274M)", for the free-agent bids); raising it for a
   deadline rental is his call (`money.overMax`, never $40M). Three questions for Justin in the plan (the 2027 date, the
   per-game rule and the tax count, the 28-man and postseason date).
 - **Gwinnett's spring plan** (Dec 16, PR #257 merged 3:24 PM PST on his card "Merge now"): live with the one jobs

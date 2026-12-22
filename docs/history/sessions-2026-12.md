@@ -6,6 +6,15 @@ entries as they were written.
 
 ---
 
+## Session 6t, part 3 (the deadline plan on the $274M list) — Mon Dec 21, 2026, about 5:15-5:30 PM PST: the branch `claude/project-thread-l8csee`
+- PR #270 (the ceiling at $274M, Kyle's card of Dec 16, 8:56 PM PST, and the bid list for it) merged; main merged into
+  PR #262 (docs conflicts only: main's $274M ceiling line kept, the $264M list's "$1.2M of room" sentence replaced).
+- The plan's money line named the Dec 10 card ($20M) after the raise: it now names the last card in
+  `money.overMaxDecided` (`ceilingCardDate`, tested), "his card, Dec 16 2026".
+- On Dec 10 rosters with the $274M list ($61.39M likely + $9.2M tenders): $273.5M, $537K of room; one buy, Syracuse's
+  Ryan Gusto for Avinson Pinto + Jared Young; the sell Sale to El Paso. The list's fourth outfielder (Stowers) is what
+  takes the rentals away: a throwaway run without him gave $7.3M of room and Adell, Kwan, Nootbaar, Paredes, Y. Diaz.
+
 ## Session 6t, part 2 (the deadline plan's values on the new models) — Wed Dec 16, 2026, about 4:15-9 PM PST: the branch `claude/project-thread-l8csee`
 - PR #260 merged on Kyle's card "Merge now" (main 557ac20). PR #261 then moved every fa-mlb tool to the playing-time
   model v1, PR #258 (7:08 PM PST) added pitcher rates v1 and PR #269 (about 8:45 PM PST) values v3; `pnpm mlb:dynasty`

@@ -16,6 +16,7 @@ import {
   type DeadlineInput,
   type MlbDynastyFile,
   buildDeadlinePlan,
+  ceilingCardDate,
   coreOf,
   deadlineOf,
   deadlineSheetOffers,
@@ -49,6 +50,15 @@ describe("the rules file", () => {
     expect(c.realism.noFutureDumps).toBe(true);
     expect(c.myTeam.name).toBe(ME);
     expect(() => parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), {})).toThrow(/myTeam/);
+  });
+
+  it("the money line names Kyle's latest card on the ceiling, never the one it replaced", () => {
+    expect(ceilingCardDate(realConfig().money.overMaxDecided)).toBe("Dec 16 2026");
+    expect(ceilingCardDate("Kyle's card, Thu Dec 10 2026 8:32 PM PST")).toBe("Dec 10 2026");
+    expect(ceilingCardDate(undefined)).toBeNull();
+    const money = buildDeadlinePlan(input("2027-06-20", 200_000_000)).sections.find((x) => x.id === "money")!.lines.join(" ");
+    expect(money).toMatch(/\+ \$30M: his card, Dec 16 2026\)/);
+    expect(money).not.toMatch(/Dec 10/);
   });
 });
 
