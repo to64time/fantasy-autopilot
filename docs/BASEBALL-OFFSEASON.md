@@ -25,6 +25,15 @@ life-like length caps, the 2026 market (FODS bid history, `/mnt/project-files/ml
 the extension calculator (read off a FODS player page), the restructure form, the divisions, the direction. Where FODS
 and the CBA disagree, or a rule is unclear, the file says so in an `openQuestion` and the planner shows both readings.
 
+What is in force since the first run comes from two more files, so the planner plans on Gwinnett as FODS shows it now
+and on Kyle's calls, not on its own calls of Dec 11 (fixed Tue Dec 22 2026, below):
+- `leagues/baseball/money-plan.json` `gwinnettRead`: FODS's newer Total Payroll read and the contract changes since the
+  rosters were read (Woodruff's restructure). They go on the run's players, the newer read replaces the rosters' row,
+  and the planner stops when Gwinnett's guaranteed salaries do not add up to it (the money plan's own guard).
+  `restructuredBefore`: the contracts restructured once already (Woodruff, Cole), which can never be again.
+- `leagues/baseball/offseason-moves.json` (the offseason autopilot's file): the tender list in force (`tenders`, Kyle's
+  "Tender all four" in it) and this offseason's restructure (`restructure`, Kyle's card of Dec 11: Woodruff).
+
 ## The pieces (`mlb/src/fa_mlb/`)
 
 - `money.py`: buy-in, tax by band and offense (it reproduces FODS's 2026 bill for Gwinnett, $107.94), room, the
@@ -33,9 +42,11 @@ and the CBA disagree, or a rule is unclear, the file says so in an `openQuestion
   assigned exactly (the Hungarian method); what a player adds to a team; all 30 teams' 2027 strength.
 - `offseason.py`:
   1. **Room**: FODS's 2027 payroll leaves the 26 team-control and arbitration players at $0 until tendered.
-  2. **Tender calls**: keep a player when his 2027 value beats his cost or his later controlled years are worth it;
-     a near-minimum depth tender only when he is one of the 26 the active roster needs. Real-life figures first:
-     a player non-tendered in real life is "match or decline".
+  2. **Tender calls**: the tender list in force wins (its expected salary is the cost); the planner's own call stays
+     beside it in the table (`planner_call`) and the summary lists where they differ (`tender_list`). The planner's
+     call: keep a player when his 2027 value beats his cost or his later controlled years are worth it; a near-minimum
+     depth tender only when he is one of the 26 the active roster needs. Real-life figures first: a player
+     non-tendered in real life is "match or decline".
   3. **Free agents**: every pending free agent and the best unrostered players. Bid points = years x AAV x a
      multiplier (1 year 2.0x ... 5 years 1.2x). The market's bid is the most points a team paying `factor` x the
      player's league value can offer at a life-like length; the planner prices the AAV that tops it by a point at each
@@ -43,10 +54,12 @@ and the CBA disagree, or a rule is unclear, the file says so in an `openQuestion
      cost). FODS's auctions are open, so Kyle sees the price; the walk-away is the most to go to.
   4. **The plan**: greedy by score per dollar of 2027 room, re-priced against Gwinnett's lineup after each signing.
      The score counts 2027 salary as free inside the room (unused room only saves $0.40 a $1M) and every later salary
-     at par. Three budgets (under the line; with the one restructure; restructure plus up to $20M over) and two
-     markets (1.0 = a team paying full value; 0.6 = how the 2026 market bid).
+     at par. Three budgets (under the line; with the one restructure; restructure plus up to `budget.overMax` over,
+     $30M since Dec 16) and two markets (1.0 = a team paying full value; 0.6 = how the 2026 market bid). Kyle's
+     restructure is already in FODS's payroll, so it adds no room and the first two budgets come out the same.
   5. **Qualifying offers**, 6. **extensions** (the break-even 3-year WAR for FODS's calculator, and the CBA's 150%
-     rule), 7. **the restructure** (every legal move of 50% of a year), 8. **releases** (under both readings of
+     rule), 7. **the restructure** (Kyle's, which uses the offseason's one; the other moves of 50% of a year on a
+     contract never restructured stay in the table, not allowed), 8. **releases** (under both readings of
      which season is current), 9. **the 40-man**, 10. **money** by season for each plan (real dollars and the CBA's
      other penalties: $1M of the international pool when over, the first pick back 10 slots at $40M+ over).
 
@@ -76,11 +89,37 @@ Arozarena, Luzardo, Happ, Bauers, $273.9M, 1,487 PAR (9th, 5th in the NL, 2nd in
 prices (0.6): Bednar, Arozarena, Luzardo, Happ, Stowers, King, Bohm, Newcomb, $270.8M, 1,687 PAR (4th, 1st in the NL
 East).
 
-Two of its inputs are older than Kyle's decisions, so **the bid list and the money plan are the numbers in force**
-(`docs/BASEBALL-FA-BIDS.md`, `docs/BASEBALL-MONEY.md`): the planner still restructures Cole ($18M 2027 into 2028),
-though Cole was restructured once already and Gwinnett's one restructure went to Woodruff (Kyle's card of Dec 11, on
-FODS since Dec 16: "Restructures 1/1"), and it makes its own tender calls ($13.36M; Kyle's list is $9.2M). Its 2027
-budget comes out close by chance ($61.3M against the bid list's $61.9M under $274M); its 2028-31 payrolls do not.
+Two of its inputs were older than Kyle's decisions: it still restructured Cole ($18M 2027 into 2028), though Cole was
+restructured once already and Gwinnett's one restructure went to Woodruff (Kyle's card of Dec 11, on FODS since Dec 16:
+"Restructures 1/1"), and it made its own tender calls ($13.36M; Kyle's list is $9.2M). Fixed the next day (below).
+
+## Plans on what is in force (Tue Dec 22 2026, PST)
+
+Kyle, Mon Dec 21 9:47 PM PST, "do all 4" on the coordinator's list, item 1: "Gwinnett offseason planner fix: it still
+plans a Cole restructure that isn't allowed, and uses its own tender list instead of yours." Same values (v3) and
+rosters (Dec 10) as the rerun above; the inputs in force as listed under Inputs.
+
+- **Start**: FODS's 2027 payroll $202.87M (Woodruff's restructure in it), not the Dec 10 row's $217.37M. Room $41.13M
+  under the $244M line, **$31.93M after the tender list's $9.20M**, so **$61.93M to the $274M ceiling: the bid list's
+  own budget to the dollar**. 14 40-man spots open (11 before: the list also lets Seigler, Stewart and Hurt go).
+- **Restructure**: Woodruff's ($14.5M of 2027 into 2031) is the offseason's one; none other is picked, and Cole's and
+  Woodruff's contracts are out of the table. The 2028 payroll no longer carries Cole's $18M: the compete plan's 2028 is
+  $243.0M (was $261.0M).
+- **Tenders**: the list's 26 calls. The planner's own reading would also keep four the list lets go, worth little:
+  Anthony Seigler (C, team control, $0.78M, +$2.3M of value over the years) and Kyle Hurt (RP, team control, depth)
+  among the non-tenders, James McArthur ($0.8M, +$0.8M) and Brock Stewart ($1.8M, +$0.7M) among the declines, about
+  $4.2M together. The spring plan's simulated season, which offers the team-control non-tenders back as depth, takes
+  neither Seigler nor Hurt (`tender_for_depth` empty, Dec 21): the list stands.
+- **Plans, compete**: full market, up to $274M: Bednar, Arozarena, Luzardo, Happ, Bauers, $273.2M, 1,487 PAR (9th,
+  5th in the NL, 2nd in the NL East), the same five as before. Under the line now buys Bednar, Arozarena and King
+  (1,303 PAR; the Cole move had bought Bednar, Arozarena, Rogers). At the 2026 market's prices (0.6): Bednar,
+  Arozarena, Luzardo, Happ, Stowers, King, Bohm, Newcomb, $270.1M, 1,687 PAR, 1st in the NL East: six of the bid
+  list's eight; the bid list has Sale for Luzardo (Kyle's swap, Dec 16) and Laureano for Newcomb (Newcomb is its
+  backup). **Nothing here moves the bid list or the money plan.**
+- Elsewhere: the bid list reruns to the same plan and targets (its summary's 40-man spots read 14, from 11); the
+  spring plan is the same file for file; the trade finder's plan-based tables show Woodruff's FODS contract and $0.8M
+  left in the 2027 budget (was $0.14M), so one idea (Grayson Rodriguez from Reno) now fits it. The trade agent's offer
+  sheet is the finder's run on Gwinnett as it stands (`--today`), which reads none of this: unchanged.
 
 ## Questions for Justin (in the Claude doc)
 Which season is "current" for a release or restructure now (75% of 2026 or of 2027); can a restructure move money

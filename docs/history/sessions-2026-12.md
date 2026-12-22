@@ -6,6 +6,23 @@ entries as they were written.
 
 ---
 
+## Session 7d (Gwinnett's offseason planner on what is in force) — Mon Dec 21, 2026, about 9:50-10:45 PM PST: the branch `claude/project-thread-0f1zok`
+- Kyle, 9:47 PM PST: "do all 4" on the coordinator's list; item 1, "Gwinnett offseason planner fix: it still plans a
+  Cole restructure that isn't allowed, and uses its own tender list instead of yours" (the known gap of Session 6z).
+- `mlb/src/fa_mlb/offseason.py`: `build` puts money-plan.json's contract changes on the run (Woodruff) and takes FODS's
+  newer Total Payroll read, stopping when the guaranteed salaries do not add up to it (`payroll_now`, the money plan's
+  guard); the tender list in force (offseason-moves.json) wins over the planner's call, which stays beside it
+  (`planner_call`, the summary's `tender_list`); Kyle's restructure (Woodruff) is the offseason's one and already in
+  the payroll (`restructure_in_force`, `extra_room`), so no other is picked, and contracts restructured before (Cole,
+  Woodruff) leave the table. `trades.respend` reads the plan's restructure the same way.
+- Rerun on values v3 and the Dec 10 rosters: payroll $202.87M, $31.93M under the line after $9.20M of tenders, $61.93M
+  to $274M (the bid list's budget to the dollar); compete at full market the same five signings at $273.2M, 1,487 PAR,
+  2nd in the NL East; at 0.6, six of the bid list's eight, 1st. The planner's own reading would also keep Seigler, Hurt,
+  McArthur and Stewart (about $4.2M, little value; the spring plan takes neither team-control one back): the list
+  stands. Bid list (plan and targets), money plan and spring plan unchanged; the trade agent's sheet (a `--today` run)
+  unchanged. Tables in `/mnt/project-files/mlb-offseason/` (the Dec 21 ones kept in `before-2026-12-22/`).
+- Checks: `pnpm check` in the container (see the PR). Python `mlb/` and docs only: no deploy, no migration.
+
 ## Session 7c (the audit's deploy, and Kyle's three audit answers) — Mon Dec 21, 2026, about 7:50-9:15 PM PST: the branch `claude/project-thread-8mp39g`
 - Kyle, 7:52 PM PST: "take over and get it done" (the jobs deploy from his PC). A Remote Control card naming the repo's
   folder still opened in his other folder twice (the only one his PC served) and stopped itself untouched; the Claude

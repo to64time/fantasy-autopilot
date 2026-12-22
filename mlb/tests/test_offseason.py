@@ -117,6 +117,40 @@ def test_tender_calls():
     assert tender("TC", 0.78e6, 0.0) == "Non-tender"
 
 
+def gw_player(name, tok, v27):
+    """A Gwinnett control player for tender_calls: the token for 2027, nothing later."""
+    fods = SimpleNamespace(team=O.GWINNETT, status="active_26", token=lambda y, t=tok: t if y == 2027 else None)
+    return SimpleNamespace(name=name, fods=fods, proj=True, seasons=[SimpleNamespace(value=v27)] * 5)
+
+
+def test_the_tender_list_in_force_wins_and_the_planners_call_stays_beside_it(monkeypatch):
+    kept, cut = gw_player("Kept Arm", "TC", 5e6), gw_player("Cut Bat", "TC", 3e6)
+    off = gw_player("Not Listed", "TC", 0.0)
+    run = SimpleNamespace(season=2027, repl=None, players=[kept, cut, off])
+    monkeypatch.setattr(O, "gwinnett", lambda r: r.players)
+    monkeypatch.setattr(O, "active_26", lambda ps, repl, yi=0: set())
+    monkeypatch.setattr(O.LG, "on_team", lambda p, team, yi: True)
+    in_force = {O.cf("Kept Arm"): ("Tender", 900_000.0), O.cf("Cut Bat"): ("Non-tender", None)}
+    ts = {t.player.name: t for t in O.tender_calls(run, INPUTS, MONEY, in_force)}
+    assert (ts["Kept Arm"].call, ts["Kept Arm"].cost, ts["Kept Arm"].listed) == ("Tender", 900_000.0, True)
+    assert ts["Cut Bat"].call == "Non-tender" and ts["Cut Bat"].planner_call == "Tender"
+    assert "the planner's own call: tender" in ts["Cut Bat"].why
+    assert ts["Not Listed"].call == ts["Not Listed"].planner_call == "Non-tender" and not ts["Not Listed"].listed
+    chk = O.tender_list_check(list(ts.values()), {**in_force, O.cf("Gone Guy"): ("Tender", None)})
+    assert chk == {"on_list": 2, "planner_differs": ["Cut Bat: list non-tender, planner tender"],
+                   "not_on_list": ["Not Listed"], "unmatched": [O.cf("Gone Guy")]}
+    assert O.same_call("Tender (depth)") == O.same_call("Tender")
+    assert O.same_call("Decline") == O.same_call("Non-tender")
+
+
+def test_the_tender_list_in_force_costs_what_the_bid_list_budgets():
+    calls = O.tenders_in_force(O.load_moves())
+    tendered = [exp for call, exp in calls.values() if call == "Tender"]
+    assert len(tendered) == 11 and sum(tendered) == INPUTS["bidStrategy"]["gwinnett"]["tenders"]  # $9.2M
+    assert {"pedro pages", "alex lange", "jake mangum", "jared young"} <= {
+        k for k, (call, _) in calls.items() if call == "Tender"} | set(O.kyle_tenders(INPUTS))
+
+
 def test_name_lookup_ignores_case():
     assert O.lookup({"Zach McKinstry": {"estimate": 5e6}}, "Zach Mckinstry") == {"estimate": 5e6}
 
@@ -133,6 +167,61 @@ def test_best_restructure_skips_2026_and_a_later_season_over_the_line():
     ]
     best = O.best_restructure(rows, 2027)
     assert (best["player"], best["to"]) == ("C", 2028)
+
+
+def test_best_restructure_never_picks_a_move_that_is_not_allowed():
+    rows = [{"player": "C", "from": 2027, "to": 2028, "room_2027_m": 18.0, "into_past_season": False,
+             "over_line_after": [], "allowed": False}]
+    assert O.best_restructure(rows, 2027) is None
+
+
+def deal(name, sal):
+    fods = SimpleNamespace(contract=dict(sal), salary=lambda y, s=dict(sal): s.get(y))
+    return SimpleNamespace(name=name, fods=fods)
+
+
+def test_restructures_leave_out_a_contract_restructured_before_and_none_once_the_one_is_used(monkeypatch):
+    run = SimpleNamespace(players=[deal("Gerrit Cole", {2027: 36e6, 2028: 36e6}),
+                                   deal("Other Arm", {2027: 10e6, 2028: 10e6})])
+    monkeypatch.setattr(O, "gwinnett", lambda r: r.players)
+    pay = {2026: 250e6, 2027: 200e6, 2028: 150e6}
+    rows = O.restructures(run, INPUTS, MONEY, pay, {O.cf("Gerrit Cole")})
+    assert {r["player"] for r in rows} == {"Other Arm"} and all(r["allowed"] for r in rows)
+    assert O.best_restructure(rows, 2027)["player"] == "Other Arm"
+    used = O.restructures(run, INPUTS, MONEY, pay, {O.cf("Gerrit Cole")}, used_by="Brandon Woodruff")
+    assert used and not any(r["allowed"] for r in used) and O.best_restructure(used, 2027) is None
+    assert "went to Brandon Woodruff" in used[0]["status"]
+
+
+def test_kyles_restructure_is_this_offseasons_one_and_fods_payroll_already_carries_it():
+    moves = {"restructure": {"decided": True, "player": "Brandon Woodruff", "fodsId": "w", "fromYear": 2027,
+                             "toYear": 2031, "amount": 14_500_000}}
+    changes = [{"player": "Brandon Woodruff", "fodsId": "w", "restructured": True}]
+    rs = O.restructure_in_force(moves, {"gwinnettRead": {"contractChanges": changes}}, 2027)
+    assert (rs["player"], rs["applied"], rs["room_2027"]) == ("Brandon Woodruff", True, 14_500_000.0)
+    assert not rs["allowed"]  # never picked as a new move
+    assert O.extra_room(rs) == 0.0  # already in FODS's payroll
+    assert O.plan_payroll({2027: 200e6, 2031: 50e6}, 2027, 9.2e6, [], rs) == {2027: 209.2e6, 2031: 50e6}
+    pending = O.restructure_in_force(moves, {}, 2027)  # decided, not on FODS's payroll yet
+    assert not pending["applied"] and O.extra_room(pending) == 14_500_000.0
+    assert O.plan_payroll({2027: 200e6, 2031: 50e6}, 2027, 0.0, [], pending) == {2027: 185.5e6, 2031: 64.5e6}
+    assert O.restructure_in_force({"restructure": {"decided": False, "player": "X"}}, {}, 2027) is None
+    assert O.extra_room(None) == 0.0
+    real = O.restructure_in_force(O.load_moves(), O.load_plan(), 2027)  # the files in force: Woodruff, on FODS
+    assert (real["player"], real["applied"]) == ("Brandon Woodruff", True)
+    assert {"Brandon Woodruff", "Gerrit Cole"} <= set(O.load_plan()["restructuredBefore"]["players"])
+
+
+def test_payroll_now_takes_fods_newer_read_and_stops_when_the_salaries_do_not_add_up(monkeypatch):
+    run = SimpleNamespace(players=[deal("Woody", {2027: 14.5e6, 2031: 43.5e6}), deal("Credit", {2027: -1e6})])
+    monkeypatch.setattr(O, "gwinnett", lambda r: r.players)
+    team = {"payroll": {"Total Payroll": {"2026": 250e6, "2027": 29e6, "2031": 29e6}}}
+    plan = {"gwinnettRead": {"totalPayroll": {"2027": 14.5e6, "2031": 43.5e6}}}
+    assert O.payroll_now(run, team, [2026, 2027, 2028, 2031], plan) == {2026: 250e6, 2027: 14.5e6, 2028: 0.0,
+                                                                         2031: 43.5e6}
+    with pytest.raises(SystemExit, match="2027 -14,500,000"):
+        O.payroll_now(run, team, [2026, 2027], {"gwinnettRead": {"totalPayroll": {"2027": 29e6}}})
+    assert O.payroll_now(run, team, [2026, 2027], {}) == {2026: 250e6, 2027: 29e6}  # no newer read: the rosters' row
 
 
 def test_plan_payroll_adds_tenders_restructure_and_each_signing_year():
