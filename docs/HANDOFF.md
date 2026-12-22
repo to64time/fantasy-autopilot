@@ -511,7 +511,8 @@ Once the daily GM session runs (below), start from the later of this time and th
   to the newest verified roster on record (72 h; `lib/hawks-opponent.ts`) instead of dropping the odds. Live once
   merged and Actions → Deploy jobs has run.
 - **Trade deadline Jan 15** (commissioner, Dec 1; Kyle, Dec 6). **Dec 31**: last day to sign an extension (Kyle, Dec 6;
-  Fantrax's Dec 31 is this). **Jan 1**: two-way announcements.
+  Fantrax's Dec 31 is this): **Kyle extends nobody** (his card Tue Dec 22, 12:34 PM PST, "Extend nobody"; DECISIONS Dec
+  22): the eight eligible deals expire with Bird rights and stay expiring for Jan 15. **Jan 1**: two-way announcements.
 - Thursday's Refresh tap never reached the database (no `kyle:site` read request since Dec 1); the cause stays open, the
   tap trail answers the next one.
 - Open on purpose: kicker / QB play-rate study, ideas-search CPU, query bounds, NBA max ages, unused ingest sources.

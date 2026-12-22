@@ -1259,3 +1259,14 @@ Kept verbatim so nothing of the old wording is lost.
   and `pnpm lint` in `pnpm check`. Not his words, the build's picks: ESLint with typescript-eslint (typed promise rules)
   over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
   9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.
+
+**Dec 22** (Tue, 12:34 PM PST; the thread "Decide the Dec 31 Hawks extensions")
+- His card "Extend any Hawks player before the Dec 31 deadline?": **"Extend nobody"**. None of the eight Hawks deals
+  that can still be extended in their final season (Kuzma, Ayton, Bogdanovic, Keon Johnson, Grant Williams, Lonzo Ball,
+  Simmons, Cole Anthony) is extended; Topic's is a rookie-scale deal with its option declined, extendable only in the
+  offseason (CBA Pg. 11). Each becomes a UFA after the season with Bird rights and a cap hold, and stays an expiring
+  contract for the Jan 15 trades. The thread's numbers (the summer plan of Dec 22, on the "compete" charge): none
+  projects at the 2029-30 starter line (757 points), and a 4-year deal helps only under a year-1 salary of $4.9M
+  (Simmons) to $8.7M (Kuzma), about half the going rate; Kuzma's agent said on Dec 3 that about 4 years / $69M was too
+  low. The other option was agent quotes on Ayton and Grant Williams first. Nothing in the code changes: the contracts
+  board already says "no extension" for each, and its Dec 31 to-do rows close after the date.
