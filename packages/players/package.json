@@ -8,9 +8,6 @@
     "./names": "./src/names.ts"
   },
   "dependencies": {
-    "@fa/core": "workspace:*"
-  },
-  "devDependencies": {
     "csv-parse": "7.0.3"
   }
 }

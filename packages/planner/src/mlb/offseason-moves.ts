@@ -335,7 +335,6 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
   const day = pacificDay(state.now);
   const lastCall = state.closeAt !== undefined && Number.isFinite(Date.parse(state.closeAt)) && now >= Date.parse(state.closeAt) - (state.lastCallHours ?? 36) * 3_600_000;
   const late = (plan.lateFrom !== undefined && day >= plan.lateFrom) || lastCall;
-  const season = String(plan.season);
   const ceiling = plan.budget.taxLine + plan.budget.overMax;
   const contractOf = (name: string) => state.contracts[nameKey(name)];
   // Tenders FODS does not carry as dollars yet (a "TC" or "ARB" year): the plan's expected salary.

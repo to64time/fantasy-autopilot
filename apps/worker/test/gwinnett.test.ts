@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbScheduleUrl, mlbTeamSplitsUrl, mlbTransactionsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
+import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {

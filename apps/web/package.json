@@ -9,9 +9,9 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fa/autopilot": "workspace:*",
     "@fa/connector-fods": "workspace:*",
     "@fa/connector-manual": "workspace:*",
-    "@fa/autopilot": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/decisions": "workspace:*",
@@ -19,12 +19,17 @@
     "@fa/planner": "workspace:*",
     "@fa/rules": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "next": "16.4.6",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
+    "@fa/connector-fantrax": "workspace:*",
+    "@fa/connector-yahoo": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/models": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0"
   }
 }

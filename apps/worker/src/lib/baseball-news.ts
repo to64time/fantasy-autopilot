@@ -39,7 +39,7 @@ import {
 import { BASEBALL_DESK_READ_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 import type { DayRates } from "@fa/planner/mlb-lineup";
-import { BASEBALL_NEWS_KIND, type BaseballNews, type NewsConfig, type WatchCandidate, buildBaseballNews, buildWatchList, parseNewsConfig, pickSearchHit, resolveKey, rosterCandidates } from "@fa/planner/mlb-news";
+import { BASEBALL_NEWS_KIND, type BaseballNews, type NewsConfig, type WatchCandidate, buildBaseballNews, buildWatchList, parseNewsConfig, pickSearchHit, rosterCandidates } from "@fa/planner/mlb-news";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
 import { GWINNETT, gwinnettLineupConfig, gwinnettRates } from "./gwinnett";

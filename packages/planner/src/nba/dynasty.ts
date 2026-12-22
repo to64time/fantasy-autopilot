@@ -5,7 +5,7 @@
  * NBA draft slot for this season's rookie, slot 60 for an undrafted one. Draft picks: the mean of their round's slots.
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
-import { type DynastyFit, type DynastySeason, type SeasonStart, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeaturesAt } from "@fa/models";
+import { type DynastyFit, type DynastySeason, type SeasonStart, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAheadStart, roundPickValue, startFeaturesAt } from "@fa/models";
 import { type PickRankRatios, rankedPickValues } from "./pick-ranks";
 import { type PickSlotModel, rankPersistence } from "./pick-terms";
 import { type NameGuard, namesakeReason } from "./ids";

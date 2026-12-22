@@ -87,7 +87,7 @@ export function EnablePush({ vapidPublicKey, activeHashes }: { vapidPublicKey?: 
       <p className="ink2">{say[state]}{state === "error" && note ? `: ${note}` : (state === "on" || state === "off") && note ? ` ${note}` : ""}</p>
       {state === "off" || state === "error" ? (
         <div className="row">
-          <button type="button" className="btn go" onClick={turnOn}>Turn on notifications on this iPhone</button>
+          <button type="button" className="btn go" onClick={() => void turnOn()}>Turn on notifications on this iPhone</button>
         </div>
       ) : null}
     </div>

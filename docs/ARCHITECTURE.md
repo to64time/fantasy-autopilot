@@ -1853,6 +1853,16 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - **`pnpm check`** also runs `pnpm check:mlb` (`tools/check-mlb.ts`): the Python model's tests when `mlb/.venv` has
   pytest and the model's packages, a one-line skip otherwise (`--require` makes a missing environment a failure). No
   Actions minutes: CI stays by hand.
+- **Packages, Dependabot and the linter** (audit H-23, H-24, H-25; Dec 21 2026). Each package declares what it imports
+  (a test's workspace imports as devDependencies) and nothing it does not; the root keeps only what `tools/` imports.
+  `pnpm lint` (`eslint.config.mjs`, run by `pnpm check` after the typecheck, about 45 s): typescript-eslint with the
+  project service, so each file is checked with its own tsconfig; three rules only, `no-floating-promises`,
+  `no-misused-promises` and `no-unused-vars` (imports and locals; parameters and catch errors left alone); plain JS and
+  `mlb/` are not linted. `.github/dependabot.yml`: monthly grouped minor and patch updates (Trigger.dev's packages
+  together, majors, Playwright and `hyparquet` left out), monthly pinned-action updates; `tools/lib/actions-minutes.ts`
+  `isDependabotRun` counts its runs as free. `vite` is a root devDependency because vitest 4 takes it as a peer.
+  Overrides scoped to a dev tool's path: `@esbuild-kit/core-utils>esbuild` (drizzle-kit's config loader) and
+  `@prisma/config>effect` / `deepmerge-ts` (loaded only by Trigger.dev's Prisma extension, which the worker does not use).
 - **`@fa/db/testing`**: the migrated PGlite database is built once and kept as a file in the system's temp folder,
   keyed by a hash of the migrations (`migratedCachePath`; `vitest.global-setup.ts` builds it before the workers
   start; `FA_TEST_PGDATA_CACHE=off` goes back to one build per file). `openMemoryDb({ onQuery })` hands a test every

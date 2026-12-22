@@ -8,7 +8,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { type ActionsJob, type ActionsRun, monthArg, monthMinutes } from "./lib/actions-minutes";
+import { type ActionsJob, type ActionsRun, isDependabotRun, monthArg, monthMinutes } from "./lib/actions-minutes";
 
 const { values } = parseArgs({
   options: {
@@ -36,6 +36,8 @@ const jobsByRun = new Map<number, ActionsJob[]>();
 for (const run of runs) {
   // A skipped run's jobs never started: free, and no need to ask for them.
   if (run.conclusion === "skipped") continue;
+  // Dependabot's runs are free (standard GitHub-hosted runners; .github/dependabot.yml).
+  if (isDependabotRun(run)) continue;
   // Every attempt, so a re-run's minutes count too.
   jobsByRun.set(run.id, gh<{ jobs: ActionsJob[] }>(`repos/${repo}/actions/runs/${run.id}/jobs?filter=all&per_page=100`).jobs);
 }
@@ -43,7 +45,7 @@ for (const run of runs) {
 const result = monthMinutes(month, runs, jobsByRun);
 console.log(`${repo}, ${month}: ${result.total.toLocaleString("en-US")} Actions minutes (each job rounded up to a whole minute)`);
 for (const row of result.byWorkflow) {
-  const free = row.freeRuns ? `, ${row.freeRuns} free (skipped)` : "";
+  const free = row.freeRuns ? `, ${row.freeRuns} free (skipped or Dependabot)` : "";
   console.log(`  ${row.workflow.padEnd(20)} ${String(row.minutes).padStart(5)} min  ${row.runs} runs${free}`);
 }
 if (result.running) console.log(`  (${result.running} job(s) still running, counted to now)`);

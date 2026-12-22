@@ -1247,3 +1247,11 @@ Kept verbatim so nothing of the old wording is lost.
   easier to use on your phone"; audit U-04). His word for this one Hawks build (Dec 11: "dont do anything for the
   hawks"). The groups are the build's pick, shown to him in phone-size pictures before the merge (easy to change in
   `apps/web/lib/league-tabs.ts`): Week, Trades, Money, Future, More.
+
+**Dec 21** (Mon, 9:47 PM PST; the project chat, then the thread "Update packages and add code checks")
+- "do all 4", to the coordinator's list of what was left, item 3: "Code upkeep: update the outside packages and add
+  automatic code checks" (audit H-23, H-24, H-25, one lockfile change). Built in one PR: the dependency lists fixed,
+  the packages updated within their majors (Trigger.dev 4.9.10, vitest 4.1.12, Next 16.5.3), `.github/dependabot.yml`
+  and `pnpm lint` in `pnpm check`. Not his words, the build's picks: ESLint with typescript-eslint (typed promise rules)
+  over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
+  9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.

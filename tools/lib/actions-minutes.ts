@@ -19,6 +19,16 @@ export interface ActionsRun {
   event: string;
   conclusion: string | null;
   created_at: string;
+  /** The workflow file, or `dynamic/dependabot/...` for a Dependabot run. */
+  path?: string;
+}
+
+/**
+ * A Dependabot run (`.github/dependabot.yml`, audit H-24): GitHub lists it among the repository's runs, but its use of
+ * standard GitHub-hosted runners is free (GitHub's billing docs, "Included compute usage": "For Dependabot").
+ */
+export function isDependabotRun(run: ActionsRun): boolean {
+  return run.event === "dynamic" && /dependabot/i.test(`${run.path ?? ""} ${run.name}`);
 }
 
 /** One job's billed minutes: whole minutes rounded up; skipped or never started is 0. A running job counts to `now`. */
@@ -32,7 +42,7 @@ export function jobMinutes(job: ActionsJob, now: Date = new Date()): number {
 export interface WorkflowMinutes {
   workflow: string;
   runs: number;
-  /** Runs whose every job was skipped (or that never started): free. */
+  /** Runs whose every job was skipped (or that never started), and Dependabot's runs: free. */
   freeRuns: number;
   minutes: number;
 }
@@ -51,7 +61,7 @@ export function monthMinutes(month: string, runs: ActionsRun[], jobsByRun: Map<n
   let running = 0;
   for (const run of runs) {
     const row = by.get(run.name) ?? { workflow: run.name, runs: 0, freeRuns: 0, minutes: 0 };
-    const jobs = jobsByRun.get(run.id) ?? [];
+    const jobs = isDependabotRun(run) ? [] : (jobsByRun.get(run.id) ?? []);
     const minutes = jobs.reduce((sum, job) => sum + jobMinutes(job, now), 0);
     running += jobs.filter((job) => job.started_at && !job.completed_at && job.conclusion !== "skipped").length;
     row.runs += 1;

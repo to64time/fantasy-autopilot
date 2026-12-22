@@ -68,7 +68,6 @@ export function matchupStudy(days: readonly NbaDay[], fit: NbaFit, ruleset: Rule
   for (const d of days) for (const t of new Set(d.rows.map((r) => r.team!))) (teamGames.get(t) ?? teamGames.set(t, []).get(t)!).push(d.gameDate);
   const byDate = new Map(days.map((d) => [d.gameDate, d]));
   const acc = variants.map(() => ({ n: 0, brier: 0, covered: 0, ae: 0, calib: Array.from({ length: 10 }, (_, i) => ({ lo: i / 10, hi: (i + 1) / 10, n: 0, predicted: 0, actual: 0 })) }));
-  let studied = 0;
   const addDay = (date: string) => {
     const d = new Date(`${date}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + 1);
@@ -104,7 +103,6 @@ export function matchupStudy(days: readonly NbaDay[], fit: NbaFit, ruleset: Rule
           const me = drawRoster(pool, weights, rnd);
           const them = drawRoster(pool.filter((p) => !me?.some((x) => x.id === p.id)), weights.filter((_, i) => !me?.some((x) => x.id === pool[i]!.id)), rnd);
           if (!me || !them) continue;
-          studied += 1;
           variants.forEach((v, vi) => {
             const withSd = (ps: typeof me) => ps.map((p) => ({ ...p, sd: v.flatRatio !== undefined ? v.flatRatio * p.perGame : p.ownSd }));
             const odds = matchupOdds({ ruleset, teamGames, dates: [day.gameDate, nextDate], me: withSd(me), them: withSd(them), draws, seed: 1000 + di * 100 + k, sdScale: v.sdScale, shock: v.shock });

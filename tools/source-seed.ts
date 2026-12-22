@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import { loadAll } from "@fa/backtest";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import { type EcrRow, parseCsv, parseWeeklyEcr } from "@fa/ingest";
-import { type FantasyPosition, type PlayerRecord, defenseRecord, defenseTeam, normalizePosition } from "@fa/players";
+import { type FantasyPosition, type PlayerRecord, defenseRecord, defenseTeam } from "@fa/players";
 import { type LiveFit, type Plan, type SourceGrade, gradeSources, planWeek, sourceTable, summarizeSourceGrades } from "@fa/planner";
 
 const { values } = parseArgs({

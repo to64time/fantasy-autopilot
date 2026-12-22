@@ -1,6 +1,6 @@
 /** The Hawks' daily plan: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
 import { and, desc, eq, like } from "drizzle-orm";
-import { actions, snapshots } from "@fa/db";
+import { actions } from "@fa/db";
 import { latestSnapshot, latestSnapshotFields } from "@/lib/data";
 import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";

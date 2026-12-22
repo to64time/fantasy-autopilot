@@ -3,7 +3,7 @@
  * rounded up to a whole minute, a skipped job nothing (Dec 11 2026, the Actions minutes plan).
  */
 import { describe, expect, it } from "vitest";
-import { type ActionsJob, type ActionsRun, jobMinutes, monthArg, monthMinutes } from "../../../tools/lib/actions-minutes";
+import { type ActionsJob, type ActionsRun, isDependabotRun, jobMinutes, monthArg, monthMinutes } from "../../../tools/lib/actions-minutes";
 
 const job = (start: string | null, end: string | null, conclusion: string | null = "success"): ActionsJob => ({
   started_at: start,
@@ -44,6 +44,25 @@ describe("Actions minutes", () => {
       { workflow: "Deploy jobs", runs: 2, freeRuns: 0, minutes: 7 },
     ]);
     expect(out.running).toBe(0);
+  });
+
+  it("counts Dependabot's runs as free (GitHub-hosted runners are free for Dependabot)", () => {
+    const dependabot: ActionsRun = { id: 5, name: "Dependabot Updates", event: "dynamic", path: "dynamic/dependabot/dependabot-updates", conclusion: "success", created_at: "2026-12-01T08:00:00Z" };
+    const ci: ActionsRun = { id: 6, name: "CI", event: "workflow_dispatch", path: ".github/workflows/ci.yml", conclusion: "success", created_at: "2026-12-01T09:00:00Z" };
+    expect(isDependabotRun(dependabot)).toBe(true);
+    expect(isDependabotRun(ci)).toBe(false);
+    // Another dynamic run (not Dependabot) is billed as usual.
+    expect(isDependabotRun({ ...ci, event: "dynamic", name: "Copilot", path: "dynamic/copilot-swe-agent/copilot" })).toBe(false);
+    const jobs = new Map<number, ActionsJob[]>([
+      [5, [job("2026-12-01T08:00:10Z", "2026-12-01T08:04:00Z")]],
+      [6, [job("2026-12-01T09:00:10Z", "2026-12-01T09:11:00Z")]],
+    ]);
+    const out = monthMinutes("2026-12", [dependabot, ci], jobs);
+    expect(out.total).toBe(11);
+    expect(out.byWorkflow).toEqual([
+      { workflow: "CI", runs: 1, freeRuns: 0, minutes: 11 },
+      { workflow: "Dependabot Updates", runs: 1, freeRuns: 1, minutes: 0 },
+    ]);
   });
 
   it("reads --month as YYYY-MM, this month by default", () => {

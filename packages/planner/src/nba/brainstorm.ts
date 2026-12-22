@@ -1058,7 +1058,6 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
   // rest of this season only, so late in a season nearly everyone looked "rising"; the index comes from the seasons.
   const compete = competeOf(input);
   const competeValue = (a: BrainstormAsset) => a.values[compete.k] ?? 0;
-  const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
   for (const team of input.teams) {
     const theirPicks = team.picks;
     const { young, returns } = sellReturns(input, team);

@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && pnpm typecheck:web",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm check:mlb",
+    "lint": "eslint .",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:mlb",
     "check:mlb": "tsx tools/check-mlb.ts",
     "golden:build": "tsx tools/build-golden.ts",
     "crosswalk:build": "tsx tools/build-crosswalk.ts",
@@ -86,23 +87,22 @@
     "@fa/core": "workspace:*",
     "@fa/data-nflverse": "workspace:*",
     "@fa/db": "workspace:*",
-    "@fa/decisions": "workspace:*",
     "@fa/ingest": "workspace:*",
     "@fa/models": "workspace:*",
     "@fa/notify": "workspace:*",
-    "@fa/pc-executor": "workspace:*",
     "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
-    "@fa/rules": "workspace:*",
-    "@fa/scoring": "workspace:*"
+    "@fa/rules": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "22.18.8",
     "csv-parse": "7.0.3",
-    "fast-check": "4.10.2",
-    "tsx": "4.23.15",
+    "eslint": "10.17.0",
+    "tsx": "4.23.16",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "typescript-eslint": "8.77.0",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -110,7 +110,10 @@
     ],
     "overrides": {
       "ws@>=8.0.0 <8.23.0": "^8.23.0",
-      "systeminformation@<5.33.16": "^5.33.16"
+      "systeminformation@<5.33.16": "^5.33.16",
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0",
+      "@prisma/config>effect": "^3.22.1",
+      "@prisma/config>deepmerge-ts": "^8.0.0"
     }
   }
 }

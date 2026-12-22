@@ -7,14 +7,14 @@
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { injuriesByPlayer } from "@fa/ingest";
 import {
-  DEFAULT_PARAMS, DEFAULT_PLAY_RATES, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
+  DEFAULT_PARAMS, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
   type InjuryPersistence, type HandcuffShare, fitCalibration, fitHandcuff, fitHealthyHazard, fitIrReturn, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
 } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, POSITIONS, type SeasonData } from "./load";
 import { irSamples } from "./ir";
-import { COMPOSITE, type LevelModelSpec, type LevelReport, cachedBase, ebPriors, ebSpecFor, levelCandidates, levelReport, levelResiduals, levelState, withSeasonLevel, withSeasonLevelByPosition } from "./level";
+import { type LevelModelSpec, type LevelReport, cachedBase, ebPriors, ebSpecFor, levelCandidates, levelReport, levelResiduals, levelState, withSeasonLevel, withSeasonLevelByPosition } from "./level";
 import { persistenceSamples } from "./persistence";
 import { healthySamples } from "./availability";
 import { handcuffPairs } from "./handcuff";
