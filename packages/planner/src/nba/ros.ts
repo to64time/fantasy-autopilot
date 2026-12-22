@@ -96,6 +96,7 @@ export function nbaRestOfSeason(input: RosInput): RosPlayerValue[] {
     }
     const healthy = input.fit.params.appearance && p.appearances?.length ? rosPlayRate(p.appearances, input.fit.params) : 1;
     const status = p.injury?.fantasyStatus;
+    const comment = p.injury?.comment;
     // P(plays) per remaining game, in order.
     const pByGame = dates.map((_, i) => {
       if (p.onIl && i === 0) return 0; // on IL today: at least today is lost; the tag says the rest
@@ -103,14 +104,14 @@ export function nbaRestOfSeason(input: RosInput): RosPlayerValue[] {
       if (status === "OUT") return i < ROS_INJURY_ASSUMPTIONS.OUT.missGames ? 0 : healthy;
       // GTD, "unknown" (an ESPN status the feed does not map, e.g. Questionable) or any other tag: the next game at the
       // daily table's factor, as today's expectation has it (audit BUG-062), then the untagged rate.
-      if (status) return i === 0 ? availabilityFactor(status) : healthy;
+      if (status) return i === 0 ? availabilityFactor(status, comment) : healthy;
       return healthy;
     });
     const ros = pByGame.reduce((s, q) => s + q * perGame, 0);
     const horizonIdx = dates.map((d, i) => (d < horizonEnd ? i : -1)).filter((i) => i >= 0);
     const horizon = horizonIdx.reduce((s, i) => s + pByGame[i]! * perGame, 0);
     const pPlay = dates.length ? pByGame.reduce((s, q) => s + q, 0) / dates.length : 0;
-    const why = status ? `${status}${status === "OUT" ? ` (misses ${ROS_INJURY_ASSUMPTIONS.OUT.missGames}, assumed)` : status === "OFS" ? " (out for the season)" : ` (next game ${availabilityFactor(status).toFixed(2)}, assumed)`}` : healthy < 1 ? `P(plays) ${healthy.toFixed(2)}` : "healthy";
+    const why = status ? `${status}${status === "OUT" ? ` (misses ${ROS_INJURY_ASSUMPTIONS.OUT.missGames}, assumed)` : status === "OFS" ? " (out for the season)" : ` (next game ${availabilityFactor(status, comment).toFixed(2)}, assumed)`}` : healthy < 1 ? `P(plays) ${healthy.toFixed(2)}` : "healthy";
     out.push({ id: p.id, name: p.name, team: p.team, gamesRemaining: dates.length, perGame, pPlay, ros: Math.round(ros * 10) / 10, horizonGames: horizonIdx.length, horizon: Math.round(horizon * 10) / 10, note: `${note}; ${why}; ${dates.length} games left${p.team ? "" : "; no team"}` });
   }
   return out.sort((a, b) => b.ros - a.ros || a.name.localeCompare(b.name));

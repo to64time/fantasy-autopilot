@@ -10,7 +10,10 @@
  *   - an error the planner caught while booking (a league's runs not booked);
  *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat of its own (same task, league and reason)
  *     from 5 minutes before its time to an hour after, checked from 30 minutes after it for 6 hours;
- *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours.
+ *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours;
+ *   - an NFL league in season (an NFL plan run in the last 8 days) that imports its rosters (`roster-import`, the PC
+ *     executor's `run --loop`) with no import in 24 hours (model review, Dec 6 2026: no import landed from Nov 2 to Nov 19,
+ *     so the planner ran on old rosters and Yahoo's projections were days old for two weeks; nobody was told);
  *   - a booked Gwinnett lineup run (`gwinnett-lineup`: the planner's morning booking, and the later slates and the
  *     retry the lineup run records in its own heartbeat) with no heartbeat, as the plan runs above (audit R-04);
  *   - a watched feed (`WATCHED_FEEDS`: the baseball desk, moves, news and Slack read, the Hawks' Slack read and the
@@ -71,6 +74,8 @@ export const RUN_LATE_MS = 60 * 60_000;
 export const RUN_LOOKBACK_MS = 6 * 3_600_000;
 /** The nightly league map is missing when the newest is older than this. */
 export const SWEEP_MAX_AGE_MS = 30 * 3_600_000;
+/** An NFL league's newest roster import is stale when older than this. */
+export const ROSTER_IMPORT_MAX_AGE_MS = 24 * 3_600_000;
 /** An NBA league is in season when a Hawks plan run finished within this long. */
 export const IN_SEASON_MS = 48 * 3_600_000;
 /** Watchdog exceptions older than this are closed. */
@@ -260,6 +265,29 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     if (!maps.length) {
       gaps.push({ leagueId, title: "The nightly league map did not run", message: `No league map (hawks-league) in the 30 hours before ${today}: the map, the trade ideas, the brainstorm and the free agents are a night old or more.` });
     }
+  }
+  // The NFL roster imports (Yahoo's pages read by the PC executor): told once per stale stretch and league.
+  const nflPlans = await db
+    .select({ leagueId: snapshots.leagueId })
+    .from(snapshots)
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, "worker:plan-and-alert"), gte(snapshots.fetchedAt, new Date(now.getTime() - 8 * 86_400_000))));
+  for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) {
+    const [newest] = await db
+      .select({ at: snapshots.fetchedAt })
+      .from(snapshots)
+      .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import")))
+      .orderBy(desc(snapshots.fetchedAt))
+      .limit(1);
+    // A league that never imported its rosters is not watched here (nothing to go stale).
+    if (!newest || now.getTime() - newest.at.getTime() <= ROSTER_IMPORT_MAX_AGE_MS) continue;
+    // The message names the newest import (not the age), so one stale stretch is one exception and one push.
+    const due = plannerDue(now, tz);
+    gaps.push({
+      leagueId,
+      title: "No Yahoo roster import in 24 hours",
+      message: `${leagueId}: no roster import since ${clock(newest.at, tz)} PT on ${localParts(newest.at, tz).date}. The plans run on old rosters and Yahoo's projections go stale. Check the PC executor loop (Task Scheduler: "Fantasy Autopilot - Yahoo executor loop") or Yahoo's sign-in.`,
+      ...(due ? { dueBy: due } : {}),
+    });
   }
   return gaps;
 }
