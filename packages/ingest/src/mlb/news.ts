@@ -284,7 +284,11 @@ export function parseEspnMlbInjuries(json: unknown): EspnMlbInjury[] | undefined
       const date = str(e.date);
       if (!athleteId || !name || !date || Number.isNaN(Date.parse(date))) continue;
       const d = o(e.details);
-      const injury = [str(d?.side) && !/not specified/i.test(str(d?.side)!) ? str(d?.side) : undefined, str(d?.type), str(d?.detail)].filter((x): x is string => !!x).join(" ");
+      // ESPN sometimes gives the same word as type and detail ("Concussion", "Concussion"): say it once (Dec 22 2026).
+      const injury = [str(d?.side) && !/not specified/i.test(str(d?.side)!) ? str(d?.side) : undefined, str(d?.type), str(d?.detail)]
+        .filter((x): x is string => !!x)
+        .filter((x, i, all) => all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
+        .join(" ");
       const ret = str(d?.returnDate)?.slice(0, 10);
       const team = str(o(athlete.team)?.abbreviation);
       const position = str(o(athlete.position)?.abbreviation);
