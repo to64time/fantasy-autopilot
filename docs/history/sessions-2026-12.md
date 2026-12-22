@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7e (Gwinnett's offseason planner on what is in force) — Mon Dec 21, 2026, about 9:50-10:45 PM PST: the branch `claude/project-thread-0f1zok`
+## Session 7f (Gwinnett's offseason planner on what is in force) — Mon Dec 21, 2026, about 9:50-10:45 PM PST: the branch `claude/project-thread-0f1zok`
 - Kyle, 9:47 PM PST: "do all 4" on the coordinator's list; item 1, "Gwinnett offseason planner fix: it still plans a
   Cole restructure that isn't allowed, and uses its own tender list instead of yours" (the known gap of Session 6z).
 - `mlb/src/fa_mlb/offseason.py`: `build` puts money-plan.json's contract changes on the run (Woodruff) and takes FODS's
@@ -21,7 +21,24 @@ entries as they were written.
   McArthur and Stewart (about $4.2M, little value; the spring plan takes neither team-control one back): the list
   stands. Bid list (plan and targets), money plan and spring plan unchanged; the trade agent's sheet (a `--today` run)
   unchanged. Tables in `/mnt/project-files/mlb-offseason/` (the Dec 21 ones kept in `before-2026-12-22/`).
-- Checks: `pnpm check` in the container (see the PR). Python `mlb/` and docs only: no deploy, no migration.
+- Checks: `pnpm check` in the container (see the PR). The planner change is Python `mlb/` and docs only.
+- Tue Dec 22, about 7:45-8:15 AM PST (Kyle: "merge it", to the coordinator's question on PRs 279-281): main (PRs #282,
+  #279) merged in; both took the next session letters, so this one is 7f. Seven trade agent tests failed on main itself
+  by the time of day: `planBaseballPitches` gave the autopilot no `now`, so quiet hours were judged by the machine's
+  clock, not the tests' fixed Dec 11 run; it passes `deps.now` now (`apps/worker/src/lib/baseball-trades.ts`; no
+  change in production, where `deps.now` is the run's start; rides with the next jobs deploy, none needed for it).
+
+## Session 7e (the Hawks' tabs in groups, audit U-04) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-toxloh`
+- Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread had item 4, grouping the Hawks' tabs (U-04's
+  other half, the scroll to the current tab and the fade, was done in the audit's leftovers).
+- Built: `apps/web/lib/league-tabs.ts` (each league's tabs by sport; the Hawks' in five groups) and
+  `components/TabGroups.tsx` (a row of group buttons in a grid that always fits, the open group's pages under it as the
+  band's chips; a group button switches the row without a page load; `aria-expanded`, `aria-current`). The layout picks
+  grouped or one strip; `NavLinks` shares `isCurrent`. Tests: `apps/web/test/league-tabs.test.ts` (every page folder in
+  exactly one group, the open group and marked page, the other teams' strips).
+- Checked on a local copy of the site (a throwaway Postgres, `pnpm db:seed`, `next dev`) at 320, 375, 393, 430 and 1280
+  px: the groups never scroll or cut off; at 320 px a group of four pages wraps its last chip to a second line. The
+  pictures for Kyle: `/mnt/project-files/hawks-tabs/hawks-tabs-phone.png` (now vs new, iPhone size, no live data).
 
 ## Session 7d (the lookups' read-only login and the database's time limits) — Mon Dec 21, 2026, about 9:50-10:30 PM PST: the branch `claude/project-thread-rd7qwd`
 - Kyle, 9:47 PM PST: "do all 4" to the coordinator's list; this thread has item 2, "a read-only login for lookups and a
