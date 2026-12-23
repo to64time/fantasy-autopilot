@@ -11,7 +11,7 @@ import { defenseTeam } from "@fa/players";
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
 import { NotPostedError, type YahooBrowser, leavesMoveApproved } from "./browser";
 import { type SlotChange, describeMergeConflict, mergeApprovedLineup } from "./lineup-merge";
-import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { fetchTeamPage, fetchTeamPageAfterSave, rosterFromTeamPage } from "./roster";
 import { buildLineupBody, normalizeSlot, parseRosterForm } from "./roster-form";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import { resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
@@ -35,6 +35,8 @@ export interface SetLineupInput {
    * (the executor renews its lease and re-checks the move is still approved).
    */
   beforePost?: () => Promise<void>;
+  /** The proof read after the save: tries and wait (roster.ts `fetchTeamPageAfterSave`; the tests pass no wait). */
+  reread?: { tries?: number; waitMs?: number; sleep?: (ms: number) => Promise<void> };
 }
 
 export type SetLineupResult =
@@ -121,7 +123,7 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   // Verify by re-reading the team page; the post's own response is not trusted.
   let check;
   try {
-    check = await fetchTeamPage(browser, url);
+    check = await fetchTeamPageAfterSave(browser, url, input.reread);
   } catch (e) {
     return { outcome: "failed", posted: true, url, reason: `posted, but the re-read failed: ${(e as Error).message}` };
   }
