@@ -90,6 +90,8 @@ export interface TalkPost {
   /** For a DM: who Kyle is talking to (the other owner's team when matched). */
   withTeamId?: string;
   withTeamName?: string;
+  /** For a DM: the other member's Slack user id (the trade agent checks he is still the team's owner: audit X-11). */
+  withUserId?: string;
   /**
    * For a group DM: the other owners' teams in it (Kyle's left out), from the members Slack names the conversation by
    * (`mpdm-<handle>--<handle>-1`), each matched to his team as a poster is. Owners not matched are left out.
@@ -136,6 +138,8 @@ export interface TeamTalk {
    * can still be reached: the trade agent's DM to a team it has no chat with (Dec 22 2026).
    */
   ownerIds?: string[];
+  /** Each of `ownerIds`' Slack display name (real name, then handle, when none), for "to Sam" in a pitch's push (audit X-11). */
+  ownerNames?: Record<string, string>;
   posts: number;
   lastAt?: string;
   /** Players shopped in the window, newest post first, with the post's date. */
@@ -738,6 +742,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       ...(team ? { teamId: team.teamId, teamName: team.name } : {}),
       mine,
       ...(withTeam ? { withTeamId: withTeam.teamId, withTeamName: withTeam.name } : {}),
+      ...(kind === "dm" && conv?.userId ? { withUserId: conv.userId } : {}),
       ...(withTeamIds.length ? { withTeamIds } : {}),
       text: readable(m.text),
       ...(m.permalink ? { permalink: m.permalink } : {}),
@@ -760,7 +765,11 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     if (u.isBot || u.deleted || !/^[UW][A-Z0-9]{6,12}$/.test(u.id)) continue;
     const team = ownerTeam(u.id, undefined).team;
     const t = team && team.teamId !== o.myTeamId ? byTeam.get(team.teamId) : undefined;
-    if (t && !(t.ownerIds ??= []).includes(u.id)) t.ownerIds.push(u.id);
+    if (t && !(t.ownerIds ??= []).includes(u.id)) {
+      t.ownerIds.push(u.id);
+      const shown = u.displayName || u.realName || u.handle;
+      if (shown) (t.ownerNames ??= {})[u.id] = shown;
+    }
   }
   const unmatchedOwners = new Map<string, number>();
   const channels = new Map<string, LeagueTalk["channels"][number]>();

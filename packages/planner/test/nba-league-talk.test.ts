@@ -474,3 +474,25 @@ describe("Kyle's own posts by his user id (audit Dec 22 2026, H-06)", () => {
   });
 });
 
+describe("a DM's member and the owners' names (audit Dec 22 2026, X-11)", () => {
+  it("keeps who the DM is with, and each owner's Slack name, deleted members left out", () => {
+    const t = parseLeagueTalk({
+      messages: [{ id: "D0DEN:1796400000.000100", channelId: "D0DEN", userId: "U0DEN00001", ts: "1796400000.000100", at: "2026-10-28T20:00:00Z", text: "Want Kuzma?" }],
+      conversations: [{ id: "D0DEN", kind: "dm", userId: "U0DEN00001" }],
+      users: [
+        { id: "U0ATL00001", handle: "to64time", displayName: "Atlanta Hawks (Kyle)" },
+        { id: "U0DEN00001", handle: "sam.den", displayName: "Denver Nuggets (Sam)" },
+        { id: "U0OLD00001", handle: "old.den", displayName: "Denver Nuggets (Old)", deleted: true },
+      ],
+      teams,
+      myTeamId: ATL,
+      now,
+      days: 30,
+    });
+    expect(t.posts[0]).toMatchObject({ kind: "dm", withTeamId: DEN, withUserId: "U0DEN00001" });
+    const den = t.teams.find((x) => x.teamId === DEN)!;
+    expect(den.ownerIds).toEqual(["U0DEN00001"]);
+    expect(den.ownerNames).toEqual({ U0DEN00001: "Denver Nuggets (Sam)" });
+  });
+});
+

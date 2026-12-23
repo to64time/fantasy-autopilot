@@ -89,21 +89,40 @@ export interface PitchPayload {
 export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply" | "ask" | "gm">) => (p.ask ? `Questions to the commissioner` : p.reply ? `Reply to ${p.team}'s counter` : p.gm ? `Reply to ${p.team}` : `Trade pitch to ${p.team}`);
 
 /**
- * Where a pitch to a team goes: Kyle's newest DM conversation with that team's owner, as the league talk matched it,
- * else the owner's Slack user id from `leagues/hawks/slack.json` `owners` (Kyle's own list), else the one Slack member
- * whose name the league talk matched to the team (`ownerIds`: the franchise in his Slack name, the rule every post's
- * author is matched by). None, or two: the pitch is not sent (never a guess at who owns a team).
+ * Where a pitch to a team goes, and to whom (audit Dec 22 2026, X-11: Kyle's own list now comes first, a DM with a
+ * member who left or no longer owns the team is skipped, and the push names the person):
+ * 1. Kyle's `owners` list in `leagues/hawks/slack.json` (his word): the one user id it names for the team, through
+ *    Kyle's newest DM with him when there is one; two co-owners listed: the newest DM with one of them, else nobody.
+ * 2. Else Kyle's newest DM with a member the league talk matched to the team, only while that member is still among
+ *    the team's owners by the same rule (`ownerIds`: deleted members and bots are left out), when the talk lists them.
+ * 3. Else the one Slack member whose name the league talk matched to the team. None, or two: not sent (never a guess).
  */
+export function pitchRoute(teamId: string, talk: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">> | undefined, owners: Record<string, string> = {}): { to: string; toUser?: string; toName?: string } | undefined {
+  const team = (talk?.teams ?? []).find((t) => t.teamId === teamId);
+  const nameOf = (user: string | undefined) => (user ? team?.ownerNames?.[user] : undefined);
+  const route = (to: string, user?: string) => {
+    const name = nameOf(user);
+    return { to, ...(user ? { toUser: user } : {}), ...(name ? { toName: name } : {}) };
+  };
+  const dms = (talk?.posts ?? []).filter((p) => p.channel.kind === "dm" && /^D[A-Z0-9]{6,12}$/.test(p.channel.id)).sort((a, b) => b.at.localeCompare(a.at));
+  const listed = Object.entries(owners).filter(([k, t]) => t === teamId && /^[UW][A-Z0-9]{6,12}$/.test(k)).map(([k]) => k);
+  if (listed.length) {
+    const dm = dms.find((p) => p.withUserId && listed.includes(p.withUserId));
+    if (dm) return route(dm.channel.id, dm.withUserId);
+    return listed.length === 1 ? route(listed[0]!, listed[0]) : undefined;
+  }
+  // A DM's member must still be one of the team's owners when the talk lists them (a former owner whose Slack name
+  // still carries the team, or a deactivated account, is not).
+  const current = team?.ownerIds;
+  const dm = dms.find((p) => p.withTeamId === teamId && (!current || !p.withUserId || current.includes(p.withUserId)));
+  if (dm) return route(dm.channel.id, dm.withUserId);
+  const named = team?.ownerIds ?? [];
+  return named.length === 1 ? route(named[0]!, named[0]) : undefined;
+}
+
+/** Where a pitch to a team goes (`pitchRoute`'s address alone). */
 export function pitchRecipient(teamId: string, talk: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">> | undefined, owners: Record<string, string> = {}): string | undefined {
-  const dms = (talk?.posts ?? []).filter((p) => p.channel.kind === "dm" && p.withTeamId === teamId && /^D[A-Z0-9]{6,12}$/.test(p.channel.id));
-  const ids = new Set(dms.map((p) => p.channel.id));
-  if (ids.size === 1) return [...ids][0];
-  if (ids.size > 1) return [...dms].sort((a, b) => b.at.localeCompare(a.at))[0]!.channel.id;
-  const users = Object.entries(owners).filter(([k, t]) => t === teamId && /^[UW][A-Z0-9]{6,12}$/.test(k)).map(([k]) => k);
-  if (users.length) return users.length === 1 ? users[0] : undefined;
-  // No chat and no listed owner: the one Slack member whose name points to the team (two co-owners: nobody, never a guess).
-  const named = (talk?.teams ?? []).find((t) => t.teamId === teamId)?.ownerIds ?? [];
-  return named.length === 1 ? named[0] : undefined;
+  return pitchRoute(teamId, talk, owners)?.to;
 }
 
 /** A message cut at a word for a one-line summary ("…" when cut). */

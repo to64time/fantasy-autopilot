@@ -13,7 +13,7 @@ import { parsePickTermLabel } from "@fa/rules";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { type TankCost, tankCostOfView, tankGuardFacts } from "@fa/planner/nba-tank";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
-import { PITCH_HELD, type PitchPayload, pitchRecipient, recordPitch } from "./pitch-send";
+import { PITCH_HELD, type PitchPayload, pitchRoute, recordPitch } from "./pitch-send";
 import type { BrainstormSnapshot } from "./hawks-brainstorm";
 import { tankGuard } from "./hawks-tank";
 
@@ -204,7 +204,8 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
   const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set([...planned.map((p) => p.teamId), ...held.keys()]), players: deadline?.players ?? new Set() })];
   const outcomes: string[] = [];
   for (const p of pitches) {
-    const to = pitchRecipient(p.teamId, routing.talk, routing.owners);
+    const route = pitchRoute(p.teamId, routing.talk, routing.owners);
+    const to = route?.to;
     const plan = p.kind === "deadline";
     const move: Move = { leagueId: HAWKS, kind: "trade_pitch", subject: `Pitch ${p.line}`, counterparty: p.team, outgoing: p.give, ...(plan ? {} : { valueDelta: p.mePerGame }), legal: p.legal, ...(p.tank ? { tank: tankGuardFacts(p.tank) } : {}) };
     const facts = { ideaKey: p.ideaKey, kind: p.kind, give: p.give, get: p.get, mePerGame: p.mePerGame, themPerGame: p.themPerGame, message: p.message, from: snap.date, ...(to ? { to } : {}), ...(p.tank ? { tank: p.tank } : {}) };
@@ -226,7 +227,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
       }
       const outcome = v.outcome;
       const why = plan ? `${p.line} (the deadline plan: ${p.focus}'s target tonight)` : `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)`;
-      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}) });
+      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get, ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}) }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}) });
       if (id) await recordDecisionResult(db, id, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);

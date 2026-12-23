@@ -8,7 +8,7 @@ import { actions, applyDecision, claimNote, exceptions, history, leagues, mayHav
 import { openMemoryDb } from "@fa/db/testing";
 import type { SentDm, SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
-import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, pitchOutcomeWords, pitchRecipient, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
+import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, pitchOutcomeWords, pitchRecipient, pitchRoute, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
 
 const payload: PitchPayload = { channel: "slack-dm", to: "D095YV7KX6U", teamId: "den", team: "Denver", text: "Would you do Kuzma for Collins + your 2030 2nd?", ideaKey: "k1", give: ["Kyle Kuzma"], get: ["Zach Collins", "2030 2nd"] };
 const NOON = new Date("2026-12-07T20:00:00Z"); // 12 PM PST
@@ -39,6 +39,24 @@ async function approved(db: Awaited<ReturnType<typeof setup>>["db"], now = NOON)
 }
 
 const status = async (db: Awaited<ReturnType<typeof setup>>["db"], id: string) => (await db.select().from(actions).where(eq(actions.id, id)))[0]!;
+
+describe("pitchRoute (audit Dec 22 2026, X-11)", () => {
+  const dm = (id: string, at: string, user?: string, teamId = "den") => ({ channel: { id, kind: "dm" as const }, withTeamId: teamId, ...(user ? { withUserId: user } : {}), at });
+  const teams = (ownerIds: string[], ownerNames: Record<string, string> = {}) => [{ teamId: "den", ownerIds, ownerNames }] as never;
+  it("goes to the owner Kyle listed, through his DM with that owner, ahead of a newer DM with someone else", () => {
+    const talk = { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR"), dm("D0SAMSAM01", "2026-12-01T00:00:00Z", "U0SAMSAM1")] as never, teams: teams(["U0SAMSAM1", "U0OLDOWNR"], { U0SAMSAM1: "Denver Nuggets (Sam)" }) };
+    expect(pitchRoute("den", talk, { U0SAMSAM1: "den" })).toEqual({ to: "D0SAMSAM01", toUser: "U0SAMSAM1", toName: "Denver Nuggets (Sam)" });
+    // No DM with him: his user id (Slack opens the DM), still named.
+    expect(pitchRoute("den", { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR")] as never, teams: teams(["U0SAMSAM1"], { U0SAMSAM1: "Sam" }) }, { U0SAMSAM1: "den" })).toEqual({ to: "U0SAMSAM1", toUser: "U0SAMSAM1", toName: "Sam" });
+  });
+  it("skips a DM with a member who is no longer among the team's owners (left, deactivated)", () => {
+    // The old owner's DM is newer, but only Sam is still matched to Denver (a deleted member is never in ownerIds).
+    const talk = { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR"), dm("D0SAMSAM01", "2026-12-01T00:00:00Z", "U0SAMSAM1")] as never, teams: teams(["U0SAMSAM1"], { U0SAMSAM1: "Sam" }) };
+    expect(pitchRoute("den", talk)).toEqual({ to: "D0SAMSAM01", toUser: "U0SAMSAM1", toName: "Sam" });
+    // With no current owner in a DM, the one member named for the team.
+    expect(pitchRoute("den", { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR")] as never, teams: teams(["U0SAMSAM1"]) })).toEqual({ to: "U0SAMSAM1", toUser: "U0SAMSAM1" });
+  });
+});
 
 describe("pitchRecipient", () => {
   const post = (id: string, at: string, teamId = "den") => ({ channel: { id, kind: "dm" as const }, withTeamId: teamId, at });
