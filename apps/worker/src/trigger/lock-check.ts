@@ -12,6 +12,7 @@ import { cloudMode } from "../lib/cloud-browser";
 import { env } from "../lib/env";
 import { lineupAtLock, lockCheckPush } from "../lib/lock-check";
 import { databaseDown, push, pushDirect } from "../lib/push";
+import { armYahooWake, yahooCloudCannot } from "../lib/yahoo-wake";
 
 export interface LockCheckPayload {
   leagueId: string;
@@ -51,7 +52,11 @@ export const lineupLockCheck = task({
         const out = await pushDirect(`Week ${payload.week} lineup: could not be checked`, `The database is unreachable, so the lock check for ${payload.slot} (${clock} PT) could not see whether your lineup is saved. Check it on Yahoo yourself.`, { warn: (m, d) => logger.warn(m, d) });
         return { check: "database-down", pushed: out.delivered.length > 0 };
       }
-      const message = lockCheckPush(check, { week: payload.week, lockAt, slot: payload.slot, now, tz: env.timezone(), blocking, final: payload.final === true, cloud: cloudMode(process.env.YAHOO_CLOUD) === "run" });
+      // Whether the cloud browser can save an Approve (audit X-02): the push says when nothing can, and its Approve
+      // starts the cloud run at once. A read that fails leaves the push as it was.
+      const cloud = cloudMode(process.env.YAHOO_CLOUD) === "run";
+      const cloudCannot = cloud ? await yahooCloudCannot(db).catch(() => undefined) : undefined;
+      const message = lockCheckPush(check, { week: payload.week, lockAt, slot: payload.slot, now, tz: env.timezone(), blocking, final: payload.final === true, cloud, ...(cloudCannot ? { cloudCannot } : {}) });
       logger.info("lock check", { league: payload.leagueId, final: payload.final === true, check: check.kind, blocking: blocking.length, push: message?.title });
       if (!message) return { check: check.kind, pushed: false };
       const alert = composeAlert({
@@ -75,6 +80,7 @@ export const lineupLockCheck = task({
         ...(message.actionId ? { actionId: message.actionId } : {}),
         dueBy: lockAt,
       };
+      if (message.mode === "approve" && message.actionId) await armYahooWake(db, { actionIds: [message.actionId], expiresAt: lockAt, warn: (m, d) => logger.warn(m, d) });
       const outcome = await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d) });
       return { check: check.kind, pushed: true, delivery: outcome.delivery, delivered: outcome.delivered };
     } finally {

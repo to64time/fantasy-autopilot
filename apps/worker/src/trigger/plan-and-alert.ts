@@ -19,6 +19,7 @@ import { type PushNotice, push } from "../lib/push";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { inactivesFollowUp, isLateCheck } from "../lib/inactives";
 import type { yahooCloud } from "./yahoo-cloud";
+import { armYahooWake } from "../lib/yahoo-wake";
 import { withHeartbeat } from "../lib/watchdog";
 
 export interface PlanJobPayload {
@@ -165,6 +166,8 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
         // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
         // A decision: its buttons expire with the alert, so one made in the quiet hours that would expire first still rings.
+        // An Approve starts the cloud run at once when the cloud saves the moves (lib/yahoo-wake.ts, audit X-02).
+        if (g.mode === "approve") await armYahooWake(db, { actionIds: ready.map((a) => a.id), expiresAt: alertFields.expiresAt, warn: (m, d) => logger.warn(m, d) });
         const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: dueByOf(payload, alertFields.expiresAt) };
         await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
       }
