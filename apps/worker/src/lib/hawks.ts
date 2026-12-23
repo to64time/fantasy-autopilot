@@ -16,6 +16,7 @@ import {
   knownTipoff,
   latestNbaDepth,
   latestNbaInjuries,
+  normalizeNbaTeam,
   type NbaDraftPick,
   type NbaGame,
   type NbaInjuryRow,
@@ -739,7 +740,12 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     const current = rules.players.find((x) => x.id === p.scorerId)!;
     const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    const espnTipoff = espn?.team ? day.teams.get(espn.team) : undefined;
+    // His NBA team today: Fantrax's (it follows a real trade the day it happens; ESPN's roster file can lag by days),
+    // else ESPN's (audit D-02: a traded player's new team's games went uncounted until the file caught up). Either way
+    // the game and its tip-off come from ESPN's schedule, which drops a postponed game: that stays the veto.
+    const fantraxTeam = normalizeNbaTeam(p.nbaTeam);
+    const team = fantraxTeam ?? espn?.team;
+    const espnTipoff = team ? day.teams.get(team) : undefined;
     const platformSaysGame = p.opponent.trim() !== "";
     const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
     const tipoff = fantraxNoGame ? undefined : espnTipoff;
@@ -753,19 +759,21 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       onIl: p.status === "ir",
       depthRank: m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined,
       fit: input.fit,
-      context: espn?.team ? contexts?.get(espn.team) : undefined,
+      context: team ? contexts?.get(team) : undefined,
       appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date, boxThroughFor(sources, date), appearanceFlagsOf(input.fit.params)) : undefined,
       season: nbaSeasonOfDay(date),
     });
-    let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    // Unmatched, he has no data and is worth 0 whatever his game; the run pushes his name once (`unmatchedNotices`).
+    let note = m.athleteId ? `${team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}): no data, valued 0${tipoff ? `; ${team} plays today` : "; treated as no game"}`;
     if (!m.athleteId) unmatched.push(p.name);
+    if (m.athleteId && fantraxTeam && espn?.team && fantraxTeam !== espn.team) note += ` [Fantrax has him on ${fantraxTeam}, ESPN's roster file on ${espn.team}: ${fantraxTeam}'s game counts]`;
     if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? (report.by === "stricter" ? ", stricter than ESPN (which is newer is not known)" : ", newer than ESPN") : ""}]`;
     else if (report.overrode && p.tag) note += report.by === "stricter" ? ` [ESPN stricter than Fantrax's ${p.tag.label} (which is newer is not known)]` : ` [ESPN newer than Fantrax's ${p.tag.label}]`;
     if (fantraxNoGame) note += " [Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins]";
     else if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
     // the instant is no tip-off, so it locks nobody, books no pre-tip run and is not sent with the moves.
-    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, espn?.team);
+    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, team);
     if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
     const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
@@ -816,6 +824,30 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (partial) lines.push(`ESPN's live list held ${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily} on the daily file of ${p.sourcesAsOf.injuries ?? "?"}: the daily file stands for anyone missing from it.`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
+}
+
+/**
+ * The main-roster players no ESPN player matches, each said once (audit D-02): with no data he is worth 0 every day, so
+ * the plan never starts him, and only the alias file can fix it. A player Fantrax shows on no NBA team is left out (he
+ * has no games to miss). The message starts with his name, which the notice is kept once by.
+ */
+export function unmatchedNotices(roster: Pick<FantraxRoster, "players">, unmatched: readonly string[]): Array<{ name: string; team: string; dedupeOn: string; message: string; title: string; body: string }> {
+  const names = new Set(unmatched);
+  return roster.players.flatMap((p) => {
+    const team = normalizeNbaTeam(p.nbaTeam);
+    if (p.status === "minors" || !team || !names.has(p.name)) return [];
+    const dedupeOn = `${p.name} (${team}) matches no ESPN player`;
+    return [
+      {
+        name: p.name,
+        team,
+        dedupeOn,
+        message: `${dedupeOn}: the Hawks plan values him 0 every day and never starts him, until leagues/hawks/name-aliases.json (or espn-ids.json) names him.`,
+        title: `Hawks: ${p.name} has no ESPN data, so he is never started`,
+        body: `Fantrax has ${p.name} on ${team}, but no player on ESPN's rosters matches that name, so every lineup values him 0. A chat on this repo fixes it: his ESPN name goes in leagues/hawks/name-aliases.json (or his ESPN id in leagues/hawks/espn-ids.json).`,
+      },
+    ];
+  });
 }
 
 /**

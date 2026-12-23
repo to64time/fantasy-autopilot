@@ -30,7 +30,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
@@ -254,6 +254,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
     const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tags?.since, ...(tags?.from ? { fantraxTagsFrom: tags.from } : {}), dynastyFit });
+    // A player no ESPN name matches is worth 0 every day (audit D-02): said once each, on the to-do, a week apart at most.
+    for (const n of unmatchedNotices(roster, day.unmatched)) {
+      await noticeOnce(db, { kind: "unmatched-player", message: n.message, dedupeOn: n.dedupeOn, dedupeSince: new Date(now.getTime() - 7 * 86_400_000), title: n.title, body: n.body });
+    }
     // The DPE flag (Kyle, Dec 5 2026: "Flag + use once approved"): one push when a player of his is out for the season.
     try {
       const r = await hawksDpeFlags(db, { now, today: date, ruleset, players: rosterInjuries(roster, sources, { crosswalk, aliases }), notify: (p) => notifyHawks(db, { group: "intel", kind: "dpe-flag", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(now.getTime() + 7 * 86_400_000) }) });
@@ -457,6 +461,20 @@ export async function closeLineupsAlreadyBest(db: Db, input: { periodKey: string
  */
 export function hawksLineupReopen(mode: string): (existing: { status: string }, ending: { actor: string } | undefined) => boolean {
   return (existing, ending) => mode === "recommend" && !(existing.status === "cancelled" && /^kyle\b/i.test(ending?.actor ?? ""));
+}
+
+/**
+ * A notice that holds nothing (`blocks: false`): on the site's to-do, and pushed once when it opens. Never fails the run.
+ */
+export async function noticeOnce(db: Db, n: { kind: string; message: string; title: string; body: string; dedupeOn?: string; dedupeSince?: Date }): Promise<{ created: boolean }> {
+  try {
+    const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: n.kind, message: n.message, blocks: false, ...(n.dedupeOn !== undefined ? { dedupeOn: n.dedupeOn } : {}), ...(n.dedupeSince ? { dedupeSince: n.dedupeSince } : {}) });
+    if (raised.created) await notifyHawks(db, { group: "warning", kind: n.kind, mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH, title: n.title, body: n.body });
+    return { created: raised.created };
+  } catch (e) {
+    logger.error(`hawks ${n.kind} notice failed`, { error: (e as Error).message });
+    return { created: false };
+  }
 }
 
 /**

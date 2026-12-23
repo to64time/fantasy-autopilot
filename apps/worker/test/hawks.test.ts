@@ -8,13 +8,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
 import { actions, applyDecision, history, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { gamesOn, latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, normalizeNbaTeam, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -129,6 +129,55 @@ describe("the Hawks' day", () => {
     expect(other.players.find((x) => x.id === star.id)!.expected).toBe(star.expected);
     // Everyone else is planned as before.
     expect(day.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected])).toEqual(base.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected]));
+  });
+
+  it("a player's game is his Fantrax team's: a trade ESPN's roster file has not caught up with still counts (audit D-02)", () => {
+    const date = "2026-10-21";
+    const now = new Date("2026-10-21T16:00:00Z"); // 9 AM PT, before any tip-off
+    const roster = parseRosterInfo(rosterData);
+    const base = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    // Peterson: ESPN's file and Fantrax both say UTA (at MEM, 5 PM PT).
+    const peterson = base.players.find((p) => p.name === "Darryn Peterson")!;
+    expect(peterson.note).toMatch(/^UTA: /);
+    expect(peterson.note).not.toMatch(/ESPN's roster file on/);
+    const utaTip = gamesOn(src.schedule, date).teams.get("UTA")!;
+    expect(peterson.tipoff).toEqual(utaTip);
+    // Traded to Golden State overnight: Fantrax shows GS at once, ESPN's file still has him on Utah.
+    const traded = parseRosterInfo(rosterData);
+    traded.players.find((p) => p.name === "Darryn Peterson")!.nbaTeam = "GS";
+    const day = planHawksDay({ ruleset, roster: traded, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const moved = day.players.find((p) => p.name === "Darryn Peterson")!;
+    expect(moved.tipoff).toEqual(gamesOn(src.schedule, date).teams.get("GSW"));
+    expect(moved.tipoff).not.toEqual(utaTip);
+    expect(moved.expected).toBeGreaterThan(0);
+    expect(moved.note).toMatch(/^GSW: .*\[Fantrax has him on GSW, ESPN's roster file on UTA: GSW's game counts\]/);
+    // A team with no game in ESPN's schedule today (a postponed game is dropped from it) is still no game: ESPN's veto.
+    traded.players.find((p) => p.name === "Darryn Peterson")!.nbaTeam = "DEN";
+    expect(gamesOn(src.schedule, date).teams.has("DEN")).toBe(false);
+    const off = planHawksDay({ ruleset, roster: traded, sources: { ...src, ruleset }, date, fit, crosswalk, now }).players.find((p) => p.name === "Darryn Peterson")!;
+    expect(off.expected).toBe(0);
+    expect(off.tipoff).toBeUndefined();
+  });
+
+  it("a player no ESPN name matches is said once by name and the alias file (audit D-02)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, now: new Date("2026-10-21T16:00:00Z") });
+    // Narcisse Ngoy is in the G-League unit (left out); a main-roster namesake-less player is the case: rename one.
+    const renamed = parseRosterInfo(rosterData);
+    const kuzma = renamed.players.find((p) => p.name === "Kyle Kuzma")!;
+    kuzma.name = "Kyle Kuzma Jr.";
+    const unmatched = planHawksDay({ ruleset, roster: renamed, sources: { ...src, ruleset }, date: "2026-10-21", fit, now: new Date("2026-10-21T16:00:00Z") });
+    const p = unmatched.players.find((x) => x.id === kuzma.scorerId)!;
+    expect(p.expected).toBe(0);
+    expect(p.note).toMatch(/^no ESPN match \(none\): no data, valued 0; MIL plays today/);
+    const notices = unmatchedNotices(renamed, unmatched.unmatched);
+    const k = notices.find((n) => n.name === "Kyle Kuzma Jr.")!;
+    expect(k).toMatchObject({ team: "MIL", dedupeOn: "Kyle Kuzma Jr. (MIL) matches no ESPN player" });
+    expect(k.message.startsWith(k.dedupeOn)).toBe(true);
+    expect(k.body).toMatch(/leagues\/hawks\/name-aliases\.json/);
+    // The G-League unit and players Fantrax shows on no NBA team are never pushed.
+    expect(notices.some((n) => n.name === "Narcisse Ngoy" || n.name === "Cole Anthony")).toBe(false);
+    expect(unmatchedNotices(roster, day.unmatched).every((n) => roster.players.find((x) => x.name === n.name)!.status !== "minors")).toBe(true);
   });
 
   it("values another team exactly as the plan values the Hawks (the trade grader's two sides agree)", () => {
@@ -282,7 +331,8 @@ describe("the Hawks' day", () => {
     const date = "2026-10-21";
     const known = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
     const hawk = known.players.find((p) => p.tipoff && p.expected > 0 && !p.locked)!;
-    const team = src.espnRosters.find((r) => r.athleteId === hawk.athleteId)!.team!;
+    // His team as the plan takes it: Fantrax's (audit D-02), ESPN's roster file only when Fantrax names none.
+    const team = normalizeNbaTeam(roster.players.find((r) => r.scorerId === hawk.id)!.nbaTeam) ?? src.espnRosters.find((r) => r.athleteId === hawk.athleteId)!.team!;
     // ESPN has the teams but no time: midnight Eastern as a placeholder, `time_valid` false.
     const tbd = { ...src, ruleset, schedule: src.schedule.map((g) => (g.gameDate === date && (g.home === team || g.away === team) ? { ...g, tipoff: new Date("2026-10-21T04:00:00Z"), timeValid: false } : g)) };
     const noon = planHawksDay({ ruleset, roster, sources: tbd, date, fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
