@@ -25,12 +25,13 @@ import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
-import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
 import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
 import { AUTO_ACTOR } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { composeAlert } from "@fa/notify";
@@ -97,6 +98,16 @@ async function latestOwn<T>(db: Db, kind: string): Promise<{ payload: T; fetched
 export async function movesRunToday(db: Db, now: Date): Promise<boolean> {
   const plan = await latestOwn<{ complete?: boolean }>(db, MOVES_PLAN_KIND);
   return plan?.periodKey === pacificDay(now) && plan.payload.complete !== false;
+}
+
+/** How many mornings in a row before `day` the saved plan found none of its targets (the last week's plans). */
+async function emptyMornings(db: Db, day: string): Promise<number> {
+  const rows = await db
+    .select({ periodKey: snapshots.periodKey, payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_PLAN_KIND), gte(snapshots.fetchedAt, new Date(Date.parse(`${day}T12:00:00Z`) - 8 * 86_400_000))))
+    .orderBy(desc(snapshots.fetchedAt));
+  return emptyMorningsBefore(rows.map((r) => ({ day: r.periodKey ?? "", market: (r.payload as { market?: MarketEntry[] } | null)?.market ?? [] })), day);
 }
 
 /** Passes after one that stopped part way, a day (each reads FODS's market again: 1-2 Browserless units). */
@@ -201,13 +212,15 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
  * signed him; `since` leaves out an earlier season's bids on his page). A sign-in stop ends the read; any other failure
  * is that player's `readError` (nothing is proposed for him today).
  */
-export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[] } = {}): Promise<MarketEntry[]> {
+export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[]; pendingMissed?: (error: string) => void } = {}): Promise<MarketEntry[]> {
   let pending: BaseballPendingBid[] | undefined = o.pending;
   if (!pending) {
     try {
       pending = await readBaseballPendingBids(browser, plan.fodsLeagueId);
     } catch (e) {
       if (e instanceof LoginRequiredError) throw e;
+      // The targets are still read; the run says the auctions' clocks were not (audit R-10).
+      o.pendingMissed?.((e as Error).message.slice(0, 200));
     }
   }
   const out: MarketEntry[] = [];
@@ -430,9 +443,10 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   const fods = deps.openFods();
   let market: MarketEntry[];
   let read: BidMarketRead | undefined;
+  let pendingMissed = false;
   try {
     if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
-    market = await readOffseasonMarket(fods, plan, declined, { ...(config ? { since: config.offseasonFrom } : {}), ...(read?.pending ? { pending: read.pending } : {}) });
+    market = await readOffseasonMarket(fods, plan, declined, { ...(config ? { since: config.offseasonFrom } : {}), ...(read?.pending ? { pending: read.pending } : {}), pendingMissed: () => (pendingMissed = true) });
   } finally {
     await fods.close();
   }
@@ -447,6 +461,20 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     }
   }
   const watch: BidWatch | undefined = config && read ? tryWatch({ now, pass: "morning", config, plan, read, ...context, out }, deps.warn) : undefined;
+
+  // Whether the market read worked (lib/baseball-market-health.ts, audit R-10): a morning on which FODS could not be
+  // read is told, once a day, instead of looking like a quiet one; a healthy read closes the notice.
+  const health = marketHealth(market, { day, pendingMissed, liveAuctions: watch?.live.length ?? read?.pending?.length ?? 0, emptyBefore: await emptyMornings(db, day).catch(() => 0) });
+  try {
+    if (health.problem) {
+      const raised = await raiseException(db, { leagueId: GWINNETT, kind: MARKET_UNREAD_KIND, message: health.problem.message, blocks: false, dedupeSince: new Date(now.getTime() - 20 * 3_600_000) });
+      if (raised.created) await deps.notify({ title: health.problem.title, body: health.problem.body, mode: "info", kind: MARKET_UNREAD_KIND });
+    } else if (market.length) {
+      await resolveOpenExceptions(db, GWINNETT, MARKET_UNREAD_KIND, "a later morning's market read went through (closed by itself)");
+    }
+  } catch (e) {
+    deps.warn?.("baseball moves: the market-read notice was not raised", { error: (e as Error).message });
+  }
 
   const contracts = Object.fromEntries(team.players.map((p) => [nameKey(p.name), p.contract]));
   const counts = team.counts.Restructures;
@@ -515,7 +543,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   }
   if (pushed) await savePushed(db, now, day, pushedIds);
   // The run is done: only now does `movesRunToday` answer yes. `fetchedAt` a millisecond on, so this is the newest.
-  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: new Date(now.getTime() + 1), payload: { ...planPayload, complete: true } });
+  // Not when more than half the targets could not be read (audit R-10): the day's retries (two at most) read again.
+  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: new Date(now.getTime() + 1), payload: { ...planPayload, complete: !health.incomplete } });
   return { outcome, recorded: recorded.map((x) => x.id), pushed, ...(watchResult ? { watch: watchResult } : {}) };
 }
 
