@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
+import frontOffice from "../../../leagues/hawks/front-office.json" with { type: "json" };
 import leaguesFile from "../../../leagues/leagues.json" with { type: "json" };
 import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, TIER_SET_ELSEWHERE, decide, gleagueBidLimits, inQuietHours, isUntouchable, loadPolicy, tierOf, tierSetElsewhere } from "../src/index";
 
@@ -29,6 +30,12 @@ describe("the policy file", () => {
     for (const k of ["extension", "renounce"] as const) expect(tierOf(p, "hawks", k)).toBe("shadow");
     expect(tierOf(p, "hypeseason", "set_lineup")).toBe("approve");
     expect(tierOf(p, "hawks", "late_swap")).toBe("shadow");
+  });
+  it("keeps the Hawks' untouchable list the same as front-office.json's (audit H-05)", () => {
+    const p = loadPolicy(policyFile);
+    const sorted = (xs: readonly string[]) => [...xs].sort();
+    expect(sorted(p.leagues.hawks!.limits.untouchable ?? [])).toEqual(sorted(frontOffice.trades.untouchable));
+    expect(p.leagues.hawks!.limits.untouchable).toContain("Zuby Ejiofor");
   });
   it("refuses a file that lifts a hard never", () => {
     expect(() => loadPolicy({ version: 1, leagues: { hawks: { tiers: { call_up: "auto" }, limits: {} } } })).toThrow(/must stay never/);
