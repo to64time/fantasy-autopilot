@@ -16,7 +16,7 @@ game-day page (a locked row and an injured row) once the reader's test passes on
 | 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`), and on each of the 7 days before it (`spring`) | none |
 | 8:30 AM, Mar 17-23 | `gwinnett-lineup` (spring roster check, no lineup): FODS's roster page, where MLB has each player and MLB's season dates; the call-ups (`docs/BASEBALL-SPRING.md`) | about 2 |
 | 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule, yesterday's and today's roster moves and where MLB has each player (one connection), FODS's Lineup page; saves the best lineup; IL moves; call-ups; on Mondays the pickups; books the later runs | about 2 |
-| 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
+| 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since) and where MLB has each player (the same connection); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
 | every 15 min, 9 AM-7 PM, and on Approve | `hawks-execute` runs approved roster moves and any approved lineup left for today | about 1 per approved row |
 
 A slate is the games starting within two hours of the first one; the morning run looks at the clubs of Gwinnett's
@@ -50,6 +50,10 @@ projection model"'s files):
 - **Reliever**: points per appearance (innings / 1.0) × his share of the club's games.
 - **No game** (off day, postponed): 0. A player the rates file does not have gets a replacement-level line and the
   plan says so.
+- **Not with his club** (audit D-18, Dec 22 2026): 0 while MLB has him on its injured list, in the minors or without a
+  club (the Stats API's roster entries, read in every run's MLB connection), since FODS's own IL shows only once Kyle
+  approves the IL move. A move MLB made today wins over that read (placed, optioned, designated, released: out;
+  activated, called up: back), and a player in today's posted order or listed as a probable starter always counts.
 
 The lineup itself is `@fa/decisions` `optimizeLineup` (exact) over the slots FODS offers each player (its own
 eligibility) and the smaller of FODS's footnote and the CBA per slot. **FODS's Lineup page says 1 SP, the CBA 2

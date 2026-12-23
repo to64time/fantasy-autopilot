@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseBaseballLineupPage } from "@fa/connector-fods";
-import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
+import { type MlbRosterEvent, parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, mlbAway, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -109,6 +109,42 @@ describe("a player's day", () => {
     expect(r.value).toBe(FALLBACK_RATES.sp.sp!.perStart);
     expect(r.why).toMatch(/^probable starter/);
     expect(r.value).toBeGreaterThan(projectPlayerDay(row("DL Hall"), hall, day({ probables: [1] })).value);
+  });
+});
+
+describe("where MLB has a player (audit D-18)", () => {
+  const D = "2026-07-18";
+  const ev = (kind: MlbRosterEvent["kind"], date = D, days?: number): MlbRosterEvent => ({ id: 1, mlbam: 7, name: "X", date, kind, ...(days ? { days } : {}), description: kind });
+  it("MLB's IL, the minors and no club keep him out; a posted order, a probable start or a move back today put him in", () => {
+    const il = new Map([[7, { level: "il" as const, code: "D15" }]]);
+    expect(mlbAway(7, D, day(), il)).toBe("on MLB's 15-day IL");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "minors" as const, code: "MIN" }]]))).toBe("in the minors (MLB)");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "none" as const }]]))).toBe("without an MLB club");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "mlb" as const, code: "A" }]]))).toBeUndefined();
+    expect(mlbAway(7, D, day({ lineup: new Set([7]), postedGames: 1, lineupsPosted: true }), il)).toBeUndefined();
+    expect(mlbAway(7, D, day({ probables: [7] }), il)).toBeUndefined();
+    expect(mlbAway(7, D, day(), il, [ev("il-activated")])).toBeUndefined(); // the roster read lags today's activation
+    expect(mlbAway(7, D, day(), il, [ev("il-activated", "2026-07-17")])).toBe("on MLB's 15-day IL"); // yesterday's: the read decides
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "mlb" as const, code: "A" }]]), [ev("il-placed", D, 10)])).toBe("on MLB's 10-day IL since today");
+    expect(mlbAway(7, D, day(), undefined, [ev("optioned")])).toBe("optioned to the minors today");
+    expect(mlbAway(undefined, D, day(), il)).toBeUndefined();
+    expect(mlbAway(8, D, day(), il)).toBeUndefined(); // not read: not known
+  });
+
+  it("a reliever MLB has on its IL scores nothing and loses his RP slot to a healthy one; a posted hitter plays", () => {
+    const base = planBaseballLineup({ page, ruleset, rates, clubs });
+    const stewart = row("Brock Stewart");
+    expect(base.lineup.find((a) => a.id === stewart.id)?.slot).toBe("RP");
+    const mlbam = rates.byFods.get(stewart.id)!.mlbam!;
+    const p = planBaseballLineup({ page, ruleset, rates, clubs, mlbLevels: new Map([[mlbam, { level: "il", code: "D15" }]]) });
+    expect(p.lineup.find((a) => a.id === stewart.id)?.slot).toBe("BENCH");
+    expect(p.players.find((x) => x.id === stewart.id)).toMatchObject({ value: 0, why: "on MLB's 15-day IL" });
+    expect(p.lineup.filter((a) => a.slot === "RP")).toHaveLength(4);
+    expect(p.total).toBe(35.3);
+    // Ketel Marte is in Arizona's posted order: a stale IL read never benches him.
+    const marte = rates.byFods.get(row("Ketel Marte").id)!.mlbam!;
+    const q = planBaseballLineup({ page, ruleset, rates, clubs, mlbLevels: new Map([[marte, { level: "il", code: "D10" }]]) });
+    expect(q.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).toBe("2B");
   });
 });
 

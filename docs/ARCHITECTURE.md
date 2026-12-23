@@ -1596,7 +1596,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
   appearance), `readDayRates`, `rateFor` (FODS id, else MLBAM id, else a name one player holds: the lineup, the IL
   moves and the call-ups find a player the same way since audit H-16), `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
-  probable, an RP by appearance rate), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
+  probable, an RP by appearance rate), `mlbAway` (audit D-18: MLB's IL, the minors or no club → 0 unless in today's
+  posted order or a probable; today's MLB move wins over the roster read), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
   caps; FODS's `BENCH` is the rules' `BN`), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
   (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
   the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a

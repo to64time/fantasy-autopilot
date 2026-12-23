@@ -446,10 +446,11 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   const ruleset = deps.ruleset ?? gwinnettRuleset(cfg);
   const rates = gwinnettRates(cfg);
 
-  // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves and, for the call-ups,
-  // where MLB has each player Gwinnett had at the last read (the same connection: no Browserless unit more).
+  // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves; every run, where MLB
+  // has each player Gwinnett had at the last read (the same connection: no Browserless unit more), so the lineup
+  // scores nobody MLB has on its IL or in the minors (audit D-18), and the morning's call-ups and IL moves.
   const yesterday = new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const ids = deps.kind === "morning" && cfg.callUps ? await gwinnettMlbIds(db, rates) : [];
+  const ids = await gwinnettMlbIds(db, rates);
   const peopleUrl = ids.length ? mlbPeopleUrl(ids) : undefined;
   // The pitching plan's reads (the same connection): the clubs' batting by hand for the start values, every run; the
   // schedule around today for the week's plan, in the morning.
@@ -460,9 +461,10 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
     deps.warn?.("gwinnett pitching: the matchup file does not load; starts at points per start", { error: (e as Error).message });
   }
   const pUrls = file && cfg.pitching ? pitchingUrls(date, cfg.season, cfg.pitching) : undefined;
+  const txUrl = deps.kind === "morning" ? mlbTransactionsUrl(yesterday, date) : undefined;
   const urls = [
     mlbScheduleUrl(date),
-    ...(deps.kind === "morning" ? [mlbTransactionsUrl(yesterday, date)] : []),
+    ...(txUrl ? [txUrl] : []),
     ...(peopleUrl ? [peopleUrl] : []),
     ...(pUrls ? [pUrls.splits, ...(deps.kind === "morning" ? [pUrls.range] : [])] : []),
   ];
@@ -473,12 +475,13 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   if (!games.length) return { date, note: `no MLB games on ${date}: nothing to set` };
   const clubs = teamDays(games);
   state.clubs = clubs;
-  const tx = got.find((g) => g.url === urls[1]);
+  const tx = txUrl ? got.find((g) => g.url === txUrl) : undefined;
   const events = tx?.json ? parseMlbRosterEvents(tx.json) : [];
   if (tx && !tx.json) deps.warn?.("gwinnett: MLB's roster moves were not read; no IL moves this morning", { error: tx.error });
   const ppl = peopleUrl ? got.find((g) => g.url === peopleUrl) : undefined;
   const levels = ppl?.json ? parseMlbPeople(ppl.json) : undefined;
-  if (ppl && !ppl.json) deps.warn?.("gwinnett: where MLB has each player was not read; no call-ups this morning", { error: ppl.error });
+  if (ppl && !ppl.json) deps.warn?.("gwinnett: where MLB has each player was not read; the lineup goes on FODS's IL alone, no call-ups this run", { error: ppl.error });
+  const mlbNow = { ...(levels ? { mlbLevels: levels } : {}), ...(events.length ? { mlbEvents: events } : {}) };
   const splits = pUrls ? got.find((g) => g.url === pUrls.splits) : undefined;
   const rangeRead = pUrls && deps.kind === "morning" ? got.find((g) => g.url === pUrls.range) : undefined;
   const ctx: MatchupContext | undefined = file ? contextFrom(file, splits?.json, deps.warn) : undefined;
@@ -487,7 +490,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   // A later run: the morning's page with the new schedule; the same placement as saved → no FODS browser.
   const prior = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND, date);
   if (deps.kind === "follow-up" && prior?.payload.saved) {
-    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
+    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}), ...mlbNow });
     if (samePlacement(replan, prior.payload.saved)) return { date, note: "the best lineup is the one saved this morning: FODS not opened", outcome: "unchanged", changes: 0 };
   }
 
@@ -525,7 +528,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       await book(gwinnettFollowUps(clubs, clubsOn(page), now, cfg));
       state.followUpsBooked = true;
     }
-    const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
+    const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}), ...mlbNow });
     const snap: GwinnettLineupSnapshot = {
       date,
       readAt: now.toISOString(),

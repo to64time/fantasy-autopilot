@@ -268,6 +268,30 @@ describe("the morning run", () => {
       await close();
     }
   });
+
+  it("a later run reads where MLB has each player and benches a reliever MLB put on its IL since the save (audit D-18)", async () => {
+    const { db, close, browser, deps } = await setup();
+    try {
+      await runGwinnettLineup(db, deps);
+      const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_LINEUP_KIND));
+      const stewart = (snap!.payload as { page: { rows: Array<{ id: string; name: string }> }; saved: Record<string, string> }).page.rows.find((r) => r.name === "Brock Stewart")!;
+      expect((snap!.payload as { saved: Record<string, string> }).saved[stewart.id]).toBe("RP");
+      const asked: string[][] = [];
+      const hurt = { people: [{ id: 592779, fullName: "Brock Stewart", active: true, rosterEntries: [{ isActive: true, isActiveFortyMan: true, team: { id: 142 }, status: { code: "D15" } }] }] };
+      const later = await runGwinnettLineup(db, {
+        ...deps,
+        kind: "follow-up",
+        now: new Date(NOW.getTime() + 3 * 3_600_000),
+        fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/people") ? hurt : schedule }))),
+      });
+      expect(asked[0]!.some((u) => u.includes("/people"))).toBe(true);
+      expect(later.outcome).toBe("saved");
+      const [, second] = browser.posts.filter((p) => p.url === BASEBALL_LINEUP_SUBMIT_URL);
+      expect((second!.body as Record<string, string>)[`slot[${stewart.id}]`]).toBe("BENCH");
+    } finally {
+      await close();
+    }
+  });
 });
 
 describe("the pitching plan", () => {

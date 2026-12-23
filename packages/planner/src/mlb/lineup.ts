@@ -11,14 +11,17 @@
  * - a starting pitcher: points per start when MLB lists him as a probable starter today, else nothing (a starter who
  *   does not pitch scores nothing; when his club has not named its starter yet, a fifth of a start);
  * - a reliever: points per appearance × his share of his club's games;
- * - nobody scores on a day his club does not play (or plays a game that was postponed).
+ * - nobody scores on a day his club does not play (or plays a game that was postponed);
+ * - nobody scores while MLB has him on its injured list, in the minors or without a club (audit D-18: FODS's page shows
+ *   its own IL only once Kyle approves the move), unless he is in today's posted order or a probable starter; a move MLB
+ *   made today wins over where its roster read has him, which may lag it (`mlbAway`).
  * The lineup is `@fa/decisions` `optimizeLineup` (exact), over the slots FODS offers each player (its own eligibility)
  * and the smaller of FODS's footnote and the CBA for each slot's count (Dec 11 2026: SP 1 on FODS, 2 in the CBA:
  * asked of Justin). Rows past first pitch keep their slot; IL and minors rows, and a row at a slot the reader does not
  * know, are never moved (audit X-04).
  */
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
-import { mlbTeamId, type TeamDay } from "@fa/ingest";
+import { type MlbRosterEvent, type MlbWhere, mlbTeamId, type TeamDay } from "@fa/ingest";
 import { BENCH, type Ruleset, type SlotAssignment } from "@fa/rules";
 
 /** FODS's Lineup page, as `@fa/connector-fods` parses it (structural: the planner depends on no connector). */
@@ -321,6 +324,29 @@ export interface BaseballLineupPlan {
   notes: string[];
 }
 
+/** A move MLB made today that takes a player out of its games, or brings him back. */
+const OUT_TODAY = new Set<MlbRosterEvent["kind"]>(["il-placed", "il-transferred", "optioned", "dfa", "released"]);
+const BACK_TODAY = new Set<MlbRosterEvent["kind"]>(["il-activated", "called-up"]);
+
+/**
+ * Why a player cannot score for his club today, from where MLB has him (audit D-18), or undefined when he can or it is
+ * not known. In today's posted order or a probable starter: he plays, whatever the reads say. Else MLB's last move of
+ * today decides (placed, optioned, designated or released: out; activated or called up: back); else the roster read
+ * (its IL, the minors, no club: out).
+ */
+export function mlbAway(mlbam: number | undefined, date: string, day: TeamDay | undefined, levels?: ReadonlyMap<number, Pick<MlbWhere, "level" | "code">>, events?: readonly MlbRosterEvent[]): string | undefined {
+  if (mlbam === undefined) return undefined;
+  if (day && (day.lineup.has(mlbam) || day.probables.includes(mlbam))) return undefined;
+  const today = (events ?? []).filter((e) => e.mlbam === mlbam && e.date === date && (OUT_TODAY.has(e.kind) || BACK_TODAY.has(e.kind))).at(-1);
+  if (today) return BACK_TODAY.has(today.kind) ? undefined : today.kind === "optioned" ? "optioned to the minors today" : today.kind === "dfa" ? "designated for assignment today" : today.kind === "released" ? "released today" : `on MLB's ${today.days ? `${today.days}-day ` : ""}IL since today`;
+  const where = levels?.get(mlbam);
+  if (!where) return undefined;
+  if (where.level === "il") return `on MLB's ${where.code?.match(/^D(\d+)$/)?.[1] ? `${where.code.slice(1)}-day ` : ""}IL`;
+  if (where.level === "minors") return "in the minors (MLB)";
+  if (where.level === "none") return "without an MLB club";
+  return undefined;
+}
+
 export interface PlanLineupInput {
   page: LineupPage;
   ruleset: Ruleset;
@@ -331,6 +357,10 @@ export interface PlanLineupInput {
   mlbamByFods?: ReadonlyMap<string, number>;
   /** Today's start values beyond points per start (the pitching plan's context term), when the study adopted one. */
   startAdjust?: StartAdjust;
+  /** Where MLB has each player now (`@fa/ingest` `parseMlbPeople`, by MLBAM id), when read this run (audit D-18). */
+  mlbLevels?: ReadonlyMap<number, Pick<MlbWhere, "level" | "code">>;
+  /** MLB's roster moves read this run (`parseMlbRosterEvents`): today's win over `mlbLevels`. */
+  mlbEvents?: readonly MlbRosterEvent[];
 }
 
 /** The best legal lineup for the day, what changed and why. */
@@ -351,7 +381,14 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
     const rate = rateFor(rates, { fodsId: row.id, ...(known !== undefined ? { mlbam: known } : {}), name: row.name });
     const mlbam = known ?? rate?.mlbam;
     const club = mlbTeamId(row.mlbTeam);
-    const p = row.minors || row.il || row.held ? { value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
+    const day = club !== undefined ? clubs.get(club) : undefined;
+    const away = row.minors || row.il || row.held ? undefined : mlbAway(mlbam, page.date, day, input.mlbLevels, input.mlbEvents);
+    const p =
+      row.minors || row.il || row.held
+        ? { value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! }
+        : away
+          ? { value: 0, why: away, ...(rate ? {} : { fallback: true }) }
+          : projectPlayerDay(row, rate, day, mlbam, input.startAdjust);
     players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
     if (!movable.includes(row)) continue;
     valued.push({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: p.value });
