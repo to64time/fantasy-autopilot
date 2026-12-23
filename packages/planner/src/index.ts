@@ -414,6 +414,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
   // Questionable, never as healthy, and the plan names it for each of my players.
   const unknownYahoo = (input.rosters.get(input.myTeam) ?? []).filter((p) => p.position !== "DEF" && !knownStatusWord(p.status ?? ""));
   if (unknownYahoo.length) notes.push(`Yahoo status not recognised, read as Questionable (check by hand): ${unknownYahoo.map((p) => `${p.name} "${p.status}"`).join("; ")}.`);
+  // Yahoo's own position list decides which slots a player may take (audit D-23); a list without the player file's
+  // position is named, because his projection is still made at the file's position.
+  const wrongPosition = (input.rosters.get(input.myTeam) ?? []).filter((p) => p.positionMismatch);
+  if (wrongPosition.length) notes.push(`Position differs from Yahoo's (the lineup follows Yahoo; the projection uses the player file's): ${wrongPosition.map((p) => `${p.name}: ${p.positionMismatch}`).join("; ")}.`);
   const scheduledWeeks = new Set<number>();
   for (const key of input.teamGames.keys()) {
     const [s, w] = key.split("|");
