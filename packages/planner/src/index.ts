@@ -144,7 +144,12 @@ export interface PlanInput {
   heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date; savedAt?: Date };
   /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
   rosterImport?: { fetchedAt: Date; periodKey: string };
-  /** Sleeper's and ESPN's projected points this week, logged in the source log only (review D1; no decision reads them). */
+  /**
+   * Sleeper's and ESPN's projected points this week, for the source log only (review D1; no decision reads them).
+   * NOT WIRED (audit H-12): no job sets this (the direct Sleeper / ESPN fetch from Trigger.dev was left out, hard rule
+   * 7), so the log's `sleeper` and `espn` fields are always absent and the weekly grade compares ours, Yahoo and
+   * FantasyPros only.
+   */
   publicProjections?: PublicProjections;
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
   snapRows?: SnapRow[];
