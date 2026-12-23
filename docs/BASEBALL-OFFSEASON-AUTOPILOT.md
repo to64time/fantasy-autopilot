@@ -36,8 +36,10 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - No schedule of its own. Each `hawks-execute` pass (every 15 minutes, 9 AM-7 PM PT) starts it once **today's desk
   read** (`baseball-desk-read`, after 8 AM PT) is in and today's run is not, with the key `baseball-moves-<Pacific
   date>` in Trigger.dev's **global** scope (a plain string from inside a task is scoped to that run in v4). So it runs
-  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. From 11 AM PT it starts without today's desk
-  read, on the last one still inside the 30 hours, and the plan's `deskNote` and the log say so (audit R-12).
+  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. Today's read counts only with Gwinnett's roster
+  and its 2027 Total Payroll (audit R-02; the desk tries the roster again within its morning retry hours). From 11 AM
+  PT it starts without it, on the newest read with the roster still inside the 30 hours, and the plan's `deskNote` and
+  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned today".
 - The day's plan is saved first with `complete: false` and again with `complete: true` once the rows are recorded and
   the push attempted; only a complete plan counts as the day's run. A pass that stopped part way is started again (keys
   `-r1`, `-r2`), and it pushes the rows the earlier pass recorded and never pushed, each once (`baseball-moves-pushed`
@@ -45,7 +47,8 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - The run first expires Gwinnett's asks whose Approve ran out (`@fa/db` `expireLapsed`, audit B-02). A bid, raise or
   restructure that lapsed is asked again two days after the lapse.
 - It uses the desk's read for FODS's 2027 Total Payroll, the roster's contracts, the restructure count ("Restructures
-  0/1") and the team-control page. A desk read older than 30 hours, or one without Gwinnett's roster, means no run.
+  0/1") and the team-control page: the newest desk read of the last 30 hours that has Gwinnett's roster with its
+  2027 payroll, not merely the newest read (audit R-02; the bid watch's passes and the send's ceiling check too).
 - Then one read-only Browserless browser: AAA's pending bids and the league's bid history (every team's bids: the
   rival bid watch, `docs/BASEBALL-BID-WATCH.md`), a free-agent search for each target in AAA's own pool (FODS's player
   uuids differ by league; sent as FODS's own form, `type=mlb&league_id=&q=&sort=points`; the sorted column's header
@@ -126,8 +129,8 @@ that is out, whatever its place in the plan: a row waiting or approved, a high b
 confirmed bid FODS does not show as beaten (`bidsOut`; a confirmed bid with no market read of him counts for 14 days,
 `OTHER_BID_OUT_MS`). The pickups' bids are in the same sum, and the pickups take the offseason's bids off their room.
 When an approved bid is about to be sent, the executor checks the ceiling again on the newest desk read and the ledger
-as it stands (`bidOverCeilingNow`): over the ceiling, or no payroll on a desk read of the last 30 hours, fails the row
-with the reason and posts nothing.
+as it stands (`bidOverCeilingNow`): over the ceiling fails the row with the reason and posts nothing; no payroll on a
+desk read of the last 30 hours posts nothing and leaves the row approved until a read has it (audit R-02).
 
 ## Where to see it
 - The to-do and the activity page for each row (`/l/gwinnett/activity/<id>`), the pushes (Slack DM and the app, tagged

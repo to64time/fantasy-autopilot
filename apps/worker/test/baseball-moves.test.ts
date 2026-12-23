@@ -128,14 +128,49 @@ describe("the morning moves run", () => {
     // Dec 12, no read of the day: nothing at 10:30 AM PST; at 11:00 the run starts on the read of Dec 11 (26 hours old).
     expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T18:30:00Z"), start)).toBeUndefined();
     expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12");
-    // A read past the run's 30-hour limit starts nothing.
-    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBeUndefined();
+    // With no read inside the run's 30-hour limit the run still starts from 11, so it can say once why nothing is planned
+    // (audit R-02).
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBe("baseball-moves-2026-12-13");
     const warned: string[] = [];
     const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
     expect(r.recorded).toHaveLength(1);
     expect(warned).toContain("baseball moves: today's desk read is missing: this run used the read of 2026-12-11");
     const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, MOVES_PLAN_KIND)));
     expect(plans.every((p) => (p.payload as { deskNote?: string }).deskNote === "today's desk read is missing: this run used the read of 2026-12-11")).toBe(true);
+  });
+
+  it("a newer desk read without Gwinnett's roster does not hide the earlier one that has it (audit R-02)", async () => {
+    const { db } = await setup();
+    const keys: string[] = [];
+    const start = async (k: string) => void keys.push(k);
+    // Dec 12: the desk's read is stored, but its roster page failed (the log and windows read).
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-12", fetchedAt: new Date("2026-12-12T16:10:00Z"), sha256: "nr", payload: { readAt: "2026-12-12T16:10:00Z", missed: [{ page: "my roster", error: "timeout" }], windows: { "team-control": baseballPageState(teamControl) } } as never });
+    // Not today's read for the moves: nothing before 11 AM PST (the desk tries the roster again until then).
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T17:30:00Z"), start)).toBeUndefined();
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12");
+    const warned: string[] = [];
+    const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
+    expect(r.noRoster).toBeUndefined();
+    expect(r.recorded).toHaveLength(1);
+    expect(warned).toContain("baseball moves: today's desk read did not have Gwinnett's roster page: this run used the read of 2026-12-11");
+    // An approved bid is checked against the read that has the payroll, not failed for the newer one without it.
+    expect(await bidOverCeilingNow(db, plan, { player: "Randy Arozarena", aav: 18_270_000 }, new Date("2026-12-12T19:00:00Z"))).toBeUndefined();
+  });
+
+  it("with no desk read of Gwinnett's roster and payroll in 30 hours, says once that no bid is planned today (audit R-02)", async () => {
+    const { db } = await setup();
+    await db.delete(snapshots).where(eq(snapshots.kind, "baseball-desk-read"));
+    // Today's read has a roster with no payroll figure for the season (its money table did not read): not usable.
+    const noPayroll = { ...parseBaseballRoster(roster), financials: {} };
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-11", fetchedAt: new Date("2026-12-11T16:10:00Z"), sha256: "np", payload: { readAt: "2026-12-11T16:10:00Z", myTeam: noPayroll } as never });
+    const pushes: Array<{ title: string; body: string; mode: string }> = [];
+    let opened = 0;
+    const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-11T19:00:00Z"), openFods: () => (opened++, market()), notify: async (p) => void pushes.push(p) });
+    expect(r).toMatchObject({ noRoster: true, recorded: [], pushed: 1, skipped: "no desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll" });
+    expect(opened).toBe(0);
+    expect(pushes).toEqual([{ title: "Gwinnett: no bids planned today", mode: "info", body: expect.stringMatching(/^No desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll \(the desk's morning read of FODS missed it\), so no bid, raise or restructure is planned/) }]);
+    expect(await rows(db)).toEqual([]);
+    expect(await db.select().from(snapshots).where(eq(snapshots.kind, MOVES_PLAN_KIND))).toEqual([]);
   });
 
   it("a pass that stops part way is not the day's run: the next pass finishes it and pushes each row once (audit B-19)", async () => {
@@ -371,7 +406,7 @@ describe("the executor", () => {
     expect((await rows(db)).find((a) => a.id === bid.id)!.status).toBe("failed");
   });
 
-  it("does not send a bid when the payroll is not on a recent desk read: no figure is never room (audit S-04)", async () => {
+  it("does not send a bid when the payroll is not on a recent desk read: no figure is never room (audit S-04), and it waits approved (R-02)", async () => {
     const { db } = await setup();
     await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: arozarenaPage }), notify: async () => undefined });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
@@ -380,8 +415,10 @@ describe("the executor", () => {
     const fods = market({ search: arozarenaSearch, page: arozarenaPage });
     const r = await executeBaseballSubmitted(db, { browser: () => fods, now: NOW });
     expect(fods.posts).toEqual([]);
-    expect(r.find((x) => x.type === "fa_bid")).toMatchObject({ outcome: "failed", posted: false, note: expect.stringMatching(/ceiling cannot be checked; nothing was posted/) });
-    expect(await bidOverCeilingNow(db, plan, { player: "Randy Arozarena", aav: 18_270_000 }, NOW)).toMatch(/cannot be checked/);
+    // Never sent on a guess, and never failed for it either (audit R-02): it waits, approved, for a read with the payroll.
+    expect(r.find((x) => x.type === "fa_bid")).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/ceiling cannot be checked; nothing was posted, and it stays approved until a desk read has the payroll/) });
+    expect((await rows(db)).find((a) => a.id === bid.id)!.status).toBe("submitted");
+    expect(await bidOverCeilingNow(db, plan, { player: "Randy Arozarena", aav: 18_270_000 }, NOW)).toMatchObject({ why: expect.stringMatching(/cannot be checked/), wait: true });
   });
 
   it("checks a pickup bid only against its own walk-away", () => {

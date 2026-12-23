@@ -76,8 +76,12 @@ function mainOf(html: string): HTMLElement {
   return root.querySelector("main") ?? root;
 }
 
+/**
+ * A table's header texts. The column a FODS list is sorted by carries an arrow ("Name ▲", read Dec 22 2026), which is
+ * dropped: with it the roster's money table ("Year ▲") read as no table at all (audit R-02).
+ */
 function headers(table: HTMLElement): string[] {
-  return table.querySelectorAll("thead th").map((th) => txt(th));
+  return table.querySelectorAll("thead th").map((th) => clean(txt(th).replace(/[\u25B2-\u25BF\u2191\u2193\u21E7\u21E9]/g, "")));
 }
 
 function bodyRows(table: HTMLElement): HTMLElement[] {
@@ -164,7 +168,19 @@ function countOf(raw: string): { n: number; max?: number; note?: string } | unde
   return { n: Number(m[1]), ...(m[2] ? { max: Number(m[2]) } : {}) };
 }
 
-/** A team's roster page (`/baseball/roster/<uuid>`): Kyle's own (a drag-handle column first) or another team's. */
+/** A page read as a roster that is not one (no team, no money table or no player): never read as an empty roster. */
+export class BaseballRosterUnreadError extends Error {
+  constructor(missing: string[]) {
+    super(`FODS's roster page did not read as a roster (no ${missing.join(", no ")}): another page, or FODS changed its layout`);
+    this.name = "BaseballRosterUnreadError";
+  }
+}
+
+/**
+ * A team's roster page (`/baseball/roster/<uuid>`): Kyle's own (a drag-handle column first) or another team's. Throws
+ * `BaseballRosterUnreadError` when it finds no team name, no money table or no player (audit R-02: such a page read as a
+ * roster of nobody with no payroll, and the day's bids stopped in silence).
+ */
 export function parseBaseballRoster(html: string): BaseballRosterPage {
   const main = mainOf(html);
   const header = main.querySelector(".team-header");
@@ -264,6 +280,8 @@ export function parseBaseballRoster(html: string): BaseballRosterPage {
     }
     sections.push({ title, players: n });
   }
+  const missing = [...(team ? [] : ["team name"]), ...(finTable ? [] : ["money table"]), ...(players.length ? [] : ["player"])];
+  if (missing.length) throw new BaseballRosterUnreadError(missing);
   const teamId = linkId(header, "team");
   return {
     team,

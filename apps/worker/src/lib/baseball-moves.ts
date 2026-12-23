@@ -79,9 +79,31 @@ interface DeskReadLike {
   windows?: Record<string, { text?: string; words?: string; title?: string } & Record<string, unknown>>;
 }
 
-export async function latestDeskRead(db: Db): Promise<{ payload: DeskReadLike; fetchedAt: Date } | undefined> {
-  const [row] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, DESK_READ_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
-  return row ? { payload: row.payload as DeskReadLike, fetchedAt: new Date(row.fetchedAt) } : undefined;
+/** Desk reads looked through for one that has Gwinnett's roster (the desk reads at most four times a morning). */
+const DESK_READS_BACK = 8;
+
+/** Whether a desk read has what the bids need: Gwinnett's roster page with its Total Payroll for the season. */
+export function deskReadHasRoster(payload: DeskReadLike | undefined, season: number): payload is DeskReadLike & { myTeam: NonNullable<DeskReadLike["myTeam"]> } {
+  const v = payload?.myTeam?.financials?.["Total Payroll"]?.[String(season)];
+  return typeof v === "number" && Number.isFinite(v) && v > 0 && (payload?.myTeam?.players?.length ?? 0) > 0;
+}
+
+/**
+ * The newest desk read inside the 30 hours that has Gwinnett's roster with the season's Total Payroll (audit R-02: a
+ * morning whose roster page alone failed is stored too, and the newest read whatever it held stopped the day's bids,
+ * the watch and every approved send while yesterday's good read was still in time). `today` says whether the newest
+ * read of all is of today's Pacific day, so a run can tell "missing" from "read without the roster".
+ */
+export async function usableDeskRead(db: Db, now: Date, season: number): Promise<{ payload: DeskReadLike & { myTeam: NonNullable<DeskReadLike["myTeam"]> }; fetchedAt: Date; newestToday: boolean } | undefined> {
+  const rows = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(isNull(snapshots.leagueId), eq(snapshots.kind, DESK_READ_KIND), gte(snapshots.fetchedAt, new Date(now.getTime() - DESK_MAX_AGE_MS)))).orderBy(desc(snapshots.fetchedAt)).limit(DESK_READS_BACK);
+  const newestToday = !!rows[0] && pacificDay(new Date(rows[0].fetchedAt)) === pacificDay(now);
+  for (const r of rows) {
+    const fetchedAt = new Date(r.fetchedAt);
+    if (fetchedAt.getTime() > now.getTime()) continue;
+    const payload = r.payload as DeskReadLike;
+    if (deskReadHasRoster(payload, season)) return { payload, fetchedAt, newestToday };
+  }
+  return undefined;
 }
 
 async function latestOwn<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string } | undefined> {
@@ -120,33 +142,31 @@ export async function movesPlanToday(db: Db, now: Date): Promise<{ market: Marke
 }
 
 /**
- * The Hawks executor's pass starts the morning's run once today's desk read is in and today's run is not; `start` triggers
- * the task with a key for the day in the global scope (a plain string from inside a task is scoped to that run in
- * Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without today's read (audit R-12: one failed
- * desk read no longer stops the day's bids) when an earlier read is still inside the run's 30-hour limit. A pass that
- * stopped part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
+ * The Hawks executor's pass starts the morning's run once today's desk read with Gwinnett's roster is in and today's run
+ * is not; `start` triggers the task with a key for the day in the global scope (a plain string from inside a task is
+ * scoped to that run in Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without it (audit
+ * R-12: one failed desk read no longer stops the day's bids): on the newest read with the roster inside the run's
+ * 30-hour limit, or, with none, so the run says once that no bid is planned today (audit R-02). A pass that stopped
+ * part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
  */
 export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>, plan: () => OffseasonMovesPlan = offseasonMovesConfig): Promise<string | undefined> {
   const day = pacificDay(now);
-  if (offseasonOver(plan(), day)) return undefined;
+  const p = plan();
+  if (offseasonOver(p, day)) return undefined;
   // Today's passes so far: one that finished ends the day; one that stopped part way (its plan saved, not marked
   // complete: audit B-19) is followed by another, with its own key, twice at most.
   const passes = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_PLAN_KIND), eq(snapshots.periodKey, day)));
   if (passes.some((p) => (p.payload as { complete?: boolean } | null)?.complete !== false)) return undefined;
   if (passes.length > MOVES_RETRIES) return undefined;
-  if (!(await deskReadToday(db, now))) {
-    if (pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
-    const last = await latestDeskRead(db);
-    if (!last || now.getTime() - last.fetchedAt.getTime() > DESK_MAX_AGE_MS) return undefined;
-  }
+  if (!(await deskReadToday(db, now, p.season)) && pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
   const key = passes.length ? `baseball-moves-${day}-r${passes.length}` : `baseball-moves-${day}`;
   await start(key);
   return key;
 }
 
-/** Whether today's desk read is in (the moves run needs its payroll and roster). */
-export async function deskReadToday(db: Db, now: Date): Promise<boolean> {
-  const r = await latestDeskRead(db);
+/** Whether a desk read of today with Gwinnett's roster and payroll is in (the moves run needs them: audit R-02). */
+export async function deskReadToday(db: Db, now: Date, season: number): Promise<boolean> {
+  const r = await usableDeskRead(db, now, season);
   return !!r && pacificDay(r.fetchedAt) === pacificDay(now);
 }
 
@@ -281,6 +301,8 @@ export interface BaseballMovesDeps {
 
 export interface BaseballMovesResult {
   skipped?: string;
+  /** Skipped for want of a desk read with Gwinnett's roster, and Kyle was told (audit R-02). */
+  noRoster?: boolean;
   outcome?: OffseasonMovesOutcome;
   recorded: string[];
   pushed: number;
@@ -430,12 +452,24 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   }
   const plan = deps.plan ?? offseasonMovesConfig();
   if (offseasonOver(plan, day)) return { skipped: `the offseason is over (the plan's activeUntil, ${plan.activeUntil})`, recorded: [], pushed: 0 };
-  const desk = await latestDeskRead(db);
-  if (!desk || now.getTime() - desk.fetchedAt.getTime() > DESK_MAX_AGE_MS || !desk.payload.myTeam) return { skipped: "no fresh desk read of Gwinnett's roster (the morning desk)", recorded: [], pushed: 0 };
+  // The newest read with Gwinnett's roster and payroll inside the 30 hours (audit R-02), not merely the newest read.
+  const desk = await usableDeskRead(db, now, plan.season);
+  if (!desk) {
+    const skipped = `no desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours has Gwinnett's roster page with its ${plan.season} payroll`;
+    let pushed = 0;
+    try {
+      await deps.notify({ title: "Gwinnett: no bids planned today", body: `${skipped[0]!.toUpperCase()}${skipped.slice(1)} (the desk's morning read of FODS missed it), so no bid, raise or restructure is planned and the bid watch's passes wait. A bid you approved waits too, until a read has the payroll. The desk reads FODS again tomorrow morning.`, mode: "info" });
+      pushed = 1;
+    } catch (e) {
+      deps.warn?.("baseball moves: the push failed", { error: (e as Error).message });
+    }
+    return { skipped, noRoster: true, recorded: [], pushed };
+  }
   const team = desk.payload.myTeam;
-  // Said in the plan and the log when the run stands on an earlier day's read (audit R-12: from 11 AM PT).
+  // Said in the plan and the log when the run stands on an earlier read (audit R-12: from 11 AM PT; R-02: today's read
+  // without the roster).
   const deskDay = pacificDay(desk.fetchedAt);
-  const deskNote = deskDay === day ? undefined : `today's desk read is missing: this run used the read of ${deskDay}`;
+  const deskNote = deskDay === day ? undefined : desk.newestToday ? `today's desk read did not have Gwinnett's roster page: this run used the read of ${deskDay}` : `today's desk read is missing: this run used the read of ${deskDay}`;
   if (deskNote) deps.warn?.(`baseball moves: ${deskNote}`, { deskReadAt: desk.fetchedAt.toISOString() });
   const ledger = await ledgerMoves(db, now);
   // Targets Kyle turned down are not read again.
@@ -603,24 +637,25 @@ function watchSettings(): BidWatchConfig | undefined {
 }
 
 /**
- * The ceiling again, at the moment an approved bid is about to be sent (audit S-04): the newest desk read's Total
- * Payroll, the tenders not on it, every other bid of Gwinnett's the ledger has out now (the offseason's and the
- * pickups'), and this bid. Returns why the bid is not sent, or undefined when it fits. A payroll that is not on hand
- * is no answer, so no send: never treated as room.
+ * The ceiling again, at the moment an approved bid is about to be sent (audit S-04): the Total Payroll of the newest
+ * desk read that has Gwinnett's roster (inside the 30 hours: audit R-02), the tenders not on it, every other bid of
+ * Gwinnett's the ledger has out now (the offseason's and the pickups'), and this bid. Returns why the bid is not sent,
+ * or undefined when it fits. A payroll that is not on hand is no answer, so no send, never treated as room: that one
+ * `wait`s (the row stays approved until a read has the payroll or its approval runs out); over the ceiling fails it.
  */
-export async function bidOverCeilingNow(db: Db, plan: OffseasonMovesPlan, bid: { player: string; aav: number }, now: Date): Promise<string | undefined> {
+export async function bidOverCeilingNow(db: Db, plan: OffseasonMovesPlan, bid: { player: string; aav: number }, now: Date): Promise<{ why: string; wait?: true } | undefined> {
   const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
-  const desk = await latestDeskRead(db);
-  const team = desk && now.getTime() - desk.fetchedAt.getTime() <= DESK_MAX_AGE_MS ? desk.payload.myTeam : undefined;
-  const payroll = team?.financials?.["Total Payroll"]?.[String(plan.season)];
-  if (!team || payroll === undefined) return `Gwinnett's ${plan.season} payroll is not on a desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours, so the ceiling cannot be checked`;
+  const desk = await usableDeskRead(db, now, plan.season);
+  if (!desk) return { why: `Gwinnett's ${plan.season} payroll is not on a desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours, so the ceiling cannot be checked`, wait: true };
+  const team = desk.payload.myTeam;
+  const payroll = team.financials["Total Payroll"]![String(plan.season)]!;
   const contracts = Object.fromEntries(team.players.map((p) => [nameKey(p.name), p.contract]));
   // The morning's market read, when it is recent: it shows which of Gwinnett's confirmed bids another team has beaten.
   const saved = await latestOwn<{ market?: MarketEntry[] }>(db, MOVES_PLAN_KIND);
   const market = saved && now.getTime() - saved.fetchedAt.getTime() <= DESK_MAX_AGE_MS && Array.isArray(saved.payload.market) ? saved.payload.market : [];
   const check = payrollWithBid(plan, { now, payroll, contracts, market, bids: (await ledgerMoves(db, now)).bids }, bid);
-  if (!check) return `Gwinnett's ${plan.season} payroll did not read as a figure, so the ceiling cannot be checked`;
-  if (check.over) return `with this bid the ${plan.season} payroll would be ${money(check.after)} (${money(check.out)} in other bids out), over the ${money(check.ceiling)} ceiling`;
+  if (!check) return { why: `Gwinnett's ${plan.season} payroll did not read as a figure, so the ceiling cannot be checked`, wait: true };
+  if (check.over) return { why: `with this bid the ${plan.season} payroll would be ${money(check.after)} (${money(check.out)} in other bids out), over the ${money(check.ceiling)} ceiling` };
   return undefined;
 }
 
@@ -689,8 +724,13 @@ export async function executeBaseballSubmitted(
         }
         // The money is checked again now, not as it stood when the row was proposed: other bids were approved since.
         const over = await bidOverCeilingNow(db, plan, p, now);
+        if (over?.wait) {
+          // No payroll on hand (audit R-02): never sent on a guess, never failed for it either; it waits approved.
+          skip(`${over.why}; nothing was posted, and it stays approved until a desk read has the payroll`);
+          continue;
+        }
         if (over) {
-          await fail(`${over}; nothing was posted`);
+          await fail(`${over.why}; nothing was posted`);
           continue;
         }
         // Past the plan's walk-away only over the rival Kyle allowed it against, and only while that rival is high.
