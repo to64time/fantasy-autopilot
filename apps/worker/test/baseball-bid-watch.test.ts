@@ -227,6 +227,26 @@ describe("a pass between mornings", () => {
     expect(pushes.map((p) => p.body).join(" ")).not.toMatch(/auction closed|is moot/);
   });
 
+  it("a booked end-game pass before the day's morning run stands on yesterday's plan and answers a late bid (audit R-16)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: MORNING, plan, openFods: () => market([JAX_NIGHT]), notify: async () => undefined });
+    const morningAsk = (await fa(db))[0]!;
+    // Jan 3, 6 AM PST: Jacksonville bids again overnight; the end-game pass runs at 7 AM, before Jan 3's morning run.
+    const late: Bid = { ...JAX_NOON, at: "2027-01-03T14:00:00.000Z" };
+    const at = new Date("2027-01-03T15:00:00Z");
+    const end = `2027-01-03 end ${plus48(late)}`;
+    // A slot's pass still needs the day's morning run.
+    expect((await runBidWatchPass(db, { now: at, slot: "12:30", plan, openFods: () => market([JAX_NIGHT, late]), notify: async () => undefined })).skipped).toBe("the morning's moves run comes first");
+    const r = await runBidWatchPass(db, { now: at, end, plan, openFods: () => market([JAX_NIGHT, late]), notify: async () => undefined, book: async () => undefined });
+    expect(r.skipped).toBeUndefined();
+    expect(r).toMatchObject({ key: end, superseded: 1 });
+    const rows = await fa(db);
+    expect(rows.find((a) => a.id === morningAsk.id)!.status).toBe("cancelled");
+    expect(rows.find((a) => a.status === "awaiting_approval")!.payload).toMatchObject({ aav: 18_850_000, points: 113.1, vs: { team: JAX, points: 112.08 } });
+    // With no plan in the 30 hours, it does not run on a guess.
+    expect((await runBidWatchPass(db, { now: new Date("2027-01-04T02:00:00Z"), end: "2027-01-03 end other", plan, openFods: () => market([JAX_NIGHT, late]), notify: async () => undefined })).skipped).toBe("no moves plan of the last 30 hours to stand on");
+  });
+
   it("does not run without the morning's run or with nothing live", async () => {
     const { db } = await setup();
     expect((await runBidWatchPass(db, { now: PASS, plan, openFods: () => market([]), notify: async () => undefined })).skipped).toBe("the morning's moves run comes first");

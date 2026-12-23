@@ -21,7 +21,7 @@ import { pacificDay } from "@fa/planner";
 import { type BidMarketRead, type BidWatchConfig, type BidWatchSettings, bidWatchPush, overlayMarket, passDue } from "@fa/planner/mlb-bid-watch";
 import { type OffseasonMovesPlan, nameKey, offseasonOver, planOffseasonMoves } from "@fa/planner/mlb-offseason-moves";
 import { bidWatchConfig, bookEndGame, cancelSuperseded, latestWatch, pacificMonthStart, readBidMarket, saveWatch, tryWatch, watchContext, watchPasses } from "./baseball-bid-watch";
-import { type BaseballMovesDeps, DESK_MAX_AGE_MS, ledgerMoves, movesPlanToday, movesRunToday, offseasonMovesConfig, recordOffseasonMoves, usableDeskRead } from "./baseball-moves";
+import { type BaseballMovesDeps, DESK_MAX_AGE_MS, ledgerMoves, movesPlanRecent, movesPlanToday, movesRunToday, offseasonMovesConfig, recordOffseasonMoves, usableDeskRead } from "./baseball-moves";
 
 export interface BidWatchPassDeps {
   now: Date;
@@ -98,8 +98,10 @@ export async function runBidWatchPass(db: Db, deps: BidWatchPassDeps): Promise<B
   } catch (e) {
     return none(`the watch's settings did not read: ${(e as Error).message.slice(0, 200)}`);
   }
-  const morning = await movesPlanToday(db, now);
-  if (!morning) return none("the morning's moves run comes first");
+  // A booked end-game pass stands on the newest plan inside the 30 hours (audit R-16: one before the day's morning run
+  // skipped); a slot's pass needs this morning's.
+  const morning = deps.end ? await movesPlanRecent(db, now) : await movesPlanToday(db, now);
+  if (!morning) return none(deps.end ? `no moves plan of the last ${DESK_MAX_AGE_MS / 3_600_000} hours to stand on` : "the morning's moves run comes first");
   // The newest read with Gwinnett's roster and payroll inside the 30 hours, not merely the newest (audit R-02).
   const desk = await usableDeskRead(db, now, plan.season);
   if (!desk) return none(`no desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours has Gwinnett's roster page`);

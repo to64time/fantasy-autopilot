@@ -32,7 +32,8 @@ morning read, the watch and the executor's send all use it (`highBid(page, { sin
 - **Between mornings, only while a plan target (or a Gwinnett bid) is in a live auction**: a light pass reads the two
   pages again (about one Browserless unit) at 12:30 and 4:30 PM PT (started by the Hawks executor's pass,
   `startBidWatchIfDue`), and once 3 hours before the first live auction's end (a delayed run booked by the run before
-  it, `endGameBooking`; skipped when a slot is within 90 minutes of it). At most 3 a day and 75 a month (under 8% of
+  it, `endGameBooking`; skipped when a slot is within 90 minutes of it; one that falls before the day's morning run
+  stands on the newest plan inside 30 hours, audit R-16). At most 3 a day and 75 a month (under 8% of
   the free plan's 1,000 units); no pass within 90 minutes of another. 2026's AAA wars ran over days with answers within
   minutes to hours (Michael Wacha: 6 bids in 23 hours, to 50.4 points), so two afternoon reads and one before the end
   answer most outbids the same day.

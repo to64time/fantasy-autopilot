@@ -142,6 +142,16 @@ export async function movesPlanToday(db: Db, now: Date): Promise<{ market: Marke
 }
 
 /**
+ * The newest saved plan inside the 30 hours, today's or yesterday's: what a booked end-game pass lays the pages over
+ * when it falls before the day's morning run (audit R-16: one between midnight and about 9:15 AM PT skipped, so a late
+ * bid on an auction ending that morning went unanswered). The pending page it reads is fresh either way.
+ */
+export async function movesPlanRecent(db: Db, now: Date): Promise<{ market: MarketEntry[]; fetchedAt: Date } | undefined> {
+  const r = await latestOwn<{ market?: MarketEntry[] }>(db, MOVES_PLAN_KIND);
+  return r && r.fetchedAt.getTime() <= now.getTime() && now.getTime() - r.fetchedAt.getTime() <= DESK_MAX_AGE_MS ? { market: r.payload.market ?? [], fetchedAt: r.fetchedAt } : undefined;
+}
+
+/**
  * The Hawks executor's pass starts the morning's run once today's desk read with Gwinnett's roster is in and today's run
  * is not; `start` triggers the task with a key for the day in the global scope (a plain string from inside a task is
  * scoped to that run in Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without it (audit
