@@ -17,10 +17,19 @@ entries as they were written.
 - `pnpm check`: typecheck and lint clean; 3,465 of 3,469 tests passed, 3 skipped and one failed
   (`hawks-held.test.ts`, which still expected no notice when Fantrax is busy: R-01 now raises one that holds nothing).
   The test was updated and its file re-run: 10 of 10 pass.
-- The coordinator asked for batch 2 as its own stacked PR; this thread may push only to its own branch, so the work
-  is a local branch with a bundle in the project files until PR 291 merges or Kyle allows a second branch.
-- `AUDIT.md` also marks the other threads' reports: batch 4 and X-08 (PR 292) and batch 3 (PR 293; D-11 not built,
-  it waits on Kyle's answer about stale injury data).
+- Kyle, 8:24 PM PST, to the coordinator's post asking to merge PRs 291 and 292, deploy and restart the PC loop: "yes
+  merge and deploy". The two were merged into a local copy of main and checked together first (3,443 pass), then
+  merged (main e55f09f). The PC's loop was restarted on it at 8:38 PM (`apps\pc-executor\restart-loop.cmd`, its first
+  Windows run) and the jobs deployed from the PC at 8:41 PM as 20261223.2. The first deploy try stopped with "Project
+  not found": `TRIGGER_PROJECT_REF` is in no file on the PC; the logged-in CLI lists it (SETUP §2 now says so).
+- Batch 2 then went onto the thread's branch from the new main (one import conflict with PR 292 in
+  `hawks-execute.ts`) as PR 296; `pnpm check` passed there: 341 files, 3,490 tests.
+- Batch 9 (cleanup), on the local branch `audit-batch-9` until PR 296 merges: D-22, R-17, H-02, H-12, D-23 fixed;
+  D-08, X-14, H-13, H-15, H-11 partly; R-15 is covered by R-01. Not built, each for a stated reason in `AUDIT.md`:
+  D-09, D-27, X-05, P-01, U-03, O-02, U-04, H-08, H-14, O-04.
+- `AUDIT.md` also marks the other threads' reports: batch 4 and X-08 (PR 292), batch 3 (PR 293; D-11 not built,
+  it waits on Kyle's answer about stale injury data), batch 5 (PR 294), batch 8 (PR 295) and batches 6 and 7 (PR 297;
+  U-08 and U-09 not built).
 
 ## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
 - Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:

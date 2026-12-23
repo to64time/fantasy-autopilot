@@ -53,7 +53,10 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    - `SEASON=2026`, `TZ_LOCAL=America/Los_Angeles`
 3. Deploy: GitHub → Actions → **Deploy jobs** → Run workflow (repo secrets `TRIGGER_ACCESS_TOKEN` and
    `TRIGGER_PROJECT_REF`), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
-   `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails.
+   `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails. Without the variable the
+   deploy stops with "Project not found: proj_fantasy_autopilot"; no file on Kyle's PC holds the ID, and the logged-in
+   CLI lists it (`pnpm exec trigger projects list` in `apps/worker`, one project): set it for that shell only (Dec 22
+   2026).
 4. The deploy bundles the repo files the jobs read (`leagues/**/*.json`, `fixtures/models/*.json`, the player
    crosswalk, the seeds, the drafts) through our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`, in
    `trigger.config.ts`); the build log says "[repo-files] copied N files into the bundle", and the build fails if a group

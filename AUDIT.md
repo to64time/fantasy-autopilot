@@ -15,14 +15,14 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | Batch | Findings | State |
 |---|---|---|
 | 1. HypeSeason playoffs | X-01, R-06, R-07, X-02, D-01, O-01, D-06, D-07, X-06, R-20, R-13 | Fixed Dec 22 (D-01, X-02, D-06 partly: see each); PR 291, merged Dec 22 on your "yes merge and deploy" |
-| 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); its own pull request, on top of the merged 291 and 292 |
+| 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); PR 296, `pnpm check` passed (3,490 tests) |
 | 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, `pnpm check` passed there (3,408 tests) |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, merged Dec 22 on your "yes merge and deploy" (291 and 292 checked together first: 3,443 tests pass) |
 | 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread (U-07 partly): PR 294, `pnpm check` passed there (3,403 tests) |
 | 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), `pnpm check` passed there (3,518 tests); it adds migrations 0022 and 0023 |
 | 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05, U-08 (U-09 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 297 |
 | 8. Before the baseball season | X-04, D-18, D-19, R-12, D-20, D-21, X-13, H-16, H-17, R-23, H-10, D-28 | Fixed Dec 22 by its thread (H-17 partly): PR 295, `pnpm check` passed there (3,415 tests) |
-| 9. Cleanup | the rest | Not started |
+| 9. Cleanup | Done: D-22, R-17, H-02, H-12, D-23; partly: D-08, X-14, H-13, H-15, H-11; R-15 covered by R-01; not built: D-09, D-27, X-05, P-01, U-03, O-02, U-04, H-08, H-14, O-04 (see each) | Fixed Dec 22; `pnpm check` passed (3,510 tests); its own pull request after PR 296 |
 
 Left open in batch 1, on purpose:
 - **D-01:** still no source of game-day inactives of its own; the second read relies on Yahoo's page showing an inactive player as Out (the open question in section 5), and it is booked only when the cloud browser may read Yahoo.
@@ -205,6 +205,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - Why lower: it needs an upstream failure nobody has observed, and the result is still an Approve request.
 
 #### D-08: A lineup Kyle set himself keeps a Doubtful starter, with no move and no alert
+- **Partly fixed (Dec 22, commit f701227; batch 9, not merged):** a Doubtful starter in a lineup you set yourself is now named with the bench player who can take his slot, in the plan and in the T-90 push. Nothing is swapped: which of the three choices you want is still open.
 - **Severity:** medium
 - **Confidence:** Verified behaviour — re-ran `b.mts`: held lineup, Breece Hall Doubtful: stays at RB, `intents []`, while the same plan's scratch list says "start Zach Charbonnet". `shouldAlertRun` returns false for any run with no rows. docs/DECISIONS.md has no wording from Kyle on Doubtful in a held lineup.
 - **Affects:** HypeSeason; weeks when Kyle saved his own lineup on the site; live
@@ -217,6 +218,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** in a lineup you set yourself, should a Doubtful starter be (a) swapped like an Out player, (b) kept, with an Approve alert offering the swap, or (c) left as now?
 
 #### D-09: The deep tier's 64% "healthy" play rate still decides flex spots; the Dec 2 stopgap covers only K / DEF streams between two untagged players
+- **Not built (Dec 22; batch 9):** a decision-layer change with no backtest; waits on your answer (extend the Dec 2 stopgap to flex spots, or wait for the play-rate study).
 - **Severity:** medium
 - **Confidence:** Verified — re-ran `a.mts` V5: healthy WR ranked 43 `ifPlays 6.27 exp 4.00`, healthy RB ranked 36 `ifPlays 5.07 exp 5.04`; the optimizer maximises `expected`. `streamingDecision` uses points-if-plays only when the current starter is untagged and ranked.
 - **Affects:** HypeSeason; lineups (W/T, W/R), some streams, projected totals; live
@@ -376,6 +378,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Ask Justin: does each player lock at his own game's first pitch, or the whole lineup at the day's first pitch?
 
 #### D-22: A Yahoo status word the planner does not know reads as healthy, with no note
+- **Fixed (Dec 22, commit 9df4498; batch 9, not merged):** a Yahoo status word outside the planner's list is read as Questionable, never as healthy, and the plan names it for each of your players. Probable stays no tag.
 - **Severity:** low
 - **Confidence:** Verified for the code path — re-ran `a.mts` V7: `DTD`, `GTD`, `INA`, `IR-NR` and others → status `""`, 99%, no note. Whether Yahoo's NFL pages ever show a word outside the list is not known from the repo.
 - **Affects:** HypeSeason; every plan; live
@@ -388,6 +391,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - Why lower: the list already holds every NFL tag recorded in the repo's captures (Q, D, O, IR, IR-R, PUP, NFI, SUSP, NA); the words tested are guesses.
 
 #### D-23: Yahoo's listed positions never reach the lineup; the crosswalk's single position is used
+- **Fixed (Dec 22, commit a70a94e; batch 9, not merged):** Yahoo's own position list decides which slots a player may take; a list without the player file's position follows Yahoo and is named in the plan. Projections stay at the file's position.
 - **Severity:** low
 - **Confidence:** Likely — read both lines; no rostered player checked against a real page.
 - **Affects:** HypeSeason; lineups; live but rare
@@ -436,6 +440,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Fewer pitches while talks are open, which is the intent of the limit.
 
 #### D-27: The defaults behind the asks (listed for Kyle, not a bug)
+- **Not built (Dec 22; batch 9):** waits on your answer (list the dials on the Autopilot page, and whether any should change).
 - **Severity:** low
 - **Confidence:** Verified that the constants exist with the values listed (spot-checked: `tradeValueFloor: 0` at `leagues/autopilot.json:50,110`; `ASK_SLACK 0.5`, `MAX_FIRSTS_EXPECTED 1`, `MAX_FIRSTS_ASK 2`, `PRICE_STEP 0.25`, `THEIR_SALARY_WEIGHT 1`, `DEFAULT_COMPETE_SEASON 2030`, `BEST_FOR_YOU_SLACK 1` in `packages/planner/src/nba/brainstorm.ts:36-53,868`; `GM_REALISTIC_SLACK 1` in `gm-session.ts:32`; `NBA_DYNASTY_PER_GAME 0.5` in `trade.ts:147`; `minGainM 1`, `lopsidedM 10` in `leagues/baseball/trade-agent.json:6-7`). Whether each is what he wants is his call.
 - **Affects:** Hawks and Gwinnett; what gets pitched, countered and accepted; live
@@ -512,6 +517,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A too-strict reader marks every row immovable and saves nothing; the push should say so.
 
 #### X-05: An approved waiver claim ends `failed` with a league-wide block, and the system then loses track of the claim
+- **Not built (Dec 22; batch 9):** waits on your answer (waiver claims by hand until a real page is captured, or keep posting on Approve with the block).
 - **Severity:** medium
 - **Confidence:** Verified by reading — `REAL_PAGE_VERIFIED.pendingClaims` is `false` and the only non-test caller passes it straight through (execute.ts:491); all three readers of a placed claim (`recentClaims`, apps/web/lib/claims.ts:20, counterfactual.ts:269) look only at `confirmed` events.
 - **Affects:** HypeSeason; Yahoo; cloud path now, the PC as soon as it is updated (its old code still confirms claims); waiver claims and adds of a player on waivers. Production: no waiver claim in the last 30 days.
@@ -622,6 +628,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Has Memphis given a date for lineups moving to FODS?
 
 #### X-14: The Fantrax requests carry marks a site could use to spot automation
+- **Partly fixed (Dec 22, commit 7844f50; batch 9, not merged):** one notice that holds nothing when `FANTRAX_USER_AGENT` is not set, closed by itself once it is. Not changed: the requests' referrer and the exact 9:00 and 3:00 starts, which would change live requests no test here can check.
 - **Severity:** low
 - **Confidence:** Likely — read from the code (requests come from a page at `/robots.txt`, runs start at exactly 9:00:00 and 3:00:00 PM PT); what Fantrax screens for is unknown, and 21 saves went through in the last 30 days. Automation on Fantrax at his own risk is Kyle's recorded decision (Oct 21 2026).
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -844,6 +851,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Do you want a second late check (about 10-20 Browserless units a month) on nights when a starter is questionable and plays in a late game? Today a 7:30 PM PT starter is decided on the 3:30 PM picture.
 
 #### R-15: The plan run opens its browser outside the one-at-a-time slot the other jobs share
+- **Covered by R-01 (Dec 22; batch 2):** a plan run whose browser connection is refused now runs again after 5 minutes and says so, which is this finding's fix by another route. The plan run stays outside the shared slot.
 - **Severity:** low
 - **Confidence:** Likely — verified by reading that `hawks-daily` has no concurrency setting while the reads, the desk and the executor share one slot and `yahoo-cloud` has its own; `connectBrowserless` has no retry. How many browsers the Browserless free plan allows at once is not in the repo (a code comment says two). Keeping the plan run out of the slot looks deliberate, so it starts on time.
 - **Affects:** Hawks; Fantrax; cloud
@@ -868,6 +876,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A pass on yesterday's market; the pending page it reads is fresh either way.
 
 #### R-17: Nothing compares the ladder in the database with `leagues/leagues.json`
+- **Fixed (Dec 22, commit db184e5; batch 9, not merged):** each morning the planner compares the move levels in `leagues/leagues.json` with the stored ones (a level set on the site is skipped) and raises one notice that holds nothing, closed by itself; `pnpm db:seed --check` prints the same and writes nothing.
 - **Severity:** low
 - **Confidence:** Verified — read `tools/db-seed.ts:52-71`, `packages/db/src/preferences.ts:160-185`; grep found no job, tool or page that compares file and database; production's stored ladder compared with the file line by line.
 - **Affects:** all three leagues; cloud jobs, PC loop and site; live mechanism, no drift today
@@ -1138,6 +1147,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### P: Performance problems
 
 #### P-01: Two frequent scheduled jobs run on the 1 GB machine and usually do nothing
+- **Not built (Dec 22; batch 9):** needs Trigger.dev's usage figures and a run's peak memory first; a too-small machine could fail during a save.
 - **Severity:** low
 - **Confidence:** Verified for the schedules and machine sizes (`hawks-execute.ts:503-505` and `hawks-slack.ts:39` set no machine, so they take `trigger.config.ts:11` small-2x; `scans.ts:78-79` and `yahoo-cloud.ts:91-92` are micro). Likely for the cost: the run times (10 s, 60 s) are assumed, and the only price in the repo is "about $0.02 for a 5-minute run".
 - **Affects:** all leagues; cloud (Trigger.dev free credit); live
@@ -1167,6 +1177,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** On non-Sunday game days, do you want the lineup ask earlier (that morning or the evening before) and not only 90 minutes before kickoff?
 
 #### O-02: Flex spots are filled without regard to kickoff order
+- **Not built (Dec 22; batch 9):** it would add slot-only changes for you to approve in the playoff weeks, when 4 of your last 9 lineup asks expired. Waits on your word, with U-03.
 - **Severity:** low
 - **Confidence:** Verified by reading — kickoff is not an input to `optimizeLineup`; slots are ordered by how few positions they take.
 - **Affects:** HypeSeason; weeks with Thursday / Saturday games (this week and next)
@@ -1190,6 +1201,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Fantrax may refuse a save on a roster it treats as illegal, which fails safely at the preview.
 
 #### O-04: Every session loads 51 KB of CLAUDE.md and is told to read an 81 KB handoff first
+- **Not started (batch 9):** trimming CLAUDE.md and the handoff comes last, after the other audit pull requests merge, since each of them edits both files.
 - **Severity:** low
 - **Confidence:** Verified — `wc -c`: CLAUDE.md 50,855 bytes, `docs/HANDOFF.md` 81,149.
 - **Affects:** every Claude session and sub-agent on the repo
@@ -1217,6 +1229,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A wrong time-zone guess would refuse good runs, hence logging first.
 
 #### H-02: The autopilot tier for Hawks lineups is recorded but decides nothing
+- **Fixed (Dec 22, commit 20ae11d; batch 9, not merged):** `autopilot.json` and the code now say the Hawks lineup tier is a record only and that the ladder decides. No behaviour change.
 - **Severity:** low
 - **Confidence:** Verified — read `hawks-daily.ts:384-400`: the verdict of `decideAndRecord` is discarded and the level comes from the league's `set_lineup` setting. The code comment calls this "Phase 0 ... no change in behaviour", so it is known, but `leagues/autopilot.json` reads as if the tier governs. The two agree today (both `auto`), and Stop is obeyed.
 - **Affects:** Hawks; cloud; `leagues/autopilot.json`
@@ -1288,6 +1301,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A cell format the strict parser does not know becomes "unread" and holds the move, which is the safer side.
 
 #### H-08: Many separate player-name keys that disagree; one says it matches another and does not
+- **Not built (Dec 22; batch 9):** one name key for every join changes which stored rows match on live paths; left for a session that can compare the joins before and after.
 - **Severity:** low
 - **Confidence:** Verified — read `packages/planner/src/nba/league.ts:519-530` (comment claims it equals `normalizeNbaName`; it lacks the đ/ł/ø step at `packages/ingest/src/nba/rosters.ts:45-58`), `packages/planner/src/nba/gleague.ts:94` (strips suffixes, letters only) and `packages/connectors/fods/src/fa-offer.ts:59` (no suffix strip), and their uses at `hawks-pickups.ts:92-228` and `fa-offer.ts:213,271`.
 - **Affects:** Hawks (Fantrax / FODS / Slack joins), Gwinnett; cloud and site; live
@@ -1324,6 +1338,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Does FODS score 1 SP a day or 2? (Already a question for Justin.)
 
 #### H-11: Docs that the code or the files contradict
+- **Partly fixed (Dec 22, commit 988f873; batch 9, not merged):** the two leftover $264M ceilings say $274M. Not done yet: cutting the handoff to one page and the stale DMs line, which go with O-04 after the other audit pull requests merge.
 - **Severity:** low
 - **Confidence:** Verified — `docs/HANDOFF.md:98` says "$264M"; `docs/DECISIONS.md:1156-1157` records Kyle's card "Go to $30M over ($274M)" and every config has 244M + 30M; `packages/planner/src/mlb/trade-agent.ts:161` comment still says $264M; `wc` gives HANDOFF 690 lines, 81,149 bytes; `docs/HANDOFF.md:6` "DMs read through: Mon Dec 7".
 - **Affects:** every session (these are the first files a new chat reads)
@@ -1335,6 +1350,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None for code.
 
 #### H-12: Unused code still exported, and a source comparison that only ever has one source
+- **Fixed (Dec 22, commit 446875c; batch 9, not merged):** the Sleeper, ESPN and odds sources are labelled not wired where they are declared; the weekly grade compares ours, Yahoo and FantasyPros. Nothing removed.
 - **Severity:** low
 - **Confidence:** Verified — grep: `publicProjections` is declared at `packages/planner/src/index.ts:148` and read at `sources.ts:58`, never set (`public-projections.ts:6` says so); `parseOddsApi` / `oddsApiUrl` have no caller outside `odds.ts` and tests; 33 non-test uses of `ntfyTopic` / `NTFY_ON`.
 - **Affects:** HypeSeason planner and weekly grade; ingest; live but harmless
@@ -1346,6 +1362,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Some tests import these exports.
 
 #### H-13: No property tests for the write gate, add/drop checks, leases or ledger transitions
+- **Partly fixed (Dec 22, commit 300fee0; batch 9, not merged):** property tests for the FODS write gate (nothing outside the listed paths and fields passes, commissioner tools never) and for the executor lease (one holder at a time in any order of take, release and wait). Not covered: Yahoo add/drop checks and the ledger's transitions.
 - **Severity:** low
 - **Confidence:** Verified — `/tmp/audit/test.log`: 3,382 passed, 3 skipped; `packages/connectors/yahoo/test/real-page.test.ts:263,280,294` are the three skipped suites; fast-check is used in 14 test files (backtest 1, decisions 3, planner 6, rules 4), none under the connectors or `packages/db`.
 - **Affects:** FODS write gate, Yahoo add/drop legality, executor leases, the ledger; live paths
@@ -1357,6 +1374,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### H-14: `pnpm audit` shows 9 advisories, all through the HTML parser; 6 are new since Dec 21
+- **Not built (Dec 22; batch 9):** the patched versions are a major step (domutils 3 to 4.1, css-what 6 to 8.1) under the parser's css-select 5, so an override is not safe; it goes with the planned `node-html-parser` 9 session.
 - **Severity:** low
 - **Confidence:** Verified — `/tmp/audit/pnpm-audit.log`: 2 high, 7 moderate, 6 `domutils` and 3 `css-what`, all under `node-html-parser`; AUDIT.md's Fix status for H-24 records the 3 `css-what` as left on purpose until a session compares parser output on every saved page; `/tmp/audit/outdated.log`.
 - **Affects:** the FODS and Yahoo page parsers; live
@@ -1368,6 +1386,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A parser upgrade can change how malformed HTML is read.
 
 #### H-15: Four hand-copied FODS executor loops and 17 local copies of the Pacific-day helper
+- **Partly fixed (Dec 22, commit b22e867; batch 9, not merged):** one `pacificDay` in `@fa/core` with a test, imported by the 19 files that each had a copy. Not done: merging the four FODS executor loops, a larger change to live send paths.
 - **Severity:** low
 - **Confidence:** Likely — `grep "const pacificDay"` gives 17 outside tests; the four loops exist in `hawks-gleague.ts`, `hawks-pickups.ts`, `baseball-moves.ts` and `gwinnett.ts` (I read the Gwinnett one, `gwinnett.ts:1060-1090`, and the callers in `hawks-execute.ts:340-375`; I did not re-compare all four guard by guard).
 - **Affects:** Hawks and Gwinnett FODS sends; every job's dates; live
@@ -1429,6 +1448,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Longer cards on the to-do.
 
 #### U-03: No minimum gain on a lineup change: a small rank wobble asks for a new Approve close to lock
+- **Not built (Dec 22; batch 9):** the margin is your call, and it changes which lineups are asked for in the playoff weeks; best decided together with O-02.
 - **Severity:** low
 - **Confidence:** Verified by reading — `optimizeLineup` takes the highest total with no margin; `keepPreviousSlots` only removes pure slot swaps.
 - **Affects:** HypeSeason; T-90 runs and lock checks; live
@@ -1440,6 +1460,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** a real but small edge stays on the bench.
 
 #### U-04: In the playoffs the plan has no opponent, so no win chance, and it never learns who is still alive
+- **Not built (Dec 22; batch 9):** needs a real Yahoo playoff page to build the reader on, or the bracket entered by hand each week.
 - **Severity:** low
 - **Confidence:** Verified — `leagues/leagues.json` hypeseason `schedule` holds weeks 1-14 only; nothing supplies `playoffAlive`; `c.mts` week 16: `win undefined`, `aliveUnknown true`. My `p.mts`: the lineup and this week's weight are unaffected.
 - **Affects:** HypeSeason; weeks 15-17: alerts, the matchup page, stashes; live now

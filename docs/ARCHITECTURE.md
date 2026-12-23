@@ -299,6 +299,13 @@ When a change alters what a section below says, update the section in the same c
   trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
+- **The Dec 22 audit's batch 9** (cleanup): a Yahoo status word outside the planner's list is Questionable
+  (`yahooStatus`, D-22); `questionableStarters` lists a Doubtful starter of a held lineup (`doubtfulToo`, D-08); a
+  roster player's `positions` are Yahoo's own list (`listedPositions` in `@fa/connector-manual`, D-23); `@fa/db`
+  `ladder-drift.ts` compares the file's move levels with the stored ones, run by `daily-planner` and by `pnpm db:seed
+  --check` (non-blocking `ladder-drift`, R-17); `hawks-daily` raises `fantrax-user-agent` (`blocks: false`) when
+  `FANTRAX_USER_AGENT` is unset (X-14); `pacificDay` lives in `@fa/core` (H-15); property tests for the FODS write
+  gate and the lease (H-13).
 - **The Dec 22 audit's batch 2** (knowing when something is dead, `AUDIT.md`): `scans-dispatch` writes a
   `job-heartbeat` each pass, and `@fa/db` `jobs-alive.ts` reads the newest (`jobsAlive`: late after 45 minutes,
   stopped after 60); the site shows it as a chip (`lib/freshness.ts` `jobsChip`) and `/api/cron/jobs-alive` (Vercel
