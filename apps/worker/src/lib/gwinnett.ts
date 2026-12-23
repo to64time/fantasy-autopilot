@@ -48,7 +48,7 @@ import {
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
-import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
+import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, rateFor, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
@@ -574,7 +574,9 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
         const players = gwinnettPlayers(roster, rates);
         const counts = rosterCounts(roster);
         const sp = roster.counts["SP on 26-Man"];
-        if (counts && events.length) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStates(events), now, date, cfg, deps });
+        // Where MLB has each player decides (audit R-12: a placement before Opening Day, in the All-Star break or on a
+        // morning the run failed was never seen from a two-day window of moves); the moves add today's and the lengths.
+        if (counts && (events.length || levels?.size)) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStandings(levels, events, date), now, date, cfg, deps });
         if (counts && levels?.size && cfg.callUps) {
           const start = Date.parse(`${cfg.regularSeason.start}T12:00:00Z`);
           const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);

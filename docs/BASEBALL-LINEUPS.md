@@ -73,7 +73,10 @@ newest run.
 
 ## IL moves (`@fa/planner/mlb-pickups` `ilMoveIdeas`)
 
-MLB's transactions (`@fa/ingest` `parseMlbRosterEvents`) each morning:
+Each season morning, the IL as it stands (`@fa/ingest` `ilStandings`, audit R-12, Dec 22 2026): where MLB's roster has
+each player now (an MLB club's D7/D10/D15/D60 = on its IL, with that length; its active roster = off), with yesterday's
+and today's transactions (`parseMlbRosterEvents`) winning only when dated today (the roster read can lag them). So a
+player placed before Opening Day, in the All-Star break or on a morning the run failed is still seen the next morning:
 
 - **A Gwinnett active player on MLB's IL**: FODS's IL (10 days for a hitter, 15 for a pitcher, 60 for MLB's 60; the
   7-day concussion list → 10) and the best call-up for his spot: a 40-man player in the minors who plays his position,

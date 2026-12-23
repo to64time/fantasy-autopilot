@@ -1591,7 +1591,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `@fa/ingest` `mlb/schedule.ts` (MLB Stats API schedule with probables and posted orders: `parseMlbSchedule` by
   `officialDate`, `teamDays`, `firstPitchOf`), `mlb/transactions.ts` (`parseMlbRosterEvents`: IL placed, transferred,
   activated, optioned, called up, DFA, released; trades left out; `mlbPeopleUrl` / `parseMlbPeople`: where MLB has a
-  player now from his current roster entries, an MLB club's A/D*/MIN-RM, else a farm or winter club, else none), both
+  player now from his current roster entries, an MLB club's A/D*/MIN-RM, else a farm or winter club, else none;
+  `ilStandings`: the IL as it stands from that read, today's moves winning, for the IL moves since audit R-12), both
   under `SOURCES.mlbStatsApi`'s terms.
 - `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
   appearance), `readDayRates`, `rateFor` (FODS id, else MLBAM id, else a name one player holds: the lineup, the IL

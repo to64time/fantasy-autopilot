@@ -215,6 +215,27 @@ describe("the morning run", () => {
     }
   });
 
+  it("a player MLB has on its IL with no move in the two-day window still gets FODS's IL (audit R-12)", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      await runGwinnettLineup(db, { ...deps, fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/schedule") ? schedule : url.includes("/people") ? { people: [] } : { transactions: [] } })) });
+      // Run again (as the next morning would): no transactions at all, but MLB's roster has Nathan Lukes on its 60-day
+      // IL (placed in spring, before any window of moves).
+      const people = { people: [{ id: 664770, fullName: "Nathan Lukes", active: true, rosterEntries: [{ isActive: true, isActiveFortyMan: true, team: { id: 141 }, status: { code: "D60" } }] }] };
+      const r = await runGwinnettLineup(db, {
+        ...deps,
+        now: new Date(NOW.getTime() + 60_000),
+        fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/schedule") ? schedule : url.includes("/people") ? people : { transactions: [] } })),
+      });
+      expect(r.ilMoves).toHaveLength(1);
+      const [row] = await db.select().from(actions).where(eq(actions.id, r.ilMoves![0]!));
+      expect((row!.payload as { steps: Array<{ move: string; playerId: string; duration?: number }> }).steps[0]).toMatchObject({ move: "il", playerId: LUKES, duration: 60 });
+      expect((row!.explanation as { text: string }).text).toMatch(/Nathan Lukes is on MLB's 60-day IL/);
+    } finally {
+      await close();
+    }
+  });
+
   it("bids only on a free agent FODS confirms, and asks first", async () => {
     const { db, close, pushes, deps } = await setup();
     try {
