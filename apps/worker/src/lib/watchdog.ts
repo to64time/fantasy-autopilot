@@ -20,6 +20,9 @@
  *     nightly league map, one entry a task) that has not
  *     run by the time its own last heartbeat said the next run was due (`nextBy`, from the task's own start rule), or
  *     whose newest runs failed without telling Kyle themselves (`ok: false`, not `told`).
+ *   - an NFL league in season whose PC loop has made no pass for PC_LOOP_QUIET_MS on a day the planner booked a plan
+ *     run or a lock check for it, whatever the cloud setting (audit R-07: with the cloud on, a dead PC loop was silent,
+ *     and the cloud saves later and spends Browserless units), with the code the loop last said it runs;
  *   - a PC loop whose newest version record says its executor code is behind main (audit X-01: the PC ran Dec 6 code
  *     for sixteen days);
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
@@ -291,22 +294,45 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
       ...(due ? { dueBy: due } : {}),
     });
   }
-  // The PC loop's code (audit X-01), for the same leagues.
+  // The PC loop itself (audit R-07, X-01), for the same leagues.
+  const bookedToday = new Set(planner.flatMap((p) => p.payload.booked ?? []).filter((b) => b.task === "plan-and-alert" || b.task === "lineup-lock-check").map((b) => b.league));
   for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) {
     const [lease] = await db.select({ holder: executorLeases.holder, lastPassAt: executorLeases.lastPassAt }).from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
     // A league no executor ever passed on is not watched here (nothing to go quiet).
     if (!lease?.lastPassAt) continue;
     const version = await latestExecutorVersion(db, leagueId);
+    const quiet = pcLoopQuietGap({ leagueId, lastPassAt: lease.lastPassAt, holder: lease.holder, gameDay: bookedToday.has(leagueId), version, now, tz });
+    if (quiet) gaps.push(quiet);
     const behind = pcLoopBehindGap({ leagueId, version, now, tz });
     if (behind) gaps.push(behind);
   }
   return gaps;
 }
 
+/** No executor pass for this long on a game day: the PC loop is off (it passes every few minutes). */
+export const PC_LOOP_QUIET_MS = 3 * 3_600_000;
 /** A version record older than this says nothing about what runs now. */
 const VERSION_FRESH_MS = 24 * 3_600_000;
 
 const day = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
+const codeWords = (v: ExecutorVersion | undefined, tz: string): string =>
+  v ? ` Its code when it last started: commit ${v.commit.slice(0, 7)}${v.committedAt && !Number.isNaN(Date.parse(v.committedAt)) ? ` from ${day(new Date(v.committedAt), tz)}` : ""}${v.branch && v.branch !== "main" ? `, on branch ${v.branch} (not main)` : ""}.` : "";
+
+/**
+ * The PC loop went quiet on a game day (audit R-07). The lease's last pass is any holder's: a cloud pass since then is
+ * newer than the PC's last one, so three hours without any pass is at least three hours without the PC. One gap per
+ * stretch: the message names the last pass, not the age.
+ */
+export function pcLoopQuietGap(input: { leagueId: string; lastPassAt: Date; holder: string; gameDay: boolean; version?: ExecutorVersion; now: Date; tz: string }): Gap | undefined {
+  if (!input.gameDay || input.now.getTime() - input.lastPassAt.getTime() <= PC_LOOP_QUIET_MS) return undefined;
+  const last = input.holder.startsWith("cloud:") ? "the cloud browser's" : "your PC's";
+  return {
+    leagueId: input.leagueId,
+    title: "Your PC's Yahoo loop is not running",
+    message: `${input.leagueId}: no executor pass since ${clock(input.lastPassAt, input.tz)} PT on ${localParts(input.lastPassAt, input.tz).date} (${last}), and today has a lineup to save. An Approve waits for the cloud browser (slower, and none without a stored Yahoo session) until the PC loop runs: wake the PC, or run restart-loop.cmd in the repo folder.${codeWords(input.version, input.tz)}`,
+  };
+}
+
 /** The PC loop says its executor code is behind main (audit X-01). One gap per commit it runs. */
 export function pcLoopBehindGap(input: { leagueId: string; version?: (ExecutorVersion & { at: Date }) | undefined; now: Date; tz: string }): Gap | undefined {
   const v = input.version;

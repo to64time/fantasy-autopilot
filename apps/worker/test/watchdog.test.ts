@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deliveryFor, exceptions, leagues, openExceptions, resolveException, snapshots } from "@fa/db";
+import { deliveryFor, exceptions, executorLeases, leagues, openExceptions, recordExecutorVersion, resolveException, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
+import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
 
 // Thu Nov 19 2026, PST (UTC−8).
 const tz = "America/Los_Angeles";
@@ -285,8 +285,43 @@ describe("the watchdog (audit BUG-080)", () => {
   });
 });
 
-describe("the PC loop's own gaps (audit X-01)", () => {
+describe("the PC loop's own gaps (audit R-07, X-01)", () => {
   const SHA = "29e4c207aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const lease = (db: Awaited<ReturnType<typeof setup>>["db"], holder: string, lastPassAt: Date) =>
+    db.insert(executorLeases).values({ leagueId: "hypeseason", holder, acquiredAt: lastPassAt, expiresAt: new Date(lastPassAt.getTime() + 900_000), lastPassAt }).onConflictDoUpdate({ target: executorLeases.leagueId, set: { holder, lastPassAt } });
+
+  it("tells a PC loop quiet for three hours on a day with a lineup to save, once per stretch, whatever the cloud setting", async () => {
+    const { db } = await setup({ map: true });
+    await recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: "T-90", now: pt("10:00", "2026-11-18"), tz });
+    await db.insert(snapshots).values({ id: "imp", leagueId: "hypeseason", source: "pc-executor", kind: "roster-import", fetchedAt: pt("09:00"), sha256: "imp", payload: {} });
+    await recordExecutorVersion(db, { leagueId: "hypeseason", host: "DESKTOP", commit: SHA, committedAt: "2026-11-06T23:34:00-08:00", branch: "claude/side", now: pt("04:00") });
+    await lease(db, "pc:DESKTOP:26068", pt("05:00"));
+    const quiet = async (at: Date) => (await watchdogGaps(db, at, tz)).filter((g) => g.title === "Your PC's Yahoo loop is not running");
+    // No lineup booked today: quiet for hours, nothing said.
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });
+    expect(await quiet(pt("09:30"))).toEqual([]);
+    // A game day: the T-90 is booked.
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:25"), tz, booked: [t90, lockCheck], errors: [] });
+    expect(await quiet(pt("07:59"))).toEqual([]);
+    const [gap] = await quiet(pt("08:01"));
+    expect(gap!.message).toContain("no executor pass since 5:00 AM PT on 2026-11-19 (your PC's)");
+    expect(gap!.message).toContain("commit 29e4c20 from Nov 6, on branch claude/side (not main)");
+    const told: Gap[] = [];
+    await runWatchdog(db, { now: pt("08:01"), tz, notify: async (g) => told.push(g) });
+    await runWatchdog(db, { now: pt("11:00"), tz, notify: async (g) => told.push(g) });
+    expect(told.filter((g) => g.title === "Your PC's Yahoo loop is not running")).toHaveLength(1);
+    // A pass clears it.
+    await lease(db, "pc:DESKTOP:400", pt("11:05"));
+    expect(await quiet(pt("11:10"))).toEqual([]);
+  });
+
+  it("is pure: only on a game day, only past three hours, and it names the cloud when the cloud passed last", () => {
+    const base = { leagueId: "hypeseason", lastPassAt: pt("05:00"), holder: "cloud:run_1", gameDay: true, now: pt("08:30"), tz };
+    expect(pcLoopQuietGap(base)!.message).toContain("(the cloud browser's)");
+    expect(pcLoopQuietGap({ ...base, gameDay: false })).toBeUndefined();
+    expect(pcLoopQuietGap({ ...base, now: pt("08:00") })).toBeUndefined();
+  });
+
   it("tells a loop whose code is behind main, from a fresh version record only", () => {
     const v = { host: "DESKTOP", commit: SHA, committedAt: "2026-11-06T23:34:00-08:00", branch: "main", behindExecutor: 2, at: pt("06:00") };
     const gap = pcLoopBehindGap({ leagueId: "hypeseason", version: v, now: pt("09:00"), tz })!;
