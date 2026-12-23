@@ -228,7 +228,11 @@ describe("dailyExpectation (availability baseline v0)", () => {
     expect(healthy).toMatchObject({ expected: 32, perGame: 32, availability: 1, minutesFallback: true });
     const gtd = dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date(), injury: { asOf: "2026-10-20", athleteId: "x", name: "x", position: "G", status: "Day-To-Day", fantasyStatus: "GTD", injury: "Left Hamstring" } });
     expect(gtd).toMatchObject({ expected: 16, availability: 0.5 });
-    expect(gtd.note).toMatch(/GTD \(Left Hamstring\)/);
+    expect(gtd.note).toMatch(/GTD \(Left Hamstring\), P\(plays\) 0\.50/);
+    // The note says the factor the cue word set (audit B-02), not a fixed half.
+    const doubtful = dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date(), injury: { asOf: "2026-10-20", athleteId: "x", name: "x", position: "G", status: "Day-To-Day", fantasyStatus: "GTD", injury: "Knee", comment: "Smith (knee) is doubtful for Wednesday." } });
+    expect(doubtful.availability).toBe(0.03);
+    expect(doubtful.note).toMatch(/^GTD \(Knee\), P\(plays\) 0\.03 \(doubtful\);/);
     expect(dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date(), onIl: true }).expected).toBe(0);
     const rookie = dailyExpectation({ ruleset: placeholder, position: "G", history: [], tipoff: new Date(), depthRank: 2 });
     expect(rookie).toMatchObject({ expected: 16, games: 0 });

@@ -118,7 +118,8 @@ export interface HawksPlanInput {
  * was read, else the daily file) and Fantrax's tag on the roster just read. When they agree, ESPN's row (it carries the
  * injury and return date). When only one reports anything, that one: a report beats silence. When they disagree, the
  * newer one: ESPN's own update time against the first read that showed Fantrax's tag; a side without a time loses to
- * one with a time, and with no time on either the stricter status (OUT) wins. Kyle's values stay: OUT 0, GTD half.
+ * one with a time, and with no time on either the stricter status (OUT) wins. OUT counts 0; a GTD's P(plays) is the
+ * cue word's rate (`availabilityFactor`: probable 0.95, questionable 0.56, doubtful 0.03, else 0.5).
  */
 export function newestInjury(espn: NbaLiveInjury | undefined, tag: FantraxTag | undefined, tagSince: Date | undefined): { injury?: NbaInjuryRow; source?: "ESPN" | "Fantrax"; overrode?: boolean } {
   const fromTag = (t: FantraxTag): NbaInjuryRow => ({ asOf: (tagSince ?? new Date()).toISOString().slice(0, 10), athleteId: espn?.athleteId ?? "", name: espn?.name ?? "", position: espn?.position ?? "", status: t.label, fantasyStatus: t.status, injury: t.label.includes(" - ") ? t.label.split(" - ")[0] : t.label });
@@ -784,7 +785,8 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;
-  lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
+  // Each tagged player's P(plays) is in his own line (audit B-02: a fixed "GTD at half" here no longer said the rule).
+  lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model}.`);
   const partial = p.sourcesAsOf.liveInjuriesPartial;
   if (partial) lines.push(`ESPN's live list held ${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily} on the daily file of ${p.sourcesAsOf.injuries ?? "?"}: the daily file stands for anyone missing from it.`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);

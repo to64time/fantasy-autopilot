@@ -191,7 +191,9 @@ describe("the Hawks' day", () => {
     for (const r of playing) expect(r.tipoff).toBe(day.players.find((p) => p.id === r.id)!.tipoff!.toISOString());
     // Minutes ride along whenever the projection has them (the minutes × rate form), as the player row carries them.
     for (const r of rows) expect(r.minutes).toBe(day.players.find((p) => p.id === r.id)!.minutes);
-    expect(day.text).toMatch(/projection nba-daily-v1[.\d]* \(GTD at half\)/);
+    // The fixed "(GTD at half)" is gone (audit B-02): each tagged player's line says the P(plays) the plan used.
+    expect(day.text).toMatch(/projection nba-daily-v1[.\d]*\.$/m);
+    expect(day.text).not.toMatch(/GTD at half/);
     expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
     expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
     const topic = day.players.find((p) => p.name === "Nikola Topic")!;
