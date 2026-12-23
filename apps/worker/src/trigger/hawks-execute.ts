@@ -14,7 +14,7 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy, pacificStamp } from "@fa/core";
-import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, raiseException, reportWriteAfterEnd, resolveOpenExceptions, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -24,6 +24,7 @@ import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
+import { BROWSER_UNAVAILABLE, EXECUTOR_BROWSER_NOTICE } from "../lib/hawks-skip";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
@@ -184,6 +185,10 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
         // Nothing was changed on Fantrax (no browser, or Fantrax busy / the browser dropping on the read or the preview,
         // audit BUG-115), so the row stays approved for the next run.
         skip(`Browserless unavailable, nothing sent; the move stays approved for the next run (${e.message})`);
+        // Told once per outage (audit R-01: the executor skipped with no push and no notice). Never blocking: the row
+        // stays approved and the next pass tries again; a save that goes through closes it.
+        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: BROWSER_UNAVAILABLE, dedupeOn: EXECUTOR_BROWSER_NOTICE, message: `${EXECUTOR_BROWSER_NOTICE} (${e.message.slice(0, 200)}). The lineup stays approved and each pass tries again.`, blocks: false });
+        report.raised.push({ id: raised.id, kind: BROWSER_UNAVAILABLE, created: raised.created, push: { title: "Hawks: a lineup save is waiting on Browserless", body: `Your approved Hawks lineup for ${rowDay} was not saved: Browserless could not open a browser, or Fantrax answered busy. Nothing was sent. Each pass tries again (every 15 minutes), and this notice closes when a save goes through. If tip-off is close, set it on Fantrax yourself.` } });
         break;
       }
       const stop = fantraxSignInStop(e, "executor");
@@ -199,6 +204,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const explanation = (a.explanation ?? {}) as { expected?: number; currentExpected?: number; text?: string };
     const about = auto ? { auto, date: rowDay, gain: (explanation.expected ?? 0) - (explanation.currentExpected ?? 0), planText: explanation.text } : {};
     if (result.outcome === "confirmed") {
+      await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, BROWSER_UNAVAILABLE, "a later Fantrax save went through (closed by itself)").catch(() => undefined);
       const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
       const platformRef = `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}`;

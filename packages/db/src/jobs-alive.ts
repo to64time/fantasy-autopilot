@@ -46,6 +46,6 @@ export async function closeJobsStopped(db: Db, now: Date): Promise<number> {
     .update(exceptions)
     .set({ status: "resolved", resolvedAt: now, resolution: "The jobs are running again." })
     .where(and(eq(exceptions.kind, JOBS_STOPPED_KIND), eq(exceptions.status, "open"), isNull(exceptions.leagueId)))
-    .returning({ id: exceptions.id });
+    .returning();
   return closed.length;
 }

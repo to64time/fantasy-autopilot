@@ -755,9 +755,15 @@ describe("the Hawks' day", () => {
       expect(report.results).toHaveLength(1);
       expect(report.results[0]).toMatchObject({ actionId: rec.action.id, outcome: "skipped" });
       expect(report.results[0]!.note).toMatch(/^Browserless unavailable, nothing sent; the move stays approved/);
+      // Nothing blocks the league (the row stays approved), but Kyle is told once per outage (audit R-01).
       expect(await openExceptions(db, "hawks")).toEqual([]);
+      expect(report.raised).toMatchObject([{ kind: "browser-unavailable", created: true, push: { title: "Hawks: a lineup save is waiting on Browserless" } }]);
       const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
       expect(row!.status).toBe("submitted");
+      // The next pass meets the same outage (another error text): the same notice, no second push.
+      const again = await executeHawksSubmitted(db, { client: () => new FantraxClient(new BrowserFantraxTransport({ connect: async () => { throw new Error("429 out of units"); }, cookie: "a=1" }), "x", { allowWrites: true }), now: new Date("2026-10-21T18:15:00Z") });
+      expect(again.raised).toMatchObject([{ kind: "browser-unavailable", created: false }]);
+      expect(again.raised[0]!.id).toBe(report.raised[0]!.id);
     } finally {
       await handle.close();
     }

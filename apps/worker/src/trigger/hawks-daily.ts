@@ -40,6 +40,7 @@ import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
 import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
+import { BROWSER_NOTICE_START, BROWSER_UNAVAILABLE, browserSkip, browserSkipsToday } from "../lib/hawks-skip";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -192,9 +193,20 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
         logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
-        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: `Browserless could not open a browser for the Hawks planner, or Fantrax answered busy (${(e as Error).message.slice(0, 200)}), so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).`, blocks: false });
-        if (raised.created) await notifyHawks(db, { group: "warning", kind: "browser-unavailable", path: HAWKS_EXCEPTIONS_PATH, title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser, or Fantrax answered busy. The next scheduled run tries again.`, mode: "info" });
-        return { skipped: "browser-unavailable" };
+        // The notice is one for the whole outage (its message carries no error text, so a second skip finds it open); the
+        // push is decided by lib/hawks-skip.ts (audit R-01): the first skip of each day, and a pre-tip run's last try.
+        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: BROWSER_UNAVAILABLE, dedupeOn: BROWSER_NOTICE_START, message: `Browserless could not open a browser for the Hawks planner, or Fantrax answered busy (${(e as Error).message.slice(0, 200)}), so a plan run was skipped. If it keeps happening, check the Browserless account (docs/SETUP.md §8).`, blocks: false });
+        const skip = browserSkip({ leagueId: HAWKS_LEAGUE_ID, reason: opts.reason, date, created: raised.created, skipsToday: await browserSkipsToday(db, HAWKS_LEAGUE_ID, "hawks-daily", now, env.timezone()).catch(() => 0), now });
+        if (skip.retry) {
+          try {
+            await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: skip.retry.reason, ...(opts.date ? { date: opts.date } : {}) }, { delay: skip.retry.at, idempotencyKey: await idempotencyKeys.create(skip.retry.idempotencyKey, { scope: "global" }) });
+            await recordHeartbeat(db, { task: "hawks-daily-booking", leagueId: HAWKS_LEAGUE_ID, now, tz: env.timezone(), booked: [{ league: HAWKS_LEAGUE_ID, task: "hawks-daily", at: skip.retry.at.toISOString(), reason: skip.retry.reason }] }, { warn: (m, d) => logger.warn(m, d) });
+          } catch (e2) {
+            logger.warn("hawks plan retry not booked", { error: (e2 as Error).message });
+          }
+        }
+        if (skip.push) await notifyHawks(db, { group: "warning", kind: BROWSER_UNAVAILABLE, path: HAWKS_EXCEPTIONS_PATH, title: skip.push.title, body: skip.push.body, mode: "info", priority: 4 });
+        return { skipped: BROWSER_UNAVAILABLE };
       }
       const stop = fantraxSignInStop(e, "planner");
       if (!stop) throw e;
@@ -211,6 +223,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await fx?.close();
     }
     if (fx) logger.info("fantrax reads", { connections: fx.connections() });
+    // The read went through: the "Browserless unavailable" notice closes itself, so the next outage is news again
+    // (audit R-01: nothing closed it, and every later skip found it open and said nothing).
+    await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, BROWSER_UNAVAILABLE, "a later Fantrax read went through (closed by itself)").catch((e: unknown) => logger.warn("browser-unavailable notice not closed", { error: (e as Error).message }));
     for (const o of opponents) {
       if (o.roster) continue;
       // Fantrax ignored the teamId (answered another team) or the read failed: the newest verified roster on record.
@@ -524,11 +539,15 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
   };
 }
 
+/** A run skipped for Browserless is not a healthy run on the heartbeat (audit R-01); the skip told Kyle itself. */
+export const hawksSkipBeat = (out: unknown): { ok?: boolean; error?: string; told?: boolean } =>
+  out && typeof out === "object" && (out as { skipped?: unknown }).skipped === BROWSER_UNAVAILABLE ? { ok: false, error: "Browserless unavailable: the run was skipped", told: true } : {};
+
 export const hawksDaily = task({
   id: "hawks-daily",
   // 9 AM and 3 PM Pacific (Kyle, Oct 21 2026), the morning plan and the afternoon re-check before the 4 PM PT
   // tip-offs: booked by daily-planner (hawksPlanBookings). A run started by hand plans today.
   // The heartbeat after each run that returns is the watchdog's (lib/watchdog.ts, audit BUG-080).
   run: async (payload: { reason: string; date?: string }) =>
-    withHeartbeat({ task: "hawks-daily", leagueId: HAWKS_LEAGUE_ID, reason: payload.reason, databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d) }, () => runHawksDaily(payload)),
+    withHeartbeat({ task: "hawks-daily", leagueId: HAWKS_LEAGUE_ID, reason: payload.reason, databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d), beat: hawksSkipBeat }, () => runHawksDaily(payload)),
 });

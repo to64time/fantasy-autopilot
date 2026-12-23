@@ -144,7 +144,8 @@ describe("Hawks exceptions are heard (audit BUG-005)", () => {
     const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(busy, "x", { allowWrites: true }), now: noon });
     expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/nothing sent; the move stays approved/) });
     expect(await status(db, id)).toBe("submitted");
-    expect(report.raised).toEqual([]);
+    // Audit R-01: the skip now tells Kyle, with a notice that holds nothing back.
+    expect(report.raised.map((r) => r.kind)).toEqual(["browser-unavailable"]);
     await close();
   });
 
