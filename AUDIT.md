@@ -10,7 +10,7 @@ On severity: your rule was "anything that could cause a wrong or missed move on 
 
 ## Fix status
 
-Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding, each with its ID, on branch `claude/project-thread-85s77t`; nothing was run against Yahoo, Fantrax, FODS or Slack to test a fix (unit tests and pure functions only). A finding's own block below carries a line on what changed. Every batch is merged (the combined code passed `pnpm check`: 3,666 tests). Batches 1 and 4 are live in the jobs since Dec 22, 8:41 PM PST; the rest is live on the site and waits for one jobs deploy from your PC.
+Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding, each with its ID, on branch `claude/project-thread-85s77t`; nothing was run against Yahoo, Fantrax, FODS or Slack to test a fix (unit tests and pure functions only). A finding's own block below carries a line on what changed. Every batch is merged (the combined code passed `pnpm check`: 3,666 tests). All of it is live: batches 1 and 4 since Dec 22, 8:41 PM PST, the rest since your deploy of Dec 23, 11:28 AM PST (main `3fba538`), with the HypeSeason loop on the same code.
 
 | Batch | Findings | State |
 |---|---|---|

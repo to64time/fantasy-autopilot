@@ -14,6 +14,10 @@ entries as they were written.
 - Migrations 0022 and 0023 applied to the live database in one statement about 11:17 AM PST, after two tries whose
   confirm prompt nobody answered; checked by a read (the insert guard is on, `reported_done` may step to `alerted`).
 - Kyle, 7:44 AM PST: "dont worry about hype season" (read as: drop the open HypeSeason audit questions, no new fixes).
+- The jobs deploy: the PC session's auto mode blocked `pnpm run deploy` twice ("Destructive or Unwanted Actions"), even
+  with Kyle's "yes do that" attached, so he pasted one PowerShell line himself (deploy, then `restart-loop.cmd`).
+  Production deployed 11:28:27 AM PST from 3fba538; the loop restarted 11:28:36 AM on it, first pass clean.
+- Found on the way: FODS turned the stored login down Dec 22, 11:39 PM PST; every FODS read has been on hold since.
 - O-04 and H-11: CLAUDE.md 52 KB to 12 KB, its old text whole in `docs/RULES-IN-DETAIL.md`; the handoff 85 KB to one
   page, its old text in `docs/history/handoff-2026-12-22.md`.
 

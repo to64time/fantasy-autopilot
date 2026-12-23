@@ -1290,3 +1290,12 @@ Kept verbatim so nothing of the old wording is lost.
   each platform's roster for every move marked done): a Done he tapped can be undone on the site for a day, putting
   the card back. `@fa/db` `undoDone`, migration 0023, `docs/ARCHITECTURE.md` → Act from the site.
 
+**Dec 22-23** (the audit thread: the Dec 22 audit's fixes, `AUDIT.md`)
+- Dec 22: **"yes lets fix it all"** (every finding, one commit each); **"yes merge and deploy"** (PRs 291 and 292).
+- Dec 22, 10:19 PM: his card **"Undo for 24 hours"**: a Done he tapped himself can be taken back for a day (migration
+  0023, `@fa/db` `undoDone`).
+- Dec 23, 7:26 AM: **"yes merge"** to merging the remaining fixes, migrations 0022 and 0023 on the live database, the
+  jobs deploy and the HypeSeason restart; 11:21 AM: **"yes do that"** to the deploy and the restart. He ran the deploy
+  line himself on his PC.
+- Dec 23, 7:44 AM: **"dont worry about hype season"**: the audit's open HypeSeason questions are dropped and no new
+  HypeSeason fixes are started; its lineups keep running on Approve.

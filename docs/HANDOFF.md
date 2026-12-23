@@ -7,10 +7,11 @@ here is in `docs/history/` (the long handoff this replaced: `docs/history/handof
 snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **Jobs:** Trigger.dev production 20261223.2, from main `e55f09f` (audit batches 1 and 4). **Main is `3fba538`:** PRs
-  293 to 298 are merged but not in the jobs until one deploy from his PC.
+- **Jobs:** Trigger.dev production from main `3fba538` (PRs 291 to 298, every audit batch), deployed from Kyle's PC Dec 23,
+  11:28 AM PST. The version before it is 20261223.2 (`e55f09f`).
 - **Database:** migrations through 0023 (0022: a move can only be created as proposed; 0023: Undo a Done for 24 hours).
-- **Site:** builds itself from `main`. **PC:** the Yahoo loop runs `e55f09f`; its restart onto `3fba538` goes with the deploy.
+- **Site:** builds itself from `main`. **PC:** the Yahoo loop runs `3fba538` since
+  Dec 23, 11:28 AM PST (first pass clean).
 - **The Dec 22 audit** (`AUDIT.md`, 114 findings, its "Fix status" table is the source of truth): every batch is merged
   (PRs 291 to 297); what is left waits on Kyle's answers or on real site data.
 - **HypeSeason** is in its playoffs: lineups on Approve. Kyle, Dec 23: "dont worry about hype season": no new fixes there.
@@ -20,6 +21,11 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve.
 
 ## Broken or waiting
+- **FODS reads are stopped since Tue Dec 22, 11:39 PM PST:** FODS showed its sign-in page again after the stored login,
+  so no job types it until that is cleared (`lib/fods-session.ts`): no Hawks salaries, G League or offers, no Gwinnett
+  desk or bids. Clears when Kyle resolves "FODS needs a sign-in" on the site (one more try), or with a fixed login.
+- **The Pick Ledger page** read wrong once (Dec 22, 6:43 PM: FODS counts 8 encumbrances, the rows gave 7 swaps); the page
+  is kept in that `fods-pick-ledger` snapshot to refit the reader.
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
   works without it.
 - **Deploys go from Kyle's PC** until GitHub's Actions minutes reset on Jan 1 (SETUP §2; `C:\Users\Stack\fa-deploy`).
@@ -30,6 +36,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
+- **FODS's sign-in** (above).
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5); D-11 and U-09 wait on them.
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
@@ -38,7 +45,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next
-1. After the deploy, check the next morning's runs: the 4 AM planner, the Hawks' 9 AM plan, the baseball desk and moves,
+1. Check the next morning's runs on the new jobs: the 4 AM planner, the Hawks' 9 AM plan, the baseball desk and moves,
    and the new heartbeats and Browserless count on the System page.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
 3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
