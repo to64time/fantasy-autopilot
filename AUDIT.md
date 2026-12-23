@@ -18,7 +18,7 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); `pnpm check` passed; its own pull request after PR 291 |
 | 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, `pnpm check` passed there (3,408 tests) |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, `pnpm check` passed there (3,406 tests) |
-| 5. Gwinnett bids | see section 6 | Another thread |
+| 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread (U-07 partly): PR 294, `pnpm check` passed there (3,403 tests) |
 | 6. Security | see section 6 | Another thread |
 | 7. Messages and Approve screens | see section 6 | Another thread |
 | 8. Before the baseball season | see section 6 | Another thread |
@@ -36,6 +36,10 @@ Left open in batch 2, on purpose:
 - **R-05:** past 90% nothing is switched off by itself. Which reads to drop first is your choice. The meter is the jobs' own count from the deploy on; Browserless's dashboard is the exact figure.
 - **R-21:** the Hawks' pre-tip run keeps no expiry.
 - **R-04, R-21:** starting the planner from the dispatcher and the run expiry were read from Trigger.dev's SDK and docs, never run against Trigger.dev (no cloud job was triggered for a test).
+
+Found while fixing, not fixed (outside the approved findings):
+- **Batch 4 thread:** the money counted as won since a read is taken from a G-League page budget that may be read later than My Team.
+- **Batch 5 thread:** `baseballDeskFailed` skips `noteFodsSignIn`, so a refused FODS login during the desk read does not open the sign-in hold.
 
 ## 1. Summary
 
@@ -163,6 +167,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A raise can follow a failed raise each hour up to the cap, which is Kyle's stated rule; keep the quiet for "already been won" and for his Reject.
 
 #### D-05: A target that has left the free-agent pool keeps holding its plan price for ever, and backups never open
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** a target off the free-agent list is read from his player page: signed with Gwinnett holds nothing, signed elsewhere is lost, a mismatch is a read error.
 - **Severity:** high
 - **Confidence:** Likely — re-ran `a.ts` on the live plan file (Sale won and on the roster, Bohm gone): `wait Chris Sale | not a free agent in AAA on FODS yet | holds 14.74`, the same for Bohm at 9.64, then Bednar, King and Stowers "over the $274.00M ceiling", and the three backups still waiting. Read `readOffseasonMarket` (no match in the pool or the pending bids → `found: false`; his page is not opened although his id is in the plan), `findLeagueFreeAgent`, and the planner (`!m?.found` holds a primary's price; "lost" needs `fantasyTeam`, which only an opened player page sets). Not confirmed: that a signed player leaves FODS's free-agent search; the connector's own comment assumes it. No bid has been made yet (the lead's database read shows no Gwinnett bid rows), so this is ahead, not behind.
 - **Affects:** Gwinnett; FODS; cloud (`baseball-moves` morning run and the watch's passes); live
@@ -286,6 +291,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Fewer offers proposed while one sits untapped; it lapses in 30 hours.
 
 #### D-15: One auction with a missing history row flips AAA's clock to "fixed close", which opens every "answer" target at once
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** the clock is read from live auctions only; "fixed" needs two or more sharing one end and none at 48 hours.
 - **Severity:** medium
 - **Confidence:** Likely — re-ran `c.ts`: one rolling auction reads `rolling`; add a second whose newest bid is missing from the history and it reads `fixed`, with the close taken from the first auction's end 20 hours away. Read `readClock` (`hours.some((h) => h > 72)` → fixed, `closeAt` = the earliest end of any auction) and the planner's `lastCall`. Not known: whether FODS ever shows such a row. Every resulting ask still waits for Approve.
 - **Affects:** Gwinnett; FODS; cloud (morning run and passes); live
@@ -546,6 +552,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Should an unconfirmed FODS move keep stopping your Fantrax lineups (today's behaviour), or hold only other FODS moves?
 
 #### X-09: The pending-bids reader drops rows it cannot read without an error, so a live auction reads as closed
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** the bid tables must have their columns and unreadable rows are an error; an auction is closed only after its end; a failed pending read keeps the last live list.
 - **Severity:** medium
 - **Confidence:** Verified — re-ran `b.ts` on the recorded page: a renamed AAV header, an AAV cell written "$1.2M" and a renamed Player header each give 0 rows with no error; with an empty pending list and one rival bid in the history the overlay marks Sale `ended: true` and the planner withdraws the waiting ask ("his auction closed with Columbus Clippers high at 60.00 points: the ask is moot").
 - **Affects:** Gwinnett; FODS; cloud (the watch's passes most, the morning run too); live, but only after FODS changes that table
@@ -627,6 +634,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None today; "push higher while leading" is not a feature.
 
 #### X-16: The planner and the sender disagree on what beats a rounded figure, so such a raise fails at the send every time
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** one `pointsToBeat` rule in `@fa/rules`; a rounded high bid is beaten past the next whole point.
 - **Severity:** low
 - **Confidence:** Verified by reading: the market entry drops the high bid's `exact` flag (`baseball-moves.ts:223-230`); the planner asks for the high plus one point; the sender asks for the next whole number plus one when the figure is not exact (`baseball-moves.ts` connector `:541`); a failed row whose note says "holds N points" is proposed again at once. `b.ts` shows the page header's "46" for a 46.30 bid.
 - **Affects:** Gwinnett; FODS; cloud; only when a player's Bid History table does not read
@@ -663,6 +671,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** One or two extra pushes on a bad day; a retry costs about one Browserless unit.
 
 #### R-02: A desk read stored without Gwinnett's roster stops the day's bids, the watch and every approved send, and nobody is told
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** a desk read without Gwinnett's roster is never used; the newest read with the roster inside 30 hours is used instead, else one "no bids planned today" push. An approved send waits instead of failing.
 - **Severity:** high
 - **Confidence:** Verified by reading every caller: the desk stores the read when any one of roster, log or window pages read (`baseball-desk.ts:292-297`); `latestDeskRead` takes the newest read whatever it holds; `runBaseballMoves` returns "skipped" with no plan saved when it has no `myTeam`; the day's start key is then spent; the watch's passes need today's plan; `bidOverCeilingNow` fails an approved bid when the newest read has no roster. Re-ran `b.ts`: the roster parser returns an empty result with no error on a page that is not a roster, and `payroll 2027 undefined players 0` with sort arrows in the headers.
 - **Affects:** Gwinnett; FODS; cloud (`baseball-desk`, `baseball-moves`, `baseball-bid-watch`, the send in `hawks-execute`); live
@@ -833,6 +842,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** How many browsers at once does your Browserless plan allow (the account page shows it)?
 
 #### R-16: The end-game pass is skipped whenever it falls before that day's morning run
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** an end-game pass before the morning run uses the newest plan inside 30 hours.
 - **Severity:** low
 - **Confidence:** Verified by reading: every pass, a booked end-game pass included, returns "the morning's moves run comes first" when today's plan is not saved; the booking is at the first end minus the set hours, at any hour of the day.
 - **Affects:** Gwinnett; FODS; cloud (`baseball-bid-watch` booked run); live
@@ -975,6 +985,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A swallowed error must still be told; raise the notice in the catch.
 
 #### B-05: The offseason autopilot's doc describes a bid list and tender counts that are no longer the plan
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** the doc points at `offseason-moves.json`; the stretch note names the $274M ceiling.
 - **Severity:** low
 - **Confidence:** Verified — `docs/BASEBALL-OFFSEASON-AUTOPILOT.md:20,26,63` ("Sale 2y $16.53M and Arozarena 5y $11.69M now; Happ, Bednar, Hernandez and Civale ..."; "tender 7, non-tender 11"; "5 × 18.27 × 1.2 = 109.62") against `leagues/baseball/offseason-moves.json` (Sale 2y $14.74M; Arozarena an "answer" at $9.10M; Bohm a primary; no Hernandez or Civale; 11 tenders, 7 non-tenders). `bid-watch.json`'s `decided` quotes the card's "$264M" beside a note that says $274M; the code uses $274M.
 - **Affects:** docs only
@@ -997,6 +1008,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Test fixtures that insert rows in a later status would have to go through the ledger functions.
 
 #### B-07: Gwinnett's Settings ladder cannot be saved: every change is refused as "not on the ladder"
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** `updateLadder` saves the league's own list (`ladderTypesFor`), read under the row lock, still up to Approve.
 - **Severity:** low
 - **Confidence:** Verified by reading: the Settings page shows `fa_bid`, `tender`, `restructure` for a baseball league (`ladderTypes("mlb")`), and `updateLadder` refuses any type outside the six NFL ones before it touches the database. The only test checks the list shown, not a save. Pause on the same page does not go through this check, so it works.
 - **Affects:** Gwinnett; the site's Settings page; live (offseason bids are running)
@@ -1010,6 +1022,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### S: Security
 
 #### S-01: The draft-room read opens FODS with the stored login but without the sign-in hold or the kept session
+- **Fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** the draft read uses `fodsSessionState`, and a sign-in stop goes through `noteFodsSignIn`: one exception, one push, never typed again.
 - **Severity:** medium
 - **Confidence:** Verified — grep of every `openFods(` call in `apps/worker/src`: all pass the session state except `trigger/baseball-draft.ts:37`. Read `openFods` (no state: the kept session is not loaded, the login is always handed to the browser, nothing is saved) and `runBaseballDraft`'s catch (a failure is stored as a snapshot; it never goes through `noteFodsSignIn`; it pushes only when the room was open).
 - **Affects:** Kyle's one stored password (FODS, both leagues); cloud; `baseball-draft` live reads (one an evening now; hourly, and every 15 minutes near his pick, once the room opens). Partial hold of audit R-05 / O-04.
@@ -1429,6 +1442,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### U-07: A bid's Approve push does not say when the auction ends, and Reject quietly drops the target for the whole offseason
+- **Partly fixed (Dec 22, PR 294, not merged; reported by the batch 5 thread):** each ask names its auction end in PT and expires by it, is asked again with no 2-day quiet, and says what Reject does. Reject itself waits on question 5.
 - **Severity:** low
 - **Confidence:** Verified by reading the planner (`:375-378`: "you turned a bid on him down: not asked again", counted as lost so a backup opens) and the proposed bid's fields (no end time, though the market entry has one).
 - **Affects:** Gwinnett; pushes and the to-do; live
