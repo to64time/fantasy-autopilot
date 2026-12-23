@@ -81,6 +81,17 @@ describe("draftCounterReply", () => {
     expect(d.why[0]).toMatch(/^Accept: their counter is legal and gains you \+/);
   });
 
+  it("an accept whose legal rests on their unread mid-level says so second, and carries it on (audit D-16)", () => {
+    const cond = "Contender: legal if its mid-level has at least $35M unused";
+    const conditional: BrainstormInput["salary"] = () => ({ verdict: "legal", note: cond, condition: cond });
+    const theirs = ov(["kuz"], ["2027|1|CON"], { give: ["Kyle Kuzma"], get: ["2027 1st (CON)"] });
+    const d = draftCounterReply(input({ salary: conditional }), { ...base, theirs: [theirs], pitched })!;
+    expect(d.reply).toBe("accept");
+    expect(d.condition).toBe(cond);
+    expect(d.why[1]).toBe(`Before you approve: this is legal only on a condition the system cannot see. ${cond}`);
+    expect(draftCounterReply(input(), { ...base, theirs: [theirs], pitched })!.condition).toBeUndefined();
+  });
+
   it("picks the best of several versions for Kyle", () => {
     const worse = ov(["kuz"], ["2027|2|CON"], { give: ["Kyle Kuzma"], get: ["2027 2nd (CON)"] });
     const better = ov(["kuz"], ["2027|1|CON"], { give: ["Kyle Kuzma"], get: ["2027 1st (CON)"] });

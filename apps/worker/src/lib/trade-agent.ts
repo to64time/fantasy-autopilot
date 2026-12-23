@@ -56,6 +56,8 @@ export interface Pitch {
   line: string;
   /** Its effect on the tank (Kyle, Dec 10 2026, the tank tracker): from the idea's lottery effect, when played out. */
   tank?: TankCost;
+  /** Its legal holds only if their mid-level is unused (`SalaryVerdict.condition`): the push says so (audit D-16). */
+  condition?: string;
 }
 
 /**
@@ -98,6 +100,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
       mePerGame: v.mePerGame,
       themPerGame: v.themPerGame,
       legal: "legal",
+      ...(v.salary.condition ? { condition: v.salary.condition } : {}),
       message: pitchMessage(v),
       line: `${i.teamName}: ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}`,
       ...(cost.get(i) ? { tank: cost.get(i)! } : {}),
@@ -112,7 +115,7 @@ export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: Readon
  */
 export function deadlinePitch(t: DeadlineBoardTarget, player: string, tank?: TankCost): Pitch {
   const line = `${t.team}: ${t.give.join(" + ")} for ${t.get.join(" + ")}`;
-  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", message: pitchMessage({ giveNames: t.give, getNames: t.get, ...(t.keep ? { withheld: t.keep } : {}), ...(t.deal ? { deal: { name: player, text: t.deal } } : {}) }), line: t.keep ? `${line} (keep $${(t.keep.amount / 1e6).toFixed(1)}M)` : line, ...(tank ? { tank } : {}) };
+  return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", ...(t.check?.condition ? { condition: t.check.condition } : {}), message: pitchMessage({ giveNames: t.give, getNames: t.get, ...(t.keep ? { withheld: t.keep } : {}), ...(t.deal ? { deal: { name: player, text: t.deal } } : {}) }), line: t.keep ? `${line} (keep $${(t.keep.amount / 1e6).toFixed(1)}M)` : line, ...(tank ? { tank } : {}) };
 }
 
 /** The idea keys journaled as pitches in the last `REPITCH_DAYS` days (one held by a per-owner limit comes back). */
@@ -227,7 +230,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
       }
       const outcome = v.outcome;
       const why = plan ? `${p.line} (the deadline plan: ${p.focus}'s target tonight)` : `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)`;
-      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get, ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}) }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}) });
+      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text: p.message, ideaKey: p.ideaKey, give: p.give, get: p.get, ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}) }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(p.tank ? { tank: p.tank } : {}), ...(p.condition ? { condition: p.condition } : {}) });
       if (id) await recordDecisionResult(db, id, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);

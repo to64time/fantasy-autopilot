@@ -176,7 +176,7 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
       }
       const payload: PitchPayload = { channel: "slack-dm", to: d.to, teamId: d.row.thread.teamId, team, text: draft.message, ideaKey: `reply:${d.offer.id}`, give: draft.giveNames, get: draft.getNames, replyTo: d.offer.id, reply: draft.reply };
       // Every reply waits for Kyle's tap, whatever the tier says ("for your one tap"): `act` and `veto` are asked too.
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}) });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}), ...(draft.condition ? { condition: draft.condition } : {}) });
       if (verdictOf.journalId) await recordDecisionResult(db, verdictOf.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) continue;
       const push = counterPush(d, draft, deps.teams, tank);

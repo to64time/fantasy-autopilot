@@ -44,6 +44,15 @@ describe("the trade agent's pitches", () => {
     expect(p[0]!.get).toEqual(["2028 1st"]);
     expect(p[0]!.message).toBe("Would you do Player kuz for 2028 1st?");
   });
+  it("carries a legal's condition (their mid-level unused) on to the pitch, a deadline target's too (audit D-16)", () => {
+    const cond = "MIN: legal if its mid-level has at least $12M unused";
+    const i = idea("a", "min", "kuz", 5);
+    const withCond = { ...i, versions: i.versions.map((v) => (v.label === "expected" ? { ...v, salary: { verdict: "legal" as const, note: cond, condition: cond } } : v)) } as BrainstormIdea;
+    expect(pickPitches([withCond], new Set())[0]!.condition).toBe(cond);
+    expect(pickPitches([i], new Set())[0]!.condition).toBeUndefined();
+    const t = deadlinePitch({ teamId: "min", team: "Minnesota Timberwolves", price: "ask", give: ["Deandre Ayton"], get: ["Jerami Grant"], key: "deadline|deandre ayton|min|ask", state: "due", why: "", from: "2026-12-07", check: { verdict: "legal", note: cond, condition: cond } }, "Deandre Ayton");
+    expect(t.condition).toBe(cond);
+  });
   it("skips an idea pitched in the last week and a loss for the Hawks", () => {
     const p = pickPitches([idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4, { me: -0.1 }), idea("c", "phx", "ach", 3)], new Set(["a"]));
     expect(p.map((x) => x.ideaKey)).toEqual(["c"]);

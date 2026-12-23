@@ -114,6 +114,17 @@ describe("a pitch behind Kyle's Approve", () => {
     expect(armed).toEqual([rec.action.id]);
     await close();
   });
+  it("says a legal that rests on their unread mid-level above Approve, on the push and the row (audit D-16)", async () => {
+    const { db, close } = await setup();
+    const condition = "Denver: legal if its mid-level has at least $12M unused, used as a trade exception for Kyle Kuzma. Confirm with Denver before sending";
+    const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: NOON, explanation: "tonight's best idea with Denver", condition });
+    expect((rec.action.explanation as { condition?: string; text: string }).condition).toBe(condition);
+    expect((rec.action.explanation as { text: string }).text).toBe(`tonight's best idea with Denver Before you approve: this is legal only on a condition the system cannot see. ${condition}`);
+    const pushes: Array<{ title: string; body: string }> = [];
+    await pushWaitingPitches(db, { now: NOON, notify: async (p: { title: string; body: string }) => void pushes.push(p) });
+    expect(pushes[0]!.body).toBe(`Approve sends this from your Slack, as you, to Denver's owner:\n\n${payload.text}\n\nBefore you approve: this is legal only on a condition the system cannot see. ${condition}`);
+    await close();
+  });
   it("expires unsent when he never taps", async () => {
     const { db, close } = await setup();
     const rec = await recordPitch(db, { payload, day: "2026-12-07", outcome: "ask", now: NOON, explanation: "x" });

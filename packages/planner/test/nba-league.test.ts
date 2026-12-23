@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type CheckPiece, type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, brainstormSalaryCheck, draftTradePost, fodsThrough, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, mleUnread, myFodsBook, leagueMap, leagueScaleRank, pickTimelineNote } from "../src/nba";
+import { type CheckPiece, type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, brainstormSalaryCheck, conditionLine, draftTradePost, fodsThrough, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, mleUnread, myFodsBook, leagueMap, leagueScaleRank, pickTimelineNote } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
 const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
@@ -332,10 +332,15 @@ describe("the salary check and the drafted post", () => {
     const r = brainstormSalaryCheck(ruleset, "2026-12-10", me, them, give, pick);
     expect(r.verdict).toBe("legal");
     expect(r.note).toMatch(/^Boston Celtics: legal if its mid-level has at least \$12M unused/);
+    // The condition travels with the verdict, so the pitch and the accept say it (audit D-16).
+    expect(r.condition).toMatch(/^Boston Celtics: legal if its mid-level has at least \$12M unused.*Confirm with Boston Celtics before sending/);
+    expect(conditionLine(r.condition!)).toMatch(/^Before you approve: this is legal only on a condition the system cannot see\. Boston Celtics: legal if/);
+    expect(brainstormSalaryCheck(ruleset, "2026-12-10", me, { ...them, mle: { unused: 15_044_000, known: true } }, give, pick).condition).toBeUndefined();
     // Their book saying it is used up: illegal.
     expect(brainstormSalaryCheck(ruleset, "2026-12-10", me, { ...them, mle: { unused: 0, known: true } }, give, pick).verdict).toBe("illegal");
     // The ideas' check reads the same.
     expect(ideaSalaryCheck(ruleset, "2026-12-10", me, them, [{ id: "r", name: "Role Player" }], []).note).toMatch(/legal if its mid-level/);
+    expect(ideaSalaryCheck(ruleset, "2026-12-10", me, them, [{ id: "r", name: "Role Player" }], []).condition).toMatch(/legal if its mid-level/);
     // A legal trade's note is never the reversal line every check carries.
     const plain = ideaSalaryCheck(ruleset, "2026-11-20", { team: "Atlanta Hawks", payroll: 199_446_757, contracts: [{ name: "Jordan Poole", salary: 30_235_957, unit: "active" }] }, { team: "Boston Celtics", payroll: 150_000_000, contracts: [{ name: "Kyle Kuzma", salary: 35_000_000, unit: "active" }] }, [{ id: "1", name: "Jordan Poole" }], [{ id: "2", name: "Kyle Kuzma" }]);
     expect(plain.verdict).toBe("legal");

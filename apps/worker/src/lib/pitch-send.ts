@@ -17,7 +17,7 @@
 import { type ActionType, kyleApproved } from "@fa/core";
 import { type Db, type FirstStep, actions, WROTE_AFTER_END, claimNote, databaseNow, history, isPaused, recordIntent, recordNote, reportWriteAfterEnd, transition } from "@fa/db";
 import { SLACK_DM_ID, SlackAuthError, SlackSender, type SentDm, retryableSlackError } from "@fa/connector-slack";
-import type { LeagueTalk } from "@fa/planner";
+import { type LeagueTalk, conditionLine } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
 import { and, eq, inArray } from "drizzle-orm";
 import type { TankCost } from "@fa/planner/nba-tank";
@@ -134,7 +134,7 @@ const shortText = (t: string, n: number) => {
 };
 
 /** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; expiresAt?: Date; why?: string }) {
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; expiresAt?: Date; why?: string; condition?: string }) {
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window; a
   // pitch that goes stale sooner (a draft pick about to be made) says when.
@@ -146,7 +146,7 @@ export async function recordPitch(db: Db, p: { payload: PitchPayload; day: strin
     actor: "notifier",
     note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle${p.outcome === "ask" ? "" : ` (the tier said ${p.outcome}; a message still waits for his tap)`}`,
   };
-  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
+  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.condition && !p.explanation.includes(p.condition) ? `${p.explanation} ${conditionLine(p.condition)}` : p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}), ...(p.condition ? { condition: p.condition } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
   return rec;
 }
 
@@ -242,7 +242,9 @@ export async function pushWaitingPitches(
       const tank = (a.explanation as { tank?: TankCost } | null)?.tank;
       // Why the agent picked it (Gwinnett's trade agent, round 2, Dec 16 2026) and whether a tap can send it yet.
       const why = (a.explanation as { why?: string } | null)?.why;
-      const tail = [tank?.line, why, deps.cannotSend].filter(Boolean).map((l) => `\n\n${l}`).join("");
+      // A legal that holds only if their mid-level is unused says so before the tap (audit D-16).
+      const condition = (a.explanation as { condition?: string } | null)?.condition;
+      const tail = [condition ? conditionLine(condition) : undefined, tank?.line, why, deps.cannotSend].filter(Boolean).map((l) => `\n\n${l}`).join("");
       await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? "the commissioner" : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tail}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);

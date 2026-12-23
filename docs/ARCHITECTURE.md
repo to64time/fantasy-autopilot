@@ -555,7 +555,11 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   (the Hawks' `SalaryBook` from FODS's My Team: the MLE `known` only when FODS gives its remaining amount and it is not
   the taxpayer MLE, the G-League budget, the approved DPE), `mleUnread` (any other team: the full MLE, not known),
   `fodsThrough` (a FODS contract's last salaried season); `ideaSalaryCheck` and `brainstormSalaryCheck` give the other
-  team `mleUnread` and lead with the exception's condition (`headlineOf`), never the reversal note.
+  team `mleUnread` and lead with the exception's condition (`headlineOf`), never the reversal note. That condition is
+  data too (audit D-16): `@fa/rules` marks the finding `condition: true`, `conditionOf` puts it on the verdict
+  (`SalaryVerdict.condition`, `DeadlineCheck.condition`), and the trade agent's pitches, the deadline targets, the
+  counter autopilot's drafts (`CounterDraft.condition`) and the GM session's trade replies carry it into the row
+  (`explanation.condition`) and print `conditionLine` above Approve.
   `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days

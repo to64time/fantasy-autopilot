@@ -203,7 +203,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
           refuse([`the trade could not be graded${g.missing.length ? ` (${g.missing.join(", ")})` : ""}`]);
           continue;
         }
-        grade = { mePerGame: gainOf(v), themPerGame: v.themPerGame, salary: `${v.salary.verdict}${v.salary.note ? ` (${v.salary.note})` : ""}` };
+        grade = { mePerGame: gainOf(v), themPerGame: v.themPerGame, salary: `${v.salary.verdict}${v.salary.note ? ` (${v.salary.note})` : ""}`, ...(v.salary.condition ? { condition: v.salary.condition } : {}) };
         giveNames = v.giveNames;
         getNames = v.getNames;
         if (reply.kind === "trade_counter" && v.themPerGame < -GM_REALISTIC_SLACK) {
@@ -221,7 +221,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       }
       const payload: PitchPayload = { channel: "slack-dm", to: check.to, teamId: check.teamId, team, text: reply.text, ideaKey: `gm:${reply.replyTo}`, give: giveNames, get: getNames, replyTo: reply.replyTo, gm: reply.kind };
       // Every GM reply waits for Kyle's tap, whatever the tier says ("One tap each, sent as you").
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" ") });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" "), ...(grade?.condition ? { condition: grade.condition } : {}) });
       if (verdict.journalId) await recordDecisionResult(db, verdict.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) {
         replies.push({ ...base, team, status: "duplicate", actionId: rec.action.id, reasons: ["the same reply was recorded today"] });

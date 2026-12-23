@@ -13,7 +13,7 @@
  */
 import { z } from "zod";
 import { protectedLastName, protectedNamedIn, protectedNameWords } from "@fa/core";
-import { nbaNameKey } from "./league";
+import { conditionLine, nbaNameKey } from "./league";
 import type { TalkPost } from "./league-talk";
 import type { TradeOffer } from "./trade-offers";
 
@@ -379,8 +379,11 @@ export interface GmReplyResult {
   /** The ledger row waiting for Kyle's Approve (drafted), or the one already there (duplicate). */
   actionId?: string;
   reasons: string[];
-  /** The grade of a trade reply: Kyle's gain a game by his weights, theirs, and the CBA's salary check. */
-  grade?: { mePerGame: number; themPerGame: number; salary: string };
+  /**
+   * The grade of a trade reply: Kyle's gain a game by his weights, theirs, and the CBA's salary check; `condition` when
+   * its legal holds only if their mid-level is unused (audit D-16).
+   */
+  grade?: { mePerGame: number; themPerGame: number; salary: string; condition?: string };
 }
 
 export interface GmRulingResult {
@@ -425,6 +428,7 @@ export function gmReplyPush(p: { team: string; post: Pick<TalkPost, "at" | "text
   const lines = [`${p.team} (${ptTime(p.post.at)}): "${clip(p.post.text, 240)}"`, offerLine(p.offer), "", `GM's read: ${clip(p.conversation.read, 420)}`];
   if (p.reply.why) lines.push(clip(p.reply.why, 240));
   if (p.grade) lines.push(`Grade: ${sign(p.grade.mePerGame)}/g for you, ${sign(p.grade.themPerGame)}/g for them; salary ${p.grade.salary}.`);
+  if (p.grade?.condition) lines.push(conditionLine(p.grade.condition));
   lines.push("", "Approve sends this from your Slack, as you:", `"${p.reply.text}"`, "", "Reject sends nothing; you can answer yourself any time.");
   return { title: `${p.team}: ${KIND_WORD[p.reply.kind]}? Approve to send`, body: lines.join("\n") };
 }
