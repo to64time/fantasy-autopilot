@@ -124,7 +124,7 @@ them have good seasons, and the PAR of a mid-range player is a little high.
 its fit for 2027 (trained on everything through 2026 by the same rules) goes to `mlb/models/`, and the tools read it;
 nothing in force (the bid list, the trade agent's offer sheet, the day rates) is rewritten by the study.
 
-## Amendment, Dec 23 2026 about 2:15 PM PST (before stage 3 ran)
+## Amendment, Dec 23 2026 12:55 PM PST (before stage 3 ran; the time is its commit's, 6e645ff, first written here as "about 2:15 PM" by mistake)
 Stage 1 has run (quality starts v2 did not pass; v1 stays) and stage 2 is running; stage 3 has not run. A look at the
 aging curves fit on 2006-2017 pairs only (no test season) showed every stat drifting at every age the same way the
 league did (strikeouts up 1-2% a year at all ages for hitters, home runs allowed up 5-8% a year for pitchers in the
