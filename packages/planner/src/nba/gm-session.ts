@@ -135,6 +135,21 @@ export interface GmReplyCheck {
   team?: string;
   /** The post it answers. */
   post?: TalkPost;
+  /** The offer open in that DM, if one is (`offerInDm`): the push says so, whatever the reply's kind (audit X-17). */
+  offer?: GmReplyOffer;
+}
+
+/** A post in the DM read as a trade offer to Kyle, as the reply's push and the agreement check see it (audit X-17). */
+export interface GmReplyOffer {
+  postId: string;
+  at: string;
+  /** It is the post the reply answers (else an earlier one in the same DM, within `GM_REPLY_MAX_AGE_MS`). */
+  answered: boolean;
+  /** What it asks of Kyle (his players, then his picks) and what he would get, across its versions. */
+  asks: string[];
+  gets: string[];
+  /** Read by its words alone (`namesATrade`): the offer reader did not take it, so what it asks is not known. */
+  byWords?: boolean;
 }
 
 /** What the worker knows that the words are checked against (audit S-02). */
@@ -146,6 +161,12 @@ export interface GmReplyContext {
    * capital inside a sentence stands for a player, which refuses more.
    */
   rosterNames?: readonly string[];
+  /**
+   * The offer reader's offers (the stored talk's `offers`): a plain reply that agrees while one of them is open in that
+   * DM is refused, since an accept goes as `trade_accept`, graded (audit X-17). Without them, a post whose words propose
+   * a trade (`namesATrade`) stands for one.
+   */
+  offers?: ReadonlyArray<Pick<TradeOffer, "id" | "at" | "channel" | "versions">>;
 }
 
 const isPickName = (n: string) => /\b(1st|2nd)\b/i.test(n);
@@ -153,6 +174,38 @@ const isPickName = (n: string) => /\b(1st|2nd)\b/i.test(n);
 const PICK_WORDS = /\b20[2-4]\d\b|\b(1st|2nd)s?\b|\b(first|second)[- ]round(er)?s?\b|\b(firsts|seconds|picks?|swaps?)\b|\b(a|an|my|your|the|two|three|2|3|another|future) (first|second)\b/i;
 /** An offer in a message's words: someone sends, gives, trades or takes something. */
 const OFFER_WORDS = /\b(i'?d|i would|i'?ll|i will|i can|i could|we could|we can|would you|could you|will you|can you|you could|you can|let'?s|lets)\s+(also\s+|just\s+|still\s+|happily\s+|gladly\s+)?(send|give|trade|swap|move|deal|offer|do|take|include|add|throw in|part with)\b|\bstraight up\b|\bin exchange\b|\bin return\b|\band it'?s done\b|\bcounter\b/i;
+
+/**
+ * Words that agree to something ("sounds good, send it over", "I'm in", "we have an agreement"): from a plain reply to
+ * an offer they are an accept in all but name (audit X-17). Negated forms ("can't accept", "not a deal") are set aside
+ * first (`NOT_AGREE`).
+ */
+const AGREE_WORDS = /\b(sounds? (good|great|fair|right|fine)|let'?s (do|make) (it|this|that|a deal)|lets (do|make) (it|this|that)|i'?m in\b|count me in|works for me|(that|this|it) works|(we have|we'?ve got|it'?s|that'?s|you have|you'?ve got) (a deal|an agreement|a trade)|agreed?\b|deal\b|send (it|that|the trade|the offer)|hit accept|accept(ed|ing)?\b|you got it|i'?m good with|fine by me|happy to (do|make)|yes\b|yeah\b|yep\b|yup\b|sure\b|ok(ay)?\b|absolutely\b|i'?ll take (it|that|this)|go ahead)/i;
+const NOT_AGREE = /\b(can'?t|cannot|won'?t|wouldn'?t|couldn'?t|don'?t|not|no|never)\s+(really\s+|quite\s+)?(accept|agree|do (it|this|that)|a deal|deal|make (it|this|that) work)\b|\bno deal\b/gi;
+
+/** Whether a message agrees to something, its negated forms set aside (audit X-17). */
+export function readsAsAgreement(text: string): boolean {
+  return AGREE_WORDS.test(text.replace(/[’‘`]/g, "'").replace(NOT_AGREE, " "));
+}
+
+/**
+ * The offer open in the DM a reply goes to (audit X-17): the offer reader's offer from the post it answers, else its
+ * newest one in that DM within `GM_REPLY_MAX_AGE_MS`; without one, another owner's post there whose words propose a
+ * trade (`namesATrade`). Undefined = no offer is open there.
+ */
+export function offerInDm(conv: Pick<GmConversation, "conv">, reply: Pick<GmReply, "replyTo">, posts: readonly TalkPost[], now: Date, ctx: GmReplyContext = {}): GmReplyOffer | undefined {
+  const recent = (at: string) => now.getTime() - Date.parse(at) <= GM_REPLY_MAX_AGE_MS;
+  const newest = <T extends { at: string }>(xs: T[]) => [...xs].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const read = (ctx.offers ?? []).filter((o) => o.channel.id === conv.conv && recent(o.at));
+  const offer = read.find((o) => o.id === reply.replyTo) ?? newest(read);
+  if (offer) {
+    const all = (side: "giveNames" | "getNames") => [...new Set(offer.versions.flatMap((v) => v[side]))];
+    return { postId: offer.id, at: offer.at, answered: offer.id === reply.replyTo, asks: all("giveNames"), gets: all("getNames") };
+  }
+  const worded = posts.filter((p) => !p.mine && p.channel.id === conv.conv && recent(p.at) && namesATrade(p.text, ctx.rosterNames));
+  const post = worded.find((p) => p.id === reply.replyTo) ?? newest(worded);
+  return post ? { postId: post.id, at: post.at, answered: post.id === reply.replyTo, asks: [], gets: [], byWords: true } : undefined;
+}
 
 /** The words of a message, a possessive set aside ("Poeltl's" is "poeltl"). */
 const messageWords = (text: string) => protectedNameWords(text.replace(/['’‘`]s?(?![a-z])/gi, " "));
@@ -221,6 +274,13 @@ export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply,
   if (!trade && (reply.give.length || reply.get.length)) reasons.push(`${reply.kind} names no trade: a trade goes as trade_counter or trade_accept`);
   if (reply.kind === "dm_reply" && TRADE_WORDS.test(reply.text)) reasons.push("its words read as a trade: send it as trade_counter or trade_accept with give and get, so the grade checks it");
   else if (!trade && namesATrade(reply.text, ctx.rosterNames)) reasons.push("its words propose a trade (players or picks one for another): send it as trade_counter or trade_accept with give and get, so the grade checks it");
+  // A plain reply that agrees while an offer is open there accepts it in all but name (audit X-17).
+  const offer = offerInDm(conv, reply, posts, now, ctx);
+  if (reply.kind === "dm_reply" && offer && readsAsAgreement(reply.text)) {
+    const which = offer.answered ? "their offer" : `the offer they made in this DM at ${ptTime(offer.at)} PT`;
+    const asks = offer.asks.length ? ` (it asks for ${offer.asks.join(", ")})` : "";
+    reasons.push(`its words agree to ${which}${asks}: an accept goes as trade_accept with give and get, so the grade and the untouchable check see it; otherwise Kyle answers it himself`);
+  }
   if (trade) {
     const words = new Set(messageWords(reply.text));
     const graded = [...reply.give, ...reply.get];
@@ -242,7 +302,7 @@ export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply,
     });
     if (others.length) reasons.push(`the message names a player the graded trade does not have (${others.slice(0, 4).join(", ")}): what Approve sends must be the trade graded`);
   }
-  return { ok: !reasons.length, reasons, ...(post ? { post } : {}), ...(post?.withTeamId ? { to: conv.conv, teamId: post.withTeamId, team: post.withTeamName ?? post.teamName ?? "" } : {}) };
+  return { ok: !reasons.length, reasons, ...(post ? { post } : {}), ...(offer ? { offer } : {}), ...(post?.withTeamId ? { to: conv.conv, teamId: post.withTeamId, team: post.withTeamName ?? post.teamName ?? "" } : {}) };
 }
 
 /** A hand-off's clock may run this far ahead of the worker's. */
@@ -352,9 +412,17 @@ const ptTime = (iso: string) => PT.format(new Date(iso)).replace(",", "");
 const sign = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 const KIND_WORD: Record<GmReplyKind, string> = { dm_reply: "reply", trade_counter: "counter", trade_accept: "accept", offer_decline: "decline" };
 
+/** Whether the post answered (or an earlier one in that DM) was read as an offer, and what it asks of Kyle (audit X-17). */
+export function offerLine(offer?: GmReplyOffer): string {
+  if (!offer) return "Their post was not read as an offer, and no offer of theirs is open in this DM.";
+  const which = offer.answered ? "Their post" : `Their earlier post (${ptTime(offer.at)} PT)`;
+  if (offer.byWords || !offer.asks.length) return `${which} reads as a trade offer that was not read in full: check what it asks of you before you approve.`;
+  return `${which} was read as an offer: it asks for ${clip(offer.asks.join(", "), 160)}${offer.gets.length ? ` for ${clip(offer.gets.join(", "), 160)}` : ""}.`;
+}
+
 /** The push for one drafted reply: their words, the GM's read, the grade, and the exact message Approve sends. */
-export function gmReplyPush(p: { team: string; post: Pick<TalkPost, "at" | "text">; conversation: Pick<GmConversation, "read">; reply: GmReply; grade?: GmReplyResult["grade"] }): { title: string; body: string } {
-  const lines = [`${p.team} (${ptTime(p.post.at)}): "${clip(p.post.text, 240)}"`, "", `GM's read: ${clip(p.conversation.read, 420)}`];
+export function gmReplyPush(p: { team: string; post: Pick<TalkPost, "at" | "text">; conversation: Pick<GmConversation, "read">; reply: GmReply; grade?: GmReplyResult["grade"]; offer?: GmReplyOffer }): { title: string; body: string } {
+  const lines = [`${p.team} (${ptTime(p.post.at)}): "${clip(p.post.text, 240)}"`, offerLine(p.offer), "", `GM's read: ${clip(p.conversation.read, 420)}`];
   if (p.reply.why) lines.push(clip(p.reply.why, 240));
   if (p.grade) lines.push(`Grade: ${sign(p.grade.mePerGame)}/g for you, ${sign(p.grade.themPerGame)}/g for them; salary ${p.grade.salary}.`);
   lines.push("", "Approve sends this from your Slack, as you:", `"${p.reply.text}"`, "", "Reject sends nothing; you can answer yourself any time.");

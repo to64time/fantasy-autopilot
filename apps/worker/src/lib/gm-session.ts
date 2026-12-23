@@ -150,7 +150,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       const them0 = map?.teams.find((t) => t.teamId === post?.withTeamId);
       const rosterNames = map && them0 ? [...map.me.players, ...them0.players].map((p) => p.name) : undefined;
       const untouchable = [...new Set([...listed, ...(map?.rules.untouchable ?? [])])];
-      const check = checkGmReply(conv, reply, posts, deps.now, { untouchable, ...(rosterNames ? { rosterNames } : {}) });
+      const check = checkGmReply(conv, reply, posts, deps.now, { untouchable, offers: talk?.offers ?? [], ...(rosterNames ? { rosterNames } : {}) });
       if (!check.ok || !check.to || !check.teamId || !check.post) {
         refuse(check.reasons);
         continue;
@@ -228,7 +228,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
         continue;
       }
       replies.push({ ...base, team, status: "drafted", actionId: rec.action.id, reasons: verdict.reasons, ...(grade ? { grade } : {}) });
-      const push = gmReplyPush({ team, post: check.post, conversation: conv, reply, ...(grade ? { grade } : {}) });
+      const push = gmReplyPush({ team, post: check.post, conversation: conv, reply, ...(grade ? { grade } : {}), ...(check.offer ? { offer: check.offer } : {}) });
       const expiresAt = rec.action.approvalExpiresAt ?? new Date(deps.now.getTime() + 24 * 3_600_000);
       try {
         await deps.arm?.(rec.action.id, expiresAt);
