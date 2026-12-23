@@ -84,6 +84,7 @@ const EXCEPTION_TITLES: Record<string, string> = {
   "browser-unavailable": "The cloud browser could not be reached",
   "fods-read-failed": "The FODS salary read is failing",
   "jobs-stopped": "The scheduled jobs stopped",
+  "ladder-drift": "Move levels differ from leagues.json",
   "browserless-budget": "Browserless units are running low",
 };
 

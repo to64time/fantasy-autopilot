@@ -10,7 +10,7 @@
  * instead of expecting a file an earlier run left behind.
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
-import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
+import { type FileLadder, checkLadderDrift, clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
 import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
@@ -48,6 +48,14 @@ export const dailyPlanner = schedules.task({
     try {
       // The league registry (lib/registry.ts); leagues.json while the registry is not seeded or the database is unreadable.
       const leagueList = await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) });
+      // The file's move levels against the stored ones (audit R-17): one notice that holds nothing, closed by itself.
+      try {
+        const file = JSON.parse(readFileSync(repoFile("leagues/leagues.json"), "utf8")) as { leagues: Array<{ id: string } & FileLadder> };
+        const drift = await checkLadderDrift(db, file.leagues);
+        if (drift.length) logger.warn("the ladder in leagues.json differs from the database", { drift });
+      } catch (e) {
+        logger.error("ladder check failed", { error: (e as Error).message });
+      }
       // The inbox (docs/NOTIFICATIONS-APP.md): what the quiet hours hold rings at 7 AM, and each league keeps its season.
       try {
         const release = notifyReleaseBooking(now, env.timezone());
