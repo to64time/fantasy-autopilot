@@ -30,24 +30,110 @@ const READ_CATALOG = [
 
 /** Words that change something, or run code that can. One of them anywhere outside a quoted text means "ask". */
 const WRITES = new RegExp(
-  `\\b(insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|copy|call|do|set|reset|refresh|vacuum|analyze|reindex|cluster|lock|comment|notify|listen|unlisten|prepare|execute|deallocate|begin|start|commit|rollback|savepoint|into|import|security|nextval|setval|set_config|dblink\\w*|lo_\\w+|pg_(?!(?:${READ_CATALOG.join("|")})\\b)\\w+)\\b`,
+  `\\b(insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|copy|call|do|set|reset|refresh|vacuum|analyze|reindex|cluster|lock|comment|notify|listen|unlisten|prepare|execute|deallocate|begin|start|commit|rollback|abort|savepoint|release|into|import|security|nextval|setval|set_config|dblink\\w*|lo_\\w+|pg_(?!(?:${READ_CATALOG.join("|")})\\b)\\w+)\\b`,
   "i",
 );
 const READ_START = /^(select|with|explain|show|values|table)\b/i;
 
-/** The statement with its comments, quoted texts and dollar-quoted bodies emptied, so only its own words are left. */
+/**
+ * The statement with its comments and quoted texts emptied, so only its own words are left, read the way the server's
+ * own lexer reads it: one pass from the left, so a quote mark inside a comment, a dollar tag inside a quoted text or a
+ * quote inside a double-quoted name is what the server takes it for (audit S-02: blanking quotes first, then comments,
+ * let `select 1 /* ' *\/; commit; delete ...` read as `select 1`). Block comments nest, as in Postgres. A name in double
+ * quotes keeps its words (a quoted name can still name a function). `undefined` for anything this cannot read the way
+ * the server would, so the caller asks: a backslash anywhere (an `E'\''` escape, or the escapes of a server with
+ * `standard_conforming_strings` off), a comment or a quoted name holding a quote mark or a dollar sign, or a text, name
+ * or comment that never ends.
+ */
 export function bare(query) {
-  return query
-    .replace(/\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$/g, "''")
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .trim();
+  if (query.includes("\\")) return undefined;
+  const ident = /[A-Za-z0-9_$\u0080-\uffff]/;
+  let out = "";
+  let i = 0;
+  const n = query.length;
+  while (i < n) {
+    const c = query[i];
+    const d = query[i + 1];
+    if (c === "-" && d === "-") {
+      const end = query.indexOf("\n", i);
+      const body = query.slice(i + 2, end === -1 ? n : end);
+      if (/['"$]/.test(body)) return undefined;
+      out += " ";
+      i = end === -1 ? n : end;
+    } else if (c === "/" && d === "*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j < n && depth) {
+        const pair = query.slice(j, j + 2);
+        if (pair === "/*" || pair === "*/") {
+          depth += pair === "/*" ? 1 : -1;
+          j += 2;
+        } else j++;
+      }
+      if (depth || /['"$]/.test(query.slice(i + 2, j - 2))) return undefined;
+      out += " ";
+      i = j;
+    } else if (c === "'") {
+      let j = i + 1;
+      for (;;) {
+        const k = query.indexOf("'", j);
+        if (k === -1) return undefined;
+        if (query[k + 1] === "'") j = k + 2;
+        else {
+          j = k + 1;
+          break;
+        }
+      }
+      out += "''";
+      i = j;
+    } else if (c === '"') {
+      let j = i + 1;
+      let name = "";
+      for (;;) {
+        const k = query.indexOf('"', j);
+        if (k === -1) return undefined;
+        name += query.slice(j, k);
+        if (query[k + 1] === '"') {
+          name += '"';
+          j = k + 2;
+        } else {
+          j = k + 1;
+          break;
+        }
+      }
+      if (/['$]/.test(name)) return undefined;
+      out += ` ${name} `;
+      i = j;
+    } else if (c === "$" && !ident.test(out.at(-1) ?? " ")) {
+      const tag = /^\$([A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$/.exec(query.slice(i));
+      if (!tag) {
+        out += c; // a parameter ($1) or a stray dollar: left in, and a read never holds one
+        i++;
+        continue;
+      }
+      const end = query.indexOf(tag[0], i + tag[0].length);
+      if (end === -1) return undefined;
+      out += "''";
+      i = end + tag[0].length;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out.trim();
 }
 
-/** Is this one statement that only reads? Anything unsure is not. */
+/**
+ * Is this one statement that only reads? Anything unsure is not. A semicolon anywhere in the text but at its very end
+ * means "ask", whatever the lexer made of it (audit S-02): the lookup's read-only wrapper lasts one transaction, so the
+ * one way out of it is a `commit`, `rollback`, `end` or `abort` after a semicolon, and a single statement has none. An
+ * honest lookup with a semicolon inside a quoted text now asks too: the safe direction.
+ */
 export function isRead(query) {
-  const q = bare(query).replace(/;\s*$/, "");
+  if (typeof query !== "string" || query.replace(/;\s*$/, "").includes(";")) return false;
+  const b = bare(query);
+  if (b === undefined) return false;
+  const q = b.replace(/;\s*$/, "");
   if (!q || q.includes(";") || q.includes("$")) return false;
   return READ_START.test(q) && !WRITES.test(q);
 }

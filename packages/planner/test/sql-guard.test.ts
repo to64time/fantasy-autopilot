@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gmSubmitSql, type GmSession } from "../src/nba/gm-session";
 // The repo's hook on Supabase's execute_sql (audit S-01): plain JavaScript, so Claude Code can run it with no build.
 // @ts-expect-error no types for the hook file
-import { LOOKUP_TIMEOUT, decide, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
+import { LOOKUP_TIMEOUT, bare, decide, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
 
 const ask = (q: string) => expect(decide(q).permissionDecision, q).toBe("ask");
 const allow = (q: string) => expect(decide(q).permissionDecision, q).toBe("allow");
@@ -11,7 +11,7 @@ describe("the SQL guard (Kyle, Dec 21 2026: ask before a command on the live dat
   it("lets one read-only statement run", () => {
     allow("select 1");
     allow("SELECT id, status, updated_at FROM actions WHERE league_id = 'hawks' ORDER BY created_at DESC LIMIT 20;");
-    allow("with a as (select * from snapshots where kind = 'update me; drop table x') select count(*) from a");
+    allow("with a as (select * from snapshots where kind = 'update me, drop table x') select count(*) from a");
     allow("explain select * from actions -- delete nothing\n");
     allow("select note from action_events where note like '%insert%'");
   });
@@ -31,6 +31,46 @@ describe("the SQL guard (Kyle, Dec 21 2026: ask before a command on the live dat
     ask("truncate snapshots");
     ask("");
     expect(decide(undefined as unknown as string).permissionDecision).toBe("ask");
+  });
+  it("reads the text the way the server does: a quote in a comment, an escape or a quoted name hides nothing (audit S-02)", () => {
+    // Each was answered "allow" before (re-run Dec 23 2026): the old blanking took a stretch of real commands for quoted
+    // text, and the `commit` (or `rollback`, `end`) after it left the read-only wrapper, so what followed ran as the full
+    // login with no prompt.
+    const hidden = [
+      "select 1 /* ' */; commit; delete from actions where id = 'x'; select 1 /* ' */",
+      "select 1 -- '\n; commit; update settings set x = 1; select 1 -- '",
+      "select E'\\''; commit; delete from actions; select 'x'",
+      "select 1 as \"'\"; commit; delete from actions; select 1 as \"'\"",
+      "select 1 /* ' */; rollback; delete from actions where id = 'x'; select 1 /* ' */",
+      "select 1 /* ' */; end; delete from actions where id = 'x'; select 1 /* ' */",
+      "select '$a$', 1; commit; delete from actions; select '$a$'",
+      // One statement, a function hidden the same ways.
+      "select '$a$', pg_terminate_backend(1), '$a$'",
+      "select 1 /* ' */, pg_terminate_backend(1) /* ' */",
+      "select 1 -- '\n, pg_terminate_backend(1) -- '",
+      "select 1 as \"pg_terminate_backend\"(1)",
+      "select \"pg_terminate_backend\"(1)",
+      "select 1 /* /* nested */ , pg_terminate_backend(1) */",
+    ];
+    for (const q of hidden.slice(0, -1)) ask(q);
+    // A nested comment hides it from the server too, so that one is a harmless read.
+    allow(hidden.at(-1)!);
+    // A semicolon anywhere but at the end asks, whatever the quotes around it: a single statement has none.
+    ask("select 'a;b'");
+    ask("select 1; -- the end");
+    ask("select 1;;");
+    allow("select 1;");
+    allow("select 1 ;  \n");
+    // Texts the server reads the same way are still plain reads.
+    allow("select 'it''s', \"Team\" from \"leagues\" -- newest\n");
+    allow("select $q$ no semicolon, a quote ' and -- here $q$");
+    expect(bare("select 'x' /* a /* b */ c */ , 1")).toBe("select ''   , 1");
+    // Anything the guard cannot read like the server asks: a backslash, an unclosed text, a quote in a comment.
+    ask("select 'a\\b'");
+    ask("select 'unclosed");
+    ask("select 1 /* never closed");
+    ask("select 1 -- Kyle's note");
+    expect(bare("select 'unclosed")).toBeUndefined();
   });
   it("runs a read as a lookup: read-only, as fa_lookup, time-limited, every other field of the call kept", () => {
     const read = "select id, status from actions where league_id = 'hawks' -- newest first\norder by created_at desc limit 5";
