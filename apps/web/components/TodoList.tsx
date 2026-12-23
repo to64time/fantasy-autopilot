@@ -1,4 +1,5 @@
 import { DecisionButtons } from "@/components/DecisionButtons";
+import { SlackMessageQuote } from "@/components/SlackMessageQuote";
 import type { TodoItem } from "@/lib/todo";
 import { when } from "@/lib/format";
 import { actUrl } from "@/lib/act";
@@ -22,6 +23,7 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
         <div className="ctx">{item.context}</div>
         <div className="title">{item.title}</div>
         {item.detail ? <div className="detail">{item.detail}</div> : null}
+        {item.message ? <SlackMessageQuote message={item.message} /> : null}
       <div className="row" style={{ marginTop: 8 }}>
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>

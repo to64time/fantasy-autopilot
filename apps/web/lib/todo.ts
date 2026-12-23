@@ -29,11 +29,36 @@ export interface TodoItem {
   blocking?: boolean;
   /** A scan's finding: the site shows its Clear button. */
   scanHitId?: string;
+  /** A message the move sends from Kyle's Slack: shown in full with who gets it, beside its Approve (audit U-02). */
+  message?: SlackMessage;
+}
+
+/** A Slack DM a move sends as Kyle: who gets it and every word of it. */
+export interface SlackMessage {
+  to: string;
+  text: string;
+}
+
+/**
+ * The message a move sends from Kyle's Slack, when it sends one (audit Dec 22 2026, U-02): the trade agent's pitches,
+ * the counter and GM-session replies, Ask Memphis, Gwinnett's pitches (the worker's pitch-send.ts `recordPitch`: the
+ * payload's `channel: "slack-dm"`, `text`, `team` and, for Gwinnett, `toName`). The words are the payload's own, the ones
+ * the sender posts; the explanation's copy only when the payload has none.
+ */
+export function slackMessageOf(a: { payload?: unknown; explanation?: unknown }): SlackMessage | undefined {
+  const p = (a.payload ?? {}) as { channel?: unknown; text?: unknown; team?: unknown; toName?: unknown; ask?: unknown };
+  if (p.channel !== "slack-dm") return undefined;
+  const text = typeof p.text === "string" && p.text.trim() ? p.text : (a.explanation as { message?: unknown } | null)?.message;
+  if (typeof text !== "string" || !text.trim()) return undefined;
+  const team = typeof p.team === "string" && p.team ? p.team : undefined;
+  const name = typeof p.toName === "string" && p.toName ? p.toName : undefined;
+  const to = name && team ? `${name} (${team})` : (name ?? team ?? "the other owner");
+  return { to: Array.isArray(p.ask) ? `${to}, the commissioner` : to, text };
 }
 
 export interface TodoInput {
   leagues: ReadonlyArray<{ id: string; name: string }>;
-  actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
+  actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; payload?: unknown; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
   /** Each move's newest ledger note (a hold, a failure's reason). */
   notes: ReadonlyMap<string, { note: string; at: Date }>;
   exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date; blocks?: unknown }>;
@@ -174,7 +199,8 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
   const holds: HoldState = { pauses: input.pauses ?? [], exceptions: input.exceptions, platforms: input.platforms ?? new Map(), names: name };
   for (const a of input.actions) {
     const executable = input.canRun ? input.canRun(a.leagueId, a.type) : true;
-    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable };
+    const message = slackMessageOf(a);
+    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable, ...(message ? { message } : {}) };
     const gain = moveGain(a);
     const raw = input.notes.get(a.id)?.note;
     const note = raw ? readableNote(raw) : undefined;
