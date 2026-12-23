@@ -85,6 +85,7 @@ const EXCEPTION_TITLES: Record<string, string> = {
   "fods-read-failed": "The FODS salary read is failing",
   "jobs-stopped": "The scheduled jobs stopped",
   "ladder-drift": "Move levels differ from leagues.json",
+  "fantrax-user-agent": "The Fantrax browser has no user agent set",
   "browserless-budget": "Browserless units are running low",
 };
 

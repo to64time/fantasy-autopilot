@@ -58,3 +58,12 @@ describe("a Hawks plan run skipped for Browserless (audit R-01)", () => {
     await close();
   });
 });
+
+describe("the Fantrax browser's user agent (audit X-14)", () => {
+  it("says so when none is set, and nothing when one is", async () => {
+    const { fantraxAgentNotice, FANTRAX_AGENT_NOTICE } = await import("../src/lib/hawks-skip");
+    expect(fantraxAgentNotice(undefined)).toMatch(new RegExp(`^${FANTRAX_AGENT_NOTICE}`));
+    expect(fantraxAgentNotice("  ")).toBeDefined();
+    expect(fantraxAgentNotice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBeUndefined();
+  });
+});

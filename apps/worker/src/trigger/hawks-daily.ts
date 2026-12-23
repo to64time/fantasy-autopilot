@@ -40,7 +40,7 @@ import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
 import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
-import { BROWSER_NOTICE_START, BROWSER_UNAVAILABLE, browserSkip, browserSkipsToday } from "../lib/hawks-skip";
+import { BROWSER_NOTICE_START, BROWSER_UNAVAILABLE, FANTRAX_AGENT_KIND, FANTRAX_AGENT_NOTICE, browserSkip, browserSkipsToday, fantraxAgentNotice } from "../lib/hawks-skip";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -226,6 +226,14 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // The read went through: the "Browserless unavailable" notice closes itself, so the next outage is news again
     // (audit R-01: nothing closed it, and every later skip found it open and said nothing).
     await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, BROWSER_UNAVAILABLE, "a later Fantrax read went through (closed by itself)").catch((e: unknown) => logger.warn("browser-unavailable notice not closed", { error: (e as Error).message }));
+    // The browser's user agent (audit X-14): unset, Fantrax sees headless Chrome. One notice that holds nothing.
+    try {
+      const agent = fantraxAgentNotice(env.fantraxUserAgent());
+      if (agent) await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: FANTRAX_AGENT_KIND, dedupeOn: FANTRAX_AGENT_NOTICE, message: agent, blocks: false });
+      else await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, FANTRAX_AGENT_KIND, "FANTRAX_USER_AGENT is set (closed by itself)");
+    } catch (e) {
+      logger.warn("user agent notice failed", { error: (e as Error).message });
+    }
     for (const o of opponents) {
       if (o.roster) continue;
       // Fantrax ignored the teamId (answered another team) or the read failed: the newest verified roster on record.

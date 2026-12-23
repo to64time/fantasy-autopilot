@@ -50,3 +50,15 @@ export async function browserSkipsToday(db: Db, leagueId: string, task: string, 
     .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${task}`), eq(snapshots.leagueId, leagueId), eq(snapshots.periodKey, localParts(now, tz).date)));
   return rows.filter((r) => (r.payload as HeartbeatPayload).outcome === SKIP_OUTCOME).length;
 }
+
+/** The kind and opening words of the notice that Fantrax sees a headless browser's own user agent (audit X-14). */
+export const FANTRAX_AGENT_KIND = "fantrax-user-agent";
+export const FANTRAX_AGENT_NOTICE = "FANTRAX_USER_AGENT is not set on Trigger.dev";
+/**
+ * What to say when no user agent is set for the Fantrax browser: it then presents itself as headless Chrome, the first
+ * thing a site screening for automation would match. Undefined when one is set. The notice holds nothing.
+ */
+export function fantraxAgentNotice(userAgent: string | undefined): string | undefined {
+  if (userAgent?.trim()) return undefined;
+  return `${FANTRAX_AGENT_NOTICE}, so the cloud browser tells Fantrax it is headless Chrome. Set it to your own Chrome's user agent (chrome://version, not a secret; docs/SETUP.md §8) and redeploy. Lineups keep saving meanwhile.`;
+}
