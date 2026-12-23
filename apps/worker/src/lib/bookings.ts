@@ -186,6 +186,9 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
 export const LOCK_CHECK_LEAD_MINUTES = 30;
 export const FINAL_LOCK_CHECK_LEAD_MINUTES = 10;
 
+/** A lock check's name on its booking and on its heartbeat: the watchdog matches the two (audit R-19). */
+export const lockCheckReason = (slot: string, final: boolean): string => (final ? `Final lock check ${slot}` : `Lock check ${slot}`);
+
 export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = LOCK_CHECK_LEAD_MINUTES): Array<Booking & { lockAt: Date; slot: string }> {
   const out: Array<Booking & { lockAt: Date; slot: string }> = [];
   for (const b of bookings) {
@@ -198,7 +201,7 @@ export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagu
     const slot = lockSlot.games;
     // The 30-minute check keeps its key; the final one (10 minutes, Nov 22 2026) has its own.
     const key = minutesBefore === LOCK_CHECK_LEAD_MINUTES ? "lock-check" : `lock-check-${minutesBefore}`;
-    out.push({ at, lockAt, slot, reason: minutesBefore === LOCK_CHECK_LEAD_MINUTES ? `Lock check ${slot}` : `Final lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
+    out.push({ at, lockAt, slot, reason: lockCheckReason(slot, minutesBefore !== LOCK_CHECK_LEAD_MINUTES), week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
   }
   return out;
 }

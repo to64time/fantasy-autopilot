@@ -338,3 +338,11 @@ describe("baseballReportBooking: the Sunday Gwinnett report (Kyle, Dec 11 2026)"
     expect(baseballReportBooking(new Date("2026-12-14T02:30:00Z"), tz)).toBeUndefined(); // Sunday 6:30 PM
   });
 });
+
+describe("a lock check's name (audit R-19)", () => {
+  it("names the two checks as their bookings do", async () => {
+    const { lockCheckReason } = await import("../src/lib/bookings");
+    expect(lockCheckReason("CAR@GB", false)).toBe("Lock check CAR@GB");
+    expect(lockCheckReason("CAR@GB", true)).toBe("Final lock check CAR@GB");
+  });
+});

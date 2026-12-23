@@ -235,7 +235,7 @@ export const dailyPlanner = schedules.task({
           for (const [minutes, final] of [[LOCK_CHECK_LEAD_MINUTES, false], [FINAL_LOCK_CHECK_LEAD_MINUTES, true]] as const) {
             for (const c of lockCheckBookings(bookings, now, league.id, minutes)) {
               const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
-              await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey });
+              await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, reason: c.reason, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey });
               booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
             }
           }

@@ -38,9 +38,9 @@ import { and, desc, eq, gte, lt } from "drizzle-orm";
 export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
 /** The jobs whose runs the watchdog checks; others may record heartbeats too. */
-export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup"] as const;
+export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup", "lineup-lock-check"] as const;
 /** What a watched run is called in a gap. A task not listed goes by its id. */
-export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup" };
+export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup", "lineup-lock-check": "Lock check" };
 
 /**
  * A feed the watchdog follows by its own heartbeats (audit R-04): a task with no booking, started by another job on a
@@ -72,6 +72,11 @@ export const GRADE_WEEK_DUE = "08:30";
 export const PLANNER_DUE = "05:30";
 /** A booked run is late when it has not finished this long after its time … */
 export const RUN_GRACE_MS = 30 * 60_000;
+/**
+ * … except a run whose warning must land before its event (audit R-19): the lock checks run 30 and 10 minutes before a
+ * kickoff, so a missed one is told at the next quarter hour, not after the lock.
+ */
+export const RUN_GRACE_BY_TASK: Readonly<Record<string, number>> = { "lineup-lock-check": 5 * 60_000 };
 /** … and its heartbeat counts when it is this close to the booked time. */
 export const RUN_EARLY_MS = 5 * 60_000;
 export const RUN_LATE_MS = 60 * 60_000;
@@ -192,7 +197,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     seen.add(key);
     const at = new Date(b.at);
     const age = now.getTime() - at.getTime();
-    if (age < RUN_GRACE_MS || age > RUN_LOOKBACK_MS) continue;
+    if (age < (RUN_GRACE_BY_TASK[b.task] ?? RUN_GRACE_MS) || age > RUN_LOOKBACK_MS) continue;
     // The run's own heartbeat: the same reason too (audit BUG-164: a Sunday's second T-90, or a Hawks pre-tip run,
     // finishing within the hour used to stand in for a run that failed). Each booked run passes its reason to the job,
     // and `withHeartbeat` records it.
@@ -209,6 +214,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
         leagueId: b.league === "all" ? null : b.league,
         title: `${taskLabel(b.task)}: a run did not finish`,
         message: `${taskLabel(b.task)} "${b.reason}" booked for ${clock(at, tz)} PT on ${localParts(at, tz).date} did not finish (no heartbeat).`,
+        ...(b.task === "lineup-lock-check" ? { detail: "This is the reminder before a kickoff: check on Yahoo that your lineup is saved." } : {}),
         // A run is booked inside the quiet hours only for an early lock (a London Sunday's T-90, an early tip-off):
         // the warning cannot wait for 7 AM.
         dueBy: at,
