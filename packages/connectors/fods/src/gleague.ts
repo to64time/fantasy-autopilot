@@ -182,8 +182,8 @@ export type PlaceBidResult =
 
 /**
  * Bid on one G-League free agent for the Hawks. Read the page (searched by name) first: nothing is posted when free
- * agency is closed, the player is not on the page, the page's bid team is not the Hawks, the Hawks already lead (at
- * this amount or more: nothing to do), the amount is under the page's minimum (high + $1,000), off the $1,000 steps,
+ * agency is closed, the player is not on the page, the page's bid team is not the Hawks, the Hawks already lead (at any
+ * amount: a bid over the Hawks' own lead only spends more and restarts the clock, audit X-15), the amount is under the page's minimum (high + $1,000), off the $1,000 steps,
  * over the cap, or over the budget FODS shows available. After the post the page is read again: `confirmed` only when
  * the Hawks show as the leader at the amount.
  */
@@ -198,8 +198,9 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (!found) return { outcome: "failed", posted: false, reason: `${input.name} is not on FODS's G-League free-agent page (signed, removed, or another name); nothing was posted` };
   const { row } = found;
   const ours = (r: GleagueFaRow) => r.mine === true || r.leader === input.ownTeamName;
-  if (ours(row) && row.high >= input.amount) {
-    return { outcome: "confirmed", posted: false, playerId: row.id, amount: row.high, ...(row.expires ? { expires: row.expires } : {}), verifiedAt: new Date(), note: `the Hawks already lead at $${row.high.toLocaleString("en-US")} (nothing posted)` };
+  if (ours(row)) {
+    const under = row.high < input.amount ? `; the approved $${input.amount.toLocaleString("en-US")} is not needed` : "";
+    return { outcome: "confirmed", posted: false, playerId: row.id, amount: row.high, ...(row.expires ? { expires: row.expires } : {}), verifiedAt: new Date(), note: `the Hawks already lead at $${row.high.toLocaleString("en-US")} (nothing posted${under})` };
   }
   const min = row.high + GLEAGUE_STEP;
   if (input.amount % GLEAGUE_STEP !== 0) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is not in $1,000 steps; nothing was posted` };

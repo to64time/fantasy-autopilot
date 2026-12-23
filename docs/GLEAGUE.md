@@ -91,6 +91,8 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   opened the page (nothing posted), the failure keeps the high bid FODS showed (`priceMoved`), the player is not left
   alone for three days, and the next hour raises over that price, inside the cap. "Already been won" and Kyle's Reject
   still leave him alone. Every "let go" says why in true words (`pendingDetail`), never "a bid waits for Kyle" unless one does.
+- **Never over the Hawks' own lead** (X-15): when the page shows the Hawks on top at any amount, the bid is confirmed
+  with nothing posted (a bid over their own lead only spends more and restarts the 24 hours).
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

@@ -109,6 +109,14 @@ describe("placeGleagueBid", () => {
     expect(b.posts).toEqual([]);
   });
 
+  it("never outbids the Hawks' own lead, whatever the approved amount (audit X-15)", async () => {
+    // A $3,000 raise was approved; Kyle bid $2,000 by hand since, and the Hawks lead.
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalLed(2_000) });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 3_000 });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: false, amount: 2_000, note: "the Hawks already lead at $2,000 (nothing posted; the approved $3,000 is not needed)" });
+    expect(b.posts).toEqual([]);
+  });
+
   it("posts nothing under the page's minimum, off the steps, over the cap, or over the budget", async () => {
     const led = lawalLed(2_000).replace("Atlanta Hawks (you)", "Sacramento Kings");
     for (const [page, amount, max, why] of [
