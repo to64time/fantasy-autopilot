@@ -14,7 +14,7 @@ import { type SlotChange, describeMergeConflict, mergeApprovedLineup } from "./l
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { buildLineupBody, normalizeSlot, parseRosterForm } from "./roster-form";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
-import { resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
+import { resolveUrl, teamPageUrl, type YahooLeagueRef, yahooPostRefusal } from "./urls";
 
 export interface SetLineupInput {
   ref: YahooLeagueRef;
@@ -108,6 +108,9 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   if (!built.ok) return { outcome: "failed", posted: false, url, reason: "could not build the save request", detail: built.problems };
 
   const postUrl = resolveUrl(url, form.action);
+  // Only this team's roster form (audit S-04): a form naming any other address posts nothing.
+  const refused = yahooPostRefusal(input.ref, postUrl, ["editroster"]);
+  if (refused) return { outcome: "failed", posted: false, url, reason: `not saved: the roster form posts to ${refused}`, detail: { postUrl } };
   await input.beforePost?.();
   try {
     const resp = await browser.post(postUrl, built.body);
