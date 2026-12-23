@@ -146,14 +146,26 @@ morning of the year) checks the dates in its one MLB connection (no unit more), 
   happen that year, with MLB's new dates when they read, until a chat on the repo moves `season`, `regularSeason`,
   `ratesPath` and `pitching.matchupsPath` (with that season's day rates and matchup file).
 
+- Before Opening Day (from Feb 1, and in the spring check), the day rates against the player values (audit H-17):
+  rates made before `fixtures/models/mlb-values-<season>.json`'s `modelDate` mean the lineups, call-ups and pickups
+  would run on older projections than the report, rivals, deadline and money pages; a chat reruns
+  `pnpm baseball:rates` on the values' tables.
+
 Each is a non-blocking exception `gwinnett-season-dates` and one push to the lineup page; while it stands open, or
-for a week after it is closed, it is not told again.
+for a week after it is closed, it is not told again. The rates, values and matchup files are read by their shape
+(`parseDayRatesFile`, `parseMlbValuesFile`, `parseMatchupFile`): a file of the wrong shape fails the run, naming the
+field, where a type cast let it run on as missing numbers.
 
 ## What is not done (yet)
 
 - **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and
   a refreshed projection are the next step; until then rerun `pnpm baseball:rates` on the projection thread's newer
   files and commit.
+- **The rates are still the Dec 11 values** (audit H-17, Dec 23 2026): the Dec 17 refit's tables
+  (`/mnt/project-files/mlb-valuation/values-v3/`) give a median 37 points less a player, 17 tests pin the Dec 11
+  numbers, and 94 rostered players (8 of Gwinnett's minor leaguers, each under one projected start) drop out of the
+  rates, so the news watch finds them by a name search. The rebuild waits for Kyle; the check above tells him from
+  Feb 1 until it is done.
 - **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
   (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.

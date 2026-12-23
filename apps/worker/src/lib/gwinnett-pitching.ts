@@ -23,6 +23,7 @@ import {
   contextTerm,
   matchupContext,
   matchupNote,
+  parseMatchupFile,
   pitchingWeekPushText,
   planPitchingWeek,
   projectStarts,
@@ -48,7 +49,7 @@ export interface PitchingConfig {
 
 let fileCache: { path: string; file: MatchupFile } | undefined;
 export function matchupFile(path: string, read: (p: string) => string = (p) => readFileSync(repoFile(p), "utf8")): MatchupFile {
-  if (fileCache?.path !== path) fileCache = { path, file: JSON.parse(read(path)) as MatchupFile };
+  if (fileCache?.path !== path) fileCache = { path, file: parseMatchupFile(JSON.parse(read(path)), path) };
   return fileCache.file;
 }
 

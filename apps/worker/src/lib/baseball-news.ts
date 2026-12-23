@@ -42,7 +42,20 @@ import type { DayRates } from "@fa/planner/mlb-lineup";
 import { BASEBALL_NEWS_KIND, type BaseballNews, type NewsConfig, type WatchCandidate, buildBaseballNews, buildWatchList, parseNewsConfig, pickSearchHit, rosterCandidates } from "@fa/planner/mlb-news";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
-import { GWINNETT, type GwinnettLineupConfig, gwinnettLineupConfig, gwinnettRates, gwinnettSeasonDatesCheck, gwinnettSeasonUrl, parseMlbSeasonDates, raiseGwinnettSeasonDates, seasonDatesToRead } from "./gwinnett";
+import {
+  GWINNETT,
+  type GwinnettLineupConfig,
+  type SeasonDatesAlert,
+  gwinnettLineupConfig,
+  gwinnettRates,
+  gwinnettRatesCheck,
+  gwinnettSeasonDatesCheck,
+  gwinnettSeasonUrl,
+  gwinnettValuesDate,
+  parseMlbSeasonDates,
+  raiseGwinnettSeasonDates,
+  seasonDatesToRead,
+} from "./gwinnett";
 
 export { BASEBALL_NEWS_KIND } from "@fa/planner/mlb-news";
 export const BASEBALL_NEWS_TASK = "baseball-news";
@@ -90,10 +103,10 @@ export function newsConfig(read: Read = readRepo): NewsConfig {
 }
 
 /** The lineups config's season and its dates (leagues/baseball/lineups.json); undefined when it does not read. */
-function lineupSeason(read: Read): Pick<GwinnettLineupConfig, "season" | "regularSeason"> | undefined {
+function lineupSeason(read: Read): Pick<GwinnettLineupConfig, "season" | "regularSeason" | "ratesPath"> | undefined {
   try {
     const c = gwinnettLineupConfig(() => read("leagues/baseball/lineups.json"));
-    return { season: c.season, regularSeason: c.regularSeason };
+    return { season: c.season, regularSeason: c.regularSeason, ratesPath: c.ratesPath };
   } catch {
     return undefined;
   }
@@ -184,8 +197,8 @@ export interface RunNewsDeps {
   /** The season dates check's push (audit R-23); by default `notify`. */
   alert?: (p: { title: string; body: string }) => Promise<void>;
   read?: Read;
-  /** The day rates (FODS id → MLBAM id); by default the lineups config's file. */
-  rates?: Pick<DayRates, "byFods">;
+  /** The day rates (FODS id → MLBAM id, and the file's date); by default the lineups config's file. */
+  rates?: Pick<DayRates, "byFods" | "madeAt">;
   warn?: (m: string, d?: Record<string, unknown>) => void;
   /** Read again even when this slot's read is saved (a request by hand). */
   force?: boolean;
@@ -314,9 +327,20 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
   if (lineupCfg && datesSeason !== undefined) {
     // The config's season over with a new one coming is told even when MLB's answer was not read.
     const mlb = take(urls.season, "MLB's season dates", (j) => parseMlbSeasonDates(j, datesSeason));
+    const alerts: SeasonDatesAlert[] = [];
     const dates = gwinnettSeasonDatesCheck(lineupCfg, day, mlb);
+    if (dates) alerts.push(dates);
+    // Before the config's Opening Day, the day rates against the player values too (audit H-17).
+    if (datesSeason === lineupCfg.season) {
+      try {
+        const stale = gwinnettRatesCheck(lineupCfg, rates.madeAt, gwinnettValuesDate(lineupCfg.season, read));
+        if (stale) alerts.push(stale);
+      } catch (e) {
+        warn("gwinnett day rates: the values file did not read", { error: (e as Error).message });
+      }
+    }
     const alert = deps.alert ?? ((p: { title: string; body: string }) => deps.notify({ ...p, priority: 4, noticeId: `gwinnett-season-dates-${day}` }));
-    if (dates) await raiseGwinnettSeasonDates(db, dates, now, alert).catch((e: unknown) => warn("gwinnett season dates: the alert failed", { error: (e as Error).message }));
+    for (const a of alerts) await raiseGwinnettSeasonDates(db, a, now, alert).catch((e: unknown) => warn("gwinnett season dates: the alert failed", { error: (e as Error).message }));
   }
   if (urls.search.length) watch = buildWatchList(candidates, { byFods, resolved });
   if (!transactions && !espn && !where) throw new Error(`nothing read: ${missed.map((m) => `${m.what}: ${m.error}`).join("; ")}`);

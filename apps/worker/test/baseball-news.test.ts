@@ -232,6 +232,13 @@ describe("the season dates check in the morning read (audit R-23)", () => {
       await runBaseballNews(db, { now: at("2027-02-10T19:00:00Z"), fetchJsons, notify: async () => undefined, alert: async (p) => void told.push(p), read, rates: { byFods: RATES } });
       expect(told.map((t) => t.title)).toEqual(["Gwinnett: MLB's Opening Day moved"]);
       expect(told[0]!.body).toMatch(/Opening Day is now 2027-03-25 \(the config says 2027-03-24\)/);
+      // The day rates made before the player values are told too (audit H-17), once.
+      const values = JSON.stringify({ season: 2027, modelDate: "2026-12-17", model: "test", sources: {}, replacement: {}, players: {} });
+      const withValues = (path: string) => (path === "fixtures/models/mlb-values-2027.json" ? values : read(path));
+      for (const day of ["2027-02-11", "2027-02-12"]) {
+        await runBaseballNews(db, { now: at(`${day}T19:00:00Z`), fetchJsons, notify: async () => undefined, alert: async (p) => void told.push(p), read: withValues, rates: { byFods: RATES, madeAt: "2026-12-11" } });
+      }
+      expect(told.map((t) => t.title)).toEqual(["Gwinnett: MLB's Opening Day moved", "Gwinnett: the day rates are older than the values"]);
     } finally {
       await h.close();
     }

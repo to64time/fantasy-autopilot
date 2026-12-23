@@ -1596,7 +1596,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `ilStandings`: the IL as it stands from that read, today's moves winning, for the IL moves since audit R-12), both
   under `SOURCES.mlbStatsApi`'s terms.
 - `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
-  appearance), `readDayRates`, `rateFor` (FODS id, else MLBAM id, else a name one player holds: the lineup, the IL
+  appearance), `readDayRates`, `parseDayRatesFile` (the rates file by its shape, audit H-17: `mlb/file-check.ts`
+  `checkedFile`, also behind `parseMlbValuesFile` and `parseMatchupFile`), `rateFor` (FODS id, else MLBAM id, else a name one player holds: the lineup, the IL
   moves and the call-ups find a player the same way since audit H-16), `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
   probable, an RP by appearance rate), `mlbAway` (audit D-18: MLB's IL, the minors or no club → 0 unless in today's
   posted order or a probable; today's MLB move wins over the roster read), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
@@ -1613,7 +1614,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
   `runGwinnettSpring`, the call-ups only, snapshot `gwinnett-roster-check`, MLB's Opening Day checked against the
   config, exception `gwinnett-season-dates`), `seasonDatesToRead` / `gwinnettSeasonDatesCheck` /
-  `raiseGwinnettSeasonDates` (audit R-23: from Feb 1 the news watch's morning read checks MLB's dates for the config's
+  `raiseGwinnettSeasonDates`, `gwinnettRatesCheck` (audit H-17: the day rates made before the player values, told with
+  the same checks before Opening Day) (audit R-23: from Feb 1 the news watch's morning read checks MLB's dates for the config's
   season and, once the config's season is a past year, says it has run out; at most one push a week while it stands), `gwinnettFollowUps` (2-hour slates, 40 min ahead; with more slates than runs, the slates with the most of
   Gwinnett's players, audit D-19), `gwinnettEarlyBooking` (audit D-21: the morning run, and the spring check on Opening
   Day's eve, read tomorrow's schedule in the same MLB connection and book a run 40 minutes before a first pitch earlier
@@ -1633,7 +1635,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   game of every day; `parseMlbSchedule` is it filtered to one `officialDate`), `MlbGame.venueId`, `TeamDay.venues` and
   `TeamDay.starts` (each probable's opponent, home, venue); `mlb/team-stats.ts`: `mlbTeamSplitsUrl`,
   `parseMlbTeamSplits` (the 30 clubs' batting vs left and right, in the matchup study's counts).
-- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types, `offenseFeatures` /
+- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types and `parseMatchupFile`, `offenseFeatures` /
   `matchupContext` / `contextTerm` (the study's features and the adopted arm's term; parity with Python checked on
   `fixtures/baseball/mlb/matchup-parity.json`), `clubGames`, `projectStarts` (announced probables, then each rotation
   carried forward, weighted by the study's hit rates), `fillPitcherSlots` (greedy on a transversal matroid, exact),
@@ -1650,7 +1652,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `studies/pitching_matchups_v1.py` (pre-registered).
 
 ### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
-- `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property
+- `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `parseMlbValuesFile` (the values file by its shape;
+  the worker's `mlbValues` throws on a file that is there and not of it, audit H-17), `hungarian` (maximum-weight assignment, a property
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
   `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
   an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model

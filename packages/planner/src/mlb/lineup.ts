@@ -23,6 +23,8 @@
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { type MlbRosterEvent, type MlbWhere, mlbTeamId, type TeamDay } from "@fa/ingest";
 import { BENCH, type Ruleset, type SlotAssignment } from "@fa/rules";
+import { z } from "zod";
+import { ISO_DAY, checkedFile } from "./file-check";
 
 /** FODS's Lineup page, as `@fa/connector-fods` parses it (structural: the planner depends on no connector). */
 export interface LineupPageRow {
@@ -80,6 +82,23 @@ export interface DayRatesFile {
   rows: ReadonlyArray<readonly (string | number | null)[]>;
 }
 export const DAY_RATE_COLUMNS = ["fodsId", "mlbam", "name", "role", "eligible", "pts", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"] as const;
+
+const DAY_RATES_SHAPE = z
+  .object({
+    version: z.string().min(1),
+    season: z.number().int(),
+    source: z.string(),
+    madeAt: z.string().regex(ISO_DAY),
+    columns: z.array(z.string()),
+    rows: z.array(z.array(z.union([z.string(), z.number(), z.null()]))),
+  })
+  .refine((f) => DAY_RATE_COLUMNS.every((c) => f.columns.includes(c)), { message: `the columns must include ${DAY_RATE_COLUMNS.join(", ")}`, path: ["columns"] })
+  .refine((f) => f.rows.every((r) => r.length === f.columns.length), { message: "every row has one value per column", path: ["rows"] });
+
+/** The rates file checked against its shape (audit H-17); `what` names it in the error. */
+export function parseDayRatesFile(json: unknown, what = "the day rates file"): DayRatesFile {
+  return checkedFile<DayRatesFile>(DAY_RATES_SHAPE, json, what);
+}
 
 /** Plate appearances in a start (a regular's average, about 4.2: a lineup turns over 4-5 times). */
 export const PA_PER_START = 4.2;
@@ -159,6 +178,8 @@ export function dayRatesFile(rows: readonly ValuesRow[], meta: { version: string
 export interface DayRates {
   version: string;
   source: string;
+  /** When the file was made (`pnpm baseball:rates`): checked against the player values' date (audit H-17). */
+  madeAt?: string;
   byFods: Map<string, DayRate>;
   byMlbam: Map<number, DayRate>;
   /** By name (lowercase, accents off), only names held by one player: the last resort for a row the others miss. */
@@ -207,7 +228,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
     names.set(k, [...(names.get(k) ?? []), d]);
   }
   const byName = new Map([...names].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]!]));
-  return { version: file.version, source: file.source, byFods, byMlbam, byName };
+  return { version: file.version, source: file.source, madeAt: file.madeAt, byFods, byMlbam, byName };
 }
 
 /**

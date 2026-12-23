@@ -49,7 +49,8 @@ import {
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
-import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
+import { MLB_VALUES_FILE, parseMlbValuesFile } from "@fa/planner/mlb-strength";
+import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type LineupPage, lineupPushText, parseDayRatesFile, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -123,7 +124,7 @@ export function gwinnettLineupConfig(read: () => string = () => readFileSync(rep
 
 let ratesCache: { path: string; rates: DayRates } | undefined;
 export function gwinnettRates(cfg: GwinnettLineupConfig): DayRates {
-  if (ratesCache?.path !== cfg.ratesPath) ratesCache = { path: cfg.ratesPath, rates: readDayRates(JSON.parse(readFileSync(repoFile(cfg.ratesPath), "utf8")) as DayRatesFile) };
+  if (ratesCache?.path !== cfg.ratesPath) ratesCache = { path: cfg.ratesPath, rates: readDayRates(parseDayRatesFile(JSON.parse(readFileSync(repoFile(cfg.ratesPath), "utf8")), cfg.ratesPath)) };
   return ratesCache.rates;
 }
 
@@ -777,6 +778,32 @@ export function gwinnettSeasonDatesCheck(cfg: Pick<GwinnettLineupConfig, "season
   };
 }
 
+/** The player values' date for `season` (`fixtures/models/mlb-values-<season>.json`); undefined when it is not there. */
+export function gwinnettValuesDate(season: number, read: (path: string) => string = (p) => readFileSync(repoFile(p), "utf8")): string | undefined {
+  let text: string;
+  try {
+    text = read(MLB_VALUES_FILE(season));
+  } catch {
+    return undefined;
+  }
+  return parseMlbValuesFile(JSON.parse(text), MLB_VALUES_FILE(season)).modelDate;
+}
+
+/**
+ * The day rates made before the player values the other baseball jobs run on (audit H-17): the lineups, call-ups and
+ * pickups would run on older projections than the report, rivals, deadline and money pages. Told from Feb 1 with the
+ * season dates check and in the spring check, so a chat reruns `pnpm baseball:rates` before Opening Day.
+ */
+export function gwinnettRatesCheck(cfg: Pick<GwinnettLineupConfig, "ratesPath">, ratesMadeAt: string | undefined, valuesDate: string | undefined): SeasonDatesAlert | undefined {
+  if (!ratesMadeAt || !valuesDate || ratesMadeAt >= valuesDate) return undefined;
+  const key = `Gwinnett's day rates (${cfg.ratesPath}, made ${ratesMadeAt}) are older than the player values (${valuesDate})`;
+  return {
+    key,
+    title: "Gwinnett: the day rates are older than the values",
+    message: `${key}: the lineups, call-ups and pickups would run on the older projections while the report, rivals, deadline and money pages use the newer. A chat on the repo reruns pnpm baseball:rates on the values' tables before Opening Day.`,
+  };
+}
+
 /** Raise the check's alert (never blocking) and push it when it is new; at most once a week while it stands. */
 export async function raiseGwinnettSeasonDates(db: Db, alert: SeasonDatesAlert, now: Date, notify: (p: { title: string; body: string }) => Promise<void>): Promise<boolean> {
   const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_SEASON_DATES, message: alert.message, blocks: false, dedupeOn: alert.key, dedupeSince: new Date(now.getTime() - 7 * 86_400_000) });
@@ -821,7 +848,16 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
     const mlbSeason = parseMlbSeasonDates(got.find((g) => g.url === urls[1])?.json, cfg.season);
     const mlbStart = mlbSeason?.start;
     const dates = gwinnettSeasonDatesCheck(cfg, date, mlbSeason);
-    if (dates) await raiseGwinnettSeasonDates(db, dates, now, (p) => deps.notify({ ...p, mode: "info", kind: GWINNETT_SEASON_DATES, priority: 4 })).catch((e: unknown) => deps.warn?.("gwinnett season dates: the alert failed", { error: (e as Error).message }));
+    const tell = (alert: SeasonDatesAlert) =>
+      raiseGwinnettSeasonDates(db, alert, now, (p) => deps.notify({ ...p, mode: "info", kind: GWINNETT_SEASON_DATES, priority: 4 })).catch((e: unknown) => deps.warn?.("gwinnett season dates: the alert failed", { error: (e as Error).message }));
+    if (dates) await tell(dates);
+    let stale: SeasonDatesAlert | undefined;
+    try {
+      stale = gwinnettRatesCheck(cfg, rates.madeAt, gwinnettValuesDate(cfg.season));
+    } catch (e) {
+      deps.warn?.("gwinnett day rates: the values file did not read", { error: (e as Error).message });
+    }
+    if (stale) await tell(stale);
     const callUps = cfg.callUps ? await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason: 1, now, date, cfg, deps }) : [];
     const away = players.filter((p) => p.status === "active" && p.mlbam !== undefined && (levels.get(p.mlbam)?.level === "minors" || levels.get(p.mlbam)?.level === "none"));
     const note = `${callUps.length} call-up${callUps.length === 1 ? "" : "s"} proposed` + (away.length ? `; on the 26-man but not on an MLB roster: ${away.map((p) => `${p.name} (${levels.get(p.mlbam!)!.level === "none" ? "no club" : "minors"})`).join(", ")}` : "");

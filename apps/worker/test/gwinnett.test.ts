@@ -18,7 +18,7 @@ import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gw
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
   GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, approvedLineupInstead, executeGwinnettSubmitted, gwinnettEarlyBooking, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
-  gwinnettSeasonDatesCheck, parseMlbSeasonDates, seasonDatesToRead,
+  gwinnettSeasonDatesCheck, parseMlbSeasonDates, seasonDatesToRead, gwinnettRatesCheck, gwinnettValuesDate,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -465,7 +465,9 @@ describe("call-ups", () => {
       // The next morning: the same move is open, so nothing new; the date's exception is told once.
       const again = await runGwinnettLineup(db, { ...deps, config: spring, fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/people") ? people : { seasons: [{ regularSeasonStartDate: "2026-12-21" }] } })) });
       expect(again.callUps).toEqual([]);
-      expect(pushes.filter((p) => p.kind === "gwinnett-season-dates")).toHaveLength(1);
+      expect(pushes.filter((p) => p.kind === "gwinnett-season-dates" && p.title === "Gwinnett: MLB's Opening Day moved")).toHaveLength(1);
+      // The committed day rates against the committed values (audit H-17): told at most once, whatever their dates.
+      expect(pushes.filter((p) => p.kind === "gwinnett-season-dates" && p.title === "Gwinnett: the day rates are older than the values").length).toBeLessThanOrEqual(1);
     } finally {
       await close();
     }
@@ -845,5 +847,24 @@ describe("the season dates (audit R-23)", () => {
     expect(parseMlbSeasonDates({ seasons: [{ seasonId: "2026", regularSeasonStartDate: "2026-03-26" }] }, 2027)).toBeUndefined();
     expect(parseMlbSeasonDates({ seasons: [{ seasonId: "2027", regularSeasonStartDate: "2027-03-25", regularSeasonEndDate: "2027-09-26" }] }, 2027)).toEqual({ season: 2027, start: "2027-03-25", end: "2027-09-26" });
     expect(parseMlbSeasonDates({ seasons: [] }, 2027)).toBeUndefined();
+  });
+});
+
+describe("the day rates against the player values (audit H-17)", () => {
+  it("are told when made before the values, and nothing when as new or when either date is missing", () => {
+    const at = { ratesPath: "leagues/baseball/day-rates-2027.json" };
+    const stale = gwinnettRatesCheck(at, "2026-12-11", "2026-12-17");
+    expect(stale!.title).toBe("Gwinnett: the day rates are older than the values");
+    expect(stale!.message).toMatch(/^Gwinnett's day rates \(leagues\/baseball\/day-rates-2027.json, made 2026-12-11\) are older than the player values \(2026-12-17\): .* reruns pnpm baseball:rates/);
+    expect([gwinnettRatesCheck(at, "2026-12-17", "2026-12-17"), gwinnettRatesCheck(at, undefined, "2026-12-17"), gwinnettRatesCheck(at, "2026-12-11", undefined)]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("read the values' date by the file's shape, and nothing when there is no file", () => {
+    const values = { season: 2027, modelDate: "2026-12-17", model: "test", sources: {}, replacement: {}, players: {} };
+    expect(gwinnettValuesDate(2027, () => JSON.stringify(values))).toBe("2026-12-17");
+    expect(gwinnettValuesDate(2027, () => { throw new Error("ENOENT"); })).toBeUndefined();
+    expect(() => gwinnettValuesDate(2027, () => JSON.stringify({ ...values, modelDate: "Dec 17" }))).toThrow(/mlb-values-2027.json is not of its shape: modelDate/);
+    // The committed rates name their date, the check's other half.
+    expect(gwinnettRates(cfg).madeAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

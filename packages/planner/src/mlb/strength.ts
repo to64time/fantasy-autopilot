@@ -13,7 +13,9 @@
  * a player the file does not know counts as replacement (0). Nothing here reads a site: the rosters are the stored
  * reads of the GM desk (`baseball-league-rosters`, `baseball-desk-read`).
  */
+import { z } from "zod";
 import type { BaseballRosterPage, BaseballRosterPlayer } from "./desk";
+import { ISO_DAY, checkedFile } from "./file-check";
 
 export const MLB_VALUES_FILE = (season: number) => `fixtures/models/mlb-values-${season}.json`;
 
@@ -48,6 +50,31 @@ export interface MlbValuesFile {
   freeAgents?: Record<string, MlbValue>;
   /** The first 8 characters of every FODS id rostered at the run: those players are never matched by name. */
   known?: string[];
+}
+
+const MLB_VALUE_SHAPE = z.object({
+  name: z.string(),
+  elig: z.array(z.string()),
+  hit: z.tuple([z.number(), z.number()]).optional(),
+  utPar: z.number().optional(),
+  pitchPar: z.number().optional(),
+  valueM: z.number().optional(),
+  prospect: z.object({ valueM: z.number(), level: z.string().optional(), org: z.string().optional(), age: z.number().optional() }).optional(),
+});
+const MLB_VALUES_SHAPE = z.object({
+  season: z.number().int(),
+  modelDate: z.string().regex(ISO_DAY),
+  model: z.string(),
+  sources: z.record(z.string(), z.string()),
+  replacement: z.record(z.string(), z.number()),
+  players: z.record(z.string(), MLB_VALUE_SHAPE),
+  freeAgents: z.record(z.string(), MLB_VALUE_SHAPE).optional(),
+  known: z.array(z.string()).optional(),
+});
+
+/** The values file checked against its shape (audit H-17); `what` names it in the error. */
+export function parseMlbValuesFile(json: unknown, what = "the player values file"): MlbValuesFile {
+  return checkedFile<MlbValuesFile>(MLB_VALUES_SHAPE, json, what);
 }
 
 /** A name as a match key: lower case, accents and punctuation gone, Jr./Sr./II/III dropped. */
