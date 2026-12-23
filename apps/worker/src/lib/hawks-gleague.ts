@@ -516,6 +516,8 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // after Resume plans again from FODS's page. A move that waits for his Approve is recorded as before.
   const blocking = await openExceptions(db, HAWKS);
   const notices: Array<{ id: string; title: string; body: string }> = [];
+  // The bids that went to FODS by themselves this run (by name key): the push says so, not "to approve" (audit U-06).
+  const wentAlone = new Set<string>();
   if (myTeamStale && myTeamRead) notices.push({ id: `stale:${myTeamRead.fetchedAt.toISOString()}`, title: "Hawks G League: no new bids until My Team is read", body: `FODS's My Team was last read ${myTeamStale}, so the plan makes no new bid, swap, drop or two-way switch on a roster that old; raises on bids you approved still answer their outbids. The nightly read tries again.` });
   const heldPlayers = new Set<string>();
   const subjectOf = (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>) =>
@@ -558,6 +560,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
       // The automatic ones are journaled when they go (audit X-10), like every other move the autopilot makes itself.
       const rule = policyNow === "auto" ? `the level for ${type} is auto` : type === "gleague_drop" ? "Kyle's rule: after a win past 10 the weakest bid signing goes by itself (front-office.json gLeague.autoSwap)" : "Kyle's rule: an outbid on a player he approved a bid on is answered by itself, inside the cap (front-office.json gLeague.autoRaise)";
       await journal("act", subject, [rule], payload, type, "auto", r.action.id);
+      if (type === "gleague_bid") wentAlone.add(nameKey(player));
       await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
     }
     else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
@@ -598,7 +601,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // A move held above is not on the to-do: the plan's push leaves it out (its own notice says why).
   const notHeld = <T extends { player: string }>(xs: T[]) => xs.filter((x) => !heldPlayers.has(nameKey(x.player)));
   const heldDrops = plan.drops ? notHeld(plan.drops) : undefined;
-  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: notHeld(plan.bids), twoWays: notHeld(plan.twoWays), ...(heldDrops ? { drops: heldDrops.length ? heldDrops : undefined } : {}) }) : undefined;
+  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: notHeld(plan.bids), twoWays: notHeld(plan.twoWays), ...(heldDrops ? { drops: heldDrops.length ? heldDrops : undefined } : {}) }, { auto: wentAlone }) : undefined;
   if (shown) {
     try {
       await deps.notify({ ...shown, path: "/" });

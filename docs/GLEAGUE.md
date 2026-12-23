@@ -119,6 +119,8 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **No new bid on an old My Team** (R-09): with My Team's last read over two days old (the drop check's limit), the plan
   makes no new bid, swap bid, drop or two-way switch and says when My Team was read; a raise on a bid Kyle approved
   still answers its outbid (its spot is already held). Kyle gets one push for that read.
+- **The push says what goes by itself** (U-06): a raise sent by itself is listed "Raising to $X on Y by itself (your
+  rule)" and in the title, and only the moves waiting on Kyle are counted "to approve".
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

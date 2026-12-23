@@ -183,6 +183,12 @@ describe("the plan", () => {
     expect(push?.title).toBe("Hawks G League: 1 bid to approve");
     expect(push?.body).toMatch(/Bid \$1,000 on Adama Bal/);
     expect(push?.body).toMatch(/nothing is placed on FODS without it/);
+    // A raise that goes by itself is said as such and not counted "to approve" (audit U-06).
+    const raised = plan({ candidates: [c("Adama Bal", 397)] });
+    const alone = gleaguePlanPush(raised, { auto: new Set([nameKey("Adama Bal")]) });
+    expect(alone?.title).toBe("Hawks G League: raising Adama Bal to $1,000 by itself");
+    expect(alone?.body).toMatch(/• Raising to \$1,000 on Adama Bal by itself \(your rule\)/);
+    expect(alone?.body).not.toMatch(/Approve/);
   });
 });
 

@@ -778,21 +778,34 @@ export function lastBidDay(deadline: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Kyle's push for the bids and switches waiting on him. */
-export function gleaguePlanPush(plan: GleaguePlan): { title: string; body: string } | undefined {
+/**
+ * Kyle's push for the plan's moves: the ones waiting on him counted "to approve", the ones that go by themselves (a
+ * drop after a win; a raise in `opts.auto`, by name key: the worker's, which knows the level) said as such (audit U-06:
+ * an auto raise was counted "to approve ... nothing is placed without it" while it was already on its way).
+ */
+export function gleaguePlanPush(plan: GleaguePlan, opts: { auto?: ReadonlySet<string> } = {}): { title: string; body: string } | undefined {
   const drops = plan.drops ?? [];
   if (!plan.bids.length && !plan.twoWays.length && !drops.length) return undefined;
+  const alone = plan.bids.filter((b) => opts.auto?.has(b.key));
+  const toApprove = plan.bids.filter((b) => !opts.auto?.has(b.key));
   const parts: string[] = [];
-  if (plan.bids.length) parts.push(`${plan.bids.length} bid${plan.bids.length > 1 ? "s" : ""}`);
+  if (toApprove.length) parts.push(`${toApprove.length} bid${toApprove.length > 1 ? "s" : ""}`);
   if (plan.twoWays.length) parts.push(`${plan.twoWays.length} two-way switch${plan.twoWays.length > 1 ? "es" : ""}`);
   const lines = [
     ...drops.map((d) => `• Dropping ${d.player} by itself: ${d.why}.`),
-    ...plan.bids.map((b) => `• Bid ${usd(b.amount)} on ${b.player}: ${b.why}.`),
+    ...alone.map((b) => `• Raising to ${usd(b.amount)} on ${b.player} by itself (your rule): ${b.why}.`),
+    ...toApprove.map((b) => `• Bid ${usd(b.amount)} on ${b.player}: ${b.why}.`),
     ...plan.twoWays.map((t) => `• Two-way: ${t.player}: ${t.why}.`),
     `G League: ${plan.spots.used} of ${plan.spots.max} spots${plan.spots.switching ? ` (${plan.spots.used - plan.spots.switching} after the two-way switches)` : ""}, ${plan.spots.leading} leading bid${plan.spots.leading === 1 ? "" : "s"}; ${usd(plan.money.spendable)} left to bid under the ${usd(plan.money.limit)} season limit.`,
-    ...(plan.bids.length || plan.twoWays.length ? ["Approve each on the to-do; nothing is placed on FODS without it."] : []),
+    ...(toApprove.length || plan.twoWays.length ? [alone.length || drops.length ? "Approve the others on the to-do; nothing else is placed on FODS without it." : "Approve each on the to-do; nothing is placed on FODS without it."] : []),
+    ...(alone.length ? [`The raise${alone.length > 1 ? "s go" : " goes"} to FODS by itself (your rule: an outbid on a bid you approved is answered, up to the cap).`] : []),
     ...(drops.length ? ["The drop goes to FODS by itself (your rule: a win past 10 drops the weakest bid signing, never a rookie deal)."] : []),
   ];
-  const title = parts.length ? `Hawks G League: ${parts.join(" and ")} to approve${drops.length ? `; dropping ${drops.map((d) => d.player).join(", ")}` : ""}` : `Hawks G League: dropping ${drops.map((d) => d.player).join(", ")} after a win`;
+  const byItself = [...alone.map((b) => `raising ${b.player} to ${usd(b.amount)}`), ...drops.map((d) => `dropping ${d.player}`)];
+  const title = parts.length
+    ? `Hawks G League: ${parts.join(" and ")} to approve${byItself.length ? `; ${byItself.join(", ")} by itself` : ""}`
+    : alone.length
+      ? `Hawks G League: ${byItself.join(", ")} by itself`
+      : `Hawks G League: dropping ${drops.map((d) => d.player).join(", ")} after a win`;
   return { title, body: lines.join("\n") };
 }

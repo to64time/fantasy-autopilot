@@ -563,7 +563,11 @@ describe("the run after the Dec 7 wins", () => {
       const raise = rows.find((x) => x.type === "gleague_bid");
       expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9" } });
       expect(started).toEqual([raise!.id]);
-      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid and 3 two-way switches to approve"]);
+      // The raise is on its way by itself: the push says so and counts only the switches as waiting on Kyle (audit U-06).
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 3 two-way switches to approve; raising Juan Nunez to $4,000 by itself"]);
+      expect(pushes[0]?.body).toMatch(/• Raising to \$4,000 on Juan Nunez by itself \(your rule\)/);
+      expect(pushes[0]?.body).toMatch(/Approve the others on the to-do; nothing else is placed on FODS without it\./);
+      expect(pushes[0]?.body).toMatch(/The raise goes to FODS by itself/);
       // The next hour: nothing new, and no fourth switch (Flowers, Chomche) while three wait on Kyle.
       const again = await planGleagueRun(db, { ...deps, now: new Date(NOW7.getTime() + 3_600_000) });
       expect(again.plan?.twoWays).toEqual([]);
