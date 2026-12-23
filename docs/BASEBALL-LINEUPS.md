@@ -20,7 +20,9 @@ game-day page (a locked row and an injured row) once the reader's test passes on
 | every 15 min, 9 AM-7 PM, and on Approve | `hawks-execute` runs approved roster moves and any approved lineup left for today | about 1 per approved row |
 
 A slate is the games starting within two hours of the first one; the morning run looks at the clubs of Gwinnett's
-active players. About 3-4 units a game day, ~110 a month in season (CLAUDE.md → Commands → the Browserless budget).
+active players. With more later slates than runs, the runs go to the slates with the most of Gwinnett's players, a tie
+to the later one (audit D-19, Dec 22 2026: the two earliest used to take both, so the evening slate, where most games
+are, was often never rechecked). About 3-4 units a game day, ~110 a month in season (CLAUDE.md → Commands → the Browserless budget).
 An off day (no regular-season game, the All-Star break) costs one short MLB read and opens no FODS browser.
 
 **When a run stops** (audit R-02, Dec 17 2026): the later slates are booked as soon as MLB's schedule is read, and again

@@ -248,24 +248,36 @@ export function gwinnettFailureMessage(e: unknown): string {
 }
 
 /**
- * The day's later runs: `leadMinutes` before the first pitch of each later slate among Gwinnett's clubs, a slate being the
+ * The day's later runs: `leadMinutes` before the first pitch of a later slate among Gwinnett's clubs, a slate being the
  * games starting within two hours of its first; only those still ahead by the lead plus 30 minutes, at most `followUps`.
+ * When there are more slates than runs, the runs go to the slates with the most of Gwinnett's players (`gwinnettClubs`:
+ * each club with how many of his players it has, or a set, one each), a tie to the later slate (audit D-19: the two
+ * earliest used to take both, so an evening slate where most games are was never rechecked).
  */
-export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): GwinnettBooking[] {
+export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlyMap<number, number> | ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): GwinnettBooking[] {
   const lead = cfg.leadMinutes * 60_000;
-  const starts = [...new Set([...gwinnettClubs].map((id) => clubs.get(id)?.firstPitch).filter((s): s is string => !!s))]
-    .map((s) => new Date(s))
-    .filter((d) => d.getTime() - lead > now.getTime() + 30 * 60_000)
-    .sort((a, b) => a.getTime() - b.getTime());
-  const out: GwinnettBooking[] = [];
-  let covered = 0;
-  for (const s of starts) {
-    if (s.getTime() < covered || out.length >= cfg.followUps) continue;
-    const at = new Date(s.getTime() - lead);
-    out.push({ at, reason: `before the ${ptClock(s)} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` });
-    covered = s.getTime() + 2 * 3_600_000;
+  const weights: Array<[number, number]> = gwinnettClubs instanceof Map ? [...gwinnettClubs] : [...gwinnettClubs].map((id) => [id, 1]);
+  const players = new Map<number, number>();
+  for (const [id, n] of weights) {
+    const s = clubs.get(id)?.firstPitch;
+    if (!s) continue;
+    const t = new Date(s).getTime();
+    players.set(t, (players.get(t) ?? 0) + n);
   }
-  return out;
+  const starts = [...players.keys()].filter((t) => t - lead > now.getTime() + 30 * 60_000).sort((a, b) => a - b);
+  const slates: Array<{ first: number; players: number }> = [];
+  for (const t of starts) {
+    const last = slates.at(-1);
+    if (last && t < last.first + 2 * 3_600_000) last.players += players.get(t)!;
+    else slates.push({ first: t, players: players.get(t)! });
+  }
+  const chosen = [...slates].sort((a, b) => b.players - a.players || b.first - a.first).slice(0, Math.max(0, cfg.followUps));
+  return chosen
+    .sort((a, b) => a.first - b.first)
+    .map((s) => {
+      const at = new Date(s.first - lead);
+      return { at, reason: `before the ${ptClock(new Date(s.first))} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` };
+    });
 }
 
 /** The roster page's players as the pickups and IL moves see them. */
@@ -381,8 +393,16 @@ interface RunState {
   lineup?: Pick<GwinnettLineupSnapshot, "outcome" | "note">;
 }
 
-/** Gwinnett's clubs on a lineup page: the clubs of its players not in the minors or on the IL. */
-const clubsOn = (page: LineupPage): Set<number> => new Set(page.rows.filter((r) => !r.minors && !r.il).map((r) => mlbTeamId(r.mlbTeam)).filter((x): x is number => x !== undefined));
+/** Gwinnett's clubs on a lineup page, each with how many of its players not in the minors or on the IL it has. */
+const clubsOn = (page: LineupPage): Map<number, number> => {
+  const out = new Map<number, number>();
+  for (const r of page.rows) {
+    if (r.minors || r.il) continue;
+    const id = mlbTeamId(r.mlbTeam);
+    if (id !== undefined) out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
+};
 
 /**
  * One lineup run: read, plan, save by itself (tier auto), push what changed; in the morning, IL moves and pickups.

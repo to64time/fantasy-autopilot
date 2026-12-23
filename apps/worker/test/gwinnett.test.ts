@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, parseBaseballRoster, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
+import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames, type TeamDay } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
@@ -124,6 +124,27 @@ describe("bookings", () => {
     expect(runs[0]!.reason).toBe("before the 10:10 AM PT slate");
     expect(gwinnettFollowUps(clubs, new Set([134, 116, 137, 147]), new Date("2026-07-18T15:30:00Z"), { leadMinutes: 40, followUps: 1 })).toHaveLength(1);
     expect(gwinnettFollowUps(clubs, new Set([147]), new Date("2026-07-18T15:30:00Z"), { leadMinutes: 40, followUps: 2 })).toEqual([]);
+  });
+
+  it("with more slates than runs, the runs go to the slates with the most of Gwinnett's players (audit D-19)", () => {
+    // The audit's Saturday: starts at 10:05 AM, 1:05 PM, 4:15 PM and 6:40 PM PDT; Gwinnett has 2, 3, 2 and 6 players in them.
+    const at = (iso: string): TeamDay => ({ games: 1, firstPitch: iso, probables: [], lineup: new Set(), lineupsPosted: false, postedGames: 0, opponents: [1], home: [true] });
+    const clubs = new Map<number, TeamDay>([
+      [1, at("2027-05-15T17:05:00Z")],
+      [2, at("2027-05-15T20:05:00Z")],
+      [3, at("2027-05-15T23:15:00Z")],
+      [4, at("2027-05-16T01:40:00Z")],
+    ]);
+    const mine = new Map([[1, 2], [2, 3], [3, 2], [4, 6]]);
+    const now = new Date("2027-05-15T15:30:00Z"); // 8:30 AM PDT
+    const runs = gwinnettFollowUps(clubs, mine, now, { leadMinutes: 40, followUps: 2 });
+    expect(runs.map((r) => r.reason)).toEqual(["before the 1:05 PM PT slate", "before the 6:40 PM PT slate"]);
+    expect(runs.map((r) => r.at.toISOString())).toEqual(["2027-05-15T19:25:00.000Z", "2027-05-16T01:00:00.000Z"]);
+    // One run: the evening slate. A tie goes to the later slate.
+    expect(gwinnettFollowUps(clubs, mine, now, { leadMinutes: 40, followUps: 1 }).map((r) => r.reason)).toEqual(["before the 6:40 PM PT slate"]);
+    expect(gwinnettFollowUps(clubs, new Map([[1, 1], [3, 1]]), now, { leadMinutes: 40, followUps: 1 }).map((r) => r.reason)).toEqual(["before the 4:15 PM PT slate"]);
+    // As many runs as slates: every slate, in order.
+    expect(gwinnettFollowUps(clubs, mine, now, { leadMinutes: 40, followUps: 4 })).toHaveLength(4);
   });
 });
 
