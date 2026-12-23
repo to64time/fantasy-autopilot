@@ -19,8 +19,8 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, `pnpm check` passed there (3,408 tests) |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, merged Dec 22 on your "yes merge and deploy" (291 and 292 checked together first: 3,443 tests pass) |
 | 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread (U-07 partly): PR 294, `pnpm check` passed there (3,403 tests) |
-| 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), `pnpm check` passed there (3,510 tests); it adds migration 0022 |
-| 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05 (U-08, U-09 not built: see each) | Fixed Dec 22 by its thread: PR 297 |
+| 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), `pnpm check` passed there (3,518 tests); it adds migrations 0022 and 0023 |
+| 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05, U-08 (U-09 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 297 |
 | 8. Before the baseball season | X-04, D-18, D-19, R-12, D-20, D-21, X-13, H-16, H-17, R-23, H-10, D-28 | Fixed Dec 22 by its thread (H-17 partly): PR 295, `pnpm check` passed there (3,415 tests) |
 | 9. Cleanup | the rest | Not started |
 
@@ -1488,7 +1488,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Should Reject on a bid mean "drop this player for the offseason" (today's behaviour) or "not at this price, ask again if it changes"?
 
 #### U-08: A mistaken Done cannot be undone and blocks that exact move for the rest of the period
-- **Not built (Dec 22; batches 6 and 7 thread):** stopped as bigger than the audit said (a lifecycle-guard migration plus roster checks for each platform); put to you by that thread.
+- **Fixed (Dec 22, PR 297 commit ba3367f, not merged; reported by the batches 6 and 7 thread):** built the way you picked on the card "Undo for 24 hours": a Done you tapped yourself can be undone on the site for 24 hours, and the move goes back on your to-do. It adds migration 0023, which goes in the same Set up database run as 0022, before the jobs deploy.
 - **Severity:** low
 - **Confidence:** Verified for the mechanism — `packages/core/src/index.ts:99` (`reported_done` can only go to `confirmed`), `packages/planner/src/record.ts:79-87`, `apps/web/lib/own-moves.ts:79-81`. Likely for who is affected: production shows 5 confirmed HypeSeason lineups (so the after-first-save ladder should be in force) and Hawks `contract` rows alerted 9, reported done 3. Not checked: how many taps Done takes, and what a mistaken Done hides on a contract reminder.
 - **Affects:** by-hand rows of every league (Hawks contract reminders today; HypeSeason pickups only if the ladder falls back to observe); site and alert links
