@@ -388,7 +388,7 @@ async function anySubmitted(db: Db): Promise<boolean> {
  */
 export async function sendBaseballPitches(
   db: Db,
-  deps: { now: Date; token: string | undefined; quietHoursPT?: readonly [number, number]; sender?: (token: string) => Pick<SlackSender, "sendDm"> & { whoami(): Promise<SlackIdentity> }; workspace?: string },
+  deps: { now: Date; token: string | undefined; quietHoursPT?: readonly [number, number]; sender?: (token: string) => Pick<SlackSender, "sendDm" | "openDm"> & { whoami(): Promise<SlackIdentity> }; workspace?: string },
 ): Promise<PitchSendResult[]> {
   if (!(await gwinnettRegistered(db)) || !(await anySubmitted(db))) return [];
   const workspace = deps.workspace ?? baseballSlackConfig().workspace;

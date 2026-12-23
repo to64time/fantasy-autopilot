@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { actions, applyDecision, claimNote, exceptions, history, leagues, mayHaveReachedPlatform, openExceptions, recordIntent, recordNote, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import type { SentDm, SlackSender } from "@fa/connector-slack";
+import { SlackApiError, SlackNoAnswerError, type SentDm, type SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
 import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, pitchOutcomeWords, pitchRecipient, pitchRoute, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
 
@@ -228,6 +228,60 @@ describe("the sending claim (audit R-10)", () => {
     const { sender, sent } = fakeSender({});
     expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ outcome: "skipped" });
     expect(sent).toHaveLength(0);
+    await close();
+  });
+});
+
+describe("opening the DM before the claim (audit Dec 22 2026, R-22)", () => {
+  async function byUserId(db: Awaited<ReturnType<typeof setup>>["db"]) {
+    const rec = await recordPitch(db, { payload: { ...payload, to: "U0775H13VJ4" }, day: "2026-12-07", outcome: "ask", now: new Date(NOON.getTime() - 3_600_000), explanation: "by his user id" });
+    await transition(db, { actionId: rec.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    return rec.action.id;
+  }
+  const opener = (open: (to: string) => Promise<string>) => {
+    const sent: string[] = [];
+    const sender = { openDm: open, sendDm: async (to: string) => (sent.push(to), { channel: to, ts: "1765137600.000100", verified: true } as SentDm) } as unknown as SlackSender;
+    return { sender, sent };
+  };
+  it("leaves the row approved when Slack gives no answer or says to slow down, and sends it at the next pass", async () => {
+    const { db, close } = await setup();
+    const id = await byUserId(db);
+    for (const e of [new SlackNoAnswerError("conversations.open", "no answer (20 s passed)"), new SlackApiError("conversations.open", "ratelimited"), new SlackApiError("conversations.open", "HTTP 429")]) {
+      const { sender, sent } = opener(async () => {
+        throw e;
+      });
+      const r = (await sendSubmittedPitches(db, sender, NOON))[0]!;
+      expect(r).toMatchObject({ actionId: id, outcome: "skipped" });
+      expect(r.note).toMatch(/Slack did not open the DM .*nothing sent, tried again at the next pass/);
+      expect(sent).toEqual([]);
+      expect((await status(db, id)).status).toBe("submitted");
+    }
+    // No claim was written, so the next pass sends it, once, to the DM Slack opened.
+    expect((await history(db, id)).filter((e) => e.note === "sending to Slack")).toHaveLength(0);
+    const ok = opener(async () => "D0NEWDM001");
+    expect((await sendSubmittedPitches(db, ok.sender, NOON))[0]).toMatchObject({ outcome: "confirmed" });
+    expect(ok.sent).toEqual(["D0NEWDM001"]);
+    await close();
+  });
+  it("closes the row, nothing sent, when Slack refuses to open the DM", async () => {
+    const { db, close } = await setup();
+    const id = await byUserId(db);
+    const { sender, sent } = opener(async () => {
+      throw new SlackApiError("conversations.open", "user_not_found");
+    });
+    expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ actionId: id, outcome: "failed", sent: "no" });
+    expect(sent).toEqual([]);
+    expect((await status(db, id)).status).toBe("failed");
+    await close();
+  });
+  it("opens nothing for a DM id", async () => {
+    const { db, close } = await setup();
+    await approved(db);
+    const { sender, sent } = opener(async () => {
+      throw new Error("no open expected");
+    });
+    expect((await sendSubmittedPitches(db, sender, NOON))[0]).toMatchObject({ outcome: "confirmed" });
+    expect(sent).toEqual([payload.to]);
     await close();
   });
 });

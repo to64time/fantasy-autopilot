@@ -74,9 +74,11 @@ async function setup(registered = true) {
 
 const gwRows = (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) => db.select().from(actions).where(eq(actions.leagueId, GWINNETT));
 
-function fakeSender(identity: Partial<SlackIdentity>, sent: Array<{ to: string; text: string }>) {
+function fakeSender(identity: Partial<SlackIdentity>, sent: Array<{ to: string; text: string }>, opened: string[] = []) {
   return () => ({
     whoami: async () => ({ userId: "U0CQTKWR9R7", teamId: AAA, team: "AAA", ...identity }) as SlackIdentity,
+    // The DM with the owner is opened by his user id before the send is claimed (audit R-22); the post goes to it.
+    openDm: async (to: string) => (opened.push(to), to.startsWith("D") ? to : "D0DURHAM1"),
     sendDm: async (to: string, text: string) => {
       sent.push({ to, text });
       return { channel: "D0DURHAM1", ts: "1765476000.000100", verified: true, note: "" } as SentDm;
@@ -186,9 +188,12 @@ describe("Gwinnett's trade agent", () => {
     expect((await sendBaseballPitches(db, { now: NOW, token: "xoxp-x", workspace: AAA, sender: fakeSender({ teamId: "T022S1CA466", team: "The Dynasty Association" }, sent) }))[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/The Dynasty Association, not the AAA workspace/) });
     expect(sent).toEqual([]);
     // The right token: sent once, re-read, confirmed with the DM's ref.
-    const r = await sendBaseballPitches(db, { now: NOW, token: "xoxp-y", workspace: AAA, sender: fakeSender({}, sent) });
+    const opened: string[] = [];
+    const r = await sendBaseballPitches(db, { now: NOW, token: "xoxp-y", workspace: AAA, sender: fakeSender({}, sent, opened) });
     expect(r).toEqual([{ actionId: row!.id, outcome: "confirmed", sent: "yes", note: "sent to Durham Bulls" }]);
-    expect(sent).toEqual([{ to: "U0AH3F44V44", text: (row!.payload as { text: string }).text }]);
+    // The owner's DM opened by his user id, then the message posted to that DM.
+    expect(opened).toEqual(["U0AH3F44V44"]);
+    expect(sent).toEqual([{ to: "D0DURHAM1", text: (row!.payload as { text: string }).text }]);
     const [after] = await gwRows(db);
     expect([after!.status, after!.platformRef]).toEqual(["confirmed", "D0DURHAM1:1765476000.000100"]);
     expect(await sendBaseballPitches(db, { now: NOW, token: "xoxp-y", workspace: AAA, sender: fakeSender({}, sent) })).toEqual([]);

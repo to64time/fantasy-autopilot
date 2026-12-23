@@ -16,7 +16,7 @@
  */
 import { type ActionType, kyleApproved } from "@fa/core";
 import { type Db, type FirstStep, actions, WROTE_AFTER_END, claimNote, databaseNow, history, isPaused, recordIntent, recordNote, reportWriteAfterEnd, transition } from "@fa/db";
-import { SlackAuthError, SlackSender, type SentDm } from "@fa/connector-slack";
+import { SLACK_DM_ID, SlackAuthError, SlackSender, type SentDm, retryableSlackError } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
 import { and, eq, inArray } from "drizzle-orm";
@@ -335,6 +335,18 @@ export async function sendSubmittedPitches(
       done("skipped", opts.noSender ?? "SLACK_SEND_TOKEN is not set (docs/SETUP.md §15)");
       continue;
     }
+    // The DM first, before the claim (audit R-22): opening it posts nothing, so a Slack that gives no answer or says to
+    // slow down leaves the row approved for the next pass; a DM Slack refuses to open closes it, nothing sent.
+    let channel = payload.to;
+    if (!SLACK_DM_ID.test(channel)) {
+      try {
+        channel = await sender.openDm(payload.to);
+      } catch (e) {
+        if (retryableSlackError(e)) done("skipped", `Slack did not open the DM (${(e as Error).message}): nothing sent, tried again at the next pass`);
+        else await fail(`Slack would not open the DM, nothing sent: ${(e as Error).message}${e instanceof SlackAuthError ? " (the send token)" : ""}`);
+        continue;
+      }
+    }
     // The claim: one pass sends this row, ever (audit R-10). Two passes that both read no claim above get one winner.
     const claim = await claimNote(db, { actionId: a.id, status: "submitted", actor: ACTOR, note: SENDING });
     if (!claim.claimed) {
@@ -344,10 +356,9 @@ export async function sendSubmittedPitches(
     }
     let sent: SentDm;
     try {
-      sent = await sender.sendDm(payload.to, payload.text);
+      sent = await sender.sendDm(channel, payload.text);
     } catch (e) {
-      // Slack refused the post (`ok: false`, a 4xx) or the DM could not be opened: nothing went out. Closed failed,
-      // never retried blindly (hard rule 4).
+      // Slack refused the post (`ok: false`, a 4xx): nothing went out. Closed failed, never retried blindly (hard rule 4).
       await fail(`Slack refused it, nothing sent: ${(e as Error).message}${e instanceof SlackAuthError ? " (the send token)" : ""}`);
       continue;
     }
