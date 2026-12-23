@@ -31,7 +31,7 @@ class Run:
 def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", rosters: str | None = None,
             projections: dict | None = None, people=None) -> Run:
     if projections is None:
-        data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
+        data, ppl = L.load(client, [season - 3, season - 2, season - 1], PT.levels())
         projections = PT.project(client, data, ppl, season)
     fp, teams, meta = fods.load_rosters(rosters)
     if people is None:

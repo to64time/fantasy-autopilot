@@ -112,7 +112,7 @@ def cmd_values(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, pt as PT, report
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     variants = ["rule", "observed"] if args.variant == "both" else [args.variant]
@@ -131,10 +131,10 @@ def cmd_pt(client: PoliteClient, args) -> None:
     from . import lines as L, pt as PT
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     rows = PT.table(client, data, ppl, s, args.rosters)
     paths = PT.write_table(rows, s, args.out)
-    model = PT.load_model()
+    model = PT.load_model(PT.model_path())
     print(f"{len(rows)} player-sides; model {model['version'] if model else 'none'} "
           f"({json.dumps(model['decisions']) if model else 'Marcel'})")
     for k, pth in paths.items():
@@ -147,7 +147,7 @@ def cmd_offseason(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, offseason as O, pt as PT, report
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
@@ -165,7 +165,7 @@ def cmd_money(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, payroll as P, pt as PT, report
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
@@ -202,7 +202,7 @@ def cmd_bids(client: PoliteClient, args) -> None:
     from . import bids as B, idmaps, lines as L, pt as PT, report
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
@@ -235,7 +235,7 @@ def cmd_trades(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, offseason as O, pt as PT, report, trades as T
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
@@ -277,7 +277,7 @@ def cmd_prospects(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, prospects as X, pt as PT, report
 
     s = 2027
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, "rule", args.rosters, projections=proj, people=people)
@@ -374,7 +374,7 @@ def cmd_spring(client: PoliteClient, args) -> None:
     from . import idmaps, lines as L, pt as PT, report, spring as SP
 
     s = args.season
-    data, ppl = L.load(client, [s - 3, s - 2, s - 1], (1, 11))
+    data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     proj = PT.project(client, data, ppl, s)
     people, _ = idmaps.stats_people(client, [s - 3, s - 2, s - 1])
     run = report.compute(client, s, args.variant, args.rosters, projections=proj, people=people)
