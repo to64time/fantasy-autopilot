@@ -269,8 +269,11 @@ export async function sendSubmittedPitches(
     noSender?: string;
     /** The workspace the sender's token is for (the caller checked it): a row naming another is never sent with it. */
     workspace?: string;
-    /** A last check of the row's own facts (a draft pick still to be made): a reason closes it expired, unsent. */
-    check?: (payload: Partial<PitchPayload>) => Promise<string | undefined>;
+    /**
+     * A last check of the row's own facts (a draft pick still to be made; the Hawks: a named player gone, the DM answered
+     * since the draft, lib/pitch-checks.ts): a reason closes it expired, unsent.
+     */
+    check?: (payload: Partial<PitchPayload>, row: { id: string; createdAt: Date }) => Promise<string | undefined>;
     /** How old a "sending" claim with no outcome must be to count as a pass that died (default `SEND_CLAIM_STALE_MS`). */
     claimStaleMs?: number;
   } = {},
@@ -321,7 +324,7 @@ export async function sendSubmittedPitches(
       continue;
     }
     // After the "sending" check: a row that may have gone out is closed failed for Kyle to check, whatever its facts.
-    const stale = opts.check ? await opts.check(payload) : undefined;
+    const stale = opts.check ? await opts.check(payload, { id: a.id, createdAt: a.createdAt }) : undefined;
     if (stale) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor: ACTOR, note: `not sent: ${stale}` });
       done(r.ok ? "failed" : "skipped", `not sent: ${stale}`);

@@ -32,6 +32,7 @@ import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
 import { checkedHawksSender, pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
 import { slackConfig } from "../lib/hawks-slack";
+import { hawksMessageCheck } from "../lib/pitch-checks";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
@@ -457,7 +458,9 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
         // Whose token, first (audit H-06): a token for another workspace sends nothing, and the rows wait with the reason.
         const slack = slackConfig();
         const checked = await checkedHawksSender(db, token, { ...(slack.workspaceId ? { workspaceId: slack.workspaceId } : {}), ...(slack.notWorkspaces ? { notWorkspaces: slack.notWorkspaces } : {}) });
-        sent = await sendSubmittedPitches(db, checked.sender, new Date(), { ...(quiet ? { quietHoursPT: quiet } : {}), ...(checked.noSender ? { noSender: checked.noSender } : {}), ...(checked.workspace ? { workspace: checked.workspace } : {}) });
+        // The last check from the stored reads (audit X-12): a named player gone, or the DM answered since the draft.
+        const check = hawksMessageCheck(db, (m, d) => logger.warn(m, d));
+        sent = await sendSubmittedPitches(db, checked.sender, new Date(), { ...(quiet ? { quietHoursPT: quiet } : {}), ...(checked.noSender ? { noSender: checked.noSender } : {}), ...(checked.workspace ? { workspace: checked.workspace } : {}), check });
       }
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
