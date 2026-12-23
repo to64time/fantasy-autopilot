@@ -109,12 +109,15 @@ describe("the morning run with the watch", () => {
     const ask = rows.find((a) => a.id !== old)!;
     expect(ask.status).toBe("awaiting_approval");
     // A point over 111.00 at 5 years: $18.67M (112.02), inside the $18.86M walk-away.
-    expect(ask.payload).toEqual({ player: "Randy Arozarena", fodsId: AROZARENA, years: 5, aav: 18_670_000, points: 112.02, maxAav: 18_860_000, source: "offseason", vs: { team: JAX, points: 111 } });
+    expect(ask.payload).toEqual({ player: "Randy Arozarena", fodsId: AROZARENA, years: 5, aav: 18_670_000, points: 112.02, maxAav: 18_860_000, source: "offseason", vs: { team: JAX, points: 111 }, endsAt: "2027-01-04T06:00:00.000Z" });
+    // His auction ends after the usual 30 hours: the ask runs its 30 hours, and says when the auction ends (audit U-07).
+    expect(ask.approvalExpiresAt).toEqual(new Date(MORNING.getTime() + 30 * 3_600_000));
 
     const approve = pushes.find((p) => p.mode === "approve")!;
     expect(approve).toMatchObject({ actionId: ask.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.67M (112.02 pts)" });
     expect(approve.body).toMatch(/Jacksonville Jumbo Shrimp holds 111\.00 points \(5y \$18\.50M\); this is a point over/);
     expect(approve.body).toMatch(/It replaces your untapped ask: Jacksonville Jumbo Shrimp bid 111\.00 points since/);
+    expect(approve.body).toMatch(/His auction ends Sun, Jan 3, 10:00 PM PT; this ask lasts until then\. Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead\./);
     // The first watch says it is on; the bid on Arozarena is the Approve push's, not repeated.
     const on = pushes.find((p) => p.kind === "baseball-bid-watch")!;
     expect(on.title).toBe("Gwinnett: the rival bid watch is on");
@@ -131,6 +134,21 @@ describe("the morning run with the watch", () => {
     // Three hours before his auction's end (Jan 3, 10 PM PST): 7 PM.
     expect(booked).toEqual([{ at: new Date("2027-01-04T03:00:00.000Z"), key: "2027-01-03 end 2027-01-04T06:00:00.000Z", endsAt: "2027-01-04T06:00:00.000Z" }]);
     expect(r.watch).toMatchObject({ live: 1, superseded: 1, booked: "2027-01-03 end 2027-01-04T06:00:00.000Z" });
+  });
+
+  it("an ask on an auction that ends first runs out with it, and says when (audit U-07)", async () => {
+    const { db } = await setup();
+    // Jacksonville's bid at 4 AM PST: his auction ends Jan 4 at 4 AM PST (48 hours), and the morning asks a point over.
+    const early: Bid = { ...JAX_NIGHT, at: "2027-01-02T12:00:00.000Z" };
+    const morning = new Date("2027-01-03T17:30:00Z"); // Jan 3, 9:30 AM PST: 18.5 hours before the end
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2027-01-03", fetchedAt: new Date("2027-01-03T16:45:00Z"), sha256: "u7", payload: { readAt: "2027-01-03T16:45:00Z", myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(teamControl) } } as never });
+    const pushes: Push[] = [];
+    await runBaseballMoves(db, { now: morning, plan, openFods: () => market([early]), notify: async (p) => void pushes.push(p) });
+    const ask = (await fa(db)).find((a) => a.status === "awaiting_approval")!;
+    expect(ask.approvalExpiresAt).toEqual(new Date(plus48(early)));
+    expect(pushes.find((p) => p.mode === "approve")!.body).toMatch(/His auction ends Mon, Jan 4, 4:00 AM PT; this ask lasts until then/);
+    // The row carries the end, so a lapse with the auction is told apart from one on Kyle (the planner's test).
+    expect(ask.payload).toMatchObject({ endsAt: plus48(early) });
   });
 
   it("never withdraws an ask Kyle approved meanwhile, and asks nothing new for that player", async () => {

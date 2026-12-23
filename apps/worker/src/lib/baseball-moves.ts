@@ -28,7 +28,7 @@ import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { AUTO_ACTOR } from "./auto";
@@ -202,7 +202,7 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
     // The two days before it is asked again count from the lapse itself, whenever the sweep closed the row.
     const lapsed = (row.status === "proposed" || row.status === "awaiting_approval") && !!row.approvalExpiresAt && row.approvalExpiresAt < now;
     const r = lapsed ? { ...row, status: "expired" as const, updatedAt: row.approvalExpiresAt! } : row.status === "expired" && row.approvalExpiresAt && row.approvalExpiresAt < row.updatedAt ? { ...row, updatedAt: row.approvalExpiresAt } : row;
-    const p = r.payload as { player?: string; aav?: number; years?: number; points?: number; source?: string };
+    const p = r.payload as { player?: string; aav?: number; years?: number; points?: number; source?: string; endsAt?: string };
     if (r.type === "restructure") {
       restructures.push({ status: r.status, player: String(p.player ?? ""), updatedAt: r.updatedAt });
       continue;
@@ -219,6 +219,7 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
       ...(p.source ? { source: p.source } : {}),
       ...(r.status === "cancelled" && isKyleActor(ending?.actor) ? { byKyle: true } : {}),
       ...(ending?.note ? { note: ending.note } : {}),
+      ...(typeof p.endsAt === "string" ? { endsAt: p.endsAt } : {}),
       updatedAt: r.updatedAt,
     });
   }
@@ -361,16 +362,21 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
   const expiresAt = new Date(now.getTime() + APPROVAL_HOURS * 3_600_000);
   const recorded: Array<{ id: string; type: "fa_bid" | "restructure"; player: string; title: string; body: string }> = [];
   const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
-  const record = async (input: { kind: "offseason_bid" | "restructure"; type: "fa_bid" | "restructure"; player: string; subject: string; payrollAfter?: number; payload: Record<string, unknown>; facts: unknown; summary: string; text: string; todo: string }) => {
+  // Each row's ask runs out after the usual hours, or with his auction if that ends first (audit U-07).
+  const expiresBy = new Map<string, Date>();
+  const record = async (input: { kind: "offseason_bid" | "restructure"; type: "fa_bid" | "restructure"; player: string; subject: string; payrollAfter?: number; payload: Record<string, unknown>; facts: unknown; summary: string; text: string; todo: string; endsAt?: string }) => {
+    const end = input.endsAt ? Date.parse(input.endsAt) : NaN;
+    const rowExpires = Number.isFinite(end) && end > now.getTime() && end < expiresAt.getTime() ? new Date(end) : expiresAt;
     const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") return;
     const level = executionPolicy(settings.automation?.[input.type]);
     // Every offseason move waits for Kyle's Approve, even at a level of auto (his words: each one before it goes in).
     // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
     const firstStep: FirstStep = level === "never" ? { to: "alerted", actor: "notifier", note: "by hand: make it on FODS, then Done" } : { to: "awaiting_approval", actor: "notifier", note: "on Kyle's to-do: Approve to place it on FODS" };
-    const r = await recordIntent(db, { leagueId: GWINNETT, period: { season: plan.season, date: day }, type: input.type, payload: input.payload, actor: MOVES_ACTOR, explanation: { summary: input.summary, text: input.text, todo: input.todo, ...(v.journalId ? { journalId: v.journalId } : {}) }, approvalExpiresAt: expiresAt, firstStep });
+    const r = await recordIntent(db, { leagueId: GWINNETT, period: { season: plan.season, date: day }, type: input.type, payload: input.payload, actor: MOVES_ACTOR, explanation: { summary: input.summary, text: input.text, todo: input.todo, ...(v.journalId ? { journalId: v.journalId } : {}) }, approvalExpiresAt: rowExpires, firstStep });
     if (!r.placed) return;
-    if (r.action.status === "awaiting_approval") await deps.arm?.(r.action.id, expiresAt);
+    if (r.action.status === "awaiting_approval") await deps.arm?.(r.action.id, rowExpires);
+    expiresBy.set(r.action.id, rowExpires);
     recorded.push({ id: r.action.id, type: input.type, player: input.player, title: input.summary, body: input.text });
   };
   for (const b of outcome.bids) {
@@ -380,10 +386,12 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
       player: b.player,
       subject: `${b.kind === "raise" ? "Raise the bid on" : "Bid on"} ${b.player}: ${b.years}y ${money(b.aav)}`,
       payrollAfter: b.payrollAfter,
-      payload: { player: b.player, fodsId: b.fodsId, years: b.years, aav: b.aav, points: b.points, maxAav: b.maxAav, source: "offseason", ...(b.vs ? { vs: b.vs } : {}), ...(b.stretch ? { stretch: b.stretch } : {}) },
+      payload: { player: b.player, fodsId: b.fodsId, years: b.years, aav: b.aav, points: b.points, maxAav: b.maxAav, source: "offseason", ...(b.vs ? { vs: b.vs } : {}), ...(b.stretch ? { stretch: b.stretch } : {}), ...(b.endsAt ? { endsAt: b.endsAt } : {}) },
       facts: b,
       summary: `Gwinnett: ${b.kind === "raise" ? "raise the bid on" : "bid on"} ${b.player}, ${b.years}y ${money(b.aav)} (${b.points.toFixed(2)} pts)`,
-      text: `${b.kind === "raise" ? "Raise the bid on" : "Bid on"} ${b.player}: ${b.years} years at ${money(b.aav)} a year, ${b.points.toFixed(2)} points. ${b.why}.`,
+      // When his auction ends (the ask lasts no longer) and what Reject does, on the ask itself (audit U-07).
+      text: `${b.kind === "raise" ? "Raise the bid on" : "Bid on"} ${b.player}: ${b.years} years at ${money(b.aav)} a year, ${b.points.toFixed(2)} points. ${b.why}.${b.endsAt ? ` His auction ends ${ptTime(b.endsAt)}; this ask lasts until then.` : ""} ${REJECT_MEANS}.`,
+      ...(b.endsAt ? { endsAt: b.endsAt } : {}),
       todo: `Bid on FODS yourself (${b.player}'s page → Make an Offer: ${b.years} years, AAV ${b.aav}), then tap Done.`,
     });
   }
@@ -417,6 +425,7 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
     const e = (a.explanation ?? {}) as { summary?: string; text?: string };
     if (!e.summary || !e.text) continue;
     if (a.status === "awaiting_approval") await deps.arm?.(a.id, a.approvalExpiresAt ?? expiresAt);
+    if (a.approvalExpiresAt) expiresBy.set(a.id, a.approvalExpiresAt);
     recorded.push({ id: a.id, type: a.type as "fa_bid" | "restructure", player: String((a.payload as { player?: string }).player ?? ""), title: e.summary, body: e.text });
     earlier++;
   }
@@ -428,7 +437,7 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
     if (recorded.length === 1) {
       const x = recorded[0]!;
       const was = replacedFor(x.player);
-      await deps.notify({ title: x.title, body: `${x.body}${was ? `\nIt replaces your untapped ask: ${was.why}.` : ""}\nIt goes on FODS only after your Approve.`, actionId: x.id, mode: "approve", expiresAt });
+      await deps.notify({ title: x.title, body: `${x.body}${was ? `\nIt replaces your untapped ask: ${was.why}.` : ""}\nIt goes on FODS only after your Approve.`, actionId: x.id, mode: "approve", expiresAt: expiresBy.get(x.id) ?? expiresAt });
       pushed++;
     } else if (recorded.length > 1 && earlier) {
       // With a row of an earlier pass among them the plan's own summary would leave it out: one line each instead.

@@ -45,7 +45,8 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   `-r1`, `-r2`), and it pushes the rows the earlier pass recorded and never pushed, each once (`baseball-moves-pushed`
   keeps the row ids; audit B-19).
 - The run first expires Gwinnett's asks whose Approve ran out (`@fa/db` `expireLapsed`, audit B-02). A bid, raise or
-  restructure that lapsed is asked again two days after the lapse.
+  restructure that lapsed is asked again two days after the lapse; a bid whose ask ran out with its auction's end is
+  asked again at once if the auction goes on (a bid moved its end; audit U-07).
 - It uses the desk's read for FODS's 2027 Total Payroll, the roster's contracts, the restructure count ("Restructures
   0/1") and the team-control page: the newest desk read of the last 30 hours that has Gwinnett's roster with its
   2027 payroll, not merely the newest read (audit R-02; the bid watch's passes and the send's ceiling check too).
@@ -79,7 +80,10 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     the from-year salary is there and the amount is no more than half of it, and his contract shows no earlier
     restructure (a negative year), unless `allowAfterEarlier` says the commissioner allowed it.
 - Each move becomes a ledger row (`fa_bid` with `source: "offseason"`, or `restructure`), journaled by the autopilot
-  (`offseason_bid`, `restructure`), on his to-do for **30 hours** with Approve / Reject. One push: a single move comes
+  (`offseason_bid`, `restructure`), on his to-do for **30 hours**, or until his auction ends if that comes first,
+  with Approve / Reject. A bid's ask says when his auction ends (Pacific time) and that **Reject turns him down for the
+  offseason**: he is not asked again, and the plan's next backup is asked instead (audit U-07; whether Reject should
+  mean "not at this price" instead is Kyle's question in the audit, unanswered). One push: a single move comes
   with its own Approve; two or more come as one summary ("Gwinnett: 2 offseason moves for your Approve") pointing to
   the to-do.
 - **Tenders**: FODS's team-control form has not been seen (Dec 11: "The commissioner hasn't set the 2026 TC salary

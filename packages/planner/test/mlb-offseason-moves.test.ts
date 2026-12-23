@@ -210,6 +210,25 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     expect(sent.bids).toEqual([]);
   });
 
+  it("says when his auction ends, and asks again at once when the ask ran out with an auction a bid moved on (audit U-07)", () => {
+    const now = new Date("2027-01-04T17:30:00Z");
+    const end = "2027-01-06T11:59:00.000Z";
+    const o = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })] }));
+    expect(o.bids[0]).toMatchObject({ player: "Randy Arozarena", endsAt: end });
+    expect(offseasonMovesPush({ ...o, bids: [o.bids[0]!, { ...o.bids[0]!, player: "Somebody Else" }] })!.body).toMatch(/auction ends Wed, Jan 6, 3:59 AM PT[\s\S]*Reject on a bid turns him down for the offseason/);
+    // An end already past is not offered as one.
+    expect(planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: "2027-01-04T12:00:00.000Z" })] })).bids[0]!.endsAt).toBeUndefined();
+    // Yesterday's ask ran out at its auction's end (4 AM), and a last-minute bid moved the end on: asked again now.
+    const withAuction = ask({ status: "expired", endsAt: "2027-01-04T12:00:00.000Z", updatedAt: new Date("2027-01-04T12:00:00.000Z") });
+    const again = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })], bids: [withAuction] }));
+    expect(again.bids.map((b) => b.player)).toContain("Randy Arozarena");
+    // One that ran out on Kyle (its end was later) still waits the two days.
+    const onKyle = ask({ status: "expired", endsAt: end, updatedAt: new Date("2027-01-04T12:00:00.000Z") });
+    const quiet = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })], bids: [onKyle] }));
+    expect(quiet.bids.map((b) => b.player)).not.toContain("Randy Arozarena");
+    expect(quiet.waiting.find((w) => w.player === "Randy Arozarena")!.why).toMatch(/lapsed without your tap/);
+  });
+
   it("withdraws the ask when he signs elsewhere, or his auction closes with another team high, and never counts a close as lost", () => {
     const signed = planOffseasonMoves(plan, state({ payroll: after, market: [aro(undefined, { fantasyTeam: "Durham Bulls" })], bids: [ask()] }));
     expect(signed.supersede.map((x) => x.why)).toEqual(["Durham Bulls signed him: the ask is moot"]);
