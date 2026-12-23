@@ -8,7 +8,7 @@ import { actions, applyDecision, claimNote, exceptions, history, leagues, mayHav
 import { openMemoryDb } from "@fa/db/testing";
 import type { SentDm, SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
-import { type PitchPayload, SENT_AFTER_END, approvedByKyle, pitchOutcomeWords, pitchRecipient, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
+import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, pitchOutcomeWords, pitchRecipient, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
 
 const payload: PitchPayload = { channel: "slack-dm", to: "D095YV7KX6U", teamId: "den", team: "Denver", text: "Would you do Kuzma for Collins + your 2030 2nd?", ideaKey: "k1", give: ["Kyle Kuzma"], get: ["Zach Collins", "2030 2nd"] };
 const NOON = new Date("2026-12-07T20:00:00Z"); // 12 PM PST
@@ -268,3 +268,35 @@ describe("the Approve floor (audit S-03)", () => {
     expect(approvedByKyle([{ fromStatus: null, toStatus: "proposed", actor: "kyle:site" }])).toBe(false);
   });
 });
+
+describe("checkedHawksSender (audit Dec 22 2026, H-06)", () => {
+  const ws = { workspaceId: "T022S1CA466", notWorkspaces: ["T04N19DPL3U"] };
+  const maker = (who: { userId: string; teamId: string; team?: string } | Error) => {
+    const calls = { whoami: 0 };
+    const make = () => ({ whoami: async () => { calls.whoami++; if (who instanceof Error) throw who; return who; } }) as unknown as SlackSender;
+    return { make, calls };
+  };
+  it("asks Slack nothing when no Hawks message is waiting or no token is set", async () => {
+    const h = await setup();
+    const m = maker({ userId: "UK", teamId: "T022S1CA466" });
+    expect(await checkedHawksSender(h.db, "xoxp-test", { ...ws, make: m.make })).toEqual({});
+    expect(await checkedHawksSender(h.db, undefined, { ...ws, make: m.make })).toEqual({});
+    expect(m.calls.whoami).toBe(0);
+  });
+  it("gives a sender only for The Dynasty Association's token; another workspace's sends nothing and says why", async () => {
+    const h = await setup();
+    const id = await approved(h.db);
+    const good = await checkedHawksSender(h.db, "xoxp-test", { ...ws, make: maker({ userId: "UK", teamId: "T022S1CA466" }).make });
+    expect(good.sender).toBeDefined();
+    expect(good.workspace).toBe("T022S1CA466");
+    for (const who of [{ userId: "UK", teamId: "T04N19DPL3U", team: "AAA" }, { userId: "UK", teamId: "TOTHER" }, new Error("invalid_auth")]) {
+      const bad = await checkedHawksSender(h.db, "xoxp-test", { ...ws, make: maker(who).make });
+      expect(bad.sender).toBeUndefined();
+      expect(bad.noSender).toMatch(/nothing sent/);
+      const r = await sendSubmittedPitches(h.db, bad.sender, NOON, { noSender: bad.noSender! });
+      expect(r[0]).toMatchObject({ actionId: id, outcome: "skipped", note: bad.noSender });
+      expect((await status(h.db, id)).status).toBe("submitted");
+    }
+  });
+});
+

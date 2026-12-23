@@ -200,6 +200,11 @@ export interface TalkOptions {
   users?: readonly TalkUser[];
   teams: readonly TalkTeam[];
   myTeamId?: string;
+  /**
+   * Kyle's own Slack user id (the read token's `auth.test`; audit Dec 22 2026, H-06): his posts are his team's by this
+   * id, so a new display name never hides them. A post matched to his team by name counts too, as before.
+   */
+  me?: string;
   /** Slack user id, handle or display name → team id (leagues/hawks/slack.json `owners`; Kyle's word, never guessed). */
   owners?: Record<string, string>;
   /**
@@ -645,6 +650,10 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const author = u?.displayName || u?.realName || userName || userId || "someone";
     const key = userId ?? `name:${author}`;
     const candidates = [...(userId ? [userId] : []), ...(u ? [u.displayName, u.realName ?? "", u.handle] : []), ...(userName ? [userName] : [])].filter(Boolean);
+    if (!teamOf.has(key) && o.me && userId === o.me && o.myTeamId) {
+      const myTeam = o.teams.find((t) => t.teamId === o.myTeamId);
+      if (myTeam) teamOf.set(key, myTeam);
+    }
     if (!teamOf.has(key)) {
       const none = candidates.some((c) => notTeams.has(c.toLowerCase()));
       if (none) notTeamAuthors.add(author);

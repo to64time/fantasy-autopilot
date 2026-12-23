@@ -16,7 +16,7 @@
  */
 import { type ActionType, kyleApproved } from "@fa/core";
 import { type Db, type FirstStep, actions, WROTE_AFTER_END, claimNote, databaseNow, history, isPaused, recordIntent, recordNote, reportWriteAfterEnd, transition } from "@fa/db";
-import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-slack";
+import { SlackAuthError, SlackSender, type SentDm } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
 import { inQuietHours, pacificHour } from "@fa/autopilot";
 import { and, eq, inArray } from "drizzle-orm";
@@ -160,6 +160,31 @@ export function pitchOutcomeWords(r: Pick<PitchSendResult, "outcome" | "sent" | 
  * check every executor shares (@fa/core `kyleApproved`, audit Dec 22 H-03).
  */
 export const approvedByKyle = kyleApproved;
+
+/**
+ * The Hawks' send token, checked (audit Dec 22 2026, H-06, as the baseball sender does): Slack's `auth.test` once a pass,
+ * and only when a Hawks message is waiting to go. A token for another workspace (the baseball league's above all) or one
+ * Slack refuses gives no sender: the rows wait, each with the reason, and nothing is sent.
+ */
+export async function checkedHawksSender(
+  db: Db,
+  token: string | undefined,
+  deps: { workspaceId?: string; notWorkspaces?: readonly string[]; make?: (token: string) => SlackSender },
+): Promise<{ sender?: SlackSender; noSender?: string; workspace?: string }> {
+  if (!token) return {};
+  const waiting = await db.select({ id: actions.id }).from(actions).where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...SEND_TYPES]), eq(actions.status, "submitted"))).limit(1);
+  if (!waiting.length) return {};
+  const s = (deps.make ?? ((t: string) => new SlackSender(t)))(token);
+  try {
+    const who = await s.whoami();
+    if ((deps.notWorkspaces ?? []).includes(who.teamId) || (deps.workspaceId && who.teamId !== deps.workspaceId)) {
+      return { noSender: `SLACK_SEND_TOKEN is for ${who.team ?? who.teamId}, not The Dynasty Association: nothing sent (docs/SETUP.md §15)` };
+    }
+    return { sender: s, workspace: who.teamId };
+  } catch (e) {
+    return { noSender: `Slack refused SLACK_SEND_TOKEN (${(e as Error).message}): nothing sent (docs/SETUP.md §15)` };
+  }
+}
 
 /**
  * One push per pitch waiting for Kyle's Approve (Kyle, Dec 6 2026: "One tap per pitch"), once per row: the exact message,

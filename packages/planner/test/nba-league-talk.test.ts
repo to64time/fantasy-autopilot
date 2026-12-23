@@ -456,3 +456,21 @@ describe("group DMs", () => {
     expect(p.withTeamId).toBeUndefined();
   });
 });
+
+describe("Kyle's own posts by his user id (audit Dec 22 2026, H-06)", () => {
+  const msg = (userId: string) => ({ id: `C0TB:1796400000.00010${userId.length}`, channelId: "C0TB", channelName: "tradeblock", userId, ts: "1796400000.000100", at: "2026-10-28T20:00:00Z", text: "Kuzma is available" });
+  const read = (displayName: string, me?: string) =>
+    parseLeagueTalk({ messages: [msg("UATL")], conversations: [{ id: "C0TB", name: "tradeblock", kind: "channel" }], users: [{ id: "UATL", handle: "to64time", displayName }], teams, myTeamId: ATL, ...(me ? { me } : {}), now, days: 30 }).posts[0]!;
+  it("keeps his posts his after he renames himself, when the token says who he is", () => {
+    expect(read("Atlanta Hawks (Kyle)").mine).toBe(true);
+    // A display name that no longer names the Hawks hid his posts before the id was known.
+    expect(read("Kyle").mine).toBe(false);
+    const p = read("Kyle", "UATL");
+    expect(p.mine).toBe(true);
+    expect(p.teamId).toBe(ATL);
+  });
+  it("still finds him by name when the token's id is someone else's", () => {
+    expect(read("Atlanta Hawks (Kyle)", "U0OTHER").mine).toBe(true);
+  });
+});
+

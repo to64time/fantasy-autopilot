@@ -30,8 +30,8 @@ import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleag
 import { openFods } from "../lib/hawks-reads";
 import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
-import { SlackSender } from "@fa/connector-slack";
-import { pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
+import { checkedHawksSender, pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
+import { slackConfig } from "../lib/hawks-slack";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
@@ -452,7 +452,13 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
     try {
       const token = env.slackSendToken();
       const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
-      const sent = budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS) ? await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {}) : [];
+      let sent: Awaited<ReturnType<typeof sendSubmittedPitches>> = [];
+      if (budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS)) {
+        // Whose token, first (audit H-06): a token for another workspace sends nothing, and the rows wait with the reason.
+        const slack = slackConfig();
+        const checked = await checkedHawksSender(db, token, { ...(slack.workspaceId ? { workspaceId: slack.workspaceId } : {}), ...(slack.notWorkspaces ? { notWorkspaces: slack.notWorkspaces } : {}) });
+        sent = await sendSubmittedPitches(db, checked.sender, new Date(), { ...(quiet ? { quietHoursPT: quiet } : {}), ...(checked.noSender ? { noSender: checked.noSender } : {}), ...(checked.workspace ? { workspace: checked.workspace } : {}) });
+      }
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;
