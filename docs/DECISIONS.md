@@ -1298,4 +1298,6 @@ Kept verbatim so nothing of the old wording is lost.
   starts, ballparks, aging and young upside first, then in-season updates, Double-A and spring time before Mar 24;
   each tested first; one merge card per batch). Batch 1's study: `mlb/studies/PREREG-model-v4.md`; results and what
   was adopted (later-season aging only): `docs/BASEBALL-MODEL-V4.md`. The bid list in force is not rewritten by it.
+  Batch 2 under the same card: `mlb/studies/PREREG-model-v5.md`, `docs/BASEBALL-MODEL-V5.md` (in-season blend,
+  Double-A and the spring refresh adopted; the blend is off and the day rates in force unchanged until his word).
 

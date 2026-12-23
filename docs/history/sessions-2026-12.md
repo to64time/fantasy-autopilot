@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 7n, continued (the baseball model v5, batch 2) — Wed Dec 23, 2026, about 1:30-2:45 PM PST: the local branch `v5-local` on batch 1's head
+- Under Kyle's card "All of it, values first" (12:31 PM PST): batch 2 before Mar 24. The prereg (574363e) before any
+  code: stage 5 the in-season blend (ROS1), stage 6 Double-A (AA1 only for players with no higher line, AA2 in every
+  record; batch 1's gate plus "two and three seasons out no more than 0.5% worse"), stage 7 the spring refresh (SP1,
+  against the stage 6 winner, next season only).
+- Results (`mlb/studies/results/model-v5-2026-12-23.json`): ROS1 rest-of-season RMSE 19.001 → 18.654 (2024 the one
+  season lost; RP −6.7%), K 850 / 290 / 110; on the union of players B1 53.358 / 23.791, AA1 53.166 / 23.765, AA2
+  53.135 / 23.753 (adopted), SP1 52.085 / 23.605 (adopted; every season and group better). B1's rows reproduced
+  exactly first. 2027's spring day is Mar 17 (MLB opens Mar 24), so the spring model is used from Mar 18.
+- Wired in: `project.DOUBLE_A`, the three `-aa` model files, `pt.levels()` in every tool, `pt.model_for` (spring,
+  Double-A, v1), `ros.py` and `mlb/models/ros-v1.json`, `@fa/planner` `mlb/in-season.ts`, `@fa/ingest`
+  `mlb/season-stats.ts`, the lineup run's two season reads behind `lineups.json` `inSeason.on` (false), the values
+  table's unrounded rates, and the day rates for players the playing time leaves at zero (a first candidate dropped 246
+  in-force players; now one).
+- 2027 side tables (`/mnt/project-files/mlb-model-v5/`, each tool's `model-v5/`): 6,066 valued players (5,150),
+  $157,683 a PAR, the same bid players and money moves, a candidate day-rates file (4,899 players). Nothing in force
+  rewritten. International signings not built (no free source).
+- Python tests: 15 new (`mlb/tests/test_model_v5.py`) and one in `test_ros.py`; TS: the in-season tests.
+
 ## Session 7n (the baseball model v4, batch 1) — Wed Dec 23, 2026, about 11:20 AM-1:30 PM PST: the branch `claude/project-thread-vcb0e3`
 - Kyle, 11:16 AM PST: "i want you to open a new thread for the mlb model we use"; 11:19: "please do a deep dive on
   the model and lets find ways to improve it". The deep dive (Claude Doc

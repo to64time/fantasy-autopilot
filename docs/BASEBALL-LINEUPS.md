@@ -85,6 +85,19 @@ The push after a save: "Gwinnett lineup saved: N changes", the biggest starts fi
 starter)"), then who sits and why, and the projected points. The site's **Lineup** tab under `/l/gwinnett` shows the
 newest run.
 
+## In season: the rest-of-season blend (built Dec 23 2026, off until Kyle turns it on)
+
+The model study's stage 5 (`mlb/studies/PREREG-model-v5.md`, `docs/BASEBALL-MODEL-V5.md`) adopted a blend of each
+player's preseason rate with his season so far: rate = (p0·K + points so far) / (K + PA or outs so far), K = 850 PA
+for hitters, 290 outs for starters, 110 for relievers (`mlb/models/ros-v1.json`; the same in
+`leagues/baseball/lineups.json` `inSeason.k`, a test ties them). The blended part is batting points (no fielding) and
+pitchers' core points (no quality starts, no-hitters or perfect games); the rest of the day rate stays as preseason.
+With `inSeason.on` true, each lineup run after the regular season's first day reads MLB's season stats (hitting and
+pitching, two JSON reads in the run's one MLB connection: `@fa/ingest` `mlbSeasonStatsUrl`) and moves every rate by
+`inSeasonRates` before the plan; a failed read warns and the run saves on the preseason rates. It needs `preRate` and
+`preUnit` in the rates file, which only a file made from the Dec 23 values tables has (an older file reads the same as
+before). Off until Kyle's word.
+
 ## IL moves (`@fa/planner/mlb-pickups` `ilMoveIdeas`)
 
 Each season morning, the IL as it stands (`@fa/ingest` `ilStandings`, audit R-12, Dec 22 2026): where MLB's roster has
@@ -158,14 +171,13 @@ field, where a type cast let it run on as missing numbers.
 
 ## What is not done (yet)
 
-- **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and
-  a refreshed projection are the next step; until then rerun `pnpm baseball:rates` on the projection thread's newer
-  files and commit.
-- **The rates are still the Dec 11 values** (audit H-17, Dec 23 2026): the Dec 17 refit's tables
-  (`/mnt/project-files/mlb-valuation/values-v3/`) give a median 37 points less a player, 17 tests pin the Dec 11
-  numbers, and 94 rostered players (8 of Gwinnett's minor leaguers, each under one projected start) drop out of the
-  rates, so the news watch finds them by a name search. The rebuild waits for Kyle; the check above tells him from
-  Feb 1 until it is done.
+- **In-season form**: built (above), off until Kyle turns it on.
+- **The rates are still the Dec 11 values** (audit H-17, Dec 23 2026): 17 tests pin the Dec 11 numbers. A rebuilt
+  file on the batch 2 model is side by side in `/mnt/project-files/mlb-model-v5/day-rates-2027.json` (4,899 players,
+  every in-force player but one: a player the playing time leaves at 0 now keeps his rate at a start rate of 0, so the
+  94 rostered players the Dec 17 refit dropped are back), Gwinnett's beside the file in force in
+  `day-rates-gwinnett-compare.csv`. The best day to rebuild is Mar 18 2027, the first day with the spring facts
+  (`docs/BASEBALL-MODEL-V5.md`). The rebuild waits for Kyle; the check above tells him from Feb 1 until it is done.
 - **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
   (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.
