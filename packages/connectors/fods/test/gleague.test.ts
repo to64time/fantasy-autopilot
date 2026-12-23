@@ -114,6 +114,14 @@ describe("placeGleagueBid", () => {
     expect(b.posts).toEqual([]);
   });
 
+  it("never outbids the Hawks' own lead, whatever the approved amount (audit X-15)", async () => {
+    // A $3,000 raise was approved; Kyle bid $2,000 by hand since, and the Hawks lead.
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalLed(2_000) });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 3_000 });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: false, amount: 2_000, note: "the Hawks already lead at $2,000 (nothing posted; the approved $3,000 is not needed)" });
+    expect(b.posts).toEqual([]);
+  });
+
   it("posts nothing under the page's minimum, off the steps, over the cap, or over the budget", async () => {
     const led = lawalLed(2_000).replace("Atlanta Hawks (you)", "Sacramento Kings");
     for (const [page, amount, max, why] of [
@@ -141,6 +149,23 @@ describe("placeGleagueBid", () => {
     }
   });
 
+  it("reads a cell's dollars whole: a minus sign counts, a K or M suffix or a word leaves it unread (audit H-07)", async () => {
+    const budgetCell = (v: string) => lawal.replace(/(Your G-League Budget[\s\S]*?<tbody>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>)[\s\S]*?(<\/td>)/, `$1${v}$2`);
+    expect(parseGleagueFaPage(budgetCell("-$5,000")).budget?.available).toBe(-5_000);
+    expect(parseGleagueFaPage(budgetCell("$-5,000")).budget?.available).toBe(-5_000);
+    expect(parseGleagueFaPage(budgetCell("$15K")).budget).toBeUndefined();
+    expect(parseGleagueFaPage(budgetCell("$5,000 left")).budget).toBeUndefined();
+    // Overspent shows as overspent: no bid is posted on it.
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: budgetCell("-$5,000") });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/FODS shows \$-5,000 available/) });
+    expect(b.posts).toEqual([]);
+    // A high-bid cell it cannot read, with no bid button to say it, leaves the row unread rather than at $0.
+    const unread = lawal.replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$2K</td>").replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d')");
+    expect(parseGleagueFaPage(unread).eligible).toEqual([]);
+    expect(parseGleagueFaPage(lawal).eligible).toMatchObject([{ name: "Tobi Lawal", high: 0 }]);
+  });
+
   it("posts nothing when free agency is closed, the player is missing, or the page bids for another team", async () => {
     for (const [page, name, why] of [
       [lawal.replace("● PERIOD OPEN", "● PERIOD CLOSED"), "Tobi Lawal", /closed/],
@@ -152,6 +177,23 @@ describe("placeGleagueBid", () => {
       expect(r.outcome === "failed" ? r.reason : "").toMatch(why);
       expect(b.posts).toEqual([]);
     }
+  });
+
+  it("a post that got no answer is sent and unverified, never \"FODS refused the bid\" (audit B-01)", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, () => {
+      throw new Error("timeout after 15000 ms");
+    });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: true });
+    expect(r.outcome === "failed" ? r.reason : "").toMatch(/^unverified: the bid may have reached FODS, but no answer came back \(timeout after 15000 ms\)/);
+    expect(r.outcome === "failed" ? r.reason : "").not.toMatch(/refused/);
+    expect(b.posts).toHaveLength(1);
+    // FODS took it after all: the re-read shows the Hawks leading at the amount, so it is confirmed.
+    const took = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, (_u, _b, pages) => {
+      pages.set(gleagueFaUrl("Tobi Lawal"), lawalLed(1_000));
+      throw new Error("socket hang up");
+    });
+    expect(await placeGleagueBid(took, { ...bid, name: "Tobi Lawal", amount: 1_000 })).toMatchObject({ outcome: "confirmed", posted: true });
   });
 
   it("calls a post the re-read does not show a failure that may have reached FODS", async () => {
@@ -219,7 +261,7 @@ describe("a write's page addresses take only a FODS id (audit S-05)", () => {
       expect(await switchToTwoWay(b, { playerId: id, name: "X" }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
       expect(await waiveGleaguePlayer(b, { playerId: id, name: "X" }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
       expect(await placeGleagueBid(b, { ...bid, name: "X", amount: 1_000, playerId: id }), id).toMatchObject({ outcome: "failed", posted: false });
-      expect(await submitFaOffer(b, { ownTeamId: HAWKS_TEAM_ID, name: "X", years: 1, finalYearOption: "", maxSalary: 3_000_000, playerId: id }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
+      expect(await submitFaOffer(b, { ownTeamId: HAWKS_TEAM_ID, name: "X", years: 1, finalYearOption: "", raisePct: 5, maxSalary: 3_000_000, playerId: id }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
       expect(b.posts).toEqual([]);
       expect(pages).toEqual([]);
     }

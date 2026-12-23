@@ -9,10 +9,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, recordIntent, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, raiseException, recordDecision, recordIntent, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, goesAlone, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, goesAlone, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { autopilotPolicy } from "../src/lib/autopilot";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -66,10 +67,44 @@ const bids = (db: Db) => db.select().from(actions).where(and(eq(actions.leagueId
 describe("the G-League run", () => {
   it("reads the roster and the candidates from the stored reads", () => {
     expect(rosterFrom(myTeam, read as never)).toMatchObject({ gLeague: { used: 4, max: 10 }, twoWay: { used: 0, max: 3 }, budget: 100_000 });
+    // What is left is Available plus Committed, never more than Budget (audit D-25): FODS's "Budget" may stay at the
+    // season's $100,000 after wins, or fall by what they cost.
+    const withBudget = (budget: Record<string, number>) => ({ ...read, page: { ...read.page, budget: { team: "Atlanta Hawks", ...budget } } }) as never;
+    expect(rosterFrom(myTeam, withBudget({ budget: 100_000, committed: 4_000, available: 66_000 }))?.budget).toBe(70_000);
+    expect(rosterFrom(myTeam, withBudget({ budget: 93_000, committed: 2_000, available: 91_000 }))?.budget).toBe(93_000);
     expect(candidatesFrom(freeAgents as never, read as never)).toEqual([
       { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
       { name: "Killian Hayes", competeValue: 249, perGame: 4, age: 24 },
     ]);
+  });
+
+  it("Kyle's rules are read from front-office.json alone, and the autopilot file's G-League limits agree with them (audit H-09)", () => {
+    const p = gleaguePolicy();
+    expect(p).toMatchObject({ fillTo: 10, twoWays: 0, openingBid: 2_000, raiseStep: 2_000, maxBid: 15_000, seasonSpend: 100_000, seasonBudget: 100_000, autoRaise: true, autoSwap: true });
+    const limits = autopilotPolicy().leagues.hawks?.limits;
+    expect(limits?.gleagueBidMax).toBe(p.maxBid);
+    expect(limits?.gleagueBudget).toBe(p.seasonBudget);
+    expect(limits?.gleagueMonthMax).toBe(p.seasonSpend);
+  });
+
+  it("a limit left out of the file stops the plan with its name, never the planner's own value, and says so once (audit H-09)", async () => {
+    const { twoWays: _left, ...rest } = gleaguePolicy();
+    expect(() => gleaguePolicy(() => ({ gLeague: rest }))).toThrow(/front-office.json gLeague is missing twoWays/);
+    expect(() => gleaguePolicy(() => ({ gLeague: { ...rest, twoWays: 0, exclude: "Tobi Lawal" as never } }))).toThrow(/exclude must be a list/);
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: NOW, messages: [], frontOffice: () => ({ gLeague: rest }), notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.skipped).toMatch(/missing twoWays/);
+      expect(await bids(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: the plan is stopped"]);
+      expect(pushes[0]?.body).toMatch(/missing twoWays .*nothing is bid, raised, swapped or dropped/);
+      expect((await planGleagueRun(db, deps)).pushed).toBe(0);
+      expect(pushes).toHaveLength(1);
+    } finally {
+      await close();
+    }
   });
 
   it("puts the bid on Kyle's to-do behind Approve with one push, and never twice", async () => {
@@ -120,12 +155,38 @@ describe("the G-League run", () => {
       expect(await expireLapsed(db, at(24))).toHaveLength(1);
       expect((await bids(db)).map((b) => b.status)).toEqual(["expired"]);
       // Inside three days of the lapse nothing is asked again; after them the bid comes back as a new row, one push.
+      // (My Team is read each night: a read older than two days plans no new bid, audit R-09.)
+      await snap(db, "fods-my-team", at(46).toISOString(), myTeam);
       expect((await run(48)).plan?.bids).toEqual([]);
       expect(await bids(db)).toHaveLength(1);
+      await snap(db, "fods-my-team", at(92).toISOString(), myTeam);
       const back = await run(20 + 73);
       expect(back.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
       expect((await bids(db)).map((b) => b.status).sort()).toEqual(["awaiting_approval", "expired"]);
       expect(pushes).toEqual(["Hawks G League: 1 bid to approve", "Hawks G League: 1 bid to approve"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("plans no new bid on a My Team read over two days old, says so once, and plans again after the next read (audit R-09)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      // My Team was read Sat Dec 5, 11:39 PM PST; three days on, the nightly reads have failed since.
+      const late = new Date("2026-12-09T08:00:00Z");
+      const deps = { now: late, policy, messages: [], notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.bids).toEqual([]);
+      expect(r.plan?.notes.join(" ")).toMatch(/FODS's My Team was last read Sat, Dec 5, 11:39 PM PST, over two days ago: no new bid, swap, drop or two-way switch/);
+      expect(await bids(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: no new bids until My Team is read"]);
+      await planGleagueRun(db, { ...deps, now: new Date(late.getTime() + 3_600_000) });
+      expect(pushes).toHaveLength(1);
+      // The night's read comes back: the bid is planned.
+      await snap(db, "fods-my-team", new Date(late.getTime() + 2 * 3_600_000).toISOString(), myTeam);
+      const after = await planGleagueRun(db, { ...deps, now: new Date(late.getTime() + 3 * 3_600_000) });
+      expect(after.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
     } finally {
       await close();
     }
@@ -157,8 +218,10 @@ describe("the G-League run", () => {
     const inside = await setup({ gleague_bid: "auto" });
     try {
       await planGleagueRun(inside.db, { now: NOW, policy, messages: [], notify: async () => undefined });
-      expect((await bids(inside.db)).map((b) => b.status)).toEqual(["submitted"]);
-      expect(await inside.db.select().from(autopilotDecisions)).toEqual([]);
+      const [bid] = await bids(inside.db);
+      expect(bid?.status).toBe("submitted");
+      // Journaled as it goes (audit X-10), like every move the autopilot makes itself.
+      expect((await inside.db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.actionId])).toEqual([["gleague_bid", "act", bid!.id]]);
     } finally {
       await inside.close();
     }
@@ -312,6 +375,121 @@ describe("the G-League run", () => {
     }
   });
 
+  it("a raise FODS refused because another team bid again first is planned again from FODS's price, not left for 3 days (audit D-04)", async () => {
+    const { db, close } = await setup({ gleague_bid: "recommend", two_way: "recommend" });
+    try {
+      const feed = [
+        { id: "r1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "r2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x\n:rotating_light: *Atlanta Hawks* you've been outbid on *Tobi Lawal*", channelName: "gleaguebidding" },
+      ];
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: NOW, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async () => undefined };
+      const first = await planGleagueRun(db, deps);
+      expect(first.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 3_000, "raise"]]);
+      // Sacramento bid $4,000 before the executor opened the page: the minimum is $5,000, nothing is posted.
+      const kings = lawalPage
+        .replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$4,000</td>")
+        .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Sacramento Kings")
+        .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d',  4000 )");
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: kings });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject({ outcome: "failed", posted: false, note: expect.stringMatching(/the high bid is now \$4,000 \(Sacramento Kings\)/) });
+      expect(browser.posts).toEqual([]);
+      // The feed has not caught up yet: the next hour answers the $4,000 FODS showed, inside the $5,000 cap.
+      const next = await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3_600_000) });
+      expect(next.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 5_000, "raise"]]);
+      expect(next.plan?.bids[0]?.why).toMatch(/outbid by Sacramento Kings \(\$4,000, as FODS showed it\)/);
+      expect(next.plan?.standing.find((s) => s.player === "Tobi Lawal")).toMatchObject({ status: "outbid", high: 4_000 });
+      expect((await bids(db)).map((b) => [(b.payload as { amount: number }).amount, b.status])).toEqual([
+        [3_000, "failed"],
+        [5_000, "submitted"],
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("while Stop is on, an automatic raise is not recorded at all: held in the journal, told once, planned again after Resume (audit X-10)", async () => {
+    const { db, close } = await setup({ gleague_bid: "recommend", two_way: "recommend" });
+    try {
+      const feed = [
+        { id: "r1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "r2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x\n:rotating_light: *Atlanta Hawks* you've been outbid on *Tobi Lawal*", channelName: "gleaguebidding" },
+      ];
+      const pushes: Array<{ title: string; body: string }> = [];
+      const started: string[] = [];
+      const deps = { now: NOW, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async (id: string) => void started.push(id) };
+      await stopEverything(db, "kyle", "a FODS page looks wrong");
+      const held = await planGleagueRun(db, deps);
+      expect(held.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 3_000, "raise"]]);
+      expect(await bids(db)).toEqual([]);
+      expect(started).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: the raise on Tobi Lawal was not placed"]);
+      expect(pushes[0]?.body).toMatch(/Stop is on .*nothing waits to go after Resume/);
+      const journal = async () => (await db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.tier, d.subject]);
+      expect(await journal()).toEqual([["gleague_bid", "log", "auto", "Bid $3,000 on Tobi Lawal"]]);
+      // The next hour, Stop still on: nothing recorded, nothing pushed again.
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3_600_000) });
+      expect(await bids(db)).toEqual([]);
+      expect(pushes).toHaveLength(1);
+      // An open problem that holds the Hawks' moves holds it the same way.
+      await resumeEverything(db);
+      await raiseException(db, { leagueId: "hawks", kind: "unverified-write", message: "The drop of X was sent to FODS but the re-read did not show him gone." });
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 2 * 3_600_000) });
+      expect(await bids(db)).toEqual([]);
+      await db.update(exceptions).set({ status: "resolved" });
+      // Resumed and clear: the next run plans the raise again, it goes by itself and the journal says so.
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3 * 3_600_000) });
+      const [row] = await bids(db);
+      expect(row).toMatchObject({ status: "submitted", payload: { player: "Tobi Lawal", amount: 3_000 } });
+      expect(started).toEqual([row!.id]);
+      const acts = (await db.select().from(autopilotDecisions)).filter((d) => d.outcome === "act");
+      expect(acts.map((d) => [d.kind, d.tier, d.actionId, d.reasons[0]])).toEqual([["gleague_bid", "auto", row!.id, expect.stringMatching(/an outbid on a player he approved a bid on is answered by itself/)]]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a player left alone says why: never that a bid waits for Kyle when none does (audit D-04)", async () => {
+    const { db, close } = await setup();
+    try {
+      const feed = [
+        { id: "w1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "w2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+      ];
+      await planGleagueRun(db, { now: NOW, policy, messages: feed, notify: async () => undefined, start: async () => undefined });
+      // The raise fails for a reason that is not the price (no budget table on the page): the player is left for a while.
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage.replace("Your G-League Budget", "Your Budget") });
+      await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      const next = await planGleagueRun(db, { now: new Date(NOW.getTime() + 3_600_000), policy, messages: feed, notify: async () => undefined });
+      expect(next.plan?.bids).toEqual([]);
+      const note = next.plan?.standing.find((s) => s.player === "Tobi Lawal")?.note ?? "";
+      expect(note).toMatch(/^let go: a bid on him failed lately \(FODS's G-League budget table could not be read/);
+      expect(note).not.toMatch(/waits for Kyle/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a bid post with no answer is failed as sent and unverified, with an exception that points at FODS (audit B-01)", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, () => {
+        throw new Error("timeout after 15000 ms");
+      });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject({ outcome: "failed", posted: true, note: expect.stringMatching(/^unverified: the bid may have reached FODS/) });
+      expect(gleagueOutcomePush(r!, "Tobi Lawal")?.body).toMatch(/^It was sent to FODS but not confirmed: check FODS\./);
+      const raised = await db.select().from(exceptions).where(eq(exceptions.actionId, row!.id));
+      expect(raised).toMatchObject([{ kind: "unverified-write", blocks: false }]);
+    } finally {
+      await close();
+    }
+  });
+
   it("fails an approved bid FODS refuses, and leaves the player out of the plan for a while", async () => {
     const { db, close } = await setup();
     try {
@@ -416,7 +594,11 @@ describe("the run after the Dec 7 wins", () => {
       // The raise goes alone by its payload's mark (audit Dec 22 H-03), which nothing can rewrite.
       expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9", goesAlone: true } });
       expect(started).toEqual([raise!.id]);
-      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid and 3 two-way switches to approve"]);
+      // The raise is on its way by itself: the push says so and counts only the switches as waiting on Kyle (audit U-06).
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 3 two-way switches to approve; raising Juan Nunez to $4,000 by itself"]);
+      expect(pushes[0]?.body).toMatch(/• Raising to \$4,000 on Juan Nunez by itself \(your rule\)/);
+      expect(pushes[0]?.body).toMatch(/Approve the others on the to-do; nothing else is placed on FODS without it\./);
+      expect(pushes[0]?.body).toMatch(/The raise goes to FODS by itself/);
       // The next hour: nothing new, and no fourth switch (Flowers, Chomche) while three wait on Kyle.
       const again = await planGleagueRun(db, { ...deps, now: new Date(NOW7.getTime() + 3_600_000) });
       expect(again.plan?.twoWays).toEqual([]);

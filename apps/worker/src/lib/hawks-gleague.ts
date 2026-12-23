@@ -14,7 +14,8 @@
  * - `executeGleagueSubmitted` (the Hawks executor, every 15 minutes and at once on Approve): each approved row through
  *   `@fa/connector-fods` `placeGleagueBid` / `switchToTwoWay` in a Browserless browser opened for those two writes only
  *   (never from Trigger.dev itself, hard rule 7), read before and confirmed from a re-read (hard rule 3). Never retried
- *   blindly: a failed row stays failed and the next plan proposes afresh.
+ *   blindly: a failed row stays failed. A raise FODS refused because another team bid again first (nothing posted) is
+ *   planned again from the price FODS showed; any other failure keeps its player out of the plan for three days.
  *
  * Never a call-up, never a commissioner control (the write gate refuses both).
  */
@@ -46,10 +47,11 @@ import {
   targetRefusal,
   withFodsAuctions,
 } from "@fa/planner";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
+import { pacificTime } from "./hawks-opponent";
 import { FODS_PAGE_KIND, fodsLogin, scrubCapturedPage } from "./hawks-reads";
 import { storedMessages } from "./hawks-slack";
 
@@ -80,17 +82,31 @@ export interface GleagueFaSnapshot {
   searched: Record<string, { found: boolean; id?: string; gp?: number; nbaTeam?: string; high?: number; leader?: string }>;
 }
 
-/** Kyle's rules over the defaults (front-office.json `gLeague`). */
+/** Kyle's G-League rules could not be read (front-office.json `gLeague`): nothing is planned until they can. */
+export class GleaguePolicyError extends Error {}
+
+/** Every one of Kyle's G-League limits by name: the planner's type, whose every key is required (audit H-09). */
+const POLICY_KEYS = Object.keys(DEFAULT_GLEAGUE_POLICY) as Array<keyof GleaguePolicy>;
+
+/**
+ * Kyle's rules (front-office.json `gLeague`). Every limit is his and written there: a key left out or misspelt stops
+ * the plan with an error naming it (`GleaguePolicyError`, pushed once by `planGleagueRun`), never the planner's
+ * built-in values (8 spots, 3 two-ways, $5,000, no swaps), which contradict his (audit H-09).
+ */
 export function gleaguePolicy(read: () => { gLeague?: Partial<GleaguePolicy> } = frontOfficeConfig): GleaguePolicy {
-  const p = { ...DEFAULT_GLEAGUE_POLICY, ...(read().gLeague ?? {}) };
+  const raw = (read().gLeague ?? {}) as Record<string, unknown>;
+  const missing = POLICY_KEYS.filter((k) => raw[k] === undefined);
+  if (missing.length) throw new GleaguePolicyError(`front-office.json gLeague is missing ${missing.join(", ")} (each limit is Kyle's and written there; none is filled in by the code)`);
+  const p = Object.fromEntries(POLICY_KEYS.map((k) => [k, raw[k]])) as unknown as GleaguePolicy;
   for (const k of ["fillTo", "twoWays", "openingBid", "raiseStep", "maxBid", "mustHaveMaxBid", "seasonSpend", "seasonBudget", "youthWeight", "maxAge", "maxOpenBids", "minCompeteValue"] as const) {
-    if (typeof p[k] !== "number" || !Number.isFinite(p[k]) || p[k] < 0) throw new Error(`front-office.json gLeague.${k} must be a number >= 0`);
+    if (typeof p[k] !== "number" || !Number.isFinite(p[k]) || p[k] < 0) throw new GleaguePolicyError(`front-office.json gLeague.${k} must be a number >= 0`);
   }
-  if (p.openingBid % 1_000 || p.raiseStep % 1_000 || p.maxBid % 1_000 || p.mustHaveMaxBid % 1_000) throw new Error("front-office.json gLeague: bids are in $1,000 steps");
-  if (!Array.isArray(p.mustHave) || p.mustHave.some((n) => typeof n !== "string")) throw new Error("front-office.json gLeague.mustHave must be a list of names");
-  if (typeof p.autoRaise !== "boolean") throw new Error("front-office.json gLeague.autoRaise must be true or false");
-  if (typeof p.autoSwap !== "boolean") throw new Error("front-office.json gLeague.autoSwap must be true or false");
-  if (typeof p.swapMargin !== "number" || !Number.isFinite(p.swapMargin) || p.swapMargin < 0) throw new Error("front-office.json gLeague.swapMargin must be a number >= 0");
+  if (p.openingBid % 1_000 || p.raiseStep % 1_000 || p.maxBid % 1_000 || p.mustHaveMaxBid % 1_000) throw new GleaguePolicyError("front-office.json gLeague: bids are in $1,000 steps");
+  if (!Array.isArray(p.mustHave) || p.mustHave.some((n) => typeof n !== "string")) throw new GleaguePolicyError("front-office.json gLeague.mustHave must be a list of names");
+  if (!Array.isArray(p.exclude) || p.exclude.some((n) => typeof n !== "string")) throw new GleaguePolicyError("front-office.json gLeague.exclude must be a list of names");
+  if (typeof p.autoRaise !== "boolean") throw new GleaguePolicyError("front-office.json gLeague.autoRaise must be true or false");
+  if (typeof p.autoSwap !== "boolean") throw new GleaguePolicyError("front-office.json gLeague.autoSwap must be true or false");
+  if (typeof p.swapMargin !== "number" || !Number.isFinite(p.swapMargin) || p.swapMargin < 0) throw new GleaguePolicyError("front-office.json gLeague.swapMargin must be a number >= 0");
   // A player Kyle named for a drop is never bid on again (Dec 7 2026; lib/hawks-gleague-drops.ts).
   const drops = ((read().gLeague as { drop?: Array<{ player?: unknown }> } | undefined)?.drop ?? []).map((d) => d.player).filter((n): n is string => typeof n === "string");
   return drops.length ? { ...p, exclude: [...p.exclude, ...drops] } : p;
@@ -126,6 +142,57 @@ export function candidatesFrom(fa: FreeAgentsSnapshot | undefined, read: Gleague
   return out;
 }
 
+type MyTeamContract = { id: string; name: string; tags?: string[] };
+type MyTeamPayload = { page?: Record<string, unknown> & { units?: Array<{ unit: string; contracts?: MyTeamContract[] }> }; from?: string };
+/** My Team's newest read as the G-League decisions use it (`gleagueMyTeam`). */
+export interface GleagueMyTeam {
+  payload: MyTeamPayload;
+  fetchedAt: Date;
+  /**
+   * The cap table stood in for My Team's rows (`from: "cap-table"`, lib/hawks-reads.ts): each player's tags are the
+   * newest real read's (`tagsFrom`), and `unknown` lists the G-League and two-way players no real read shows.
+   */
+  standIn?: { tagsFrom?: Date; unknown: string[] };
+}
+
+/**
+ * My Team's newest read for every G-League decision that rests on a contract's tags (audit X-03). The cap table that
+ * stands in when FODS serves My Team short tags a league-drafted rookie only "GL", as it does any G-League contract, so
+ * on a stand-in each player's tags are taken from the newest real My Team read that lists him (a rookie deal does not
+ * change), and a player no real read lists carries no tags at all: nothing that rests on "never a rookie" is done for
+ * him (`rosterFrom` marks him `tagsKnown: false`; `dropBlocked` and the two-way check refuse him).
+ */
+export async function gleagueMyTeam(db: Db): Promise<GleagueMyTeam | undefined> {
+  const read = await latest<MyTeamPayload>(db, "fods-my-team");
+  if (!read || read.payload.from !== "cap-table") return read;
+  const [real] = await db
+    .select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, "fods-my-team"), sql`(${snapshots.payload} ->> 'from') is null`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const known = new Map<string, string[]>();
+  for (const u of (real?.payload as MyTeamPayload | undefined)?.page?.units ?? []) {
+    for (const c of u.contracts ?? []) {
+      if (!Array.isArray(c.tags)) continue;
+      known.set(`id:${c.id}`, c.tags);
+      known.set(`name:${nameKey(c.name)}`, c.tags);
+    }
+  }
+  const unknown: string[] = [];
+  const units = (read.payload.page?.units ?? []).map((u) => ({
+    ...u,
+    contracts: (u.contracts ?? []).map((c) => {
+      const tags = known.get(`id:${c.id}`) ?? known.get(`name:${nameKey(c.name)}`);
+      if (tags) return { ...c, tags };
+      if (u.unit === "g-league" || u.unit === "two-way") unknown.push(c.name);
+      const { tags: _standIn, ...rest } = c;
+      return rest;
+    }),
+  }));
+  return { payload: { ...read.payload, page: { ...read.payload.page, units } }, fetchedAt: read.fetchedAt, standIn: { ...(real ? { tagsFrom: real.fetchedAt } : {}), unknown } };
+}
+
 /** The Hawks' G-League unit from My Team (and FODS's G-League page for the budget, when newer); `readAt`: when My Team was read. */
 export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefined, read: GleagueFaSnapshot | undefined, readAt?: Date): GleagueRoster | undefined {
   const page = myTeam?.page as
@@ -135,8 +202,12 @@ export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefine
   if (!page || !cap?.["G-LEAGUE"] || !cap["TWO-WAY UNIT"]) return undefined;
   const players = (page.units ?? [])
     .filter((u) => u.unit === "g-league" || u.unit === "two-way")
-    .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: c.tags ?? [], unit: u.unit as "g-league" | "two-way" })));
-  const budget = read?.page.budget?.budget ?? page.gLeagueBudget;
+    // No tag list is "not known" (a cap-table stand-in with no real read of him: `gleagueMyTeam`), never "no tags".
+    .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: Array.isArray(c.tags) ? c.tags : [], ...(Array.isArray(c.tags) ? {} : { tagsKnown: false as const }), unit: u.unit as "g-league" | "two-way" })));
+  // What is left: FODS's "Available" plus what its leading bids hold ("Committed"), never more than its "Budget" (audit
+  // D-25: if "Budget" is the season's allotment and does not fall after a win, it alone left the spent money at $0).
+  const t = read?.page.budget;
+  const budget = t ? Math.min(t.budget, t.available + t.committed) : page.gLeagueBudget;
   if (budget === undefined) return undefined;
   return { ...(readAt ? { readAt: readAt.toISOString() } : {}), gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
 }
@@ -211,6 +282,24 @@ export async function dropsInFlight(db: Db, myTeamReadAt: Date | undefined): Pro
 }
 
 /**
+ * G-League drops that failed in the last 14 days, the newest failure per player (name key to when; audit D-03): the plan
+ * keeps the player among the signings it may let go, and drops or swaps nobody by itself while a failure is newer than
+ * My Team's read.
+ */
+export async function dropFailures(db: Db, now: Date): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ payload: actions.payload, updatedAt: actions.updatedAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "gleague_drop"), eq(actions.status, "failed"), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const k = playerOf(r);
+    if (k && (!out.has(k) || out.get(k)! < r.updatedAt.toISOString())) out.set(k, r.updatedAt.toISOString());
+  }
+  return out;
+}
+
+/**
  * 2029-30 values from the last week's free-agent lists, newest first: a player the Hawks signed drops off the next list,
  * and his two-way switch is still ranked by his value.
  */
@@ -238,14 +327,42 @@ export const PROPOSED_HOLD_MS = 3_600_000;
 
 /** Players the plan leaves alone now: a row open, a recent failure, a recent refusal by Kyle. */
 export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
+  return new Set((await pendingDetail(db, now)).why.keys());
+}
+
+/** What a G-League row is, for the line that says why its player is left alone. */
+function rowLabel(type: string): string {
+  return type === "two_way" ? "a two-way switch for him" : type === "gleague_drop" ? "a drop of him" : "a bid on him";
+}
+
+/** A raise FODS refused because another team bid again first, nothing posted: the high bid it showed (audit D-04). */
+function priceMovedOf(data: unknown): { high: number; leader?: string } | undefined {
+  const m = (data as { priceMoved?: { high?: unknown; leader?: unknown } } | null)?.priceMoved;
+  return m && typeof m.high === "number" ? { high: m.high, ...(typeof m.leader === "string" ? { leader: m.leader } : {}) } : undefined;
+}
+
+/**
+ * The players the plan leaves alone now, each with why (`why`: name key to a line Kyle reads), and the high bids FODS
+ * showed on raises it refused because the price moved (`seenHighs`, the last 26 hours). Such a raise holds nobody: the
+ * next plan answers the price FODS showed, inside the cap, while the auction is open (audit D-04: a 3-day quiet outlived
+ * the 24-hour auction and the player went for less than his cap). FODS's "already been won" and Kyle's Reject still do.
+ */
+export async function pendingDetail(db: Db, now: Date): Promise<{ why: Map<string, string>; seenHighs: Map<string, { amount: number; team?: string; at: string }> }> {
   const rows: Row[] = await db
     .select({ id: actions.id, type: actions.type, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), inArray(actions.type, [...GLEAGUE_TYPES]), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
-  const out = new Set<string>();
+  const why = new Map<string, string>();
+  const seenHighs = new Map<string, { amount: number; team?: string; at: string }>();
+  // An open row says more than an ended one: it wins the line.
+  const hold = (r: Row, line: string, open = false) => {
+    const k = playerOf(r);
+    if (open || !why.has(k)) why.set(k, line);
+  };
   // The endings of the failed and cancelled rows in one query (audit H-05).
   const hist = await histories(db, rows.filter((r) => r.status === "failed" || r.status === "cancelled").map((r) => r.id));
   for (const r of rows) {
+    const label = rowLabel(r.type);
     // An ask that lapsed (audit B-02: the sweep expires it) stays quiet from the lapse itself, whenever it was swept.
     const endedAt = r.status === "expired" && r.approvalExpiresAt && r.approvalExpiresAt < r.updatedAt ? r.approvalExpiresAt : r.updatedAt;
     const age = now.getTime() - endedAt.getTime();
@@ -253,19 +370,27 @@ export async function pendingPlayers(db: Db, now: Date): Promise<Set<string>> {
     // transaction: audit R-01) holds its player for an hour, not for the 14 days this looks back (audit H-05): after
     // that the plan may bid again (recording the same bid that day places the stranded row itself).
     if (r.status === "proposed") {
-      if (now.getTime() - r.updatedAt.getTime() < PROPOSED_HOLD_MS) out.add(playerOf(r));
-    } else if (["awaiting_approval", "alerted", "submitted"].includes(r.status)) out.add(playerOf(r));
+      if (now.getTime() - r.updatedAt.getTime() < PROPOSED_HOLD_MS) hold(r, `${label} was just planned`, true);
+    } else if (r.status === "awaiting_approval") hold(r, `${label} waits for Kyle's Approve`, true);
+    else if (r.status === "alerted") hold(r, `${label} waits for Kyle to make it on FODS by hand`, true);
+    else if (r.status === "submitted") hold(r, `${label} is approved and on its way to FODS`, true);
     else if (r.status === "failed" || r.status === "expired") {
-      // FODS's "already been won" (a released two-way stays won: Tobi Lawal, Dec 6 2026) is no passing refusal.
       const ending = r.status === "failed" ? hist.get(r.id)?.at(-1) : undefined;
-      if (age < FAILED_QUIET_MS || /already been won/i.test(ending?.note ?? "")) out.add(playerOf(r));
-    }
-    else if (r.status === "cancelled") {
+      // FODS's "already been won" (a released two-way stays won: Tobi Lawal, Dec 6 2026) is no passing refusal.
+      if (/already been won/i.test(ending?.note ?? "")) hold(r, "FODS says he has already been won");
+      else if (r.type === "gleague_bid" && r.status === "failed" && priceMovedOf(ending?.data)) {
+        const moved = priceMovedOf(ending?.data)!;
+        const at = ending!.at.toISOString();
+        const k = playerOf(r);
+        if (now.getTime() - ending!.at.getTime() < 26 * 3_600_000 && (!seenHighs.has(k) || seenHighs.get(k)!.at < at)) seenHighs.set(k, { amount: moved.high, ...(moved.leader ? { team: moved.leader } : {}), at });
+      } else if (age < FAILED_QUIET_MS) hold(r, r.status === "failed" ? `${label} failed lately (${(ending?.note ?? "no reason recorded").slice(0, 120)})` : `the last ask (${label}) lapsed without a tap`);
+    } else if (r.status === "cancelled") {
       const ending = hist.get(r.id)?.at(-1);
-      if (isKyleActor(ending?.actor) || age < FAILED_QUIET_MS) out.add(playerOf(r));
+      if (isKyleActor(ending?.actor)) hold(r, `Kyle turned ${label} down`);
+      else if (age < FAILED_QUIET_MS) hold(r, `${label} was cancelled lately`);
     }
   }
-  return out;
+  return { why, seenHighs };
 }
 
 export interface GleagueRunDeps {
@@ -278,6 +403,8 @@ export interface GleagueRunDeps {
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
   warn?: (message: string, data: Record<string, unknown>) => void;
   policy?: GleaguePolicy;
+  /** For tests: front-office.json's contents, read for the policy when `policy` is left out. */
+  frontOffice?: () => { gLeague?: Partial<GleaguePolicy> };
   /** The autopilot file's Hawks limits (`leagues/autopilot.json`), for tests; the file's when left out. */
   limits?: Limits;
   /** For tests: the feed's messages instead of the stored Slack reads. */
@@ -313,9 +440,17 @@ export function samePlan(stored: Record<string, unknown>, plan: object): boolean
 /** The hourly G-League plan: the bids and switches it wants on Kyle's to-do, one push; ended auctions pushed once. */
 export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<GleagueRunResult> {
   const { now } = deps;
-  const policy = deps.policy ?? gleaguePolicy();
+  let policy: GleaguePolicy;
+  try {
+    policy = deps.policy ?? gleaguePolicy(deps.frontOffice);
+  } catch (e) {
+    if (!(e instanceof GleaguePolicyError)) throw e;
+    // Kyle's rules cannot be read: nothing is planned, and he is told once for each problem (audit H-09).
+    const pushed = await noticePushes(db, deps, [{ id: `policy:${e.message}`, title: "Hawks G League: the plan is stopped", body: `${e.message}. Until it is fixed nothing is bid, raised, swapped or dropped, and no approved G-League row is sent.` }]);
+    return { skipped: e.message, recorded: [], pushed };
+  }
   const read = (await latest<GleagueFaSnapshot>(db, GLEAGUE_READ_KIND))?.payload;
-  const myTeamRead = await latest<{ page?: Record<string, unknown> }>(db, "fods-my-team");
+  const myTeamRead = await gleagueMyTeam(db);
   const roster = rosterFrom(myTeamRead?.payload, read, myTeamRead?.fetchedAt);
   if (!roster) return { skipped: "FODS's My Team has no G-League unit on record yet", recorded: [], pushed: 0 };
   if (read && !read.page.periodOpen) return { skipped: "G-League free agency is closed on FODS", recorded: [], pushed: 0 };
@@ -325,16 +460,20 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // signing posted after the read wins: withFodsAuctions).
   const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live, HAWKS_FRANCHISE, { readAt: read.readAt, now }) : feedBoard;
   // The plan's other inputs do not depend on one another: asked for together (audit H-05), not one after another.
-  const [faRead, pending, pendingTwoWays, known, dropping, pendingBids] = await Promise.all([
+  const [faRead, detail, pendingTwoWays, known, dropping, pendingBids, dropFailed] = await Promise.all([
     latest<FreeAgentsSnapshot>(db, "hawks-free-agents"),
-    pendingPlayers(db, now),
+    pendingDetail(db, now),
     openTwoWays(db),
     knownValues(db, now),
     dropsInFlight(db, myTeamRead?.fetchedAt),
     waitingBids(db, now),
+    dropFailures(db, now),
   ]);
   const fa = faRead?.payload;
+  const pending = new Set(detail.why.keys());
   const season = nbaSeasonOfDay(pacificDay(now));
+  // My Team too old to plan the unit on (audit R-09; the drop check's two days): no new bid, swap, drop or switch.
+  const myTeamStale = myTeamRead && now.getTime() - myTeamRead.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS ? `${pacificTime(myTeamRead.fetchedAt)}, over two days ago` : undefined;
   const plan = planGleague({
     roster,
     board,
@@ -343,10 +482,14 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     now,
     twoWayDeadline: twoWayDeadline(season),
     pending,
+    pendingWhy: detail.why,
+    seenHighs: detail.seenHighs,
     pendingTwoWays,
     knownValues: known,
     dropping,
     pendingBids,
+    dropFailed,
+    ...(myTeamStale ? { myTeamStale } : {}),
   });
   // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
   const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
@@ -360,13 +503,25 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // keeps Kyle's own rules (front-office.json); these are the backstop behind it: a bid past the season's budget is
   // not recorded, and one over the bid or month maximum never goes by itself, it waits for his Approve.
   const limits = deps.limits ?? autopilotPolicy().leagues[HAWKS]?.limits ?? {};
-  const journal = async (outcome: "refuse" | "ask", subject: string, reasons: string[], facts: unknown) => {
+  const journal = async (outcome: "refuse" | "ask" | "act" | "log", subject: string, reasons: string[], facts: unknown, kind: "gleague_bid" | "two_way" | "gleague_drop" = "gleague_bid", tier = "approve", actionId?: string) => {
     try {
-      await recordDecision(db, { leagueId: HAWKS, kind: "gleague_bid", subject, tier: "approve", outcome, reasons, facts, source: "gleague-plan" });
+      await recordDecision(db, { leagueId: HAWKS, kind, subject, tier, outcome, reasons, facts, ...(actionId ? { actionId } : {}), source: "gleague-plan" });
     } catch (e) {
-      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: "gleague_bid" });
+      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind });
     }
   };
+  // Stop, a pause on the kind, or an open problem that holds the Hawks' moves holds an automatic raise or drop here,
+  // before anything is recorded (audit X-10): one recorded while Stop was on stayed approved and went out after Resume
+  // with no new plan and no tap. Nothing is recorded, the journal says "held", Kyle is told once, and the first run
+  // after Resume plans again from FODS's page. A move that waits for his Approve is recorded as before.
+  const blocking = await openExceptions(db, HAWKS);
+  const notices: Array<{ id: string; title: string; body: string }> = [];
+  // The bids that went to FODS by themselves this run (by name key): the push says so, not "to approve" (audit U-06).
+  const wentAlone = new Set<string>();
+  if (myTeamStale && myTeamRead) notices.push({ id: `stale:${myTeamRead.fetchedAt.toISOString()}`, title: "Hawks G League: no new bids until My Team is read", body: `FODS's My Team was last read ${myTeamStale}, so the plan makes no new bid, swap, drop or two-way switch on a roster that old; raises on bids you approved still answer their outbids. The nightly read tries again.` });
+  const heldPlayers = new Set<string>();
+  const subjectOf = (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>) =>
+    type === "gleague_bid" ? `Bid $${Number(payload.amount ?? 0).toLocaleString("en-US")} on ${String(payload.player)}` : type === "gleague_drop" ? `Drop ${String(payload.player)}` : `Two-way ${String(payload.player)}`;
   const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payloadIn: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
     const level = settings.automation?.[type];
     const policyNow = held.length && executionPolicy(level) === "auto" ? "after-approval" : executionPolicy(level);
@@ -378,6 +533,22 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
     const auto = policyNow === "auto" || (autoRaise && policyNow !== "never");
+    const subject = subjectOf(type, payload);
+    const player = String(payload.player ?? "a player");
+    if (auto) {
+      const holds = [...((await isPaused(db, HAWKS, type)) ? ["Stop is on (or these moves are paused)"] : []), ...(blocking.length ? [`an open problem holds the Hawks' moves (${blocking.map((e) => e.kind).join(", ")})`] : [])];
+      if (holds.length) {
+        heldPlayers.add(nameKey(player));
+        await journal("log", subject, [...holds, "held: nothing recorded; planned again from a fresh read after Resume"], payload, type, "auto");
+        const what = type === "gleague_bid" ? `the raise to $${Number(payload.amount ?? 0).toLocaleString("en-US")} on ${player} was not placed` : type === "gleague_drop" ? `the drop of ${player} was not made` : `the two-way switch for ${player} was not made`;
+        notices.push({
+          id: `held:${type}:${nameKey(player)}:${payload.amount ?? ""}`,
+          title: type === "gleague_bid" ? `Hawks G League: the raise on ${player} was not placed` : type === "gleague_drop" ? `Hawks G League: the drop of ${player} was not made` : `Hawks G League: the two-way switch for ${player} was not made`,
+          body: `${holds.join(", and ")}, so ${what}, and nothing waits to go after Resume: the first hourly run after it plans again from FODS's page${type === "gleague_bid" ? " (if his auction closes first, he is lost)" : ""}.`,
+        });
+        return;
+      }
+    }
     // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
     const firstStep: FirstStep = auto
       ? autoFirstStep(String(explanation.text ?? ""))
@@ -388,7 +559,13 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     recorded.push(r.action.id);
     if (!r.placed) return;
     newRows.push(r.action.id);
-    if (auto) await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    if (auto) {
+      // The automatic ones are journaled when they go (audit X-10), like every other move the autopilot makes itself.
+      const rule = policyNow === "auto" ? `the level for ${type} is auto` : type === "gleague_drop" ? "Kyle's rule: after a win past 10 the weakest bid signing goes by itself (front-office.json gLeague.autoSwap)" : "Kyle's rule: an outbid on a player he approved a bid on is answered by itself, inside the cap (front-office.json gLeague.autoRaise)";
+      await journal("act", subject, [rule], payload, type, "auto", r.action.id);
+      if (type === "gleague_bid") wentAlone.add(nameKey(player));
+      await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    }
     else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
   };
   for (const b of plan.bids) {
@@ -424,7 +601,10 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     await record("two_way", { player: t.player, fodsId: t.fodsId }, { why: t.why, summary: `G League: switch ${t.player} to a two-way contract`, text: `Two-way: ${t.player}: ${t.why}.`, todo: `Press + TWO-WAY on ${t.player}'s FODS page yourself, then tap Done.` }, new Date(`${twoWayDeadline(season)}T23:00:00-08:00`));
   }
   let pushed = 0;
-  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: plan.bids, twoWays: plan.twoWays }) : undefined;
+  // A move held above is not on the to-do: the plan's push leaves it out (its own notice says why).
+  const notHeld = <T extends { player: string }>(xs: T[]) => xs.filter((x) => !heldPlayers.has(nameKey(x.player)));
+  const heldDrops = plan.drops ? notHeld(plan.drops) : undefined;
+  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: notHeld(plan.bids), twoWays: notHeld(plan.twoWays), ...(heldDrops ? { drops: heldDrops.length ? heldDrops : undefined } : {}) }, { auto: wentAlone }) : undefined;
   if (shown) {
     try {
       await deps.notify({ ...shown, path: "/" });
@@ -434,6 +614,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     }
   }
   pushed += await endedAuctionPushes(db, plan, board, deps);
+  pushed += await noticePushes(db, deps, notices);
   return { plan, recorded, pushed };
 }
 
@@ -455,6 +636,29 @@ export function pushedBefore(done: ReadonlySet<string>, id: string): boolean {
     if (o && o.key === me.key && o.status === me.status && Math.abs(o.at - me.at) <= 120_000) return true;
   }
   return false;
+}
+
+/** Where the plan's one-off notices are remembered once pushed (a stopped plan, a held move, a stale My Team). */
+export const GLEAGUE_NOTICES_KIND = "hawks-gleague-notices";
+
+/**
+ * The plan's notices that are not a row or an auction (a plan stopped by Kyle's rules, an automatic move held by Stop,
+ * My Team too old to plan on): each pushed once by its id, together in one push, remembered in one snapshot a run.
+ */
+export async function noticePushes(db: Db, deps: Pick<GleagueRunDeps, "now" | "notify" | "warn">, notices: Array<{ id: string; title: string; body: string }>): Promise<number> {
+  if (!notices.length) return 0;
+  const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_NOTICES_KIND))?.payload.ids ?? []);
+  const fresh = notices.filter((n) => !done.has(n.id));
+  if (!fresh.length) return 0;
+  const push = fresh.length === 1 ? { title: fresh[0]!.title, body: fresh[0]!.body } : { title: `Hawks G League: ${fresh.length} things to know`, body: fresh.map((n) => `• ${n.title.replace(/^Hawks G League: /, "")}: ${n.body}`).join("\n") };
+  try {
+    await deps.notify({ ...push, path: "/" });
+  } catch (e) {
+    deps.warn?.("g-league: a notice push failed; tried again next run", { error: (e as Error).message });
+    return 0;
+  }
+  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_NOTICES_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...fresh.map((n) => n.id)].slice(-200) } });
+  return 1;
 }
 
 /** A Hawks auction that ended (won, lost, or let go after an outbid): one push each, once. */
@@ -530,8 +734,8 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
   const hist = await histories(db, rows.map((a) => a.id));
   for (const a of rows) {
     const skip = (note: string) => out.push({ actionId: a.id, type: a.type, outcome: "skipped", note });
-    const fail = async (note: string, posted = false) => {
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GLEAGUE_EXECUTOR, note });
+    const fail = async (note: string, posted = false, data?: Record<string, unknown>) => {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GLEAGUE_EXECUTOR, note, ...(data ? { data } : {}) });
       out.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note, posted });
     };
     // The pass is near its time limit (audit R-15): the row is not started, and stays approved for the next pass.
@@ -598,7 +802,8 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
             out.push({ actionId: a.id, type, outcome: "skipped", note: message, posted: true, afterEnd: ended });
           } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
-          await fail(r.reason, r.posted);
+          // The price FODS showed rides on the failure, so the next plan answers it (audit D-04).
+          await fail(r.reason, r.posted, r.priceMoved ? { priceMoved: r.priceMoved } : undefined);
           if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `A G-League bid on ${p.player} was sent to FODS but the re-read did not show it: ${r.reason}. Check FODS's G-League page.`, blocks: false });
         }
       } else if (type === "gleague_drop") {
@@ -632,9 +837,10 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
-          // A waive that may or may not have gone through holds the Hawks' automation until Kyle has looked (audits
-          // B-03, B-26): the roster is not known, and no second drop is planned on a guess.
-          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS before anything else runs.` });
+          // A waive that may or may not have gone through holds the Hawks' FODS moves until Kyle has looked (audits
+          // B-03, B-26): the roster is not known, and no second drop is planned on a guess. Raised on the drop's row, so
+          // the Fantrax lineups are not held by it (audit X-08, lib/hawks.ts lineupExceptions).
+          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS: no other G-League move or free-agent offer is sent until this is resolved. The Fantrax lineups are not held.` });
         }
       } else {
         if (pacificDay(now) > twoWayDeadline(nbaSeasonOfDay(pacificDay(now)))) {
@@ -643,6 +849,13 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         }
         if (!p.fodsId) {
           await fail("no FODS id for the player; nothing was posted");
+          continue;
+        }
+        // Only a G-League free agent the Hawks won is ever switched, never a league-drafted player: checked here too,
+        // and refused when My Team's last read cannot say (audit X-03: the cap table's stand-in tags a rookie "GL").
+        const switchBlocked = await twoWayBlocked(db, p.player);
+        if (switchBlocked) {
+          await fail(`${p.player}: ${switchBlocked}; nothing was posted`);
           continue;
         }
         const r = await switchToTwoWay(browser, { playerId: p.fodsId, name: p.player });
@@ -683,15 +896,33 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
  */
 const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
 export async function dropBlocked(db: Db, player: string, now: Date = new Date()): Promise<string | undefined> {
-  const read = await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: unknown }> }> } }>(db, "fods-my-team");
+  const read = await gleagueMyTeam(db);
   const units = read?.payload.page?.units ?? [];
   if (!read || !units.length) return "FODS's My Team is not read, so his contract cannot be checked: never dropped on a guess";
   if (now.getTime() - read.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS) return "FODS's My Team was last read over two days ago, so his contract cannot be checked: never dropped on a guess";
   const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name }))).find((x) => nameKey(x.name) === nameKey(player));
   if (!onTeam) return "he is not on My Team's last read (another spelling, or signed since), so his contract cannot be checked: never dropped on a guess";
-  if (!Array.isArray(onTeam.tags)) return "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  if (!Array.isArray(onTeam.tags)) {
+    return read.standIn
+      ? "My Team was last read from the team's cap table, which does not show a rookie deal, and no full My Team read lists him: never dropped on a guess"
+      : "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  }
   if (neverDropped({ name: player, tags: onTeam.tags.map(String) })) return "a rookie, on a rookie deal or Peterson: never dropped";
   if (onTeam.unit !== "g-league") return "not on a G-League contract on My Team: never dropped here";
+  return undefined;
+}
+
+/**
+ * Why a two-way switch is not sent now, from My Team's last read, or undefined when it may go (audit X-03): a
+ * league-drafted player (UP/DOWN ELIG) is never switched, nor one whose tags the read does not carry (a cap-table
+ * stand-in with no full read of him). A player the read does not list (won since it) goes as before.
+ */
+export async function twoWayBlocked(db: Db, player: string): Promise<string | undefined> {
+  const read = await gleagueMyTeam(db);
+  const onTeam = (read?.payload.page?.units ?? []).flatMap((u) => u.contracts ?? []).find((c) => nameKey(c.name) === nameKey(player));
+  if (!onTeam) return undefined;
+  if (!Array.isArray(onTeam.tags)) return "My Team was last read from the team's cap table, which does not show a rookie deal, and no full My Team read lists him: never switched on a guess";
+  if (onTeam.tags.some((t) => /UP\/?DOWN/i.test(String(t)))) return "a league-drafted player (UP/DOWN ELIG): never a two-way switch";
   return undefined;
 }
 
@@ -699,7 +930,11 @@ export async function dropBlocked(db: Db, player: string, now: Date = new Date()
 export function gleagueOutcomePush(r: GleagueExecuteResult, player: string): { title: string; body: string } | undefined {
   if (r.afterEnd) return { title: `Hawks G League: the ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : r.type === "gleague_drop" ? `Hawks G League: ${player} dropped` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
-  if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
+  if (r.outcome === "failed") {
+    // After a failed drop nobody else goes by itself until FODS's My Team is read again (audit D-03): said once, here.
+    const held = r.type === "gleague_drop" ? " No other G-League player is dropped by itself until FODS's My Team is read again (each night); to choose the drop yourself, name him in front-office.json gLeague.drop." : "";
+    return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.${held}` };
+  }
   return undefined;
 }
 

@@ -19,6 +19,7 @@
  * or another exception without Kyle (docs/PICKUPS.md).
  */
 import { type FodsBrowser, FODS_ORIGIN, fodsId, guarded, isFodsId, isSignInPage, LoginRequiredError } from "./browser";
+import { dollars as fodsDollars } from "./cap-page";
 
 export const FA_OFFER_SUBMIT_URL = `${FODS_ORIGIN}/nba/offers/submit`;
 export const MY_OFFERS_URL = `${FODS_ORIGIN}/nba/my-offers`;
@@ -44,10 +45,8 @@ const text = (h: string) =>
     .replace(/&rsaquo;/g, "›")
     .replace(/\s+/g, " ")
     .trim();
-const dollars = (s: string) => {
-  const m = s.match(/\$\s*([\d,]+)/);
-  return m ? Number(m[1]!.replace(/,/g, "")) : undefined;
-};
+/** A whole cell as dollars, by the cap page's strict reader (audit H-07); anything else is unread. */
+const dollars = (s: string) => fodsDollars(s) ?? undefined;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 function bodyRows(html: string): string[][] {
@@ -114,8 +113,11 @@ export interface OfferForm {
   /** The minimum salary the page fills in for this player, and the minimum deal's longest length. */
   minSalary?: number;
   minMaxYears?: number;
-  /** The raise field's default. */
+  /** Whether the form has the raise field at all, its default, and the least and most it takes (`min` / `max`). */
+  raiseField: boolean;
   raisePct?: number;
+  raiseMin?: number;
+  raiseMax?: number;
 }
 
 export function parseOfferForm(html: string): OfferForm {
@@ -139,7 +141,15 @@ export function parseOfferForm(html: string): OfferForm {
   };
   const minSalary = num(/const minSalary\s*=\s*(\d+)\s*;/);
   const minMaxYears = num(/const minMaxYears\s*=\s*(\d+)\s*;/);
-  const raisePct = num(/name="raise_pct"[^>]*value="([\d.]+)"/);
+  // The raise field itself (audit D-24): its default, and the least and most FODS's form takes.
+  const raiseInput = html.match(/<input[^>]*name="raise_pct"[^>]*>/i)?.[0];
+  const attrOf = (a: string) => {
+    const m = raiseInput?.match(new RegExp(`\\b${a}="([\\d.]+)"`, "i"))?.[1];
+    return m !== undefined && Number.isFinite(Number(m)) ? Number(m) : undefined;
+  };
+  const raisePct = attrOf("value");
+  const raiseMin = attrOf("min");
+  const raiseMax = attrOf("max");
   return {
     ...(playerId ? { playerId } : {}),
     ...(playerName ? { playerName: text(playerName) } : {}),
@@ -148,7 +158,10 @@ export function parseOfferForm(html: string): OfferForm {
     exceptions,
     ...(minSalary !== undefined ? { minSalary } : {}),
     ...(minMaxYears !== undefined ? { minMaxYears } : {}),
+    raiseField: !!raiseInput,
     ...(raisePct !== undefined ? { raisePct } : {}),
+    ...(raiseMin !== undefined ? { raiseMin } : {}),
+    ...(raiseMax !== undefined ? { raiseMax } : {}),
   };
 }
 
@@ -224,8 +237,16 @@ export interface FaOfferInput {
   finalYearOption: "" | "team" | "player";
   /** Never a starting salary above this (Kyle's cap for a pickup), whatever the page's minimum for him. */
   maxSalary: number;
-  /** The raise; the page's default when not given. */
-  raisePct?: number;
+  /**
+   * The yearly raise in percent: Kyle's (front-office.json `pickups.raisePct`), sent as written. The form's own default
+   * is never used, and a form with no raise field, or one that does not take this raise, is refused (audit D-24).
+   */
+  raisePct: number;
+  /**
+   * The most offers open at a time (Kyle's rule, front-office.json `pickups.maxOpenOffers`): with this many open to
+   * other players on My Offers, nothing is posted (audit D-14). Left out, not checked.
+   */
+  maxOpen?: number;
 }
 
 export type FaOfferResult =
@@ -268,6 +289,9 @@ export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Prom
     return { outcome: "failed", posted: false, playerId, reason: `My Offers already shows an offer to ${input.name} (${shows}), and ${why}; nothing was posted`, detail: already };
   }
   const no = (reason: string): FaOfferResult => ({ outcome: "failed", posted: false, playerId, reason: `${reason}; nothing was posted` });
+  // Offers open to other players (any status not known to be over counts): at the limit, this one waits.
+  const openToOthers = before.filter((r) => r.playerId !== playerId && !CLOSED_OFFER.test(r.status));
+  if (input.maxOpen !== undefined && openToOthers.length >= input.maxOpen) return no(`My Offers already shows ${openToOthers.length} open offer${openToOthers.length === 1 ? "" : "s"} (${openToOthers.map((r) => `${r.name}, ${r.status}`).join("; ")}), and at most ${input.maxOpen} may be open at a time`);
   if (form.playerId !== playerId) return no(`the offer form is for ${form.playerId ?? "no player"}, not ${input.name}`);
   if (form.playerName && offerNameKey(form.playerName) !== offerNameKey(input.name)) return no(`the offer form names ${form.playerName}, not ${input.name}`);
   if (!form.freeAgent) return no(`FODS no longer shows ${input.name} as a free agent`);
@@ -278,7 +302,9 @@ export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Prom
   if (form.minSalary > input.maxSalary) return no(`his minimum is $${form.minSalary.toLocaleString("en-US")}, over the $${input.maxSalary.toLocaleString("en-US")} cap`);
   if (!Number.isInteger(input.years) || input.years < 1) return no(`${input.years} years is not a length`);
   if (form.minMaxYears !== undefined && input.years > form.minMaxYears) return no(`a minimum deal runs at most ${form.minMaxYears} years on FODS, not ${input.years}`);
-  const raise = input.raisePct ?? form.raisePct ?? 0;
+  if (!form.raiseField) return no("the offer form has no raise field, so the approved raise cannot be set");
+  if (!Number.isFinite(input.raisePct) || input.raisePct < (form.raiseMin ?? 0) || (form.raiseMax !== undefined && input.raisePct > form.raiseMax)) return no(`a ${input.raisePct}% raise is outside what the form takes (${form.raiseMin ?? 0} to ${form.raiseMax ?? "?"}%)`);
+  const raise = input.raisePct;
   const fields = {
     player_id: playerId,
     offering_team_id: input.ownTeamId,

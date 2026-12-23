@@ -37,6 +37,7 @@ import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
 import { parseExecutorArgs } from "./args";
 import { SetupError, type Wake, loopEvery } from "./loop";
+import { recordExecutorVersion, recordVersionIfDue } from "./version";
 import { outcomeNotifier, passWithPushes } from "./outcomes";
 
 // Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
@@ -74,6 +75,7 @@ const browser = new PlaywrightYahooBrowser({
   executablePath: process.env.CHROME_PATH,
 });
 const holder = `pc:${hostname()}:${process.pid}`;
+const versionState: { lastAt?: number } = {};
 
 /** Open the ledger and prove it answers before any browser opens: a bad connection string must never cost a Yahoo page load. */
 async function requireDb() {
@@ -125,6 +127,8 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
   const { db, close } = await requireDb();
   try {
     await releaseOwnStoppedLease(db);
+    // Which code this is, for the watchdog and the System page (version.ts, audit X-01): at the start, then every 6 hours.
+    if (command === "run") await recordVersionIfDue(versionState, { now: new Date(), host: hostname(), leagueId: leagueCfg!.id, record: (v) => recordExecutorVersion(db, v), log: (l) => console.log(l) });
     const ctx = passContext(db);
     if (command === "read") {
       const week = args.week!;

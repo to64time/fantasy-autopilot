@@ -28,6 +28,7 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { autoFirstStep, startAuto } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
+import { pacificTime } from "./hawks-opponent";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import { latestFinish, pickupTankCost } from "./hawks-tank";
 import { type TankCost, tankGuardFacts } from "@fa/planner/nba-tank";
@@ -45,6 +46,8 @@ const FAILED_QUIET_MS = 3 * 86_400_000;
 const REJECTED_QUIET_MS = 30 * 86_400_000;
 /** The pool read is the word on who is free for this long. */
 const POOL_MAX_AGE_MS = 36 * 3_600_000;
+/** My Team older than this plans no offer (audit R-09): the same two days as the G-League drop check. */
+const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
 
 export interface PickupPoolSnapshot {
   readAt: string;
@@ -60,6 +63,7 @@ export function pickupPolicy(read: () => { pickups?: Partial<PickupPolicy> } = f
   }
   if (!Number.isInteger(p.years) || p.years < 1 || p.years > 2) throw new Error("front-office.json pickups.years: 1 or 2 (FODS's minimum deal runs at most 2 years)");
   if (!["", "team", "player"].includes(p.finalYearOption)) throw new Error('front-office.json pickups.finalYearOption: "", "team" or "player"');
+  if (typeof p.raisePct !== "number" || !Number.isFinite(p.raisePct) || p.raisePct < 0 || p.raisePct > 8) throw new Error("front-office.json pickups.raisePct: a percent from 0 to 8 (FODS's offer form)");
   if (typeof p.tank !== "boolean") throw new Error("front-office.json pickups.tank must be true or false");
   if (!Array.isArray(p.exclude) || p.exclude.some((n) => typeof n !== "string")) throw new Error("front-office.json pickups.exclude must be a list of names");
   return p;
@@ -142,8 +146,14 @@ export function pickupRoster(page: MyTeamPage | undefined, cards: readonly Card[
 type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
-/** The ledger's offers: players left alone (open, a recent failure, Kyle's no), rows open, and rows made this week. */
-export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
+/**
+ * The ledger's offers: players left alone (open, a recent failure, Kyle's no), offers the ledger holds open, and rows
+ * made this week. `open` counts every offer not yet on FODS's My Offers as the pool read saw it (audit D-14): a row
+ * waiting on Kyle's Approve (until its ask lapses), by hand or approved and not yet sent, and one confirmed after the
+ * pool read (`poolReadAt`); the offers open on My Offers are added by the caller. An ask that waited a night used to
+ * count as none, so a second offer was proposed past the limit of one, for the same last spot and the same payroll.
+ */
+export async function offerRows(db: Db, now: Date, poolReadAt?: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
   const rows: Row[] = await db
     .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
@@ -157,10 +167,12 @@ export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<strin
     const age = now.getTime() - endedAt.getTime();
     if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) {
       pending.add(playerOf(r));
-      if (r.status === "submitted") open++;
+      const lapsed = (r.status === "proposed" || r.status === "awaiting_approval") && !!r.approvalExpiresAt && r.approvalExpiresAt < now;
+      if (!lapsed) open++;
     } else if (r.status === "confirmed") {
       pending.add(playerOf(r));
       if (now.getTime() - r.createdAt.getTime() < 7 * 86_400_000) week++;
+      if (!poolReadAt || r.updatedAt > poolReadAt) open++;
     } else if (r.status === "failed" || r.status === "expired") {
       if (age < FAILED_QUIET_MS) pending.add(playerOf(r));
     } else if (r.status === "cancelled") {
@@ -203,18 +215,25 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const pool = await latest<PickupPoolSnapshot>(db, PICKUP_POOL_KIND);
   if (!pool || now.getTime() - pool.fetchedAt.getTime() > POOL_MAX_AGE_MS) return { skipped: "no fresh read of FODS's free-agent pool (the nightly read)", verdicts, recorded: [], pushed: 0 };
   const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
-  const myTeam = (await latest<{ page?: MyTeamPage }>(db, "fods-my-team"))?.payload.page;
+  const myTeamRead = await latest<{ page?: MyTeamPage }>(db, "fods-my-team");
+  const myTeam = myTeamRead?.payload.page;
   const board = (await latest<{ cards?: Card[] }>(db, "hawks-contracts"))?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
   const roster = pickupRoster(myTeam, board?.cards ?? [], deps.cap, fa?.lists.feePerMillion, season);
   if (!roster) return { skipped: "FODS's My Team or the cap lines are not on record", verdicts, recorded: [], pushed: 0 };
-  const rows = await offerRows(db, now);
-  // Offers open on FODS that the ledger did not make (Kyle's own) count too.
+  const rows = await offerRows(db, now, pool.fetchedAt);
+  // Every offer open on FODS at the pool read (the system's sent ones and Kyle's own), plus the ledger's not on it yet.
   const openOnFods = pool.payload.offers.filter((o) => !CLOSED_OFFER.test(o.status));
   for (const o of openOnFods) rows.pending.add(nameKey(o.name));
-  const openOffers = Math.max(rows.open, openOnFods.length);
+  const openOffers = rows.open + openOnFods.length;
   const untouchable = ap.leagues[HAWKS]?.limits.untouchable ?? [];
-  const plan = planPickups({ candidates: pickupCandidates(fa, pool.payload), roster, policy, now, untouchable, pending: rows.pending, openOffers, sentThisWeek: rows.week });
+  const planned = planPickups({ candidates: pickupCandidates(fa, pool.payload), roster, policy, now, untouchable, pending: rows.pending, openOffers, sentThisWeek: rows.week });
+  // A full roster and apron #1 are judged on My Team: never on a read that old (audit R-09; the drop check's two
+  // days). No offer is planned, the plan says why, and Kyle is told once for that read; the offers' answers still go.
+  const stale = myTeamRead && now.getTime() - myTeamRead.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS ? `${pacificTime(myTeamRead.fetchedAt)}, over two days ago` : undefined;
+  const staleNote = stale ? `FODS's My Team was last read ${stale}: no offer is planned on a roster and payroll that old. The nightly read tries again.` : undefined;
+  if (stale && planned.offers.length) deps.warn?.("pickups: My Team too old to plan offers on", { myTeamReadAt: myTeamRead!.fetchedAt.toISOString(), offers: planned.offers.map((o) => o.player) });
+  const plan = staleNote ? { ...planned, offers: [], notes: [staleNote, ...planned.notes] } : planned;
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
   const { settings } = await settingsInForce(db, HAWKS);
@@ -250,9 +269,9 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       leagueId: HAWKS,
       period: { season, date: plan.date },
       type: "fa_offer",
-      payload: { player: o.player, fodsId: o.fodsId, years: o.years, finalYearOption: o.finalYearOption, maxSalary: o.maxSalary },
+      payload: { player: o.player, fodsId: o.fodsId, years: o.years, finalYearOption: o.finalYearOption, ...(o.years > 1 ? { raisePct: o.raisePct } : {}), maxSalary: o.maxSalary },
       actor: PICKUP_ACTOR,
-      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
+      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}${o.years > 1 ? `, raise ${o.raisePct}%` : ""}), then tap Done.`, journalId: v.journalId },
       approvalExpiresAt: expiresAt,
       // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
       firstStep:
@@ -278,7 +297,9 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const tankLines = asked.map((o) => (tankOf.get(o.player) ? `${o.player}: ${tankOf.get(o.player)!.line}` : undefined)).filter((l): l is string => !!l);
   const shown = planPush && tankLines.length ? { ...planPush, body: `${planPush.body}\n${tankLines.join("\n")}` } : planPush;
   const statusLines = offerStatusLines(pool.payload.offers, done);
-  const ids = statusLines.map((l) => l.id);
+  const staleId = stale ? `stale:${myTeamRead!.fetchedAt.toISOString()}` : undefined;
+  const staleNew = staleId && !done.has(staleId) ? staleId : undefined;
+  const ids = [...statusLines.map((l) => l.id), ...(staleNew ? [staleNew] : [])];
   try {
     if (shown) {
       await deps.notify({ ...shown, path: "/" });
@@ -286,6 +307,10 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     }
     if (statusLines.length) {
       await deps.notify({ title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") });
+      pushed++;
+    }
+    if (staleNew && staleNote) {
+      await deps.notify({ title: "Hawks pickups: no offers until My Team is read", body: staleNote });
       pushed++;
     }
   } catch (e) {
@@ -376,7 +401,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       skip(`no longer approved (now ${fresh?.status ?? "missing"})`);
       continue;
     }
-    const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; maxSalary: number };
+    const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; raisePct?: number; maxSalary: number };
     // Only a FODS uuid goes into the offer form's address (audit S-05): a row with anything else is closed, unsent.
     if (p.fodsId !== undefined && !isFodsId(p.fodsId)) {
       await fail(`"${String(p.fodsId).slice(0, 60)}" is not a FODS player id; nothing was posted`);
@@ -389,7 +414,9 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
     let r: FaOfferResult;
     try {
       browser ??= deps.browser();
-      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, maxSalary: p.maxSalary, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
+      // My Offers is read first at the send: no offer goes while as many are open there as Kyle's rule allows (D-14).
+      // The raise is the one on the ask (audit D-24); a row made before it was written there takes Kyle's rule.
+      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, raisePct: p.raisePct ?? policy.raisePct, maxSalary: p.maxSalary, maxOpen: policy.maxOpenOffers, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
     } catch (e) {
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads My Offers again before anything.

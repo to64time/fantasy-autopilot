@@ -1273,3 +1273,17 @@ Kept verbatim so nothing of the old wording is lost.
   2nd or less for bench vets; our firsts on a buy the same); every pitch still on his tap. Rules from real deals ahead
   of their test (his override of "no model change without beating the current version" for this rule): MV-c still
   scores the pick rule. `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid.
+
+**Dec 22** (Tue, about 4:50-7:10 PM PST; the thread "Start something new with Kyle": the second full audit)
+- A full read-only audit in two stages (his message): stage 1 writes `AUDIT.md` and stops; stage 2 fixes "only what I
+  approved, one batch at a time, on a new branch, one commit per finding with the ID in the message", never tests
+  against the live sites, updates `AUDIT.md` after each batch, never merges, deploys or touches the scheduled task or
+  cloud jobs, and stops when a fix is bigger or riskier than the audit said. Scope, his card: "Everything that is
+  live". HypeSeason is "in hte playoffs". The audit: `AUDIT.md` (114 findings, a new ID series; the Dec 17 report
+  stays in git history).
+- "yes lets fix it all" (to "should I update your PC and fix the playoff items first? I'd do both before Thursday's
+  games, then go through the rest of the list with you"): the PC loop moved to `main` that evening, and every batch
+  of the audit is to be fixed, each still on his merge and deploy. The 18 open questions went to him with a
+  recommendation each ("Reply with the numbers you'd change"); until he answers, the recommendations are used only
+  where a fix does not depend on the answer.
+

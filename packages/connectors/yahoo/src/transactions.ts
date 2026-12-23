@@ -25,7 +25,7 @@ import type { YahooBrowser } from "./browser";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, isSignInPage, isTransientStatus, leavesMoveApproved } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { parsePendingClaims, parsePlayersPage, type YahooPlayerListRow } from "./players-page";
-import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { fetchTeamPage, fetchTeamPageAfterSave, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import { buildTransactionBody, parseTransactionForm } from "./transaction-form";
 import { addPlayerUrl, dropPlayerUrl, playersUrl, resolveUrl, teamPageUrl, type YahooLeagueRef, yahooPostRefusal } from "./urls";
@@ -81,6 +81,8 @@ export interface TransactionInput {
    * (the executor renews its lease and re-checks the move is still approved).
    */
   beforePost?: () => Promise<void>;
+  /** The proof read after the save: tries and wait (roster.ts `fetchTeamPageAfterSave`; the tests pass no wait). */
+  reread?: { tries?: number; waitMs?: number; sleep?: (ms: number) => Promise<void> };
 }
 
 /**
@@ -304,7 +306,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   }
   let check;
   try {
-    check = await fetchTeamPage(browser, url);
+    check = await fetchTeamPageAfterSave(browser, url, input.reread);
   } catch (e) {
     return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
   }

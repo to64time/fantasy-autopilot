@@ -6,7 +6,7 @@ import { requireRuleset } from "@fa/rules";
 import {
   yahooPostRefusal,
   LoginRequiredError,
-  RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamOverview, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
+  RecordedBrowser, buildLineupBody, fetchTeamPageAfterSave, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamOverview, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
 import { LABEL, renderTeamPage } from "./synthetic";
 
@@ -178,6 +178,33 @@ describe("setLineup", () => {
     const r = await setLineup(browser, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped });
     expect(r).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read does not show/) });
     expect((r as { detail: unknown[] }).detail).toHaveLength(2);
+  });
+  it("reads the proof again when the first re-read fails, and never saves twice (audit X-06)", async () => {
+    const after = renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index);
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index) }, (_u, _b, pages) => void pages.set(url, after));
+    // The first two loads after the save are Yahoo's error page; the third is the team page.
+    let badLoads = 0;
+    const get = browser.get.bind(browser);
+    browser.get = async (u: string) => (browser.posts.length && badLoads < 2 ? (badLoads++, { html: "<html>Something went wrong</html>", finalUrl: u, status: 200, fetchedAt: new Date() }) : get(u));
+    const waits: number[] = [];
+    const r = await setLineup(browser, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped, reread: { sleep: async (ms) => void waits.push(ms) } });
+    expect(r.outcome).toBe("confirmed");
+    expect(browser.posts).toHaveLength(1);
+    expect(waits).toEqual([3_000, 3_000]);
+  });
+  it("calls the save unverified only after three failed re-reads; a sign-in page stops at once", async () => {
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index) });
+    const get = browser.get.bind(browser);
+    let loads = 0;
+    browser.get = async (u: string) => (browser.posts.length ? (loads++, { html: "", finalUrl: u, status: 503, fetchedAt: new Date() }) : get(u));
+    const r = await setLineup(browser, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped, reread: { sleep: async () => undefined } });
+    expect(r).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/posted, but the re-read failed: .*503.*\(read 3 times\)/) });
+    expect(loads).toBe(3);
+    expect(browser.posts).toHaveLength(1);
+    const login = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { login: true }) });
+    let tries = 0;
+    await expect(fetchTeamPageAfterSave({ get: async (u: string) => (tries++, login.get(u)), post: login.post.bind(login) } as never, url, { sleep: async () => undefined })).rejects.toBeInstanceOf(LoginRequiredError);
+    expect(tries).toBe(1);
   });
   it("stops before posting on a login page, a locked row, or an illegal lineup", async () => {
     // A sign-in page stops the whole pass (the move keeps its approval); nothing is posted.

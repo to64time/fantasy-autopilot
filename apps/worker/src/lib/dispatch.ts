@@ -29,6 +29,18 @@ export interface DispatchState {
   now: Date;
 }
 
+/**
+ * Why the cloud browser cannot save a Yahoo move right now, in Kyle's words; undefined when the stored session looks
+ * usable (audit X-02). The states only a fresh `export-session` or a fixed key clears: a 30-minute back-off after a
+ * Browserless outage is not one of them.
+ */
+export function cloudCannotAct(session: DispatchState["session"]): string | undefined {
+  if (!session) return "no Yahoo session is stored for the cloud browser (run export-session on your PC)";
+  if (session.lastCheck === "login-page") return "Yahoo asked the cloud browser to sign in (run export-session on your PC)";
+  if (session.lastCheck === "bad-key") return "the cloud browser cannot open the stored Yahoo session (YAHOO_SESSION_KEY does not match)";
+  return undefined;
+}
+
 export function dispatchDecision(s: DispatchState): { start: true } | { start: false; reason: string } {
   if (!s.session) return { start: false, reason: "no Yahoo session exported" };
   if (s.session.lastCheck === "login-page") return { start: false, reason: "waiting for a fresh export-session" };

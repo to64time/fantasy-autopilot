@@ -17,6 +17,7 @@
  */
 import { type FodsBrowser, ForbiddenWriteError, fodsId, guarded, isFodsId, isSignInPage, LoginRequiredError } from "./browser";
 import { FODS_ORIGIN } from "./browser";
+import { dollars as fodsDollars } from "./cap-page";
 
 export const GLEAGUE_FA_PATH = "/nba/gleague-fa";
 export const GLEAGUE_BID_URL = `${FODS_ORIGIN}/nba/gleague-fa/bid`;
@@ -66,10 +67,13 @@ const text = (h: string) =>
     .replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-const dollars = (s: string) => {
-  const m = s.match(/\$\s*([\d,]+)/);
-  return m ? Number(m[1]!.replace(/,/g, "")) : undefined;
-};
+/**
+ * A whole cell as dollars, by the cap page's strict reader (audit H-07): "$93,000", "-$5,000" and "$-5,000" read, a
+ * cell with anything else ("$15K", "$5,000 left") is unread, never the digits it happens to hold.
+ */
+const dollars = (s: string) => fodsDollars(s) ?? undefined;
+/** A cell that says there is no bid yet ("—", "no bids", blank): no high bid, not an unread one. */
+const noBid = (s: string) => !s || /^(—|-|no bids?)$/i.test(s.trim());
 
 /** The section of the page after the header whose title matches, up to the next section header. */
 function section(html: string, title: RegExp): string | undefined {
@@ -92,7 +96,10 @@ function playerRow(cells: string[], live: boolean): GleagueFaRow | undefined {
   if (!link) return undefined;
   const gp = text(cells[3] ?? "");
   const bidArg = cells.join(" ").match(/openBid\(this,\s*'([0-9a-f-]{36})',\s*(\d+)?\s*\)/);
-  const highCell = dollars(text(cells[4] ?? ""));
+  const highText = text(cells[4] ?? "");
+  const highCell = dollars(highText);
+  // No bid button to say the high bid and a cell that is neither dollars nor "no bid": the row is unread (audit H-07).
+  if (bidArg?.[2] === undefined && highCell === undefined && !noBid(highText)) return undefined;
   const leaderCell = text(cells[5] ?? "");
   const mine = /\(you\)\s*$/i.test(leaderCell);
   const leader = leaderCell.replace(/\s*\(you\)\s*$/i, "");
@@ -170,12 +177,20 @@ export interface PlaceBidInput {
 
 export type PlaceBidResult =
   | { outcome: "confirmed"; posted: boolean; playerId: string; amount: number; expires?: string; verifiedAt: Date; note: string }
-  | { outcome: "failed"; posted: boolean; playerId?: string; reason: string; detail?: unknown };
+  | {
+      outcome: "failed";
+      posted: boolean;
+      playerId?: string;
+      reason: string;
+      detail?: unknown;
+      /** Another team bid again before this one went: FODS's high bid when the page was read (nothing posted; audit D-04). */
+      priceMoved?: { high: number; leader?: string };
+    };
 
 /**
  * Bid on one G-League free agent for the Hawks. Read the page (searched by name) first: nothing is posted when free
- * agency is closed, the player is not on the page, the page's bid team is not the Hawks, the Hawks already lead (at
- * this amount or more: nothing to do), the amount is under the page's minimum (high + $1,000), off the $1,000 steps,
+ * agency is closed, the player is not on the page, the page's bid team is not the Hawks, the Hawks already lead (at any
+ * amount: a bid over the Hawks' own lead only spends more and restarts the clock, audit X-15), the amount is under the page's minimum (high + $1,000), off the $1,000 steps,
  * over the cap, or over the budget FODS shows available. After the post the page is read again: `confirmed` only when
  * the Hawks show as the leader at the amount.
  */
@@ -191,28 +206,34 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (!found) return { outcome: "failed", posted: false, reason: `${input.name} is not on FODS's G-League free-agent page (signed, removed, or another name); nothing was posted` };
   const { row } = found;
   const ours = (r: GleagueFaRow) => r.mine === true || r.leader === input.ownTeamName;
-  if (ours(row) && row.high >= input.amount) {
-    return { outcome: "confirmed", posted: false, playerId: row.id, amount: row.high, ...(row.expires ? { expires: row.expires } : {}), verifiedAt: new Date(), note: `the Hawks already lead at $${row.high.toLocaleString("en-US")} (nothing posted)` };
+  if (ours(row)) {
+    const under = row.high < input.amount ? `; the approved $${input.amount.toLocaleString("en-US")} is not needed` : "";
+    return { outcome: "confirmed", posted: false, playerId: row.id, amount: row.high, ...(row.expires ? { expires: row.expires } : {}), verifiedAt: new Date(), note: `the Hawks already lead at $${row.high.toLocaleString("en-US")} (nothing posted${under})` };
   }
   const min = row.high + GLEAGUE_STEP;
   if (input.amount % GLEAGUE_STEP !== 0) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is not in $1,000 steps; nothing was posted` };
-  if (input.amount < min) return { outcome: "failed", posted: false, playerId: row.id, reason: `the high bid is now $${row.high.toLocaleString("en-US")} (${row.leader ?? "no leader"}): the minimum is $${min.toLocaleString("en-US")}, over the approved $${input.amount.toLocaleString("en-US")}; nothing was posted`, detail: { high: row.high, leader: row.leader } };
+  if (input.amount < min) return { outcome: "failed", posted: false, playerId: row.id, reason: `the high bid is now $${row.high.toLocaleString("en-US")} (${row.leader ?? "no leader"}): the minimum is $${min.toLocaleString("en-US")}, over the approved $${input.amount.toLocaleString("en-US")}; nothing was posted`, detail: { high: row.high, leader: row.leader }, priceMoved: { high: row.high, ...(row.leader ? { leader: row.leader } : {}) } };
   if (input.amount > input.maxAmount) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is over the $${input.maxAmount} cap; nothing was posted` };
   // No budget table on the page is no room (audit B-27): the bid is never sent unchecked against FODS's own count.
   if (!before.budget) return { outcome: "failed", posted: false, playerId: row.id, reason: "FODS's G-League budget table could not be read on the page; nothing was posted" };
   if (input.amount > before.budget.available) return { outcome: "failed", posted: false, playerId: row.id, reason: `FODS shows $${before.budget.available.toLocaleString("en-US")} available, under $${input.amount.toLocaleString("en-US")}; nothing was posted` };
   let reply;
+  let noAnswer: string | undefined;
   try {
     reply = await browser.postForm(GLEAGUE_BID_URL, { player_id: row.id, team_id: input.ownTeamId, amount: String(input.amount) }, "multipart");
   } catch (e) {
-    // It may have left: the re-read below is the only word on it, never a second post.
-    reply = { html: JSON.stringify({ error: `no answer: ${(e as Error).message.slice(0, 200)}` }), finalUrl: GLEAGUE_BID_URL, status: 0, fetchedAt: new Date() };
+    // The write gate refused it: nothing left.
+    if (e instanceof ForbiddenWriteError) throw e;
+    // It may have left: the re-read below is the only word on it, never a second post, and no answer is no refusal
+    // (audit B-01: it was told as "FODS refused the bid", nothing sent, while the money could be committed on FODS).
+    noAnswer = (e as Error).message.slice(0, 200);
+    reply = { html: "", finalUrl: GLEAGUE_BID_URL, status: 0, fetchedAt: new Date() };
   }
   // FODS answers JSON: {"message":"Bid placed"} or {"error":"..."} (e.g. "that player has already been won": a released
-  // two-way stays won and cannot be bid on again, Dec 6 2026).
+  // two-way stays won and cannot be bid on again, Dec 6 2026). Only FODS's own error is a refusal.
   let answer: { error?: string; message?: string } | undefined;
   try {
-    answer = JSON.parse(reply.html) as { error?: string; message?: string };
+    answer = noAnswer === undefined ? (JSON.parse(reply.html) as { error?: string; message?: string }) : undefined;
   } catch {
     answer = undefined;
   }
@@ -221,7 +242,8 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (now && ours(now.row) && now.row.high === input.amount) {
     return { outcome: "confirmed", posted: true, playerId: row.id, amount: input.amount, ...(now.row.expires ? { expires: now.row.expires } : {}), verifiedAt: new Date(), note: `the re-read shows the Hawks leading at $${input.amount.toLocaleString("en-US")}${now.row.expires ? ` until ${now.row.expires}` : ""}` };
   }
-  const reason = answer?.error ? `FODS refused the bid: ${answer.error}` : now ? `the re-read shows ${now.row.leader ?? "no leader"} at $${now.row.high.toLocaleString("en-US")}, not the Hawks at $${input.amount.toLocaleString("en-US")}` : "the re-read did not show the player";
+  const reread = now ? `the re-read shows ${now.row.leader ?? "no leader"} at $${now.row.high.toLocaleString("en-US")}, not the Hawks at $${input.amount.toLocaleString("en-US")}` : "the re-read did not show the player";
+  const reason = answer?.error ? `FODS refused the bid: ${answer.error}` : noAnswer !== undefined ? `unverified: the bid may have reached FODS, but no answer came back (${noAnswer}), and ${reread}; check FODS's G-League page (nothing will be sent again)` : reread;
   return { outcome: "failed", posted: !answer?.error, playerId: row.id, reason, detail: { status: reply.status, answer: reply.html.slice(0, 300) } };
 }
 
