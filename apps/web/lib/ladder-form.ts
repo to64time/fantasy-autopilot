@@ -2,19 +2,17 @@
  * The Settings page's automation and pause forms → what changed. Pure, so tested without a page; `@fa/db`
  * `updateLadder` checks every level again (up to Approve from the site, Kyle Oct 27 2026; `auto` only from a chat).
  */
-import { LADDER_TYPES } from "@fa/db";
+import { LADDER_TYPES, MLB_LADDER_TYPES, ladderTypesFor } from "@fa/db";
 import type { FormSource } from "./settings-form";
 
 /**
- * The move types a league's ladder shows: the Hawks have only lineups (every other move is a cap move Kyle makes); an
- * MLB league none yet (nothing acts in it until its jobs are built, docs/LEAGUE-INTAKE.md); the NFL league all.
+ * The move types a league's ladder shows: `@fa/db` `ladderTypesFor`, the same list `updateLadder` saves (audit B-07):
+ * the Hawks only lineups (every other move is a cap move Kyle makes), a baseball league its offseason moves, the NFL
+ * league all six.
  */
 export function ladderTypes(sport: string): readonly string[] {
-  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? LADDER_TYPES : sport === "mlb" ? MLB_LADDER_TYPES : [];
+  return ladderTypesFor(sport);
 }
-
-/** The baseball team's moves the site can turn off or back to Approve (Dec 11 2026: the offseason autopilot's). */
-export const MLB_LADDER_TYPES = ["fa_bid", "tender", "restructure"] as const;
 
 /** The move types a league can pause one by one: the ladder's, plus the NFL trade moves (a reply, a proposal). */
 export function pauseTypes(sport: string): readonly string[] {

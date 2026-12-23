@@ -754,7 +754,8 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
   names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
   `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
-  the after-first-save block), pause / unpause (the whole league or one move type), for NFL leagues the Scans section
+  the after-first-save block; the types are the league's own, `ladderTypesFor` its sport, the list the page shows:
+  the NFL six, the Hawks' lineups, Gwinnett's `fa_bid` / `tender` / `restructure`, audit B-07), pause / unpause (the whole league or one move type), for NFL leagues the Scans section
   (add / on-off / delete, `addScan` / `changeScan`, `lib/scan-form.ts`), and for NFL leagues the
   preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
