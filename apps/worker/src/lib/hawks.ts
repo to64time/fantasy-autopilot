@@ -550,11 +550,12 @@ type BrowserFantraxTransportOptions = ConstructorParameters<typeof BrowserFantra
 
 /**
  * A Fantrax job that cannot sign in, as the exception it raises and the info push the planner sends: no FANTRAX_COOKIE
- * at all or a login bounce (the cookie went stale): `login-required`; no BROWSERLESS_TOKEN: `setup-required`.
+ * at all or a login bounce (the cookie went stale): `login-required`; a CAPTCHA, bot check or 403: `bot-check` (audit
+ * U-05: the cookie may be fine); no BROWSERLESS_TOKEN: `setup-required`.
  * Undefined for any other error, which is rethrown. The open exception holds the Hawks jobs until Kyle resolves it on
  * the site's Exceptions page.
  */
-export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { kind: "login-required" | "setup-required"; skipped: "no-cookie" | "no-browser" | "login-required"; message: string; title: string; body: string } | undefined {
+export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { kind: "login-required" | "setup-required" | "bot-check"; skipped: "no-cookie" | "no-browser" | "login-required" | "bot-check"; message: string; title: string; body: string } | undefined {
   const resume = "then resolve this exception on the site's Exceptions page so the Hawks jobs resume";
   if (e instanceof MissingBrowserlessTokenError) {
     return {
@@ -572,6 +573,17 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
       message: `FANTRAX_COOKIE is not set on Trigger.dev (Production), so the Hawks ${job} cannot read Fantrax: add Kyle's Fantrax session cookie (docs/SETUP.md §8), ${resume}.`,
       title: "Fantrax: cookie needed",
       body: `The Hawks ${job} has no Fantrax session cookie. Add FANTRAX_COOKIE on Trigger.dev (Production), ${resume}.`,
+    };
+  }
+  // A CAPTCHA, a bot check or a bare 403 is not a stale cookie (audit U-05): refreshing a cookie that is fine brings the
+  // same stop back. It still stops the jobs (never answered: hard rule 6), and says to wait rather than refresh.
+  if (e instanceof LoginRequiredError && /CAPTCHA|bot check|(?:HTTP|status) 403/i.test(e.detail)) {
+    return {
+      kind: "bot-check",
+      skipped: "bot-check",
+      message: `Fantrax answered the Hawks ${job} with a bot check, not a sign-in page (${e.detail}); it is never answered. The cookie may be fine: do not refresh it yet. Open Fantrax in your own browser; refresh FANTRAX_COOKIE only if Fantrax asks you to sign in there (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: bot check, not a sign-in",
+      body: `The Hawks ${job} met a bot check on Fantrax (${e.detail}), not a sign-in page, so the cookie may be fine: do not refresh it yet. Open Fantrax in your own browser; refresh FANTRAX_COOKIE only if it asks you to sign in, ${resume}.`,
     };
   }
   if (e instanceof LoginRequiredError) {

@@ -689,6 +689,12 @@ describe("the Hawks' day", () => {
     }
   });
 
+  it("an unconfirmed save's push says its own reason, never a re-read that did not run (audit U-05)", () => {
+    const [p] = outcomePushes({ considered: 1, results: [{ actionId: "a", outcome: "failed", posted: true, note: "execute failed: no answer; the re-read failed twice: ECONNREFUSED" }] });
+    expect(p).toMatchObject({ title: "Hawks: lineup not confirmed", body: "It was sent to Fantrax and could not be confirmed: execute failed: no answer; the re-read failed twice: ECONNREFUSED. Check the roster page; nothing else runs until the exception on the site is resolved." });
+    expect(p!.body).not.toMatch(/did not show it/);
+  });
+
   it("fails a submitted row once a moved player's game has started, without posting", async () => {
     const handle = await openMemoryDb();
     const db = handle.db;
@@ -850,6 +856,14 @@ describe("the Hawks' day", () => {
     expect(noCookie.body).toMatch(/Exceptions page/);
     expect(fantraxSignInStop(new LoginRequiredError("redirected to /login"), "planner")).toMatchObject({ skipped: "login-required", title: "Fantrax: sign in needed" });
     expect(fantraxSignInStop(new Error("socket hang up"), "planner")).toBeUndefined();
+    // A CAPTCHA, bot check or 403 is not a stale cookie (audit U-05): it says not to refresh it yet.
+    for (const detail of ["a CAPTCHA or bot check instead of Fantrax", "a CAPTCHA or bot check instead of Fantrax (HTTP 403)", "status 403"]) {
+      const bot = fantraxSignInStop(new LoginRequiredError(detail, true), "executor")!;
+      expect(bot).toMatchObject({ kind: "bot-check", skipped: "bot-check", title: "Fantrax: bot check, not a sign-in" });
+      expect(bot.body).toMatch(/the cookie may be fine: do not refresh it yet/);
+      expect(bot.body).not.toMatch(/stale/);
+    }
+    expect(fantraxSignInStop(new LoginRequiredError("status 401"), "planner")).toMatchObject({ kind: "login-required" });
 
     const handle = await openMemoryDb();
     const db = handle.db;

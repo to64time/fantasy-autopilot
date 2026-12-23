@@ -190,7 +190,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: stop.kind, message: stop.message });
       // Kyle hears it (audit BUG-005): the row only stays approved, which says nothing, and the stop holds every Hawks run.
       report.raised.push({ id: raised.id, kind: stop.kind, created: raised.created, push: { title: stop.title, body: `${stop.body} Your approved lineup stays approved and is saved once the jobs resume.` } });
-      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : "login required");
+      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : stop.skipped === "bot-check" ? "a bot check on Fantrax" : "login required");
       break;
     }
     // Who submitted it: the `auto` level's push says what changed and why (Kyle saw no alert before it).
@@ -239,7 +239,8 @@ function outcomePush(r: HawksExecuteReport["results"][number]): Array<{ title: s
   if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
   if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
   if (r.outcome === "failed" && r.posted && r.unchanged) return [{ title: "Hawks: lineup not saved", body: `Fantrax did not take it, and its roster shows the lineup as it was (${r.note}). Nothing is held: the next run reads Fantrax and saves again.` }];
-  if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
+  // Worded from the save's own reason (audit U-05): a re-read that failed, showed part of it, or another team or period.
+  if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax and could not be confirmed: ${r.note}. Check the roster page; nothing else runs until the exception on the site is resolved.` }];
   if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
   return [];
 }
