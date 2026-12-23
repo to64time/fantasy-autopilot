@@ -2,11 +2,12 @@
  * Exceptions: anything that stops automation and needs Kyle. Raising one is cheap and loud;
  * nothing in its path executes until it is resolved or overridden.
  */
-import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
+import type { ActionType } from "@fa/core";
+import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
-import { exceptions } from "./schema";
+import { actions, exceptions } from "./schema";
 
 export interface RaiseInput {
   leagueId?: string;
@@ -80,6 +81,24 @@ export async function openExceptions(db: Db, leagueId: string) {
     .from(exceptions)
     .where(and(eq(exceptions.status, "open"), or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId))));
   return open.filter((e) => e.blocks !== false && !NEVER_BLOCKS.has(e.kind));
+}
+
+/**
+ * The open exceptions that hold one kind of work (audit X-08): `openExceptions` without the ones raised on a row of a
+ * type in `types`. A FODS move whose re-read did not confirm it holds the other FODS moves (they read `openExceptions`),
+ * never the Fantrax lineups, which read this without the FODS move types. One raised on no row, or on a row of any other
+ * type, still holds: a kind nobody listed blocks by default.
+ */
+export async function openExceptionsExcept(db: Db, leagueId: string, types: readonly ActionType[]) {
+  const open = await openExceptions(db, leagueId);
+  const ids = [...new Set(open.flatMap((e) => (e.actionId ? [e.actionId] : [])))];
+  if (!ids.length || !types.length) return open;
+  const other = await db
+    .select({ id: actions.id })
+    .from(actions)
+    .where(and(inArray(actions.id, ids), inArray(actions.type, [...types])));
+  const skip = new Set(other.map((a) => a.id));
+  return open.filter((e) => !e.actionId || !skip.has(e.actionId));
 }
 
 /**
