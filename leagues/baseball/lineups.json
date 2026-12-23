@@ -12,5 +12,6 @@
   "spring": { "windowDays": 7 },
   "callUps": { "minGain": 15, "maxIdeas": 3, "spMax": 6, "approvalHours": 24 },
   "pitching": { "matchupsPath": "fixtures/models/mlb-matchups-2027.json", "lookbackDays": 21, "horizonDays": 8, "firstDayOffset": 3, "streamers": 5 },
-  "gameDayCapture": null
+  "gameDayCapture": null,
+  "inSeason": { "_doc": "The in-season blend (mlb/models/ros-v1.json, studies/PREREG-model-v5.md stage 5): on, each run moves the day rates by MLB's season so far. Off until Kyle's merge card turns it on with the rebuilt day rates.", "on": false, "model": "ros-v1", "k": { "H": 850, "SP": 290, "RP": 110 } }
 }
