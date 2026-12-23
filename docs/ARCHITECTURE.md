@@ -1485,7 +1485,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
   the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
-  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
+  `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
