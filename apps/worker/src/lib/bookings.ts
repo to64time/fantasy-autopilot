@@ -62,8 +62,25 @@ export function noGameAheadError(games: readonly Game[], now: Date, tz: string, 
   return `the ${season} NFL schedule has no regular-season game ahead (${held}), so no NFL plan runs, lock checks or waiver runs were booked: SEASON on Trigger.dev is likely last year's (set it to this season, or remove it so the date sets it), or the schedule file does not have the season yet`;
 }
 
-export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
+/** The last NFL week a league's fantasy season plays: its last playoff week; undefined when the ruleset names none. */
+export function lastFantasyWeek(ruleset: { playoffs?: { weeks?: readonly number[] } }): number | undefined {
+  const weeks = ruleset.playoffs?.weeks ?? [];
+  return weeks.length ? Math.max(...weeks) : undefined;
+}
+
+/**
+ * Whether the league's fantasy season is over (audit R-20): the NFL week now is past the league's last playoff week.
+ * The NFL plays a week after most fantasy title games, and the planner used to keep booking plan runs, lock checks and
+ * the waiver run for it, with Approve buttons. False when the ruleset names no playoff weeks (as before).
+ */
+export function fantasySeasonOver(games: readonly Game[], now: Date, lastWeek: number | undefined): boolean {
+  const week = upcomingWeek(games, now);
+  return lastWeek !== undefined && week !== undefined && week > lastWeek;
+}
+
+export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string>; lastWeek?: number }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
+  if (fantasySeasonOver(games, now, args.lastWeek)) return [];
   const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);
   const dayEnd = new Date(now.getTime() + WINDOW_MS);
   const upcoming = games.filter((g) => g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());

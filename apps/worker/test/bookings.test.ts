@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -19,6 +19,25 @@ const games: Game[] = [
 ];
 const league = { id: "hypeseason", waivers: { alert: { day: "Tue" as const, time: "18:00" } } };
 const at = (b: { at: Date }) => b.at.toISOString();
+
+describe("after the fantasy season (audit R-20)", () => {
+  // Week 17 ends Mon Jan 4 2027; week 18 is Sun Jan 10.
+  const late = [game(17, "A", "B", "2027-01-03T18:00:00Z"), game(17, "C", "D", "2027-01-05T01:15:00Z"), game(18, "E", "F", "2027-01-10T18:00:00Z")];
+  it("books nothing once the NFL week is past the league's last playoff week, and everything until then", () => {
+    const lastWeek = lastFantasyWeek({ playoffs: { weeks: [15, 16, 17] } });
+    expect(lastWeek).toBe(17);
+    const sunday = new Date("2027-01-03T12:00:00Z"); // Sun Jan 3, 4 AM PST: week 17, the title game
+    expect(fantasySeasonOver(late, sunday, lastWeek)).toBe(false);
+    expect(dailyBookings({ games: late, now: sunday, league, tz, lastWeek }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
+    const tuesday = new Date("2027-01-05T12:00:00Z"); // Tue Jan 5: the NFL's week 18
+    expect(fantasySeasonOver(late, tuesday, lastWeek)).toBe(true);
+    expect(dailyBookings({ games: late, now: tuesday, league, tz, lastWeek })).toEqual([]);
+    // A ruleset with no playoff weeks keeps booking as before.
+    expect(lastFantasyWeek({})).toBeUndefined();
+    expect(fantasySeasonOver(late, tuesday, undefined)).toBe(false);
+    expect(dailyBookings({ games: late, now: tuesday, league, tz }).map((x) => x.reason)).toEqual(["Waiver run"]);
+  });
+});
 
 describe("dailyBookings", () => {
   it("on a Thursday 4 AM run books the morning plan and the T-90 for the night's kickoff (audit O-01)", () => {

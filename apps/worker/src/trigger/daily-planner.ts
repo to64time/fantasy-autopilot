@@ -12,10 +12,13 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
-import { env, mlbSeasonAt } from "../lib/env";
+import { env, mlbSeasonAt, repoFile } from "../lib/env";
+import { deliverOnce, push } from "../lib/push";
+import { requireRuleset } from "@fa/rules";
+import { readFileSync } from "node:fs";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
@@ -188,7 +191,22 @@ export const dailyPlanner = schedules.task({
           } catch {
             myNflTeams = undefined;
           }
-          const bookings = dailyBookings({ games: games!, now, league, tz: env.timezone(), myNflTeams });
+          // After the league's last playoff week nothing is booked (audit R-20), and Kyle hears it once.
+          let lastWeek: number | undefined;
+          try {
+            lastWeek = lastFantasyWeek(requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))));
+          } catch (e) {
+            logger.warn("ruleset not read for the season's last week; booking as before", { league: league.id, error: (e as Error).message });
+          }
+          if (fantasySeasonOver(games!, now, lastWeek)) {
+            logger.info("fantasy season over: no NFL runs booked", { league: league.id, lastWeek });
+            if (entry.mode === "recommend") {
+              const message = { title: `${league.id}: the fantasy season is over`, body: `Week ${lastWeek} was the last playoff week, so no more plan runs, lock checks or waiver runs are booked for this league. They start again with next season's schedule.` };
+              await deliverOnce(db, { leagueId: league.id, key: `season-over|${env.season(now)}`, message }, (m) => push(db, { leagueId: league.id, group: "intel", kind: "season-over", path: `/l/${league.id}` }, { ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) })).catch((e: unknown) => logger.warn("season-over push not sent", { error: (e as Error).message }));
+            }
+            continue;
+          }
+          const bookings = dailyBookings({ games: games!, now, league, tz: env.timezone(), myNflTeams, lastWeek });
           for (const b of bookings) {
             // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
             const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
