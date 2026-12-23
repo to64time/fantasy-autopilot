@@ -8,6 +8,29 @@ How it was made: 12 reviewers each read one area and wrote 120 raw findings. Six
 
 On severity: your rule was "anything that could cause a wrong or missed move on a live league is at least high". The verifiers held to that where the scenario is realistic today. Where a wrong move needs an outside site to change first, sits behind your Approve with the move spelled out, or is in code that does not run yet, they rated it lower and said why in the finding. If you would rather have all of those at high, the "Affects" and "In practice" lines show which they are.
 
+## Fix status
+
+Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding, each with its ID, on branch `claude/project-thread-85s77t`; nothing was run against Yahoo, Fantrax, FODS or Slack to test a fix (unit tests and pure functions only). A finding's own block below carries a line on what changed. Nothing here is live until you merge and deploy; the steps are in the pull request.
+
+| Batch | Findings | State |
+|---|---|---|
+| 1. HypeSeason playoffs | X-01, R-06, R-07, X-02, D-01, O-01, D-06, D-07, X-06, R-20, R-13 | Fixed Dec 22 (D-01, X-02, D-06 partly: see each); `pnpm check` passed |
+| 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Not started |
+| 3. Hawks lineup | see section 6 | Another thread |
+| 4. G League and pickups | see section 6 | Another thread |
+| 5. Gwinnett bids | see section 6 | Another thread |
+| 6. Security | see section 6 | Another thread |
+| 7. Messages and Approve screens | see section 6 | Another thread |
+| 8. Before the baseball season | see section 6 | Another thread |
+| 9. Cleanup | the rest | Not started |
+
+Left open in batch 1, on purpose:
+- **D-01:** still no source of game-day inactives of its own; the second read relies on Yahoo's page showing an inactive player as Out (the open question in section 5), and it is booked only when the cloud browser may read Yahoo.
+- **X-02:** a lineup with one locked change is still refused whole. Saving only the unlocked part changes what an Approve means, so it waits for your word.
+- **D-06:** an unranked player's value is unchanged (a model change needs a backtest first); the plan now names him.
+- **R-06:** the new restart script has not run on Windows yet.
+- **R-20:** an elimination before the last playoff week is not detected.
+
 ## 1. Summary
 
 **Overall health.** The spine is sound. The type check and linter are clean and all 3,382 tests pass (3 skipped: the Yahoo trade pages never captured). No path was found that executes an Approve-tier move without your tap, sends a Slack message twice or with other words than you approved, reaches a commissioner control, or sends a request straight from the cloud to a league site. The FODS write gate refused 31 hostile addresses and 6 hostile field sets. The lease keeps the PC loop and the cloud backup apart, and overlapping runs cannot record the same move twice. Scoring for the Hawks matches Fantrax's rules page exactly. Tanking does not touch the lineup. Daylight-saving and Pacific-day math held for Mar 14 and Nov 7, 2027. No secret was found in the tracked files or the visible history.
@@ -85,6 +108,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### D: Decision correctness
 
 #### D-01: The T-90 "late-scratch check" cannot see game-day inactives, and a Questionable starter is never flagged
+- **Partly fixed (Dec 22, commit c66f9b4):** the T-90 now pushes each Questionable starter of its kickoff with the bench player who would replace him, and, when the cloud browser may read Yahoo (`YAHOO_CLOUD` read or run), books one more Yahoo read and plan run 50 minutes before kickoff that alerts only on a new swap. Without the cloud read no second run is booked and the push says to check by hand. Still open: whether Yahoo's team page shows an inactive player as Out at that point (the question below); there is still no inactives source of its own. Tests in `apps/worker/test/inactives.test.ts`.
 - **Severity:** high
 - **Confidence:** Verified in code; one site fact open — read bookings.ts (T-90, Yahoo read 15 minutes before it), sources.ts (injury file daily, 48 h allowed), the planner's status and scratch code, `shouldAlertRun`; re-ran `b.mts`: a Questionable starter gives `scratches []`. No inactives source exists in the worker, ingest or the Yahoo connector (grep).
 - **Affects:** HypeSeason; cloud plan runs and lock checks; live
@@ -141,6 +165,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** One more page per closed target each morning; a wrong "lost" would open a backup early, so key it on the player page's team only.
 
 #### D-06: A rostered player with no row on this week's rank page is valued as a deep scrub and benched, and no note names him
+- **Partly fixed (Dec 22, commit 209d0d0):** the plan (and so the alert) now names a current starter, or a player an earlier page ranked, who has a game and no row on this week's rank page, with where he is and his last rank. His value is not changed: using his earlier rank this week is a model change that needs a backtest first (the repo's rule), so that half is left for a study. Tests in `packages/planner/test/unranked-note.test.ts`.
 - **Severity:** medium
 - **Confidence:** Verified — read `forecastFor` and `playProbability`; re-ran `a.mts` V1: Gibbs with his row removed reads `rank undefined pPlay 0.638 ifPlays 3.77 exp 2.41 slot BN`, the intent is "Set lineup: Jahmyr Gibbs RB→BN, ...", and the only note is about two other players' later weeks.
 - **Affects:** HypeSeason; Yahoo lineups (cloud plan runs, on Approve); live
@@ -153,6 +178,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - Why lower: the row matching has three fallbacks (FantasyPros id, roster name, exact name), so a miss on a starter is rare, and every HypeSeason lineup waits for Approve with the bench move spelled out.
 
 #### D-07: Nothing checks which NFL week the weekly rank page is for; a Monday scrape passes the freshness gate through Thursday afternoon
+- **Fixed (Dec 22, commit 62e1ff4):** the parser keeps each row's kickoff time, and a lineup run holds with the stale-data push when fewer than half of the page's timed rows fall among this week's games. The waiver run goes ahead with a note; Tuesday's trade ideas and the scans keep the age rule alone, since they plan the coming week while the page can still be last week's. Tests in `packages/ingest/test/freshness.test.ts` and `apps/worker/test/context.test.ts`.
 - **Severity:** medium
 - **Confidence:** Likely — verified in code that `parseWeeklyEcr` keeps `scrape_date` and drops `player_game_kickoff_ts` / `player_opponent` (both in the file's header, fixtures/ingest/fp-weekly-2026-10-10.csv), and that no caller compares the page with the week. Re-ran `a.mts` V2: a page scraped 2026-12-21 is fresh at Thu Dec 24 3:45 PM PST and stale at 4:10 PM. Not verified: how often DynastyProcess's file really lags (no network in this audit; the repo's history records no such incident).
 - **Affects:** HypeSeason; cloud plan runs for Thursday / Saturday games and the Tuesday waiver run; live
@@ -407,6 +433,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### X: Execution safety
 
 #### X-01: The PC loop runs Dec 6 code, so none of the Dec 17 audit's Yahoo fixes apply to the moves it makes, and it makes nearly all of them
+- **Fixed (Dec 22; PC updated 7:18 PM PT, commit a49cabf):** the PC was moved to main `16d0e2d` and its loop restarted. The loop now records the commit it runs at each start and every 6 hours, with how many commits to the executor's code on main it lacks; the watchdog pushes once per commit when that is above zero and the System page shows the code beside the lease. Tests in `apps/pc-executor/test/version.test.ts` and `apps/worker/test/watchdog.test.ts`.
 - **Severity:** high
 - **Confidence:** Verified that the PC lacks the fixes (they all landed Dec 17 and Dec 22; the PC's commit is Dec 6 and its tree has no Yahoo changes); Verified that the PC is the executor acting (production: the only lease holder is `pc:DESKTOP-L652VNE`, last pass Dec 22 5:28 PM PST; it wakes within 15 s of an Approve, the cloud dispatches every 10 minutes). Likely that the PC's Yahoo code equals `8c4914a` line for line. Spot-checked in the diff: the real-page gate, `trustPendingClaims`, the week guards, sign-in recovery, Pacific console stamps.
 - **Affects:** HypeSeason; Yahoo; PC loop (the cloud runs current code and answers differently for the same move); live
@@ -419,6 +446,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** the pull needs a `pnpm install` on the PC; a version check must warn, not stop the loop on game day. Updating the PC also turns on finding 4's behaviour there.
 
 #### X-02: With the PC loop off, an Approve close to kickoff can miss the lock in the cloud, and the lock check does not warn of it
+- **Partly fixed (Dec 22, commit f548826):** with `YAHOO_CLOUD=run` and a usable stored session, an Approve on a Yahoo move starts the cloud run at once (new task `yahoo-execute-now`, armed by the plan alerts and the lock-check pushes). The lock check now says when the PC loop is off and the cloud session cannot act, and the final check says the cloud save takes a few minutes. Not changed: a lineup with one locked change is still refused whole (saving the unlocked part changes what Approve means and needs your word). Tests in `apps/worker/test/yahoo-wake.test.ts`.
 - **Severity:** high
 - **Confidence:** Verified by reading — every `armWakeup` call in the worker names the Hawks' executor (none for Yahoo); `executorOffLine` returns "" whenever the cloud flag is set, without looking at the cloud session's state; `dispatchDecision` starts nothing while the session's last check is `login-page`; `mergeApprovedLineup` returns no lineup at all when any wanted change is locked. Likely for the timing (added up from the code, not measured).
 - **Affects:** HypeSeason; Yahoo; cloud path and lock-check pushes; live only while the PC loop is off (it is running now)
@@ -464,6 +492,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** until a real page is captured, should waiver claims go back to by-hand alerts, or keep posting on Approve with the block?
 
 #### X-06: One failed re-read after a save freezes the league; the read is never tried a second time
+- **Fixed (Dec 22, commit fd1d5cf):** the proof read after a lineup save, add/drop, waiver claim or trade post is tried up to three times, 3 seconds apart, before the write is called unverified. Only the read is repeated, never the save; a sign-in page stops at once. Tests in `packages/connectors/yahoo/test/yahoo.test.ts`.
 - **Severity:** medium
 - **Confidence:** Verified by reading — one `fetchTeamPage` call after each post in lineup.ts and transactions.ts; no retry in the page browsers; any failure becomes `failed` plus a blocking `unverified-write`; `confirmFromReadback` only confirms rows in `alerted` or `reported_done`. Not in AUDIT.md's fix table.
 - **Affects:** HypeSeason; Yahoo; PC loop and cloud; live
@@ -658,6 +687,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** What does the Browserless dashboard show for units used in December so far?
 
 #### R-06: `restart-loop.cmd` cannot update the PC, so every restart puts the old code back
+- **Fixed, untested on Windows (Dec 22, commit 6112fb4):** `apps/pc-executor/restart-loop.cmd` is in the repo: it stops the loop, refuses to go on with local changes to tracked files, switches to main, fast-forwards, installs, prints the commit and starts the loop through the Windows task (the one launcher; a capped restart in its own window when no task exists). It could not be run from the cloud session: its first run on the PC is the test. The old untracked script in the repo's root was patched on the PC the same evening (it now checks out main first) and can be deleted.
 - **Severity:** medium
 - **Confidence:** Verified for the script (the lead read it on the PC: kill node, `git stash`, `git pull --ff-only origin main`, `pnpm install`, start the loop, `pause`) and for git's rule; Likely for "fails every time" (29e4c207 is not in main's history as far as this clone shows, so a fast-forward to main is impossible).
 - **Affects:** HypeSeason; Yahoo; PC loop; live
@@ -670,6 +700,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - Why lower: by itself it causes no wrong move; its harm is counted in finding 1. Fix the two together.
 
 #### R-07: No push tells Kyle that the PC loop is dead or stuck while the cloud setting is `run`
+- **Fixed (Dec 22, commit d856ed7):** the watchdog raises one warning per quiet stretch when no executor pass is on record for three hours on a day the planner booked a plan run or lock check for the league, whatever the cloud setting, with the code the loop last said it runs. Tests in `apps/worker/test/watchdog.test.ts`.
 - **Severity:** medium
 - **Confidence:** Verified by reading — the watchdog's only PC-related check is "no roster import in 24 hours", which the cloud's reads satisfy; `executorOffLine` is silenced by the cloud flag; the PC pushes only move outcomes. Added: the site's System page does show the last pass time (apps/web/app/system/page.tsx), so the gap is the missing push, not missing data.
 - **Affects:** HypeSeason; PC loop; watchdog and lock check; live
@@ -736,6 +767,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** The IL length is not in the level read; a default must be stated in the push.
 
 #### R-13: A T-90 that fires late starts at the same moment as the Yahoo read meant to precede it
+- **Fixed (Dec 22, commit aadb851):** the planner starts the cloud reads before the plan runs, and a late plan run starts four minutes after its read (never within 20 minutes of the kickoff; at once when the cloud may not read). Tests in `apps/worker/test/bookings.test.ts`.
 - **Severity:** low
 - **Confidence:** Verified by reading — a late booking has `at = now`; the read's time is `max(now, at − 15 min) = now`; the planner triggers plans first and reads last, neither delayed.
 - **Affects:** HypeSeason; cloud; only days when the 4 AM planner runs after a T-90 was due
@@ -815,6 +847,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** The watchdog's 30-minute grace is longer than the lock check's lead; it needs a shorter one.
 
 #### R-20: NFL bookings do not stop when the fantasy season ends
+- **Fixed (Dec 22, commit c9d13cd):** the planner reads the last playoff week from the league's ruleset, books nothing once the NFL week is past it and tells you once that the season is over. A ruleset without playoff weeks books as before. An elimination before the last playoff week is not detected. Tests in `apps/worker/test/bookings.test.ts`.
 - **Severity:** low
 - **Confidence:** Verified — scratch re-run: a "Waiver run" is booked for Tue Jan 5 2027 and a Sunday plan and T-90 for Jan 10, all for week 18; `leagues/hypeseason/ruleset.v1.json:123-126` says the playoffs are weeks 15-17; `apps/worker/src/lib/bookings.ts:37-41` reads only the NFL schedule.
 - **Affects:** HypeSeason; cloud; live from Jan 5 2027
@@ -1047,6 +1080,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### O: Performance and other improvements
 
 #### O-01: On Thursday, Friday and Saturday game days the first lineup ask comes 90 minutes before kickoff
+- **Fixed (Dec 22, commit 02e5464):** the planner books a full plan at 8:30 AM PT on any game day with one of your players (not only Sundays), and at 6:00 PM the evening before when the next day's first kickoff is too early for that. Tests in `apps/worker/test/bookings.test.ts`.
 - **Severity:** medium
 - **Confidence:** Verified for the behaviour — `apps/worker/src/lib/bookings.ts:30-31, 60-128` (the only full plan is Sunday 8:30 AM); scratch re-run: a lone Friday-evening game books one T-90 and its lock checks, nothing earlier. No decision of Kyle's on this timing found in `docs/DECISIONS.md`.
 - **Affects:** HypeSeason; cloud; live, and timely: the playoffs are weeks 15-17 and this week has Christmas Day (Friday) games
