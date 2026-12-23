@@ -99,7 +99,7 @@ Once the daily GM session runs (below), start from the later of this time and th
   morning `baseball-moves` run also reads FODS's AAA bid history (every team's bids); while a target is in a live
   auction, passes at 12:30 and 4:30 PM PT and one before its end read the pending bids and the history again (about 1
   Browserless unit each, at most 3 a day, 75 a month). An untapped ask another bid passed is withdrawn for a point over
-  the new high; against Jacksonville a raise may go 20% past the walk-away (never past the race value or $264M), sent
+  the new high; against Jacksonville a raise may go 20% past the walk-away (never past the race value or the $274M ceiling), sent
   only while Jacksonville is high. Every bid still on his Approve. `/baseball/bids`. Fixed on the way: a player's page
   keeps earlier seasons' bids, which the morning read counted as a high bid now (`offseasonFrom`, the Dec 12 rollover).
 - **The Dec 17 audit and its first fixes** (the audit session, Thu Dec 17 2026, PR on `claude/project-thread-8mp39g`; live once
