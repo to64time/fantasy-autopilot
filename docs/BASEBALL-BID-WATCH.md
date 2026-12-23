@@ -45,8 +45,11 @@ The settings are `leagues/baseball/bid-watch.json`; the team, league, division a
 `@fa/planner` `mlb/bid-watch.ts` (`watchBids`, pure):
 
 - **Each auction**: the pending row with this offseason's bids on him; the high bid from the history's exact row. A
-  player bid on who has left the pending page is a closed auction: the next morning's read of his page says who signed
-  him (never counted as lost on the watch's word alone).
+  player bid on who has left the pending page is a closed auction only once the end FODS showed for him has passed and
+  the pending page read (audit X-09: a table that did not read, or a page read empty while his end is ahead, closes
+  nobody and withdraws no ask; such a read is a missed page, and the day's later passes still run): the next morning's
+  read of his page says who signed him (never counted as lost on the watch's word alone). The readers need every column
+  they use and fail when a table's rows all fail to read; the pending page is empty only when it says "No pending bids".
 - **Each target** of the bid plan (`offseason-moves.json`): no bids, yours, a rival high (with what a point over takes at
   the plan's length, and whether that is inside the walk-away, inside Kyle's stretch, or past both), or closed.
 - **Each team bidding**: its bids this offseason, the auctions it leads and what they add to its 2027 payroll, its room

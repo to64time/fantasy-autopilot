@@ -202,6 +202,31 @@ describe("a pass between mornings", () => {
     expect(pushes[0]!.body).toMatch(/Withdrew the ask on Randy Arozarena: Jacksonville Jumbo Shrimp bid 114\.00 points since/);
   });
 
+  it("never withdraws an ask because the pending bids did not read or read empty before his end (audit X-09)", async () => {
+    const { db } = await setup();
+    await runBaseballMoves(db, { now: MORNING, plan, openFods: () => market([JAX_NIGHT]), notify: async () => undefined });
+    const ask = (await fa(db))[0]!;
+    expect(ask.status).toBe("awaiting_approval");
+    // FODS renamed the AAV column: the pending bids do not read, and nothing is planned on a guess.
+    const withPending = (html: string) => {
+      const b = market([JAX_NIGHT]);
+      b.set(baseballPendingBidsUrl(AAA), html);
+      return b;
+    };
+    const renamed = pendingPage(JAX_NIGHT, plus48(JAX_NIGHT)).replace("<th>AAV</th>", "<th>Avg Salary</th>");
+    const pushes: Push[] = [];
+    const r1 = await runBidWatchPass(db, { now: PASS, slot: "12:30", plan, openFods: () => withPending(renamed), notify: async (p) => void pushes.push(p) });
+    expect(r1.skipped).toBe("the pending bids did not read: nothing planned this pass");
+    expect(r1.missed).toEqual([expect.objectContaining({ page: "pending bids", error: expect.stringMatching(/no AAV column/) })]);
+    expect(r1.live).toBe(1);
+    // At 4:30 the page says "No pending bids found." while his auction (Jacksonville's bid, 48 hours) has a day and more to go.
+    const r2 = await runBidWatchPass(db, { now: new Date("2027-01-03T00:45:00Z"), slot: "16:30", plan, openFods: () => withPending(fx("bids-pending-2026-12-10.html")), notify: async (p) => void pushes.push(p) });
+    // The pass ran (the 12:30 one kept the morning's live list, since nothing said his auction closed) and withdrew nothing.
+    expect(r2).toMatchObject({ key: "2027-01-02 16:30", superseded: 0 });
+    expect((await fa(db)).map((a) => [a.id, a.status])).toEqual([[ask.id, "awaiting_approval"]]);
+    expect(pushes.map((p) => p.body).join(" ")).not.toMatch(/auction closed|is moot/);
+  });
+
   it("does not run without the morning's run or with nothing live", async () => {
     const { db } = await setup();
     expect((await runBidWatchPass(db, { now: PASS, plan, openFods: () => market([]), notify: async () => undefined })).skipped).toBe("the morning's moves run comes first");

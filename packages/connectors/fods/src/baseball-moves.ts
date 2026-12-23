@@ -95,6 +95,22 @@ function listTable(html: string, what: string, match: (headers: string[]) => boo
   return table;
 }
 
+/**
+ * Every column a reader uses is there (audit X-09: inside a known table a renamed column read every row as unreadable,
+ * which looked like FODS's honest "no bids").
+ */
+function needColumns(table: HTMLElement, what: string, need: readonly string[]): string[] {
+  const h = headersOf(table);
+  const gone = need.filter((x) => !h.includes(x));
+  if (gone.length) throw new Error(`FODS changed ${what}: its table has no ${gone.join(", no ")} column (headers ${h.join(" | ")})`);
+  return h;
+}
+
+/** A table with rows of players of which none read is a layout this reader does not know, never an empty list (X-09). */
+function noneRead(what: string, rows: number, example: string | undefined): Error {
+  return new Error(`FODS changed ${what}: none of its ${rows} row${rows === 1 ? "" : "s"} read${example ? ` (first: ${example.slice(0, 120)})` : ""}`);
+}
+
 /* ------------------------------------------------------------------ the player page ------------------------------------------------------------------ */
 
 export interface BaseballBidHistoryRow {
@@ -188,15 +204,23 @@ export function parseBaseballPlayerPage(html: string): BaseballPlayerPage {
     if (m) currentBid = { points: Number(m[1]!.replace(/,/g, "")), team: clean(m[2]), ...(endsAt ? { endsAt } : {}) };
   }
 
+  // The Bid History table, found by its Bid Points column: one with a column gone, or rows of which none read, is a
+  // layout this reader does not know and throws (audit X-09), never a player nobody bid on.
   const bidHistory: BaseballBidHistoryRow[] = [];
-  const histTable = main.querySelectorAll("table").find((t) => headersOf(t).join("|") === "Team|Bid Points|Years|AAV|Date");
-  for (const tr of histTable ? rowsOf(histTable) : []) {
-    const c = tr.querySelectorAll("td").map((td) => txt(td));
-    const points = Number(c[1]);
-    const years = Number(c[2]);
-    const aav = baseballDollars(c[3] ?? "");
-    if (!c[0] || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined) continue;
-    bidHistory.push({ team: c[0], points, years, aav, at: c[4] ?? "" });
+  const histTable = main.querySelectorAll("table").find((t) => headersOf(t).includes("Bid Points"));
+  if (histTable) {
+    const h = needColumns(histTable, "the player page's bid history", ["Team", "Bid Points", "Years", "AAV", "Date"]);
+    const rows = rowsOf(histTable);
+    for (const tr of rows) {
+      const tds = tr.querySelectorAll("td");
+      const at = (label: string) => txt(tds[h.indexOf(label)]);
+      const points = Number(at("Bid Points").replace(/,/g, ""));
+      const years = Number(at("Years"));
+      const aav = baseballDollars(at("AAV"));
+      if (!at("Team") || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined) continue;
+      bidHistory.push({ team: at("Team"), points, years, aav, at: at("Date") });
+    }
+    if (rows.length && !bidHistory.length) throw noneRead("the player page's bid history", rows.length, txt(rows[0]));
   }
 
   let restructure: BaseballPlayerPage["restructure"];
@@ -298,15 +322,20 @@ export interface BaseballPendingBid {
 /** The pending bids table (`/baseball/bids/pending?league_id=`), typed. */
 export function parseBaseballPendingBids(html: string): BaseballPendingBid[] {
   const table = listTable(html, "the pending bids", (h) => h.includes("High Bidder"));
-  if (!table) return [];
-  const h = headersOf(table);
+  if (!table) {
+    // No table is FODS's empty state only when the page says so (audit X-09): anything else is not "no bids".
+    if (/no (pending )?bids/i.test(txt(mainOf(html)))) return [];
+    throw new Error(`FODS changed the pending bids: no table and no "No pending bids" (${txt(mainOf(html)).slice(0, 120) || "an empty page"})`);
+  }
+  const h = needColumns(table, "the pending bids", ["Player", "High Bidder", "Bid Points", "Years", "AAV"]);
+  const rows = rowsOf(table);
   const out: BaseballPendingBid[] = [];
-  for (const tr of rowsOf(table)) {
+  for (const tr of rows) {
     const tds = tr.querySelectorAll("td");
     const at = (label: string) => tds[h.indexOf(label)];
     const a = at("Player")?.querySelector("a");
     const playerId = a?.getAttribute("href")?.match(UUID_RE)?.[0]?.toLowerCase();
-    const points = Number(txt(at("Bid Points")));
+    const points = Number(txt(at("Bid Points")).replace(/,/g, ""));
     const years = Number(txt(at("Years")));
     const aav = baseballDollars(txt(at("AAV")));
     if (!playerId || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined) continue;
@@ -322,6 +351,8 @@ export function parseBaseballPendingBids(html: string): BaseballPendingBid[] {
       ...(Number.isFinite(end) && end > 0 ? { endsAt: new Date(end * 1000).toISOString() } : {}),
     });
   }
+  // One odd row is left out; a table of rows of which none read is a layout change, never "every auction closed".
+  if (rows.length && !out.length) throw noneRead("the pending bids", rows.length, txt(rows[0]));
   return out;
 }
 
@@ -350,10 +381,14 @@ export interface BaseballLeagueBid {
 export function parseBaseballBidHistory(html: string, o: { minAav?: number } = {}): BaseballLeagueBid[] {
   const table = listTable(html, "the bid history", (h) => h.includes("Player") && h.includes("Team") && h.includes("Bid Points") && h.includes("Date"));
   if (!table) return [];
-  const h = headersOf(table);
+  const h = needColumns(table, "the bid history", ["Player", "Team", "Bid Points", "Years", "AAV", "Date"]);
   const at = (tds: HTMLElement[], label: string) => tds[h.indexOf(label)];
+  const rows = rowsOf(table);
   const out: BaseballLeagueBid[] = [];
-  for (const tr of rowsOf(table)) {
+  // Rows whose numbers or time do not read (the minor-league rows FODS's calculator does not price read, and are left out).
+  let unread = 0;
+  let firstUnread: string | undefined;
+  for (const tr of rows) {
     const tds = tr.querySelectorAll("td");
     const a = at(tds, "Player")?.querySelector("a");
     const playerId = a?.getAttribute("href")?.match(UUID_RE)?.[0]?.toLowerCase();
@@ -361,12 +396,17 @@ export function parseBaseballBidHistory(html: string, o: { minAav?: number } = {
     const years = Number(txt(at(tds, "Years")));
     const aav = baseballDollars(txt(at(tds, "AAV")));
     const when = txt(at(tds, "Date"));
-    if (!playerId || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined) continue;
-    if (!BID_MULTIPLIERS[years] || aav < (o.minAav ?? 700_000) || Math.abs(bidPoints(years, aav) - points) > 0.011) continue;
     const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(when) ? new Date(`${when}Z`) : undefined;
-    if (!iso || Number.isNaN(iso.getTime())) continue;
+    if (!playerId || !Number.isFinite(points) || !Number.isInteger(years) || aav === undefined || !iso || Number.isNaN(iso.getTime())) {
+      unread++;
+      firstUnread ??= txt(tr);
+      continue;
+    }
+    if (!BID_MULTIPLIERS[years] || aav < (o.minAav ?? 700_000) || Math.abs(bidPoints(years, aav) - points) > 0.011) continue;
     out.push({ playerId, player: txt(a), league: h.includes("League") ? txt(at(tds, "League")) : "", team: txt(at(tds, "Team")), points, years, aav, at: iso.toISOString() });
   }
+  // A history with rows that do not read and none kept is a layout change (audit X-09), never "nobody bid".
+  if (unread && !out.length) throw noneRead("the bid history", rows.length, firstUnread);
   return out;
 }
 

@@ -155,7 +155,7 @@ export async function runBidWatchPass(db: Db, deps: BidWatchPassDeps): Promise<B
   }
 
   // Plan again on the morning's read with the newest pages laid over it.
-  const market = overlayMarket(morning.market, plan, watch.auctions);
+  const market = overlayMarket(morning.market, plan, watch.auctions, now);
   const team = desk.payload.myTeam;
   const counts = team.counts.Restructures;
   const outcome = planOffseasonMoves(plan, {
