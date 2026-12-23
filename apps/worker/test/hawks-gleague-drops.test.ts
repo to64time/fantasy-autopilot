@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RecordedBrowser, WAIVE_URL, parseCapTablePage, parseMyTeamPage, waiveUrl, withCapTableContracts } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, history, leagues, openExceptions, snapshots, transition } from "@fa/db";
+import { actions, autopilotDecisions, history, leagues, openExceptions, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueMyTeam, gleagueOutcomePush, gleaguePolicy, planGleagueRun, rosterFrom, twoWayBlocked } from "../src/lib/hawks-gleague";
@@ -321,6 +321,25 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
       const later = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 2 * 3_600_000) });
       expect(later.plan?.drops).toBeUndefined();
       expect(later.plan?.spots).toMatchObject({ used: 10, max: 10 });
+    } finally {
+      await close();
+    }
+  });
+
+  it("while Stop is on, the drop after a win is not recorded: nothing waits to go after Resume (audit X-10)", async () => {
+    const { db, close } = await won();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: AFTER, policy: POLICY, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async () => undefined };
+      await stopEverything(db, "kyle");
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.drops?.map((d) => d.player)).toEqual(["Ulrich Chomche"]);
+      expect(await drops(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 auction settled", "Hawks G League: the drop of Ulrich Chomche was not made"]);
+      expect((await db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome])).toEqual([["gleague_drop", "log"]]);
+      await resumeEverything(db);
+      await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 3_600_000) });
+      expect((await drops(db)).map((d) => d.status)).toEqual(["submitted"]);
     } finally {
       await close();
     }

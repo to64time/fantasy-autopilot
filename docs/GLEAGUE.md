@@ -110,6 +110,12 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   with an error naming it, pushed once ("the plan is stopped"); nothing is bid, raised, swapped or dropped and no
   approved row is sent until it is fixed. A test holds the autopilot file's `gleagueBidMax`, `gleagueBudget` and
   `gleagueMonthMax` equal to `maxBid`, `seasonBudget` and `seasonSpend`.
+- **Stop holds the automatic moves before they are recorded** (X-10): an auto raise or an auto drop the plan would send
+  by itself is not recorded while Stop is on (or the kind is paused, or an open problem holds the Hawks' moves). The
+  journal gets a `log` line ("held"), Kyle one push ("the raise on X was not placed"; once per player and amount), and
+  the first run after Resume plans again from FODS's page; a raise held past its auction's close is lost. Moves that
+  wait for his Approve are recorded as before. The automatic ones are journaled `act` (tier `auto`) when they go; they
+  count toward `autoMovesPerDay`, which no other Hawks kind uses today (lineups and reads are exempt).
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

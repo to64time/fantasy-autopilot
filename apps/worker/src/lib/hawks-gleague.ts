@@ -499,13 +499,22 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // keeps Kyle's own rules (front-office.json); these are the backstop behind it: a bid past the season's budget is
   // not recorded, and one over the bid or month maximum never goes by itself, it waits for his Approve.
   const limits = deps.limits ?? autopilotPolicy().leagues[HAWKS]?.limits ?? {};
-  const journal = async (outcome: "refuse" | "ask", subject: string, reasons: string[], facts: unknown) => {
+  const journal = async (outcome: "refuse" | "ask" | "act" | "log", subject: string, reasons: string[], facts: unknown, kind: "gleague_bid" | "two_way" | "gleague_drop" = "gleague_bid", tier = "approve", actionId?: string) => {
     try {
-      await recordDecision(db, { leagueId: HAWKS, kind: "gleague_bid", subject, tier: "approve", outcome, reasons, facts, source: "gleague-plan" });
+      await recordDecision(db, { leagueId: HAWKS, kind, subject, tier, outcome, reasons, facts, ...(actionId ? { actionId } : {}), source: "gleague-plan" });
     } catch (e) {
-      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: "gleague_bid" });
+      deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind });
     }
   };
+  // Stop, a pause on the kind, or an open problem that holds the Hawks' moves holds an automatic raise or drop here,
+  // before anything is recorded (audit X-10): one recorded while Stop was on stayed approved and went out after Resume
+  // with no new plan and no tap. Nothing is recorded, the journal says "held", Kyle is told once, and the first run
+  // after Resume plans again from FODS's page. A move that waits for his Approve is recorded as before.
+  const blocking = await openExceptions(db, HAWKS);
+  const notices: Array<{ id: string; title: string; body: string }> = [];
+  const heldPlayers = new Set<string>();
+  const subjectOf = (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>) =>
+    type === "gleague_bid" ? `Bid $${Number(payload.amount ?? 0).toLocaleString("en-US")} on ${String(payload.player)}` : type === "gleague_drop" ? `Drop ${String(payload.player)}` : `Two-way ${String(payload.player)}`;
   const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
     const level = settings.automation?.[type];
     const policyNow = held.length && executionPolicy(level) === "auto" ? "after-approval" : executionPolicy(level);
@@ -514,6 +523,22 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
     const auto = policyNow === "auto" || (autoRaise && policyNow !== "never");
+    const subject = subjectOf(type, payload);
+    const player = String(payload.player ?? "a player");
+    if (auto) {
+      const holds = [...((await isPaused(db, HAWKS, type)) ? ["Stop is on (or these moves are paused)"] : []), ...(blocking.length ? [`an open problem holds the Hawks' moves (${blocking.map((e) => e.kind).join(", ")})`] : [])];
+      if (holds.length) {
+        heldPlayers.add(nameKey(player));
+        await journal("log", subject, [...holds, "held: nothing recorded; planned again from a fresh read after Resume"], payload, type, "auto");
+        const what = type === "gleague_bid" ? `the raise to $${Number(payload.amount ?? 0).toLocaleString("en-US")} on ${player} was not placed` : type === "gleague_drop" ? `the drop of ${player} was not made` : `the two-way switch for ${player} was not made`;
+        notices.push({
+          id: `held:${type}:${nameKey(player)}:${payload.amount ?? ""}`,
+          title: type === "gleague_bid" ? `Hawks G League: the raise on ${player} was not placed` : type === "gleague_drop" ? `Hawks G League: the drop of ${player} was not made` : `Hawks G League: the two-way switch for ${player} was not made`,
+          body: `${holds.join(", and ")}, so ${what}, and nothing waits to go after Resume: the first hourly run after it plans again from FODS's page${type === "gleague_bid" ? " (if his auction closes first, he is lost)" : ""}.`,
+        });
+        return;
+      }
+    }
     // The row and its first step are one transaction; a row an earlier run left `proposed` takes the step now (R-01).
     const firstStep: FirstStep = auto
       ? autoFirstStep(String(explanation.text ?? ""))
@@ -524,7 +549,12 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     recorded.push(r.action.id);
     if (!r.placed) return;
     newRows.push(r.action.id);
-    if (auto) await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    if (auto) {
+      // The automatic ones are journaled when they go (audit X-10), like every other move the autopilot makes itself.
+      const rule = policyNow === "auto" ? `the level for ${type} is auto` : type === "gleague_drop" ? "Kyle's rule: after a win past 10 the weakest bid signing goes by itself (front-office.json gLeague.autoSwap)" : "Kyle's rule: an outbid on a player he approved a bid on is answered by itself, inside the cap (front-office.json gLeague.autoRaise)";
+      await journal("act", subject, [rule], payload, type, "auto", r.action.id);
+      await startAuto(r.action.id, { ...(deps.start ? { start: deps.start } : {}), ...(deps.warn ? { warn: deps.warn } : {}) });
+    }
     else if (policyNow === "after-approval") await deps.arm?.(r.action.id, expiresAt);
   };
   for (const b of plan.bids) {
@@ -560,7 +590,10 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     await record("two_way", { player: t.player, fodsId: t.fodsId }, { why: t.why, summary: `G League: switch ${t.player} to a two-way contract`, text: `Two-way: ${t.player}: ${t.why}.`, todo: `Press + TWO-WAY on ${t.player}'s FODS page yourself, then tap Done.` }, new Date(`${twoWayDeadline(season)}T23:00:00-08:00`));
   }
   let pushed = 0;
-  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: plan.bids, twoWays: plan.twoWays }) : undefined;
+  // A move held above is not on the to-do: the plan's push leaves it out (its own notice says why).
+  const notHeld = <T extends { player: string }>(xs: T[]) => xs.filter((x) => !heldPlayers.has(nameKey(x.player)));
+  const heldDrops = plan.drops ? notHeld(plan.drops) : undefined;
+  const shown = newRows.length ? gleaguePlanPush({ ...plan, bids: notHeld(plan.bids), twoWays: notHeld(plan.twoWays), ...(heldDrops ? { drops: heldDrops.length ? heldDrops : undefined } : {}) }) : undefined;
   if (shown) {
     try {
       await deps.notify({ ...shown, path: "/" });
@@ -570,6 +603,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     }
   }
   pushed += await endedAuctionPushes(db, plan, board, deps);
+  pushed += await noticePushes(db, deps, notices);
   return { plan, recorded, pushed };
 }
 

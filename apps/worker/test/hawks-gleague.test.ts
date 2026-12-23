@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, raiseException, recordDecision, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
@@ -192,8 +192,10 @@ describe("the G-League run", () => {
     const inside = await setup({ gleague_bid: "auto" });
     try {
       await planGleagueRun(inside.db, { now: NOW, policy, messages: [], notify: async () => undefined });
-      expect((await bids(inside.db)).map((b) => b.status)).toEqual(["submitted"]);
-      expect(await inside.db.select().from(autopilotDecisions)).toEqual([]);
+      const [bid] = await bids(inside.db);
+      expect(bid?.status).toBe("submitted");
+      // Journaled as it goes (audit X-10), like every move the autopilot makes itself.
+      expect((await inside.db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.actionId])).toEqual([["gleague_bid", "act", bid!.id]]);
     } finally {
       await inside.close();
     }
@@ -346,6 +348,47 @@ describe("the G-League run", () => {
         [3_000, "failed"],
         [5_000, "submitted"],
       ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("while Stop is on, an automatic raise is not recorded at all: held in the journal, told once, planned again after Resume (audit X-10)", async () => {
+    const { db, close } = await setup({ gleague_bid: "recommend", two_way: "recommend" });
+    try {
+      const feed = [
+        { id: "r1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "r2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x\n:rotating_light: *Atlanta Hawks* you've been outbid on *Tobi Lawal*", channelName: "gleaguebidding" },
+      ];
+      const pushes: Array<{ title: string; body: string }> = [];
+      const started: string[] = [];
+      const deps = { now: NOW, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async (id: string) => void started.push(id) };
+      await stopEverything(db, "kyle", "a FODS page looks wrong");
+      const held = await planGleagueRun(db, deps);
+      expect(held.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 3_000, "raise"]]);
+      expect(await bids(db)).toEqual([]);
+      expect(started).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: the raise on Tobi Lawal was not placed"]);
+      expect(pushes[0]?.body).toMatch(/Stop is on .*nothing waits to go after Resume/);
+      const journal = async () => (await db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome, d.tier, d.subject]);
+      expect(await journal()).toEqual([["gleague_bid", "log", "auto", "Bid $3,000 on Tobi Lawal"]]);
+      // The next hour, Stop still on: nothing recorded, nothing pushed again.
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3_600_000) });
+      expect(await bids(db)).toEqual([]);
+      expect(pushes).toHaveLength(1);
+      // An open problem that holds the Hawks' moves holds it the same way.
+      await resumeEverything(db);
+      await raiseException(db, { leagueId: "hawks", kind: "unverified-write", message: "The drop of X was sent to FODS but the re-read did not show him gone." });
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 2 * 3_600_000) });
+      expect(await bids(db)).toEqual([]);
+      await db.update(exceptions).set({ status: "resolved" });
+      // Resumed and clear: the next run plans the raise again, it goes by itself and the journal says so.
+      await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3 * 3_600_000) });
+      const [row] = await bids(db);
+      expect(row).toMatchObject({ status: "submitted", payload: { player: "Tobi Lawal", amount: 3_000 } });
+      expect(started).toEqual([row!.id]);
+      const acts = (await db.select().from(autopilotDecisions)).filter((d) => d.outcome === "act");
+      expect(acts.map((d) => [d.kind, d.tier, d.actionId, d.reasons[0]])).toEqual([["gleague_bid", "auto", row!.id, expect.stringMatching(/an outbid on a player he approved a bid on is answered by itself/)]]);
     } finally {
       await close();
     }
