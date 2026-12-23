@@ -20,6 +20,8 @@ import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
 import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
+import { executorSweep, waitingMoves } from "../lib/executor-sweep";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
 import type { baseballDraft } from "./baseball-draft";
 
@@ -175,6 +177,18 @@ export const scansDispatch = schedules.task({
         }
       } catch (e) {
         logger.warn("browserless meter not checked", { error: (e as Error).message });
+      }
+      // Approved Hawks and Gwinnett moves outside the executor's 9:00 AM-7:45 PM schedule (lib/executor-sweep.ts, audit
+      // R-11): one whose own start failed is run from here after five minutes, instead of waiting for 9 AM (an early
+      // tip-off's 8:30 lineup). The executor's ordinary pass; one start per quarter hour. Never fails the pass.
+      try {
+        const sweep = executorSweep(await waitingMoves(db), now, env.timezone());
+        if (sweep) {
+          await tasks.trigger(HAWKS_EXECUTE_NOW, { actionIds: sweep.actionIds }, { idempotencyKey: await idempotencyKeys.create(sweep.idempotencyKey, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY });
+          logger.info("started the Hawks executor for moves waiting outside its hours", { moves: sweep.actionIds.length });
+        }
+      } catch (e) {
+        logger.warn("off-hours executor sweep not run", { error: (e as Error).message });
       }
       // Reads the site asked for whose start failed (no token, or Trigger.dev refused it): started from here at any
       // hour. Only the Hawks' executor pass did this, 9 AM-7:45 PM PT, so an evening "Read from FODS now" waited for the
