@@ -247,13 +247,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         );
       }
     }
-    let tagSince: Map<string, Date> | undefined;
+    let tags: Awaited<ReturnType<typeof fantraxTagSince>> | undefined;
     try {
-      tagSince = await fantraxTagSince(db, roster.teamId, now);
+      tags = await fantraxTagSince(db, roster.teamId, now);
     } catch (e) {
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince, dynastyFit });
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tags?.since, ...(tags?.from ? { fantraxTagsFrom: tags.from } : {}), dynastyFit });
     // The DPE flag (Kyle, Dec 5 2026: "Flag + use once approved"): one push when a player of his is out for the season.
     try {
       const r = await hawksDpeFlags(db, { now, today: date, ruleset, players: rosterInjuries(roster, sources, { crosswalk, aliases }), notify: (p) => notifyHawks(db, { group: "intel", kind: "dpe-flag", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(now.getTime() + 7 * 86_400_000) }) });

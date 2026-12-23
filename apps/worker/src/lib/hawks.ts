@@ -111,6 +111,8 @@ export interface HawksPlanInput {
   dynastyFit?: DynastyFit;
   /** Since when Fantrax has shown each player's current tag (`fantraxTagSince`, from the archived reads). */
   fantraxTagSince?: Map<string, Date>;
+  /** The oldest archived read those dates come from: a tag dated then may be older (`newestInjury`, audit D-13). */
+  fantraxTagsFrom?: Date;
 }
 
 /**
@@ -121,16 +123,35 @@ export interface HawksPlanInput {
  * one with a time, and with no time on either the stricter status (OUT) wins. OUT counts 0; a GTD's P(plays) is the
  * cue word's rate (`availabilityFactor`: probable 0.95, questionable 0.56, doubtful 0.03, else 0.5).
  */
-export function newestInjury(espn: NbaLiveInjury | undefined, tag: FantraxTag | undefined, tagSince: Date | undefined): { injury?: NbaInjuryRow; source?: "ESPN" | "Fantrax"; overrode?: boolean } {
-  const fromTag = (t: FantraxTag): NbaInjuryRow => ({ asOf: (tagSince ?? new Date()).toISOString().slice(0, 10), athleteId: espn?.athleteId ?? "", name: espn?.name ?? "", position: espn?.position ?? "", status: t.label, fantasyStatus: t.status, injury: t.label.includes(" - ") ? t.label.split(" - ")[0] : t.label });
+export function newestInjury(
+  espn: NbaLiveInjury | undefined,
+  tag: FantraxTag | undefined,
+  tagSince: Date | undefined,
+  opts: { tagsFrom?: Date } = {},
+): { injury?: NbaInjuryRow; source?: "ESPN" | "Fantrax"; overrode?: boolean; by?: "newer" | "stricter" } {
+  // Fantrax's own words ride as the comment (audit D-13): "Knee - Doubtful" is read for its cue word like ESPN's comment.
+  const fromTag = (t: FantraxTag): NbaInjuryRow => ({ asOf: (tagSince ?? new Date()).toISOString().slice(0, 10), athleteId: espn?.athleteId ?? "", name: espn?.name ?? "", position: espn?.position ?? "", status: t.label, fantasyStatus: t.status, injury: t.label.includes(" - ") ? t.label.split(" - ")[0] : t.label, comment: t.label });
   if (!tag) return espn ? { injury: espn, source: "ESPN" } : {};
   if (!espn) return { injury: fromTag(tag), source: "Fantrax" };
   const espnStatus = espn.fantasyStatus === "OFS" ? "OUT" : espn.fantasyStatus;
   if (espnStatus === tag.status) return { injury: espn, source: "ESPN" };
   const espnAt = espn.updatedAt?.getTime();
   const tagAt = tagSince?.getTime();
-  const fantraxWins = espnAt !== undefined && tagAt !== undefined ? tagAt > espnAt : tagAt !== undefined ? true : espnAt !== undefined ? false : tag.status === "OUT";
-  return fantraxWins ? { injury: fromTag(tag), source: "Fantrax", overrode: true } : { injury: espn, source: "ESPN", overrode: true };
+  // A tag shown since the oldest read on record (`tagsFrom`) may be much older than that read (audit D-13: a two-week-old
+  // tag looked at most two days old): its true start is unknown, so it is newer than ESPN's entry only when ESPN's came
+  // after the tag was already showing, and otherwise the stricter status wins, as when neither side has a time.
+  const open = tagAt !== undefined && opts.tagsFrom !== undefined && tagAt <= opts.tagsFrom.getTime();
+  const stricterTag = tag.status === "OUT";
+  let fantraxWins: boolean;
+  let by: "newer" | "stricter" = "newer";
+  if (tagAt === undefined) {
+    fantraxWins = espnAt === undefined ? stricterTag : false;
+    if (espnAt === undefined) by = "stricter";
+  } else if (open && !(espnAt !== undefined && espnAt > tagAt)) {
+    fantraxWins = stricterTag;
+    by = "stricter";
+  } else fantraxWins = espnAt === undefined ? true : tagAt > espnAt;
+  return fantraxWins ? { injury: fromTag(tag), source: "Fantrax", overrode: true, by } : { injury: espn, source: "ESPN", overrode: true, by };
 }
 
 /**
@@ -192,15 +213,19 @@ export function tagsInArchivedRead(payload: unknown): Map<string, FantraxTag["st
   return out;
 }
 
-/** `tagSinceFromReads` over my team's archived reads of the last two days (the read just archived included). */
-export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promise<Map<string, Date>> {
+/**
+ * `tagSinceFromReads` over my team's archived reads of the last two days (the read just archived included), with the
+ * oldest of those reads (`from`): a tag dated `from` was already showing then, and how long before is unknown (audit D-13).
+ */
+export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promise<{ since: Map<string, Date>; from?: Date }> {
   const rows = await db
     .select({ fetchedAt: snapshots.fetchedAt, payload: snapshots.payload })
     .from(snapshots)
     .where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, "fantrax-roster"), gte(snapshots.fetchedAt, new Date(now.getTime() - 2 * DAY))))
     .orderBy(desc(snapshots.fetchedAt));
   const mine = rows.filter((r) => (r.payload as { teamId?: string; read?: string })?.teamId === teamId && (r.payload as { read?: string }).read !== "opponent");
-  return tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) })));
+  const from = mine.at(-1)?.fetchedAt;
+  return { since: tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) }))), ...(from ? { from } : {}) };
 }
 
 /** ESPN's own injuries page, the one that shows the live list: the route when no address of the API answers. */
@@ -718,7 +743,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     const platformSaysGame = p.opponent.trim() !== "";
     const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
     const tipoff = fantraxNoGame ? undefined : espnTipoff;
-    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId));
+    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId), { ...(input.fantraxTagsFrom ? { tagsFrom: input.fantraxTagsFrom } : {}) });
     const e = dailyExpectation({
       ruleset,
       position: p.positions[0] ?? "G",
@@ -734,8 +759,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     });
     let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
     if (!m.athleteId) unmatched.push(p.name);
-    if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? ", newer than ESPN" : ""}]`;
-    else if (report.overrode && p.tag) note += ` [ESPN newer than Fantrax's ${p.tag.label}]`;
+    if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? (report.by === "stricter" ? ", stricter than ESPN (which is newer is not known)" : ", newer than ESPN") : ""}]`;
+    else if (report.overrode && p.tag) note += report.by === "stricter" ? ` [ESPN stricter than Fantrax's ${p.tag.label} (which is newer is not known)]` : ` [ESPN newer than Fantrax's ${p.tag.label}]`;
     if (fantraxNoGame) note += " [Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins]";
     else if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
