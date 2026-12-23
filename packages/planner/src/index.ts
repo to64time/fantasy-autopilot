@@ -238,6 +238,8 @@ export interface QuestionableStarter {
   slot: string;
   expected: number;
   kickoff?: Date;
+  /** Set to "D" for a Doubtful starter of a lineup Kyle set himself (audit D-08); absent for Questionable. */
+  tag?: "D";
   /** The best unlocked bench player eligible at his slot who projects any points; absent when the bench has none. */
   replacement?: { id: string; name: string; expected: number };
 }
@@ -250,15 +252,21 @@ export function questionableStarters(input: {
   starters: ReadonlyArray<{ id: string; name: string; slot: string; expected: number; status: string; locked: boolean; kickoff?: Date }>;
   bench: ReadonlyArray<{ id: string; name: string; expected: number; locked: boolean; positions: readonly string[] }>;
   slotEligibility: (slot: string, positions: readonly string[]) => boolean;
+  /**
+   * A lineup Kyle set himself keeps a Doubtful starter (only Out, a bye or 0% is swapped there), so he is listed too,
+   * most doubtful first: the plan and the T-90 push then name the swap it knows (audit D-08).
+   */
+  doubtfulToo?: boolean;
 }): QuestionableStarter[] {
   const used = new Set<string>();
   const out: QuestionableStarter[] = [];
-  for (const s of input.starters.filter((x) => x.status === "Q" && !x.locked).sort((a, b) => b.expected - a.expected)) {
+  const listed = input.starters.filter((x) => (x.status === "Q" || (input.doubtfulToo && x.status === "D")) && !x.locked);
+  for (const s of listed.sort((a, b) => Number(b.status === "D") - Number(a.status === "D") || b.expected - a.expected)) {
     const rep = input.bench
       .filter((b) => !b.locked && b.expected > 0 && !used.has(b.id) && input.slotEligibility(s.slot, b.positions))
       .sort((a, b) => b.expected - a.expected)[0];
     if (rep) used.add(rep.id);
-    out.push({ id: s.id, name: s.name, slot: s.slot, expected: s.expected, ...(s.kickoff ? { kickoff: s.kickoff } : {}), ...(rep ? { replacement: { id: rep.id, name: rep.name, expected: rep.expected } } : {}) });
+    out.push({ id: s.id, name: s.name, slot: s.slot, expected: s.expected, ...(s.kickoff ? { kickoff: s.kickoff } : {}), ...(s.status === "D" ? { tag: "D" as const } : {}), ...(rep ? { replacement: { id: rep.id, name: rep.name, expected: rep.expected } } : {}) });
   }
   return out;
 }
@@ -285,9 +293,16 @@ export function unrankedThisWeek(
 
 /** One line per Questionable starter: who he is and who starts if he sits. */
 export function describeQuestionable(q: readonly QuestionableStarter[]): string[] {
-  return q.map((s) => s.replacement
-    ? `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable: if he is inactive, start ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) at ${s.slot}`
-    : `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable and no unlocked bench player can fill ${s.slot}`);
+  return q.map((s) => {
+    if (s.tag === "D") {
+      return s.replacement
+        ? `${s.name} (${s.slot}) is Doubtful and still starts in the lineup you set: ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) can take ${s.slot}. Nothing is changed unless you change it`
+        : `${s.name} (${s.slot}) is Doubtful and still starts in the lineup you set; no unlocked bench player can fill ${s.slot}`;
+    }
+    return s.replacement
+      ? `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable: if he is inactive, start ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) at ${s.slot}`
+      : `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable and no unlocked bench player can fill ${s.slot}`;
+  });
 }
 
 export interface Plan {
@@ -761,6 +776,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // lineup holds him, and teams name their inactives about 90 minutes before kickoff. Each is named with the bench
   // player who would take his slot, so the late check can say it and ask for one more read before the kickoff.
   const questionable = questionableStarters({
+    doubtfulToo: !!held,
     starters: myStarters.map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, slot: a.slot, expected: f.expected, status: f.status, locked: f.locked, kickoff: f.kickoff }; }),
     bench: lineup.filter((a) => a.slot === BENCH).map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, expected: f.expected, locked: f.locked, positions: f.position === "DEF" ? ["DEF"] : [f.position] }; }),
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
@@ -1218,7 +1234,7 @@ export function describePlan(plan: Plan): string {
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
-  for (const l of describeQuestionable(plan.questionable ?? [])) lines.push(`Questionable: ${l}`);
+  for (const l of describeQuestionable(plan.questionable ?? [])) lines.push(l.includes(" is Doubtful ") ? `Doubtful: ${l}` : `Questionable: ${l}`);
   if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
   for (const st of plan.stashes ?? []) lines.push(`Playoff stash: ${st.summary}`);
   for (const i of plan.intents) if (i.approval) lines.push(`Needs your approval: ${i.summary} (${i.approval})`);

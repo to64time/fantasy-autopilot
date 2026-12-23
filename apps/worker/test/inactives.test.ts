@@ -31,6 +31,14 @@ describe("questionableStarters (audit D-01)", () => {
     ]);
   });
 
+  it("lists a Doubtful starter of a lineup Kyle set himself first, and only then (audit D-08)", () => {
+    const withD = [...starters, { id: "rb2", name: "Doubtful RB", slot: "RB", expected: 0.6, status: "D", locked: false, kickoff: lock }];
+    expect(questionableStarters({ starters: withD, bench, slotEligibility }).map((s) => s.name)).toEqual(["Shaky RB", "Shaky WR"]);
+    const q = questionableStarters({ starters: withD, bench, slotEligibility: (slot, positions) => slot === "RB" ? positions.includes("RB") : slotEligibility(slot, positions), doubtfulToo: true });
+    expect(q.map((s) => [s.name, s.tag, s.replacement?.name])).toEqual([["Doubtful RB", "D", "Bench RB"], ["Shaky RB", undefined, "Bench WR"], ["Shaky WR", undefined, undefined]]);
+    expect(describeQuestionable(q)[0]).toBe("Doubtful RB (RB) is Doubtful and still starts in the lineup you set: Bench RB (6.0) can take RB. Nothing is changed unless you change it");
+  });
+
   it("is empty when no starter is Questionable", () => {
     expect(questionableStarters({ starters: starters.filter((s) => s.status !== "Q"), bench, slotEligibility })).toEqual([]);
   });
