@@ -145,8 +145,14 @@ export function pickupRoster(page: MyTeamPage | undefined, cards: readonly Card[
 type Row = Pick<Action, "id" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 const playerOf = (r: Pick<Action, "payload">) => nameKey(String((r.payload as { player?: string }).player ?? ""));
 
-/** The ledger's offers: players left alone (open, a recent failure, Kyle's no), rows open, and rows made this week. */
-export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
+/**
+ * The ledger's offers: players left alone (open, a recent failure, Kyle's no), offers the ledger holds open, and rows
+ * made this week. `open` counts every offer not yet on FODS's My Offers as the pool read saw it (audit D-14): a row
+ * waiting on Kyle's Approve (until its ask lapses), by hand or approved and not yet sent, and one confirmed after the
+ * pool read (`poolReadAt`); the offers open on My Offers are added by the caller. An ask that waited a night used to
+ * count as none, so a second offer was proposed past the limit of one, for the same last spot and the same payroll.
+ */
+export async function offerRows(db: Db, now: Date, poolReadAt?: Date): Promise<{ pending: Set<string>; open: number; week: number }> {
   const rows: Row[] = await db
     .select({ id: actions.id, status: actions.status, payload: actions.payload, updatedAt: actions.updatedAt, createdAt: actions.createdAt, approvalExpiresAt: actions.approvalExpiresAt })
     .from(actions)
@@ -160,10 +166,12 @@ export async function offerRows(db: Db, now: Date): Promise<{ pending: Set<strin
     const age = now.getTime() - endedAt.getTime();
     if (["proposed", "awaiting_approval", "alerted", "submitted"].includes(r.status)) {
       pending.add(playerOf(r));
-      if (r.status === "submitted") open++;
+      const lapsed = (r.status === "proposed" || r.status === "awaiting_approval") && !!r.approvalExpiresAt && r.approvalExpiresAt < now;
+      if (!lapsed) open++;
     } else if (r.status === "confirmed") {
       pending.add(playerOf(r));
       if (now.getTime() - r.createdAt.getTime() < 7 * 86_400_000) week++;
+      if (!poolReadAt || r.updatedAt > poolReadAt) open++;
     } else if (r.status === "failed" || r.status === "expired") {
       if (age < FAILED_QUIET_MS) pending.add(playerOf(r));
     } else if (r.status === "cancelled") {
@@ -212,11 +220,11 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const season = nbaSeasonOfDay(pacificDay(now));
   const roster = pickupRoster(myTeam, board?.cards ?? [], deps.cap, fa?.lists.feePerMillion, season);
   if (!roster) return { skipped: "FODS's My Team or the cap lines are not on record", verdicts, recorded: [], pushed: 0 };
-  const rows = await offerRows(db, now);
-  // Offers open on FODS that the ledger did not make (Kyle's own) count too.
+  const rows = await offerRows(db, now, pool.fetchedAt);
+  // Every offer open on FODS at the pool read (the system's sent ones and Kyle's own), plus the ledger's not on it yet.
   const openOnFods = pool.payload.offers.filter((o) => !CLOSED_OFFER.test(o.status));
   for (const o of openOnFods) rows.pending.add(nameKey(o.name));
-  const openOffers = Math.max(rows.open, openOnFods.length);
+  const openOffers = rows.open + openOnFods.length;
   const untouchable = ap.leagues[HAWKS]?.limits.untouchable ?? [];
   const planned = planPickups({ candidates: pickupCandidates(fa, pool.payload), roster, policy, now, untouchable, pending: rows.pending, openOffers, sentThisWeek: rows.week });
   // A full roster and apron #1 are judged on My Team: never on a read that old (audit R-09; the drop check's two
@@ -399,7 +407,8 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
     let r: FaOfferResult;
     try {
       browser ??= deps.browser();
-      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, maxSalary: p.maxSalary, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
+      // My Offers is read first at the send: no offer goes while as many are open there as Kyle's rule allows (D-14).
+      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, maxSalary: p.maxSalary, maxOpen: policy.maxOpenOffers, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
     } catch (e) {
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads My Offers again before anything.

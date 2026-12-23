@@ -97,6 +97,21 @@ describe("submitFaOffer", () => {
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, playerId: PHILLIPS, salary: 2_449_421, years: 2, status: "PENDING", offerId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
   });
 
+  it("posts nothing while as many offers as Kyle allows are open to other players on My Offers (audit D-14)", async () => {
+    const vincent = `<tr><td><a href="/nba/player/11111111-2222-4333-8444-555555555555">Gabe Vincent</a></td><td><span class="tc-tag">WITH AGENT</span></td><td>1yr</td><td>$2,296,274</td><td>$2,296,274</td><td>Dec 07 04:10</td><td><a href="/nba/offers/bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee" class="tc-btn">VIEW &rsaquo;</a></td></tr>`;
+    const withVincent = mine.replace("<tbody>", `<tbody>${vincent}`);
+    const b = new RecordedBrowser({ [MY_OFFERS_URL]: withVincent, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form });
+    const r = await submitFaOffer(b, { ...offer, maxOpen: 1 });
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/My Offers already shows 1 open offer \(Gabe Vincent, WITH AGENT\), and at most 1 may be open at a time; nothing was posted/) });
+    // Under the limit it goes as before; the summer's finalized offers never count.
+    const roomy = new RecordedBrowser({ [MY_OFFERS_URL]: withVincent, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form }, (url, _b, pages) => {
+      if (url === FA_OFFER_SUBMIT_URL) pages.set(MY_OFFERS_URL, withPhillips().replace("<tbody>", `<tbody>${vincent}`));
+    });
+    expect((await submitFaOffer(roomy, { ...offer, maxOpen: 2 })).outcome).toBe("confirmed");
+    expect((await submitFaOffer(browser(withPhillips()), { ...offer, maxOpen: 1 })).outcome).toBe("confirmed");
+  });
+
   it("posts nothing when an offer to him is already open", async () => {
     const b = new RecordedBrowser({ [MY_OFFERS_URL]: withPhillips("WITH AGENT"), [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form });
     const r = await submitFaOffer(b, offer);

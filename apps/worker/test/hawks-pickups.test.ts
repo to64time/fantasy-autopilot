@@ -14,7 +14,7 @@ import { DEFAULT_PICKUP_POLICY } from "@fa/planner";
 import { actions, applyDecision, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { PICKUP_POOL_KIND, executePickupsSubmitted, pickupOutcomePush, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
+import { PICKUP_POOL_KIND, executePickupsSubmitted, offerRows, pickupOutcomePush, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/hawks/fods", f), "utf8");
@@ -144,6 +144,23 @@ describe("the nightly run", () => {
       await snap(db, "fods-my-team", new Date(late.getTime() + 2 * 3_600_000).toISOString(), myTeam);
       await planPickupRun(db, { ...d, now: new Date(late.getTime() + 3 * 3_600_000) });
       expect((await offers(db)).map((a) => (a.payload as { player: string }).player)).toEqual(["Julian Phillips"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("an offer still waiting on Kyle's Approve counts as open: the next night proposes no second one until it lapses (audit D-14)", async () => {
+    const { db, close } = await setup();
+    try {
+      const d = deps({ autopilot: withTier("approve") });
+      await planPickupRun(db, d);
+      expect((await offers(db)).map((a) => a.status)).toEqual(["awaiting_approval"]);
+      expect(await offerRows(db, NOW, new Date(pool.readAt))).toMatchObject({ open: 1 });
+      // The next night, 20 hours on, the ask still waits: it holds the one open offer (and its roster spot).
+      const next = await planPickupRun(db, { ...d, now: new Date(NOW.getTime() + 20 * 3_600_000) });
+      expect(next.plan?.notes.join(" ")).toMatch(/1 offer already open or waiting on your Approve \(at most 1 at a time\)/);
+      // Once the 30 hours to approve are gone it holds nothing.
+      expect(await offerRows(db, new Date(NOW.getTime() + 31 * 3_600_000), new Date(pool.readAt))).toMatchObject({ open: 0 });
     } finally {
       await close();
     }

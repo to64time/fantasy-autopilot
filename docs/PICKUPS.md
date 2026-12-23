@@ -25,7 +25,10 @@ NBA side has no waivers): it never waives, drops or calls anyone up, and never u
   G-League plan: a bid costs no salary and no main-roster spot.
 - **The minimum only**, at most **$3.5M** (a check on FODS's figure), **2 years with a team option** on the second.
 - **One offer open at a time, two a week**; a player with an open, recently failed or turned-down offer is left alone
-  (30 days after Kyle's no).
+  (30 days after Kyle's no). "Open" counts the offers on My Offers at the pool read plus every offer the ledger holds
+  that is not there yet: one waiting on Kyle's Approve (until its 30 hours run out), by hand, approved and not sent, or
+  confirmed after the read (audit D-14: an ask that waited a night counted as none). The executor checks My Offers
+  again before it posts: with as many offers open to other players as the rule allows, nothing is posted.
 - **Payroll stays under apron #1** at the cap's worst case (`autopilot.json` payrollCeiling).
 - **A full main roster means no offer** (a note on the plan, no push); the system never drops anyone to make room.
 - **My Team at most two days old** (audit R-09): the roster and payroll checks above are made on FODS's My Team. A read

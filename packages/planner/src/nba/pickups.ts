@@ -146,7 +146,10 @@ export interface PickupPlanInput {
   untouchable: readonly string[];
   /** Players with an open, recent failed or turned-down row (left alone). */
   pending: ReadonlySet<string>;
-  /** Offers open with agencies now (sent, not answered), and offers sent in the last 7 days. */
+  /**
+   * Offers open now: with an agency (sent, not answered) or still to go (waiting on Kyle's Approve, by hand, approved);
+   * and offers sent in the last 7 days.
+   */
   openOffers: number;
   sentThisWeek: number;
 }
@@ -186,7 +189,7 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
   const byOpen = policy.maxOpenOffers - input.openOffers;
   const byWeek = policy.offersPerWeek - input.sentThisWeek;
   const room = Math.min(spots, byOpen, byWeek);
-  if (byOpen <= 0) notes.push(`${input.openOffers} offer${input.openOffers === 1 ? "" : "s"} already with an agency (at most ${policy.maxOpenOffers} at a time).`);
+  if (byOpen <= 0) notes.push(`${input.openOffers} offer${input.openOffers === 1 ? "" : "s"} already open or waiting on your Approve (at most ${policy.maxOpenOffers} at a time).`);
   else if (byWeek <= 0) notes.push(`${input.sentThisWeek} offers sent in the last 7 days (at most ${policy.offersPerWeek}).`);
   let payroll = roster.payroll;
   for (const c of ok) {

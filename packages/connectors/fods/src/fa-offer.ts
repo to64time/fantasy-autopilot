@@ -225,6 +225,11 @@ export interface FaOfferInput {
   maxSalary: number;
   /** The raise; the page's default when not given. */
   raisePct?: number;
+  /**
+   * The most offers open at a time (Kyle's rule, front-office.json `pickups.maxOpenOffers`): with this many open to
+   * other players on My Offers, nothing is posted (audit D-14). Left out, not checked.
+   */
+  maxOpen?: number;
 }
 
 export type FaOfferResult =
@@ -266,6 +271,9 @@ export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Prom
     return { outcome: "failed", posted: false, playerId, reason: `My Offers already shows an offer to ${input.name} (${shows}), and ${why}; nothing was posted`, detail: already };
   }
   const no = (reason: string): FaOfferResult => ({ outcome: "failed", posted: false, playerId, reason: `${reason}; nothing was posted` });
+  // Offers open to other players (any status not known to be over counts): at the limit, this one waits.
+  const openToOthers = before.filter((r) => r.playerId !== playerId && !CLOSED_OFFER.test(r.status));
+  if (input.maxOpen !== undefined && openToOthers.length >= input.maxOpen) return no(`My Offers already shows ${openToOthers.length} open offer${openToOthers.length === 1 ? "" : "s"} (${openToOthers.map((r) => `${r.name}, ${r.status}`).join("; ")}), and at most ${input.maxOpen} may be open at a time`);
   if (form.playerId !== playerId) return no(`the offer form is for ${form.playerId ?? "no player"}, not ${input.name}`);
   if (form.playerName && offerNameKey(form.playerName) !== offerNameKey(input.name)) return no(`the offer form names ${form.playerName}, not ${input.name}`);
   if (!form.freeAgent) return no(`FODS no longer shows ${input.name} as a free agent`);
