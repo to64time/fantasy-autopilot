@@ -1,3 +1,4 @@
+import { pacificDay } from "@fa/core";
 /**
  * The baseball GM desk (Kyle, Dec 10 2026: "and start on 1", the first of the coordinator's list: "A morning read of
  * your roster, the league's moves and the Slack, with pushes when something matters"; docs/BASEBALL-DESK.md). Built
@@ -193,7 +194,6 @@ export interface BaseballDeskInput {
 const MAX_MOVE_LINES = 25;
 const MAX_PUSH_LINES = 6;
 
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const pacificTitle = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
 const pacificWhen = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
 const pacificDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });

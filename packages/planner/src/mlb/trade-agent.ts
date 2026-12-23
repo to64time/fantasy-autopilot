@@ -158,7 +158,7 @@ export interface TradeProtections {
   keep: string[];
   /** `deadline-2027.json` `core.named`. */
   core: string[];
-  /** The 2027 tax line plus what Kyle allows over it (`money.taxLine`, `budget.overMax`): $264M on Dec 17 2026. */
+  /** The 2027 tax line plus what Kyle allows over it (`money.taxLine`, `budget.overMax`): $274M since Dec 16 2026 (it was $264M before his card that evening). */
   ceiling: number;
   season: number;
 }

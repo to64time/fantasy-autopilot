@@ -4,19 +4,61 @@
  * tool, so the Yahoo cloud browser and the Hawks' Fantrax calls both go through here (CLAUDE.md, SETUP §8 and §9).
  * playwright-core is imported on the first connect only, so a job that never connects (the 4 AM planner) never loads it.
  */
+import { type BrowserlessUse, openPostgres, recordBrowserlessUse } from "@fa/db";
 import type { Browser } from "playwright-core";
 import { browserlessEndpoint, scrubBrowserlessError } from "./cloud-browser";
 import { env } from "./env";
 
+/** What the meter needs from a connected browser (Playwright's `Browser`; a test's fake may have neither). */
+interface Metered {
+  close(...args: never[]): Promise<void>;
+  on?(event: "disconnected", listener: () => void): unknown;
+}
+
+/**
+ * Count a connection for the month's meter (audit R-05; `@fa/db` `recordBrowserlessUse`): recorded once, when the
+ * browser is closed or the far end drops it, with the seconds since before the connect. `close()` waits for the record
+ * (a job ends right after it). A record that fails is a warning, never the job's failure.
+ */
+export function meterConnection<B extends Metered>(browser: B, opts: { label: string; startedAt: Date; record: (use: BrowserlessUse) => Promise<void>; now?: () => number }): B {
+  const now = opts.now ?? Date.now;
+  let recorded: Promise<void> | undefined;
+  const record = () => (recorded ??= opts.record({ label: opts.label, startedAt: opts.startedAt, seconds: (now() - opts.startedAt.getTime()) / 1000 }).catch((e: unknown) => console.warn(`browserless meter: not recorded: ${(e as Error).message}`)));
+  browser.on?.("disconnected", () => void record());
+  const close = browser.close.bind(browser);
+  browser.close = (async (...args: never[]) => {
+    try {
+      return await close(...args);
+    } finally {
+      await record();
+    }
+  }) as B["close"];
+  return browser;
+}
+
+/** The meter's own short database connection, like a heartbeat's. */
+async function recordUse(use: BrowserlessUse): Promise<void> {
+  const { db, close } = openPostgres(env.databaseUrl());
+  try {
+    await recordBrowserlessUse(db, use);
+  } finally {
+    await close();
+  }
+}
+
 /**
  * Every job's connection. A failure is rethrown with the token cut from its text (audit S-05): this is the one place
- * the endpoint with the token is used, so no caller's stored or logged error can carry it.
+ * the endpoint with the token is used, so no caller's stored or logged error can carry it. Each real connection is
+ * metered (`label`: the site it is for); a test's injected `connect` is not, unless it passes `record`.
  */
-export async function connectBrowserless(deps: { connect?: (endpoint: string) => Promise<Browser>; url?: string; token?: string } = {}): Promise<Browser> {
+export async function connectBrowserless(deps: { connect?: (endpoint: string) => Promise<Browser>; url?: string; token?: string; label?: string; record?: (use: BrowserlessUse) => Promise<void> } = {}): Promise<Browser> {
   const token = deps.token ?? env.browserlessToken();
+  const startedAt = new Date();
   try {
     const connect = deps.connect ?? (async (endpoint: string) => (await import("playwright-core")).chromium.connectOverCDP(endpoint));
-    return await connect(browserlessEndpoint(deps.url ?? env.browserlessUrl(), token));
+    const browser = await connect(browserlessEndpoint(deps.url ?? env.browserlessUrl(), token));
+    const record = deps.record ?? (deps.connect ? undefined : recordUse);
+    return record ? meterConnection(browser as Browser & Metered, { label: deps.label ?? "other", startedAt, record }) : browser;
   } catch (e) {
     throw scrubBrowserlessError(e, token);
   }
@@ -49,10 +91,10 @@ export function refusal(status: number, server: string | undefined, body: string
  * cost twenty. A document that fails is reported with its error and the others go on; reads stop at `budgetMs` (the
  * free plan's sessions are 2 minutes), the rest reported as not read.
  */
-export async function fetchJsonsInBrowser(urls: readonly string[], opts: { connect?: () => Promise<JsonBrowser>; timeoutMs?: number; budgetMs?: number; userAgent?: string; now?: () => number } = {}): Promise<Array<{ url: string; json?: unknown; error?: string }>> {
+export async function fetchJsonsInBrowser(urls: readonly string[], opts: { connect?: () => Promise<JsonBrowser>; timeoutMs?: number; budgetMs?: number; userAgent?: string; now?: () => number; label?: string } = {}): Promise<Array<{ url: string; json?: unknown; error?: string }>> {
   const now = opts.now ?? Date.now;
   const start = now();
-  const browser = await (opts.connect ?? (connectBrowserless as unknown as () => Promise<JsonBrowser>))();
+  const browser = await (opts.connect ?? ((() => connectBrowserless({ label: opts.label ?? "mlb" })) as unknown as () => Promise<JsonBrowser>))();
   const out: Array<{ url: string; json?: unknown; error?: string }> = [];
   try {
     const context = await browser.newContext({ userAgent: opts.userAgent, viewport: { width: 1280, height: 900 } });
@@ -109,7 +151,7 @@ const navigated = (e: unknown) => /Execution context was destroyed|navigat/i.tes
  */
 export async function readJsonInBrowser(
   urls: readonly string[],
-  opts: { connect?: () => Promise<JsonBrowser>; timeoutMs?: number; budgetMs?: number; now?: () => number; userAgent?: string; via?: string; scrape?: (page: JsonPage) => Promise<unknown> } = {},
+  opts: { connect?: () => Promise<JsonBrowser>; timeoutMs?: number; budgetMs?: number; now?: () => number; userAgent?: string; via?: string; scrape?: (page: JsonPage) => Promise<unknown>; label?: string } = {},
 ): Promise<BrowserRead> {
   const now = opts.now ?? Date.now;
   const start = now();
@@ -120,7 +162,7 @@ export async function readJsonInBrowser(
     refused.push(`${what}: not tried, the session's time budget ran out`);
     return true;
   };
-  const browser = await (opts.connect ?? (connectBrowserless as unknown as () => Promise<JsonBrowser>))();
+  const browser = await (opts.connect ?? ((() => connectBrowserless({ label: opts.label ?? "espn" })) as unknown as () => Promise<JsonBrowser>))();
   try {
     const context = await browser.newContext({ userAgent: opts.userAgent, viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();

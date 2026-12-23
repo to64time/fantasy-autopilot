@@ -5,7 +5,7 @@
  * `planHawksDay` is pure given its inputs so a test can run it on the fixtures; `loadHawksInputs` does the fetching.
  */
 import { readFileSync } from "node:fs";
-import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
+import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, parseCookieHeader, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   ESPN_TEAM_IDS,
   easternDay,
@@ -16,12 +16,14 @@ import {
   knownTipoff,
   latestNbaDepth,
   latestNbaInjuries,
+  normalizeNbaTeam,
   type NbaDraftPick,
   type NbaGame,
   type NbaInjuryRow,
   type NbaLiveInjury,
   type NbaPlayerGame,
   type NbaRosterPlayer,
+  type NbaTeam,
   parseCsv,
   ESPN_INJURIES_PAGE_SCRIPT,
   ESPN_NBA_INJURIES_MIRROR,
@@ -40,7 +42,7 @@ import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { type NbaContext, appearanceFlagsOf, buildDynastySeason, nbaSeasonOfDay, projectNba, returnRun, seasonStartAtCheckpoints, tonightPlayRate } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, availabilityFactor, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, openExceptionsExcept, snapshots } from "@fa/db";
-import { type Ruleset, requireRuleset } from "@fa/rules";
+import { type Ruleset, requireRuleset, rosterCountOnly } from "@fa/rules";
 import type { ActionType } from "@fa/core";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
@@ -70,7 +72,54 @@ export interface HawksSources {
   dynasty?: HawksDynastySources;
   /** Why they could not be loaded (the plan goes out without dynasty values). */
   dynastyError?: string;
+  /**
+   * The files that did not download this run and what stood in (audit R-08; only when `loadHawksSources` was given a
+   * database): each is a source problem on the plan and the to-do.
+   */
+  fallbacks?: SourceFallback[];
 }
+
+/** A file the run could not download (audit R-08): its copy from the database stood in, or nothing did. */
+export interface SourceFallback {
+  source: "schedule" | "rosters" | "injuries" | "depth";
+  /** The download's error, cut. */
+  error: string;
+  /** When the copy that stood in was saved (ISO); absent: nothing stood in (the depth charts, or no copy on record). */
+  copyAt?: string;
+  /** The copy's own day, for the daily files (their `asOf`). */
+  copyAsOf?: string;
+}
+
+const SOURCE_LABEL: Record<SourceFallback["source"], string> = { schedule: "the NBA schedule", rosters: "ESPN's NBA rosters", injuries: "the daily injury file", depth: "the depth charts" };
+
+/**
+ * One line on a file that failed and what stood in. With `now` (the plan's text) it adds the download's error and the
+ * copy's age; without (the to-do's stale-sources notice) it stays the same from run to run, so one notice is raised
+ * and pushed for it, not one a run.
+ */
+export function fallbackLine(f: SourceFallback, now?: Date): string {
+  const what = `${SOURCE_LABEL[f.source]} did not download${now ? ` (${f.error.slice(0, 120)})` : ""}`;
+  if (!f.copyAt) return `${what}: ${f.source === "depth" ? "the depth-rank prior for players without minutes is off" : "nothing stood in"}`;
+  const saved = new Date(f.copyAt);
+  const hours = now ? Math.max(0, (now.getTime() - saved.getTime()) / 3_600_000) : undefined;
+  const age = hours === undefined ? "" : hours < 1 ? ", under an hour old" : hours < 48 ? `, ${Math.round(hours)} h old` : `, ${Math.round(hours / 24)} days old`;
+  const when = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(saved);
+  return `${what}: the copy saved ${when} PT stood in (${f.copyAsOf ? `the file of ${f.copyAsOf}` : "the database's newest"}${age})`;
+}
+
+/**
+ * Why the run cannot plan injuries at all, or undefined (audit R-08): the daily file and its archived copy both missing
+ * and ESPN's live list not read. Then no lineup is planned, as when the file's download ended the run before; with any
+ * one of the three the plan goes out (whether a stale one may still save by itself is audit D-11's question).
+ */
+export function noInjuryData(sources: Pick<HawksSources, "fallbacks" | "liveInjuries">): string | undefined {
+  const f = sources.fallbacks?.find((x) => x.source === "injuries" && !x.copyAt);
+  if (!f || sources.liveInjuries) return undefined;
+  return `No injury data for the Hawks plan: the daily injury file did not download (${f.error.slice(0, 160)}), no copy of it is on record, and ESPN's live list was not read`;
+}
+
+/** The kinds of the schedule's and rosters' copies (one a day at most; pruned after a few days, `lib/prune.ts`). */
+export const SOURCE_COPY_KINDS = { schedule: "nba-schedule-copy", rosters: "nba-rosters-copy" } as const;
 
 export type HawksDynastySources = DynastySources;
 
@@ -112,6 +161,8 @@ export interface HawksPlanInput {
   dynastyFit?: DynastyFit;
   /** Since when Fantrax has shown each player's current tag (`fantraxTagSince`, from the archived reads). */
   fantraxTagSince?: Map<string, Date>;
+  /** The oldest archived read those dates come from: a tag dated then may be older (`newestInjury`, audit D-13). */
+  fantraxTagsFrom?: Date;
 }
 
 /**
@@ -119,18 +170,38 @@ export interface HawksPlanInput {
  * was read, else the daily file) and Fantrax's tag on the roster just read. When they agree, ESPN's row (it carries the
  * injury and return date). When only one reports anything, that one: a report beats silence. When they disagree, the
  * newer one: ESPN's own update time against the first read that showed Fantrax's tag; a side without a time loses to
- * one with a time, and with no time on either the stricter status (OUT) wins. Kyle's values stay: OUT 0, GTD half.
+ * one with a time, and with no time on either the stricter status (OUT) wins. OUT counts 0; a GTD's P(plays) is the
+ * cue word's rate (`availabilityFactor`: probable 0.95, questionable 0.56, doubtful 0.03, else 0.5).
  */
-export function newestInjury(espn: NbaLiveInjury | undefined, tag: FantraxTag | undefined, tagSince: Date | undefined): { injury?: NbaInjuryRow; source?: "ESPN" | "Fantrax"; overrode?: boolean } {
-  const fromTag = (t: FantraxTag): NbaInjuryRow => ({ asOf: (tagSince ?? new Date()).toISOString().slice(0, 10), athleteId: espn?.athleteId ?? "", name: espn?.name ?? "", position: espn?.position ?? "", status: t.label, fantasyStatus: t.status, injury: t.label.includes(" - ") ? t.label.split(" - ")[0] : t.label });
+export function newestInjury(
+  espn: NbaLiveInjury | undefined,
+  tag: FantraxTag | undefined,
+  tagSince: Date | undefined,
+  opts: { tagsFrom?: Date } = {},
+): { injury?: NbaInjuryRow; source?: "ESPN" | "Fantrax"; overrode?: boolean; by?: "newer" | "stricter" } {
+  // Fantrax's own words ride as the comment (audit D-13): "Knee - Doubtful" is read for its cue word like ESPN's comment.
+  const fromTag = (t: FantraxTag): NbaInjuryRow => ({ asOf: (tagSince ?? new Date()).toISOString().slice(0, 10), athleteId: espn?.athleteId ?? "", name: espn?.name ?? "", position: espn?.position ?? "", status: t.label, fantasyStatus: t.status, injury: t.label.includes(" - ") ? t.label.split(" - ")[0] : t.label, comment: t.label });
   if (!tag) return espn ? { injury: espn, source: "ESPN" } : {};
   if (!espn) return { injury: fromTag(tag), source: "Fantrax" };
   const espnStatus = espn.fantasyStatus === "OFS" ? "OUT" : espn.fantasyStatus;
   if (espnStatus === tag.status) return { injury: espn, source: "ESPN" };
   const espnAt = espn.updatedAt?.getTime();
   const tagAt = tagSince?.getTime();
-  const fantraxWins = espnAt !== undefined && tagAt !== undefined ? tagAt > espnAt : tagAt !== undefined ? true : espnAt !== undefined ? false : tag.status === "OUT";
-  return fantraxWins ? { injury: fromTag(tag), source: "Fantrax", overrode: true } : { injury: espn, source: "ESPN", overrode: true };
+  // A tag shown since the oldest read on record (`tagsFrom`) may be much older than that read (audit D-13: a two-week-old
+  // tag looked at most two days old): its true start is unknown, so it is newer than ESPN's entry only when ESPN's came
+  // after the tag was already showing, and otherwise the stricter status wins, as when neither side has a time.
+  const open = tagAt !== undefined && opts.tagsFrom !== undefined && tagAt <= opts.tagsFrom.getTime();
+  const stricterTag = tag.status === "OUT";
+  let fantraxWins: boolean;
+  let by: "newer" | "stricter" = "newer";
+  if (tagAt === undefined) {
+    fantraxWins = espnAt === undefined ? stricterTag : false;
+    if (espnAt === undefined) by = "stricter";
+  } else if (open && !(espnAt !== undefined && espnAt > tagAt)) {
+    fantraxWins = stricterTag;
+    by = "stricter";
+  } else fantraxWins = espnAt === undefined ? true : tagAt > espnAt;
+  return fantraxWins ? { injury: fromTag(tag), source: "Fantrax", overrode: true, by } : { injury: espn, source: "ESPN", overrode: true, by };
 }
 
 /**
@@ -192,15 +263,19 @@ export function tagsInArchivedRead(payload: unknown): Map<string, FantraxTag["st
   return out;
 }
 
-/** `tagSinceFromReads` over my team's archived reads of the last two days (the read just archived included). */
-export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promise<Map<string, Date>> {
+/**
+ * `tagSinceFromReads` over my team's archived reads of the last two days (the read just archived included), with the
+ * oldest of those reads (`from`): a tag dated `from` was already showing then, and how long before is unknown (audit D-13).
+ */
+export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promise<{ since: Map<string, Date>; from?: Date }> {
   const rows = await db
     .select({ fetchedAt: snapshots.fetchedAt, payload: snapshots.payload })
     .from(snapshots)
     .where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, "fantrax-roster"), gte(snapshots.fetchedAt, new Date(now.getTime() - 2 * DAY))))
     .orderBy(desc(snapshots.fetchedAt));
   const mine = rows.filter((r) => (r.payload as { teamId?: string; read?: string })?.teamId === teamId && (r.payload as { read?: string }).read !== "opponent");
-  return tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) })));
+  const from = mine.at(-1)?.fetchedAt;
+  return { since: tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) }))), ...(from ? { from } : {}) };
 }
 
 /** ESPN's own injuries page, the one that shows the live list: the route when no address of the API answers. */
@@ -277,6 +352,21 @@ export interface HawksDayPlan {
   tankGame?: TankGame;
   /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
   lockCheck: HawksLockCheck;
+  /** What this run did not believe in Fantrax's read (`fantraxReadShape`, audit D-10); absent when all looked right. */
+  fantraxProblems?: string[];
+  /** Fantrax's displayed period against the planned day (`fantraxPeriodCheck`, audit H-01): on record, refuses nothing yet. */
+  periodCheck?: FantraxPeriodCheck;
+  /**
+   * The plan's errors when they are only roster counts no lineup change can fix (`rosterCountOnly`, audit O-03: one too
+   * many on the bench after a 2-for-1 trade): the best lineup of the others is still saved, and the run says it once.
+   */
+  rosterLimit?: string[];
+  /**
+   * Players in an IR slot that neither ESPN nor Fantrax lists as injured, whose team plays today or who played in the
+   * last three days (audit D-12): the lineup never moves anyone off IR, so each is said once; the activation is Kyle's.
+   * Only on a run whose ESPN injury data is whole and fresh (a player dropped from a stale or partial list stays quiet).
+   */
+  healthyOnIr?: Array<{ id: string; name: string; team?: string; why: string }>;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -330,6 +420,8 @@ export interface HawksSourcesAsOf {
   boxThrough?: string;
   /** Completed regular-season game days after `boxThrough` and before the planned day: the projection has not seen them. */
   staleGameDays: string[];
+  /** The files that did not download and what stood in (audit R-08), one line each (`fallbackLine`). */
+  fallbacks?: string[];
 }
 
 /** How far the box scores reach, and which completed game days they are missing (sportsdataverse updates at 07:00 UTC). */
@@ -341,7 +433,8 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   // day was listed (audit BUG-157). A regular-season day before the planned one has been played.
   for (const g of sources.schedule) if (g.seasonType === 2 && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
   const partial = liveInjuriesPartial(sources);
-  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), ...(partial ? { liveInjuriesPartial: partial } : {}), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
+  const fallbacks = (sources.fallbacks ?? []).map((f) => fallbackLine(f, sources.fetchedAt));
+  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), ...(partial ? { liveInjuriesPartial: partial } : {}), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort(), ...(fallbacks.length ? { fallbacks } : {}) };
 }
 
 /**
@@ -351,8 +444,9 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
  * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in;
  * the depth charts, when given, not older than theirs (the remainder of BUG-094; the same day of grace as the injuries).
  */
-export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries"> & { depth?: HawksSources["depth"] }, date: string, now: Date): string[] {
-  const problems: string[] = [];
+export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries" | "fallbacks"> & { depth?: HawksSources["depth"] }, date: string, now: Date): string[] {
+  // A file that did not download and what stood in (audit R-08): said first, worded the same each run (no age).
+  const problems: string[] = (sources.fallbacks ?? []).map((f) => fallbackLine(f));
   const regular = sources.schedule.filter((g) => g.seasonType === 2);
   if (!regular.length) problems.push("the NBA schedule file has no regular-season game (a renamed column, or the wrong season)");
   const played = regular.some((g) => g.completed && g.gameDate < date);
@@ -379,6 +473,26 @@ export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history
   return problems;
 }
 
+/**
+ * The tip-offs the pre-tip run is timed from (audit R-14): only the players who could start today, so never one on IR
+ * (the lineup does not move him) or ruled out (P(plays) 0). A doubtful player still counts: he may be cleared late.
+ */
+export function preTipTipoffs(players: ReadonlyArray<Pick<DailyPlayer, "tipoff" | "currentSlot" | "status" | "pPlay">>): Date[] {
+  return players.filter((p) => p.tipoff && p.currentSlot !== "IR" && p.status !== "IL" && (p.pPlay ?? 1) > 0).map((p) => p.tipoff!);
+}
+
+/**
+ * Whether ESPN's injury data at this run is whole and fresh enough that a player missing from it is off the report
+ * (audit D-12): the live list read in full, else a daily file inside its limit (the same rule as `sourceProblems`).
+ */
+export function espnInjuriesWhole(sources: Pick<HawksSources, "injuries" | "liveInjuries">, now: Date): boolean {
+  if (sources.liveInjuries) return !liveInjuriesPartial(sources);
+  const asOf = sources.injuries.asOf;
+  if (!asOf) return false;
+  const ageH = (now.getTime() - Date.parse(`${asOf}T12:00:00Z`)) / 3_600_000;
+  return ageH <= SOURCES.sdvNbaInjuries.maxAgeMs / 3_600_000 + 24;
+}
+
 /** The league's latest box-score day before `date`, once per history and day: `nbaAppearances` stops there (audit BUG-025). */
 const boxThroughMemo = new WeakMap<Map<string, NbaPlayerGame[]>, Map<string, string | undefined>>();
 export function boxThroughFor(sources: Pick<HawksSources, "history">, date: string): string | undefined {
@@ -399,8 +513,9 @@ export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, strin
 
 /** No FANTRAX_COOKIE on Trigger.dev: the Hawks jobs stop the way a login bounce stops them (`fantraxSignInStop`). */
 export class MissingFantraxCookieError extends Error {
-  constructor() {
-    super("Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md §8)");
+  /** `unparseable`: FANTRAX_COOKIE is set but reads as no cookie at all (audit B-04: a bad paste), treated as missing. */
+  constructor(public readonly why: "missing" | "unparseable" = "missing") {
+    super(why === "unparseable" ? "FANTRAX_COOKIE does not read as a cookie (expected name=value; name=value; docs/SETUP.md §8)" : "Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md §8)");
     this.name = "MissingFantraxCookieError";
   }
 }
@@ -428,9 +543,12 @@ export interface FantraxSession {
 export function openFantrax(opts: { allowWrites?: boolean; connect?: BrowserFantraxTransportOptions["connect"] } = {}): FantraxSession {
   const cookie = process.env.FANTRAX_COOKIE;
   if (!cookie) throw new MissingFantraxCookieError();
+  // A paste that holds no name=value pair would throw a plain error in the transport and end the whole executor pass
+  // (audit B-04): it is the sign-in stop for a missing cookie instead.
+  if (!parseCookieHeader(cookie).length) throw new MissingFantraxCookieError("unparseable");
   if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
   const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
-  const transport = new BrowserFantraxTransport({ connect: opts.connect ?? connectBrowserless, cookie, userAgent: env.fantraxUserAgent() });
+  const transport = new BrowserFantraxTransport({ connect: opts.connect ?? (() => connectBrowserless({ label: "fantrax" })), cookie, userAgent: env.fantraxUserAgent() });
   return { client: new FantraxClient(transport, leagueId, { allowWrites: opts.allowWrites }), close: () => transport.close(), connections: () => transport.connections };
 }
 type BrowserFantraxTransportOptions = ConstructorParameters<typeof BrowserFantraxTransport>[0];
@@ -450,11 +568,12 @@ export function lineupExceptions(db: Db, leagueId = "hawks") {
 
 /**
  * A Fantrax job that cannot sign in, as the exception it raises and the info push the planner sends: no FANTRAX_COOKIE
- * at all or a login bounce (the cookie went stale): `login-required`; no BROWSERLESS_TOKEN: `setup-required`.
+ * at all or a login bounce (the cookie went stale): `login-required`; a CAPTCHA, bot check or 403: `bot-check` (audit
+ * U-05: the cookie may be fine); no BROWSERLESS_TOKEN: `setup-required`.
  * Undefined for any other error, which is rethrown. The open exception holds the Hawks jobs until Kyle resolves it on
  * the site's Exceptions page.
  */
-export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { kind: "login-required" | "setup-required"; skipped: "no-cookie" | "no-browser" | "login-required"; message: string; title: string; body: string } | undefined {
+export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { kind: "login-required" | "setup-required" | "bot-check"; skipped: "no-cookie" | "no-browser" | "login-required" | "bot-check"; message: string; title: string; body: string } | undefined {
   const resume = "then resolve this exception on the site's Exceptions page so the Hawks jobs resume";
   if (e instanceof MissingBrowserlessTokenError) {
     return {
@@ -465,6 +584,15 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
       body: `The Hawks ${job} reaches Fantrax only through Browserless, and BROWSERLESS_TOKEN is not set. Add it on Trigger.dev (Production), ${resume}.`,
     };
   }
+  if (e instanceof MissingFantraxCookieError && e.why === "unparseable") {
+    return {
+      kind: "login-required",
+      skipped: "no-cookie",
+      message: `FANTRAX_COOKIE on Trigger.dev (Production) does not read as a cookie (expected name=value; name=value), so the Hawks ${job} cannot read Fantrax: paste Kyle's Fantrax session cookie again (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: the cookie does not read as one",
+      body: `FANTRAX_COOKIE on Trigger.dev (Production) holds no name=value pair, so the Hawks ${job} cannot read Fantrax. Paste the cookie again (docs/SETUP.md §8), ${resume}.`,
+    };
+  }
   if (e instanceof MissingFantraxCookieError) {
     return {
       kind: "login-required",
@@ -472,6 +600,17 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
       message: `FANTRAX_COOKIE is not set on Trigger.dev (Production), so the Hawks ${job} cannot read Fantrax: add Kyle's Fantrax session cookie (docs/SETUP.md §8), ${resume}.`,
       title: "Fantrax: cookie needed",
       body: `The Hawks ${job} has no Fantrax session cookie. Add FANTRAX_COOKIE on Trigger.dev (Production), ${resume}.`,
+    };
+  }
+  // A CAPTCHA, a bot check or a bare 403 is not a stale cookie (audit U-05): refreshing a cookie that is fine brings the
+  // same stop back. It still stops the jobs (never answered: hard rule 6), and says to wait rather than refresh.
+  if (e instanceof LoginRequiredError && /CAPTCHA|bot check|(?:HTTP|status) 403/i.test(e.detail)) {
+    return {
+      kind: "bot-check",
+      skipped: "bot-check",
+      message: `Fantrax answered the Hawks ${job} with a bot check, not a sign-in page (${e.detail}); it is never answered. The cookie may be fine: do not refresh it yet. Open Fantrax in your own browser; refresh FANTRAX_COOKIE only if Fantrax asks you to sign in there (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: bot check, not a sign-in",
+      body: `The Hawks ${job} met a bot check on Fantrax (${e.detail}), not a sign-in page, so the cookie may be fine: do not refresh it yet. Open Fantrax in your own browser; refresh FANTRAX_COOKIE only if it asks you to sign in, ${resume}.`,
     };
   }
   if (e instanceof LoginRequiredError) {
@@ -501,15 +640,38 @@ export function illegalPlanPush(date: string, errors: readonly string[]): { titl
 const DAY = 24 * 3_600_000;
 
 /**
- * The free sources, cached for a day (box scores of last season for a month). With `dynasty` (the ruleset that scores
- * the lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure
- * there is kept as `dynastyError` and the rest still loads.
+ * The day's free NBA sources, cached for a day (box scores of last season for a month): the schedule, ESPN's rosters,
+ * two seasons of box scores, the daily injury file and the depth charts. With `dynasty` (the ruleset that scores the
+ * lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure there
+ * is kept as `dynastyError` and the rest still loads. Given a database (`fallback`, the lineup run: audit R-08), a file that does not download does not end the run:
+ * the schedule and rosters fall back to their newest copy in the database, the injury file and the depth charts to
+ * their newest archived day (`archiveNbaSnapshots`), and the depth charts to none; each is listed in `fallbacks` with
+ * the copy's age. The box scores have no stand-in (the projection is built on them): their failure still ends the run.
+ * Without a database every failure ends the run, as before.
  */
-export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset } = {}): Promise<HawksSources> {
+export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset; fallback?: { db: Db } } = {}): Promise<HawksSources> {
   const cacheDir = env.rawDir();
   const text = async (key: keyof typeof SOURCES, s: number, maxAgeMs = DAY) => (await fetchText(SOURCES[key].url({ season: s }), { cacheDir, cacheName: `${key}-${s}.csv`, maxAgeMs })).text;
-  const schedule = parseNbaSchedule(parseCsv(await text("sdvNbaSchedule", season)));
-  const espnRosters = parseNbaRosters(parseCsv(await text("sdvNbaRosters", season)));
+  const fallbacks: SourceFallback[] = [];
+  const db = opts.fallback?.db;
+  async function orCopy<T>(source: SourceFallback["source"], download: () => Promise<T>, copy: (db: Db) => Promise<{ value: T; at: Date; asOf?: string } | undefined>, none?: () => T): Promise<T> {
+    try {
+      return await download();
+    } catch (e) {
+      if (!db) throw e;
+      const error = (e as Error).message ?? String(e);
+      const c = await copy(db).catch(() => undefined);
+      if (c) {
+        fallbacks.push({ source, error, copyAt: c.at.toISOString(), ...(c.asOf ? { copyAsOf: c.asOf } : {}) });
+        return c.value;
+      }
+      if (!none) throw e;
+      fallbacks.push({ source, error });
+      return none();
+    }
+  }
+  const schedule = await orCopy("schedule", async () => parseNbaSchedule(parseCsv(await text("sdvNbaSchedule", season))), (d) => scheduleCopy(d, season));
+  const espnRosters = await orCopy("rosters", async () => parseNbaRosters(parseCsv(await text("sdvNbaRosters", season))), (d) => rostersCopy(d, season));
   const box = [...parseNbaPlayerBox(parseCsv(await text("sdvNbaPlayerBox", season - 1, 30 * DAY))), ...parseNbaPlayerBox(parseCsv(await text("sdvNbaPlayerBox", season, 6 * 3_600_000)))];
   const history = new Map<string, NbaPlayerGame[]>();
   for (const g of box) {
@@ -518,15 +680,93 @@ export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset
     else history.set(g.athleteId, [g]);
   }
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
-  const injuries = latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes)));
-  const depth = latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes)));
-  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date(), season };
+  // The injury file: with no copy either it is empty here, and the run stops unless ESPN's live list stands in.
+  const injuries = await orCopy(
+    "injuries",
+    async () => latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes))),
+    (d) => archivedInjuries(d),
+    () => ({ asOf: undefined, byAthlete: new Map<string, NbaInjuryRow>() }),
+  );
+  const depth = await orCopy(
+    "depth",
+    async () => latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes))),
+    (d) => archivedDepth(d),
+    () => latestNbaDepth([]),
+  );
+  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date(), season, ...(fallbacks.length ? { fallbacks } : {}) };
   if (opts.dynasty) {
     try {
       out.dynasty = await loadDynastySources(season, opts.dynasty, text);
     } catch (e) {
       out.dynastyError = `dynasty inputs not loaded: ${(e as Error).message}`;
     }
+  }
+  return out;
+}
+
+async function newestSnapshot(db: Db, kind: string, periodKey?: string): Promise<{ fetchedAt: Date; periodKey: string | null; payload: unknown } | undefined> {
+  const [row] = await db
+    .select({ fetchedAt: snapshots.fetchedAt, periodKey: snapshots.periodKey, payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, kind), ...(periodKey !== undefined ? [eq(snapshots.periodKey, periodKey)] : [])))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row;
+}
+
+/** The newest copy of the season's schedule (`saveSourceCopies`), its tip-offs as dates again. */
+export async function scheduleCopy(db: Db, season: number): Promise<{ value: NbaGame[]; at: Date } | undefined> {
+  const row = await newestSnapshot(db, SOURCE_COPY_KINDS.schedule, String(season));
+  const games = (row?.payload as { games?: Array<Omit<NbaGame, "tipoff"> & { tipoff: string }> } | undefined)?.games;
+  if (!row || !games?.length) return undefined;
+  return { value: games.map((g) => ({ ...g, tipoff: new Date(g.tipoff) })), at: row.fetchedAt };
+}
+
+/** The newest copy of the season's ESPN rosters (`saveSourceCopies`). */
+export async function rostersCopy(db: Db, season: number): Promise<{ value: NbaRosterPlayer[]; at: Date } | undefined> {
+  const row = await newestSnapshot(db, SOURCE_COPY_KINDS.rosters, String(season));
+  const players = (row?.payload as { players?: NbaRosterPlayer[] } | undefined)?.players;
+  if (!row || !players?.length) return undefined;
+  return { value: players, at: row.fetchedAt };
+}
+
+/** The newest archived day of ESPN's injury file (`archiveNbaSnapshots`). */
+async function archivedInjuries(db: Db): Promise<{ value: HawksSources["injuries"]; at: Date; asOf?: string } | undefined> {
+  const row = await newestSnapshot(db, "nba-injuries");
+  const p = row?.payload as { asOf?: string; rows?: NbaInjuryRow[] } | undefined;
+  if (!row || !p?.asOf || !Array.isArray(p.rows)) return undefined;
+  return { value: { asOf: p.asOf, byAthlete: new Map(p.rows.map((r) => [r.athleteId, r])) }, at: row.fetchedAt, asOf: p.asOf };
+}
+
+/** The newest archived day of ESPN's depth charts (`archiveNbaSnapshots`). */
+async function archivedDepth(db: Db): Promise<{ value: HawksSources["depth"]; at: Date; asOf?: string } | undefined> {
+  const row = await newestSnapshot(db, "nba-depth");
+  const p = row?.payload as { asOf?: string; rows?: Array<{ athleteId: string; rank: number; position: string; team?: NbaTeam }> } | undefined;
+  if (!row || !p?.asOf || !Array.isArray(p.rows)) return undefined;
+  return { value: { asOf: p.asOf, byAthlete: new Map(p.rows.map(({ athleteId, ...d }) => [athleteId, d])) }, at: row.fetchedAt, asOf: p.asOf };
+}
+
+/**
+ * The schedule's and rosters' copies (audit R-08): one each per Eastern day, from a run that downloaded them (never a
+ * copy of a copy, so a copy's age stays true). Read only when a download fails (`loadHawksSources`).
+ */
+export async function saveSourceCopies(db: Db, sources: Pick<HawksSources, "schedule" | "espnRosters" | "season" | "fallbacks">, now: Date): Promise<{ schedule?: boolean; rosters?: boolean }> {
+  const out: { schedule?: boolean; rosters?: boolean } = {};
+  if (!sources.season) return out;
+  const season = String(sources.season);
+  const today = easternDay(now);
+  const fresh = async (kind: string) => {
+    const row = await newestSnapshot(db, kind, season);
+    return !row || easternDay(row.fetchedAt) !== today;
+  };
+  const fellBack = new Set((sources.fallbacks ?? []).map((f) => f.source));
+  if (!fellBack.has("schedule") && sources.schedule.length && (await fresh(SOURCE_COPY_KINDS.schedule))) {
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: SOURCE_COPY_KINDS.schedule, periodKey: season, fetchedAt: now, payload: { season: sources.season, games: sources.schedule } });
+    out.schedule = true;
+  }
+  if (!fellBack.has("rosters") && sources.espnRosters.length && (await fresh(SOURCE_COPY_KINDS.rosters))) {
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: SOURCE_COPY_KINDS.rosters, periodKey: season, fetchedAt: now, payload: { season: sources.season, players: sources.espnRosters } });
+    out.rosters = true;
   }
   return out;
 }
@@ -708,6 +948,79 @@ export function stashProjections(input: { roster: FantraxRoster; sources: HawksS
     });
 }
 
+/** Fantrax's rows are believed only above these (audit D-10): enough players to judge, and a clear majority. */
+export const FANTRAX_SHAPE_MIN_ROWS = 3;
+/** How long before the day's first NBA tip-off a locked row is a data problem, not a lock. */
+export const FANTRAX_EARLY_LOCK_MS = 15 * 60_000;
+
+/**
+ * Whether this run believes Fantrax's game cells (`cells`) and lock marks (`locks`), and why not (audit D-10). Both are
+ * read from the roster page by guesswork: the game cell is a column of the table, the lock is a row without the swap
+ * control (unverified). Not believed: a header with no Opponent column; a read of the planned day in which none of the
+ * Hawks whose teams play by ESPN's schedule shows a game; most rows locked before any NBA game of the day has tipped
+ * off. Then ESPN's schedule stands in for the run (who plays, and the lock at each tip-off).
+ */
+export function fantraxReadShape(
+  roster: Pick<FantraxRoster, "opponentColumn">,
+  rows: ReadonlyArray<{ p: Pick<FantraxRoster["players"][number], "status" | "locked">; espnTipoff?: Date; platformSaysGame: boolean }>,
+  day: Pick<ReturnType<typeof gamesOn>, "games">,
+  now: Date | undefined,
+  readToday: boolean,
+): { cells: boolean; locks: boolean; problems: string[] } {
+  const problems: string[] = [];
+  let cells = true;
+  if (roster.opponentColumn === "missing") {
+    cells = false;
+    problems.push("Fantrax's roster table has no Opponent column, so its game cells say nothing: who plays comes from ESPN's schedule this run");
+  } else if (readToday) {
+    const playing = rows.filter((r) => r.espnTipoff);
+    if (playing.length >= FANTRAX_SHAPE_MIN_ROWS && !playing.some((r) => r.platformSaysGame)) {
+      cells = false;
+      problems.push(`Fantrax showed no game for any of the ${playing.length} Hawks whose teams play today by ESPN's schedule, so its game cells are not believed: ESPN's schedule stands this run`);
+    }
+  }
+  let locks = true;
+  const firstTip = day.games.filter((g) => g.timeValid !== false).map((g) => g.tipoff.getTime()).sort((a, b) => a - b)[0];
+  if (now && firstTip !== undefined && now.getTime() < firstTip - FANTRAX_EARLY_LOCK_MS) {
+    const open = rows.filter((r) => r.p.status !== "ir");
+    const locked = open.filter((r) => r.p.locked).length;
+    if (locked >= FANTRAX_SHAPE_MIN_ROWS && locked * 2 > open.length) {
+      locks = false;
+      const clock = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+      problems.push(`Fantrax showed ${locked} of ${open.length} Hawks rows locked at ${clock(now.getTime())} PT, before the day's first tip-off at ${clock(firstTip)} PT, so its lock marks are not believed: each player locks at his game's tip-off this run`);
+    }
+  }
+  return { cells, locks, problems };
+}
+
+export interface FantraxPeriodCheck {
+  /** The Eastern day planned. */
+  planned: string;
+  /** Fantrax's period stamps as instants, and as Eastern days. */
+  startAt: string;
+  endAt: string;
+  startDay: string;
+  endDay: string;
+  /** The planned day lies within the stamps' Eastern days (ends included). */
+  contains: boolean;
+}
+
+/**
+ * Fantrax's displayed lineup period (`displayedStartDate` / `displayedEndDate`) against the planned day (audit H-01: the
+ * plan assumed the roster Fantrax answers with is for the day planned, and the executor's period check came from the
+ * same assumption). Only recorded for now: what the stamps mean is unverified (the Oct 21 2026 capture of period 2,
+ * Oct 21, reads Oct 20 00:00 to Oct 21 00:00 Eastern), so a week of runs is read before a mismatch refuses a plan.
+ * Undefined when the read had no stamps.
+ */
+export function fantraxPeriodCheck(roster: Pick<FantraxRoster, "periodStartMs" | "periodEndMs">, planned: string): FantraxPeriodCheck | undefined {
+  if (roster.periodStartMs === undefined || roster.periodEndMs === undefined) return undefined;
+  const start = new Date(roster.periodStartMs);
+  const end = new Date(roster.periodEndMs);
+  const startDay = easternDay(start);
+  const endDay = easternDay(end);
+  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, contains: startDay <= planned && planned <= endDay };
+}
+
 /** Pure: the day's plan from a roster and the sources. */
 export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
@@ -722,16 +1035,30 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   // `now`), Fantrax showing no game wins over ESPN's schedule (audit BUG-212): Fantrax scores the day, and a postponed
   // game, or a trade ESPN's daily file has not caught up with, scores nothing there.
   const readToday = !!input.now && easternDay(input.now) === date;
-  for (const p of roster.players) {
-    if (p.status === "minors") continue;
+  const rows = roster.players
+    .filter((p) => p.status !== "minors")
+    .map((p) => {
+      const m = resolved.get(p.scorerId)!;
+      const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
+      // His NBA team today: Fantrax's (it follows a real trade the day it happens; ESPN's roster file can lag by days),
+      // else ESPN's (audit D-02: a traded player's new team's games went uncounted until the file caught up). Either way
+      // the game and its tip-off come from ESPN's schedule, which drops a postponed game: that stays the veto.
+      const fantraxTeam = normalizeNbaTeam(p.nbaTeam);
+      const team = fantraxTeam ?? espn?.team;
+      return { p, m, espn, fantraxTeam, team, espnTipoff: team ? day.teams.get(team) : undefined, platformSaysGame: p.opponent.trim() !== "" };
+    });
+  // Fantrax's game cells and lock marks are believed only when they look like Fantrax's (audit D-10): a changed roster
+  // page would otherwise read as nobody plays, or everybody is locked, and every run would end "No moves" in silence.
+  const shape = fantraxReadShape(roster, rows, day, input.now, readToday);
+  const espnWhole = espnInjuriesWhole(sources, input.now ?? new Date(`${date}T17:00:00Z`));
+  const healthyOnIr: NonNullable<HawksDayPlan["healthyOnIr"]> = [];
+  const threeDaysBack = easternDay(new Date(Date.parse(`${date}T12:00:00Z`) - 3 * 86_400_000));
+  for (const { p, m, espn, fantraxTeam, team, espnTipoff, platformSaysGame: shown } of rows) {
     const current = rules.players.find((x) => x.id === p.scorerId)!;
-    const m = resolved.get(p.scorerId)!;
-    const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    const espnTipoff = espn?.team ? day.teams.get(espn.team) : undefined;
-    const platformSaysGame = p.opponent.trim() !== "";
+    const platformSaysGame = shape.cells ? shown : !!espnTipoff;
     const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
     const tipoff = fantraxNoGame ? undefined : espnTipoff;
-    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId));
+    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId), { ...(input.fantraxTagsFrom ? { tagsFrom: input.fantraxTagsFrom } : {}) });
     const e = dailyExpectation({
       ruleset,
       position: p.positions[0] ?? "G",
@@ -741,23 +1068,31 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       onIl: p.status === "ir",
       depthRank: m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined,
       fit: input.fit,
-      context: espn?.team ? contexts?.get(espn.team) : undefined,
+      context: team ? contexts?.get(team) : undefined,
       appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date, boxThroughFor(sources, date), appearanceFlagsOf(input.fit.params)) : undefined,
       season: nbaSeasonOfDay(date),
     });
-    let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    // On IR with no injury report on either site, and in a game today or lately (audit D-12): said, never moved.
+    if (p.status === "ir" && m.athleteId && espnWhole && !p.tag && !report.injury) {
+      const played = (sources.history.get(m.athleteId) ?? []).some((g) => g.gameDate >= threeDaysBack && g.gameDate < date && (g.stats.min ?? 0) > 0);
+      if (espnTipoff || played) healthyOnIr.push({ id: p.scorerId, name: p.name, ...(team ? { team } : {}), why: played ? "he has played in the last three days" : `${team} plays today` });
+    }
+    // Unmatched, he has no data and is worth 0 whatever his game; the run pushes his name once (`unmatchedNotices`).
+    let note = m.athleteId ? `${team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}): no data, valued 0${tipoff ? `; ${team} plays today` : "; treated as no game"}`;
     if (!m.athleteId) unmatched.push(p.name);
-    if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? ", newer than ESPN" : ""}]`;
-    else if (report.overrode && p.tag) note += ` [ESPN newer than Fantrax's ${p.tag.label}]`;
+    if (m.athleteId && fantraxTeam && espn?.team && fantraxTeam !== espn.team) note += ` [Fantrax has him on ${fantraxTeam}, ESPN's roster file on ${espn.team}: ${fantraxTeam}'s game counts]`;
+    if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? (report.by === "stricter" ? ", stricter than ESPN (which is newer is not known)" : ", newer than ESPN") : ""}]`;
+    else if (report.overrode && p.tag) note += report.by === "stricter" ? ` [ESPN stricter than Fantrax's ${p.tag.label} (which is newer is not known)]` : ` [ESPN newer than Fantrax's ${p.tag.label}]`;
     if (fantraxNoGame) note += " [Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins]";
     else if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
     // the instant is no tip-off, so it locks nobody, books no pre-tip run and is not sent with the moves.
-    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, espn?.team);
+    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, team);
     if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
     const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
+    const rowLocked = shape.locks && p.locked;
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: rowLocked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
     rosInputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, input.fit));
   }
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
@@ -767,7 +1102,12 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, text: "", sourcesAsOf: asOf };
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), text: "", sourcesAsOf: asOf };
+  const periodCheck = fantraxPeriodCheck(roster, date);
+  if (periodCheck) out.periodCheck = periodCheck;
+  const countOnly = rosterCountOnly(ruleset, plan.lineup, plan.violations);
+  if (countOnly) out.rosterLimit = countOnly.map((v) => v.message);
+  if (healthyOnIr.length) out.healthyOnIr = healthyOnIr;
   out.text = describeHawksPlan(out);
   return out;
 }
@@ -795,14 +1135,43 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
   if (lock) lines.push(lock);
+  for (const f of p.fantraxProblems ?? []) lines.push(`FANTRAX READ: ${f}.`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
-  if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
+  for (const h of p.healthyOnIr ?? []) lines.push(`HEALTHY ON IR: ${h.name} has no injury report on ESPN or Fantrax and ${h.why}; the lineup never moves anyone off IR, activating him is a roster move on Fantrax.`);
+  if (p.rosterLimit) lines.push(`ROSTER LIMIT: ${p.rosterLimit.join("; ")} Only a roster move fixes it (a drop, or IR for an injured player); the best lineup of the others is still saved.`);
+  else if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;
-  lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
+  // Each tagged player's P(plays) is in his own line (audit B-02: a fixed "GTD at half" here no longer said the rule).
+  lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model}.`);
   const partial = p.sourcesAsOf.liveInjuriesPartial;
   if (partial) lines.push(`ESPN's live list held ${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily} on the daily file of ${p.sourcesAsOf.injuries ?? "?"}: the daily file stands for anyone missing from it.`);
+  for (const f of p.sourcesAsOf.fallbacks ?? []) lines.push(`SOURCE FALLBACK: ${f}.`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
+}
+
+/**
+ * The main-roster players no ESPN player matches, each said once (audit D-02): with no data he is worth 0 every day, so
+ * the plan never starts him, and only the alias file can fix it. A player Fantrax shows on no NBA team is left out (he
+ * has no games to miss). The message starts with his name, which the notice is kept once by.
+ */
+export function unmatchedNotices(roster: Pick<FantraxRoster, "players">, unmatched: readonly string[]): Array<{ name: string; team: string; dedupeOn: string; message: string; title: string; body: string }> {
+  const names = new Set(unmatched);
+  return roster.players.flatMap((p) => {
+    const team = normalizeNbaTeam(p.nbaTeam);
+    if (p.status === "minors" || !team || !names.has(p.name)) return [];
+    const dedupeOn = `${p.name} (${team}) matches no ESPN player`;
+    return [
+      {
+        name: p.name,
+        team,
+        dedupeOn,
+        message: `${dedupeOn}: the Hawks plan values him 0 every day and never starts him, until leagues/hawks/name-aliases.json (or espn-ids.json) names him.`,
+        title: `Hawks: ${p.name} has no ESPN data, so he is never started`,
+        body: `Fantrax has ${p.name} on ${team}, but no player on ESPN's rosters matches that name, so every lineup values him 0. A chat on this repo fixes it: his ESPN name goes in leagues/hawks/name-aliases.json (or his ESPN id in leagues/hawks/espn-ids.json).`,
+      },
+    ];
+  });
 }
 
 /**

@@ -186,6 +186,22 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
 export const LOCK_CHECK_LEAD_MINUTES = 30;
 export const FINAL_LOCK_CHECK_LEAD_MINUTES = 10;
 
+/** A lock check's name on its booking and on its heartbeat: the watchdog matches the two (audit R-19). */
+export const lockCheckReason = (slot: string, final: boolean): string => (final ? `Final lock check ${slot}` : `Lock check ${slot}`);
+
+/**
+ * How long a delayed run may wait to start once its time has come, in seconds (Trigger.dev's `ttl`, counted from the
+ * end of the delay): until its event, so a T-90 or a lock check that a platform delay holds past the kickoff is dropped
+ * instead of acting as if on time (audit R-21). The watchdog then says it did not finish, which is true. Undefined
+ * when the event is not ahead of the start (no expiry is better than one in the past).
+ */
+export function ttlUntil(at: Date, event: Date | undefined, now: Date): number | undefined {
+  if (!event) return undefined;
+  const start = Math.max(at.getTime(), now.getTime());
+  const seconds = Math.floor((event.getTime() - start) / 1000);
+  return seconds >= 60 ? seconds : undefined;
+}
+
 export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = LOCK_CHECK_LEAD_MINUTES): Array<Booking & { lockAt: Date; slot: string }> {
   const out: Array<Booking & { lockAt: Date; slot: string }> = [];
   for (const b of bookings) {
@@ -198,7 +214,7 @@ export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagu
     const slot = lockSlot.games;
     // The 30-minute check keeps its key; the final one (10 minutes, Nov 22 2026) has its own.
     const key = minutesBefore === LOCK_CHECK_LEAD_MINUTES ? "lock-check" : `lock-check-${minutesBefore}`;
-    out.push({ at, lockAt, slot, reason: minutesBefore === LOCK_CHECK_LEAD_MINUTES ? `Lock check ${slot}` : `Final lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
+    out.push({ at, lockAt, slot, reason: lockCheckReason(slot, minutesBefore !== LOCK_CHECK_LEAD_MINUTES), week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
   }
   return out;
 }
@@ -267,10 +283,16 @@ export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Arra
  */
 export const HAWKS_PRE_TIP_MINUTES = 30;
 
-export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
-  const first = tipoffs.filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
-  if (!first) return undefined;
-  const at = new Date(first.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
+/**
+ * `tipoffs` are the tip-offs of the players who could start (`preTipTipoffs`, audit R-14: never one on IR or ruled out,
+ * whose early game would spend the run before anyone startable plays). `booked`, the instant an earlier run of the day
+ * already booked: that one is booked again (the same key, so the same run, and booked if it did not go through) and no
+ * other, so a status that changed since cannot make a second pre-tip run (Kyle's "First tip only").
+ */
+export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string, opts: { booked?: Date } = {}): { at: Date; reason: string; idempotencyKey: string } | undefined {
+  const first = opts.booked ? undefined : tipoffs.filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!opts.booked && !first) return undefined;
+  const at = opts.booked ?? new Date(first!.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
   if (at <= now) return undefined;
   const local = localParts(at, tz);
   if (HAWKS_PLAN_TIMES.some((t) => Math.abs(localInstant(local.date, t, tz).getTime() - at.getTime()) < 15 * 60_000)) return undefined;

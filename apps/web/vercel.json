@@ -2,6 +2,35 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "ignoreCommand": "bash ignore-build.sh",
   "git": {
-    "deploymentEnabled": { "claude/**": false, "dependabot/**": false }
-  }
+    "deploymentEnabled": {
+      "claude/**": false,
+      "dependabot/**": false
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/jobs-alive?at=13",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/jobs-alive?at=15",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/jobs-alive?at=17",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/jobs-alive?at=20",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/jobs-alive?at=23",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/jobs-alive?at=2",
+      "schedule": "0 2 * * *"
+    }
+  ]
 }

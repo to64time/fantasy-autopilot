@@ -18,7 +18,7 @@
  * the race): the write gate refuses both. Only the minimum exception is sent from here: the plan never spends the BAE
  * or another exception without Kyle (docs/PICKUPS.md).
  */
-import { type FodsBrowser, FODS_ORIGIN, guarded, isSignInPage, LoginRequiredError } from "./browser";
+import { type FodsBrowser, FODS_ORIGIN, fodsId, guarded, isFodsId, isSignInPage, LoginRequiredError } from "./browser";
 import { dollars as fodsDollars } from "./cap-page";
 
 export const FA_OFFER_SUBMIT_URL = `${FODS_ORIGIN}/nba/offers/submit`;
@@ -30,7 +30,7 @@ export function freeAgentsUrl(q?: string): string {
   return u.toString();
 }
 export function offerFormUrl(playerId: string): string {
-  return `${FODS_ORIGIN}/nba/offer/new?player=${playerId}`;
+  return `${FODS_ORIGIN}/nba/offer/new?player=${fodsId(playerId)}`;
 }
 
 const text = (h: string) =>
@@ -263,6 +263,7 @@ export type FaOfferResult =
 export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Promise<FaOfferResult> {
   const browser = guarded(raw, ["fa-offer"]);
   if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's offer form; nothing was posted" };
+  if (input.playerId !== undefined && !isFodsId(input.playerId)) return { outcome: "failed", posted: false, reason: `"${String(input.playerId).slice(0, 60)}" is not a FODS player id; nothing was posted` };
   const before = await readMyOffers(browser);
   const fa = input.playerId ? undefined : await findFreeAgent(browser, input.name);
   const playerId = input.playerId ?? fa?.id;

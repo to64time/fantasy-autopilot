@@ -18,6 +18,7 @@ import {
   gmWeek,
   namesATrade,
   parseGmSession,
+  readsAsAgreement,
   resolveAssets,
 } from "../src";
 import { buildWeeklyReport } from "../src/weekly-report";
@@ -235,6 +236,62 @@ describe("resolveAssets", () => {
   it("matches names and picks without accents or case; two that fit and none are named, never guessed", () => {
     expect(resolveAssets(["precious achiuwa", "2032 2nd (DEN)", "Nikola Jokic"], pool)).toEqual({ ids: ["a1", "pick:2032|2|DEN", "n1"], missing: [], ambiguous: [] });
     expect(resolveAssets(["Jalen Williams", "Nobody Here"], pool)).toEqual({ ids: [], missing: ["Nobody Here"], ambiguous: ["Jalen Williams"] });
+  });
+});
+
+describe("a plain reply that agrees to an offer (audit X-17)", () => {
+  const PETE = `${DM}:1796610000.000100`;
+  const offerPost = post({ id: PETE, at: "2026-12-09T08:00:00Z", text: "Would you do Darryn Peterson for Paolo Banchero and our 2028 1st?" });
+  const talkPosts = [offerPost, ...posts];
+  const offer = {
+    id: PETE,
+    at: offerPost.at,
+    channel: { id: DM, kind: "dm" as const },
+    versions: [{ give: ["p1"], get: ["b1"], givePicks: [], getPicks: ["2028|1|DEN"], giveNames: ["Darryn Peterson"], getNames: ["Paolo Banchero", "2028 1st (DEN)"], unresolvedPicks: [] }],
+  };
+  const plain = (text: string, replyTo = PETE) => ({ replyTo, kind: "dm_reply" as const, text, give: [] as string[], get: [] as string[] });
+  const ctx = { untouchable: ["Darryn Peterson"], offers: [offer] };
+
+  it("refuses the agreeing replies the audit found passing, naming what the offer asks for", () => {
+    for (const text of ["Sounds good, let's do it. Send it over.", "Yes, I'm in. Send it over and I'll hit accept on my end.", "That works for me, we have an agreement.", "Deal. Send it over."]) {
+      const c = checkGmReply({ conv: DM }, plain(text), talkPosts, NOW, ctx);
+      expect(c.ok, text).toBe(false);
+      expect(c.reasons.join(" "), text).toMatch(/agree to their offer \(it asks for Darryn Peterson\): an accept goes as trade_accept/);
+    }
+  });
+  it("refuses one that answers a later post while the offer is open in that DM", () => {
+    const later = post({ id: `${DM}:1796620000.000100`, at: "2026-12-09T10:00:00Z", text: "Let me know when you can." });
+    const c = checkGmReply({ conv: DM }, plain("Sounds good, send it over.", later.id), [later, ...talkPosts], NOW, ctx);
+    expect(c.reasons.join(" ")).toMatch(/agree to the offer they made in this DM at .* PT \(it asks for Darryn Peterson\)/);
+    expect(c.offer).toMatchObject({ postId: PETE, answered: false, asks: ["Darryn Peterson"] });
+  });
+  it("passes a reply that does not agree, and one that says no in agreeing words", () => {
+    for (const text of ["Not right now, thanks. I'll circle back after the weekend.", "I can't accept that one.", "No deal on that, sorry.", "Let me think about it tonight."]) {
+      expect(checkGmReply({ conv: DM }, plain(text), talkPosts, NOW, ctx).reasons, text).toEqual([]);
+    }
+  });
+  it("passes an agreeing reply when no offer is open there: none read, none in the words, or older than the reply window", () => {
+    const chat = post({ id: `${DM}:1796630000.000100`, at: "2026-12-09T11:00:00Z", text: "Want to grab the 7 PM game thread later?" });
+    expect(checkGmReply({ conv: DM }, plain("Sounds good.", chat.id), [chat], NOW, {}).ok).toBe(true);
+    const old = { ...offer, at: "2026-12-01T08:00:00Z" };
+    expect(checkGmReply({ conv: DM }, plain("Sounds good.", chat.id), [chat], NOW, { offers: [old] }).ok).toBe(true);
+  });
+  it("without the offer reader's list, a post whose words propose a trade stands for an offer", () => {
+    const c = checkGmReply({ conv: DM }, plain("Yep, works for me.", theirs.id), posts, NOW, {});
+    expect(c.reasons.join(" ")).toMatch(/agree to their offer: an accept goes as trade_accept/);
+    expect(c.offer).toMatchObject({ postId: theirs.id, byWords: true, asks: [] });
+  });
+  it("leaves a graded accept and a decline alone", () => {
+    expect(readsAsAgreement("Deal: Precious Achiuwa for Jakob Poeltl.")).toBe(true);
+    const decline = { ...plain("Sure, but I'll pass on this one."), kind: "offer_decline" as const };
+    expect(checkGmReply({ conv: DM }, decline, talkPosts, NOW, ctx).reasons.join(" ")).not.toMatch(/agree to/);
+  });
+  it("every reply push says whether an offer is open and what it asks for", () => {
+    const r = { ...plain("Not right now, thanks."), why: undefined };
+    const asked = gmReplyPush({ team: "Denver", post: offerPost, conversation: { read: "r" }, reply: r, offer: { postId: PETE, at: offerPost.at, answered: true, asks: ["Darryn Peterson"], gets: ["Paolo Banchero", "2028 1st (DEN)"] } });
+    expect(asked.body).toContain("Their post was read as an offer: it asks for Darryn Peterson for Paolo Banchero, 2028 1st (DEN).");
+    expect(gmReplyPush({ team: "Denver", post: offerPost, conversation: { read: "r" }, reply: r }).body).toContain("Their post was not read as an offer");
+    expect(gmReplyPush({ team: "Denver", post: offerPost, conversation: { read: "r" }, reply: r, offer: { postId: PETE, at: offerPost.at, answered: false, asks: [], gets: [], byWords: true } }).body).toMatch(/Their earlier post \(.* PT\) reads as a trade offer that was not read in full/);
   });
 });
 

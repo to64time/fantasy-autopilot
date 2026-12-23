@@ -31,6 +31,19 @@ export interface FetchedPage {
 
 export const FODS_ORIGIN = "https://frontofficedynastysports.com";
 
+/**
+ * A FODS id (a player's, a team's, an offer's) is a uuid. A write's page addresses are built from one (audit S-05):
+ * whatever a ledger row carries, only a uuid goes into a path, so a row with free text in its id can never steer the
+ * signed-in browser to another FODS page.
+ */
+export const FODS_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isFodsId = (id: unknown): id is string => typeof id === "string" && FODS_ID.test(id);
+/** The id, or a throw: for the functions that build a page address from one. */
+export function fodsId(id: string): string {
+  if (!isFodsId(id)) throw new Error(`not a FODS id: ${JSON.stringify(String(id).slice(0, 60))}`);
+  return id;
+}
+
 /** Write paths a team owner may use for his own team. The daily-lineup slice allows only the first. */
 export const ALLOWED_WRITE_PATHS = ["/nba/lineup/submit"] as const;
 

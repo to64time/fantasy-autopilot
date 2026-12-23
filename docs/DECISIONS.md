@@ -1286,4 +1286,7 @@ Kept verbatim so nothing of the old wording is lost.
   of the audit is to be fixed, each still on his merge and deploy. The 18 open questions went to him with a
   recommendation each ("Reply with the numbers you'd change"); until he answers, the recommendations are used only
   where a fix does not depend on the answer.
+- About 10:19 PM PST, his card "Undo for 24 hours" on "How should a mistaken Done (U-08) get fixed?" (over a check of
+  each platform's roster for every move marked done): a Done he tapped can be undone on the site for a day, putting
+  the card back. `@fa/db` `undoDone`, migration 0023, `docs/ARCHITECTURE.md` → Act from the site.
 

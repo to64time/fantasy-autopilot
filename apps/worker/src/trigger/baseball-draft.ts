@@ -10,6 +10,7 @@ import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { BASEBALL_DRAFT_TASK, runBaseballDraft } from "../lib/baseball-draft";
 import { env } from "../lib/env";
+import { fodsSessionState } from "../lib/fods-session";
 import { openFods } from "../lib/hawks-reads";
 import { push } from "../lib/push";
 import { hawksExecutorLimit } from "./hawks-execute";
@@ -23,6 +24,8 @@ export const baseballDraft = task({
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const now = new Date();
+      // The sign-in hold and the kept session, as every other FODS job (audit S-01): a refused login is not typed again.
+      const state = payload?.live ? await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) }) : undefined;
       const r = await runBaseballDraft(db, {
         now,
         notify: async (p) => {
@@ -34,7 +37,7 @@ export const baseballDraft = task({
             { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
           );
         },
-        ...(payload?.live ? { openFods: () => openFods() } : {}),
+        ...(state ? { openFods: () => openFods({ state }) } : {}),
         warn: (m, d) => logger.warn(m, d),
       });
       logger.info("gwinnett draft board", { reason: payload?.reason, live: !!payload?.live, note: r.note, pushed: r.pushed });

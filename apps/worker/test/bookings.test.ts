@@ -279,6 +279,13 @@ describe("hawksPreTipBooking", () => {
     expect(hawksPreTipBooking(tips, new Date("2026-10-24T18:30:00Z"), tz, "hawks")).toBeUndefined();
     expect(hawksPreTipBooking([new Date("2026-10-24T15:00:00Z"), ...tips], nine, tz, "hawks")).toBeUndefined();
   });
+  it("an earlier run's booking stands: booked again, never another, so a status change cannot make a second run (audit R-14)", () => {
+    // The 9:00 run booked 15:30; at 15:00 the 16:00 starter is ruled out and the first startable tips at 19:00.
+    const booked = new Date("2026-10-24T22:30:00Z");
+    expect(hawksPreTipBooking([new Date("2026-10-25T02:00:00Z")], new Date("2026-10-24T22:00:00Z"), tz, "hawks", { booked })).toEqual({ at: booked, reason: "15:30 pre-tip plan", idempotencyKey: "hawks|plan|2026-10-24T22:30:00.000Z" });
+    // Past (the pre-tip run itself, or later): none.
+    expect(hawksPreTipBooking([new Date("2026-10-25T02:00:00Z")], booked, tz, "hawks", { booked })).toBeUndefined();
+  });
   it("none without a game ahead, when the instant is past, or within 15 minutes of the 9:00 / 15:00 runs", () => {
     expect(hawksPreTipBooking([], nine, tz, "hawks")).toBeUndefined();
     expect(hawksPreTipBooking([new Date("2026-10-24T16:20:00Z")], nine, tz, "hawks")).toBeUndefined(); // 09:20 tip: 08:50 is past
@@ -336,5 +343,27 @@ describe("baseballReportBooking: the Sunday Gwinnett report (Kyle, Dec 11 2026)"
     expect(baseballReportBooking(new Date("2026-12-13T12:00:00Z"), tz)).toEqual({ at: new Date("2026-12-14T02:00:00Z"), reason: "Sunday Gwinnett report", idempotencyKey: "baseball-report|2026-12-13" });
     expect(baseballReportBooking(new Date("2026-12-14T12:00:00Z"), tz)).toBeUndefined(); // Monday
     expect(baseballReportBooking(new Date("2026-12-14T02:30:00Z"), tz)).toBeUndefined(); // Sunday 6:30 PM
+  });
+});
+
+describe("a delayed run's expiry (audit R-21) and a lock check's name (audit R-19)", () => {
+  const at = new Date("2026-12-27T17:30:00Z");
+  const kickoff = new Date("2026-12-27T18:00:00Z");
+  it("runs until its event: a lock check 30 minutes before kickoff may start for 30 minutes", async () => {
+    const { ttlUntil } = await import("../src/lib/bookings");
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T12:00:00Z"))).toBe(1800);
+    // A run fired late (its time already past) has only what is left until the event.
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T17:45:00Z"))).toBe(900);
+  });
+  it("no expiry without an event, or with the event under a minute away or past", async () => {
+    const { ttlUntil } = await import("../src/lib/bookings");
+    expect(ttlUntil(at, undefined, at)).toBeUndefined();
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T17:59:30Z"))).toBeUndefined();
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T18:10:00Z"))).toBeUndefined();
+  });
+  it("names the two checks as their bookings do", async () => {
+    const { lockCheckReason } = await import("../src/lib/bookings");
+    expect(lockCheckReason("CAR@GB", false)).toBe("Lock check CAR@GB");
+    expect(lockCheckReason("CAR@GB", true)).toBe("Final lock check CAR@GB");
   });
 });

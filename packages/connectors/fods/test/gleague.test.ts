@@ -13,12 +13,17 @@ import {
   gleagueFaUrl,
   guarded,
   HAWKS_TEAM_ID,
+  isFodsId,
+  offerFormUrl,
   parseGleagueFaPage,
   parsePlayerForms,
   placeGleagueBid,
   RecordedBrowser,
   switchToTwoWay,
+  submitFaOffer,
   twoWayUrl,
+  waiveGleaguePlayer,
+  waiveUrl,
 } from "../src";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
@@ -228,6 +233,37 @@ describe("switchToTwoWay", () => {
       const b = new RecordedBrowser({ [url]: page });
       await switchToTwoWay(b, { playerId: CHOMCHE, name: "Ulrich Chomche" });
       expect(b.posts).toEqual([]);
+    }
+  });
+});
+
+describe("a write's page addresses take only a FODS id (audit S-05)", () => {
+  const bad = ["../admin", `${CHOMCHE}/drop`, `${CHOMCHE}?x=1`, "", "not-a-uuid", `${CHOMCHE} `];
+  it("knows a FODS id", () => {
+    expect(isFodsId(CHOMCHE)).toBe(true);
+    expect(isFodsId(CHOMCHE.toUpperCase())).toBe(true);
+    for (const id of bad) expect(isFodsId(id), id).toBe(false);
+    expect(isFodsId(undefined)).toBe(false);
+  });
+  it("builds no address from anything else", () => {
+    for (const id of bad) {
+      expect(() => waiveUrl(id), id).toThrow(/not a FODS id/);
+      expect(() => twoWayUrl(id), id).toThrow(/not a FODS id/);
+      expect(() => offerFormUrl(id), id).toThrow(/not a FODS id/);
+    }
+  });
+  it("sends nothing and reads nothing for a row whose id is not one", async () => {
+    for (const id of bad) {
+      const b = new RecordedBrowser({});
+      const pages: string[] = [];
+      const get = b.get.bind(b);
+      b.get = async (u: string) => (pages.push(u), get(u));
+      expect(await switchToTwoWay(b, { playerId: id, name: "X" }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
+      expect(await waiveGleaguePlayer(b, { playerId: id, name: "X" }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
+      expect(await placeGleagueBid(b, { ...bid, name: "X", amount: 1_000, playerId: id }), id).toMatchObject({ outcome: "failed", posted: false });
+      expect(await submitFaOffer(b, { ownTeamId: HAWKS_TEAM_ID, name: "X", years: 1, finalYearOption: "", raisePct: 5, maxSalary: 3_000_000, playerId: id }), id).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not a FODS player id/) });
+      expect(b.posts).toEqual([]);
+      expect(pages).toEqual([]);
     }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_TRANSITIONS, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, isKyleActor, keyRevision, periodKey, revisionKey } from "../src/index";
+import { ACTION_TRANSITIONS, AUTO_ACTOR, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, isKyleActor, keyRevision, kyleApproved, mayRunSubmitted, periodKey, revisionKey } from "../src/index";
 
 describe("idempotency keys", () => {
   it("ignore object key order, so the same move always gets the same key", () => {
@@ -47,10 +47,10 @@ describe("idempotency keys", () => {
 });
 
 describe("action lifecycle", () => {
-  it("terminal statuses have no way out except reported_done -> confirmed", () => {
+  it("terminal statuses have no way out except reported_done -> confirmed, and back to alerted (Undo, audit U-08)", () => {
     for (const s of TERMINAL_STATUSES) {
       const next = ACTION_TRANSITIONS[s];
-      expect(s === "reported_done" ? next : next.length).toEqual(s === "reported_done" ? ["confirmed"] : 0);
+      expect(s === "reported_done" ? next : next.length).toEqual(s === "reported_done" ? ["confirmed", "alerted"] : 0);
     }
   });
 
@@ -117,5 +117,27 @@ describe("pacificStamp (audit B-39)", () => {
     // Past midnight UTC is still the evening before in Pacific; summer is PDT.
     expect(pacificStamp(new Date("2027-07-05T02:30:00Z"))).toBe("Jul 4, 7:30 PM PDT");
     expect(pacificStamp(new Date("nope"))).toBe("unknown time");
+  });
+});
+
+describe("one approval rule for every executor (audit Dec 22 2026, H-03)", () => {
+  const step = (actor: string, from: string | null = "awaiting_approval") => [{ fromStatus: null, toStatus: "proposed", actor: "planner" }, { fromStatus: from, toStatus: "submitted", actor }];
+  it("counts only Kyle's own step into submitted as his Approve", () => {
+    for (const a of ["kyle:site", "kyle:link", "kyle:slack"]) expect(kyleApproved(step(a)), a).toBe(true);
+    for (const a of [AUTO_ACTOR, "notifier", "gm-session", "job:new-autopilot", "executor:slack"]) expect(kyleApproved(step(a)), a).toBe(false);
+    // A note of his on a row already submitted is not an Approve.
+    expect(kyleApproved([...step(AUTO_ACTOR), { fromStatus: "submitted", toStatus: "submitted", actor: "kyle:site" }])).toBe(false);
+    expect(kyleApproved([])).toBe(false);
+  });
+  it("runs at auto whoever submitted; after approval only Kyle's step or a named automatic move; never below recommend", () => {
+    expect(mayRunSubmitted("auto", step(AUTO_ACTOR))).toBe(true);
+    for (const level of ["recommend", "approve"] as const) {
+      expect(mayRunSubmitted(level, step("kyle:site")), level).toBe(true);
+      expect(mayRunSubmitted(level, step(AUTO_ACTOR)), level).toBe(false);
+      // A job that approves under a new name is not Kyle (the Hawks and Gwinnett executors used to let it through).
+      expect(mayRunSubmitted(level, step("job:new-autopilot")), level).toBe(false);
+      expect(mayRunSubmitted(level, step(AUTO_ACTOR), { automatic: true }), level).toBe(true);
+    }
+    for (const level of ["off", "observe", undefined] as const) expect(mayRunSubmitted(level, step("kyle:site"), { automatic: true }), String(level)).toBe(false);
   });
 });

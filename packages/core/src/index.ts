@@ -89,6 +89,8 @@ export const TERMINAL_STATUSES: ReadonlySet<ActionStatus> = new Set([
  *    the alert went out, and Kyle makes it himself, then Done; audit BUG-012).
  *  - `submitted → cancelled`: Kyle withdraws a move he approved before an executor ran it (audit BUG-014). The
  *    executors re-read the row right before each save, so a withdrawn move is not sent.
+ *  - `reported_done → alerted`: Kyle takes back a Done he tapped by mistake, within 24 hours, and the by-hand card is
+ *    back (audit U-08; his card Dec 22 2026, "Undo for 24 hours"). Only @fa/db `undoDone` takes this step.
  */
 export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionStatus[]>> = {
   proposed: ["awaiting_approval", "alerted", "submitted", "expired", "cancelled"],
@@ -96,7 +98,7 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionSt
   alerted: ["confirmed", "reported_done", "expired", "cancelled"],
   submitted: ["confirmed", "failed", "expired", "cancelled"],
   confirmed: [],
-  reported_done: ["confirmed"],
+  reported_done: ["confirmed", "alerted"],
   failed: [],
   expired: [],
   cancelled: [],
@@ -167,6 +169,11 @@ export function strictNumber(raw: unknown): number | "missing" | "invalid" {
   if (!DECIMAL.test(v)) return "invalid";
   const n = Number(v);
   return Number.isFinite(n) ? n : "invalid";
+}
+
+/** The calendar day in Pacific time ("YYYY-MM-DD"). The one copy (audit H-15: 17 files each had their own). */
+export function pacificDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
 /**
@@ -256,6 +263,36 @@ export function executionPolicy(level: AutomationLevel | undefined): ExecutionPo
     default:
       return "never";
   }
+}
+
+/** A step of a row's history, as `@fa/db` `history` gives it. */
+export interface StatusStep {
+  fromStatus: string | null;
+  toStatus: string;
+  actor: string;
+}
+
+/**
+ * Kyle's own Approve put the row in `submitted`: the step into it (there is one at most, the lifecycle never returns
+ * there; a note on a submitted row is not one) was made by him, on the site, an alert link or Slack (`isKyleActor`).
+ */
+export function kyleApproved(events: ReadonlyArray<StatusStep>): boolean {
+  return events.some((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted" && isKyleActor(e.actor));
+}
+
+/**
+ * Whether an executor may run a submitted row at its type's level: one rule for every executor (audit Dec 22 2026,
+ * H-03; the Hawks' and Gwinnett's used to refuse only a row the `auto` rule submitted, Yahoo's and the Slack sender's
+ * asked for Kyle's own step). Below recommend, never. At `auto`, whoever submitted it. After approval (recommend,
+ * approve), only a row Kyle's own Approve submitted, or one the caller names as going by itself under Approve
+ * (`automatic`: the G-League auto raise and auto drop, Kyle, Dec 7 2026). A row submitted under any other name, a future
+ * job's included, is not Kyle's and does not run.
+ */
+export function mayRunSubmitted(level: AutomationLevel | undefined, events: ReadonlyArray<StatusStep>, opts: { automatic?: boolean } = {}): boolean {
+  const policy = executionPolicy(level);
+  if (policy === "never") return false;
+  if (policy === "auto") return true;
+  return opts.automatic === true || kyleApproved(events);
 }
 
 export * from "./random";

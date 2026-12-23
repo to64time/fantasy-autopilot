@@ -27,13 +27,12 @@ import { mlbValues } from "./baseball-report";
 import { divisionRosterReads, newestNotOf, plannedTendersNotOnPayroll, rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
 import { gwinnettMoneyInForce } from "./gwinnett-money";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_DEADLINE_KIND } from "@fa/planner/mlb-deadline";
 
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
-const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const DAY = 86_400_000;
 /** A standings read this many days old still stands when the newest desk read missed the page. */
 const STANDINGS_MAX_AGE_DAYS = 3;

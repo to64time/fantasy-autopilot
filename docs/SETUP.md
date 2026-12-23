@@ -53,7 +53,10 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    - `SEASON=2026`, `TZ_LOCAL=America/Los_Angeles`
 3. Deploy: GitHub → Actions → **Deploy jobs** → Run workflow (repo secrets `TRIGGER_ACCESS_TOKEN` and
    `TRIGGER_PROJECT_REF`), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
-   `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails.
+   `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails. Without the variable the
+   deploy stops with "Project not found: proj_fantasy_autopilot"; no file on Kyle's PC holds the ID, and the logged-in
+   CLI lists it (`pnpm exec trigger projects list` in `apps/worker`, one project): set it for that shell only (Dec 22
+   2026).
 4. The deploy bundles the repo files the jobs read (`leagues/**/*.json`, `fixtures/models/*.json`, the player
    crosswalk, the seeds, the drafts) through our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`, in
    `trigger.config.ts`); the build log says "[repo-files] copied N files into the bundle", and the build fails if a group
@@ -441,3 +444,16 @@ third Slack app there that can only send, so the baseball read token (§16) stay
 Until it is set, approved pitches wait (the `hawks-execute` pass notes "SLACK_BASEBALL_SEND_TOKEN is not set"). A token
 of any other workspace (the Hawks' above all) sends nothing: each pass checks `auth.test` against `workspace` first. To
 stop sending, delete the variable, tap Stop on the home page, or uninstall the app.
+
+## 18. The site's check that the jobs are alive (audit R-03; Dec 22 2026)
+Everything that could notice a dead system used to run on the system that would be dead. Now `scans-dispatch` leaves a
+heartbeat every 15 minutes and the site, on Vercel, reads it:
+- **A chip on every page**: amber when no job has run for 45 minutes, red after an hour ("The jobs have not run
+  since ..."). Nothing to set up; it appears after the first jobs deploy that writes the heartbeat.
+- **A push from the site** when the heartbeat is over an hour old: Vercel calls `/api/cron/jobs-alive` six times a day
+  (`apps/web/vercel.json`: about 5, 7 and 9 AM, noon, 3 and 6 PM PST; the Hobby plan runs each cron once a day at some
+  minute of its hour, free). It opens one notice a day on the to-do ("The scheduled jobs stopped", never holds a
+  league, closed by the next dispatcher pass) and rings the phones signed up to the app (§14), the one channel the site
+  holds keys for. **One setting**: add `CRON_SECRET` on Vercel (Project → Settings → Environment Variables, Production;
+  any long random value, e.g. `openssl rand -hex 32`, pasted by Kyle himself) and redeploy. Vercel then sends it with
+  each cron call; without it the route answers nobody, so the push stays off and only the chip works.

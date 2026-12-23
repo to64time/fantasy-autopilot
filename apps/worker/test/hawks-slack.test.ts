@@ -11,7 +11,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import type { TalkPush } from "@fa/planner";
 import { and, eq } from "drizzle-orm";
-import { LEAGUE_TALK_KIND, MissingSlackTokenError, SLACK_MESSAGES_KIND, TALK_PUSHED_KIND, type SlackMessagesSnapshot, readSlack, slackReadFailed, slackSettings, talkTeams } from "../src/lib/hawks-slack";
+import { LEAGUE_TALK_KIND, MissingSlackTokenError, SLACK_MESSAGES_KIND, TALK_PUSHED_KIND, type SlackMessagesSnapshot, WrongHawksWorkspaceError, notHawksWorkspace, readSlack, slackConfig, slackReadFailed, slackSettings, talkTeams } from "../src/lib/hawks-slack";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
@@ -19,6 +19,8 @@ const POR = "por0000000000001";
 const DEN = "den0000000000001";
 const ATL = "ey8ec4urmo1jpsti";
 const config = { owners: {}, nicknames: { Wemby: "Victor Wembanyama" } };
+/** The read token\'s `auth.test` (audit H-06): The Dynasty Association, a user id no fixture posts with. */
+const TOKEN = { userId: "U0KYLETOKEN1", teamId: "T022S1CA466", team: "The Dynasty Association" };
 
 /** A league map with three teams, one idea with Portland for Keegan Murray, Kuzma on the sell list. */
 function leagueMap() {
@@ -54,7 +56,7 @@ describe("the Slack read", () => {
     const { db, close, pushes, notify } = await setup();
     // The first read: everything before the Oct 28 post exists.
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    const slack = new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users });
     const now1 = new Date("2026-10-28T13:00:00Z");
     const r1 = await readSlack(db, { now: now1, client: slack, notify, config, days: 30 });
     expect(slack.searches).toEqual(["2026-07-30"]); // 90 days back from Oct 28 Pacific
@@ -70,7 +72,7 @@ describe("the Slack read", () => {
     expect(pushes).toEqual([]);
 
     // The next hour: Portland's post about Keegan Murray (on the ideas) is new; Denver's DM (a forward; Kuzma to sell) was in the backfill.
-    const slack2 = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const slack2 = new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users });
     const now2 = new Date("2026-10-28T14:00:00Z");
     const r2 = await readSlack(db, { now: now2, client: slack2, notify, config, days: 30 });
     expect(slack2.searches).toEqual(["2026-10-25"]); // two days before the newest message seen
@@ -111,8 +113,8 @@ describe("the Slack read", () => {
       if (down) throw new Error("every push channel failed");
       pushes.push(p);
     };
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
-    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users });
     const POST = "C0TRADEBLOCK01:1793194269.000100";
     // Portland's new post: the push fails, the read itself stands.
     const r2 = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, config, days: 30 });
@@ -138,8 +140,8 @@ describe("the Slack read", () => {
   it("a read that throws after storing its messages loses no push: the next read sends it, once (audit R-06)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
-    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users });
     const POST = "C0TRADEBLOCK01:1793194269.000100";
     // Portland's new post is stored, then the read dies while building the talk (before any push is worked out).
     const broken = { nicknames: config.nicknames, get owners(): Record<string, string> { throw new Error("a bug after a deploy"); } };
@@ -168,8 +170,8 @@ describe("the Slack read", () => {
       tries++;
       throw new Error("every push channel failed");
     };
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
-    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users });
     await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, config, days: 30 });
     await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, config, days: 30 });
     expect(tries).toBe(2);
@@ -182,10 +184,10 @@ describe("the Slack read", () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
     const conversations = [...fx.conversations, { id: "C0ANNOUNCE0001", name: "league-announcements", kind: "channel" }];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations, users: fx.users }), notify, config, days: 30 });
     const announce: SlackMessage = { id: "C0ANNOUNCE0001:1793200000.000100", channelId: "C0ANNOUNCE0001", channelName: "league-announcements", userId: "U0DAVE0000001", userName: "dave", ts: "1793200000.000100", at: "2026-10-28T13:46:40.000Z", text: "Offseason calendar: QOs due June 28, free agency opens July 1." };
     const summer: TalkPush[] = [];
-    const slack = new RecordedSlack({ messages: [...fx.messages, announce], conversations, users: fx.users });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: [...fx.messages, announce], conversations, users: fx.users });
     const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, notifySummer: async (p) => void summer.push(p), config, days: 30 });
     expect(r.pushed).toContain(announce.id);
     expect(summer).toHaveLength(1);
@@ -205,12 +207,12 @@ describe("the Slack read", () => {
   it("talk of joining another league in #general is one push, its own kind, once per post (Kyle, Dec 6 2026)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     const msg = (n: number, text: string): SlackMessage => ({ id: `C0GENERAL00001:179320000${n}.000100`, channelId: "C0GENERAL00001", channelName: "general", userId: "U0DAVE0000001", userName: "dave", ts: `179320000${n}.000100`, at: `2026-10-28T13:4${n}:00.000Z`, text });
     const join = msg(1, "Need 2 more owners for a Sleeper dynasty football league, $50 buy-in. Who's in?");
     const realNba = msg(2, "Woj: the Lakers need a center after the Ayton injury, they're looking for a big");
     const other: TalkPush[] = [];
-    const slack = new RecordedSlack({ messages: [...fx.messages, join, realNba], conversations: fx.conversations, users: fx.users });
+    const slack = new RecordedSlack({ identity: TOKEN,  messages: [...fx.messages, join, realNba], conversations: fx.conversations, users: fx.users });
     const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, notifyOtherLeague: async (p) => void other.push(p), config, days: 30 });
     expect(other.map((p) => p.postId)).toEqual([join.id]);
     expect(other[0]!.title).toMatch(/^Another league: .+ in #general \(football\)$/);
@@ -226,9 +228,9 @@ describe("the Slack read", () => {
   it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     // The same new Portland post as above, but this read hit the page cap: a backlog, not new talk.
-    const inner = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const inner = new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users });
     const capped = Object.assign(Object.create(inner), { searchSince: async (d: string) => ({ ...(await inner.searchSince(d)), truncated: true }) });
     const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: capped, notify, config, days: 30 });
     expect(r.fresh).toBe(1);
@@ -242,13 +244,13 @@ describe("the Slack read", () => {
     const { db, close, notify } = await setup();
     // The backfill on Oct 28: the messages up to Oct 27.
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     // Nov 10, 13 days on: one new post. The backfill snapshot is past the 10-day de-duplication window, yet its posts
     // from Oct 23-27 are inside Kyle's 30 days and stay in the talk; the August ones are outside it.
     const portland = fx.messages[0] as SlackMessage;
     const nov10: SlackMessage = { ...portland, id: "C0TRADEBLOCK01:1794326400.000100", ts: "1794326400.000100", at: "2026-11-10T13:00:00.000Z", text: "Still shopping Myles Turner" };
     const now = new Date("2026-11-10T14:00:00Z");
-    const r = await readSlack(db, { now, client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const r = await readSlack(db, { now, client: new RecordedSlack({ identity: TOKEN,  messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     expect(r.fresh).toBe(1);
     const ids = r.talk!.posts.map((p) => p.id);
     expect(ids).toContain(nov10.id);
@@ -258,12 +260,12 @@ describe("the Slack read", () => {
     // A quiet read the next day rebuilds the talk once, so posts age out of the window day by day.
     const talks = async () => (await kinds(db, LEAGUE_TALK_KIND)).length;
     const before = await talks();
-    await readSlack(db, { now: new Date("2026-11-11T16:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-11-11T16:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     expect(await talks()).toBe(before + 1);
-    await readSlack(db, { now: new Date("2026-11-11T17:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-11-11T17:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
     expect(await talks()).toBe(before + 1);
     // With a 7-day window (front-office.json slack.days), only the newest post is in it.
-    const short = await readSlack(db, { now: new Date("2026-11-12T16:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 7 });
+    const short = await readSlack(db, { now: new Date("2026-11-12T16:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 7 });
     expect(short.talk!.posts.map((p) => p.id)).toEqual([nov10.id]);
     await close();
   });
@@ -287,8 +289,8 @@ describe("the Slack read", () => {
   it("pushes nothing when Kyle turned Slack pushes off", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
-    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config });
-    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config, push: false });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: first, conversations: fx.conversations, users: fx.users }), notify, config });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config, push: false });
     expect(r.fresh).toBe(1);
     expect(r.pushed).toEqual([]);
     expect(pushes).toEqual([]);
@@ -297,7 +299,7 @@ describe("the Slack read", () => {
 
   it("stands without a league map, saying so", async () => {
     const { db, close, notify } = await setup(false);
-    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
     expect(r.note).toContain("no league map yet, so no team or player matched");
     expect(r.talk!.teams).toEqual([]);
     expect(talkTeams(undefined)).toEqual([]);
@@ -321,8 +323,41 @@ describe("the Slack read", () => {
     const open = await db.select().from(exceptions).where(eq(exceptions.status, "open"));
     expect(open).toHaveLength(2);
     expect(open.every((e) => e.kind === "slack-login-required" && e.blocks === false)).toBe(true);
-    await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
+    await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
     expect(await db.select().from(exceptions).where(eq(exceptions.status, "open"))).toHaveLength(0);
     await close();
   });
 });
+
+describe("the read token's workspace (audit Dec 22 2026, H-06)", () => {
+  it("refuses another workspace's token before anything is read, as an exception and one push", async () => {
+    const { db } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const pushes: string[] = [];
+    const notify = async () => undefined;
+    for (const identity of [
+      { userId: "UK2", teamId: "T04N19DPL3U", team: "AAA" },
+      { userId: "UK3", teamId: "TOTHER" },
+    ]) {
+      const slack = new RecordedSlack({ identity, messages: [] });
+      const err = await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: slack, notify, config: { ...config, workspaceId: "T022S1CA466", notWorkspaces: ["T04N19DPL3U"] }, days: 30 }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(WrongHawksWorkspaceError);
+      expect(slack.searches).toEqual([]);
+      const f = await slackReadFailed(db, err, { notify: async (title) => void pushes.push(title) });
+      expect(f.kind).toBe("auth");
+    }
+    expect(pushes.length).toBeGreaterThan(0);
+    expect(new Set(pushes)).toEqual(new Set(["Hawks: Slack needs a new token"]));
+    // The league's own token reads.
+    const ok = new RecordedSlack({ identity: TOKEN, messages: [] });
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: ok, notify, config: { ...config, workspaceId: "T022S1CA466" }, days: 30 });
+    expect(ok.searches.length).toBe(1);
+  });
+  it("the repo's slack.json names The Dynasty Association and refuses the baseball league's workspace", () => {
+    const c = slackConfig();
+    expect(notHawksWorkspace(c, "T022S1CA466")).toBeUndefined();
+    expect(notHawksWorkspace(c, "T04N19DPL3U")).toMatch(/another league/);
+    expect(notHawksWorkspace(c, "TOTHER")).toMatch(/not The Dynasty Association/);
+  });
+});
+

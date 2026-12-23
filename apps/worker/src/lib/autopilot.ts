@@ -36,17 +36,22 @@ async function autoMovesToday(db: Db, policy: Policy, move: Move, now: Date, war
   }
 }
 
-/** Decide on a move and journal it. `actionType` names the ledger's pause scope when the move has a ledger type. */
+/**
+ * Decide on a move and journal it. `actionType` names the ledger's pause scope when the move has a ledger type. `now` is
+ * the run's own clock, required (audit Dec 22 2026, H-04: callers that passed none had quiet hours and follow-up gaps
+ * judged on the machine's clock). The database's pause and that clock are applied after the caller's `state`, so no
+ * state a caller passes can lift Stop or move the time (the caller's state used to be spread over them).
+ */
 export async function decideAndRecord(
   db: Db,
   move: Move,
-  opts: { source: string; actionType?: ActionType; actionId?: string; facts?: unknown; state?: Partial<State>; warn?: (m: string, d?: Record<string, unknown>) => void; policy?: Policy },
+  opts: { source: string; now: Date; actionType?: ActionType; actionId?: string; facts?: unknown; state?: Partial<Omit<State, "now" | "paused">>; warn?: (m: string, d?: Record<string, unknown>) => void; policy?: Policy },
 ): Promise<Verdict & { journalId?: string }> {
   const paused = opts.actionType ? await isPaused(db, move.leagueId, opts.actionType) : await isLeaguePaused(db, move.leagueId);
   const policy = opts.policy ?? autopilotPolicy();
-  const now = opts.state?.now ?? new Date();
+  const now = opts.now;
   const counted = opts.state?.autoMovesToday ?? (await autoMovesToday(db, policy, move, now, opts.warn));
-  const verdict = decide(policy, move, { now, paused, ...opts.state, ...(counted !== undefined ? { autoMovesToday: counted } : {}) });
+  const verdict = decide(policy, move, { ...opts.state, now, paused, ...(counted !== undefined ? { autoMovesToday: counted } : {}) });
   try {
     const journalId = await recordDecision(db, {
       leagueId: move.leagueId,

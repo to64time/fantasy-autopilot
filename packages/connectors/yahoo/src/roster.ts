@@ -41,6 +41,7 @@ export function rosterFromTeamPage(input: {
       name: r.name,
       yahooId: r.key,
       position: r.position?.split(",")[0],
+      positions: r.position,
       team: r.teamLabel ? YAHOO_TEAM_LABELS[r.teamLabel] : undefined,
       status: r.status,
       bye: r.bye,

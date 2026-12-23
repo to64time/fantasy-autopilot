@@ -192,6 +192,33 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     const refused = answers([new Response(JSON.stringify({ ok: false, error: "channel_not_found" }), { status: 200 })]);
     await expect(postSlackMessage("xoxb-1", "U1", "t", [], refused.fn, 10_000, { sleep })).rejects.toThrow("Slack: channel_not_found");
   });
+
+  it("a DM whose request got no answer is tried once more; a timeout is not (audit R-18)", async () => {
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    let calls = 0;
+    const dropThenOk = (async () => {
+      if (calls++ === 0) throw new TypeError("fetch failed");
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], dropThenOk, 10_000, { sleep })).resolves.toBeUndefined();
+    expect(calls).toBe(2);
+    expect(waits).toEqual([1_000]);
+    let drops = 0;
+    const alwaysDrop = (async () => {
+      drops++;
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], alwaysDrop, 10_000, { sleep })).rejects.toThrow("fetch failed");
+    expect(drops).toBe(2);
+    let timeouts = 0;
+    const timeout = (async () => {
+      timeouts++;
+      throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    }) as typeof fetch;
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], timeout, 10_000, { sleep })).rejects.toThrow("timeout");
+    expect(timeouts).toBe(1);
+  });
   it("gives up on a channel that does not answer in 10 seconds (audit BUG-207)", async () => {
     expect(PUSH_TIMEOUT_MS).toBe(10_000);
     const signals: Array<AbortSignal | null | undefined> = [];

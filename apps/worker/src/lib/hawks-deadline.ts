@@ -120,11 +120,11 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
       const theirs = ctx.bookFor(teamId);
       if (!theirs) return undefined;
       const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece), keep ? { id: piece(keep.name).id, amount: keep.amount } : undefined);
-      return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) };
+      return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}), ...(v.condition ? { condition: v.condition } : {}) };
     },
     ...(o.max !== undefined ? { max: o.max } : {}),
   });
-  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read" };
+  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.salariesStale ?? (ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read") };
 }
 
 export async function saveDeadlineBoard(db: Db, snap: DeadlineSnapshot, now: Date): Promise<void> {

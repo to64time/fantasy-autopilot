@@ -21,10 +21,18 @@ export type FormAction = (form: FormData) => Promise<void>;
 /** The fixed URL a form posts to for the action `name`. */
 export const actUrl = (name: string) => `/api/act/${name}`;
 
-/** Whether the post comes from this site: its Origin, else its Referer, names one of the hosts the site answers on. */
+/**
+ * Whether the post comes from this site: its Origin, else its Referer, names one of the hosts the site answers on. An
+ * `Origin: null` (a sandboxed frame, a file, a page that hides where it is) is another site (audit S-06: it used to pass,
+ * so the check added nothing to the cookie's SameSite=Lax). The site's own pages send their real origin: their
+ * Referrer-Policy is same-origin (next.config.ts), and the approval link's page, the one with no-referrer, posts to its
+ * own route, which does not use this check. With neither header there is nothing to judge by and the Lax cookie and the
+ * sign-in decide, as before: every browser Kyle uses sends Origin on a post.
+ */
 export function sameSite(headers: Headers, hosts: readonly string[]): boolean {
   const from = headers.get("origin") ?? headers.get("referer");
-  if (!from || from === "null") return true; // no header to judge by: the Lax cookie and the proxy decide
+  if (from === "null") return false;
+  if (!from) return true;
   try {
     return hosts.includes(new URL(from).host);
   } catch {

@@ -115,9 +115,10 @@ describe("on a Supabase-like database", () => {
         const r = await asRole<{ n: number }>(role, `select count(*)::int as n from "${table}"`);
         expect(r.rows[0]?.n, `${role} reads ${table}`).toBe(0);
       }
+      // A row the ledger's own insert guard would take (proposed, migration 0022), so row-level security is what refuses it.
       await expect(
         asRole(role, `insert into actions (id, league_id, period_key, type, status, idempotency_key, payload)
-                  values ('evil', 'hypeseason', '2026-w06', 'add', 'submitted', 'evil', '{}')`),
+                  values ('evil', 'hypeseason', '2026-w06', 'add', 'proposed', 'evil', '{}')`),
       ).rejects.toThrow(/row-level security/);
       await expect(asRole(role, `insert into executor_leases (league_id, holder, acquired_at, expires_at) values ('hypeseason', 'evil', now(), now() + interval '1 day')`)).rejects.toThrow(/row-level security/);
       expect((await asRole(role, `update actions set status = 'submitted'`)).affectedRows).toBe(0);

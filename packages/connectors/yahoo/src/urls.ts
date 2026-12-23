@@ -26,6 +26,28 @@ export function resolveUrl(pageUrl: string, action: string | undefined): string 
   return new URL(action, pageUrl).toString();
 }
 
+/** The pages a save may post to, under Kyle's own team's address (audit Dec 22 2026, S-04). */
+export type YahooPostPage = "editroster" | "addplayer" | "dropplayer";
+
+/**
+ * Why a save may not post to this address, or undefined when it may (audit Dec 22 2026, S-04): only Yahoo Fantasy
+ * Football's own host and `/f1/<league>/<my team>/<page>` for the page the save expects (the roster form, the add or the
+ * drop confirmation; every one seen on a real page: `team-6-w13.html`, `add-w13.html`, `drop-w13.html`). A form that names
+ * any other address (another team's, a commissioner's page) is refused with nothing posted, as the FODS write gate does.
+ */
+export function yahooPostRefusal(ref: YahooLeagueRef, postUrl: string, pages: readonly YahooPostPage[]): string | undefined {
+  let u: URL;
+  try {
+    u = new URL(postUrl);
+  } catch {
+    return `not an address: ${postUrl}`;
+  }
+  if (u.origin !== YAHOO_FOOTBALL) return `${u.origin} is not Yahoo Fantasy Football`;
+  const path = u.pathname.replace(/\/+$/, "");
+  if (pages.some((p) => path === `/f1/${ref.leagueId}/${ref.team}/${p}`)) return undefined;
+  return `${u.pathname} is not team ${ref.team}'s ${pages.join(" or ")} page in league ${ref.leagueId}`;
+}
+
 /**
  * Transactions. Verified on real pages: the team's "Drop Player" action links to `/f1/<league>/<team>/dropplayer`
  * (the Week 5 team page), the available-players list is `/f1/<league>/players?status=A&pos=<POS>`

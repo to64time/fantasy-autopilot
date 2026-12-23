@@ -8,7 +8,10 @@ import {
   exceptions,
   openExceptions,
   deliveryFor,
+  claimHeldNotices,
+  dueFailedRings,
   dueHeldNotices,
+  releaseHeldClaim,
   inboxNotices,
   leagues,
   markNoticesRead,
@@ -110,6 +113,35 @@ describe("deliverNotice", () => {
     await expect(out).rejects.toThrow(/429/);
     const [row] = await inboxNotices(db);
     expect(row).toMatchObject({ delivery: "ring", sentAt: null, error: "ntfy: 429; slack: not_authed" });
+  });
+
+  it("a ring-now push no channel took is tried again by the sweep for three hours, claimed like a held one (audit R-18)", async () => {
+    const { db } = await setup();
+    const fail = async () => {
+      throw new Error("slack: fetch failed; app: 503");
+    };
+    await expect(deliverNotice(db, { leagueId: "hypeseason", group: "decision", kind: "approve", title: "Approve this bid", body: "b" }, { ntfy: { title: "Approve this bid", body: "b" } }, fail, { now: afternoon })).rejects.toThrow();
+    // One that rang is never taken, nor one left in the inbox.
+    await deliverNotice(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", title: "Saved", body: "b" }, {}, async () => ({ delivered: ["slack"], failed: [] }), { now: afternoon });
+    const mins = (m: number) => new Date(afternoon.getTime() + m * 60_000);
+    // Its first minutes belong to the job that sent it.
+    expect(await dueFailedRings(db, mins(4))).toEqual([]);
+    expect((await dueFailedRings(db, mins(6))).map((n) => n.title)).toEqual(["Approve this bid"]);
+    // Two sweeps at one moment: one gets it.
+    const both = await Promise.all([claimHeldNotices(db, mins(15)), claimHeldNotices(db, mins(15))]);
+    expect(both.map((b) => b.length).sort()).toEqual([0, 1]);
+    const mine = both.find((b) => b.length)!;
+    expect(mine[0]).toMatchObject({ delivery: "ring", heldUntil: null });
+    expect(await claimHeldNotices(db, mins(16))).toEqual([]);
+    // The retry failed too: handed back, due at the next sweep.
+    await releaseHeldClaim(db, [{ id: mine[0]!.id, heldUntil: mins(15) }], "still failing");
+    expect(await claimHeldNotices(db, mins(30))).toHaveLength(1);
+    // It went out: never again. And after three hours an unsent one is left to the inbox.
+    await markNoticesSent(db, [mine[0]!.id], { delivered: ["slack"], failed: [] }, mins(31));
+    expect(await dueFailedRings(db, mins(60))).toEqual([]);
+    await expect(deliverNotice(db, { leagueId: "hypeseason", group: "warning", kind: "late", title: "Late", body: "b" }, {}, fail, { now: afternoon })).rejects.toThrow();
+    expect((await dueFailedRings(db, mins(179))).map((n) => n.title)).toEqual(["Late"]);
+    expect(await dueFailedRings(db, mins(181))).toEqual([]);
   });
 
   it("a channel failing while another delivers opens one exception, never blocking; its next delivery closes it (audit BUG-084)", async () => {

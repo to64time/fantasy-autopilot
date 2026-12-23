@@ -168,7 +168,7 @@ export async function releaseHeld(
       const who = (leagueId && names.get(leagueId)) || "Fantasy Autopilot";
       batches.push({
         ids: rest.map((r) => r.id),
-        message: { ntfy: { topic: deps.topic, title: `${who}: ${rest.length} alerts from overnight`, body: `${rest.map((r) => `• ${r.title}`).join("\n")}\nEach is in the inbox.`, priority: 3, tags: ["bell"] } },
+        message: { ntfy: { topic: deps.topic, title: `${who}: ${rest.length} alerts ${rest.some((r) => r.delivery === "ring") ? "that could not ring earlier" : "from overnight"}`, body: `${rest.map((r) => `• ${r.title}`).join("\n")}\nEach is in the inbox.`, priority: 3, tags: ["bell"] } },
         target: { url: leagueId ? `/inbox/${encodeURIComponent(leagueId)}` : "/inbox" },
       });
     } else for (const r of rest) batches.push(one(r));

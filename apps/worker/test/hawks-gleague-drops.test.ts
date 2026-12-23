@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RecordedBrowser, WAIVE_URL, parseCapTablePage, parseMyTeamPage, waiveUrl, withCapTableContracts } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, autopilotDecisions, history, leagues, openExceptions, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
+import { actions, autopilotDecisions, history, leagues, openExceptions, recordIntent, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueMyTeam, gleagueOutcomePush, gleaguePolicy, planGleagueRun, rosterFrom, twoWayBlocked } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
@@ -214,6 +214,23 @@ describe("an approved drop on FODS", () => {
     }
   });
 
+  it("a row whose FODS id is not a uuid is closed unsent, and no page is opened (audit S-05)", async () => {
+    const { db, close } = await setup();
+    try {
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2026, date: "2026-12-07" }, type: DROP_TYPE, payload: { player: "Ulrich Chomche", fodsId: "../admin/players" }, actor: "test", explanation: { summary: "a row with free text for its id" } });
+      const id = rec.action.id;
+      await transition(db, { actionId: id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await transition(db, { actionId: id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      let opened = 0;
+      const [r] = await executeGleagueSubmitted(db, { browser: () => (opened++, new RecordedBrowser({})), now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
+      expect(r).toMatchObject({ actionId: id, outcome: "failed", posted: false, note: expect.stringMatching(/not a FODS player id; nothing was posted/) });
+      expect(opened).toBe(0);
+      expect(() => waiveUrl("../admin/players")).toThrow(/not a FODS id/);
+    } finally {
+      await close();
+    }
+  });
+
   it("nothing runs without Kyle's Approve, and a level turned off fails the row without posting", async () => {
     const { db, close } = await setup();
     try {
@@ -392,10 +409,7 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
   it("never sends an automatic drop of a league-drafted player, whatever the row says", async () => {
     const { db, close } = await won();
     try {
-      const [a] = await db
-        .insert(actions)
-        .values({ id: "x1", leagueId: "hawks", type: DROP_TYPE, status: "submitted", idempotencyKey: "x1", periodKey: "2026-12-08", payload: { player: "Narcisse Ngoy", fodsId: NGOY }, explanation: { autoSwap: true }, actor: "policy:auto" } as never)
-        .returning();
+      const [a] = await insertActions(db, [{ id: "x1", leagueId: "hawks", type: DROP_TYPE, status: "submitted", idempotencyKey: "x1", periodKey: "2026-12-08", payload: { player: "Narcisse Ngoy", fodsId: NGOY }, explanation: { autoSwap: true }, actor: "policy:auto" }] as never);
       const b = new RecordedBrowser({});
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
       expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal or Peterson: never dropped; nothing was posted/) });

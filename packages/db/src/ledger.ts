@@ -438,6 +438,53 @@ export async function applyDecision(db: Db, input: { actionIds: readonly string[
   return { applied: outcomes.filter((o) => o.ok).length, outcomes };
 }
 
+/** How long after Kyle's own Done the site's Undo may take it back (audit U-08; his card Dec 22 2026, "Undo for 24 hours"). */
+export const UNDO_DONE_HOURS = 24;
+
+type DoneStep = Pick<ActionEvent, "fromStatus" | "toStatus" | "actor" | "at">;
+
+/** The Done an Undo would take back: the newest step into `reported_done`. */
+function doneStep(events: readonly DoneStep[]): DoneStep | undefined {
+  return events.filter((e) => e.toStatus === "reported_done" && e.fromStatus !== "reported_done").sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()).at(-1);
+}
+
+/**
+ * Until when the site's Undo may take back this row's Done, or undefined when it may not: the row is still
+ * `reported_done`, its Done was Kyle's own tap (`isKyleActor`: the site, an alert link, Slack), and UNDO_DONE_HOURS
+ * have not passed since. A Done recorded by anything else, or a row the platform has confirmed since, has no Undo.
+ */
+export function undoDoneUntil(row: { status: ActionStatus }, events: readonly DoneStep[], now: Date, hours = UNDO_DONE_HOURS): Date | undefined {
+  const done = row.status === "reported_done" ? doneStep(events) : undefined;
+  if (!done || !isKyleActor(done.actor)) return undefined;
+  const until = new Date(new Date(done.at).getTime() + hours * 3_600_000);
+  return until.getTime() > now.getTime() ? until : undefined;
+}
+
+export type UndoDoneResult =
+  | { ok: true; action: Action }
+  | { ok: false; reason: "not-found" | "not-done" | "not-kyles" | "too-late"; status?: ActionStatus; doneAt?: Date };
+
+/**
+ * Take back a Done Kyle tapped by mistake (audit U-08; his card Dec 22 2026, "Undo for 24 hours"): `reported_done`
+ * steps back to `alerted`, the by-hand card it came from, so the to-do shows it again and the planner and the site
+ * treat the move as not made. Only Kyle's own Done (`undoDoneUntil`), and only by Kyle; a row the platform confirmed
+ * since, or one that moved on in the meantime, is left as it is. The by-hand card's 7-day clock (`expireStaleByHand`)
+ * still runs from when it first went out.
+ */
+export async function undoDone(db: Db, input: { actionId: string; actor: string; now: Date; note?: string }): Promise<UndoDoneResult> {
+  if (!isKyleActor(input.actor)) return { ok: false, reason: "not-kyles" };
+  const [row] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId));
+  if (!row) return { ok: false, reason: "not-found" };
+  if (row.status !== "reported_done") return { ok: false, reason: "not-done", status: row.status };
+  const events = await db.select({ fromStatus: actionEvents.fromStatus, toStatus: actionEvents.toStatus, actor: actionEvents.actor, at: actionEvents.at }).from(actionEvents).where(eq(actionEvents.actionId, input.actionId));
+  const done = doneStep(events);
+  if (!done || !isKyleActor(done.actor)) return { ok: false, reason: "not-kyles", ...(done ? { doneAt: done.at } : {}) };
+  if (!undoDoneUntil(row, events, input.now)) return { ok: false, reason: "too-late", doneAt: done.at };
+  const t = await transition(db, { actionId: input.actionId, from: "reported_done", to: "alerted", actor: input.actor, note: input.note ?? "Done undone: not made after all, back on the to-do" });
+  if (t.ok) return { ok: true, action: t.action };
+  return { ok: false, reason: t.reason === "not-found" ? "not-found" : "not-done", ...(t.reason === "status-mismatch" && t.current ? { status: t.current } : {}) };
+}
+
 /**
  * Close what a finished period left open: every proposed / alerted / awaiting-approval action of
  * the league and period becomes `expired` (actor "policy"). Run after the week is graded, so the

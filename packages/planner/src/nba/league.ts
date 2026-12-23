@@ -272,6 +272,11 @@ export type IdeaShape = "1-for-1" | "2-for-1" | "1-for-2" | "2-for-2";
 export interface SalaryVerdict {
   verdict: TradeCheck["verdict"] | "unchecked";
   note?: string;
+  /**
+   * A "legal" that holds only on a condition the system cannot see (another team's mid-level unused: `CapFinding`
+   * `condition`): the pitch, the accept and their pushes say it, so Kyle confirms it before he sends (audit D-16).
+   */
+  condition?: string;
 }
 
 export interface LeagueIdea {
@@ -627,6 +632,16 @@ function headlineOf(check: TradeCheck): string | undefined {
   return f ? (f.cite ? `${f.text} (${f.cite})` : f.text) : undefined;
 }
 
+/** The line a push prints above Approve for a legal that rests on a condition (audit D-16). */
+export const conditionLine = (condition: string) => `Before you approve: this is legal only on a condition the system cannot see. ${condition}`;
+
+/** The condition a legal verdict rests on (another team's unread mid-level), as one sentence; none otherwise (audit D-16). */
+export function conditionOf(check: Pick<TradeCheck, "verdict" | "findings">): string | undefined {
+  if (check.verdict !== "legal") return undefined;
+  const c = check.findings.filter((x) => x.condition).map((x) => x.text);
+  return c.length ? c.join(" ") : undefined;
+}
+
 /** `checkTradeSalary` for an idea; "unchecked" while either side's salaries are not read. */
 export function ideaSalaryCheck(ruleset: Ruleset, date: string, me: SalaryBook | undefined, them: SalaryBook | undefined, give: ReadonlyArray<{ id: string; name: string }>, get: ReadonlyArray<{ id: string; name: string }>): SalaryVerdict {
   if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
@@ -636,7 +651,8 @@ export function ideaSalaryCheck(ruleset: Ruleset, date: string, me: SalaryBook |
   const b: CapTradeSide = { team: them.team, ...(them.payroll !== undefined ? { payroll: them.payroll } : {}), gives: get.map((p) => contractOf(them, p.id, p.name)), ...(them.mainRoster !== undefined ? { mainRoster: them.mainRoster } : {}), ...exceptionsOf(ruleset, them, true) };
   const check = checkTradeSalary(ruleset, { date, a, b });
   const note = headlineOf(check);
-  return { verdict: check.verdict, ...(note ? { note } : {}) };
+  const condition = conditionOf(check);
+  return { verdict: check.verdict, ...(note ? { note } : {}), ...(condition ? { condition } : {}) };
 }
 
 /** One piece of a brainstorm version for the cap check: a player by name, or a pick. */
@@ -723,7 +739,8 @@ export function brainstormSalaryCheck(
   const excess = Math.max(0, ...over);
   const least = check.withholding?.find((f) => f.keeper === me.team && f.fits === them.team && f.reading === "reduced" && f.amount && f.on?.length === 1);
   const note = headlineOf(check);
-  return { verdict: check.verdict, ...(note ? { note } : {}), ...(excess > 0 ? { excess } : {}), ...(least ? { keep: { id: least.on![0]!.id, amount: least.amount! } } : {}) };
+  const condition = conditionOf(check);
+  return { verdict: check.verdict, ...(note ? { note } : {}), ...(condition ? { condition } : {}), ...(excess > 0 ? { excess } : {}), ...(least ? { keep: { id: least.on![0]!.id, amount: least.amount! } } : {}) };
 }
 
 // ---- The drafted WordPress post (Operations; Kyle posts it himself) ----

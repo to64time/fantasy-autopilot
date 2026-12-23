@@ -14,13 +14,12 @@ import { BASEBALL_MONEY_KIND, MLB_MONEY_FILE, type MoneyInput, type MoneyPlan, t
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
 import { gwinnettMoneyOrCopy } from "./gwinnett-money";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_MONEY_KIND } from "@fa/planner/mlb-money";
 
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
-const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 /** The plan's inputs: its season and the questions for the commissioner. */
 const PLAN_FILE = "leagues/baseball/money-plan.json";
 

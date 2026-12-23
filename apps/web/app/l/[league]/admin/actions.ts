@@ -7,9 +7,9 @@ import { askMemphis, askTier } from "@/lib/admin-desk";
 import { latestSnapshotField, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
+import { pacificDay } from "@fa/core";
 
 const field = (f: FormData, k: string) => String(f.get(k) ?? "");
-const pacificDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
 
 /**
  * Confirm or Not a ruling on a Possible ruling (the league admin desk, Kyle, Dec 8 2026), or Undo. Stored in the

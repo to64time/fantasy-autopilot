@@ -16,6 +16,7 @@ async function setup() {
       },
     },
     { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "auto" } } },
+    { id: "gwinnett", name: "Gwinnett", sport: "mlb", platform: "fods", settings: { automation: { fa_bid: "approve", tender: "approve", restructure: "approve", roster_move: "approve" } } },
   ]);
   return h;
 }
@@ -44,6 +45,27 @@ describe("the ladder from the site", () => {
     await expect(updateLadder(db, "hypeseason", { add: "always" }, "kyle:site")).rejects.toBeInstanceOf(SettingsError);
     await expect(updateLadder(db, "nope", { add: "off" }, "kyle:site")).rejects.toThrow(/not in the database/);
     expect(await stored(db, "hypeseason")).toEqual(before);
+    await close();
+  });
+
+  it("saves a baseball league's own ladder, and only its own (audit B-07)", async () => {
+    const { db, close } = await setup();
+    const s = await updateLadder(db, "gwinnett", { fa_bid: "off", restructure: "recommend" }, "kyle:site", now);
+    expect(s.automation).toEqual({ fa_bid: "off", tender: "approve", restructure: "recommend", roster_move: "approve" });
+    expect(s.siteEdits?.automation).toEqual(["fa_bid", "restructure"]);
+    expect((await settingsInForce(db, "gwinnett")).settings.automation?.fa_bid).toBe("off");
+    // Back to Approve from the site; never automatic.
+    expect((await updateLadder(db, "gwinnett", { fa_bid: "approve" }, "kyle:site", now)).automation?.fa_bid).toBe("approve");
+    const before = await stored(db, "gwinnett");
+    await expect(updateLadder(db, "gwinnett", { tender: "auto" }, "kyle:site")).rejects.toThrow(/set in a chat/);
+    // A type off the league's ladder is refused: another sport's, a baseball move the page does not show, a trade.
+    await expect(updateLadder(db, "gwinnett", { add: "off" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
+    await expect(updateLadder(db, "gwinnett", { roster_move: "off" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
+    await expect(updateLadder(db, "gwinnett", { trade_propose: "off" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
+    expect(await stored(db, "gwinnett")).toEqual(before);
+    // The football league does not take the baseball moves, and the Hawks only their lineups.
+    await expect(updateLadder(db, "hypeseason", { fa_bid: "off" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
+    await expect(updateLadder(db, "hawks", { add: "off" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
     await close();
   });
 
