@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actions, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { signApproval } from "@fa/notify";
-import { slackApprover, slackInteract, slackResponseUrl } from "../lib/slack-interact";
+import { NOT_RECORDED, slackApprover, slackInteract, slackResponseUrl } from "../lib/slack-interact";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
@@ -158,6 +158,21 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     expect((await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), again.deps)).status).toBe(200);
     await again.runDeferred();
     expect(again.posts[0]!.body.text).toMatch(/^Already handled/);
+    await close();
+  });
+
+  it("a failure to record says so in a fixed sentence; the error's own text goes to the log only (audit S-08)", async () => {
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    const s = slackDeps(db);
+    const broken = { ...s.deps, db: () => { throw new Error('connect ECONNREFUSED 10.0.0.1:6543 password authentication failed for user "postgres.secret"'); } };
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), broken as never);
+    await s.runDeferred();
+    expect(s.posts).toEqual([{ url: RESPONSE_URL, body: { replace_original: false, text: NOT_RECORDED } }]);
+    expect(NOT_RECORDED).toBe("Not recorded: an error on the site. Try again, or decide on the site's to-do.");
+    expect(s.logs.join("\n")).toContain("ECONNREFUSED");
+    expect(await status()).toBe("awaiting_approval");
     await close();
   });
 

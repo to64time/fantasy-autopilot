@@ -55,6 +55,9 @@ export function slackResponseUrl(x: unknown): string | undefined {
 
 const ack = () => new Response(null, { status: 200 });
 
+/** The answer when recording a tap fails: the approval link's own sentence (app/a/[token]/route.ts). */
+export const NOT_RECORDED = "Not recorded: an error on the site. Try again, or decide on the site's to-do.";
+
 export async function slackInteract(req: Request, deps: SlackInteractDeps): Promise<Response> {
   const log = deps.log ?? ((m: string) => console.error(m));
   const raw = await req.text();
@@ -128,8 +131,10 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
         : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).${notApproved}`;
       await reply(text);
     } catch (e) {
-      log(`slack interact: recording ${v.token.decision} failed: ${(e as Error).message}`);
-      await reply(`Not recorded: ${(e as Error).message.slice(0, 200)}. Try again, or decide on the site's to-do.`);
+      // The detail goes to the site's log only; Slack gets the approval link's fixed sentence (audit S-08: it used to
+      // carry the first 200 characters of the driver's own message).
+      log(`slack interact: recording ${v.token.decision} failed: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      await reply(NOT_RECORDED);
     }
   });
   return ack();
