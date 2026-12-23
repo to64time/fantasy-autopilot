@@ -200,10 +200,16 @@ export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Arra
  */
 export const HAWKS_PRE_TIP_MINUTES = 30;
 
-export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
-  const first = tipoffs.filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
-  if (!first) return undefined;
-  const at = new Date(first.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
+/**
+ * `tipoffs` are the tip-offs of the players who could start (`preTipTipoffs`, audit R-14: never one on IR or ruled out,
+ * whose early game would spend the run before anyone startable plays). `booked`, the instant an earlier run of the day
+ * already booked: that one is booked again (the same key, so the same run, and booked if it did not go through) and no
+ * other, so a status that changed since cannot make a second pre-tip run (Kyle's "First tip only").
+ */
+export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string, opts: { booked?: Date } = {}): { at: Date; reason: string; idempotencyKey: string } | undefined {
+  const first = opts.booked ? undefined : tipoffs.filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!opts.booked && !first) return undefined;
+  const at = opts.booked ?? new Date(first!.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
   if (at <= now) return undefined;
   const local = localParts(at, tz);
   if (HAWKS_PLAN_TIMES.some((t) => Math.abs(localInstant(local.date, t, tz).getTime() - at.getTime()) < 15 * 60_000)) return undefined;

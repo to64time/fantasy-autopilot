@@ -473,6 +473,14 @@ export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history
 }
 
 /**
+ * The tip-offs the pre-tip run is timed from (audit R-14): only the players who could start today, so never one on IR
+ * (the lineup does not move him) or ruled out (P(plays) 0). A doubtful player still counts: he may be cleared late.
+ */
+export function preTipTipoffs(players: ReadonlyArray<Pick<DailyPlayer, "tipoff" | "currentSlot" | "status" | "pPlay">>): Date[] {
+  return players.filter((p) => p.tipoff && p.currentSlot !== "IR" && p.status !== "IL" && (p.pPlay ?? 1) > 0).map((p) => p.tipoff!);
+}
+
+/**
  * Whether ESPN's injury data at this run is whole and fresh enough that a player missing from it is off the report
  * (audit D-12): the live list read in full, else a daily file inside its limit (the same rule as `sourceProblems`).
  */

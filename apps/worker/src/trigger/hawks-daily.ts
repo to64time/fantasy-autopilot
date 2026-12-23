@@ -18,10 +18,11 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
+import { localParts } from "@fa/planner";
 import { decideAndRecord } from "../lib/autopilot";
-import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, snapshots, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
@@ -30,7 +31,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, preTipTipoffs, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, wrongTeamStop } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
@@ -39,7 +40,7 @@ import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
-import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
+import { HEARTBEAT_KIND, recordHeartbeat, withHeartbeat } from "../lib/watchdog";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -351,8 +352,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     else if (day.periodCheck) logger.warn("fantrax period vs the planned day: outside", { ...day.periodCheck, period: day.fantraxPeriod });
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
-    // One more run 30 minutes before my first tip-off (late injury news), from the tip-offs this plan holds.
-    const preTip = hawksPreTipBooking(day.players.map((p) => p.tipoff), now, env.timezone(), HAWKS_LEAGUE_ID);
+    // One more run 30 minutes before the first tip-off among the players who could start (late injury news; audit R-14),
+    // or again the one an earlier run of the day booked (one a day).
+    const booked = await bookedPreTip(db, now, env.timezone()).catch((e: unknown) => {
+      logger.warn("earlier pre-tip booking not read", { error: (e as Error).message });
+      return undefined;
+    });
+    const preTip = hawksPreTipBooking(preTipTipoffs(day.players), now, env.timezone(), HAWKS_LEAGUE_ID, booked ? { booked } : {});
     if (preTip) {
       try {
         const idempotencyKey = await idempotencyKeys.create(preTip.idempotencyKey, { scope: "global" });
@@ -524,6 +530,22 @@ export function hawksLineupReopen(mode: string): (existing: { status: string }, 
 /**
  * A notice that holds nothing (`blocks: false`): on the site's to-do, and pushed once when it opens. Never fails the run.
  */
+/**
+ * The pre-tip run an earlier Hawks run booked today (Pacific), from its booking heartbeat (audit R-14): the first of
+ * the day stands, so the later runs book that one again rather than another.
+ */
+export async function bookedPreTip(db: Db, now: Date, tz: string): Promise<Date | undefined> {
+  const rows = await db
+    .select({ payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, "worker:hawks-daily-booking"), eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.periodKey, localParts(now, tz).date)))
+    .orderBy(asc(snapshots.fetchedAt))
+    .limit(1);
+  const at = (rows[0]?.payload as { booked?: Array<{ task?: string; at?: string }> } | undefined)?.booked?.find((b) => b.task === "hawks-daily")?.at;
+  const d = at ? new Date(at) : undefined;
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
+}
+
 export async function noticeOnce(db: Db, n: { kind: string; message: string; title: string; body: string; dedupeOn?: string; dedupeSince?: Date }): Promise<{ created: boolean }> {
   try {
     const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: n.kind, message: n.message, blocks: false, ...(n.dedupeOn !== undefined ? { dedupeOn: n.dedupeOn } : {}), ...(n.dedupeSince ? { dedupeSince: n.dedupeSince } : {}) });
