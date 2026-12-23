@@ -72,6 +72,14 @@ describe("the pages", () => {
     expect(f.raisePct).toBe(5);
   });
 
+  it("reads My Offers' and the pool's money cells whole: a K or M suffix is unread, never 15 dollars (audit H-07)", () => {
+    const odd = withPhillips().replace("<td>$2,449,421</td><td>$5,021,313</td>", "<td>$2.4M</td><td>$5,021,313</td>");
+    const row = parseMyOffers(odd).find((r) => r.name === "Julian Phillips");
+    expect(row?.starting).toBeUndefined();
+    expect(row?.total).toBe(5_021_313);
+    expect(parseMyOffers(withPhillips()).find((r) => r.name === "Julian Phillips")?.starting).toBe(2_449_421);
+  });
+
   it("reads My Offers: the summer's four offers, all finalized", () => {
     const rows = parseMyOffers(mine);
     expect(rows).toHaveLength(4);

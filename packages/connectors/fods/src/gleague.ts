@@ -17,6 +17,7 @@
  */
 import { type FodsBrowser, ForbiddenWriteError, guarded, isSignInPage, LoginRequiredError } from "./browser";
 import { FODS_ORIGIN } from "./browser";
+import { dollars as fodsDollars } from "./cap-page";
 
 export const GLEAGUE_FA_PATH = "/nba/gleague-fa";
 export const GLEAGUE_BID_URL = `${FODS_ORIGIN}/nba/gleague-fa/bid`;
@@ -66,10 +67,13 @@ const text = (h: string) =>
     .replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-const dollars = (s: string) => {
-  const m = s.match(/\$\s*([\d,]+)/);
-  return m ? Number(m[1]!.replace(/,/g, "")) : undefined;
-};
+/**
+ * A whole cell as dollars, by the cap page's strict reader (audit H-07): "$93,000", "-$5,000" and "$-5,000" read, a
+ * cell with anything else ("$15K", "$5,000 left") is unread, never the digits it happens to hold.
+ */
+const dollars = (s: string) => fodsDollars(s) ?? undefined;
+/** A cell that says there is no bid yet ("—", "no bids", blank): no high bid, not an unread one. */
+const noBid = (s: string) => !s || /^(—|-|no bids?)$/i.test(s.trim());
 
 /** The section of the page after the header whose title matches, up to the next section header. */
 function section(html: string, title: RegExp): string | undefined {
@@ -92,7 +96,10 @@ function playerRow(cells: string[], live: boolean): GleagueFaRow | undefined {
   if (!link) return undefined;
   const gp = text(cells[3] ?? "");
   const bidArg = cells.join(" ").match(/openBid\(this,\s*'([0-9a-f-]{36})',\s*(\d+)?\s*\)/);
-  const highCell = dollars(text(cells[4] ?? ""));
+  const highText = text(cells[4] ?? "");
+  const highCell = dollars(highText);
+  // No bid button to say the high bid and a cell that is neither dollars nor "no bid": the row is unread (audit H-07).
+  if (bidArg?.[2] === undefined && highCell === undefined && !noBid(highText)) return undefined;
   const leaderCell = text(cells[5] ?? "");
   const mine = /\(you\)\s*$/i.test(leaderCell);
   const leader = leaderCell.replace(/\s*\(you\)\s*$/i, "");

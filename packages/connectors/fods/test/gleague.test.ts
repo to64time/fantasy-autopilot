@@ -144,6 +144,23 @@ describe("placeGleagueBid", () => {
     }
   });
 
+  it("reads a cell's dollars whole: a minus sign counts, a K or M suffix or a word leaves it unread (audit H-07)", async () => {
+    const budgetCell = (v: string) => lawal.replace(/(Your G-League Budget[\s\S]*?<tbody>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>)[\s\S]*?(<\/td>)/, `$1${v}$2`);
+    expect(parseGleagueFaPage(budgetCell("-$5,000")).budget?.available).toBe(-5_000);
+    expect(parseGleagueFaPage(budgetCell("$-5,000")).budget?.available).toBe(-5_000);
+    expect(parseGleagueFaPage(budgetCell("$15K")).budget).toBeUndefined();
+    expect(parseGleagueFaPage(budgetCell("$5,000 left")).budget).toBeUndefined();
+    // Overspent shows as overspent: no bid is posted on it.
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: budgetCell("-$5,000") });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/FODS shows \$-5,000 available/) });
+    expect(b.posts).toEqual([]);
+    // A high-bid cell it cannot read, with no bid button to say it, leaves the row unread rather than at $0.
+    const unread = lawal.replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$2K</td>").replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d')");
+    expect(parseGleagueFaPage(unread).eligible).toEqual([]);
+    expect(parseGleagueFaPage(lawal).eligible).toMatchObject([{ name: "Tobi Lawal", high: 0 }]);
+  });
+
   it("posts nothing when free agency is closed, the player is missing, or the page bids for another team", async () => {
     for (const [page, name, why] of [
       [lawal.replace("● PERIOD OPEN", "● PERIOD CLOSED"), "Tobi Lawal", /closed/],

@@ -19,6 +19,7 @@
  * or another exception without Kyle (docs/PICKUPS.md).
  */
 import { type FodsBrowser, FODS_ORIGIN, guarded, isSignInPage, LoginRequiredError } from "./browser";
+import { dollars as fodsDollars } from "./cap-page";
 
 export const FA_OFFER_SUBMIT_URL = `${FODS_ORIGIN}/nba/offers/submit`;
 export const MY_OFFERS_URL = `${FODS_ORIGIN}/nba/my-offers`;
@@ -44,10 +45,8 @@ const text = (h: string) =>
     .replace(/&rsaquo;/g, "›")
     .replace(/\s+/g, " ")
     .trim();
-const dollars = (s: string) => {
-  const m = s.match(/\$\s*([\d,]+)/);
-  return m ? Number(m[1]!.replace(/,/g, "")) : undefined;
-};
+/** A whole cell as dollars, by the cap page's strict reader (audit H-07); anything else is unread. */
+const dollars = (s: string) => fodsDollars(s) ?? undefined;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 function bodyRows(html: string): string[][] {
