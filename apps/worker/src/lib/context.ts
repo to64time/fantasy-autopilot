@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, ecrOtherWeek, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
@@ -212,10 +212,12 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   const rosterImport = await latestRosterImport(db, cfg.id);
   // The roster read is an input like the others (audit BUG-083): too old, and the run holds with the stale push. Its
   // age is its oldest team page's (audit O-07): a lineup-only re-read carries the other teams from the import before.
+  const ecrWeek = ecrOtherWeek(ecrRows, allGames.flatMap((g) => (g.season === season && g.week === week && g.gameType === "REG" && g.kickoff ? [g.kickoff] : [])), env.timezone());
   const inputAges: InputAge[] = [
     inputAge("nflverseSchedule", games),
     inputAge("nflverseInjuries", injuries),
-    inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows)),
+    // The page's own week too (audit D-07): a page whose games are mostly another week's holds the run like a stale one.
+    { ...inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows)), ...(ecrWeek ? { otherPeriod: ecrWeek } : {}) },
     { source: "yahooRosterImport", fetchedAt: rosterImport.oldestReadAt },
   ];
   return {

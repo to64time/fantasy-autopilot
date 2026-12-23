@@ -6,12 +6,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RecordedBrowser, WAIVE_URL, waiveUrl } from "@fa/connector-fods";
+import { RecordedBrowser, WAIVE_URL, parseCapTablePage, parseMyTeamPage, waiveUrl, withCapTableContracts } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, history, leagues, openExceptions, snapshots, transition } from "@fa/db";
+import { actions, autopilotDecisions, history, leagues, openExceptions, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueMyTeam, gleagueOutcomePush, gleaguePolicy, planGleagueRun, rosterFrom, twoWayBlocked } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
 
 type Db = Awaited<ReturnType<typeof openMemoryDb>>["db"];
@@ -326,6 +326,56 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
     }
   });
 
+  it("while Stop is on, the drop after a win is not recorded: nothing waits to go after Resume (audit X-10)", async () => {
+    const { db, close } = await won();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: AFTER, policy: POLICY, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async () => undefined };
+      await stopEverything(db, "kyle");
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.drops?.map((d) => d.player)).toEqual(["Ulrich Chomche"]);
+      expect(await drops(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 auction settled", "Hawks G League: the drop of Ulrich Chomche was not made"]);
+      expect((await db.select().from(autopilotDecisions)).map((d) => [d.kind, d.outcome])).toEqual([["gleague_drop", "log"]]);
+      await resumeEverything(db);
+      await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 3_600_000) });
+      expect((await drops(db)).map((d) => d.status)).toEqual(["submitted"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a drop that fails holds every other drop until My Team is read again, and the push says so once (audit D-03)", async () => {
+    const { db, close } = await won();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: AFTER, policy: POLICY, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      await planGleagueRun(db, deps);
+      // The waive page names nobody: nothing is posted, and the row fails.
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: "<html><body>Something else</body></html>" });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
+      expect(r).toMatchObject({ outcome: "failed", posted: false });
+      expect(b.posts).toEqual([]);
+      expect(gleagueOutcomePush(r!, "Ulrich Chomche")?.body).toMatch(/No other G-League player is dropped by itself until FODS's My Team is read again/);
+      // The next hours: no drop of the second weakest (Tyler Smith), and no new row of any kind.
+      for (const h of [1, 2, 5]) {
+        const next = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + h * 3_600_000) });
+        expect(next.plan?.drops).toBeUndefined();
+        expect(next.plan?.bids).toEqual([]);
+        expect(next.plan?.notes.join(" ")).toMatch(/The drop of Ulrich Chomche did not go through/);
+      }
+      expect((await drops(db)).map((d) => [(d.payload as { player: string }).player, d.status])).toEqual([["Ulrich Chomche", "failed"]]);
+      // My Team read again after the failure (11 of 10, Chomche still on it): the next day he is the one tried again.
+      const reread = { page: { ...full.page, capacity: { "G-LEAGUE": { max: 10, used: 11 }, "TWO-WAY UNIT": { max: 3, used: 0 } }, units: [{ unit: "g-league", contracts: [...full.page.units[0]!.contracts, contract("b702eb53-ef96-42d7-936b-82ef47ede2b9", "Juan Nunez")] }] } };
+      await snap(db, "fods-my-team", new Date(Date.now() + 60_000).toISOString(), reread);
+      await snap(db, "hawks-free-agents", "2026-12-09T07:39:00Z", { lists: { ...lists.lists, values: [...lists.lists.values, { name: "Juan Nunez", age: 22, competeValue: 280 }] } });
+      const day = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 24 * 3_600_000) });
+      expect(day.plan?.drops?.map((d) => d.player)).toEqual(["Ulrich Chomche"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("with autoSwap turned off, the drop it already made waits: nothing is posted without Kyle's Approve", async () => {
     const { db, close } = await won();
     try {
@@ -350,6 +400,55 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
       expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal or Peterson: never dropped; nothing was posted/) });
       expect(b.posts).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("My Team read from the cap table (audit X-03: the stand-in tags a league-drafted rookie only \"GL\")", () => {
+  const root = join(import.meta.dirname, "..", "..", "..");
+  const fullRead = parseMyTeamPage(readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8"));
+  const standIn = withCapTableContracts(fullRead, parseCapTablePage(readFileSync(join(root, "fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"), "utf8")));
+  const rookies = ["Noa Essengue", "Vsevolod Ishchenko", "Malique Lewis", "Narcisse Ngoy"];
+  const at = new Date(NOW.getTime() - 3_600_000).toISOString();
+
+  it("with no full read on record, no rookie can be dropped, named or switched: the drop check refuses on the cap-table fixture", async () => {
+    expect(standIn.units.find((u) => u.unit === "g-league")!.contracts.map((c) => c.tags)).toEqual([["GL"], ["GL"], ["GL"], ["GL"]]);
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      await snap(db, "fods-my-team", at, { page: standIn as never, from: "cap-table", problem: "My Team showed 1 row of 13" });
+      const mine = await gleagueMyTeam(db);
+      expect(mine?.standIn).toEqual({ unknown: rookies });
+      const roster = rosterFrom(mine?.payload, undefined, mine?.fetchedAt)!;
+      expect(roster.players.map((p) => [p.name, p.tagsKnown])).toEqual(rookies.map((r) => [r, false]));
+      for (const r of rookies) {
+        expect(await dropBlocked(db, r, NOW)).toMatch(/cap table, which does not show a rookie deal/);
+        expect(await twoWayBlocked(db, r)).toMatch(/cap table, which does not show a rookie deal/);
+        expect(dropTarget({ player: r, source: "x" }, { players: roster.players })).toMatchObject({ skip: expect.stringMatching(/cap table/) });
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  it("with a full read on record, each player's tags come from it, with its date", async () => {
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      await snap(db, "fods-my-team", "2026-12-01T07:39:00Z", { page: fullRead as never });
+      await snap(db, "fods-my-team", at, { page: standIn as never, from: "cap-table", problem: "My Team showed 1 row of 13" });
+      const mine = await gleagueMyTeam(db);
+      expect(mine?.standIn).toEqual({ tagsFrom: new Date("2026-12-01T07:39:00Z"), unknown: [] });
+      expect(mine?.fetchedAt).toEqual(new Date(at));
+      const roster = rosterFrom(mine?.payload, undefined, mine?.fetchedAt)!;
+      expect(roster.players.every((p) => p.tags.includes("UP/DOWN ELIG") && p.tagsKnown === undefined)).toBe(true);
+      expect(await dropBlocked(db, "Noa Essengue", NOW)).toMatch(/rookie deal or Peterson: never dropped/);
+      expect(await twoWayBlocked(db, "Noa Essengue")).toMatch(/league-drafted/);
+      // A full read is used as it is: the stand-in's own tags are never read.
+      await snap(db, "fods-my-team", NOW.toISOString(), { page: fullRead as never });
+      expect((await gleagueMyTeam(db))?.standIn).toBeUndefined();
     } finally {
       await close();
     }

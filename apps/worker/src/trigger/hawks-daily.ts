@@ -20,7 +20,7 @@ import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { localParts } from "@fa/planner";
 import { decideAndRecord } from "../lib/autopilot";
-import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, snapshots, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, raiseException, recordIntent, resolveOpenExceptions, snapshots, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, asc, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
@@ -31,7 +31,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, preTipTipoffs, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, lineupExceptions, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, preTipTipoffs, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, wrongTeamStop } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
@@ -115,7 +115,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       logger.warn("trade pitch pushes failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
-    const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
+    // A FODS move's unconfirmed write holds the FODS moves, not the lineups (audit X-08).
+    const blocking = await lineupExceptions(db, HAWKS_LEAGUE_ID);
     const heldPush = (list: ReadonlyArray<{ id: string; kind: string; message: string }>) =>
       heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking: list, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
     // A hold by an illegal plan alone is re-checked (audit O-03): the run reads Fantrax and plans again, and closes it

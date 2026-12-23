@@ -82,6 +82,53 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **A round that ended with no signing posted is over** once a new round for the same player begins: it holds no money
   and no spot, FODS's page row goes to the new round, and no raise answers a window whose clock has passed.
 
+### Checks added by the audit (Batch 4, Dec 22 2026)
+- **A failed drop holds every other drop** (D-03): the player whose drop failed (the plan's own or one Kyle named) stays
+  on the list of signings the plan may let go (`dropFailures` → `planGleague` `dropFailed`), so the next hour never
+  turns to the second weakest. While the failure is newer than My Team's read, nothing is dropped and no swap is bid by
+  itself; the failure's push says so once. After the next My Team read the weakest is tried again from that read.
+- **A raise refused because the price moved is answered again** (D-04): when another team bid again before the executor
+  opened the page (nothing posted), the failure keeps the high bid FODS showed (`priceMoved`), the player is not left
+  alone for three days, and the next hour raises over that price, inside the cap. "Already been won" and Kyle's Reject
+  still leave him alone. Every "let go" says why in true words (`pendingDetail`), never "a bid waits for Kyle" unless one does.
+- **Never over the Hawks' own lead** (X-15): when the page shows the Hawks on top at any amount, the bid is confirmed
+  with nothing posted (a bid over their own lead only spends more and restarts the 24 hours).
+- **A bid post with no answer is sent and unverified** (B-01), like the waive, the offer and the two-way switch: unless
+  the re-read shows the Hawks leading at the amount, the row fails with `posted: true` and a non-blocking
+  `unverified-write` exception, and the push says to check FODS. Only FODS's own error is "FODS refused the bid".
+- **A rookie read from the cap table is never dropped or switched** (X-03): when FODS serves My Team short, the night's
+  read saves the team's cap table in its place (`from: "cap-table"`), which tags a league-drafted rookie only "GL", as
+  it does any G-League contract. Every G-League decision reads My Team through `gleagueMyTeam`: on a stand-in each
+  player's tags come from the newest full My Team read that lists him; a player no full read lists has no tags
+  (`tagsKnown: false`), so the plan never drops or switches him (and says so), a named drop for him is skipped, and the
+  send-time checks (`dropBlocked`, `twoWayBlocked`) refuse him.
+- **What is left to bid** (D-25): from FODS's G-League page it is "Available" plus "Committed" (the leading bids),
+  never more than "Budget", so the money line and the season limit hold whether FODS's "Budget" falls after a win or
+  stays at the season's $100,000.
+- **Every limit is Kyle's and in the file** (H-09): `gleaguePolicy` no longer lays front-office.json over the planner's
+  own values (8 spots, 3 two-ways, $5,000, no swaps, which contradict his). A key left out or misspelt stops the plan
+  with an error naming it, pushed once ("the plan is stopped"); nothing is bid, raised, swapped or dropped and no
+  approved row is sent until it is fixed. A test holds the autopilot file's `gleagueBidMax`, `gleagueBudget` and
+  `gleagueMonthMax` equal to `maxBid`, `seasonBudget` and `seasonSpend`.
+- **Stop holds the automatic moves before they are recorded** (X-10): an auto raise or an auto drop the plan would send
+  by itself is not recorded while Stop is on (or the kind is paused, or an open problem holds the Hawks' moves). The
+  journal gets a `log` line ("held"), Kyle one push ("the raise on X was not placed"; once per player and amount), and
+  the first run after Resume plans again from FODS's page; a raise held past its auction's close is lost. Moves that
+  wait for his Approve are recorded as before. The automatic ones are journaled `act` (tier `auto`) when they go; they
+  count toward `autoMovesPerDay`, which no other Hawks kind uses today (lineups and reads are exempt).
+- **No new bid on an old My Team** (R-09): with My Team's last read over two days old (the drop check's limit), the plan
+  makes no new bid, swap bid, drop or two-way switch and says when My Team was read; a raise on a bid Kyle approved
+  still answers its outbid (its spot is already held). Kyle gets one push for that read.
+- **The push says what goes by itself** (U-06): a raise sent by itself is listed "Raising to $X on Y by itself (your
+  rule)" and in the title, and only the moves waiting on Kyle are counted "to approve".
+- **An unconfirmed drop holds the FODS moves, not the lineups** (X-08; built on the recommended answer to the audit's
+  question, "hold only other FODS moves", and droppable if Kyle answers otherwise): the drop's `unverified-write` is
+  raised on its row, and the Fantrax lineup runs (`hawks-daily`, `hawks-execute`) read the open exceptions without
+  those on a FODS move's row (`lib/hawks.ts` `lineupExceptions`, `@fa/db` `openExceptionsExcept`). The G-League and
+  pickup executors still read every open exception, so no other bid, switch, drop or offer goes until Kyle has looked.
+  A stop on no row (a sign-in, an illegal plan, Browserless down), one on a lineup's row and any new kind still hold
+  the lineups.
+
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
 one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget

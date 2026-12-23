@@ -41,8 +41,9 @@ import {
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { type NbaContext, appearanceFlagsOf, buildDynastySeason, nbaSeasonOfDay, projectNba, returnRun, seasonStartAtCheckpoints, tonightPlayRate } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, availabilityFactor, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
-import { type Db, snapshots } from "@fa/db";
+import { type Db, openExceptionsExcept, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset, rosterCountOnly } from "@fa/rules";
+import type { ActionType } from "@fa/core";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
 import { type BrowserRead, type JsonBrowser, type JsonPage, connectBrowserless, readJsonInBrowser } from "./browserless";
@@ -551,6 +552,19 @@ export function openFantrax(opts: { allowWrites?: boolean; connect?: BrowserFant
   return { client: new FantraxClient(transport, leagueId, { allowWrites: opts.allowWrites }), close: () => transport.close(), connections: () => transport.connections };
 }
 type BrowserFantraxTransportOptions = ConstructorParameters<typeof BrowserFantraxTransport>[0];
+
+/** The Hawks' moves made on FODS, not Fantrax: the G League's bids, two-way switches and drops, and the free-agent offers. */
+export const FODS_MOVE_TYPES: readonly ActionType[] = ["gleague_bid", "two_way", "gleague_drop", "fa_offer"];
+
+/**
+ * The open exceptions that hold the Fantrax lineups (audit X-08; built on the recommended answer to the audit's question
+ * on it, still Kyle's): every blocking one but those raised on a FODS move's row. A FODS drop whose re-read did not show
+ * him gone holds the other FODS moves until Kyle has looked, never tonight's lineup. One raised on no row (a sign-in
+ * stop, an illegal plan, Browserless down) or on a lineup's row holds the lineups as before; so does any new kind.
+ */
+export function lineupExceptions(db: Db, leagueId = "hawks") {
+  return openExceptionsExcept(db, leagueId, FODS_MOVE_TYPES);
+}
 
 /**
  * A Fantrax job that cannot sign in, as the exception it raises and the info push the planner sends: no FANTRAX_COOKIE

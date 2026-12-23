@@ -183,6 +183,12 @@ describe("the plan", () => {
     expect(push?.title).toBe("Hawks G League: 1 bid to approve");
     expect(push?.body).toMatch(/Bid \$1,000 on Adama Bal/);
     expect(push?.body).toMatch(/nothing is placed on FODS without it/);
+    // A raise that goes by itself is said as such and not counted "to approve" (audit U-06).
+    const raised = plan({ candidates: [c("Adama Bal", 397)] });
+    const alone = gleaguePlanPush(raised, { auto: new Set([nameKey("Adama Bal")]) });
+    expect(alone?.title).toBe("Hawks G League: raising Adama Bal to $1,000 by itself");
+    expect(alone?.body).toMatch(/• Raising to \$1,000 on Adama Bal by itself \(your rule\)/);
+    expect(alone?.body).not.toMatch(/Approve/);
   });
 });
 
@@ -393,6 +399,41 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(p.spots).toMatchObject({ used: 10, max: 10 });
     // The next swap bid weighs against the next weakest (Olbrich, 393): Bal (437) still clears 10%.
     expect(p.bids.map((b) => [b.player, b.swapFor])).toEqual([["Adama Bal", "Lachlan Olbrich"]]);
+  });
+
+  it("after a failed drop, drops nobody else and bids no swap until My Team is read again, then tries the weakest again (audit D-03)", () => {
+    // Flowers's drop failed after My Team's read: his failed row puts him in the pending set.
+    const failedAt = new Date(AFTER.getTime() - 30 * 60_000).toISOString();
+    const held = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, pending: new Set([nameKey("Trentyn Flowers")]), dropFailed: new Map([[nameKey("Trentyn Flowers"), failedAt]]) });
+    expect(held.drops).toBeUndefined();
+    expect(held.bids).toEqual([]);
+    expect(held.spots).toMatchObject({ used: 11, max: 10 });
+    expect(held.notes.join(" ")).toMatch(/The drop of Trentyn Flowers did not go through: no G-League drop goes by itself/);
+    expect(gleaguePlanPush(held)).toBeUndefined();
+    // Without the failure known, the pending set alone used to hand the drop to the second weakest (Olbrich).
+    const before = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, pending: new Set([nameKey("Trentyn Flowers")]) });
+    expect(before.drops?.map((d) => d.player)).toEqual(["Lachlan Olbrich"]);
+    // My Team read again after the failure, Flowers still on it: he is still the weakest, and the one tried again.
+    const reread = { ...FULL, readAt: new Date(AFTER.getTime() - 10 * 60_000).toISOString(), gLeague: { used: 11, max: 10 }, players: [...FULL.players, { id: "nunez", name: "Juan Nunez", tags: [], unit: "g-league" as const }] };
+    // (Nunez, on My Team now, is valued over Flowers here so that Flowers stays the weakest bid signing.)
+    const known = new Map([...KNOWN, [nameKey("Juan Nunez"), { value: 400, age: 22 }]]);
+    const again = plan({ roster: reread, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: known, pending: new Set([nameKey("Trentyn Flowers")]), dropFailed: new Map([[nameKey("Trentyn Flowers"), failedAt]]) });
+    expect(again.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
+  });
+
+  it("never drops or switches a player whose tags My Team's read does not carry (audit X-03: the cap table's stand-in)", () => {
+    // The cap table tags the league-drafted rookies "GL"; with no full My Team read on record they carry no tags.
+    const standIn = { ...FULL, players: FULL.players.map((p) => (p.tags.includes("UP/DOWN ELIG") ? { ...p, tags: ["GL"], tagsKnown: false as const } : p)) };
+    const p = plan({ roster: standIn, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN });
+    expect(p.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
+    expect(p.notes.join(" ")).toMatch(/My Team was last read from the cap table, which does not show a rookie deal: Noa Essengue, Narcisse Ngoy, Malique Lewis, Vsevolod Ishchenko, Zuby Ejiofor, Darryn Peterson are never dropped or switched/);
+    expect(p.notes.join(" ")).not.toMatch(/Swaps wait for a value/);
+    // Read as tags, "GL" made the rookies bid signings: the plan waited on their values with a note that was not true.
+    const asTags = { ...standIn, players: standIn.players.map(({ tagsKnown: _k, ...rest }) => rest) };
+    expect(plan({ roster: asTags, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN }).notes.join(" ")).toMatch(/Swaps wait for a value on Noa Essengue/);
+    // No two-way switch either, with two-way slots allowed.
+    const tw = plan({ roster: { ...standIn, gLeague: { used: 10, max: 10 } }, candidates: [], policy: { ...POLICY, twoWays: 3 }, now: AT, knownValues: KNOWN });
+    expect(tw.twoWays.map((t) => t.player)).toEqual(["Kennedy Chandler", "Lachlan Olbrich", "Tyler Smith"]);
   });
 
   it("waits for a value on every signing before it drops or swaps anyone", () => {

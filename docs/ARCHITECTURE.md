@@ -299,6 +299,20 @@ When a change alters what a section below says, update the section in the same c
   trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
+- **The Dec 22 audit's batch 1** (HypeSeason, `AUDIT.md`): `lib/bookings.ts` also books a full plan at 8:30 AM on a
+  game day that is not a Sunday and at 6 PM the evening before an early kickoff (O-01), nothing once the NFL week is
+  past the ruleset's last playoff week (`fantasySeasonOver`, R-20), and a late plan run starts four minutes after its
+  cloud read (`latePlanStart`, R-13); `planWeek` returns `questionable` (Questionable starters with their bench
+  replacement) and notes a starter with no row on this week's rank page (`unrankedThisWeek`, D-06);
+  `lib/inactives.ts` turns a T-90's Questionable starters into a push and, with the cloud read on, one more Yahoo read
+  and an "Inactives check" plan run 50 minutes before kickoff (a late check like the T-90; D-01); `lib/yahoo-wake.ts`
+  arms a wake for the task `yahoo-execute-now` on Yahoo alerts with an Approve when `YAHOO_CLOUD=run` and the stored
+  session is usable, and the lock check says when nothing can save an Approve (`cloudCannotAct`, X-02); the PC loop
+  records its checkout (`apps/pc-executor/src/version.ts`, `@fa/db` `executor-version` snapshots) and the watchdog
+  raises "Your PC's Yahoo code is behind" (X-01) and "Your PC's Yahoo loop is not running" (three hours without a pass
+  on a game day, R-07); `checkFreshness(..., { period: true })` holds a lineup run whose rank page is for another
+  week (`ecrOtherWeek`, D-07); `fetchTeamPageAfterSave` reads a save's proof up to three times (X-06);
+  `apps/pc-executor/restart-loop.cmd` updates the PC to `main` and restarts the loop (R-06).
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
   with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
   `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
@@ -413,7 +427,9 @@ When a change alters what a section below says, update the section in the same c
   saved; on the site, every Approve answer (the site, the alert link, the Slack button) adds the same warning when a
   move nothing woke waits for a PC loop that has not run in 20 minutes: `apps/web/lib/wake.ts` `staleExecutorLine`);
   a `plan-and-alert` run held
-  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`). **The watchdog** (audit BUG-080, Nov 2026;
+  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`);
+  the Hawks' lineup runs leave out an exception raised on a FODS move's row (audit X-08: `lib/hawks.ts`
+  `lineupExceptions` over `@fa/db` `openExceptionsExcept`; it holds the FODS moves only). **The watchdog** (audit BUG-080, Nov 2026;
 `lib/watchdog.ts`; since audit R-04, Dec 17 2026, also Gwinnett's booked lineup runs (`gwinnett-lineup` in `WATCHED_RUNS`, its own bookings in its heartbeat) and the baseball feeds (`WATCHED_FEEDS`, one entry a task: `baseball-desk`, `baseball-moves`, `baseball-news`, `baseball-slack`; each heartbeat says when the next run is due, `nextBy`, and whether the run caught a failure, `ok: false`, and told Kyle itself, `told`)): the planner, `plan-and-alert` and `hawks-daily` record a `job-heartbeat` snapshot when they return
 (`withHeartbeat`; the planner's lists what it booked and the errors it caught, and a planner run with errors throws so
 the platform retries it); `scans-dispatch` checks every 15 minutes for a planner not finished by 5:30 AM PT, a booked

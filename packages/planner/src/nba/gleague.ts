@@ -297,6 +297,10 @@ export interface GleaguePolicy {
   swapMargin: number;
 }
 
+/**
+ * The planner's own values, for its tests. They are not Kyle's (his are 10 spots, no two-ways, $15,000, swaps on:
+ * front-office.json `gLeague`), and the worker never falls back to them: every key must be in his file (audit H-09).
+ */
 export const DEFAULT_GLEAGUE_POLICY: GleaguePolicy = {
   fillTo: 8,
   twoWays: 3,
@@ -332,6 +336,11 @@ export interface GleagueRoster {
     name: string;
     /** FODS's tags ("UP/DOWN ELIG": a league-drafted rookie deal). */
     tags: string[];
+    /**
+     * False when My Team was read only from the cap table and no full read shows his tags (audit X-03): a rookie deal
+     * cannot be ruled out, so the plan never drops or switches him.
+     */
+    tagsKnown?: false;
     unit: "g-league" | "two-way";
   }>;
 }
@@ -429,6 +438,28 @@ export interface GleaguePlanInput {
    * plans past them (Dec 8 2026: three swap bids were planned against the same weakest signing, one an hour).
    */
   pendingBids?: ReadonlyMap<string, number>;
+  /**
+   * G-League drops that failed lately (name key to when the row failed), the plan's own or one Kyle named (audit D-03).
+   * The player stays on the list of signings the plan may let go (his failed row keeps him out of new bids only), so the
+   * next hour never turns to the second weakest; and while a failure is newer than My Team's read, no drop goes by
+   * itself and no swap is bid: the unit is not known until FODS is read again.
+   */
+  dropFailed?: ReadonlyMap<string, string>;
+  /**
+   * Why each player in `pending` is left alone (name key to a line Kyle reads), so a "let go" says what is true (audit
+   * D-04: it said a bid "already waits for Kyle" when none did).
+   */
+  pendingWhy?: ReadonlyMap<string, string>;
+  /**
+   * High bids FODS showed the executor when a raise was refused because another team bid again first (name key; audit
+   * D-04): newer than the feed's, the next raise answers that price, not the feed's stale one.
+   */
+  seenHighs?: ReadonlyMap<string, { amount: number; team?: string; at: string }>;
+  /**
+   * Set when FODS's My Team was last read too long ago to plan the unit on (audit R-09): when it was read, for Kyle.
+   * No new bid, swap, drop or two-way switch is planned; a raise on a bid Kyle approved still answers its outbid.
+   */
+  myTeamStale?: string;
 }
 
 /** League-drafted players and rookie deals (FODS's UP/DOWN ELIG), and Peterson: never dropped by the plan. */
@@ -541,11 +572,13 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   // best 2029-30 value first, one per two-way slot not already used or held by a switch waiting on Kyle.
   const date = pacificDay(now);
   const twoWays: PlannedTwoWay[] = [];
-  const isSwitchable = (p: GleagueRoster["players"][number]) => p.unit === "g-league" && !p.tags.some((t) => /UP\/?DOWN/i.test(t));
+  const isSwitchable = (p: GleagueRoster["players"][number]) => p.unit === "g-league" && p.tagsKnown !== false && !p.tags.some((t) => /UP\/?DOWN/i.test(t));
   const waitingSwitches = unit.players.filter((p) => isSwitchable(p) && input.pendingTwoWays?.has(nameKey(p.name))).length;
   const free = Math.max(0, Math.min(unit.twoWay.max, policy.twoWays) - unit.twoWay.used - waitingSwitches);
   if (date > input.twoWayDeadline) {
     if (free) notes.push(`The two-way deadline (${input.twoWayDeadline}) has passed: ${free} two-way slot${free > 1 ? "s" : ""} stay empty this season.`);
+  } else if (free && input.myTeamStale) {
+    // No switch on an old roster (audit R-09): the note below says why.
   } else if (free) {
     const eligible = unit.players
       .filter((p) => isSwitchable(p) && !pending.has(nameKey(p.name)))
@@ -584,14 +617,35 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   // Swaps: the G-League bid signings the plan may let go, weakest first (never a rookie deal, a two-way, Peterson, a
   // player with a row open, or one just won). Off while any of them has no value to rank by.
   const joinedKeys = new Set(unit.joined.map((j) => nameKey(j.player)));
-  const signings = unit.players.filter((p) => p.unit === "g-league" && !neverDropped(p) && !pending.has(nameKey(p.name)));
+  // A failed drop keeps its player on this list (audit D-03): only an open row, or a row of another kind, takes him off.
+  const failed = input.dropFailed ?? new Map<string, string>();
+  const signings = unit.players.filter((p) => {
+    const k = nameKey(p.name);
+    return p.unit === "g-league" && p.tagsKnown !== false && !neverDropped(p) && (!pending.has(k) || (failed.has(k) && !input.pendingTwoWays?.has(k)));
+  });
+  const untagged = unit.players.filter((p) => p.unit === "g-league" && p.tagsKnown === false).map((p) => p.name);
+  if (untagged.length && (policy.autoSwap || policy.twoWays > 0)) notes.push(`My Team was last read from the cap table, which does not show a rookie deal: ${untagged.join(", ")} ${untagged.length > 1 ? "are" : "is"} never dropped or switched by the plan until a full My Team read shows ${untagged.length > 1 ? "their contracts" : "his contract"}.`);
   const swappable = signings.filter((p) => !joinedKeys.has(nameKey(p.name)));
   const unranked = swappable.filter((p) => scoreOf(nameKey(p.name)) === undefined).map((p) => p.name);
-  const swapPool = policy.autoSwap && !unranked.length ? swappable.sort((x, y) => scoreOf(nameKey(x.name))! - scoreOf(nameKey(y.name))!) : [];
+  // A drop that failed after My Team's read: the unit is not known, so nothing is dropped or swapped by itself until
+  // FODS is read again (audit D-03: an hour later the second weakest used to go, with no Approve).
+  const readAtMs = input.roster.readAt ? Date.parse(input.roster.readAt) : undefined;
+  const dropHeld = unit.players
+    .filter((p) => {
+      const at = failed.get(nameKey(p.name));
+      return at !== undefined && (readAtMs === undefined || Date.parse(at) > readAtMs);
+    })
+    .map((p) => p.name);
+  const stale = input.myTeamStale;
+  if (stale) notes.push(`FODS's My Team was last read ${stale}: no new bid, swap, drop or two-way switch is planned on a roster that old; raises on bids you approved still answer their outbids. The nightly read tries again.`);
+  const swapPool = policy.autoSwap && !unranked.length && !dropHeld.length && !stale ? swappable.sort((x, y) => scoreOf(nameKey(x.name))! - scoreOf(nameKey(y.name))!) : [];
   if (policy.autoSwap && unranked.length) notes.push(`Swaps wait for a value on ${unranked.join(", ")} (the next free-agent list has it).`);
+  if (policy.autoSwap && dropHeld.length) notes.push(`The drop of ${dropHeld.join(", ")} did not go through: no G-League drop goes by itself and no swap is bid until FODS's My Team is read again (each night); to choose the drop yourself, name a drop (front-office.json gLeague.drop).`);
   // Spots past FODS's cap the unit already owes (a win posted, a Hawks bid leading while full) come first.
   let swapsUsed = Math.max(0, usedAfter + held - unit.gLeague.max);
   const swapTarget = (key: string): { against: GleagueRoster["players"][number]; need: number } | { refuse: string } => {
+    if (policy.autoSwap && dropHeld.length) return { refuse: `no G-League spot left, and no swap until My Team is read again after the failed drop of ${dropHeld.join(", ")}` };
+    if (stale) return { refuse: `no G-League spot left, and no swap while My Team's last read is ${stale}` };
     const against = swapPool[swapsUsed];
     if (!against) return { refuse: policy.autoSwap ? "no G-League spot left, and no bid signing left to swap out" : "no G-League spot left" };
     const mine = scoreOf(key);
@@ -609,12 +663,16 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     // Never into a window that has passed, whatever its status says, and one answer a player (audit B-11).
     if (Date.parse(a.closesAt) <= now.getTime() || bids.some((b) => b.key === a.key)) continue;
     const c = byKey.get(a.key);
-    const amount = a.high.amount + policy.raiseStep;
+    // The executor saw a higher bid than the feed has yet (a raise it refused, nothing posted): answer that one.
+    const seen = input.seenHighs?.get(a.key);
+    const high = seen && seen.amount > a.high.amount && Date.parse(seen.at) > Date.parse(a.high.at) ? { team: seen.team ?? "another team", amount: seen.amount } : a.high;
+    const amount = high.amount + policy.raiseStep;
     const s = standing.find((x) => x.player === a.player);
     const cap = bidCap(a.player, policy);
     const games = c?.nbaGames?.games;
     const swap = hardSpots <= 0 ? swapTarget(a.key) : undefined;
-    const refuse = policy.exclude.some((x) => nameKey(x) === a.key) ? "ruled out by Kyle" : games !== undefined && games >= GLEAGUE_MAX_NBA_GAMES ? `${games} NBA games` : amount > cap ? `the next bid (${usd(amount)}) is over the ${usd(cap)} cap` : amount > spendable ? `the next bid (${usd(amount)}) would pass the ${usd(policy.seasonSpend)} season limit` : swap && "refuse" in swap ? swap.refuse : openBids >= policy.maxOpenBids ? `${policy.maxOpenBids} bids already open` : pending.has(a.key) ? "a bid on him already waits for Kyle" : undefined;
+    const refuse = policy.exclude.some((x) => nameKey(x) === a.key) ? "ruled out by Kyle" : games !== undefined && games >= GLEAGUE_MAX_NBA_GAMES ? `${games} NBA games` : amount > cap ? `the next bid (${usd(amount)}) is over the ${usd(cap)} cap` : amount > spendable ? `the next bid (${usd(amount)}) would pass the ${usd(policy.seasonSpend)} season limit` : swap && "refuse" in swap ? swap.refuse : openBids >= policy.maxOpenBids ? `${policy.maxOpenBids} bids already open` : pending.has(a.key) ? (input.pendingWhy?.get(a.key) ?? "a G-League row for him is open or ended lately") : undefined;
+    if (s && high !== a.high) s.high = high.amount;
     if (refuse) {
       if (s) s.note = `let go: ${refuse}`;
       continue;
@@ -622,7 +680,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     const fodsId = a.fodsId ?? c?.fodsId;
     const swapFor = swap && "against" in swap ? swap.against.name : undefined;
     if (swapFor) swapsUsed++;
-    bids.push({ player: a.player, key: a.key, ...(fodsId ? { fodsId } : {}), amount, kind: "raise", closesAt: closes, competeValue: valueOf(a.key) ?? 0, why: `outbid by ${a.high.team} (${usd(a.high.amount)}); ${usd(amount)} is inside the ${usd(cap)} cap${cap > policy.maxBid ? " (a must-have)" : ""}${swapFor ? `; if he is won, ${swapFor} (the weakest signing) is dropped by itself` : ""}`, ...(swapFor ? { swapFor } : {}) });
+    bids.push({ player: a.player, key: a.key, ...(fodsId ? { fodsId } : {}), amount, kind: "raise", closesAt: closes, competeValue: valueOf(a.key) ?? 0, why: `outbid by ${high.team} (${usd(high.amount)}${high !== a.high ? ", as FODS showed it" : ""}); ${usd(amount)} is inside the ${usd(cap)} cap${cap > policy.maxBid ? " (a must-have)" : ""}${swapFor ? `; if he is won, ${swapFor} (the weakest signing) is dropped by itself` : ""}`, ...(swapFor ? { swapFor } : {}) });
     spendable -= amount;
     spots--;
     hardSpots--;
@@ -635,7 +693,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const score = (x: GleagueCandidate) => x.competeValue * (1 + policy.youthWeight * Math.max(0, 25 - (x.age ?? 25)));
   const ranked = [...input.candidates].sort((a, b) => score(b) - score(a));
   const skipped: string[] = [];
-  for (const c of ranked) {
+  for (const c of stale ? [] : ranked) {
     if (openBids >= policy.maxOpenBids) break;
     const full = spots <= 0 || hardSpots <= 0;
     if (full && (!policy.autoSwap || !swapPool[swapsUsed])) break;
@@ -688,6 +746,8 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const overNow = usedAfter - unit.gLeague.max;
   if (overNow > 0) {
     if (!policy.autoSwap) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: name a drop (front-office.json gLeague.drop).`);
+    else if (dropHeld.length) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: no drop by itself while the failed drop of ${dropHeld.join(", ")} waits for My Team's next read.`);
+    else if (stale) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: no drop by itself until My Team is read again.`);
     else {
       const out = swapPool.filter((p) => p.id).slice(0, overNow);
       for (const p of out) drops.push({ player: p.name, fodsId: p.id, ...(valueOf(nameKey(p.name)) !== undefined ? { competeValue: valueOf(nameKey(p.name))! } : {}), why: `the unit is ${usedAfter} of ${unit.gLeague.max} after ${unit.joined.length ? unit.joined.map((j) => j.player).join(", ") : "a win"}; he is the weakest G-League bid signing (about ${Math.round(valueOf(nameKey(p.name)) ?? 0).toLocaleString("en-US")} points projected in 2029-30), no salary and no dead money (Kyle, Dec 7: "auto drop the worst player")` });
@@ -718,21 +778,34 @@ export function lastBidDay(deadline: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Kyle's push for the bids and switches waiting on him. */
-export function gleaguePlanPush(plan: GleaguePlan): { title: string; body: string } | undefined {
+/**
+ * Kyle's push for the plan's moves: the ones waiting on him counted "to approve", the ones that go by themselves (a
+ * drop after a win; a raise in `opts.auto`, by name key: the worker's, which knows the level) said as such (audit U-06:
+ * an auto raise was counted "to approve ... nothing is placed without it" while it was already on its way).
+ */
+export function gleaguePlanPush(plan: GleaguePlan, opts: { auto?: ReadonlySet<string> } = {}): { title: string; body: string } | undefined {
   const drops = plan.drops ?? [];
   if (!plan.bids.length && !plan.twoWays.length && !drops.length) return undefined;
+  const alone = plan.bids.filter((b) => opts.auto?.has(b.key));
+  const toApprove = plan.bids.filter((b) => !opts.auto?.has(b.key));
   const parts: string[] = [];
-  if (plan.bids.length) parts.push(`${plan.bids.length} bid${plan.bids.length > 1 ? "s" : ""}`);
+  if (toApprove.length) parts.push(`${toApprove.length} bid${toApprove.length > 1 ? "s" : ""}`);
   if (plan.twoWays.length) parts.push(`${plan.twoWays.length} two-way switch${plan.twoWays.length > 1 ? "es" : ""}`);
   const lines = [
     ...drops.map((d) => `• Dropping ${d.player} by itself: ${d.why}.`),
-    ...plan.bids.map((b) => `• Bid ${usd(b.amount)} on ${b.player}: ${b.why}.`),
+    ...alone.map((b) => `• Raising to ${usd(b.amount)} on ${b.player} by itself (your rule): ${b.why}.`),
+    ...toApprove.map((b) => `• Bid ${usd(b.amount)} on ${b.player}: ${b.why}.`),
     ...plan.twoWays.map((t) => `• Two-way: ${t.player}: ${t.why}.`),
     `G League: ${plan.spots.used} of ${plan.spots.max} spots${plan.spots.switching ? ` (${plan.spots.used - plan.spots.switching} after the two-way switches)` : ""}, ${plan.spots.leading} leading bid${plan.spots.leading === 1 ? "" : "s"}; ${usd(plan.money.spendable)} left to bid under the ${usd(plan.money.limit)} season limit.`,
-    ...(plan.bids.length || plan.twoWays.length ? ["Approve each on the to-do; nothing is placed on FODS without it."] : []),
+    ...(toApprove.length || plan.twoWays.length ? [alone.length || drops.length ? "Approve the others on the to-do; nothing else is placed on FODS without it." : "Approve each on the to-do; nothing is placed on FODS without it."] : []),
+    ...(alone.length ? [`The raise${alone.length > 1 ? "s go" : " goes"} to FODS by itself (your rule: an outbid on a bid you approved is answered, up to the cap).`] : []),
     ...(drops.length ? ["The drop goes to FODS by itself (your rule: a win past 10 drops the weakest bid signing, never a rookie deal)."] : []),
   ];
-  const title = parts.length ? `Hawks G League: ${parts.join(" and ")} to approve${drops.length ? `; dropping ${drops.map((d) => d.player).join(", ")}` : ""}` : `Hawks G League: dropping ${drops.map((d) => d.player).join(", ")} after a win`;
+  const byItself = [...alone.map((b) => `raising ${b.player} to ${usd(b.amount)}`), ...drops.map((d) => `dropping ${d.player}`)];
+  const title = parts.length
+    ? `Hawks G League: ${parts.join(" and ")} to approve${byItself.length ? `; ${byItself.join(", ")} by itself` : ""}`
+    : alone.length
+      ? `Hawks G League: ${byItself.join(", ")} by itself`
+      : `Hawks G League: dropping ${drops.map((d) => d.player).join(", ")} after a win`;
   return { title, body: lines.join("\n") };
 }

@@ -14,12 +14,12 @@
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy, pacificStamp } from "@fa/core";
-import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
+import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
-import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, openFantrax } from "../lib/hawks";
+import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, lineupExceptions, openFantrax } from "../lib/hawks";
 import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
@@ -79,7 +79,8 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const [league] = await db.select().from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
   if (!league) return report;
   const settings = (league.settings ?? {}) as LeagueSettings;
-  const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
+  // A FODS move's unconfirmed write holds the FODS moves, not the lineups (audit X-08).
+  const blocking = await lineupExceptions(db, HAWKS_LEAGUE_ID);
   const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
   // Every row's history in one query (audit H-05): the order here, and who submitted each row below.

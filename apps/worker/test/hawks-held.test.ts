@@ -156,6 +156,38 @@ describe("Hawks exceptions are heard (audit BUG-005)", () => {
   });
 });
 
+describe("a FODS move's unconfirmed write holds the FODS moves, not the lineups (audit X-08)", () => {
+  const bounce = () => {
+    throw new LoginRequiredError("redirected to /login");
+  };
+  it("an unconfirmed G-League drop leaves the approved lineup to run; one on no row or on a lineup still holds it", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db, { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 });
+    const drop = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: day }, type: "gleague_drop", payload: { player: "Flowers" }, actor: "planner:gleague" });
+    const fods = await raiseException(db, { leagueId: "hawks", actionId: drop.action.id, kind: "unverified-write", message: "The drop of Flowers was sent to FODS but the re-read did not show him gone" });
+    // Past the hold: the executor reaches Fantrax (here a sign-in bounce, so nothing is posted).
+    const r1 = await executeHawksSubmitted(db, { client: bounce, now: noon });
+    expect(r1.results).toEqual([{ actionId: id, outcome: "skipped", note: "login required" }]);
+    expect(r1.blocking).toEqual([]);
+    // The FODS moves still read it as holding them.
+    expect((await openExceptions(db, "hawks")).map((e) => e.id)).toContain(fods.id);
+    // A stop on no row (the sign-in bounce just raised) holds the lineups as before.
+    const r2 = await executeHawksSubmitted(db, { client: bounce, now: new Date("2026-10-21T19:15:00Z") });
+    expect(r2.results[0]!.note).toMatch(/^open exception\(s\) block automation: login-required$/);
+    await close();
+  });
+
+  it("an unconfirmed lineup write still holds the lineups", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db, { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 });
+    await raiseException(db, { leagueId: "hawks", actionId: id, kind: "unverified-write", message: "A lineup was posted to Fantrax but could not be confirmed" });
+    const r = await executeHawksSubmitted(db, { client: bounce, now: noon });
+    expect(r.results[0]!.note).toMatch(/^open exception\(s\) block automation: unverified-write$/);
+    expect(await status(db, id)).toBe("submitted");
+    await close();
+  });
+});
+
 describe("only the newest approved lineup of a day runs (audit BUG-056)", () => {
   it("an older approved row of the same day is closed unsent; another day's row is left to its own rules", async () => {
     const { db, close } = await setup();
