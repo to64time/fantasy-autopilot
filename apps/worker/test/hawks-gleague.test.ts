@@ -282,6 +282,61 @@ describe("the G-League run", () => {
     }
   });
 
+  it("a raise FODS refused because another team bid again first is planned again from FODS's price, not left for 3 days (audit D-04)", async () => {
+    const { db, close } = await setup({ gleague_bid: "recommend", two_way: "recommend" });
+    try {
+      const feed = [
+        { id: "r1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "r2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x\n:rotating_light: *Atlanta Hawks* you've been outbid on *Tobi Lawal*", channelName: "gleaguebidding" },
+      ];
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: NOW, policy, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p), start: async () => undefined };
+      const first = await planGleagueRun(db, deps);
+      expect(first.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 3_000, "raise"]]);
+      // Sacramento bid $4,000 before the executor opened the page: the minimum is $5,000, nothing is posted.
+      const kings = lawalPage
+        .replace('<span style="color: var(--tc-text-faint);">—</span></td>', "$4,000</td>")
+        .replace('<span style="color: var(--tc-text-faint);">no bids</span>', "Sacramento Kings")
+        .replace("'29af8f2a-a889-4b82-b1b8-f802ad41896d',  0 )", "'29af8f2a-a889-4b82-b1b8-f802ad41896d',  4000 )");
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: kings });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject({ outcome: "failed", posted: false, note: expect.stringMatching(/the high bid is now \$4,000 \(Sacramento Kings\)/) });
+      expect(browser.posts).toEqual([]);
+      // The feed has not caught up yet: the next hour answers the $4,000 FODS showed, inside the $5,000 cap.
+      const next = await planGleagueRun(db, { ...deps, now: new Date(NOW.getTime() + 3_600_000) });
+      expect(next.plan?.bids.map((b) => [b.player, b.amount, b.kind])).toEqual([["Tobi Lawal", 5_000, "raise"]]);
+      expect(next.plan?.bids[0]?.why).toMatch(/outbid by Sacramento Kings \(\$4,000, as FODS showed it\)/);
+      expect(next.plan?.standing.find((s) => s.player === "Tobi Lawal")).toMatchObject({ status: "outbid", high: 4_000 });
+      expect((await bids(db)).map((b) => [(b.payload as { amount: number }).amount, b.status])).toEqual([
+        [3_000, "failed"],
+        [5_000, "submitted"],
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a player left alone says why: never that a bid waits for Kyle when none does (audit D-04)", async () => {
+    const { db, close } = await setup();
+    try {
+      const feed = [
+        { id: "w1", at: "2026-12-07T01:40:00Z", text: ":money_with_wings: *Atlanta Hawks* bid $1,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+        { id: "w2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
+      ];
+      await planGleagueRun(db, { now: NOW, policy, messages: feed, notify: async () => undefined, start: async () => undefined });
+      // The raise fails for a reason that is not the price (no budget table on the page): the player is left for a while.
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage.replace("Your G-League Budget", "Your Budget") });
+      await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      const next = await planGleagueRun(db, { now: new Date(NOW.getTime() + 3_600_000), policy, messages: feed, notify: async () => undefined });
+      expect(next.plan?.bids).toEqual([]);
+      const note = next.plan?.standing.find((s) => s.player === "Tobi Lawal")?.note ?? "";
+      expect(note).toMatch(/^let go: a bid on him failed lately \(FODS's G-League budget table could not be read/);
+      expect(note).not.toMatch(/waits for Kyle/);
+    } finally {
+      await close();
+    }
+  });
+
   it("fails an approved bid FODS refuses, and leaves the player out of the plan for a while", async () => {
     const { db, close } = await setup();
     try {

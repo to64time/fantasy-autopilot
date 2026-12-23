@@ -436,6 +436,16 @@ export interface GleaguePlanInput {
    * itself and no swap is bid: the unit is not known until FODS is read again.
    */
   dropFailed?: ReadonlyMap<string, string>;
+  /**
+   * Why each player in `pending` is left alone (name key to a line Kyle reads), so a "let go" says what is true (audit
+   * D-04: it said a bid "already waits for Kyle" when none did).
+   */
+  pendingWhy?: ReadonlyMap<string, string>;
+  /**
+   * High bids FODS showed the executor when a raise was refused because another team bid again first (name key; audit
+   * D-04): newer than the feed's, the next raise answers that price, not the feed's stale one.
+   */
+  seenHighs?: ReadonlyMap<string, { amount: number; team?: string; at: string }>;
 }
 
 /** League-drafted players and rookie deals (FODS's UP/DOWN ELIG), and Peterson: never dropped by the plan. */
@@ -632,12 +642,16 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     // Never into a window that has passed, whatever its status says, and one answer a player (audit B-11).
     if (Date.parse(a.closesAt) <= now.getTime() || bids.some((b) => b.key === a.key)) continue;
     const c = byKey.get(a.key);
-    const amount = a.high.amount + policy.raiseStep;
+    // The executor saw a higher bid than the feed has yet (a raise it refused, nothing posted): answer that one.
+    const seen = input.seenHighs?.get(a.key);
+    const high = seen && seen.amount > a.high.amount && Date.parse(seen.at) > Date.parse(a.high.at) ? { team: seen.team ?? "another team", amount: seen.amount } : a.high;
+    const amount = high.amount + policy.raiseStep;
     const s = standing.find((x) => x.player === a.player);
     const cap = bidCap(a.player, policy);
     const games = c?.nbaGames?.games;
     const swap = hardSpots <= 0 ? swapTarget(a.key) : undefined;
-    const refuse = policy.exclude.some((x) => nameKey(x) === a.key) ? "ruled out by Kyle" : games !== undefined && games >= GLEAGUE_MAX_NBA_GAMES ? `${games} NBA games` : amount > cap ? `the next bid (${usd(amount)}) is over the ${usd(cap)} cap` : amount > spendable ? `the next bid (${usd(amount)}) would pass the ${usd(policy.seasonSpend)} season limit` : swap && "refuse" in swap ? swap.refuse : openBids >= policy.maxOpenBids ? `${policy.maxOpenBids} bids already open` : pending.has(a.key) ? "a bid on him already waits for Kyle" : undefined;
+    const refuse = policy.exclude.some((x) => nameKey(x) === a.key) ? "ruled out by Kyle" : games !== undefined && games >= GLEAGUE_MAX_NBA_GAMES ? `${games} NBA games` : amount > cap ? `the next bid (${usd(amount)}) is over the ${usd(cap)} cap` : amount > spendable ? `the next bid (${usd(amount)}) would pass the ${usd(policy.seasonSpend)} season limit` : swap && "refuse" in swap ? swap.refuse : openBids >= policy.maxOpenBids ? `${policy.maxOpenBids} bids already open` : pending.has(a.key) ? (input.pendingWhy?.get(a.key) ?? "a G-League row for him is open or ended lately") : undefined;
+    if (s && high !== a.high) s.high = high.amount;
     if (refuse) {
       if (s) s.note = `let go: ${refuse}`;
       continue;
@@ -645,7 +659,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     const fodsId = a.fodsId ?? c?.fodsId;
     const swapFor = swap && "against" in swap ? swap.against.name : undefined;
     if (swapFor) swapsUsed++;
-    bids.push({ player: a.player, key: a.key, ...(fodsId ? { fodsId } : {}), amount, kind: "raise", closesAt: closes, competeValue: valueOf(a.key) ?? 0, why: `outbid by ${a.high.team} (${usd(a.high.amount)}); ${usd(amount)} is inside the ${usd(cap)} cap${cap > policy.maxBid ? " (a must-have)" : ""}${swapFor ? `; if he is won, ${swapFor} (the weakest signing) is dropped by itself` : ""}`, ...(swapFor ? { swapFor } : {}) });
+    bids.push({ player: a.player, key: a.key, ...(fodsId ? { fodsId } : {}), amount, kind: "raise", closesAt: closes, competeValue: valueOf(a.key) ?? 0, why: `outbid by ${high.team} (${usd(high.amount)}${high !== a.high ? ", as FODS showed it" : ""}); ${usd(amount)} is inside the ${usd(cap)} cap${cap > policy.maxBid ? " (a must-have)" : ""}${swapFor ? `; if he is won, ${swapFor} (the weakest signing) is dropped by itself` : ""}`, ...(swapFor ? { swapFor } : {}) });
     spendable -= amount;
     spots--;
     hardSpots--;

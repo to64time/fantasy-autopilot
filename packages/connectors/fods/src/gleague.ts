@@ -170,7 +170,15 @@ export interface PlaceBidInput {
 
 export type PlaceBidResult =
   | { outcome: "confirmed"; posted: boolean; playerId: string; amount: number; expires?: string; verifiedAt: Date; note: string }
-  | { outcome: "failed"; posted: boolean; playerId?: string; reason: string; detail?: unknown };
+  | {
+      outcome: "failed";
+      posted: boolean;
+      playerId?: string;
+      reason: string;
+      detail?: unknown;
+      /** Another team bid again before this one went: FODS's high bid when the page was read (nothing posted; audit D-04). */
+      priceMoved?: { high: number; leader?: string };
+    };
 
 /**
  * Bid on one G-League free agent for the Hawks. Read the page (searched by name) first: nothing is posted when free
@@ -195,7 +203,7 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   }
   const min = row.high + GLEAGUE_STEP;
   if (input.amount % GLEAGUE_STEP !== 0) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is not in $1,000 steps; nothing was posted` };
-  if (input.amount < min) return { outcome: "failed", posted: false, playerId: row.id, reason: `the high bid is now $${row.high.toLocaleString("en-US")} (${row.leader ?? "no leader"}): the minimum is $${min.toLocaleString("en-US")}, over the approved $${input.amount.toLocaleString("en-US")}; nothing was posted`, detail: { high: row.high, leader: row.leader } };
+  if (input.amount < min) return { outcome: "failed", posted: false, playerId: row.id, reason: `the high bid is now $${row.high.toLocaleString("en-US")} (${row.leader ?? "no leader"}): the minimum is $${min.toLocaleString("en-US")}, over the approved $${input.amount.toLocaleString("en-US")}; nothing was posted`, detail: { high: row.high, leader: row.leader }, priceMoved: { high: row.high, ...(row.leader ? { leader: row.leader } : {}) } };
   if (input.amount > input.maxAmount) return { outcome: "failed", posted: false, playerId: row.id, reason: `$${input.amount} is over the $${input.maxAmount} cap; nothing was posted` };
   // No budget table on the page is no room (audit B-27): the bid is never sent unchecked against FODS's own count.
   if (!before.budget) return { outcome: "failed", posted: false, playerId: row.id, reason: "FODS's G-League budget table could not be read on the page; nothing was posted" };

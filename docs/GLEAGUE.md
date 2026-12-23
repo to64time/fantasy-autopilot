@@ -87,6 +87,10 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   on the list of signings the plan may let go (`dropFailures` → `planGleague` `dropFailed`), so the next hour never
   turns to the second weakest. While the failure is newer than My Team's read, nothing is dropped and no swap is bid by
   itself; the failure's push says so once. After the next My Team read the weakest is tried again from that read.
+- **A raise refused because the price moved is answered again** (D-04): when another team bid again before the executor
+  opened the page (nothing posted), the failure keeps the high bid FODS showed (`priceMoved`), the player is not left
+  alone for three days, and the next hour raises over that price, inside the cap. "Already been won" and Kyle's Reject
+  still leave him alone. Every "let go" says why in true words (`pendingDetail`), never "a bid waits for Kyle" unless one does.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
