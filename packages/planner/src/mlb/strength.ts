@@ -100,6 +100,14 @@ export function valueOf(values: MlbValuesFile, p: Pick<BaseballRosterPlayer, "id
   return values.freeAgents[playerNameKey(p.name)];
 }
 
+/**
+ * The lineup the values count (audit H-10: tied by tests to `leagues/baseball/ruleset.v1.json`, to the Python model's
+ * copy in `mlb/src/fa_mlb/league.py` and to the writer's slots). The hitters and relievers are the ruleset's daily
+ * starters; the six starters are the season's count (the CBA's six on the 26-man, `lineups.json` `callUps.spMax`),
+ * not the day's SP slots (2 in the ruleset, 1 in FODS's page footnote: a question for Justin). If he answers 1, a day
+ * holds fewer starts than six starters make and the values overrate starters: a change here reruns the value files and
+ * the bid list.
+ */
 export const HIT_SLOTS = ["C", "1B", "2B", "SS", "3B", "OF", "OF", "OF", "UT"] as const;
 export const SP_SLOTS = 6;
 export const RP_SLOTS = 4;

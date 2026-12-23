@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertAllowedWrite,
   BASEBALL_LINEUP_SUBMIT_URL,
+  BASEBALL_STARTING_SLOTS,
   baseballLineupProblems,
   baseballLineupUrl,
   baseballMoveProblems,
@@ -330,5 +331,12 @@ describe("roster moves", () => {
     expect(r).toMatchObject({ outcome: "failed", posted: false });
     if (r.outcome === "failed") expect(r.detail).toEqual(["the 40-man is full (40/40): make room before activating"]);
     expect(b.posts).toHaveLength(0);
+  });
+});
+
+describe("the writer's slots against the ruleset (audit H-10)", () => {
+  it("are the ruleset's starting slots, so a slot the ruleset adds is never skipped by the save", () => {
+    const ruleset = JSON.parse(readFileSync(new URL("../../../../leagues/baseball/ruleset.v1.json", import.meta.url), "utf8")) as { roster: { starters: Array<{ slot: string }> } };
+    expect([...BASEBALL_STARTING_SLOTS].sort()).toEqual(ruleset.roster.starters.map((s) => s.slot).sort());
   });
 });

@@ -169,7 +169,10 @@ field, where a type cast let it run on as missing numbers.
 - **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
   (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.
-- **The SP count** (1 or 2) waits on Justin.
+- **The SP count** (1 or 2) waits on Justin. The values count six starters, the season's count (the CBA's six on the
+  26-man), beside the ruleset's daily hitters and four relievers; tests tie that copy, the Python model's
+  (`mlb/src/fa_mlb/league.py`), the writer's slots and the site's slot order to `ruleset.v1.json` (audit H-10). If
+  Justin answers 1, the values overrate starters: the value files and the bid list are rerun then.
 - **Two-way players** take the larger of their hitting and pitching value in one slot.
 
 ## Files
