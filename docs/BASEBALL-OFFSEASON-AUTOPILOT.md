@@ -16,15 +16,15 @@ what he asked for. Nothing is ever posted in the league's Slack.
 - `bids`: in order, each with `years` (FODS's form takes 1-5), the opening `aav`, the `walkAwayAav` (the most a raise
   may reach), a `role` and `open` (now, or answer: wait for another team's bid, answered a point over it, and open at
   the plan's price from `lateFrom` if nobody bids). Written by the free-agent bid strategy (`fa-mlb bids
-  --write-plan`, `docs/BASEBALL-FA-BIDS.md`, Dec 16 2026, with Kyle's Sale swap, refit for his four depth tenders):
-  Sale 2y $16.53M and Arozarena 5y $11.69M now; Happ, Bednar, Hernandez and Civale answer (primaries); Bohm, Crawford
-  and Yandy Diaz (backups). The Dec 11 list is kept in
-  `fixtures/baseball/offseason-moves-2026-12-11.json` for the worker's tests.
+  --write-plan`, `docs/BASEBALL-FA-BIDS.md`), which rewrites it whenever the list changes: **the targets, their prices
+  and their timing are only in the file**, so read them there and never from this page (audit B-05: the list once
+  written here went stale). The Dec 11 list is kept in `fixtures/baseball/offseason-moves-2026-12-11.json` for the
+  worker's tests.
 - `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($30M since his card of Dec 16 2026, 8:56 PM PST; $20M before): a **$274M ceiling**.
 - `restructure`: Woodruff, $14,500,000 from 2027 to 2031 (half of his 2027 $29,014,448 is $14,507,224; FODS takes
   $10,000 steps), `decided: true` on Kyle's card.
-- `tenders`: the planner's calls (tender 7, non-tender 11, decline 6, match-or-decline 2) with the salary each tender
-  is expected to cost.
+- `tenders`: the planner's calls (tender, non-tender, decline, match-or-decline) with the salary each tender is
+  expected to cost; the list and its counts are in the file.
 - `activeUntil`: the last offseason day, **2027-03-23** (MLB's 2027 season opens Wed Mar 24; the CBA allows
   restructures only in the offseason, and in-season free agency is one-year deals, which are the pickups' job). Move it
   when Justin sets the league's 2027 dates.
@@ -63,8 +63,8 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     after k primaries are lost.
   - A bid opens at the plan's price, or **one point over the high bid** when that is higher (CBA: a raise is at least
     a point), at the plan's years, and only while the price stays at or under `walkAwayAav`. Points = years × the AAV
-    in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: Arozarena's
-    5 × 18.27 × 1.2 = 109.62.
+    in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: 5 years at
+    $18.27M is 5 × 18.27 × 1.2 = 109.62 (an example, not the plan's price).
   - Every bid must leave FODS's payroll, plus the tenders not yet in dollars, plus the bids already out, plus the bids
     ahead of it, under the $274M ceiling. Otherwise it waits.
   - An ask still waiting for his tap that another team's bid has passed since is withdrawn (cancelled by
