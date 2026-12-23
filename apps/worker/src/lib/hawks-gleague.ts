@@ -189,7 +189,10 @@ export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefine
     .filter((u) => u.unit === "g-league" || u.unit === "two-way")
     // No tag list is "not known" (a cap-table stand-in with no real read of him: `gleagueMyTeam`), never "no tags".
     .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: Array.isArray(c.tags) ? c.tags : [], ...(Array.isArray(c.tags) ? {} : { tagsKnown: false as const }), unit: u.unit as "g-league" | "two-way" })));
-  const budget = read?.page.budget?.budget ?? page.gLeagueBudget;
+  // What is left: FODS's "Available" plus what its leading bids hold ("Committed"), never more than its "Budget" (audit
+  // D-25: if "Budget" is the season's allotment and does not fall after a win, it alone left the spent money at $0).
+  const t = read?.page.budget;
+  const budget = t ? Math.min(t.budget, t.available + t.committed) : page.gLeagueBudget;
   if (budget === undefined) return undefined;
   return { ...(readAt ? { readAt: readAt.toISOString() } : {}), gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
 }

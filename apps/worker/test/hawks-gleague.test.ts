@@ -66,6 +66,11 @@ const bids = (db: Db) => db.select().from(actions).where(and(eq(actions.leagueId
 describe("the G-League run", () => {
   it("reads the roster and the candidates from the stored reads", () => {
     expect(rosterFrom(myTeam, read as never)).toMatchObject({ gLeague: { used: 4, max: 10 }, twoWay: { used: 0, max: 3 }, budget: 100_000 });
+    // What is left is Available plus Committed, never more than Budget (audit D-25): FODS's "Budget" may stay at the
+    // season's $100,000 after wins, or fall by what they cost.
+    const withBudget = (budget: Record<string, number>) => ({ ...read, page: { ...read.page, budget: { team: "Atlanta Hawks", ...budget } } }) as never;
+    expect(rosterFrom(myTeam, withBudget({ budget: 100_000, committed: 4_000, available: 66_000 }))?.budget).toBe(70_000);
+    expect(rosterFrom(myTeam, withBudget({ budget: 93_000, committed: 2_000, available: 91_000 }))?.budget).toBe(93_000);
     expect(candidatesFrom(freeAgents as never, read as never)).toEqual([
       { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
       { name: "Killian Hayes", competeValue: 249, perGame: 4, age: 24 },

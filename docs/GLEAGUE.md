@@ -102,6 +102,9 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   player's tags come from the newest full My Team read that lists him; a player no full read lists has no tags
   (`tagsKnown: false`), so the plan never drops or switches him (and says so), a named drop for him is skipped, and the
   send-time checks (`dropBlocked`, `twoWayBlocked`) refuse him.
+- **What is left to bid** (D-25): from FODS's G-League page it is "Available" plus "Committed" (the leading bids),
+  never more than "Budget", so the money line and the season limit hold whether FODS's "Budget" falls after a win or
+  stays at the season's $100,000.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
