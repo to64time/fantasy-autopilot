@@ -92,6 +92,24 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
   let client: FantraxClient | undefined;
+  // The writer here saves on Fantrax only (audit X-13): once the registry has the league on another site (the move to
+  // FODS), a save here would land on a lineup that no longer counts and still read back as confirmed. So every approved
+  // row ends failed, unsent, and Kyle is told once, until a session wires the FODS writer (its player ids need the
+  // Fantrax-to-FODS crosswalk). The date of the move is a question for Memphis.
+  if (league.platform !== "fantrax") {
+    const site = league.platform === "fods" ? "FODS" : league.platform;
+    const message = `The Hawks' league is on ${site} in the registry, but the Hawks' lineup writer saves only on Fantrax: approved lineups are not run, so nothing is saved anywhere. Set the lineup on ${site} by hand; a chat on the repo wires the ${site} writer before lineups run again.`;
+    for (const a of queue) {
+      report.considered++;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `not run: ${message}` });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: `not run: the league is on ${site}, the writer saves on Fantrax only` });
+    }
+    if (queue.length) {
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "lineup-platform", message, blocks: false });
+      report.raised.push({ id: raised.id, kind: "lineup-platform", created: raised.created, push: { title: `Hawks: lineups are on ${site}, the writer is not`, body: message } });
+    }
+    return report;
+  }
   for (const a of queue) {
     report.considered++;
     const skip = (note: string) => report.results.push({ actionId: a.id, outcome: "skipped", note });

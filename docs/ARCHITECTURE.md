@@ -472,7 +472,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `hawks-execute-now`; `hawks-grade` (6 AM PT) first expires every Hawks lineup row of a day already over that is still
   open (`expirePastLineups`, actor `policy`, the NFL's `expireOpen` for a day; Nov 30 2026), then grades past days once
   their box scores are in; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
-  shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
+  shared `hawks-executor` limit, a push per settled move (its lineup writer is Fantrax's only: once the registry has the
+  Hawks on another platform, each approved lineup ends failed unsent and a non-blocking `lineup-platform` exception
+  tells Kyle once, audit X-13): Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
   site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
   a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
@@ -1539,7 +1541,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
   the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
-  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`.
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
+  `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
@@ -1635,9 +1638,12 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 ### Gwinnett's lineups and pickups (Dec 11 2026; `docs/BASEBALL-LINEUPS.md`)
 - `@fa/connector-fods` `baseball-lineup.ts`: `parseBaseballLineupPage` (FODS's `/baseball/lineup` form: team, date,
   each row's `slot[<uuid>]` select, eligible slots, locked rows after first pitch, MINORS rows unmovable, the caps from
-  the page's footnote), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
+  the page's footnote; since audit X-04 it fails closed: any lock sign in a row (a `locked` class on it or anything in
+  it, a lock icon, a disabled select, a hidden slot input, `data-locked`) is `locked`, any IL/IR tag, class or slot is
+  `il`, and a selected slot it does not know is `held`, never moved), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
   re-reads the page: confirmed only when each wanted slot reads back; a locked or ineligible slot is refused before the
-  POST); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
+  POST; `instead`, since audit D-20: a lineup to save in its place on the same read when the wanted one cannot go,
+  checked the same); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
   40man,il,activate}`, IL with `duration` 10/15/60, confirmed by the roster page's re-read); `baseball-players.ts`
   `parsePlayerDatabase`, `findBaseballFreeAgent` (full name, then last name; found, owned, ambiguous). Write kinds
   `baseball-lineup`, `baseball-roster-move` (write gate: DFA, waive, restricted, trade-block, update-info and
@@ -1645,12 +1651,17 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `@fa/ingest` `mlb/schedule.ts` (MLB Stats API schedule with probables and posted orders: `parseMlbSchedule` by
   `officialDate`, `teamDays`, `firstPitchOf`), `mlb/transactions.ts` (`parseMlbRosterEvents`: IL placed, transferred,
   activated, optioned, called up, DFA, released; trades left out; `mlbPeopleUrl` / `parseMlbPeople`: where MLB has a
-  player now from his current roster entries, an MLB club's A/D*/MIN-RM, else a farm or winter club, else none), both
+  player now from his current roster entries, an MLB club's A/D*/MIN-RM, else a farm or winter club, else none;
+  `ilStandings`: the IL as it stands from that read, today's moves winning, for the IL moves since audit R-12), both
   under `SOURCES.mlbStatsApi`'s terms.
 - `@fa/planner` `mlb/lineup.ts` (subpath `mlb-lineup`): `DayRate` (per start, start rate, SP per start, RP per
-  appearance), `readDayRates`, `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
-  probable, an RP by appearance rate), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
-  caps; FODS's `BENCH` is the rules' `BN`), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
+  appearance), `readDayRates`, `parseDayRatesFile` (the rates file by its shape, audit H-17: `mlb/file-check.ts`
+  `checkedFile`, also behind `parseMlbValuesFile` and `parseMatchupFile`), `rateFor` (FODS id, else MLBAM id, else a name one player holds: the lineup, the IL
+  moves and the call-ups find a player the same way since audit H-16), `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
+  probable, an RP by appearance rate), `mlbAway` (audit D-18: MLB's IL, the minors or no club → 0 unless in today's
+  posted order or a probable; today's MLB move wins over the roster read), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
+  caps; FODS's `BENCH` is the rules' `BN`), `replanLineup` (the same optimizer by an approved plan's values on a page
+  read later: audit D-20), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
   (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
   the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
@@ -1661,13 +1672,21 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
   `runGwinnettSpring`, the call-ups only, snapshot `gwinnett-roster-check`, MLB's Opening Day checked against the
-  config, exception `gwinnett-season-dates`), `gwinnettFollowUps` (2-hour slates, 40 min ahead),
+  config, exception `gwinnett-season-dates`), `seasonDatesToRead` / `gwinnettSeasonDatesCheck` /
+  `raiseGwinnettSeasonDates`, `gwinnettRatesCheck` (audit H-17: the day rates made before the player values, told with
+  the same checks before Opening Day) (audit R-23: from Feb 1 the news watch's morning read checks MLB's dates for the config's
+  season and, once the config's season is a past year, says it has run out; at most one push a week while it stands), `gwinnettFollowUps` (2-hour slates, 40 min ahead; with more slates than runs, the slates with the most of
+  Gwinnett's players, audit D-19), `gwinnettEarlyBooking` (audit D-21: the morning run, and the spring check on Opening
+  Day's eve, read tomorrow's schedule in the same MLB connection and book a run 40 minutes before a first pitch earlier
+  than the 8:30 run plus the lead),
   `runGwinnettLineup` (MLB first, so a later slate whose plan matches the saved one opens no browser; `set_lineup` through
   `decideAndRecord` at `auto`, `autoSubmit`, `setBaseballLineup`, snapshot `gwinnett-lineup`; the morning run proposes
   `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver
   claim `alerted`), `executeGwinnettSubmitted` (run by `hawks-execute`: an approved `roster_move`'s steps in order, a
-  partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
-  `gwinnett-lineup-failed`.
+  partial failure raises `unverified-write`; an approved `set_lineup` that cannot go as approved is re-planned on the
+  page read then, `approvedLineupInstead`, audit D-20; a `roster_move` from `policy:auto` refused). Exception
+  `gwinnett-lineup-failed`. `lineupSaveAsks`: an automatic save waits for Approve while the ruleset is a draft
+  (audit B-10) or `lineups.json` `gameDayCapture` is null (audit X-04).
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
 
 ### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
@@ -1675,7 +1694,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   game of every day; `parseMlbSchedule` is it filtered to one `officialDate`), `MlbGame.venueId`, `TeamDay.venues` and
   `TeamDay.starts` (each probable's opponent, home, venue); `mlb/team-stats.ts`: `mlbTeamSplitsUrl`,
   `parseMlbTeamSplits` (the 30 clubs' batting vs left and right, in the matchup study's counts).
-- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types, `offenseFeatures` /
+- `@fa/planner` `mlb/pitching.ts` (subpath `mlb-pitching`; pure): the matchup file's types and `parseMatchupFile`, `offenseFeatures` /
   `matchupContext` / `contextTerm` (the study's features and the adopted arm's term; parity with Python checked on
   `fixtures/baseball/mlb/matchup-parity.json`), `clubGames`, `projectStarts` (announced probables, then each rotation
   carried forward, weighted by the study's hit rates), `fillPitcherSlots` (greedy on a transversal matroid, exact),
@@ -1692,7 +1711,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `studies/pitching_matchups_v1.py` (pre-registered).
 
 ### The weekly Gwinnett report (Dec 11 2026; `docs/BASEBALL-REPORT.md`)
-- `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `hungarian` (maximum-weight assignment, a property
+- `@fa/planner` `mlb/strength.ts` (subpath `mlb-strength`; pure): `parseMlbValuesFile` (the values file by its shape;
+  the worker's `mlbValues` throws on a file that is there and not of it, audit H-17), `hungarian` (maximum-weight assignment, a property
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
   `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
   an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model

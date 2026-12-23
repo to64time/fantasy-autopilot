@@ -28,7 +28,7 @@ import { executionPolicy, isKyleActor, mayRunSubmitted, periodKey } from "@fa/co
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, commitmentText, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
@@ -400,9 +400,9 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
       payrollAfter: b.payrollAfter,
       payload: { player: b.player, fodsId: b.fodsId, years: b.years, aav: b.aav, points: b.points, maxAav: b.maxAav, source: "offseason", ...(b.vs ? { vs: b.vs } : {}), ...(b.stretch ? { stretch: b.stretch } : {}), ...(b.endsAt ? { endsAt: b.endsAt } : {}) },
       facts: b,
-      summary: `Gwinnett: ${b.kind === "raise" ? "raise the bid on" : "bid on"} ${b.player}, ${b.years}y ${money(b.aav)} (${b.points.toFixed(2)} pts)`,
+      summary: `Gwinnett: ${b.kind === "raise" ? "raise the bid on" : "bid on"} ${b.player}, ${b.years}y ${money(b.aav)}, ${commitmentText(b.years, b.aav)} (${b.points.toFixed(2)} pts)`,
       // When his auction ends (the ask lasts no longer) and what Reject does, on the ask itself (audit U-07).
-      text: `${b.kind === "raise" ? "Raise the bid on" : "Bid on"} ${b.player}: ${b.years} years at ${money(b.aav)} a year, ${b.points.toFixed(2)} points. ${b.why}.${b.endsAt ? ` His auction ends ${ptTime(b.endsAt)}; this ask lasts until then.` : ""} ${REJECT_MEANS}.`,
+      text: `${b.kind === "raise" ? "Raise the bid on" : "Bid on"} ${b.player}: ${b.years} years at ${money(b.aav)} a year, ${commitmentText(b.years, b.aav)}, ${b.points.toFixed(2)} points. ${b.why}.${b.endsAt ? ` His auction ends ${ptTime(b.endsAt)}; this ask lasts until then.` : ""} ${REJECT_MEANS}.`,
       ...(b.endsAt ? { endsAt: b.endsAt } : {}),
       todo: `Bid on FODS yourself (${b.player}'s page → Make an Offer: ${b.years} years, AAV ${b.aav}), then tap Done.`,
     });

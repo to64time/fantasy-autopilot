@@ -721,6 +721,41 @@ describe("the Hawks' day", () => {
     }
   });
 
+  it("once the league is on FODS in the registry, an approved lineup is failed unsent and Kyle is told once (audit X-13)", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fods", settings: { automation: { set_lineup: "auto" } } });
+      const approved = async (date: string) => {
+        const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "051p8" }], fantraxPeriod: 2, teamId: "ey8ec4urmo1jpsti" }, actor: "planner:hawks", explanation: {}, approvalExpiresAt: new Date(`${date}T23:00:00Z`) });
+        await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+        await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+        return rec.action.id;
+      };
+      const id = await approved("2026-10-21");
+      let opened = 0;
+      const client = () => (opened++, new FantraxClient(new RecordedTransport({}), "x", { allowWrites: true }));
+      const report = await executeHawksSubmitted(db, { client, now: new Date("2026-10-21T18:00:00Z") });
+      expect(opened).toBe(0);
+      expect(report.results).toEqual([{ actionId: id, outcome: "failed", note: "not run: the league is on FODS, the writer saves on Fantrax only" }]);
+      const [row] = await db.select().from(actions).where(eq(actions.id, id));
+      expect(row!.status).toBe("failed");
+      expect(report.raised).toHaveLength(1);
+      expect(report.raised[0]).toMatchObject({ kind: "lineup-platform", created: true, push: { title: "Hawks: lineups are on FODS, the writer is not" } });
+      expect(report.raised[0]!.push!.body).toMatch(/Set the lineup on FODS by hand/);
+      expect(await openExceptions(db, "hawks")).toEqual([]); // never blocking: the G League and pickups go on
+      expect(outcomePushes(report)[0]!.body).toBe("Nothing was changed on Fantrax: not run: the league is on FODS, the writer saves on Fantrax only.");
+      // The next day's approved lineup ends the same way; the exception is told once.
+      await approved("2026-10-22");
+      const next = await executeHawksSubmitted(db, { client, now: new Date("2026-10-22T18:00:00Z") });
+      expect(next.results.map((r) => r.outcome)).toEqual(["failed"]);
+      expect(next.raised[0]).toMatchObject({ kind: "lineup-platform", created: false });
+      expect(opened).toBe(0);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("a lineup whose approval ran out is failed unsent, with the time in Pacific on the row (audit B-39)", async () => {
     const handle = await openMemoryDb();
     const db = handle.db;

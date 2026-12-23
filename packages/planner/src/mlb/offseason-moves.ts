@@ -246,6 +246,12 @@ const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
 export const ptTime = (iso: string) => `${new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })} PT`;
 /** What Reject on a bid means today (audit U-07: said on the ask; whether it should mean "not at this price" is Kyle's). */
 export const REJECT_MEANS = "Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead";
+/**
+ * A bid's whole commitment, every year at its AAV (audit D-28): "$10.15M in all". Shown beside the AAV wherever a bid
+ * asks for Kyle's Approve, since the walk-away prices 2027 at his worth to Gwinnett and the later years at his league
+ * value, so a long deal's total can sit well above the 2027 worth the reason names.
+ */
+export const commitmentText = (years: number, aav: number) => `${money(years * aav)} in all`;
 /** An approval Kyle let lapse is asked again after this long. */
 const EXPIRED_QUIET_MS = 2 * 86_400_000;
 /** A failed send (not an outbid) is tried again after this long. */
@@ -497,7 +503,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       points,
       maxAav: walk,
       kind,
-      why: `${b.why ?? b.role}. ${over}. Walk-away ${b.years}y ${money(b.walkAwayAav)}${past ? `; this is ${money(aav - b.walkAwayAav)} past it, inside the ${money(past.aav)} you allowed against ${past.rival} (${past.why})` : ""}; 2027 payroll after ${money(after)} of ${money(ceiling)}`,
+      why: `${b.why ?? b.role}. ${over}. Walk-away ${b.years}y ${money(b.walkAwayAav)} (${commitmentText(b.years, b.walkAwayAav)})${past ? `; this is ${money(aav - b.walkAwayAav)} past it, inside the ${money(past.aav)} you allowed against ${past.rival} (${past.why})` : ""}; 2027 payroll after ${money(after)} of ${money(ceiling)}`,
       payrollAfter: after,
       ...(m.high ? { vs: { team: m.high.team, points: m.high.points } } : {}),
       ...(past ? { stretch: { rival: past.rival, walkAwayAav: b.walkAwayAav } } : {}),
@@ -543,7 +549,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
 /** The morning's push: what waits for Kyle's Approve, in a few lines; undefined when nothing does. */
 export function offseasonMovesPush(o: OffseasonMovesOutcome): { title: string; body: string } | undefined {
   const lines = [
-    ...o.bids.map((b) => `• ${b.kind === "raise" ? "Raise" : "Bid"}: ${b.player} ${b.years}y ${money(b.aav)} (${b.points.toFixed(1)} pts${b.vs ? `, over ${b.vs.team} at ${b.vs.points.toFixed(1)}` : ""}; walk-away ${money(b.maxAav)}${b.stretch ? ", stretched" : ""})${b.endsAt ? `, auction ends ${ptTime(b.endsAt)}` : ""}`),
+    ...o.bids.map((b) => `• ${b.kind === "raise" ? "Raise" : "Bid"}: ${b.player} ${b.years}y ${money(b.aav)}, ${commitmentText(b.years, b.aav)} (${b.points.toFixed(1)} pts${b.vs ? `, over ${b.vs.team} at ${b.vs.points.toFixed(1)}` : ""}; walk-away ${money(b.maxAav)}, ${commitmentText(b.years, b.maxAav)}${b.stretch ? ", stretched" : ""})${b.endsAt ? `, auction ends ${ptTime(b.endsAt)}` : ""}`),
     ...(o.restructure ? [`• Restructure: ${o.restructure.player} ${money(o.restructure.amount)} from ${o.restructure.fromYear} to ${o.restructure.toYear}`] : []),
   ];
   if (!lines.length) return undefined;

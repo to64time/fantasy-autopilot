@@ -48,8 +48,9 @@ import {
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor, kyleApproved, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
-import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
-import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
+import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
+import { MLB_VALUES_FILE, parseMlbValuesFile } from "@fa/planner/mlb-strength";
+import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type LineupPage, lineupPushText, parseDayRatesFile, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -104,6 +105,12 @@ export interface GwinnettLineupConfig {
   callUps?: { minGain: number; maxIdeas: number; spMax: number; approvalHours: number };
   /** The pitching plan (docs/BASEBALL-PITCHING.md). */
   pitching?: PitchingConfig;
+  /**
+   * The recorded game-day Lineup page (under `fixtures/`, with a locked row and an injured row) the reader's tests run
+   * on. Until one is captured on a game day and set here, every lineup save waits for Kyle's Approve (audit X-04: the
+   * reader's lock and injury signs were never seen on a real page).
+   */
+  gameDayCapture?: string | null;
 }
 
 export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8"), money: (season: number) => GwinnettMoney = gwinnettMoneyInForce): GwinnettLineupConfig {
@@ -117,12 +124,19 @@ export function gwinnettLineupConfig(read: () => string = () => readFileSync(rep
 
 let ratesCache: { path: string; rates: DayRates } | undefined;
 export function gwinnettRates(cfg: GwinnettLineupConfig): DayRates {
-  if (ratesCache?.path !== cfg.ratesPath) ratesCache = { path: cfg.ratesPath, rates: readDayRates(JSON.parse(readFileSync(repoFile(cfg.ratesPath), "utf8")) as DayRatesFile) };
+  if (ratesCache?.path !== cfg.ratesPath) ratesCache = { path: cfg.ratesPath, rates: readDayRates(parseDayRatesFile(JSON.parse(readFileSync(repoFile(cfg.ratesPath), "utf8")), cfg.ratesPath)) };
   return ratesCache.rates;
 }
 
 /** Why an automatic lineup save waits for Approve while the ruleset is a draft (audit B-10). */
 export const DRAFT_RULESET_ASK = "the baseball ruleset is still a draft; lineups save themselves once you accept it";
+/** Why an automatic lineup save waits for Approve until a game-day Lineup page was captured (audit X-04). */
+export const GAME_DAY_PAGE_ASK = "FODS's Lineup page has not been seen on a game day yet (a locked and an injured row); lineups save themselves once one is captured and tested";
+
+/** The asks that hold an automatic lineup save for Kyle's Approve, in the order the push says them. */
+export function lineupSaveAsks(ruleset: Pick<Ruleset, "status">, cfg: Pick<GwinnettLineupConfig, "gameDayCapture">): string[] {
+  return [...(ruleset.status !== "accepted" ? [DRAFT_RULESET_ASK] : []), ...(cfg.gameDayCapture ? [] : [GAME_DAY_PAGE_ASK])];
+}
 
 export function gwinnettRuleset(cfg: GwinnettLineupConfig): Ruleset {
   const r = loadRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
@@ -235,24 +249,59 @@ export function gwinnettFailureMessage(e: unknown): string {
 }
 
 /**
- * The day's later runs: `leadMinutes` before the first pitch of each later slate among Gwinnett's clubs, a slate being the
+ * The day's later runs: `leadMinutes` before the first pitch of a later slate among Gwinnett's clubs, a slate being the
  * games starting within two hours of its first; only those still ahead by the lead plus 30 minutes, at most `followUps`.
+ * When there are more slates than runs, the runs go to the slates with the most of Gwinnett's players (`gwinnettClubs`:
+ * each club with how many of his players it has, or a set, one each), a tie to the later slate (audit D-19: the two
+ * earliest used to take both, so an evening slate where most games are was never rechecked).
  */
-export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): GwinnettBooking[] {
+export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlyMap<number, number> | ReadonlySet<number>, now: Date, cfg: Pick<GwinnettLineupConfig, "leadMinutes" | "followUps">): GwinnettBooking[] {
   const lead = cfg.leadMinutes * 60_000;
-  const starts = [...new Set([...gwinnettClubs].map((id) => clubs.get(id)?.firstPitch).filter((s): s is string => !!s))]
-    .map((s) => new Date(s))
-    .filter((d) => d.getTime() - lead > now.getTime() + 30 * 60_000)
-    .sort((a, b) => a.getTime() - b.getTime());
-  const out: GwinnettBooking[] = [];
-  let covered = 0;
-  for (const s of starts) {
-    if (s.getTime() < covered || out.length >= cfg.followUps) continue;
-    const at = new Date(s.getTime() - lead);
-    out.push({ at, reason: `before the ${ptClock(s)} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` });
-    covered = s.getTime() + 2 * 3_600_000;
+  const weights: Array<[number, number]> = gwinnettClubs instanceof Map ? [...gwinnettClubs] : [...gwinnettClubs].map((id) => [id, 1]);
+  const players = new Map<number, number>();
+  for (const [id, n] of weights) {
+    const s = clubs.get(id)?.firstPitch;
+    if (!s) continue;
+    const t = new Date(s).getTime();
+    players.set(t, (players.get(t) ?? 0) + n);
   }
-  return out;
+  const starts = [...players.keys()].filter((t) => t - lead > now.getTime() + 30 * 60_000).sort((a, b) => a - b);
+  const slates: Array<{ first: number; players: number }> = [];
+  for (const t of starts) {
+    const last = slates.at(-1);
+    if (last && t < last.first + 2 * 3_600_000) last.players += players.get(t)!;
+    else slates.push({ first: t, players: players.get(t)! });
+  }
+  const chosen = [...slates].sort((a, b) => b.players - a.players || b.first - a.first).slice(0, Math.max(0, cfg.followUps));
+  return chosen
+    .sort((a, b) => a.first - b.first)
+    .map((s) => {
+      const at = new Date(s.first - lead);
+      return { at, reason: `before the ${ptClock(new Date(s.first))} PT slate`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` };
+    });
+}
+
+/** The day after `day` (YYYY-MM-DD). */
+const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Tomorrow's early run (audit D-21): when a game of Gwinnett's clubs starts before the morning run plus the lead (9:10
+ * AM PT: an 11:05 AM Eastern holiday game, an overseas series), a run `leadMinutes` before that first pitch, booked the
+ * day before from the schedule the day's run reads anyway, so those players are set before they lock. It is a later-slate
+ * run (it saves the lineup and books nothing); the 8:30 run still comes. Undefined on any other day.
+ */
+export function gwinnettEarlyBooking(tomorrow: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlyMap<number, number> | ReadonlySet<number>, day: string, now: Date, cfg: Pick<GwinnettLineupConfig, "regularSeason" | "morningPT" | "leadMinutes">): GwinnettBooking | undefined {
+  if (!inRegularSeason(cfg, day)) return undefined;
+  const ids = gwinnettClubs instanceof Map ? [...gwinnettClubs.keys()] : [...gwinnettClubs];
+  const first = ids
+    .map((id) => tomorrow.get(id)?.firstPitch)
+    .filter((t): t is string => !!t)
+    .map((t) => new Date(t).getTime())
+    .sort((a, b) => a - b)[0];
+  if (first === undefined) return undefined;
+  const at = new Date(first - cfg.leadMinutes * 60_000);
+  if (at.getTime() >= localInstant(day, cfg.morningPT).getTime() || at.getTime() <= now.getTime()) return undefined;
+  return { at, reason: `before the ${ptClock(new Date(first))} PT slate (ahead of the ${cfg.morningPT} run)`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` };
 }
 
 /** The roster page's players as the pickups and IL moves see them. */
@@ -260,7 +309,9 @@ export function gwinnettPlayers(page: BaseballRosterPage, rates: DayRates): Gwin
   const out: GwinnettPlayer[] = [];
   for (const p of page.players) {
     if (p.status === "restricted" || p.status === "other") continue;
-    const rate = rates.byFods.get(p.id);
+    // FODS id, else a name one player holds (audit H-16: half the rates file has no FODS id, so a pickup since
+    // would otherwise have no rate and no MLBAM id here, and no IL move or call-up).
+    const rate = rateFor(rates, { fodsId: p.id, name: p.name });
     const opts = optionsUsed(p.options);
     out.push({
       fodsId: p.id,
@@ -348,7 +399,7 @@ export interface GwinnettRunResult {
   pitching?: string;
 }
 
-const toPage = (p: BaseballLineupPage): LineupPage => ({ teamId: p.teamId, date: p.date, caps: p.caps, rows: p.rows.map((r) => ({ id: r.id, name: r.name, positions: r.positions, ...(r.mlbTeam ? { mlbTeam: r.mlbTeam } : {}), slot: r.slot, options: r.options, locked: r.locked, il: r.il, minors: r.minors, sent: r.sent })) });
+const toPage = (p: BaseballLineupPage): LineupPage => ({ teamId: p.teamId, date: p.date, caps: p.caps, rows: p.rows.map((r) => ({ id: r.id, name: r.name, positions: r.positions, ...(r.mlbTeam ? { mlbTeam: r.mlbTeam } : {}), slot: r.slot, options: r.options, locked: r.locked, il: r.il, minors: r.minors, sent: r.sent, ...(r.held ? { held: r.held } : {}) })) });
 
 function samePlacement(plan: BaseballLineupPlan, saved: Record<string, string> | undefined): boolean {
   if (!saved) return false;
@@ -366,8 +417,16 @@ interface RunState {
   lineup?: Pick<GwinnettLineupSnapshot, "outcome" | "note">;
 }
 
-/** Gwinnett's clubs on a lineup page: the clubs of its players not in the minors or on the IL. */
-const clubsOn = (page: LineupPage): Set<number> => new Set(page.rows.filter((r) => !r.minors && !r.il).map((r) => mlbTeamId(r.mlbTeam)).filter((x): x is number => x !== undefined));
+/** Gwinnett's clubs on a lineup page, each with how many of its players not in the minors or on the IL it has. */
+const clubsOn = (page: LineupPage): Map<number, number> => {
+  const out = new Map<number, number>();
+  for (const r of page.rows) {
+    if (r.minors || r.il) continue;
+    const id = mlbTeamId(r.mlbTeam);
+    if (id !== undefined) out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
+};
 
 /**
  * One lineup run: read, plan, save by itself (tier auto), push what changed; in the morning, IL moves and pickups.
@@ -414,6 +473,30 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   }
 }
 
+/** Gwinnett's clubs at the last read: the newest lineup page's, else the spring check's active players' MLB clubs. */
+async function lastClubs(db: Db): Promise<Map<number, number> | undefined> {
+  const lineup = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND);
+  if (lineup) return clubsOn(lineup.payload.page);
+  const check = await latestSnapshot<GwinnettRosterCheck>(db, GWINNETT_ROSTER_CHECK_KIND);
+  if (!check) return undefined;
+  const out = new Map<number, number>();
+  for (const p of check.payload.players) if (p.status === "active" && p.mlb?.teamId !== undefined) out.set(p.mlb.teamId, (out.get(p.mlb.teamId) ?? 0) + 1);
+  return out.size ? out : undefined;
+}
+
+/** Book tomorrow's early run from its schedule as read (audit D-21); a read that failed is a warning, never a stop. */
+async function bookEarly(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, read: { json?: unknown; error?: string } | undefined, tomorrow: string, book: (list: readonly GwinnettBooking[]) => Promise<void>, clubs?: ReadonlyMap<number, number>): Promise<void> {
+  try {
+    if (!read?.json) throw new Error(read?.error ?? "no answer");
+    const days = teamDays(playableGames(parseMlbSchedule(read.json, tomorrow)));
+    const mine = clubs ?? (await lastClubs(db)) ?? new Set(days.keys());
+    const early = gwinnettEarlyBooking(days, mine, tomorrow, deps.now, cfg);
+    if (early) await book([early]);
+  } catch (e) {
+    deps.warn?.("gwinnett: tomorrow's schedule was not read; no run booked before an early game", { tomorrow, error: (e as Error).message });
+  }
+}
+
 async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string, state: RunState, book: (list: readonly GwinnettBooking[]) => Promise<void>): Promise<GwinnettRunResult> {
   const { now } = deps;
   // The morning run first closes Gwinnett's asks Kyle did not approve in time (audit B-02), so the pickups and roster
@@ -426,15 +509,16 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       deps.warn?.("gwinnett: the sweep of lapsed asks failed; the run goes on", { error: (e as Error).message });
     }
   }
-  if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date);
+  if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date, book);
   if (!inRegularSeason(cfg, date)) return { date, note: `${date} is not a regular-season day (${cfg.regularSeason.start} to ${cfg.regularSeason.end}): nothing read` };
   const ruleset = deps.ruleset ?? gwinnettRuleset(cfg);
   const rates = gwinnettRates(cfg);
 
-  // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves and, for the call-ups,
-  // where MLB has each player Gwinnett had at the last read (the same connection: no Browserless unit more).
+  // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves; every run, where MLB
+  // has each player Gwinnett had at the last read (the same connection: no Browserless unit more), so the lineup
+  // scores nobody MLB has on its IL or in the minors (audit D-18), and the morning's call-ups and IL moves.
   const yesterday = new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const ids = deps.kind === "morning" && cfg.callUps ? await gwinnettMlbIds(db, rates) : [];
+  const ids = await gwinnettMlbIds(db, rates);
   const peopleUrl = ids.length ? mlbPeopleUrl(ids) : undefined;
   // The pitching plan's reads (the same connection): the clubs' batting by hand for the start values, every run; the
   // schedule around today for the week's plan, in the morning.
@@ -445,25 +529,32 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
     deps.warn?.("gwinnett pitching: the matchup file does not load; starts at points per start", { error: (e as Error).message });
   }
   const pUrls = file && cfg.pitching ? pitchingUrls(date, cfg.season, cfg.pitching) : undefined;
+  const txUrl = deps.kind === "morning" ? mlbTransactionsUrl(yesterday, date) : undefined;
+  // Tomorrow's schedule, in the morning (audit D-21): a game before the 8:30 run plus the lead gets a run before it.
+  const tomorrow = nextDay(date);
+  const tomorrowUrl = deps.kind === "morning" && inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
   const urls = [
     mlbScheduleUrl(date),
-    ...(deps.kind === "morning" ? [mlbTransactionsUrl(yesterday, date)] : []),
+    ...(txUrl ? [txUrl] : []),
     ...(peopleUrl ? [peopleUrl] : []),
     ...(pUrls ? [pUrls.splits, ...(deps.kind === "morning" ? [pUrls.range] : [])] : []),
+    ...(tomorrowUrl ? [tomorrowUrl] : []),
   ];
   const got = await deps.fetchJsons(urls);
   const schedule = got.find((g) => g.url === urls[0]);
   if (!schedule?.json) throw new Error(`MLB's schedule was not read: ${schedule?.error ?? "no answer"}`);
   const games = playableGames(parseMlbSchedule(schedule.json, date));
+  if (tomorrowUrl) await bookEarly(db, deps, cfg, got.find((g) => g.url === tomorrowUrl), tomorrow, book);
   if (!games.length) return { date, note: `no MLB games on ${date}: nothing to set` };
   const clubs = teamDays(games);
   state.clubs = clubs;
-  const tx = got.find((g) => g.url === urls[1]);
+  const tx = txUrl ? got.find((g) => g.url === txUrl) : undefined;
   const events = tx?.json ? parseMlbRosterEvents(tx.json) : [];
   if (tx && !tx.json) deps.warn?.("gwinnett: MLB's roster moves were not read; no IL moves this morning", { error: tx.error });
   const ppl = peopleUrl ? got.find((g) => g.url === peopleUrl) : undefined;
   const levels = ppl?.json ? parseMlbPeople(ppl.json) : undefined;
-  if (ppl && !ppl.json) deps.warn?.("gwinnett: where MLB has each player was not read; no call-ups this morning", { error: ppl.error });
+  if (ppl && !ppl.json) deps.warn?.("gwinnett: where MLB has each player was not read; the lineup goes on FODS's IL alone, no call-ups this run", { error: ppl.error });
+  const mlbNow = { ...(levels ? { mlbLevels: levels } : {}), ...(events.length ? { mlbEvents: events } : {}) };
   const splits = pUrls ? got.find((g) => g.url === pUrls.splits) : undefined;
   const rangeRead = pUrls && deps.kind === "morning" ? got.find((g) => g.url === pUrls.range) : undefined;
   const ctx: MatchupContext | undefined = file ? contextFrom(file, splits?.json, deps.warn) : undefined;
@@ -472,7 +563,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   // A later run: the morning's page with the new schedule; the same placement as saved → no FODS browser.
   const prior = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND, date);
   if (deps.kind === "follow-up" && prior?.payload.saved) {
-    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
+    const replan = planBaseballLineup({ page: prior.payload.page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}), ...mlbNow });
     if (samePlacement(replan, prior.payload.saved)) return { date, note: "the best lineup is the one saved this morning: FODS not opened", outcome: "unchanged", changes: 0 };
   }
 
@@ -510,7 +601,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       await book(gwinnettFollowUps(clubs, clubsOn(page), now, cfg));
       state.followUpsBooked = true;
     }
-    const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}) });
+    const plan = planBaseballLineup({ page, ruleset, rates, clubs, ...(startAdjust ? { startAdjust } : {}), ...mlbNow });
     const snap: GwinnettLineupSnapshot = {
       date,
       readAt: now.toISOString(),
@@ -521,7 +612,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       note: "",
       clubs: [...clubs].map(([teamId, d]) => ({ teamId, games: d.games, firstPitch: d.firstPitch, lineupsPosted: d.lineupsPosted })),
     };
-    const lineup = await saveLineup(db, { browser, page, pageReadAt, plan, ruleset, now, date, deps });
+    const lineup = await saveLineup(db, { browser, page, pageReadAt, plan, ruleset, now, date, deps, cfg });
     state.lineup = { outcome: lineup.outcome, note: lineup.note };
     Object.assign(snap, lineup);
     await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: GWINNETT_LINEUP_KIND, periodKey: date, fetchedAt: now, payload: snap });
@@ -556,7 +647,9 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
         const players = gwinnettPlayers(roster, rates);
         const counts = rosterCounts(roster);
         const sp = roster.counts["SP on 26-Man"];
-        if (counts && events.length) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStates(events), now, date, cfg, deps });
+        // Where MLB has each player decides (audit R-12: a placement before Opening Day, in the All-Star break or on a
+        // morning the run failed was never seen from a two-day window of moves); the moves add today's and the lengths.
+        if (counts && (events.length || levels?.size)) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStandings(levels, events, date), now, date, cfg, deps });
         if (counts && levels?.size && cfg.callUps) {
           const start = Date.parse(`${cfg.regularSeason.start}T12:00:00Z`);
           const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);
@@ -594,11 +687,12 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
 }
 
 /** MLBAM ids of everyone on Gwinnett at the last read: the newest lineup snapshot's rows, else the spring check's. */
-async function gwinnettMlbIds(db: Db, rates: DayRates): Promise<number[]> {
+export async function gwinnettMlbIds(db: Db, rates: DayRates): Promise<number[]> {
   const lineup = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND);
   const check = lineup ? undefined : await latestSnapshot<GwinnettRosterCheck>(db, GWINNETT_ROSTER_CHECK_KIND);
-  const fods = lineup ? lineup.payload.page.rows.map((r) => r.id) : (check?.payload.players ?? []).map((p) => p.fodsId);
-  return [...new Set(fods.map((id) => rates.byFods.get(id)?.mlbam).filter((m): m is number => m !== undefined))];
+  // The same lookup as the lineup's (audit H-16): FODS id, the MLBAM id the check stored, a name one player holds.
+  const people: Array<{ fodsId: string; mlbam?: number; name: string }> = lineup ? lineup.payload.page.rows.map((r) => ({ fodsId: r.id, name: r.name })) : (check?.payload.players ?? []);
+  return [...new Set(people.map((p) => p.mlbam ?? rateFor(rates, p)?.mlbam).filter((m): m is number => m !== undefined))];
 }
 
 /** The spring check's snapshot: who was where, and the call-ups proposed. */
@@ -612,13 +706,117 @@ export interface GwinnettRosterCheck {
   note: string;
 }
 
-const seasonUrl = (season: number) => `https://statsapi.mlb.com/api/v1/seasons/${season}?sportId=1`;
+/** MLB's season dates (statsapi `/seasons/<year>`). */
+export const gwinnettSeasonUrl = (season: number) => `https://statsapi.mlb.com/api/v1/seasons/${season}?sportId=1`;
+
+/**
+ * MLB's regular season from the `/seasons/<season>` answer; undefined when it is not that season's (a `seasonId` that
+ * names another) or names no dates.
+ */
+export function parseMlbSeasonDates(json: unknown, season: number): { season: number; start?: string; end?: string } | undefined {
+  const s = ((json as { seasons?: Array<{ seasonId?: string; regularSeasonStartDate?: string; regularSeasonEndDate?: string }> } | undefined)?.seasons ?? [])[0];
+  if (!s || (s.seasonId !== undefined && s.seasonId !== String(season))) return undefined;
+  const iso = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
+  const start = iso(s.regularSeasonStartDate);
+  const end = iso(s.regularSeasonEndDate);
+  if (!start && !end) return undefined;
+  return { season, ...(start ? { start } : {}), ...(end ? { end } : {}) };
+}
+
+/** From this day of each year (MM-DD) the season dates are checked each morning (audit R-23). */
+export const SEASON_CHECK_FROM = "02-01";
+
+/**
+ * Which MLB season the morning's check reads on `day` (Pacific), if any (audit R-23): from Feb 1 of the config's
+ * Opening Day's year to the day before it, the config's season (has MLB moved the dates?); from Feb 1 of any year after
+ * the config's last day, that year's (the config has run out). In the season, and from its end to the next Feb 1,
+ * nothing.
+ */
+export function seasonDatesToRead(cfg: Pick<GwinnettLineupConfig, "season" | "regularSeason">, day: string): number | undefined {
+  const year = Number(day.slice(0, 4));
+  const { start, end } = cfg.regularSeason;
+  if (day > end) return year > Number(end.slice(0, 4)) && day >= `${year}-${SEASON_CHECK_FROM}` ? year : undefined;
+  return day < start && day >= `${start.slice(0, 4)}-${SEASON_CHECK_FROM}` ? cfg.season : undefined;
+}
+
+export interface SeasonDatesAlert {
+  /** The message's start, the exception's dedupe prefix: one open (or raised in the last week) per season and problem. */
+  key: string;
+  title: string;
+  message: string;
+}
+
+/**
+ * What the season dates check says on `day` (audit R-23): the config's season is over and a new one is coming (no
+ * lineup run, spring check or call-up will happen until a chat moves the config), or MLB's dates for the config's
+ * season differ from it. `mlb` is MLB's answer for `seasonDatesToRead`'s season, when it was read.
+ */
+export function gwinnettSeasonDatesCheck(cfg: Pick<GwinnettLineupConfig, "season" | "regularSeason">, day: string, mlb?: { season: number; start?: string; end?: string }): SeasonDatesAlert | undefined {
+  const season = seasonDatesToRead(cfg, day);
+  if (season === undefined) return undefined;
+  const { start, end } = cfg.regularSeason;
+  if (season !== cfg.season) {
+    const key = `Gwinnett's season dates (${season}): leagues/baseball/lineups.json is still on ${cfg.season}`;
+    const theirs = mlb?.season === season && mlb.start ? ` MLB's ${season} regular season is ${mlb.start} to ${mlb.end ?? "a date not yet named"}.` : "";
+    return {
+      key,
+      title: `Gwinnett: the ${season} season is not set up`,
+      message: `${key} (${start} to ${end}), so no lineup run, spring roster check or call-up will happen in ${season}.${theirs} A chat on the repo moves season, regularSeason, ratesPath and pitching.matchupsPath to ${season}, with that season's day rates and matchup file.`,
+    };
+  }
+  if (mlb?.season !== season) return undefined;
+  const moved = [
+    mlb.start && mlb.start !== start ? `Opening Day is now ${mlb.start} (the config says ${start})` : "",
+    mlb.end && mlb.end !== end ? `the last day is now ${mlb.end} (the config says ${end})` : "",
+  ].filter(Boolean);
+  if (!moved.length) return undefined;
+  const key = `Gwinnett's season dates (${season}): MLB's dates moved`;
+  return {
+    key,
+    title: mlb.start && mlb.start !== start ? "Gwinnett: MLB's Opening Day moved" : "Gwinnett: MLB's season dates moved",
+    message: `${key}: ${moved.join(" and ")}. The lineup runs and the spring checks follow leagues/baseball/lineups.json: a chat on the repo moves regularSeason before then.`,
+  };
+}
+
+/** The player values' date for `season` (`fixtures/models/mlb-values-<season>.json`); undefined when it is not there. */
+export function gwinnettValuesDate(season: number, read: (path: string) => string = (p) => readFileSync(repoFile(p), "utf8")): string | undefined {
+  let text: string;
+  try {
+    text = read(MLB_VALUES_FILE(season));
+  } catch {
+    return undefined;
+  }
+  return parseMlbValuesFile(JSON.parse(text), MLB_VALUES_FILE(season)).modelDate;
+}
+
+/**
+ * The day rates made before the player values the other baseball jobs run on (audit H-17): the lineups, call-ups and
+ * pickups would run on older projections than the report, rivals, deadline and money pages. Told from Feb 1 with the
+ * season dates check and in the spring check, so a chat reruns `pnpm baseball:rates` before Opening Day.
+ */
+export function gwinnettRatesCheck(cfg: Pick<GwinnettLineupConfig, "ratesPath">, ratesMadeAt: string | undefined, valuesDate: string | undefined): SeasonDatesAlert | undefined {
+  if (!ratesMadeAt || !valuesDate || ratesMadeAt >= valuesDate) return undefined;
+  const key = `Gwinnett's day rates (${cfg.ratesPath}, made ${ratesMadeAt}) are older than the player values (${valuesDate})`;
+  return {
+    key,
+    title: "Gwinnett: the day rates are older than the values",
+    message: `${key}: the lineups, call-ups and pickups would run on the older projections while the report, rivals, deadline and money pages use the newer. A chat on the repo reruns pnpm baseball:rates on the values' tables before Opening Day.`,
+  };
+}
+
+/** Raise the check's alert (never blocking) and push it when it is new; at most once a week while it stands. */
+export async function raiseGwinnettSeasonDates(db: Db, alert: SeasonDatesAlert, now: Date, notify: (p: { title: string; body: string }) => Promise<void>): Promise<boolean> {
+  const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_SEASON_DATES, message: alert.message, blocks: false, dedupeOn: alert.key, dedupeSince: new Date(now.getTime() - 7 * 86_400_000) });
+  if (!raised.created) return false;
+  await notify({ title: alert.title, body: alert.message });
+  return true;
+}
 
 /**
  * A morning in the week before Opening Day: no lineup (no games), FODS's roster page, where MLB has each player, the
  * call-ups for Kyle's Approve, and MLB's Opening Day against the config's (told once if it moved).
  */
-async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string): Promise<GwinnettRunResult> {
+async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string, book: (list: readonly GwinnettBooking[]) => Promise<void>): Promise<GwinnettRunResult> {
   const { now } = deps;
   const rates = gwinnettRates(cfg);
   const browser = deps.openFods();
@@ -631,17 +829,35 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
     const counts = rosterCounts(roster);
     if (!counts) return { date, note: "FODS's roster page showed no 26-man or 40-man count: no call-ups looked at" };
     const ids = players.map((p) => p.mlbam).filter((m): m is number => m !== undefined);
-    const urls = [mlbPeopleUrl(ids), seasonUrl(cfg.season)];
+    // On Opening Day's eve, Opening Day's schedule too (audit D-21: a game before the 8:30 run gets a run before it).
+    const tomorrow = nextDay(date);
+    const tomorrowUrl = inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
+    const urls = [mlbPeopleUrl(ids), gwinnettSeasonUrl(cfg.season), ...(tomorrowUrl ? [tomorrowUrl] : [])];
     const got = await deps.fetchJsons(urls);
     const ppl = got.find((g) => g.url === urls[0]);
     if (!ppl?.json) throw new Error(`where MLB has Gwinnett's players was not read: ${ppl?.error ?? "no answer"}`);
     const levels = parseMlbPeople(ppl.json);
-    const mlbStart = ((got.find((g) => g.url === urls[1])?.json as { seasons?: Array<{ regularSeasonStartDate?: string }> } | undefined)?.seasons ?? [])[0]?.regularSeasonStartDate;
-    if (mlbStart && mlbStart !== cfg.regularSeason.start) {
-      const message = `MLB's Opening Day is now ${mlbStart}; leagues/baseball/lineups.json still says ${cfg.regularSeason.start}. The lineup runs and the spring checks follow the config: a chat on the repo moves both dates (regularSeason) before then.`;
-      const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_SEASON_DATES, message, blocks: false, dedupeOn: "" }).catch(() => undefined);
-      if (raised?.created) await deps.notify({ title: "Gwinnett: MLB's Opening Day moved", body: message, mode: "info", kind: "gwinnett-season-dates", priority: 4 });
+    if (tomorrowUrl) {
+      const clubs = new Map<number, number>();
+      for (const p of players) {
+        const team = p.status === "active" && p.mlbam !== undefined ? levels.get(p.mlbam)?.teamId : undefined;
+        if (team !== undefined) clubs.set(team, (clubs.get(team) ?? 0) + 1);
+      }
+      await bookEarly(db, deps, cfg, got.find((g) => g.url === tomorrowUrl), tomorrow, book, clubs.size ? clubs : undefined);
     }
+    const mlbSeason = parseMlbSeasonDates(got.find((g) => g.url === urls[1])?.json, cfg.season);
+    const mlbStart = mlbSeason?.start;
+    const dates = gwinnettSeasonDatesCheck(cfg, date, mlbSeason);
+    const tell = (alert: SeasonDatesAlert) =>
+      raiseGwinnettSeasonDates(db, alert, now, (p) => deps.notify({ ...p, mode: "info", kind: GWINNETT_SEASON_DATES, priority: 4 })).catch((e: unknown) => deps.warn?.("gwinnett season dates: the alert failed", { error: (e as Error).message }));
+    if (dates) await tell(dates);
+    let stale: SeasonDatesAlert | undefined;
+    try {
+      stale = gwinnettRatesCheck(cfg, rates.madeAt, gwinnettValuesDate(cfg.season));
+    } catch (e) {
+      deps.warn?.("gwinnett day rates: the values file did not read", { error: (e as Error).message });
+    }
+    if (stale) await tell(stale);
     const callUps = cfg.callUps ? await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason: 1, now, date, cfg, deps }) : [];
     const away = players.filter((p) => p.status === "active" && p.mlbam !== undefined && (levels.get(p.mlbam)?.level === "minors" || levels.get(p.mlbam)?.level === "none"));
     const note = `${callUps.length} call-up${callUps.length === 1 ? "" : "s"} proposed` + (away.length ? `; on the 26-man but not on an MLB roster: ${away.map((p) => `${p.name} (${levels.get(p.mlbam!)!.level === "none" ? "no club" : "minors"})`).join(", ")}` : "");
@@ -708,7 +924,7 @@ async function lineupHold(db: Db): Promise<string | undefined> {
 
 async function saveLineup(
   db: Db,
-  input: { browser: FodsBrowser; page: LineupPage; pageReadAt: Date; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps },
+  input: { browser: FodsBrowser; page: LineupPage; pageReadAt: Date; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps; cfg: GwinnettLineupConfig },
 ): Promise<Pick<GwinnettLineupSnapshot, "outcome" | "note" | "saved">> {
   const { page, plan, date, deps } = input;
   const current = Object.fromEntries(page.rows.map((r) => [r.id, r.slot]));
@@ -726,8 +942,10 @@ async function saveLineup(
   }
   const decided = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", now: input.now, actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
   // A ruleset Kyle has not accepted never drives a save by itself (hard rule 2; audit B-10; Kyle's card, Dec 17 2026:
-  // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted".
-  const verdict = decided.outcome === "act" && input.ruleset.status !== "accepted" ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, DRAFT_RULESET_ASK] } : decided;
+  // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted". Nor does a reader whose
+  // lock and injury signs were never seen on a game day's page (audit X-04).
+  const asks = lineupSaveAsks(input.ruleset, input.cfg);
+  const verdict = decided.outcome === "act" && asks.length ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, ...asks] } : decided;
   const { settings } = await settingsInForce(db, GWINNETT);
   const level = executionPolicy(settings.automation?.set_lineup);
   const wouldSave = level !== "never" && (verdict.outcome === "act" || verdict.outcome === "ask");
@@ -738,7 +956,9 @@ async function saveLineup(
     type: "set_lineup",
     payload: { date, teamId: GWINNETT_TEAM_ID, lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), changes: plan.changes },
     actor: LINEUP_ACTOR,
-    explanation: { expected: plan.total, currentExpected: plan.current, summary: subject, text: text.body, notes: plan.notes, ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
+    // Each player's value and reason today, so an approved lineup that can no longer go as planned (a player locked by
+    // the time Kyle taps) is re-planned on the page as it is then by these same values (audit D-20).
+    explanation: { expected: plan.total, currentExpected: plan.current, summary: subject, text: text.body, notes: plan.notes, values: Object.fromEntries(plan.players.map((p) => [p.id, p.value])), whys: Object.fromEntries(plan.players.map((p) => [p.id, p.why])), ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
     approvalExpiresAt: new Date(input.now.getTime() + 8 * 3_600_000),
     // The plan has changes only when FODS's page, read by this run, differs from it: a row of the same lineup that
     // ended is made again (audit B-05: a later slate's run used to find the dead row and save nothing, all day).
@@ -782,16 +1002,51 @@ async function saveLineup(
 /** How a row that ended under a save reads in a push ("you cancelled it", "it had expired"). */
 const endedWords = (ended: string) => (ended === "cancelled" ? "it was cancelled" : `it had ${ended}`);
 
+/**
+ * The lineup to save instead of an approved one that can no longer go as planned (audit D-20): the best lineup on the
+ * page as read now (its locks, minors, IL) by the values the approved plan gave each player, with what it leaves out
+ * of what Kyle approved. Undefined when the row carries no values (made before them).
+ */
+export function approvedLineupInstead(
+  approved: { changes?: Array<{ id: string; name: string; from: string; to: string }> },
+  explanation: { values?: Record<string, number>; whys?: Record<string, string> } | null | undefined,
+  ruleset: Ruleset,
+): ((page: BaseballLineupPage, problems: string[]) => { lineup: Array<{ playerId: string; slot: string }>; note: string } | undefined) | undefined {
+  const values = explanation?.values;
+  if (!values) return undefined;
+  return (raw, problems) => {
+    const plan = replanLineup(toPage(raw), ruleset, { values, ...(explanation?.whys ? { whys: explanation.whys } : {}) });
+    const page = new Map(raw.rows.map((r) => [r.id, r]));
+    const now = new Map(plan.lineup.map((a) => [a.id, a.slot]));
+    const approvedTo = new Map((approved.changes ?? []).map((c) => [c.id, c]));
+    const diffs: string[] = [];
+    for (const c of approved.changes ?? []) {
+      const at = now.get(c.id) ?? page.get(c.id)?.slot;
+      if (at === c.to) continue;
+      diffs.push(at && at !== c.from && at !== BENCH_SLOT ? `${c.name} to ${at} (approved ${c.to})` : `${c.name} ${c.from}→${c.to} not made`);
+    }
+    for (const a of plan.lineup) {
+      const from = page.get(a.id)?.slot;
+      if (from !== a.slot && !approvedTo.has(a.id)) diffs.push(`also ${page.get(a.id)?.name ?? a.id} ${from}→${a.slot}`);
+    }
+    return {
+      lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })),
+      note: `not as approved (${problems.join("; ")}), so re-planned on the page as it is now by the approved values (${plan.total} pts projected): ${diffs.join(", ") || "every approved move still made"}`,
+    };
+  };
+}
+
 /** Save one submitted lineup row and settle it from FODS's re-read. */
 async function runLineupRow(
   db: Db,
   browser: FodsBrowser,
   actionId: string,
-  p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset },
+  p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset; instead?: ReturnType<typeof approvedLineupInstead> },
 ): Promise<{ outcome: "confirmed" | "failed"; note: string; posted: boolean; saved?: Record<string, string>; afterEnd?: { title: string; body: string } }> {
-  const res = await setBaseballLineup(browser, { ownTeamId: GWINNETT_TEAM_ID, date: p.date, lineup: p.lineup, ruleset: p.ruleset });
+  const res = await setBaseballLineup(browser, { ownTeamId: GWINNETT_TEAM_ID, date: p.date, lineup: p.lineup, ruleset: p.ruleset, ...(p.instead ? { instead: p.instead } : {}) });
   if (res.outcome === "confirmed") {
-    const note = res.posted ? `confirmed from the re-read: ${res.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on FODS (nothing posted)";
+    const made = res.posted ? `confirmed from the re-read: ${res.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on FODS (nothing posted)";
+    const note = res.instead ? `${made}; ${res.instead.note}` : made;
     const platformRef = `fods:lineup:${p.date} @ ${res.verifiedAt.toISOString()}`;
     const t = await transition(db, { actionId, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef });
     const saved = Object.fromEntries(res.page.rows.map((r) => [r.id, r.slot]));
@@ -1085,7 +1340,11 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
           out.push({ actionId: a.id, type, outcome: r.ok ? "failed" : "skipped", note: `expired: ${p.date} is over` });
           continue;
         }
-        const r = await runLineupRow(db, browser, a.id, { date: p.date, lineup: p.lineup, ruleset: gwinnettRuleset(deps.config ?? gwinnettLineupConfig()) });
+        const ruleset = gwinnettRuleset(deps.config ?? gwinnettLineupConfig());
+        // Approved hours after it was planned: a player locked since (or gone) no longer stops the whole save (audit
+        // D-20); the rest is re-planned on the page as read, and the push says what was left out.
+        const instead = approvedLineupInstead(a.payload as { changes?: Array<{ id: string; name: string; from: string; to: string }> }, a.explanation as { values?: Record<string, number>; whys?: Record<string, string> } | null, ruleset);
+        const r = await runLineupRow(db, browser, a.id, { date: p.date, lineup: p.lineup, ruleset, ...(instead ? { instead } : {}) });
         out.push({ actionId: a.id, type, outcome: r.afterEnd ? "skipped" : r.outcome, note: r.note, posted: r.posted, ...(r.afterEnd ? { afterEnd: r.afterEnd } : {}) });
         continue;
       }

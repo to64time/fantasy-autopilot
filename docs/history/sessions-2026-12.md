@@ -31,6 +31,19 @@ entries as they were written.
   it waits on Kyle's answer about stale injury data), batch 5 (PR 294), batch 8 (PR 295) and batches 6 and 7 (PR 297;
   U-08 and U-09 not built).
 
+---
+
+## Audit batch 8 (Gwinnett in-season lineups, before Mar 24) — Tue Dec 22, 2026, about 7:15-8:45 PM PST: the branch `claude/project-thread-c5ygmo`
+- Kyle, Dec 22 2026 (to the audit's summary): "yes lets fix it all"; his Stage 2 rules (one commit per finding, tests
+  and dry runs only, stop when a fix grows, never merge or deploy). Batch 8 of AUDIT.md (Dec 22): X-04, H-16, D-18,
+  R-12, D-19, D-20, D-21, R-23, H-17, H-10, X-13, D-28, one commit each.
+- Left for the answers the audit thread carries: D-21's whole-lineup lock (Justin), X-13's move date (Memphis), H-10's
+  1 SP or 2 (Justin), D-28's walk-away cap (Kyle).
+- Bigger than the audit said, so not done: H-17's rebuild of `leagues/baseball/day-rates-2027.json` from the Dec 17
+  tables (a median 37 points less a player, 17 tests pin the Dec 11 numbers, 94 rostered players drop out, 8 of them
+  Gwinnett's minor leaguers). The rates stay; a check tells Kyle from Feb 1 while they are older than the values.
+- Nothing ran against a live site; `pnpm check` in the container before the PR.
+
 ## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
 - Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:
   "Everything that is live". Stage 1: 12 reviewers and 6 separate verifiers; `AUDIT.md` replaced the Dec 17 report

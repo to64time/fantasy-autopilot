@@ -7,7 +7,9 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BaseballRosterPlayer } from "../src/mlb/desk";
-import { type MlbValuesFile, bestLineup, bestPar, hitterPar, hungarian, leagueFarms, leagueStrength, onTeamIn, playerNameKey, teamStrength, valueOf } from "../src/mlb/strength";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { HIT_SLOTS, type MlbValuesFile, RP_SLOTS, SP_SLOTS, bestLineup, bestPar, hitterPar, hungarian, leagueFarms, leagueStrength, onTeamIn, playerNameKey, teamStrength, valueOf } from "../src/mlb/strength";
 
 const REPL = { C: 1.7, "1B": 1.8, "2B": 1.9, SS: 1.9, "3B": 2.0, OF: 2.0, UT: 2.0, SP: 8.3, RP: 1.9 };
 
@@ -143,5 +145,42 @@ describe("values by id, then by name for a signing since the model's run", () =>
     const f = leagueFarms(teams, values);
     expect(f[0]).toMatchObject({ team: "Gwinnett Stripers", totalM: 20, rank: 1, prospects: [{ name: "Kid", valueM: 20, level: "AA", org: "ATL", age: 20 }] });
     expect(f[1]).toMatchObject({ team: "Jacksonville Jumbo Shrimp", totalM: 0, rank: 2 });
+  });
+});
+
+describe("the lineup shape against the ruleset (audit H-10)", () => {
+  const ROOT = resolve(import.meta.dirname, "../../..");
+  const text = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
+  const ruleset = JSON.parse(text("leagues/baseball/ruleset.v1.json")) as { roster: { starters: Array<{ slot: string; count: number }> } };
+  const starters = ruleset.roster.starters;
+  const count = (slot: string) => starters.find((s) => s.slot === slot)?.count ?? 0;
+  const hitters = starters.filter((s) => s.slot !== "SP" && s.slot !== "RP").flatMap((s) => Array<string>(s.count).fill(s.slot));
+
+  it("the values' hitters and relievers are the ruleset's daily starters", () => {
+    expect([...HIT_SLOTS].sort()).toEqual([...hitters].sort());
+    expect(RP_SLOTS).toBe(count("RP"));
+  });
+
+  it("the values' six starters are the season's count (the CBA's six on the 26-man), not the day's SP slots", () => {
+    // The day has the ruleset's SP slots (2; FODS's page footnote says 1, a question for Justin); over a season a
+    // team's starts come from the six starters the CBA allows on the 26-man, so the values count six.
+    const lineups = JSON.parse(text("leagues/baseball/lineups.json")) as { callUps: { spMax: number } };
+    expect(SP_SLOTS).toBe(lineups.callUps.spMax);
+    expect(count("SP")).toBeGreaterThanOrEqual(1);
+    expect(count("SP")).toBeLessThanOrEqual(SP_SLOTS);
+  });
+
+  it("the Python model's copy (mlb/src/fa_mlb/league.py) and the site's slot order say the same", () => {
+    const py = text("mlb/src/fa_mlb/league.py");
+    const hit = /^HIT_SLOTS = \[([^\]]*)\]$/m.exec(py);
+    const pitch = /^SP_SLOTS, RP_SLOTS = (\d+), (\d+)$/m.exec(py);
+    expect(hit, "league.py's HIT_SLOTS line").not.toBeNull();
+    expect(pitch, "league.py's SP_SLOTS, RP_SLOTS line").not.toBeNull();
+    expect(hit![1]!.split(",").map((x) => x.trim().replace(/^"|"$/g, ""))).toEqual([...HIT_SLOTS]);
+    expect([Number(pitch![1]), Number(pitch![2])]).toEqual([SP_SLOTS, RP_SLOTS]);
+    const order = /const ORDER = \[([^\]]*)\]/.exec(text("apps/web/components/GwinnettLineup.tsx"));
+    expect(order, "GwinnettLineup.tsx's ORDER").not.toBeNull();
+    const slots = order![1]!.split(",").map((x) => x.trim().replace(/^"|"$/g, ""));
+    for (const s of starters) expect(slots, `the site orders ${s.slot}`).toContain(s.slot);
   });
 });

@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, bidsOut, offseasonMovesPush, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, bidsOut, commitmentText, offseasonMovesPush, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
 
 const raw = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-11.json", import.meta.url), "utf8"));
 const live = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
@@ -74,7 +74,7 @@ describe("planOffseasonMoves", () => {
     const push = offseasonMovesPush(o)!;
     expect(push.title).toBe("Gwinnett: 4 offseason moves for your Approve");
     expect(push.body).toMatch(/Restructure: Brandon Woodruff/);
-    expect(push.body).toMatch(/Bid: Randy Arozarena 5y \$18\.27M \(109\.6 pts; walk-away \$18\.86M\)/);
+    expect(push.body).toMatch(/Bid: Randy Arozarena 5y \$18\.27M, \$91\.35M in all \(109\.6 pts; walk-away \$18\.86M, \$94\.30M in all\)/);
   });
 
   it("with the restructure done (FODS's payroll lower), all five primaries fit", () => {
@@ -199,7 +199,7 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     expect(o.supersede).toEqual([{ id: "ask-1", player: "Randy Arozarena", why: "Durham Bulls bid 110.00 points since: your 5y $18.27M (109.62) can no longer win" }]);
     expect(o.bids[0]).toMatchObject({ player: "Randy Arozarena", aav: 18_500_000, points: 111, vs: { team: "Durham Bulls", points: 110 } });
     expect(o.bids[0]!.why).toMatch(/Durham Bulls holds 110\.00 points \(5y \$18\.34M\); this is a point over/);
-    expect(offseasonMovesPush(o)!.body).toMatch(/Bid: Randy Arozarena 5y \$18\.50M \(111\.0 pts, over Durham Bulls at 110\.0; walk-away \$18\.86M\)/);
+    expect(offseasonMovesPush(o)!.body).toMatch(/Bid: Randy Arozarena 5y \$18\.50M, \$92\.50M in all \(111\.0 pts, over Durham Bulls at 110\.0; walk-away \$18\.86M, \$94\.30M in all\)/);
     // Still ahead of the new high: the ask stands and waits.
     const ahead = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 100 })], bids: [ask()] }));
     expect(ahead.supersede).toEqual([]);
@@ -248,7 +248,7 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     const jax = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 113.5 })], stretch }));
     expect(jax.bids[0]).toMatchObject({ player: "Randy Arozarena", aav: 19_090_000, points: 114.54, maxAav: 20_000_000, stretch: { rival: "Jacksonville Jumbo Shrimp", walkAwayAav: 18_860_000 } });
     expect(jax.bids[0]!.why).toMatch(/this is \$0\.23M past it, inside the \$20\.00M you allowed against Jacksonville Jumbo Shrimp \(20% cap, race value \$3\.10M a year\)/);
-    expect(offseasonMovesPush(jax)!.body).toMatch(/walk-away \$20\.00M, stretched\)/);
+    expect(offseasonMovesPush(jax)!.body).toMatch(/walk-away \$20\.00M, \$100\.00M in all, stretched\)/);
     // The same bid by anyone else: let go at the plan's walk-away.
     const durham = planOffseasonMoves(plan, state({ payroll: after, market: [aro({ team: "Durham Bulls", points: 113.5 })], stretch }));
     expect(durham.bids).toEqual([]);
@@ -356,5 +356,14 @@ describe("the ceiling counts every bid already out, whatever the order (audit B-
     const unread = bidsOut(p, { now: NOW, contracts: {}, bids: [row("Ian Happ", "confirmed", 6_790_000)], market: [{ player: "Ian Happ", found: false, readError: "timeout" }] });
     expect(unread.get("ianhapp")).toBe(6_790_000);
     expect(payrollWithBid(p, { now: NOW, contracts: {}, bids: [], market: [] }, { player: "Chris Sale", aav: 1 })).toBeUndefined();
+  });
+});
+
+describe("a bid's whole commitment (audit D-28)", () => {
+  it("is every year at the AAV, as each ask for Kyle's Approve shows it", () => {
+    // Ramon Laureano on the Dec 16 plan: 5 years opened at $2.03M, walk-away $2.40M.
+    expect(commitmentText(5, 2_030_000)).toBe("$10.15M in all");
+    expect(commitmentText(5, 2_400_000)).toBe("$12.00M in all");
+    expect(commitmentText(1, 760_000)).toBe("$0.76M in all");
   });
 });

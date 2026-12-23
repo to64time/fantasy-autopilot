@@ -114,7 +114,7 @@ describe("the morning run with the watch", () => {
     expect(ask.approvalExpiresAt).toEqual(new Date(MORNING.getTime() + 30 * 3_600_000));
 
     const approve = pushes.find((p) => p.mode === "approve")!;
-    expect(approve).toMatchObject({ actionId: ask.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.67M (112.02 pts)" });
+    expect(approve).toMatchObject({ actionId: ask.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.67M, $93.35M in all (112.02 pts)" });
     expect(approve.body).toMatch(/Jacksonville Jumbo Shrimp holds 111\.00 points \(5y \$18\.50M\); this is a point over/);
     expect(approve.body).toMatch(/It replaces your untapped ask: Jacksonville Jumbo Shrimp bid 111\.00 points since/);
     expect(approve.body).toMatch(/His auction ends Sun, Jan 3, 10:00 PM PT; this ask lasts until then\. Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead\./);
@@ -198,7 +198,7 @@ describe("a pass between mornings", () => {
     const raise = rows.find((a) => a.status === "awaiting_approval")!;
     // A point over 112.08: $18.85M (113.10), inside the $18.86M walk-away.
     expect(raise.payload).toMatchObject({ aav: 18_850_000, points: 113.1, vs: { team: JAX, points: 112.08 } });
-    expect(pushes).toEqual([expect.objectContaining({ mode: "approve", actionId: raise.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.85M (113.10 pts)" })]);
+    expect(pushes).toEqual([expect.objectContaining({ mode: "approve", actionId: raise.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.85M, $94.25M in all (113.10 pts)" })]);
     expect(pushes[0]!.body).toMatch(/It replaces your untapped ask: Jacksonville Jumbo Shrimp bid 112\.08 points since: your 5y \$18\.67M \(112\.02\) can no longer win/);
     // The same slot again: nothing read.
     let opened = 0;
