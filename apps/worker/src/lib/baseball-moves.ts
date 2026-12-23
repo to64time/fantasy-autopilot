@@ -198,10 +198,13 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
 /**
  * The plan's bid targets in AAA's own market: one read of the pending bids (or the one the watch just made), the
  * free-agent search for each, and the player page of each one found (his high bid this offseason, or the team that
- * signed him; `since` leaves out an earlier season's bids on his page). A sign-in stop ends the read; any other failure
- * is that player's `readError` (nothing is proposed for him today).
+ * signed him; `since` leaves out an earlier season's bids on his page). A target in neither the pool nor the pending
+ * bids has his page opened by the plan's id (audit D-05: once an auction is over he is on a roster, and only his page
+ * says whose): a team on it is the signing, Gwinnett's or a rival's, and only that team counts him as signed or lost.
+ * `teams` (the league's teams by name key) refuses a team from another league's page. A sign-in stop ends the read;
+ * any other failure is that player's `readError` (nothing is proposed for him today).
  */
-export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[] } = {}): Promise<MarketEntry[]> {
+export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[]; teams?: ReadonlySet<string> } = {}): Promise<MarketEntry[]> {
   let pending: BaseballPendingBid[] | undefined = o.pending;
   if (!pending) {
     try {
@@ -216,7 +219,12 @@ export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonM
     try {
       const m = await findLeagueFreeAgent(browser, plan.fodsLeagueId, b.player, b.fodsId, pending);
       if (!m) {
-        out.push({ player: b.player, found: false });
+        // Not in the pool or the pending bids: not a free agent yet, or his auction is over. His page says which.
+        const page = b.fodsId ? await readBaseballPlayer(browser, b.fodsId) : undefined;
+        if (page && nameKey(page.name) !== nameKey(b.player)) out.push({ player: b.player, found: false, fodsId: b.fodsId!, readError: `the plan's id for him opens ${page.name}'s page` });
+        else if (page?.fantasyTeam && o.teams && !o.teams.has(nameKey(page.fantasyTeam))) out.push({ player: b.player, found: false, fodsId: b.fodsId!, readError: `his page shows ${page.fantasyTeam}, not a team of this league` });
+        else if (page?.fantasyTeam) out.push({ player: b.player, found: false, fodsId: b.fodsId!, fantasyTeam: page.fantasyTeam });
+        else out.push({ player: b.player, found: false });
         continue;
       }
       const page = await readBaseballPlayer(browser, m.id);
@@ -236,6 +244,20 @@ export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonM
     }
   }
   return out;
+}
+
+/**
+ * The league's teams by name key (`leagues/baseball/desk.json`: the 30 rosters and Gwinnett), for telling a signing in
+ * this league from a page of another; undefined when the file does not read (then any team on his page counts).
+ */
+export function leagueTeamKeys(read: (path: string) => string = (path) => readFileSync(repoFile(path), "utf8")): Set<string> | undefined {
+  try {
+    const d = JSON.parse(read("leagues/baseball/desk.json")) as { myTeam?: { name?: string }; teams?: Array<{ name?: string }> };
+    const names = [d.myTeam?.name, ...(d.teams ?? []).map((t) => t.name)].filter((x): x is string => !!x);
+    return names.length > 1 ? new Set(names.map(nameKey)) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface BaseballMovesDeps {
@@ -432,7 +454,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   let read: BidMarketRead | undefined;
   try {
     if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
-    market = await readOffseasonMarket(fods, plan, declined, { ...(config ? { since: config.offseasonFrom } : {}), ...(read?.pending ? { pending: read.pending } : {}) });
+    const teams = leagueTeamKeys(deps.read);
+    market = await readOffseasonMarket(fods, plan, declined, { ...(config ? { since: config.offseasonFrom } : {}), ...(read?.pending ? { pending: read.pending } : {}), ...(teams ? { teams } : {}) });
   } finally {
     await fods.close();
   }

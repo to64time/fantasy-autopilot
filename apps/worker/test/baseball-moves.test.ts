@@ -12,7 +12,7 @@ import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefu
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, leagueTeamKeys, ledgerMoves, offseasonMovesConfig, readOffseasonMarket, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -203,6 +203,25 @@ describe("the morning moves run", () => {
     const over = { ...offseasonMovesConfig(), activeUntil: "2026-12-10" };
     await runBaseballMoves(db, { watchConfig: null, now: later, plan: over, openFods: () => market(), notify: async () => undefined });
     expect((await rows(db)).map((a) => a.status)).toEqual(["expired"]);
+  });
+
+  it("a target gone from the pool and the pending bids has his page opened: the team on it is the signing (audit D-05)", async () => {
+    const withId = { ...plan, bids: plan.bids.map((b) => (b.player === "Randy Arozarena" ? { ...b, fodsId: AROZARENA } : b)) };
+    const signedBy = (team: string) => arozarenaPage.replace("<p><strong>Status:</strong> Available</p>", `<p><strong>Status:</strong> Active (26-Man)</p>\n<p><strong>Fantasy Team:</strong> ${team}</p>`);
+    const read = (page: string, teams?: Set<string>) => readOffseasonMarket(market({ page }), withId, new Set(), { pending: [], ...(teams ? { teams } : {}) });
+    const lost = (await read(signedBy("Durham Bulls"))).find((m) => m.player === "Randy Arozarena");
+    expect(lost).toEqual({ player: "Randy Arozarena", found: false, fodsId: AROZARENA, fantasyTeam: "Durham Bulls" });
+    const won = (await read(signedBy("Gwinnett Stripers"))).find((m) => m.player === "Randy Arozarena");
+    expect(won).toMatchObject({ found: false, fantasyTeam: "Gwinnett Stripers" });
+    // Still a free agent somewhere FODS's search missed, or not one yet: no team on his page, nothing concluded.
+    expect((await read(arozarenaPage)).find((m) => m.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", found: false });
+    // A team that is not in this league is never taken for a signing.
+    const keys = leagueTeamKeys();
+    expect(keys?.has("durhambulls")).toBe(true);
+    expect((await read(signedBy("Houston Astros"), keys)).find((m) => m.player === "Randy Arozarena")).toMatchObject({ found: false, readError: "his page shows Houston Astros, not a team of this league" });
+    // A target with no id in the plan opens nothing more than the search (his page here would say Durham).
+    const noId = await readOffseasonMarket(market({ page: signedBy("Durham Bulls") }), plan, new Set(), { pending: [] });
+    expect(noId.find((m) => m.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", found: false });
   });
 
   it("stops after the plan's last offseason day (the season's first pitch)", async () => {

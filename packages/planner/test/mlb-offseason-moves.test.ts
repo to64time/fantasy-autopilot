@@ -255,6 +255,31 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
   });
 });
 
+describe("after an auction is over (audit D-05)", () => {
+  const after = PAYROLL - 14_500_000;
+  it("a target won holds nothing more (his contract is on FODS's payroll) and one a rival signed opens the first backup", () => {
+    // Arozarena won: off the free-agent list, on Gwinnett's roster page with his 2027 salary, which FODS's payroll now
+    // carries. Newcomb lost: his page shows Durham's team.
+    const market = allFound().map((m) => (m.player === "Randy Arozarena" ? { player: m.player, found: false } : m.player === "Sean Newcomb" ? { player: m.player, found: false, fantasyTeam: "Durham Bulls" } : m));
+    const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
+    const o = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, contracts: won, market }));
+    expect(o.waiting.find((w) => w.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", why: "signed with Gwinnett Stripers", holds: 0 });
+    expect(o.waiting.find((w) => w.player === "Sean Newcomb")).toEqual({ player: "Sean Newcomb", why: "signed with Durham Bulls: lost", holds: 0 });
+    // 202.87 + 18.27 + 6.08 = 227.22; Happ 241.84, Bednar 248.54, Ward 258.51, Laureano (the first backup) 262.88.
+    expect(o.bids.map((b) => b.player)).toEqual(["Ian Happ", "David Bednar", "Taylor Ward", "Ramon Laureano"]);
+    expect(o.waiting.find((w) => w.player === "Jesus Luzardo")?.why).toMatch(/2 signings above are lost/);
+    // Before the fix the same morning held Arozarena's price on top of his contract: "not a free agent in AAA on FODS yet".
+    const blind = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, market: market.map((m) => (m.player === "Sean Newcomb" ? { player: m.player, found: false } : m)) }));
+    expect(blind.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ why: "not a free agent in AAA on FODS yet", holds: 18_270_000 });
+  });
+
+  it("a confirmed bid on a player now on Gwinnett's roster page is not counted again", () => {
+    const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
+    expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "confirmed", 18_270_000)], market: [{ player: "Randy Arozarena", found: false }] }).size).toBe(0);
+    expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "awaiting_approval", 18_270_000)], market: [] }).size).toBe(0);
+  });
+});
+
 describe("the ceiling counts every bid already out, whatever the order (audit B-04)", () => {
   // The bid list of Dec 16 2026 (fixtures/baseball/offseason-moves-2026-12-16.json, before the $274M ceiling): Sale,
   // Laureano, Happ, Arozarena, Bohm, ... FODS's Dec 10 payroll, $9.2M of tenders.

@@ -287,8 +287,9 @@ export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season
     const rows = newestFirst(key);
     const last = rows[0];
     const m = state.market.find((x) => nameKey(x.player) === key);
-    // Signed: with Gwinnett his contract is on FODS's payroll; with anyone else the bid is over.
-    if (m?.fantasyTeam) continue;
+    // Signed: with Gwinnett his contract is on FODS's payroll (his page says so, or Gwinnett's roster page carries his
+    // salary for the season: audit D-05); with anyone else the bid is over.
+    if (m?.fantasyTeam || signed(key)) continue;
     if (last && OPEN.has(last.status)) {
       out.set(key, last.aav);
       continue;
@@ -377,12 +378,14 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       continue;
     }
     const replaceable = last && REPLACEABLE.has(last.status) && last.id ? last : undefined;
-    if (m?.fantasyTeam) {
+    // On Gwinnett's roster page with a salary for the season: won, his contract is on FODS's payroll (audit D-05).
+    const signedHere = isNum(contractOf(b.player)?.[String(plan.season)]);
+    if (m?.fantasyTeam || signedHere) {
       // Signed: with Gwinnett, his contract is on FODS's payroll already; with anyone else, he is gone.
-      if (nameKey(m.fantasyTeam) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}`, 0);
+      if (signedHere || nameKey(m!.fantasyTeam!) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}`, 0);
       else {
-        if (replaceable) out.supersede.push({ id: replaceable.id!, player: b.player, why: `${m.fantasyTeam} signed him: the ask is moot` });
-        gone(`signed with ${m.fantasyTeam}: lost`);
+        if (replaceable) out.supersede.push({ id: replaceable.id!, player: b.player, why: `${m!.fantasyTeam} signed him: the ask is moot` });
+        gone(`signed with ${m!.fantasyTeam}: lost`);
       }
       continue;
     }
