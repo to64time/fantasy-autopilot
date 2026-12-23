@@ -46,14 +46,14 @@ import {
   parseBaseballRoster,
   setBaseballLineup,
 } from "@fa/connector-fods";
-import { executionPolicy, isKyleActor } from "@fa/core";
+import { executionPolicy, isKyleActor, kyleApproved, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { autoSubmit } from "./auto";
 import { decideAndRecord } from "./autopilot";
 import { ledgerMoves } from "./baseball-moves";
 import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
@@ -1057,8 +1057,14 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       await fail(`not run: the level for ${type} is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (type === "roster_move" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    // A roster move always needs Kyle's own Approve; a lineup, his Approve after approval or the `auto` level (@fa/core
+    // `mayRunSubmitted`, audit Dec 22 H-03: a row submitted under any other name used to pass).
+    if (type === "roster_move" && !kyleApproved(hist.get(a.id) ?? [])) {
       await fail("not run: a roster move needs Kyle's own Approve; nothing was posted");
+      continue;
+    }
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
+      await fail(`not run: level ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {

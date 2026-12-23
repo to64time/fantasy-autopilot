@@ -14,7 +14,7 @@
  * while its send was under way keeps that status; the ledger gets an event with what Slack shows, an exception that
  * holds nothing, and Kyle is told (audit B-06).
  */
-import { type ActionType, isKyleActor } from "@fa/core";
+import { type ActionType, kyleApproved } from "@fa/core";
 import { type Db, type FirstStep, actions, WROTE_AFTER_END, claimNote, databaseNow, history, isPaused, recordIntent, recordNote, reportWriteAfterEnd, transition } from "@fa/db";
 import { SlackAuthError, type SlackSender, type SentDm } from "@fa/connector-slack";
 import type { LeagueTalk } from "@fa/planner";
@@ -155,10 +155,11 @@ export function pitchOutcomeWords(r: Pick<PitchSendResult, "outcome" | "sent" | 
   return r.sent === "yes" || r.outcome === "confirmed" ? "sent" : "not sent";
 }
 
-/** Kyle's own Approve is on the row (audit S-03): a step to `submitted` made by him (the site, an alert link, Slack). */
-export function approvedByKyle(events: ReadonlyArray<{ fromStatus: string | null; toStatus: string; actor: string }>): boolean {
-  return events.some((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted" && isKyleActor(e.actor));
-}
+/**
+ * Kyle's own Approve is on the row (audit S-03): a step to `submitted` made by him (the site, an alert link, Slack). The
+ * check every executor shares (@fa/core `kyleApproved`, audit Dec 22 H-03).
+ */
+export const approvedByKyle = kyleApproved;
 
 /**
  * One push per pitch waiting for Kyle's Approve (Kyle, Dec 6 2026: "One tap per pitch"), once per row: the exact message,

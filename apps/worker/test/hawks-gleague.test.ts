@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
+import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, recordIntent, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, goesAlone, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -215,6 +215,36 @@ describe("the G-League run", () => {
     }
   });
 
+  it("after approval runs only Kyle's own step or a raise its payload marks, never a rewritten explanation (audit Dec 22 H-03)", async () => {
+    const { db, close } = await setup();
+    try {
+      // A bid row as a future job might submit it: not Kyle, not the auto rule. Its payload says it does not go alone.
+      const rec = async (key: string, payload: Record<string, unknown>, explanation: Record<string, unknown>, actor: string) => {
+        const r = await recordIntent(db, { leagueId: "hawks", period: { season: 2026, date: "2026-12-07" }, type: "gleague_bid", payload: { player: key, amount: 1_000, ...payload }, actor: "gleague-plan", explanation });
+        await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor });
+        return r.action.id;
+      };
+      const other = await rec("Another Job", { goesAlone: false }, { autoRaise: true }, "job:new-autopilot");
+      // The explanation can be rewritten; the payload cannot: a row marked false in its payload stays Kyle's to approve.
+      const rewritten = await rec("Rewritten Mark", { goesAlone: false }, { autoRaise: true }, "policy:auto");
+      // A row recorded before the payload carried the mark goes by its explanation, as before.
+      const older = await rec("Older Row", {}, { autoRaise: false }, "policy:auto");
+      let opened = 0;
+      const r = await executeGleagueSubmitted(db, { browser: () => (opened++, new RecordedBrowser()), now: NOW, policy });
+      expect(Object.fromEntries(r.map((x) => [x.actionId, [x.outcome, x.note]]))).toEqual({
+        [other]: ["failed", expect.stringMatching(/needs Kyle's own Approve; nothing was posted/)],
+        [rewritten]: ["failed", expect.stringMatching(/needs Kyle's own Approve/)],
+        [older]: ["failed", expect.stringMatching(/needs Kyle's own Approve/)],
+      });
+      expect(opened).toBe(0);
+      expect(goesAlone({ type: "gleague_bid", payload: { goesAlone: true }, explanation: { autoRaise: false } })).toBe(true);
+      expect(goesAlone({ type: "gleague_bid", payload: {}, explanation: { autoRaise: true } })).toBe(true);
+      expect(goesAlone({ type: "two_way", payload: {}, explanation: { autoRaise: true } })).toBe(false);
+    } finally {
+      await close();
+    }
+  });
+
   it("places an approved bid through FODS's form and confirms it from the re-read", async () => {
     const { db, close } = await setup();
     try {
@@ -383,7 +413,8 @@ describe("the run after the Dec 7 wins", () => {
         ["Tyler Smith", "awaiting_approval"],
       ]);
       const raise = rows.find((x) => x.type === "gleague_bid");
-      expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9" } });
+      // The raise goes alone by its payload's mark (audit Dec 22 H-03), which nothing can rewrite.
+      expect(raise).toMatchObject({ status: "submitted", payload: { player: "Juan Nunez", amount: 4_000, fodsId: "b702eb53-ef96-42d7-936b-82ef47ede2b9", goesAlone: true } });
       expect(started).toEqual([raise!.id]);
       expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: 1 bid and 3 two-way switches to approve"]);
       // The next hour: nothing new, and no fourth switch (Flowers, Chomche) while three wait on Kyle.

@@ -23,7 +23,7 @@ import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isFodsId, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { type Limits, gleagueBidLimits } from "@fa/autopilot";
-import { executionPolicy, isKyleActor } from "@fa/core";
+import { executionPolicy, isKyleActor, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordDecision, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
@@ -47,7 +47,7 @@ import {
   withFodsAuctions,
 } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
+import { autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import { FODS_PAGE_KIND, fodsLogin, scrubCapturedPage } from "./hawks-reads";
@@ -367,10 +367,13 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
       deps.warn?.("autopilot journal write failed", { error: e instanceof Error ? e.message : String(e), kind: "gleague_bid" });
     }
   };
-  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
+  const record = async (type: "gleague_bid" | "two_way" | "gleague_drop", payloadIn: Record<string, unknown>, explanation: Record<string, unknown>, expiresAt: Date, autoRaise = false, held: string[] = []) => {
     const level = settings.automation?.[type];
     const policyNow = held.length && executionPolicy(level) === "auto" ? "after-approval" : executionPolicy(level);
     if (held.length) autoRaise = false;
+    // Whether this row may go by itself under Approve, in the payload, which nothing can rewrite (audit Dec 22 H-03):
+    // the executor reads it there. Bids and drops carry it either way; a two-way switch never goes alone.
+    const payload = type === "two_way" ? payloadIn : { ...payloadIn, [GOES_ALONE]: type === "gleague_bid" ? explanation.autoRaise === true : explanation.autoSwap === true };
     // An outbid on a player the Hawks already bid on is answered by itself, inside the cap (Kyle's scope pick, Dec 6
     // 2026: "auto re-bids up to a per-player cap"), and a drop after a win past the cap goes by itself (Dec 7 2026:
     // "auto drop the worst player"), unless the level is off.
@@ -492,6 +495,20 @@ export interface GleagueExecuteResult {
   afterEnd?: string;
 }
 
+/** The payload field that marks a G-League row as one that may go by itself under Approve (audit Dec 22 H-03). */
+export const GOES_ALONE = "goesAlone";
+
+/**
+ * Whether a G-League row is marked to go by itself under Approve (an auto raise, an auto drop): its payload's mark, or,
+ * on a row recorded before the payload carried one, its explanation's (`autoRaise` / `autoSwap`).
+ */
+export function goesAlone(a: Pick<Action, "type" | "payload" | "explanation">): boolean {
+  const mark = (a.payload as Record<string, unknown> | null)?.[GOES_ALONE];
+  if (typeof mark === "boolean") return mark;
+  const e = (a.explanation ?? {}) as { autoRaise?: unknown; autoSwap?: unknown };
+  return a.type === "gleague_bid" ? e.autoRaise === true : a.type === "gleague_drop" && e.autoSwap === true;
+}
+
 /** The approved G-League rows: any there? (The executor opens a browser only then.) */
 export async function submittedGleague(db: Db): Promise<Action[]> {
   return db.select().from(actions).where(and(eq(actions.leagueId, HAWKS), eq(actions.status, "submitted"), inArray(actions.type, [...GLEAGUE_TYPES]))).orderBy(actions.createdAt);
@@ -537,11 +554,11 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       continue;
     }
     // The two things that go by themselves under Approve: a raise on a bid Kyle approved, and a drop after a win past
-    // the cap (Kyle, Dec 7 2026); his named drops still wait for his tap.
-    const autoRaise =
-      (type === "gleague_bid" && (a.explanation as { autoRaise?: boolean } | null)?.autoRaise === true && policy.autoRaise) ||
-      (type === "gleague_drop" && (a.explanation as { autoSwap?: boolean } | null)?.autoSwap === true && policy.autoSwap);
-    if (executionPolicy(level) === "after-approval" && !autoRaise && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    // the cap (Kyle, Dec 7 2026); his named drops still wait for his tap. The mark is read from the row's payload, which
+    // nothing can rewrite (audit Dec 22 H-03: the explanation, where it was, can be); a row recorded before the payload
+    // carried it (any older than a day has expired) falls back to its explanation.
+    const autoRaise = goesAlone(a) && (type === "gleague_bid" ? policy.autoRaise : type === "gleague_drop" && policy.autoSwap);
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [], { automatic: autoRaise })) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }

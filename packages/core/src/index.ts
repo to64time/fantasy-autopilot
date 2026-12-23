@@ -258,6 +258,36 @@ export function executionPolicy(level: AutomationLevel | undefined): ExecutionPo
   }
 }
 
+/** A step of a row's history, as `@fa/db` `history` gives it. */
+export interface StatusStep {
+  fromStatus: string | null;
+  toStatus: string;
+  actor: string;
+}
+
+/**
+ * Kyle's own Approve put the row in `submitted`: the step into it (there is one at most, the lifecycle never returns
+ * there; a note on a submitted row is not one) was made by him, on the site, an alert link or Slack (`isKyleActor`).
+ */
+export function kyleApproved(events: ReadonlyArray<StatusStep>): boolean {
+  return events.some((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted" && isKyleActor(e.actor));
+}
+
+/**
+ * Whether an executor may run a submitted row at its type's level: one rule for every executor (audit Dec 22 2026,
+ * H-03; the Hawks' and Gwinnett's used to refuse only a row the `auto` rule submitted, Yahoo's and the Slack sender's
+ * asked for Kyle's own step). Below recommend, never. At `auto`, whoever submitted it. After approval (recommend,
+ * approve), only a row Kyle's own Approve submitted, or one the caller names as going by itself under Approve
+ * (`automatic`: the G-League auto raise and auto drop, Kyle, Dec 7 2026). A row submitted under any other name, a future
+ * job's included, is not Kyle's and does not run.
+ */
+export function mayRunSubmitted(level: AutomationLevel | undefined, events: ReadonlyArray<StatusStep>, opts: { automatic?: boolean } = {}): boolean {
+  const policy = executionPolicy(level);
+  if (policy === "never") return false;
+  if (policy === "auto") return true;
+  return opts.automatic === true || kyleApproved(events);
+}
+
 export * from "./random";
 /**
  * Yahoo's "market": how the league's managers price a player, read off the league's players list

@@ -5,7 +5,7 @@
  * page it needs before anything was posted; nothing is retried blindly and nothing is ever marked done
  * without the platform showing it.
  */
-import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote, pacificStamp } from "@fa/core";
+import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote, kyleApproved, pacificStamp } from "@fa/core";
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
@@ -36,8 +36,8 @@ export interface TradePayload {
 
 /** True when the row reached `submitted` through Kyle himself (approval link, Slack button), not the planner. */
 export async function approvedByKyle(db: Db, actionId: string): Promise<boolean> {
-  const events = await history(db, actionId);
-  return events.some((e) => e.toStatus === "submitted" && /^kyle\b/i.test(e.actor));
+  // The one check every executor shares (@fa/core `kyleApproved`, audit Dec 22 H-03).
+  return kyleApproved(await history(db, actionId));
 }
 
 /**

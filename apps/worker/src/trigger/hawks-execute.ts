@@ -13,7 +13,7 @@
  */
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
-import { executionPolicy, pacificStamp } from "@fa/core";
+import { executionPolicy, mayRunSubmitted, pacificStamp } from "@fa/core";
 import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, openExceptions, raiseException, reportWriteAfterEnd, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
@@ -113,10 +113,12 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     }
     // A lineup the `auto` level submitted itself runs only while the level is still `auto`: once Kyle lowers lineups to
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
-    // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
+    // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). After approval only Kyle's own step
+    // counts, whoever else submitted it (@fa/core `mayRunSubmitted`, audit Dec 22 H-03).
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && submissions(hist.get(a.id) ?? []).at(-1)?.actor === AUTO_ACTOR) {
-      const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
+      const by = submissions(hist.get(a.id) ?? []).at(-1)?.actor;
+      const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted ${by === AUTO_ACTOR ? "automatically while the level was auto" : `by ${by ?? "nobody on record"}, not Kyle`}. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
       continue;
