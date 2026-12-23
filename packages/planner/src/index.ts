@@ -263,6 +263,26 @@ export function questionableStarters(input: {
   return out;
 }
 
+/**
+ * The note for my players who have a game this week, no Out tag and no row on this week's rank page, while the page
+ * ranks others at their position (audit D-06). Undefined when there is none. Injured-reserve slots are left out.
+ */
+export function unrankedThisWeek(
+  mine: ReadonlyArray<{ id: string; slot: string; f: Pick<PlayerForecast, "name" | "position" | "status" | "onBye" | "pPlay" | "override"> }>,
+  rankedIds: ReadonlySet<string>,
+  prior: ReadonlyMap<string, { ecr: number; scrapeDate: string }>,
+): string | undefined {
+  if (!rankedIds.size) return undefined;
+  // A bench player the page never ranked is no news: only a current starter, or one an earlier page ranked.
+  const missing = mine.filter((p) => p.slot !== INJURED_RESERVE && (p.slot !== BENCH || prior.has(p.id)) && !rankedIds.has(p.id) && !p.f.onBye && p.f.status !== "O" && !p.f.override && p.f.pPlay > 0);
+  if (!missing.length) return undefined;
+  const one = (p: (typeof missing)[number]) => {
+    const was = prior.get(p.id);
+    return `${p.f.name} (${p.f.position}${p.slot !== BENCH ? `, in ${p.slot} now` : ""}${was ? `; last ranked #${was.ecr.toFixed(0)} on ${was.scrapeDate}` : ""})`;
+  };
+  return `No row on this week's rank page for ${missing.map(one).join("; ")}: valued as unranked, below everyone on the page, which can bench a starter. Check ${missing.length > 1 ? "them" : "him"} before you approve.`;
+}
+
 /** One line per Questionable starter: who he is and who starts if he sits. */
 export function describeQuestionable(q: readonly QuestionableStarter[]): string[] {
   return q.map((s) => s.replacement
@@ -642,6 +662,11 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     const f = forecastOne(p);
     return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
   });
+  // A rostered player with a game and no row on this week's rank page is valued below everyone on the page, at the deep
+  // tier's play rate (a model rule, docs/MODEL.md), which can bench a starter whose row was dropped or not matched. The
+  // plan now names him, with his last rank when one is known (audit D-06); his value is not changed.
+  const unranked = unrankedThisWeek(mine.map((p) => ({ id: p.id, slot: p.slot, f: forecastOne(p) })), new Set(ecrById.keys()), ctx.priorById);
+  if (unranked) notes.push(unranked);
   const opt = optimizeLineup(ruleset, valued, { previous: previousLineup });
   // The optimizer says when it kept the lineup as it was, or allowed a bench overflow for a slot nobody can fill.
   if (opt.note) notes.push(opt.note);
