@@ -16,7 +16,7 @@
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
-import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
+import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isFodsId, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, actions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
@@ -376,6 +376,11 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       continue;
     }
     const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; maxSalary: number };
+    // Only a FODS uuid goes into the offer form's address (audit S-05): a row with anything else is closed, unsent.
+    if (p.fodsId !== undefined && !isFodsId(p.fodsId)) {
+      await fail(`"${String(p.fodsId).slice(0, 60)}" is not a FODS player id; nothing was posted`);
+      continue;
+    }
     if (p.maxSalary > policy.maxSalary) {
       await fail(`$${p.maxSalary} is over the $${policy.maxSalary} cap in front-office.json; nothing was posted`);
       continue;

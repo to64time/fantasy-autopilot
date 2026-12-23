@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RecordedBrowser, WAIVE_URL, waiveUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
-import { actions, history, leagues, openExceptions, snapshots, transition } from "@fa/db";
+import { actions, history, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
@@ -209,6 +209,23 @@ describe("an approved drop on FODS", () => {
       expect(r).toMatchObject({ outcome: "failed", posted: true, note: expect.stringMatching(/unverified/) });
       expect((await drops(db))[0]).toMatchObject({ status: "failed" });
       expect((await openExceptions(db, "hawks")).map((e) => e.kind)).toEqual(["unverified-write"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a row whose FODS id is not a uuid is closed unsent, and no page is opened (audit S-05)", async () => {
+    const { db, close } = await setup();
+    try {
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2026, date: "2026-12-07" }, type: DROP_TYPE, payload: { player: "Ulrich Chomche", fodsId: "../admin/players" }, actor: "test", explanation: { summary: "a row with free text for its id" } });
+      const id = rec.action.id;
+      await transition(db, { actionId: id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await transition(db, { actionId: id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      let opened = 0;
+      const [r] = await executeGleagueSubmitted(db, { browser: () => (opened++, new RecordedBrowser({})), now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
+      expect(r).toMatchObject({ actionId: id, outcome: "failed", posted: false, note: expect.stringMatching(/not a FODS player id; nothing was posted/) });
+      expect(opened).toBe(0);
+      expect(() => waiveUrl("../admin/players")).toThrow(/not a FODS id/);
     } finally {
       await close();
     }

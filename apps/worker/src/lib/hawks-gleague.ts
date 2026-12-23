@@ -21,7 +21,7 @@
 import { autopilotPolicy } from "./autopilot";
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
-import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
+import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isFodsId, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { type Limits, gleagueBidLimits } from "@fa/autopilot";
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordDecision, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
@@ -50,7 +50,7 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
-import { FODS_PAGE_KIND, scrubCapturedPage } from "./hawks-reads";
+import { FODS_PAGE_KIND, fodsLogin, scrubCapturedPage } from "./hawks-reads";
 import { storedMessages } from "./hawks-slack";
 
 export const HAWKS = "hawks";
@@ -555,6 +555,11 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       continue;
     }
     const p = a.payload as { player: string; amount?: number; fodsId?: string };
+    // Only a FODS uuid goes into a page address (audit S-05): a row with anything else in its id is closed, unsent.
+    if ((type !== "gleague_bid" || p.fodsId !== undefined) && !isFodsId(p.fodsId)) {
+      await fail(p.fodsId ? `"${String(p.fodsId).slice(0, 60)}" is not a FODS player id; nothing was posted` : "no FODS id for the player; nothing was posted");
+      continue;
+    }
     try {
       browser ??= deps.browser();
       if (type === "gleague_bid") {
@@ -595,7 +600,7 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
         const r = await waiveGleaguePlayer(browser, { playerId: p.fodsId, name: p.player });
         // The pages after the post are kept whole (`fods-page`), so a later session sees what FODS answered.
         for (const page of r.pages ?? []) {
-          await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: FODS_PAGE_KIND, periodKey: page.path, fetchedAt: now, payload: { path: page.path, status: page.status, html: scrubCapturedPage(page.html, undefined), actionId: a.id } }).catch(() => undefined);
+          await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: FODS_PAGE_KIND, periodKey: page.path, fetchedAt: now, payload: { path: page.path, status: page.status, html: scrubCapturedPage(page.html, fodsLogin()), actionId: a.id } }).catch(() => undefined);
         }
         if (r.outcome === "confirmed") {
           const platformRef = `fods:player:${p.fodsId}:waived @ ${r.verifiedAt.toISOString()}`;
