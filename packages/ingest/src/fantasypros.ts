@@ -20,6 +20,8 @@ export interface EcrRow {
   projectedPoints?: number;
   byeWeek?: number;
   gameStatus?: string;
+  /** The kickoff of the game the page ranks him for (fp_latest_weekly's player_game_kickoff_ts): which week the page is (audit D-07). */
+  kickoffAt?: Date;
 }
 
 export function parseWeeklyEcr(rows: Iterable<Row>): EcrRow[] {
@@ -30,6 +32,7 @@ export function parseWeeklyEcr(rows: Iterable<Row>): EcrRow[] {
     const name = r.player_name ?? r.player;
     const ecr = num(r, "ecr");
     if (!position || !id || !name || ecr === undefined) continue;
+    const ts = num(r, "player_game_kickoff_ts");
     out.push({
       scrapeDate: r.scrape_date ?? "",
       fantasyprosId: id,
@@ -43,6 +46,8 @@ export function parseWeeklyEcr(rows: Iterable<Row>): EcrRow[] {
       projectedPoints: num(r, "r2p_pts"),
       byeWeek: num(r, "player_bye_week"),
       gameStatus: r.player_game_status || undefined,
+      // Epoch seconds; anything else (blank, "NA", a bye) is left out.
+      ...(ts !== undefined && ts > 1_000_000_000 && ts < 10_000_000_000 ? { kickoffAt: new Date(ts * 1000) } : {}),
     });
   }
   return out;

@@ -75,7 +75,10 @@ async function planAndAlertRun(payload: PlanJobPayload) {
     }
     const now = new Date();
     const input = await buildPlanInput(db, payload.league, payload.week, now);
-    const fresh = checkFreshness(input.inputAges, now);
+    // A rank page for another week holds a lineup run (audit D-07). The waiver run goes ahead and says so: early in
+    // the week the page can still be last week's, and its pickups are valued on the rest of the season.
+    const otherWeek = payload.focus === "waivers" ? input.inputAges.find((a) => a.otherPeriod)?.otherPeriod : undefined;
+    const fresh = checkFreshness(input.inputAges, now, { period: payload.focus !== "waivers" });
     if (!fresh.ok) {
       // The ages are the data's own now (lib/context.ts), so this can fire. The run holds and Kyle hears it at every run
       // it holds; the exception is informational, since a blocking one (its `blocks` scope is ignored by
@@ -99,7 +102,8 @@ async function planAndAlertRun(payload: PlanJobPayload) {
     const recorded = await recordPlan(db, plan, { mode: payload.mode, rosterReadAt: input.rosterImport?.fetchedAt });
     const waivers = payload.focus === "waivers";
     const picks = pickupIntents(plan);
-    const text = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
+    const planText = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
+    const text = otherWeek ? `${planText}\nNote: this week's rank page is still another week's (${otherWeek}); this week's numbers lean on it.` : planText;
     logger.info(waivers ? "waiver run" : "plan", { text, intents: plan.intents.length, pickups: picks.length, mode: payload.mode });
     const alertable = waivers ? picks : plan.intents;
     const { rows: alertedActions, paused } = await rowsToAlert(db, payload.league.id, recorded.actions, alertable);
