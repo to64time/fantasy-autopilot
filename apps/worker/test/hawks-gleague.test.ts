@@ -12,7 +12,8 @@ import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
+import { autopilotPolicy } from "../src/lib/autopilot";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const lawalPage = readFileSync(join(root, "fixtures/hawks/fods/gleague-fa-2026-12-06-lawal.html"), "utf8");
@@ -75,6 +76,35 @@ describe("the G-League run", () => {
       { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
       { name: "Killian Hayes", competeValue: 249, perGame: 4, age: 24 },
     ]);
+  });
+
+  it("Kyle's rules are read from front-office.json alone, and the autopilot file's G-League limits agree with them (audit H-09)", () => {
+    const p = gleaguePolicy();
+    expect(p).toMatchObject({ fillTo: 10, twoWays: 0, openingBid: 2_000, raiseStep: 2_000, maxBid: 15_000, seasonSpend: 100_000, seasonBudget: 100_000, autoRaise: true, autoSwap: true });
+    const limits = autopilotPolicy().leagues.hawks?.limits;
+    expect(limits?.gleagueBidMax).toBe(p.maxBid);
+    expect(limits?.gleagueBudget).toBe(p.seasonBudget);
+    expect(limits?.gleagueMonthMax).toBe(p.seasonSpend);
+  });
+
+  it("a limit left out of the file stops the plan with its name, never the planner's own value, and says so once (audit H-09)", async () => {
+    const { twoWays: _left, ...rest } = gleaguePolicy();
+    expect(() => gleaguePolicy(() => ({ gLeague: rest }))).toThrow(/front-office.json gLeague is missing twoWays/);
+    expect(() => gleaguePolicy(() => ({ gLeague: { ...rest, twoWays: 0, exclude: "Tobi Lawal" as never } }))).toThrow(/exclude must be a list/);
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: NOW, messages: [], frontOffice: () => ({ gLeague: rest }), notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.skipped).toMatch(/missing twoWays/);
+      expect(await bids(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: the plan is stopped"]);
+      expect(pushes[0]?.body).toMatch(/missing twoWays .*nothing is bid, raised, swapped or dropped/);
+      expect((await planGleagueRun(db, deps)).pushed).toBe(0);
+      expect(pushes).toHaveLength(1);
+    } finally {
+      await close();
+    }
   });
 
   it("puts the bid on Kyle's to-do behind Approve with one push, and never twice", async () => {

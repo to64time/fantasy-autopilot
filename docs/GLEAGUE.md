@@ -105,6 +105,11 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **What is left to bid** (D-25): from FODS's G-League page it is "Available" plus "Committed" (the leading bids),
   never more than "Budget", so the money line and the season limit hold whether FODS's "Budget" falls after a win or
   stays at the season's $100,000.
+- **Every limit is Kyle's and in the file** (H-09): `gleaguePolicy` no longer lays front-office.json over the planner's
+  own values (8 spots, 3 two-ways, $5,000, no swaps, which contradict his). A key left out or misspelt stops the plan
+  with an error naming it, pushed once ("the plan is stopped"); nothing is bid, raised, swapped or dropped and no
+  approved row is sent until it is fixed. A test holds the autopilot file's `gleagueBidMax`, `gleagueBudget` and
+  `gleagueMonthMax` equal to `maxBid`, `seasonBudget` and `seasonSpend`.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

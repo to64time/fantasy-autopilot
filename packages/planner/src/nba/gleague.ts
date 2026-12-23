@@ -297,6 +297,10 @@ export interface GleaguePolicy {
   swapMargin: number;
 }
 
+/**
+ * The planner's own values, for its tests. They are not Kyle's (his are 10 spots, no two-ways, $15,000, swaps on:
+ * front-office.json `gLeague`), and the worker never falls back to them: every key must be in his file (audit H-09).
+ */
 export const DEFAULT_GLEAGUE_POLICY: GleaguePolicy = {
   fillTo: 8,
   twoWays: 3,

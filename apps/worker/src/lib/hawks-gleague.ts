@@ -81,17 +81,31 @@ export interface GleagueFaSnapshot {
   searched: Record<string, { found: boolean; id?: string; gp?: number; nbaTeam?: string; high?: number; leader?: string }>;
 }
 
-/** Kyle's rules over the defaults (front-office.json `gLeague`). */
+/** Kyle's G-League rules could not be read (front-office.json `gLeague`): nothing is planned until they can. */
+export class GleaguePolicyError extends Error {}
+
+/** Every one of Kyle's G-League limits by name: the planner's type, whose every key is required (audit H-09). */
+const POLICY_KEYS = Object.keys(DEFAULT_GLEAGUE_POLICY) as Array<keyof GleaguePolicy>;
+
+/**
+ * Kyle's rules (front-office.json `gLeague`). Every limit is his and written there: a key left out or misspelt stops
+ * the plan with an error naming it (`GleaguePolicyError`, pushed once by `planGleagueRun`), never the planner's
+ * built-in values (8 spots, 3 two-ways, $5,000, no swaps), which contradict his (audit H-09).
+ */
 export function gleaguePolicy(read: () => { gLeague?: Partial<GleaguePolicy> } = frontOfficeConfig): GleaguePolicy {
-  const p = { ...DEFAULT_GLEAGUE_POLICY, ...(read().gLeague ?? {}) };
+  const raw = (read().gLeague ?? {}) as Record<string, unknown>;
+  const missing = POLICY_KEYS.filter((k) => raw[k] === undefined);
+  if (missing.length) throw new GleaguePolicyError(`front-office.json gLeague is missing ${missing.join(", ")} (each limit is Kyle's and written there; none is filled in by the code)`);
+  const p = Object.fromEntries(POLICY_KEYS.map((k) => [k, raw[k]])) as unknown as GleaguePolicy;
   for (const k of ["fillTo", "twoWays", "openingBid", "raiseStep", "maxBid", "mustHaveMaxBid", "seasonSpend", "seasonBudget", "youthWeight", "maxAge", "maxOpenBids", "minCompeteValue"] as const) {
-    if (typeof p[k] !== "number" || !Number.isFinite(p[k]) || p[k] < 0) throw new Error(`front-office.json gLeague.${k} must be a number >= 0`);
+    if (typeof p[k] !== "number" || !Number.isFinite(p[k]) || p[k] < 0) throw new GleaguePolicyError(`front-office.json gLeague.${k} must be a number >= 0`);
   }
-  if (p.openingBid % 1_000 || p.raiseStep % 1_000 || p.maxBid % 1_000 || p.mustHaveMaxBid % 1_000) throw new Error("front-office.json gLeague: bids are in $1,000 steps");
-  if (!Array.isArray(p.mustHave) || p.mustHave.some((n) => typeof n !== "string")) throw new Error("front-office.json gLeague.mustHave must be a list of names");
-  if (typeof p.autoRaise !== "boolean") throw new Error("front-office.json gLeague.autoRaise must be true or false");
-  if (typeof p.autoSwap !== "boolean") throw new Error("front-office.json gLeague.autoSwap must be true or false");
-  if (typeof p.swapMargin !== "number" || !Number.isFinite(p.swapMargin) || p.swapMargin < 0) throw new Error("front-office.json gLeague.swapMargin must be a number >= 0");
+  if (p.openingBid % 1_000 || p.raiseStep % 1_000 || p.maxBid % 1_000 || p.mustHaveMaxBid % 1_000) throw new GleaguePolicyError("front-office.json gLeague: bids are in $1,000 steps");
+  if (!Array.isArray(p.mustHave) || p.mustHave.some((n) => typeof n !== "string")) throw new GleaguePolicyError("front-office.json gLeague.mustHave must be a list of names");
+  if (!Array.isArray(p.exclude) || p.exclude.some((n) => typeof n !== "string")) throw new GleaguePolicyError("front-office.json gLeague.exclude must be a list of names");
+  if (typeof p.autoRaise !== "boolean") throw new GleaguePolicyError("front-office.json gLeague.autoRaise must be true or false");
+  if (typeof p.autoSwap !== "boolean") throw new GleaguePolicyError("front-office.json gLeague.autoSwap must be true or false");
+  if (typeof p.swapMargin !== "number" || !Number.isFinite(p.swapMargin) || p.swapMargin < 0) throw new GleaguePolicyError("front-office.json gLeague.swapMargin must be a number >= 0");
   // A player Kyle named for a drop is never bid on again (Dec 7 2026; lib/hawks-gleague-drops.ts).
   const drops = ((read().gLeague as { drop?: Array<{ player?: unknown }> } | undefined)?.drop ?? []).map((d) => d.player).filter((n): n is string => typeof n === "string");
   return drops.length ? { ...p, exclude: [...p.exclude, ...drops] } : p;
@@ -388,6 +402,8 @@ export interface GleagueRunDeps {
   arm?: (actionId: string, expiresAt: Date) => Promise<unknown>;
   warn?: (message: string, data: Record<string, unknown>) => void;
   policy?: GleaguePolicy;
+  /** For tests: front-office.json's contents, read for the policy when `policy` is left out. */
+  frontOffice?: () => { gLeague?: Partial<GleaguePolicy> };
   /** The autopilot file's Hawks limits (`leagues/autopilot.json`), for tests; the file's when left out. */
   limits?: Limits;
   /** For tests: the feed's messages instead of the stored Slack reads. */
@@ -423,7 +439,15 @@ export function samePlan(stored: Record<string, unknown>, plan: object): boolean
 /** The hourly G-League plan: the bids and switches it wants on Kyle's to-do, one push; ended auctions pushed once. */
 export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<GleagueRunResult> {
   const { now } = deps;
-  const policy = deps.policy ?? gleaguePolicy();
+  let policy: GleaguePolicy;
+  try {
+    policy = deps.policy ?? gleaguePolicy(deps.frontOffice);
+  } catch (e) {
+    if (!(e instanceof GleaguePolicyError)) throw e;
+    // Kyle's rules cannot be read: nothing is planned, and he is told once for each problem (audit H-09).
+    const pushed = await noticePushes(db, deps, [{ id: `policy:${e.message}`, title: "Hawks G League: the plan is stopped", body: `${e.message}. Until it is fixed nothing is bid, raised, swapped or dropped, and no approved G-League row is sent.` }]);
+    return { skipped: e.message, recorded: [], pushed };
+  }
   const read = (await latest<GleagueFaSnapshot>(db, GLEAGUE_READ_KIND))?.payload;
   const myTeamRead = await gleagueMyTeam(db);
   const roster = rosterFrom(myTeamRead?.payload, read, myTeamRead?.fetchedAt);
@@ -567,6 +591,29 @@ export function pushedBefore(done: ReadonlySet<string>, id: string): boolean {
     if (o && o.key === me.key && o.status === me.status && Math.abs(o.at - me.at) <= 120_000) return true;
   }
   return false;
+}
+
+/** Where the plan's one-off notices are remembered once pushed (a stopped plan, a held move, a stale My Team). */
+export const GLEAGUE_NOTICES_KIND = "hawks-gleague-notices";
+
+/**
+ * The plan's notices that are not a row or an auction (a plan stopped by Kyle's rules, an automatic move held by Stop,
+ * My Team too old to plan on): each pushed once by its id, together in one push, remembered in one snapshot a run.
+ */
+export async function noticePushes(db: Db, deps: Pick<GleagueRunDeps, "now" | "notify" | "warn">, notices: Array<{ id: string; title: string; body: string }>): Promise<number> {
+  if (!notices.length) return 0;
+  const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_NOTICES_KIND))?.payload.ids ?? []);
+  const fresh = notices.filter((n) => !done.has(n.id));
+  if (!fresh.length) return 0;
+  const push = fresh.length === 1 ? { title: fresh[0]!.title, body: fresh[0]!.body } : { title: `Hawks G League: ${fresh.length} things to know`, body: fresh.map((n) => `• ${n.title.replace(/^Hawks G League: /, "")}: ${n.body}`).join("\n") };
+  try {
+    await deps.notify({ ...push, path: "/" });
+  } catch (e) {
+    deps.warn?.("g-league: a notice push failed; tried again next run", { error: (e as Error).message });
+    return 0;
+  }
+  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_NOTICES_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...fresh.map((n) => n.id)].slice(-200) } });
+  return 1;
 }
 
 /** A Hawks auction that ended (won, lost, or let go after an outbid): one push each, once. */
