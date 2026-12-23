@@ -168,7 +168,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     gaps.push({
       leagueId: null,
       title: "The 4 AM planner did not run",
-      message: `daily-planner did not finish on ${today}: today's plan runs, lock checks and waiver run were not booked. Start it again on Trigger.dev (it books nothing twice).`,
+      message: `daily-planner did not finish on ${today}: today's plan runs, lock checks and waiver run were not booked. It is started again by itself every 30 minutes, up to 6 times today (it books nothing twice).`,
       ...(due ? { dueBy: due } : {}),
     });
   }
@@ -177,7 +177,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
   for (const p of newestPlanner ? [newestPlanner] : []) {
     for (const e of p.payload.errors ?? []) {
       const due = plannerDue(now, tz);
-      gaps.push({ leagueId: e.league ?? null, title: "The 4 AM planner hit an error", message: `daily-planner on ${today}${e.league ? ` (${e.league})` : ""}: ${e.message}`, ...(due ? { dueBy: due } : {}) });
+      gaps.push({ leagueId: e.league ?? null, title: "The 4 AM planner hit an error", message: `daily-planner on ${today}${e.league ? ` (${e.league})` : ""}: ${e.message}`, detail: "It is run again by itself every 30 minutes, up to 6 times today; one push says when it recovered.", ...(due ? { dueBy: due } : {}) });
     }
   }
 

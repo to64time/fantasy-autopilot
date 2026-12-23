@@ -19,6 +19,7 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
+import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
 import type { baseballDraft } from "./baseball-draft";
 
@@ -130,6 +131,36 @@ export const scansDispatch = schedules.task({
         if (databaseDown(e)) dbDown = (e as Error).message;
         return { gaps: 0, raised: 0 };
       });
+      // The 4 AM planner heals itself (lib/planner-retry.ts, audit R-04): not run by 5:15 AM, or finished with a league's
+      // bookings missing, it is started again from here every 30 minutes, six times a day at most; one push when the
+      // day is whole again. Never fails the pass.
+      try {
+        const healed = await healPlanner(db, {
+          now,
+          tz: env.timezone(),
+          warn: (m, d) => logger.warn(m, d),
+          start: async (key) => {
+            await tasks.trigger(PLANNER_TASK, {}, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) });
+          },
+          recovered: (r) => {
+            const alert = composeAlert({
+              title: "The planner recovered",
+              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. Nothing for you to do.`,
+              mode: "info",
+              platformUrl: `${env.approvalBaseUrl()}/system`,
+              approvalBaseUrl: env.approvalBaseUrl(),
+              secret: env.approvalSecret(),
+              expiresAt: new Date(now.getTime() + 86_400_000),
+              ntfyTopic: env.ntfyTopic(),
+              tags: ["warning"],
+            });
+            return push(db, { leagueId: null, group: "warning", kind: "job-missed", path: "/system" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          },
+        });
+        if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
+      } catch (e) {
+        logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
       // Reads the site asked for whose start failed (no token, or Trigger.dev refused it): started from here at any
       // hour. Only the Hawks' executor pass did this, 9 AM-7:45 PM PT, so an evening "Read from FODS now" waited for the
       // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
