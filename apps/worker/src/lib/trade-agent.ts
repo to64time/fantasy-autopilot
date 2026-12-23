@@ -13,7 +13,7 @@ import { parsePickTermLabel } from "@fa/rules";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { type TankCost, tankCostOfView, tankGuardFacts } from "@fa/planner/nba-tank";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
-import { PITCH_HELD, type PitchPayload, pitchRoute, recordPitch } from "./pitch-send";
+import { PITCH_HELD, PITCH_NOT_SENT, type PitchPayload, neverPitched, pitchRoute, recordPitch } from "./pitch-send";
 import type { BrainstormSnapshot } from "./hawks-brainstorm";
 import { tankGuard } from "./hawks-tank";
 
@@ -118,13 +118,13 @@ export function deadlinePitch(t: DeadlineBoardTarget, player: string, tank?: Tan
   return { ideaKey: t.key, kind: "deadline", team: t.team, teamId: t.teamId, focus: player, give: t.give, get: t.get, mePerGame: 0, themPerGame: 0, legal: "legal", ...(t.check?.condition ? { condition: t.check.condition } : {}), message: pitchMessage({ giveNames: t.give, getNames: t.get, ...(t.keep ? { withheld: t.keep } : {}), ...(t.deal ? { deal: { name: player, text: t.deal } } : {}) }), line: t.keep ? `${line} (keep $${(t.keep.amount / 1e6).toFixed(1)}M)` : line, ...(tank ? { tank } : {}) };
 }
 
-/** The idea keys journaled as pitches in the last `REPITCH_DAYS` days (one held by a per-owner limit comes back). */
+/** The idea keys journaled as pitches in the last `REPITCH_DAYS` days (one held by a per-owner limit, or with no one to send to, comes back). */
 export async function recentPitchKeys(db: Db, now: Date): Promise<Set<string>> {
   const rows = await db
     .select({ facts: autopilotDecisions.facts, result: autopilotDecisions.result })
     .from(autopilotDecisions)
     .where(and(eq(autopilotDecisions.leagueId, HAWKS), eq(autopilotDecisions.kind, "trade_pitch"), gte(autopilotDecisions.createdAt, new Date(now.getTime() - REPITCH_DAYS * 86_400_000))));
-  return new Set(rows.filter((r) => !r.result?.startsWith(PITCH_HELD)).map((r) => (r.facts as { ideaKey?: string } | null)?.ideaKey).filter((k): k is string => !!k));
+  return new Set(rows.filter((r) => !neverPitched(r.result)).map((r) => (r.facts as { ideaKey?: string } | null)?.ideaKey).filter((k): k is string => !!k));
 }
 
 /** What the per-owner limits need to know of one team's owner (`@fa/autopilot` State). */
@@ -256,7 +256,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
     if (v.outcome === "ask" || v.outcome === "act" || v.outcome === "veto") {
       const id = v.journalId;
       if (!to) {
-        if (id) await recordDecisionResult(db, id, `not sent: no DM with ${p.team}'s owner on record and no one Slack member named for the team (add him to leagues/hawks/slack.json owners)`);
+        if (id) await recordDecisionResult(db, id, `${PITCH_NOT_SENT} no DM with ${p.team}'s owner on record and no one Slack member named for the team (add him to leagues/hawks/slack.json owners)`);
         outcomes.push("no recipient");
         continue;
       }

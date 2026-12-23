@@ -5,7 +5,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { type BrainstormIdea, pacificDay } from "@fa/planner";
 import type { BrainstormSnapshot } from "../src/lib/hawks-brainstorm";
 import { deadlinePitches } from "../src/lib/hawks-deadline";
-import { PITCH_HELD, recordPitch } from "../src/lib/pitch-send";
+import { PITCH_HELD, PITCH_NOT_SENT, recordPitch } from "../src/lib/pitch-send";
 import { deadlinePitch, journalPitches, ownerStates, pickPitches, pitchJudgedAt, pitchMessage, pitchVersion, recentPitchKeys, teamsHeld } from "../src/lib/trade-agent";
 import { pitchFocus } from "../src/lib/trade-market";
 
@@ -221,9 +221,12 @@ describe("the per-owner pitch limits (audit B-22)", () => {
     const [j] = await db.select().from(autopilotDecisions);
     await db.insert(autopilotDecisions).values({ ...j!, id: "held-1", outcome: "wait", facts: { ideaKey: "deadline|ach|min" }, result: `${PITCH_HELD} already pitched min today` });
     await db.insert(autopilotDecisions).values({ ...j!, id: "asked-1", outcome: "ask", facts: { ideaKey: "deadline|x|phx" }, result: "waiting for Kyle's Approve" });
+    // ...and so is one that found no one to send to (Dec 23 2026: the Dec 21 Kuzma pitch to San Antonio).
+    await db.insert(autopilotDecisions).values({ ...j!, id: "nodm-1", outcome: "ask", facts: { ideaKey: "deadline|kuz|sas" }, result: `${PITCH_NOT_SENT} no DM with San Antonio Spurs's owner on record` });
     expect([...(await deadlinePitches(db)).keys()]).toEqual(["deadline|x|phx"]);
     const recent = await recentPitchKeys(db, AFTERNOON);
     expect(recent.has("deadline|ach|min")).toBe(false);
+    expect(recent.has("deadline|kuz|sas")).toBe(false);
     expect(recent.has("deadline|x|phx")).toBe(true);
     await close();
   });
