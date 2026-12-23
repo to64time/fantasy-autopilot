@@ -90,6 +90,11 @@ describe("BrowserFantraxTransport (Fantrax over Browserless)", () => {
     const err = await t.post("https://www.fantrax.com/fxpa/req?leagueId=x", {}).then(() => undefined, (e: unknown) => e);
     expect(err).toBeInstanceOf(FantraxTransportError);
     expect(nothingSent(err)).toBe(false);
+    // The dead page is dropped (audit X-07): the next call (the re-read that settles a save) opens a fresh connection.
+    expect(b.log).toContain("close 1");
+    await t.post("https://www.fantrax.com/fxpa/req?leagueId=x", {});
+    expect(b.fetches.at(-1)!.connection).toBe(2);
+    expect(t.connections).toBe(2);
   });
   it("sends every API call from inside the Browserless page, on Fantrax's origin, with Kyle's cookies; one connection for a burst", async () => {
     const fake = fakeBrowserless();

@@ -25,7 +25,7 @@ import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { BROWSER_UNAVAILABLE, EXECUTOR_BROWSER_NOTICE } from "../lib/hawks-skip";
-import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, noticeOnce, notifyHawks } from "./hawks-daily";
 import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
@@ -54,7 +54,7 @@ export interface HawksExecuteReport {
    * `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. `auto`: the row was submitted
    * by the `auto` level, not by Kyle's Approve; then `date`, `gain` and `planText` (the plan's own text) go in the push.
    */
-  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
+  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; /** Sent, and the re-read shows nothing changed (audit X-07): no hold. */ unchanged?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
   /**
    * Exceptions this pass raised; `push` when Kyle must hear it now (a sign-in or setup stop, the ladder): each holds every
    * Hawks lineup until resolved, and used to be raised in silence (audit BUG-005). `created` is false for one already open.
@@ -199,7 +199,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: stop.kind, message: stop.message });
       // Kyle hears it (audit BUG-005): the row only stays approved, which says nothing, and the stop holds every Hawks run.
       report.raised.push({ id: raised.id, kind: stop.kind, created: raised.created, push: { title: stop.title, body: `${stop.body} Your approved lineup stays approved and is saved once the jobs resume.` } });
-      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : "login required");
+      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : stop.skipped === "bot-check" ? "a bot check on Fantrax" : "login required");
       break;
     }
     // Who submitted it: the `auto` level's push says what changed and why (Kyle saw no alert before it).
@@ -226,14 +226,32 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
     await archiveReads();
-    if (result.posted) {
+    // Sent, and the re-read shows the lineup as it was (audit X-07: the answer lost, or Fantrax refused it): nothing
+    // changed on Fantrax, so nothing is held; the next plan run reads Fantrax and saves again.
+    const unchanged = result.posted && result.unchanged === true;
+    if (result.posted && !unchanged) {
       // Its push is the row's own ("lineup not confirmed", outcomePushes), which names the exception.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
       report.raised.push({ id: raised.id, kind: "unverified-write", created: raised.created });
     }
-    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...about });
+    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...(unchanged ? { unchanged } : {}), ...about });
   }
   return report;
+}
+
+/** The start of the lineup step's failure notice (audit B-04): one open at a time, once a day at most after a clear. */
+export const LINEUP_STEP_NOTICE = "The Hawks executor's lineup step failed";
+
+/** The notice for a lineup step that threw (audit B-04): non-blocking, with one push. */
+export function lineupStepNotice(error: string, now: Date): { kind: string; message: string; dedupeOn: string; dedupeSince: Date; title: string; body: string } {
+  return {
+    kind: "executor-error",
+    message: `${LINEUP_STEP_NOTICE}: ${error}`,
+    dedupeOn: LINEUP_STEP_NOTICE,
+    dedupeSince: new Date(now.getTime() - 86_400_000),
+    title: "Hawks: the lineup step failed",
+    body: `The quarter-hour pass could not run the approved Hawks lineup (${error.slice(0, 200)}). It stays approved and the next pass tries again, reading Fantrax first; the G-League moves, pickups, Gwinnett's moves and the approved sends still ran. If it keeps happening, a chat on this repo should look at the hawks-execute runs on Trigger.dev.`,
+  };
 }
 
 /** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
@@ -245,7 +263,9 @@ function outcomePush(r: HawksExecuteReport["results"][number]): Array<{ title: s
   const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
   if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
   if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
-  if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
+  if (r.outcome === "failed" && r.posted && r.unchanged) return [{ title: "Hawks: lineup not saved", body: `Fantrax did not take it, and its roster shows the lineup as it was (${r.note}). Nothing is held: the next run reads Fantrax and saves again.` }];
+  // Worded from the save's own reason (audit U-05): a re-read that failed, showed part of it, or another team or period.
+  if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax and could not be confirmed: ${r.note}. Check the roster page; nothing else runs until the exception on the site is resolved.` }];
   if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
   return [];
 }
@@ -316,20 +336,30 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
     } catch (e) {
       logger.warn("hawks execute: the sweep of old by-hand reminders failed", { error: (e as Error).message });
     }
-    const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
-    if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
-    for (const p of outcomePushes(report)) {
-      try {
-        await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-lineup-outcome", mode: "info", priority: 3 });
-      } catch (e) {
-        logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
-      }
-    }
-    // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
+    // The lineup step has its own catch like every section after it (audit B-04): an unexpected error (a database
+    // error, say) is logged and said once, and the G-League moves, pickups, Gwinnett's moves and the approved sends
+    // still run. The lineup stays approved; the next pass reads Fantrax first, so nothing is sent twice.
+    let report: HawksExecuteReport = { considered: 0, results: [], raised: [], blocking: [] };
     try {
-      await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
+      report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
+      if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
+      for (const p of outcomePushes(report)) {
+        try {
+          await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-lineup-outcome", mode: "info", priority: 3 });
+        } catch (e) {
+          logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
+        }
+      }
+      // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
+      try {
+        await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
+      } catch (e) {
+        logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+      }
     } catch (e) {
-      logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+      const error = ((e as Error)?.message ?? String(e)).slice(0, 300);
+      logger.error("hawks execute: the lineup step failed; the rest of the pass goes on", { reason, error });
+      await noticeOnce(db, lineupStepNotice(error, new Date()));
     }
     // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
     // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.

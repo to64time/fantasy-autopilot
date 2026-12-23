@@ -32,7 +32,6 @@ import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type Offs
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
-import { AUTO_ACTOR } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { composeAlert } from "@fa/notify";
 import { env, repoFile } from "./env";

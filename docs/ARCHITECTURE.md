@@ -1038,8 +1038,9 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   skips a stream dropping a protected player (BUG-134).
 - **Hawks opponent fallback (Dec 6 2026, `apps/worker/src/lib/hawks-opponent.ts`):** the plan's opponents are kept
   only when its own read is the Hawks (`leagues.platformTeamId`) and each id is another team of the league
-  (`checkedOpponentIds`); a plan read that answered another team takes the opponents, and Kyle's side of the odds, from
-  his newest archived read inside today's matchup period (`archivedOpponentIds`). An opponent read Fantrax answers with
+  (`checkedOpponentIds`); a plan read that answered another team stops the run before planning (audit B-03,
+  `wrongTeamStop`): nothing is planned, recorded or pushed from it but one `fantrax-wrong-team` notice (no hold, closed by
+  itself when a read names the Hawks again). An opponent read Fantrax answers with
   another team (`TeamRosterUnsupportedError`) or that fails falls back, after the Browserless session closes (no units),
   to the newest verified roster of that team within 72 hours: an archived `fantrax-roster` row whose answer names him,
   or his players in the nightly `hawks-league` map (`fallbackOpponentRoster`); the matchup carries `rosterNote` (source
@@ -2022,3 +2023,46 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - **Reasons on a phone** (U-02): the hover titles on Plan, Scorecard, Brainstorm, the Trades tables and the contracts
   board are `<Why>` notes or page text; the Odds and Draft charts have an "Each pick's chance" list under them.
 
+
+## Audit batch 3 (Dec 22 2026, `AUDIT.md`): the Hawks' automatic lineup
+One commit per finding on `claude/project-thread-wvcr4s`. D-11 waits on Kyle's answer to the audit's question on stale
+injury data; X-08 is batch 4's.
+- **Plan text** (B-02): a tagged player's line says his chance to play and where it came from (`@fa/planner`
+  `injuryWhy`: "GTD (Knee), P(plays) 0.03 (doubtful)"), never "GTD at half".
+- **Which injury report wins** (D-13): `newestInjury(espn, tag, since, { tagsFrom })` takes the newer of ESPN's report
+  and Fantrax's tag, and the stricter one only when the tag's age is unknown (`fantraxTagSince` returns `{ since, from }`);
+  a Fantrax tag of unknown age no longer outranks a fresh ESPN report.
+- **A player's game** (D-02): his NBA team is Fantrax's (`normalizeNbaTeam(p.nbaTeam)`), ESPN's only when Fantrax has
+  none; a rostered player ESPN cannot match is pushed once (`unmatchedNotices`, `hawks-daily` `noticeOnce`: a
+  non-blocking exception with one push, deduped on a prefix and a window).
+- **Fantrax's page shape** (D-10): the roster parser finds the Opponent column by its header (`opponentColumn`), and
+  `fantraxReadShape` checks the game cells and lock marks (`FANTRAX_SHAPE_MIN_ROWS`, `FANTRAX_EARLY_LOCK_MS`) before the
+  plan believes them; a doubtful read raises one `fantrax-shape` notice.
+- **Fantrax's period** (H-01): `fantraxPeriodCheck(roster, planned)` compares the period the roster page shows with the
+  day planned; it is logged and kept on the snapshot, and refuses nothing.
+- **Another team's roster** (B-03): `lib/hawks-opponent.ts` `wrongTeamStop` ends the run before any plan when the plan
+  read answered another team (one `fantrax-wrong-team` notice, closed by the next right read).
+- **A failed download** (R-08): `loadHawksSources(season, { fallback: { db } })` stands in the database's newest copy for
+  the NBA schedule and rosters (`nba-schedule-copy`, `nba-rosters-copy`, saved once an Eastern day by `saveSourceCopies`,
+  pruned after 3 days) and the archived injury and depth reads; each stand-in is a `SourceFallback` named in the plan and
+  on the stale-sources notice. Box scores still stop the run, and so does no injury data at all (`noInjuryData`).
+- **A roster over a limit** (O-03): `@fa/rules` `rosterCountOnly` tells a roster that only a roster move can fix (too
+  many active players for the starters and bench) from an illegal lineup; then the best lineup of the others is still
+  saved (`setLineup` tolerates those errors), the plan prints ROSTER LIMIT, and one `roster-limit` notice goes. The
+  `illegal-plan` hold re-plans instead of stopping and closes itself on the next legal plan.
+- **A healthy player on IR** (D-12): `HawksDayPlan.healthyOnIr` lists an IR player with no tag and no injury report on a
+  whole ESPN list (`espnInjuriesWhole`) whose team plays or who played in the last 3 days; one `ir-healthy` push per
+  player each 14 days. Nothing moves him.
+- **The pre-tip run** (R-14): `preTipTipoffs` times it off a player who can start (not on IR, not ruled out); a doubtful
+  one counts. `hawksPreTipBooking(..., { booked })` keeps the day's one booking (`bookedPreTip` reads it from the
+  `job-heartbeat` of `worker:hawks-daily-booking`): rebooked under the same key, never a second one.
+- **A save Fantrax lost or refused** (X-07): `setLineup` re-reads after a post that threw, an error answer or another
+  period's answer (`settle`): every wanted slot shown is confirmed with a warning; the lineup as it was is `failed` with
+  `unchanged: true`, and the executor raises no unverified-write hold for it (push "Hawks: lineup not saved"); part of it,
+  or a re-read that failed, is the hold as before. The browser transport closes its connection after a failed post.
+- **Sign-in pushes** (U-05): a CAPTCHA, bot check or 403 is `bot-check` ("the cookie may be fine: do not refresh it
+  yet"), still blocking; the unconfirmed-save push says it was sent and could not be confirmed, and why.
+- **The executor pass** (B-04): the lineup step in `runHawksExecute` has its own catch: an unexpected error is logged and
+  raises one non-blocking `executor-error` notice (`lineupStepNotice`, deduped on its prefix, once a day after a clear)
+  with one push, and the G-League moves, pickups, Gwinnett's moves and the sends still run. A `FANTRAX_COOKIE` with no
+  `name=value` pair is `MissingFantraxCookieError("unparseable")`: the sign-in stop, worded for a bad paste.

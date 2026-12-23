@@ -16,7 +16,7 @@
  * preview line must name its player. A busy answer (HTTP 429 / 5xx) or a dropped browser on the read or the preview is
  * a not-sent error thrown to the caller, which keeps the move approved (audit BUG-115).
  */
-import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
+import { type Ruleset, type SlotAssignment, rosterCountOnly, validateLineup } from "@fa/rules";
 import { FantraxApiError, type FantraxClient, FantraxTransportError, LoginRequiredError, nothingSent } from "./api";
 import { FantraxBrowserUnavailableError } from "./browser-transport";
 import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
@@ -48,7 +48,18 @@ export interface LineupMove {
 
 export type SetLineupResult =
   | { outcome: "confirmed"; posted: boolean; period: number; moves: LineupMove[]; verifiedAt: Date; after: SlotAssignment[]; preview?: string[]; /** Fantrax's own illegal-roster messages on the execute, when it sent any (the re-read still showed every slot). */ warnings?: string[] }
-  | { outcome: "failed"; posted: boolean; period?: number; reason: string; detail?: unknown };
+  | {
+      outcome: "failed";
+      posted: boolean;
+      period?: number;
+      reason: string;
+      detail?: unknown;
+      /**
+       * Sent, but the re-read shows every moved player where he was (audit X-07: the execute's answer was lost or
+       * refused): nothing changed on Fantrax, so the caller need not hold anything; the next run reads and saves again.
+       */
+      unchanged?: boolean;
+    };
 
 /** A ruleset slot -> Fantrax { posId, stId } for this player. BN keeps his listed position; IR too. */
 export function fieldFor(p: FantraxPlayer, slot: string): FieldEntry {
@@ -177,8 +188,11 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   const { players, lineup: current } = toRulesRoster(before);
   const wantedBy = new Map(input.lineup.map((a) => [a.playerId, a.slot]));
   const wanted: SlotAssignment[] = current.map((a) => ({ slot: wantedBy.get(a.playerId) ?? a.slot, playerId: a.playerId }));
-  const errors = validateLineup(input.ruleset, players, wanted, { previous: current }).filter((v) => v.severity === "error");
-  if (errors.length) return { outcome: "failed", posted: false, period: before.period, reason: "wanted lineup is not legal for the current roster", detail: errors };
+  // A roster count no lineup change can fix (audit O-03: one too many on the bench after a 2-for-1 trade) does not stop
+  // the save of the others; Fantrax itself may still refuse it, at the preview, before anything is sent.
+  const violations = validateLineup(input.ruleset, players, wanted, { previous: current });
+  const errors = violations.filter((v) => v.severity === "error");
+  if (errors.length && !rosterCountOnly(input.ruleset, wanted, violations)) return { outcome: "failed", posted: false, period: before.period, reason: "wanted lineup is not legal for the current roster", detail: errors };
 
   const moves: LineupMove[] = [];
   for (const a of input.lineup) {
@@ -245,6 +259,47 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   }
   const previewText = changes.map((c) => `${byId.get(c.scorerId ?? "")?.name ?? c.scorerId}: ${c.text}`);
 
+  // The re-read is a harmless read: a passing failure (Fantrax busy, the browser dropping or failing to reopen) gets
+  // one more try before the save is called unverified, which blocks every Hawks move until Kyle clears it (audit,
+  // Dec 1 2026). The write itself is never sent again.
+  const reread = async () => {
+    const read = await fetchRosterInfo(client);
+    input.onRead?.("after", read.data);
+    return read.roster;
+  };
+  const readAfter = async (): Promise<FantraxRoster | { error: string }> => {
+    try {
+      return await reread();
+    } catch (first) {
+      if (!(first instanceof FantraxBrowserUnavailableError) && !passing(first, "re-read")) return { error: `the re-read failed: ${(first as Error).message}` };
+      try {
+        return await reread();
+      } catch (e) {
+        return { error: `the re-read failed twice: ${(e as Error).message}` };
+      }
+    }
+  };
+  /**
+   * A save whose answer was lost, that Fantrax refused, or that named another period (audit X-07) is settled by the same
+   * re-read instead of being left unverified: every wanted slot shown is confirmed; every moved player where he was is
+   * a failure that changed nothing (`unchanged`, no hold); anything else, or a re-read that fails too, stays unverified.
+   */
+  const settle = async (why: string, detail?: unknown): Promise<SetLineupResult> => {
+    const after = await readAfter();
+    if ("error" in after) return { outcome: "failed", posted: true, period: before.period, reason: `${why}; ${after.error}`, detail };
+    if (after.teamId !== before.teamId || after.period !== before.period) {
+      return { outcome: "failed", posted: true, period: before.period, reason: `${why}; the re-read shows team ${after.teamId} period ${after.period}, not team ${before.teamId} period ${before.period}: nothing is confirmed`, detail };
+    }
+    const afterBy = new Map(after.players.map((p) => [p.scorerId, rulesSlot(p)]));
+    if (moves.every((m) => afterBy.get(m.scorerId) === m.to)) {
+      return { outcome: "confirmed", posted: true, period: before.period, moves, verifiedAt: new Date(), after: toRulesRoster(after).lineup, preview: previewText, warnings: [`${why}, but the re-read shows every wanted slot`] };
+    }
+    if (moves.every((m) => afterBy.get(m.scorerId) === m.from)) {
+      return { outcome: "failed", posted: true, unchanged: true, period: before.period, reason: `${why}; the re-read shows the lineup as it was: nothing changed on Fantrax`, detail };
+    }
+    return { outcome: "failed", posted: true, period: before.period, reason: `${why}; the re-read shows only part of it`, detail: moves.map((m) => ({ ...m, shows: afterBy.get(m.scorerId) ?? "(gone)" })) };
+  };
+
   // 2. Execute.
   let exec: FantasyResponse;
   try {
@@ -258,39 +313,24 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
     // approved; a sign-in stop raises the login exception); any other not-sent error is a failure with posted: false.
     if (e instanceof FantraxBrowserUnavailableError || (e instanceof LoginRequiredError && e.beforeSend)) throw e;
     if (nothingSent(e)) return { outcome: "failed", posted: false, period: before.period, reason: `execute not sent: ${(e as Error).message}` };
-    // A sign-in answer to the execute itself still means the request left: reported as posted, never as "not sent".
+    // A sign-in answer to the execute itself still means the request left: reported as posted, never as "not sent",
+    // and settled by the re-read (audit X-07: the answer lost, Fantrax may have the lineup).
     const detail = e instanceof FantraxApiError ? { code: e.code } : undefined;
-    return { outcome: "failed", posted: true, period: before.period, reason: `execute failed: ${(e as Error).message}`, detail };
+    return settle(`execute failed: ${(e as Error).message}`, detail);
   }
   const execErrors = responseErrors(exec);
-  if (execErrors.length) return { outcome: "failed", posted: true, period: before.period, reason: `Fantrax rejected the lineup: ${execErrors.join("; ")}`, detail: exec.fantasyResponse };
-  // What the execute says it did (audit BUG-093). Another period is a definite miss; illegal-roster messages are left
-  // to the re-read (a save Fantrax shows in place is confirmed, with the messages as warnings).
+  if (execErrors.length) return settle(`Fantrax rejected the lineup: ${execErrors.join("; ")}`, exec.fantasyResponse);
+  // What the execute says it did (audit BUG-093). Another period is a miss for this period, settled by the re-read;
+  // illegal-roster messages are left to the re-read (a save Fantrax shows in place is confirmed, with them as warnings).
   const did = executeModel(exec);
   if (did.period !== undefined && did.period !== before.period) {
-    return { outcome: "failed", posted: true, period: before.period, reason: `Fantrax applied the change to period ${did.period}, not period ${before.period}`, detail: { rosterLimitPeriod: did.period, illegal: did.illegal } };
+    return settle(`Fantrax applied the change to period ${did.period}, not period ${before.period}`, { rosterLimitPeriod: did.period, illegal: did.illegal });
   }
 
   // 3. Confirm only from the re-read.
-  // The re-read is a harmless read: a passing failure (Fantrax busy, the browser dropping or failing to reopen) gets
-  // one more try before the save is called unverified, which blocks every Hawks move until Kyle clears it (audit,
-  // Dec 1 2026). The write itself is never sent again.
-  let after: FantraxRoster;
-  const reread = async () => {
-    const read = await fetchRosterInfo(client);
-    input.onRead?.("after", read.data);
-    return read.roster;
-  };
-  try {
-    after = await reread();
-  } catch (first) {
-    if (!(first instanceof FantraxBrowserUnavailableError) && !passing(first, "re-read")) return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed: ${(first as Error).message}` };
-    try {
-      after = await reread();
-    } catch (e) {
-      return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed twice: ${(e as Error).message}` };
-    }
-  }
+  const read = await readAfter();
+  if ("error" in read) return { outcome: "failed", posted: true, period: before.period, reason: `posted, but ${read.error}` };
+  const after = read;
   // The re-read must be of the same team and period as the read the change was built on, or it confirms nothing.
   if (after.teamId !== before.teamId || after.period !== before.period) {
     return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read shows team ${after.teamId} period ${after.period}, not team ${before.teamId} period ${before.period}: nothing is confirmed` };

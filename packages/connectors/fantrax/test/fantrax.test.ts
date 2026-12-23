@@ -38,6 +38,30 @@ describe("the real roster of Oct 21 2026", () => {
     expect(roster.applyToFuturePeriods).toBe(true);
     expect(roster.opponentTeamIds).toEqual(["z76sg6tsmo1jpsti"]);
   });
+  it("reads each row's game from the column the header names Opponent, never by position (audit D-10)", () => {
+    expect(roster.opponentColumn).toBe("header");
+    expect(roster.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+    // Fantrax adds a column in front: the header still finds the opponent.
+    const shifted = structuredClone(rosterData);
+    const t = shifted.tables[0];
+    t.header.cells.unshift({ key: "rank", name: "Rank", shortName: "Rk" });
+    for (const r of t.rows) if (Array.isArray(r.cells)) r.cells.unshift({ content: "1" });
+    const moved = parseRosterInfo(shifted);
+    expect(moved.opponentColumn).toBe("header");
+    expect(moved.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+    // A header with no Opponent column: every cell is empty and the roster says the column is missing.
+    const gone = structuredClone(rosterData);
+    gone.tables[0].header.cells = gone.tables[0].header.cells.filter((c: { key?: string }) => c.key !== "opponent");
+    const missing = parseRosterInfo(gone);
+    expect(missing.opponentColumn).toBe("missing");
+    expect(missing.players.every((p) => p.opponent === "")).toBe(true);
+    // No header at all: the second cell, as before.
+    const bare = structuredClone(rosterData);
+    delete bare.tables[0].header;
+    const assumed = parseRosterInfo(bare);
+    expect(assumed.opponentColumn).toBe("assumed");
+    expect(assumed.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+  });
   it("is a legal lineup under the Hawks ruleset with minors set aside", () => {
     const { players, lineup, minors } = toRulesRoster(roster);
     expect(players).toHaveLength(13);
@@ -200,6 +224,38 @@ describe("setLineup", () => {
     const other = failing(4, new Error("boom"));
     expect(await setLineup(new FantraxClient(other, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read failed: boom/) });
   });
+  it("a save whose answer is lost or refused is settled by a re-read, and only a re-read that cannot settle it stays unverified (audit X-07)", async () => {
+    const changes = [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }];
+    /** The execute (the third call) lands or not on Fantrax, then its answer is lost. */
+    const lostAnswer = (lands: boolean, rereads: (n: number) => Error | undefined = () => undefined) => {
+      const inner = playback({ previewChanges: changes, apply: lands });
+      let k = 0;
+      return {
+        posts: inner.posts,
+        post: async (url: string, body: unknown) => {
+          k++;
+          if (k === 3) {
+            await inner.post(url, body);
+            throw new FantraxTransportError("no answer from the Browserless browser: Target page, context or browser has been closed");
+          }
+          const err = k > 3 ? rereads(k - 3) : undefined;
+          return err ? Promise.reject(err) : inner.post(url, body);
+        },
+      };
+    };
+    // Fantrax has the lineup: confirmed, the lost answer kept as a warning.
+    const landed = await setLineup(new FantraxClient(lostAnswer(true), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+    expect(landed).toMatchObject({ outcome: "confirmed", posted: true, warnings: [expect.stringMatching(/^execute failed: .*but the re-read shows every wanted slot$/)] });
+    // Fantrax has the old lineup: nothing changed, nothing to hold.
+    expect(await setLineup(new FantraxClient(lostAnswer(false), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, unchanged: true, reason: expect.stringMatching(/the re-read shows the lineup as it was/) });
+    // Fantrax refusing the execute, the old lineup shown: the same.
+    const refused = playback({ previewChanges: changes, execError: "Too late" });
+    expect(await setLineup(new FantraxClient(refused, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, unchanged: true, reason: expect.stringMatching(/^Fantrax rejected the lineup: Too late; .*the re-read shows the lineup as it was/) });
+    // The re-read failing too (one retry, then a second failure): unverified, as before.
+    const blind = await setLineup(new FantraxClient(lostAnswer(true, () => new FantraxBrowserUnavailableError("ECONNREFUSED")), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+    expect(blind).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/the re-read failed twice/) });
+    expect((blind as { unchanged?: boolean }).unchanged).toBeUndefined();
+  });
   it("a sign-in stop the transport hits before sending the execute goes to the caller, never 'posted' (audit BUG-017)", async () => {
     const changes = [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }];
     const failing = (n: number, err: Error) => {
@@ -255,12 +311,13 @@ describe("setLineup's guards from the audit of Nov 2026", () => {
   const realPreviewMsg = recorded.exchanges[0].responseHead.match(/"mainMsg":"((?:[^"\\]|\\.)*)"/)![1];
   const mainMsg = JSON.parse(`"${realPreviewMsg}"`) as string;
   /** A playback whose preview and execute answers can be set whole. */
-  const custom = (opts: { roster?: unknown; preview?: Record<string, unknown>; exec?: Record<string, unknown> }) => {
+  const custom = (opts: { roster?: unknown; preview?: Record<string, unknown>; exec?: Record<string, unknown>; apply?: false }) => {
     let current = JSON.parse(JSON.stringify(opts.roster ?? rosterData));
     return new RecordedTransport({
       getTeamRosterInfo: () => current,
       confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
         if (data.confirm === true) return { fantasyResponse: { msgType: "CONFIRM", mainMsg, lineupChanges: changes, ...opts.preview } };
+        if (opts.apply === false) return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] }, ...opts.exec };
         const fm = data.fieldMap as Record<string, { posId: string; stId: string }>;
         current = JSON.parse(JSON.stringify(current));
         for (const row of current.tables[0].rows) {
@@ -290,12 +347,34 @@ describe("setLineup's guards from the audit of Nov 2026", () => {
     expect(res).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/period 3, not the roster's period 2/) });
     expect(writes(t).map((m) => m.data.confirm)).toEqual([true]);
   });
-  it("an execute that says it applied another period is an unverified post; illegal-roster messages ride on the re-read (BUG-093)", async () => {
+  it("an execute that says it applied another period is settled by the re-read; illegal-roster messages ride on it (BUG-093, audit X-07)", async () => {
     const model = (realExec.textArray as { model: Record<string, unknown> }).model;
-    const other = custom({ exec: { textArray: { model: { ...model, rosterAdjustmentInfo: { ...(model.rosterAdjustmentInfo as object), rosterLimitPeriod: 3 } } } } });
-    expect(await setLineup(new FantraxClient(other, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/applied the change to period 3/) });
+    const period3 = { textArray: { model: { ...model, rosterAdjustmentInfo: { ...(model.rosterAdjustmentInfo as object), rosterLimitPeriod: 3 } } } };
+    // This period shows the lineup as it was: a failure that changed nothing here, so nothing is held.
+    const other = custom({ exec: period3, apply: false });
+    expect(await setLineup(new FantraxClient(other, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, unchanged: true, reason: expect.stringMatching(/applied the change to period 3, not period 2; the re-read shows the lineup as it was/) });
+    expect(other.posts.map((p) => (p.body as { msgs: Array<{ method: string }> }).msgs[0]!.method).at(-1)).toBe("getTeamRosterInfo");
+    // This period shows every wanted slot after all: confirmed, with Fantrax's word as a warning.
+    const shown = custom({ exec: period3 });
+    expect(await setLineup(new FantraxClient(shown, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "confirmed", posted: true, warnings: [expect.stringMatching(/applied the change to period 3, not period 2, but the re-read shows every wanted slot/)] });
     const illegal = custom({ exec: { textArray: { model: { ...model, numIllegalRosterMsgs: 1, firstIllegalRosterPeriod: 5, illegalRosterMsgs: ["Too many players"] } } } });
     expect(await setLineup(new FantraxClient(illegal, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "confirmed", posted: true, warnings: ["Too many players (first illegal period 5)"] });
+  });
+  it("one too many on the bench (a 2-for-1 trade) does not stop the save of the others; any other error still does (audit O-03)", async () => {
+    // Three of the G-League unit put on the reserve: ten on a nine-man bench, all six starting.
+    const crowded = JSON.parse(JSON.stringify(rosterData));
+    const minors = crowded.tables[0].rows.filter((r: { statusId?: string }) => r.statusId === "9").slice(0, 3);
+    expect(minors).toHaveLength(3);
+    for (const r of minors) r.statusId = "2";
+    const crowdedRules = toRulesRoster(parseRosterInfo(crowded));
+    expect(validateLineup(ruleset, crowdedRules.players, crowdedRules.lineup).filter((v) => v.severity === "error").map((v) => v.message)).toEqual(["Slot BN has 10 players; it holds 9."]);
+    const t = custom({ roster: crowded });
+    const res = await setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+    expect(res).toMatchObject({ outcome: "confirmed", posted: true });
+    // A guard at C with the same crowding: refused before anything is sent.
+    const bad = custom({ roster: crowded });
+    expect(await setLineup(new FantraxClient(bad, LEAGUE, { allowWrites: true }), { ruleset, lineup: [{ slot: "C", playerId: BOGI }] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not legal/) });
+    expect(writes(bad)).toHaveLength(0);
   });
   it("a preview line without a player id is refused before the execute (audit BUG-111)", async () => {
     const t = custom({ preview: { lineupChanges: [...changes, { text: "Active to Reserve" }] } });

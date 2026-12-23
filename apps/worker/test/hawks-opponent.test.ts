@@ -5,7 +5,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { describe, expect, it } from "vitest";
 import { archiveFantraxRoster } from "../src/lib/hawks";
-import { FALLBACK_MAX_AGE_MS, archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, rosterFromLeagueMap } from "../src/lib/hawks-opponent";
+import { FALLBACK_MAX_AGE_MS, WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, rosterFromLeagueMap, wrongTeamStop } from "../src/lib/hawks-opponent";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rosterData = JSON.parse(readFileSync(root + "fixtures/hawks/fantrax/team-roster-2026-10-21.json", "utf8")).responses[0].data;
@@ -87,22 +87,19 @@ describe("the Hawks' opponent, checked, with a fallback when Fantrax ignores the
     }
   });
 
-  it("names the opponents from Kyle's own read earlier in the matchup period when this run's answered another team", async () => {
-    const { db: d, close } = await db();
-    try {
-      const dates = ["2026-12-05", "2026-12-06"];
-      // A read outside the period, and one of another team, are not used.
-      await archiveFantraxRoster(d, { data: answerFor(MINE, ["old-opp"]), date: "2026-12-04", now: new Date(now.getTime() - 30 * HOUR), teamId: MINE, read: "plan" });
-      await archiveFantraxRoster(d, { data: answerFor(BOSTON), date: "2026-12-06", now: new Date(now.getTime() - HOUR), teamId: BOSTON, read: "plan" });
-      expect(await archivedOpponentIds(d, { myTeamId: MINE, now, dates })).toBeUndefined();
-      const at = new Date(now.getTime() - 6 * HOUR);
-      await archiveFantraxRoster(d, { data: rosterData, date: "2026-12-05", now: at, teamId: MINE, read: "plan" });
-      const found = (await archivedOpponentIds(d, { myTeamId: MINE, now, dates }))!;
-      expect(found.ids).toEqual([OPP]);
-      expect(found.readAt).toEqual(at);
-      expect(found.roster.teamId).toBe(MINE);
-    } finally {
-      await close();
-    }
+  it("stops the plan when the read is another team's: one notice that names the team, nothing planned from it (audit B-03)", () => {
+    const mine = parseRosterInfo(rosterData);
+    expect(wrongTeamStop(mine, MINE, "2026-12-06")).toBeUndefined();
+    // No team on the registry to check against: the read is used as before.
+    expect(wrongTeamStop(parseRosterInfo(answerFor(BOSTON)), undefined, "2026-12-06")).toBeUndefined();
+    const stop = wrongTeamStop(parseRosterInfo(answerFor(BOSTON)), MINE, "2026-12-06")!;
+    const boston = mine.teams.find((t) => t.id === BOSTON)?.name;
+    expect(stop.message.startsWith(WRONG_TEAM_NOTICE)).toBe(true);
+    expect(stop.message).toContain(`team ${BOSTON}`);
+    if (boston) expect(stop.message).toContain(boston);
+    expect(stop.message).toContain("the 2026-12-06 plan was not made");
+    expect(stop.body).toContain("nothing was saved");
+    // A team the read's own list does not name is said by its id alone.
+    expect(wrongTeamStop({ teamId: "zzz", teams: [] }, MINE, "2026-12-06")!.message).toContain("(team zzz, not the Hawks'");
   });
 });

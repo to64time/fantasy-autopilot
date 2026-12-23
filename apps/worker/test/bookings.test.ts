@@ -279,6 +279,13 @@ describe("hawksPreTipBooking", () => {
     expect(hawksPreTipBooking(tips, new Date("2026-10-24T18:30:00Z"), tz, "hawks")).toBeUndefined();
     expect(hawksPreTipBooking([new Date("2026-10-24T15:00:00Z"), ...tips], nine, tz, "hawks")).toBeUndefined();
   });
+  it("an earlier run's booking stands: booked again, never another, so a status change cannot make a second run (audit R-14)", () => {
+    // The 9:00 run booked 15:30; at 15:00 the 16:00 starter is ruled out and the first startable tips at 19:00.
+    const booked = new Date("2026-10-24T22:30:00Z");
+    expect(hawksPreTipBooking([new Date("2026-10-25T02:00:00Z")], new Date("2026-10-24T22:00:00Z"), tz, "hawks", { booked })).toEqual({ at: booked, reason: "15:30 pre-tip plan", idempotencyKey: "hawks|plan|2026-10-24T22:30:00.000Z" });
+    // Past (the pre-tip run itself, or later): none.
+    expect(hawksPreTipBooking([new Date("2026-10-25T02:00:00Z")], booked, tz, "hawks", { booked })).toBeUndefined();
+  });
   it("none without a game ahead, when the instant is past, or within 15 minutes of the 9:00 / 15:00 runs", () => {
     expect(hawksPreTipBooking([], nine, tz, "hawks")).toBeUndefined();
     expect(hawksPreTipBooking([new Date("2026-10-24T16:20:00Z")], nine, tz, "hawks")).toBeUndefined(); // 09:20 tip: 08:50 is past

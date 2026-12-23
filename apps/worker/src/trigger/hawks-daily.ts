@@ -18,10 +18,11 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
+import { localParts } from "@fa/planner";
 import { decideAndRecord } from "../lib/autopilot";
-import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, raiseException, recordIntent, resolveOpenExceptions, snapshots, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
@@ -30,16 +31,16 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, lineupExceptions, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, lineupExceptions, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, preTipTipoffs, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
-import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
+import { WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, wrongTeamStop } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { latestFinish, tankGameFor } from "../lib/hawks-tank";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { pushWaitingPitches } from "../lib/pitch-send";
 import { armReadToken } from "../lib/hawks-reads";
-import { recordHeartbeat, withHeartbeat } from "../lib/watchdog";
+import { HEARTBEAT_KIND, recordHeartbeat, withHeartbeat } from "../lib/watchdog";
 import { BROWSER_NOTICE_START, BROWSER_UNAVAILABLE, FANTRAX_AGENT_KIND, FANTRAX_AGENT_NOTICE, browserSkip, browserSkipsToday, fantraxAgentNotice } from "../lib/hawks-skip";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -54,6 +55,12 @@ export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
  * hour before it. It cannot interrupt the read already running.
  */
 export const EXECUTE_NOW_PRIORITY = 3_600;
+/** The start of the notice that Fantrax's roster read looks changed (audit D-10): it is kept once by it. */
+export const FANTRAX_SHAPE_NOTICE = "Fantrax's roster read does not look like Fantrax's";
+/** The start of every illegal-plan message: one open at a time (audit O-03). */
+export const ILLEGAL_PLAN_NOTICE = "The Hawks plan for";
+/** The start of the roster-limit notice's message (audit O-03). */
+export const ROSTER_LIMIT_NOTICE = "The Hawks roster is over a limit no lineup change can fix";
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
 export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
 
@@ -111,13 +118,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     // A FODS move's unconfirmed write holds the FODS moves, not the lineups (audit X-08).
     const blocking = await lineupExceptions(db, HAWKS_LEAGUE_ID);
-    if (blocking.length && league.mode !== "observe") {
+    const heldPush = (list: ReadonlyArray<{ id: string; kind: string; message: string }>) =>
+      heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking: list, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
+    // A hold by an illegal plan alone is re-checked (audit O-03): the run reads Fantrax and plans again, and closes it
+    // itself once the plan is legal; still illegal, the plan's own path below holds and says it, once a day.
+    const illegalOnly = blocking.length > 0 && blocking.every((e) => e.kind === "illegal-plan");
+    if (blocking.length && league.mode !== "observe" && !illegalOnly) {
       // Never silently (audit BUG-005: a stale Fantrax cookie or an illegal plan stopped the auto lineups for days and
       // nobody knew): the held push, once per exception per Pacific day (three plan runs a day would be a flood).
-      const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
+      const held = await heldPush(blocking);
       if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
       return { skipped: "exceptions", kinds: blocking.map((e) => e.kind), pushed: held.pushed };
     }
+    if (illegalOnly) logger.info("held by an illegal plan: planning again to check it", { open: blocking.length });
 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
@@ -131,15 +144,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // The site's start token for reads (trade partners, salaries), refreshed here and nightly by hawks-cap.
     await armReadToken(db, { now, warn: (m, d) => logger.warn(m, d) });
     const { ruleset, aliases, fit, crosswalk, dynastyFit } = hawksConfig();
-    // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
+    // The NBA files first (audit R-08): one that fails stops the run before a Browserless unit is spent, and the
+    // schedule, rosters, injury file and depth charts fall back to their copies in the database (said on the plan).
+    const sources = await loadHawksSources(season, { dynasty: ruleset, fallback: { db } });
+    sources.ruleset = ruleset;
+    if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
+    if (sources.fallbacks) logger.warn("NBA files that did not download", { fallbacks: sources.fallbacks });
+    // Every Fantrax read of the run in one Browserless connection (billed by the 30 s).
     let roster: FantraxRoster;
     // A period has two head-to-head opponents (audit BUG-154): the first is `matchup`, the rest `moreMatchups`. Each
     // is read live; a read Fantrax answers with another team (or that fails) falls back to the newest verified roster
     // of that team on record (lib/hawks-opponent.ts), after the session closes.
     const opponents: Array<{ id: string; roster?: FantraxRoster; rosterNote?: string; error?: unknown }> = [];
     let opponentProblem: string | undefined;
-    // Kyle's own side of the odds: this run's read, or his archived read when this run's answered another team.
-    let mySide: FantraxRoster | undefined;
     let periods: MatchupPeriod[] | { error: unknown } | undefined;
     // The Hawks' own Fantrax team (the registry's platformTeamId): a plan read answering another team is caught by it.
     const [registered] = await db.select({ teamId: leagues.platformTeamId }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
@@ -151,6 +168,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       roster = read.roster;
       // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
       await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
+      // Another team's read (audit B-03): nothing is planned, recorded or pushed from it (not even its news), one notice.
+      const wrong = wrongTeamStop(roster, myTeamId, date);
+      if (wrong) {
+        await fx.close();
+        fx = undefined;
+        logger.warn("hawks plan read answered another team: nothing planned", { got: roster.teamId, myTeamId });
+        await noticeOnce(db, { kind: "fantrax-wrong-team", message: wrong.message, dedupeOn: WRONG_TEAM_NOTICE, title: wrong.title, body: wrong.body });
+        return { skipped: "wrong-team", got: roster.teamId };
+      }
       // Real-NBA bad news about his players (Kyle, Nov 22 2026: "Bad news only"), from this read's news lines.
       try {
         const n = await nbaNewsPushes(db, { now, players: newsInRosterData(read.data), notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }) });
@@ -164,18 +190,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       } catch (e) {
         periods = { error: e };
       }
-      // Who Kyle plays: his own read's opponents, kept only when that read is his team and each is another team.
+      // Who Kyle plays: his own read's opponents (the read is his team, checked above), each another team of the league.
       const checked = checkedOpponentIds(roster, myTeamId);
-      let ids = checked.ids;
-      mySide = roster;
-      if (checked.wrongTeam && myTeamId) {
-        const period = periods && !("error" in periods) ? matchupPeriodFor(periods, date) : undefined;
-        const archived = await archivedOpponentIds(db, { myTeamId, now, dates: period?.dates ?? [date] });
-        ids = archived?.ids ?? [];
-        mySide = archived?.roster;
-        opponentProblem = `Fantrax's roster read answered team ${checked.wrongTeam}, not the Hawks${archived ? `; the opponents come from the Hawks' read of ${pacificTime(archived.readAt)}` : ", and no read of the Hawks this matchup period is on record to name the opponent"}`;
-        logger.warn("hawks plan read answered another team", { got: checked.wrongTeam, opponents: ids });
-      } else if (checked.dropped.length) {
+      const ids = checked.ids;
+      if (checked.dropped.length) {
         logger.warn("hawks opponent ids dropped", { dropped: checked.dropped, kept: ids });
         if (!ids.length) opponentProblem = `Fantrax listed no other team as the opponent (${checked.dropped.join(", ")})`;
       }
@@ -234,6 +252,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     } catch (e) {
       logger.warn("user agent notice failed", { error: (e as Error).message });
     }
+    if (myTeamId) await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "fantrax-wrong-team", `the ${date} run's read named the Hawks again (closed by itself)`).catch((e: unknown) => logger.warn("fantrax-wrong-team close failed", { error: (e as Error).message }));
     for (const o of opponents) {
       if (o.roster) continue;
       // Fantrax ignored the teamId (answered another team) or the read failed: the newest verified roster on record.
@@ -249,11 +268,14 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         logger.warn("hawks opponent fallback failed", { opponentId: o.id, error: (e as Error).message });
       }
     }
-    const sources = await loadHawksSources(season, { dynasty: ruleset });
-    sources.ruleset = ruleset;
-    if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
     const archived = await archiveNbaSnapshots(db, sources, now);
     if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
+    try {
+      const copies = await saveSourceCopies(db, sources, now);
+      if (copies.schedule || copies.rosters) logger.info("saved the schedule and rosters copies", copies);
+    } catch (e) {
+      logger.warn("schedule and rosters copies not saved", { error: (e as Error).message });
+    }
     // Late injury news (Kyle, Oct 24 2026: both, newest wins): ESPN's live list, read through Browserless after the
     // Fantrax session closed (the free plan's two browsers), and since when Fantrax has shown each tag. Either one
     // failing leaves the daily file / no tag history: the plan still goes out.
@@ -261,6 +283,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (live.live) sources.liveInjuries = live.live;
     else logger.warn("ESPN live injuries not used; the daily file stands", { error: live.error });
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "espn", kind: "nba-injuries-live", periodKey: date, fetchedAt: now, payload: live.record });
+    // No injury data at all (the file and its copy missing, the live list not read): no lineup, as before audit R-08.
+    const noInjuries = noInjuryData(sources);
+    if (noInjuries) throw new Error(noInjuries);
     // Sources that came back empty or old (audit BUG-094): on the to-do and pushed once a day; the plan still goes out.
     const problems = sourceProblems(sources, date, now);
     if (problems.length) {
@@ -271,13 +296,31 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         );
       }
     }
-    let tagSince: Map<string, Date> | undefined;
+    let tags: Awaited<ReturnType<typeof fantraxTagSince>> | undefined;
     try {
-      tagSince = await fantraxTagSince(db, roster.teamId, now);
+      tags = await fantraxTagSince(db, roster.teamId, now);
     } catch (e) {
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince, dynastyFit });
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tags?.since, ...(tags?.from ? { fantraxTagsFrom: tags.from } : {}), dynastyFit });
+    // Fantrax's read that does not look like Fantrax's (audit D-10): planned on ESPN's schedule, said once (and again
+    // at most once a day after Kyle clears it); the notice closes itself once a run believes the read again.
+    if (day.fantraxProblems?.length) {
+      await noticeOnce(db, { kind: "fantrax-shape", message: `${FANTRAX_SHAPE_NOTICE}: ${day.fantraxProblems.join("; ")}`, dedupeOn: FANTRAX_SHAPE_NOTICE, dedupeSince: new Date(now.getTime() - 86_400_000), title: "Hawks: Fantrax's roster page looks changed", body: `${day.fantraxProblems.map((p) => `• ${p}`).join("\n")}\nThe lineup was planned from ESPN's schedule instead; a move Fantrax will not take fails at its preview and says so. A chat on this repo should check the Fantrax parser (docs/fantrax-survey.md).` });
+    } else {
+      await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "fantrax-shape", `the ${date} run believed Fantrax's read again (closed by itself)`).catch((e: unknown) => logger.warn("fantrax-shape close failed", { error: (e as Error).message }));
+    }
+    // A healed player left in an IR slot (audit D-12): said once each (a fortnight apart at most); never moved, his
+    // activation is Kyle's. The notices close themselves once no one is in that state.
+    for (const h of day.healthyOnIr ?? []) {
+      const lead = `${h.name} is on the Hawks' IR with no injury report`;
+      await noticeOnce(db, { kind: "ir-healthy", message: `${lead} on ESPN or Fantrax (${h.why})`, dedupeOn: lead, dedupeSince: new Date(now.getTime() - 14 * 86_400_000), title: `Hawks: ${h.name} looks healthy on IR`, body: `${h.name} is in an IR slot on Fantrax, but neither ESPN nor Fantrax lists an injury, and ${h.why}. The lineup never moves anyone off IR, so he is not started; Fantrax's IR rule makes the roster illegal 3 lineup periods after his tag goes. Activating him is a roster move, yours on Fantrax.` });
+    }
+    if (!day.healthyOnIr?.length) await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "ir-healthy", `the ${date} run found no healthy player on IR (closed by itself)`).catch((e: unknown) => logger.warn("ir-healthy close failed", { error: (e as Error).message }));
+    // A player no ESPN name matches is worth 0 every day (audit D-02): said once each, on the to-do, a week apart at most.
+    for (const n of unmatchedNotices(roster, day.unmatched)) {
+      await noticeOnce(db, { kind: "unmatched-player", message: n.message, dedupeOn: n.dedupeOn, dedupeSince: new Date(now.getTime() - 7 * 86_400_000), title: n.title, body: n.body });
+    }
     // The DPE flag (Kyle, Dec 5 2026: "Flag + use once approved"): one push when a player of his is out for the season.
     try {
       const r = await hawksDpeFlags(db, { now, today: date, ruleset, players: rosterInjuries(roster, sources, { crosswalk, aliases }), notify: (p) => notifyHawks(db, { group: "intel", kind: "dpe-flag", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(now.getTime() + 7 * 86_400_000) }) });
@@ -293,13 +336,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
       }
       const odds: HawksMatchup[] = [];
-      for (const o of mySide ? opponents : []) {
+      for (const o of opponents) {
         if (!o.roster) {
           logger.warn("hawks matchup skipped", { opponentId: o.id, error: (o.error as Error)?.message });
           continue;
         }
         try {
-          odds.push(hawksMatchup(mySide!, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
+          odds.push(hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
         } catch (e) {
           logger.warn("hawks matchup skipped", { opponentId: o.id, error: (e as Error).message });
         }
@@ -327,10 +370,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       day.text = describeHawksPlan(day);
     }
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
+    // Fantrax's displayed period against the planned day (audit H-01): logged and kept on the plan for a week of runs
+    // before a mismatch refuses anything (what Fantrax's stamps mean is unverified).
+    if (day.periodCheck?.contains) logger.info("fantrax period vs the planned day", { ...day.periodCheck, period: day.fantraxPeriod });
+    else if (day.periodCheck) logger.warn("fantrax period vs the planned day: outside", { ...day.periodCheck, period: day.fantraxPeriod });
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
-    // One more run 30 minutes before my first tip-off (late injury news), from the tip-offs this plan holds.
-    const preTip = hawksPreTipBooking(day.players.map((p) => p.tipoff), now, env.timezone(), HAWKS_LEAGUE_ID);
+    // One more run 30 minutes before the first tip-off among the players who could start (late injury news; audit R-14),
+    // or again the one an earlier run of the day booked (one a day).
+    const booked = await bookedPreTip(db, now, env.timezone()).catch((e: unknown) => {
+      logger.warn("earlier pre-tip booking not read", { error: (e as Error).message });
+      return undefined;
+    });
+    const preTip = hawksPreTipBooking(preTipTipoffs(day.players), now, env.timezone(), HAWKS_LEAGUE_ID, booked ? { booked } : {});
     if (preTip) {
       try {
         const idempotencyKey = await idempotencyKeys.create(preTip.idempotencyKey, { scope: "global" });
@@ -352,9 +404,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });
     }
     const errors = day.plan.violations.filter((v) => v.severity === "error");
-    if (errors.length) {
-      const message = `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}`;
-      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message });
+    if (errors.length && !day.rosterLimit) {
+      const message = `${ILLEGAL_PLAN_NOTICE} ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}`;
+      // One open at a time (audit O-03: held runs now plan again, and a new day's message would open a second).
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message, dedupeOn: ILLEGAL_PLAN_NOTICE });
       // It holds every Hawks lineup until resolved: Kyle hears it now (audit BUG-005), and the held push once a day after.
       if (raised.created) {
         try {
@@ -363,8 +416,23 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         } catch (err) {
           logger.error("hawks illegal-plan push failed; the next skipped run's held push says it", { error: (err as Error).message });
         }
+      } else if (league.mode !== "observe") {
+        const held = await heldPush([{ id: raised.id, kind: "illegal-plan", message }]);
+        if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
       }
       return { skipped: "illegal-plan", errors };
+    }
+    // Legal again (or only a count a roster move fixes): an illegal-plan hold closes itself.
+    const unheld = await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "illegal-plan", `the ${date} run's plan is legal${day.rosterLimit ? " but for a roster count" : ""} (closed by itself)`).catch((e: unknown) => {
+      logger.warn("illegal-plan close failed", { error: (e as Error).message });
+      return 0;
+    });
+    if (unheld) logger.info("illegal-plan closed: the plan is legal again", { closed: unheld });
+    // A count no lineup change can fix (audit O-03): the best lineup of the others is saved, and Kyle hears it once a day.
+    if (day.rosterLimit) {
+      await noticeOnce(db, { kind: "roster-limit", message: `${ROSTER_LIMIT_NOTICE}: ${day.rosterLimit.join("; ")}`, dedupeOn: ROSTER_LIMIT_NOTICE, dedupeSince: new Date(now.getTime() - 86_400_000), title: "Hawks: the roster is over its limit", body: `${day.rosterLimit.map((m) => `• ${m}`).join("\n")}\nOnly a roster move fixes it: a drop, or IR for an injured player (yours to make on Fantrax). The best lineup of the others is still saved; Fantrax may refuse it until then, and the save says so.` });
+    } else {
+      await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "roster-limit", `the ${date} run found the roster within its limits (closed by itself)`).catch((e: unknown) => logger.warn("roster-limit close failed", { error: (e as Error).message }));
     }
     if (!day.plan.moves.length) {
       // Fantrax already shows the best lineup: the day's earlier rows (the 9 AM one still waiting on Approve, or approved
@@ -485,6 +553,36 @@ export function hawksLineupReopen(mode: string): (existing: { status: string }, 
 }
 
 /**
+ * A notice that holds nothing (`blocks: false`): on the site's to-do, and pushed once when it opens. Never fails the run.
+ */
+/**
+ * The pre-tip run an earlier Hawks run booked today (Pacific), from its booking heartbeat (audit R-14): the first of
+ * the day stands, so the later runs book that one again rather than another.
+ */
+export async function bookedPreTip(db: Db, now: Date, tz: string): Promise<Date | undefined> {
+  const rows = await db
+    .select({ payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, "worker:hawks-daily-booking"), eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.periodKey, localParts(now, tz).date)))
+    .orderBy(asc(snapshots.fetchedAt))
+    .limit(1);
+  const at = (rows[0]?.payload as { booked?: Array<{ task?: string; at?: string }> } | undefined)?.booked?.find((b) => b.task === "hawks-daily")?.at;
+  const d = at ? new Date(at) : undefined;
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
+}
+
+export async function noticeOnce(db: Db, n: { kind: string; message: string; title: string; body: string; dedupeOn?: string; dedupeSince?: Date }): Promise<{ created: boolean }> {
+  try {
+    const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: n.kind, message: n.message, blocks: false, ...(n.dedupeOn !== undefined ? { dedupeOn: n.dedupeOn } : {}), ...(n.dedupeSince ? { dedupeSince: n.dedupeSince } : {}) });
+    if (raised.created) await notifyHawks(db, { group: "warning", kind: n.kind, mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH, title: n.title, body: n.body });
+    return { created: raised.created };
+  } catch (e) {
+    logger.error(`hawks ${n.kind} notice failed`, { error: (e as Error).message });
+    return { created: false };
+  }
+}
+
+/**
  * One Hawks push, through the inbox (`push`): its group and kind, and the site page a tap opens (`path`; without one, a
  * move's history page, else Fantrax's roster page). A decision is due when its buttons expire.
  */
@@ -542,6 +640,8 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     matchupNote: day.matchupNote,
     ...(day.tankGame ? { tankGame: day.tankGame } : {}),
     lockCheck: day.lockCheck,
+    ...(day.fantraxProblems?.length ? { fantraxProblems: day.fantraxProblems } : {}),
+    ...(day.periodCheck ? { periodCheck: day.periodCheck } : {}),
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,
     text: day.text,

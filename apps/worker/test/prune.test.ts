@@ -27,8 +27,9 @@ describe("pruneSnapshots", () => {
     expect(left).toEqual(["board-new", "fa-only", "inj-old", "map-old", "other-league", "plan-old", "roster-old", "slack-old", "talk-edge", "talk-new"].sort());
     // A second pass has nothing to do.
     expect(await pruneSnapshots(db, "hawks", now)).toEqual({});
-    // The list is the decision: nothing raw is on it.
-    expect(Object.keys(PRUNE_KEEP_DAYS).sort()).toEqual(["hawks-brainstorm", "hawks-contracts", "hawks-free-agents", "hawks-gleague-plan", "hawks-gleague-pushed", "hawks-league-contracts", "hawks-league-talk", "hawks-offseason", "hawks-pickups-plan", "hawks-refresh", "hawks-tank"]);
+    // The list is the decision: nothing raw is on it (the schedule's and rosters' copies are the lineup run's stand-ins,
+    // audit R-08: read only when a download fails, and then the newest, which always stays).
+    expect(Object.keys(PRUNE_KEEP_DAYS).sort()).toEqual(["hawks-brainstorm", "hawks-contracts", "hawks-free-agents", "hawks-gleague-plan", "hawks-gleague-pushed", "hawks-league-contracts", "hawks-league-talk", "hawks-offseason", "hawks-pickups-plan", "hawks-refresh", "hawks-tank", "nba-rosters-copy", "nba-schedule-copy"]);
     await close();
   });
 
