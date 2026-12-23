@@ -450,13 +450,15 @@ export function fodsCapturePath(target: string | null | undefined): string {
 }
 
 /**
- * A captured page with the session's anti-forgery values cut (a hidden input or meta tag whose name says csrf / token /
- * nonce keeps its name, not its value) and the stored login cut, so nothing a session could reuse is kept.
+ * A captured page with the session's anti-forgery values cut (a hidden input or meta tag whose name or id says csrf /
+ * token / nonce keeps its name, not its value) and the stored login cut, so nothing a session could reuse is kept.
+ * Every `name` and `id` on the tag is looked at, not only the first (audit S-05: `<input id="x" name="csrf_token" ...>`
+ * kept its value).
  */
 export function scrubCapturedPage(html: string, login: FodsLogin | undefined): string {
   const secretName = /csrf|xsrf|token|nonce|authenticity/i;
   const cut = (tag: string) =>
-    secretName.test(tag.match(/\b(?:name|id)\s*=\s*["']([^"']*)["']/i)?.[1] ?? "") ? tag.replace(/\b(value|content)\s*=\s*(["'])[^"']*\2/i, '$1="[cut]"') : tag;
+    [...tag.matchAll(/(?:^|[\s"'])(?:name|id)\s*=\s*(["'])([^"']*)\1/gi)].some((m) => secretName.test(m[2]!)) ? tag.replace(/\b(value|content)\s*=\s*(["'])[^"']*\2/gi, '$1="[cut]"') : tag;
   return scrubLogin(html.replace(/<input\b[^>]*>/gi, cut).replace(/<meta\b[^>]*>/gi, cut), login);
 }
 

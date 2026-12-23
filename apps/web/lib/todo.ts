@@ -29,11 +29,36 @@ export interface TodoItem {
   blocking?: boolean;
   /** A scan's finding: the site shows its Clear button. */
   scanHitId?: string;
+  /** A message the move sends from Kyle's Slack: shown in full with who gets it, beside its Approve (audit U-02). */
+  message?: SlackMessage;
+}
+
+/** A Slack DM a move sends as Kyle: who gets it and every word of it. */
+export interface SlackMessage {
+  to: string;
+  text: string;
+}
+
+/**
+ * The message a move sends from Kyle's Slack, when it sends one (audit Dec 22 2026, U-02): the trade agent's pitches,
+ * the counter and GM-session replies, Ask Memphis, Gwinnett's pitches (the worker's pitch-send.ts `recordPitch`: the
+ * payload's `channel: "slack-dm"`, `text`, `team` and, for Gwinnett, `toName`). The words are the payload's own, the ones
+ * the sender posts; the explanation's copy only when the payload has none.
+ */
+export function slackMessageOf(a: { payload?: unknown; explanation?: unknown }): SlackMessage | undefined {
+  const p = (a.payload ?? {}) as { channel?: unknown; text?: unknown; team?: unknown; toName?: unknown; ask?: unknown };
+  if (p.channel !== "slack-dm") return undefined;
+  const text = typeof p.text === "string" && p.text.trim() ? p.text : (a.explanation as { message?: unknown } | null)?.message;
+  if (typeof text !== "string" || !text.trim()) return undefined;
+  const team = typeof p.team === "string" && p.team ? p.team : undefined;
+  const name = typeof p.toName === "string" && p.toName ? p.toName : undefined;
+  const to = name && team ? `${name} (${team})` : (name ?? team ?? "the other owner");
+  return { to: Array.isArray(p.ask) ? `${to}, the commissioner` : to, text };
 }
 
 export interface TodoInput {
   leagues: ReadonlyArray<{ id: string; name: string }>;
-  actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
+  actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; payload?: unknown; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
   /** Each move's newest ledger note (a hold, a failure's reason). */
   notes: ReadonlyMap<string, { note: string; at: Date }>;
   exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date; blocks?: unknown }>;
@@ -41,6 +66,9 @@ export interface TodoInput {
   scanHits?: ReadonlyArray<{ id: string; leagueId: string; title: string; body: string; path: string; foundAt: Date }>;
   /** The ladder in force: may an executor run this league's moves of this type (`lib/decide.ts` ladderCheck)? Unknown = yes. */
   canRun?: (leagueId: string, type: string) => boolean;
+  /** Open pauses and each league's platform: an approved move they hold says so on its card (audit U-01). */
+  pauses?: HoldState["pauses"];
+  platforms?: ReadonlyMap<string, string>;
   now: Date;
 }
 
@@ -94,6 +122,40 @@ export function exceptionTitle(kind: string): string {
 }
 
 /**
+ * What holds an approved move (audit Dec 22 2026, U-01; lib/holds.ts reads the state for a tap's answer): the Stop
+ * button, a pause on the league or the move's type, or an open exception that blocks the league, by the executors' own
+ * rules (`@fa/db` isPaused: a pause with no league stops every league; openExceptions: one with no league holds every
+ * league, `blocks: false` and the never-blocking kinds hold nothing). A message sent as Kyle on Slack (`trade_propose`,
+ * `league_message` outside Yahoo: the worker's pitch-send.ts) checks only the pauses.
+ */
+export interface HoldState {
+  /** Open pauses (cleared ones left out). */
+  pauses: ReadonlyArray<{ leagueId: string | null; actionType: string | null }>;
+  /** Open exceptions (resolved ones left out). */
+  exceptions: ReadonlyArray<{ leagueId: string | null; kind: string; blocks?: unknown }>;
+  /** Each league's platform, to tell a Slack message (held by pauses only) from a Yahoo trade (held by exceptions too). */
+  platforms: ReadonlyMap<string, string>;
+  /** Each league's name for the sentence; its id when unknown. */
+  names?: ReadonlyMap<string, string>;
+}
+
+/** Messages the worker sends from Kyle's Slack: no exception holds them, only Stop and the pauses (pitch-send.ts). */
+const SLACK_SENT = new Set(["trade_propose", "league_message"]);
+
+/** Why an approved move will not run now, or undefined when nothing holds it. */
+export function holdReason(row: { leagueId: string; type: string }, s: HoldState): string | undefined {
+  const league = s.names?.get(row.leagueId) ?? row.leagueId;
+  if (s.pauses.some((p) => p.leagueId === null)) return "Stop is on";
+  if (s.pauses.some((p) => p.leagueId === row.leagueId && p.actionType === null)) return `${league} is paused`;
+  if (s.pauses.some((p) => p.leagueId === row.leagueId && p.actionType === row.type)) return `${league}'s ${actionLabel(row.type)} moves are paused`;
+  if (SLACK_SENT.has(row.type) && s.platforms.get(row.leagueId) !== "yahoo") return undefined;
+  const blocking = s.exceptions.filter((e) => (e.leagueId === null || e.leagueId === row.leagueId) && e.blocks !== false && !NEVER_BLOCKS.has(e.kind));
+  if (!blocking.length) return undefined;
+  const kinds = [...new Set(blocking.map((e) => exceptionTitle(e.kind)))];
+  return `held by ${kinds[0]}${kinds.length > 1 ? ` (and ${kinds.length - 1} more open problem${kinds.length > 2 ? "s" : ""})` : ""}`;
+}
+
+/**
  * A ledger note as a sentence: the validators' JSON issue list ("... roster [{"message":"Player X is not on the
  * roster."}, ...]") becomes their messages, and very long notes are cut.
  */
@@ -138,9 +200,11 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
   });
   const moves: TodoItem[] = [];
   const fyi: TodoItem[] = [];
+  const holds: HoldState = { pauses: input.pauses ?? [], exceptions: input.exceptions, platforms: input.platforms ?? new Map(), names: name };
   for (const a of input.actions) {
     const executable = input.canRun ? input.canRun(a.leagueId, a.type) : true;
-    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable };
+    const message = slackMessageOf(a);
+    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable, ...(message ? { message } : {}) };
     const gain = moveGain(a);
     const raw = input.notes.get(a.id)?.note;
     const note = raw ? readableNote(raw) : undefined;
@@ -154,8 +218,11 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
       const todo = (a.explanation as Explanation)?.todo;
       moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, todo ?? "Make it on the platform yourself, then tap Done here or on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "submitted") {
-      // Cancel withdraws it while no executor has run it (audit BUG-014).
-      fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: note ?? "Approved. The next executor pass makes it and checks it on the site; Cancel withdraws it until then.", at: a.updatedAt });
+      // Cancel withdraws it while no executor has run it (audit BUG-014). What holds it comes first (audit U-01): every
+      // executor skips it until that is cleared, and it may then run hours after the tap.
+      const hold = holdReason(a, holds);
+      const held = hold ? `Approved, but nothing runs yet: ${hold}. It runs once that is cleared; Cancel withdraws it.` : undefined;
+      fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: [held, note ?? (held ? undefined : "Approved. The next executor pass makes it and checks it on the site; Cancel withdraws it until then.")].filter(Boolean).join(" · "), at: a.updatedAt });
     } else if (a.status === "failed" && input.now.getTime() - a.updatedAt.getTime() <= FAILED_WINDOW_MS) {
       fyi.push({ ...base, key: `a:${a.id}`, kind: "failed", detail: note ?? "Failed; nothing was saved.", at: a.updatedAt });
     }

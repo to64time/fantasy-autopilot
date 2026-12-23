@@ -46,14 +46,14 @@ import {
   parseBaseballRoster,
   setBaseballLineup,
 } from "@fa/connector-fods";
-import { executionPolicy, isKyleActor } from "@fa/core";
+import { executionPolicy, isKyleActor, kyleApproved, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoSubmit } from "./auto";
+import { autoSubmit } from "./auto";
 import { decideAndRecord } from "./autopilot";
 import { ledgerMoves } from "./baseball-moves";
 import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
@@ -724,7 +724,7 @@ async function saveLineup(
     if (raised?.created) await deps.notify({ title: "Gwinnett lineup held", body: message, mode: "info", kind: "gwinnett-lineup", priority: 4 }).catch(() => undefined);
     return { outcome: "not-run", note: `held: ${hold}` };
   }
-  const decided = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
+  const decided = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", now: input.now, actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
   // A ruleset Kyle has not accepted never drives a save by itself (hard rule 2; audit B-10; Kyle's card, Dec 17 2026:
   // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted".
   const verdict = decided.outcome === "act" && input.ruleset.status !== "accepted" ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, DRAFT_RULESET_ASK] } : decided;
@@ -846,7 +846,7 @@ async function recordMoveIdea(db: Db, idea: IlMoveIdea, ctx: { now: Date; date: 
   const { now, date, deps } = ctx;
   const kind = ctx.kind ?? "gwinnett-il";
   const subject = idea.steps.length ? idea.steps.map((s) => `${s.move === "26man" ? "call up" : s.move === "40man" ? "add to the 40-man" : s.move === "il" ? `IL (${s.duration}-day)` : s.move} ${s.player}`).join(", then ") : idea.why;
-  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind: "roster_move", subject, legal: "legal" }, { source: kind, actionType: "roster_move", facts: idea, warn: deps.warn });
+  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind: "roster_move", subject, legal: "legal" }, { source: kind, now, actionType: "roster_move", facts: idea, warn: deps.warn });
   const expiresAt = new Date(now.getTime() + (ctx.approvalHours ?? ctx.cfg.ilMoves.approvalHours) * 3_600_000);
   const ask = idea.steps.length > 0 && (verdict.outcome === "ask" || verdict.outcome === "act");
   const r = await recordIntent(db, {
@@ -976,7 +976,7 @@ async function recordPickup(db: Db, idea: PickupIdea, ctx: { now: Date; date: st
   const kind = bid ? "fa_bid" : "waiver_claim";
   const subject = bid ? `Bid on ${idea.name}: 1 yr at $${bid.aav.toLocaleString("en-US")} (${bid.points} pts)` : `Claim ${idea.name} off waivers`;
   // The payroll after the bid and Kyle's ceiling go to the autopilot's own limit, as the offseason bids' do (audit S-04).
-  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind, subject, ...(ctx.payrollAfter !== undefined && ctx.ceiling !== undefined ? { payrollAfter: ctx.payrollAfter, ceiling: ctx.ceiling } : {}), legal: "legal" }, { source: "gwinnett-pickups", actionType: kind, facts: idea, warn: deps.warn });
+  const verdict = await decideAndRecord(db, { leagueId: GWINNETT, kind, subject, ...(ctx.payrollAfter !== undefined && ctx.ceiling !== undefined ? { payrollAfter: ctx.payrollAfter, ceiling: ctx.ceiling } : {}), legal: "legal" }, { source: "gwinnett-pickups", now, actionType: kind, facts: idea, warn: deps.warn });
   const expiresAt = new Date(now.getTime() + cfg.pickups.approvalHours * 3_600_000);
   const ask = !!bid && (verdict.outcome === "ask" || verdict.outcome === "act");
   const r = await recordIntent(db, {
@@ -1057,8 +1057,14 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       await fail(`not run: the level for ${type} is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (type === "roster_move" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    // A roster move always needs Kyle's own Approve; a lineup, his Approve after approval or the `auto` level (@fa/core
+    // `mayRunSubmitted`, audit Dec 22 H-03: a row submitted under any other name used to pass).
+    if (type === "roster_move" && !kyleApproved(hist.get(a.id) ?? [])) {
       await fail("not run: a roster move needs Kyle's own Approve; nothing was posted");
+      continue;
+    }
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
+      await fail(`not run: level ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {

@@ -11,7 +11,7 @@
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
 import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
-import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, saveDeadlineBoard } from "./hawks-deadline";
+import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, offerState, saveDeadlineBoard } from "./hawks-deadline";
 import { leagueMarketTrades, tradePasses } from "./trade-market";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
@@ -24,7 +24,7 @@ import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, stashProjections, tradeWindow } from "./hawks";
-import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, latestPickLedger, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, freshSalaryRead, latestPickLedger, saveBrainstorm, staleSalaryNote, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshDynastyPlan } from "./hawks-dynasty-plan";
@@ -447,9 +447,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   });
 
   // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".
-  const capRead = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
-  const picksCheck = picksCheckOf(mineV.picks ?? [], capRead);
-  const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  // A read over 72 hours old checks nothing (audit D-17): the check is "unchecked" and the note says why.
+  const capReadAny = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
+  const picksCheck = picksCheckOf(mineV.picks ?? [], capReadAny);
+  const rostersReadAny = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  const capRead = freshSalaryRead(capReadAny, deps.now);
+  const rostersRead = freshSalaryRead(rostersReadAny, deps.now);
+  const salariesStale = staleSalaryNote({ "My Team": capReadAny, "Rosters page": rostersReadAny?.payload.page ? rostersReadAny : undefined }, deps.now);
   // My payroll on FODS's own count (its space to the lines), as the Cap tab and the trade checker use it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = capRead && ruleset.cap ? fodsPayroll(capRead.payload.page, ruleset.cap) : capRead?.payload.page.payroll;
   // An approved DPE (Kyle, Dec 5 2026: "Flag + use once approved") until the trade deadline; the mid-level as FODS shows it.
@@ -501,7 +505,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   };
   // Salary weighed (Kyle, Nov 22 2026: "Weigh cost in trade ideas", every season by weight, at the league's going rate):
   // each player's committed salary from My Team and the cap tables, priced at the contracts board's rate tonight.
-  const salaries = salaryLookup({ values, myTeamId, ...(capRead ? { mine: capRead.payload.page } : {}), tables, seasons: windowSeasons(currentSeason, seasons) });
+  // Salary weighed (not checked) on the newest My Team read, whatever its age: it ranks ideas, it never makes one legal.
+  const salaries = salaryLookup({ values, myTeamId, ...(capReadAny ? { mine: capReadAny.payload.page } : {}), tables, seasons: windowSeasons(currentSeason, seasons) });
   let salaryMode: "shadow" | "on" = "shadow";
   try {
     salaryMode = frontOfficeConfig().trades?.salaryCost ?? "shadow";
@@ -595,6 +600,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           ...(talk ? { talk: talk.payload } : {}),
           ...(myBook ? { myBook } : {}),
           bookFor,
+          ...(salariesStale ? { salariesStale } : {}),
           decay: dynastyFit.window.decay,
           gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
           reactions: await tradeReactions(db),
@@ -632,8 +638,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
         // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
         let deadline: DeadlinePitches | undefined;
+        // The open conversations, as the deadline board reads them: the brainstorm's pitches skip those teams too (audit D-26).
+        const rowsNow = talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [];
+        const { busyTeams } = offerState(rowsNow, deps.now);
         try {
-          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [], max: PITCHES_PER_NIGHT, passes });
+          const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: rowsNow, max: PITCHES_PER_NIGHT, passes });
           await saveDeadlineBoard(db, board, deps.now);
           const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
           // Each due target's tank cost (the tank tracker): its players by name on tonight's rosters, played out.
@@ -643,7 +652,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         } catch (e) {
           brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
         }
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners }, undefined, deadline)}`;
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams }, undefined, deadline)}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }
@@ -695,8 +704,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     ...(picksCheck ? { picksCheck } : {}),
     failures,
     salaries: {
-      ...(capRead ? { mine: `My Team read ${capRead.fetchedAt.toISOString()}` } : {}),
-      ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises${rostersRead.payload.page.verified ? "" : " (parser unverified)"}` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
+      ...(capReadAny ? { mine: `My Team read ${capReadAny.fetchedAt.toISOString()}${capRead ? "" : " (too old to check a trade)"}` } : {}),
+      ...(rostersReadAny ? { rosters: rostersReadAny.payload.page ? `Rosters page read ${rostersReadAny.fetchedAt.toISOString()}, ${rostersReadAny.payload.page.teams.length} franchises${rostersReadAny.payload.page.verified ? "" : " (parser unverified)"}${rostersRead ? "" : " (too old to check a trade)"}` : `Rosters page: ${rostersReadAny.payload.error ?? "not parsed"}` } : {}),
     },
     calendar,
     ...(sell ? { sell } : {}),
@@ -733,7 +742,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote += `; dynasty plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}${tankNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${salariesStale ?? (myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)")}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}${tankNote}`;
   return { text, snapshot };
 }
 

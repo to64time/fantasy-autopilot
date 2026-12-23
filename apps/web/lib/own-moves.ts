@@ -11,7 +11,7 @@ import { type Db, type RecordResult, actionEvents, actions, isAllowedTransition,
 import { type RosterPlayer, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { statusLabel } from "./format";
-import { staleExecutorLine } from "./wake";
+import { afterApproveText } from "./holds";
 
 export type OwnMoveStatus = "submitted" | "awaiting_approval" | "alerted";
 
@@ -125,9 +125,10 @@ const STATUS_TEXT: Record<OwnMoveStatus, string> = {
 
 /**
  * The same warning an Approve gets (Kyle, Nov 22 2026: "Warn me right away") for a move he built on the site that
- * went straight to the executor: said when the PC loop has not passed in 20 minutes (audit, Dec 1 2026).
+ * went straight to the executor: said when the PC loop has not passed in 20 minutes (audit, Dec 1 2026), and what holds
+ * it when Stop, a pause or a blocking exception will (audit Dec 22 2026, U-01).
  */
-const loopWarning = (db: Db, r: { actionId: string }, status: string): Promise<string> => (status === "submitted" ? staleExecutorLine(db, [r.actionId], []) : Promise.resolve(""));
+const loopWarning = (db: Db, r: { actionId: string }, status: string): Promise<string> => (status === "submitted" ? afterApproveText(db, [r.actionId], [], new Date(), { wake: false }) : Promise.resolve(""));
 
 async function levelOf(db: Db, leagueId: string, type: ActionType) {
   const { settings } = await settingsInForce(db, leagueId);

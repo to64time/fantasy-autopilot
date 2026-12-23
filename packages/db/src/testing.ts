@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import type { Logger } from "drizzle-orm";
+import { type Logger, eq } from "drizzle-orm";
 import { drizzle as drizzlePglite, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
+import type { Db } from "./client";
 import { MIGRATIONS_FOLDER } from "./migrate";
 import * as schema from "./schema";
 
@@ -126,4 +127,41 @@ export async function openMemoryDb(opts: MemoryDbOptions = {}): Promise<{ db: Pg
   const logger: Logger | undefined = opts.onQuery ? { logQuery: (query, params) => opts.onQuery!(query, params) } : undefined;
   const db = drizzlePglite(client, { schema, ...(logger ? { logger } : {}) });
   return { db, close: () => client.close() };
+}
+
+/** The steps from `proposed` to each status, along the ledger's lifecycle (@fa/core ACTION_TRANSITIONS). */
+const STEPS_TO: Readonly<Record<schema.Action["status"], readonly schema.Action["status"][]>> = {
+  proposed: [],
+  awaiting_approval: ["awaiting_approval"],
+  alerted: ["alerted"],
+  submitted: ["submitted"],
+  confirmed: ["submitted", "confirmed"],
+  failed: ["submitted", "failed"],
+  expired: ["expired"],
+  cancelled: ["cancelled"],
+  reported_done: ["alerted", "reported_done"],
+};
+
+/**
+ * A test's ledger rows in any status (audit B-06: the database refuses a move created in any status but `proposed`,
+ * migration 0022). Each row is inserted `proposed` with no platform reference, as the ledger writes it, then moved
+ * along the lifecycle to its status; a confirmed row gets the platform reference it names, else `test:<id>`. Like the
+ * bare insert it replaces, it writes no events. Returns the rows as stored.
+ */
+export async function insertActions(db: Db, rows: ReadonlyArray<typeof schema.actions.$inferInsert>): Promise<schema.Action[]> {
+  const out: schema.Action[] = [];
+  for (const r of rows) {
+    const status = r.status ?? "proposed";
+    const [row] = await db.insert(schema.actions).values({ ...r, status: "proposed", platformRef: null }).returning();
+    const steps = STEPS_TO[status];
+    for (const [i, to] of steps.entries()) {
+      const last = i === steps.length - 1;
+      await db
+        .update(schema.actions)
+        .set({ status: to, ...(last && (r.platformRef || to === "confirmed") ? { platformRef: r.platformRef ?? `test:${row!.id}` } : {}) })
+        .where(eq(schema.actions.id, row!.id));
+    }
+    out.push((await db.select().from(schema.actions).where(eq(schema.actions.id, row!.id)))[0]!);
+  }
+  return out;
 }

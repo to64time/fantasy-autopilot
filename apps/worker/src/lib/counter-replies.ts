@@ -169,14 +169,14 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
         ...(draft.reply !== "decline" ? { legal: verdict === "legal" ? ("legal" as const) : verdict === "illegal" ? ("illegal" as const) : ("unclear" as const) } : {}),
       };
       const facts = { replyTo: d.offer.id, reply: draft.reply, message: draft.message, give: draft.giveNames, get: draft.getNames, why: draft.why, theirs: d.offer.text, ...(v ? { mePerGame: v.mePerGame, themPerGame: v.themPerGame } : {}), ...(tank ? { tank } : {}) };
-      const verdictOf = await decideAndRecord(db, move, { source: "counter-autopilot", actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
+      const verdictOf = await decideAndRecord(db, move, { source: "counter-autopilot", now: deps.now, actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
       if (verdictOf.outcome !== "ask" && verdictOf.outcome !== "wait" && verdictOf.outcome !== "veto" && verdictOf.outcome !== "act") {
         notes.push(`${team}: ${verdictOf.outcome} (${verdictOf.reasons.at(-1) ?? verdictOf.tier})`);
         continue;
       }
       const payload: PitchPayload = { channel: "slack-dm", to: d.to, teamId: d.row.thread.teamId, team, text: draft.message, ideaKey: `reply:${d.offer.id}`, give: draft.giveNames, get: draft.getNames, replyTo: d.offer.id, reply: draft.reply };
       // Every reply waits for Kyle's tap, whatever the tier says ("for your one tap"): `act` and `veto` are asked too.
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}) });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}), ...(draft.condition ? { condition: draft.condition } : {}) });
       if (verdictOf.journalId) await recordDecisionResult(db, verdictOf.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) continue;
       const push = counterPush(d, draft, deps.teams, tank);

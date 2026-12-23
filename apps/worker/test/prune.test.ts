@@ -1,8 +1,8 @@
 /** The nightly prune (Kyle, Dec 2 2026: "Rebuilt copies only"): only the listed kinds, only past their days, never the newest. */
 import { describe, expect, it } from "vitest";
 import { leagues, snapshots } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
-import { executorWakeups, actions, readRequests } from "@fa/db";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
+import { executorWakeups, readRequests } from "@fa/db";
 import { DEFAULT_KEEP_DAYS, PRUNE_KEEP_DAYS, SNAPSHOT_KEEP, pruneKinds, pruneSnapshots } from "../src/lib/prune";
 
 const now = new Date("2026-12-02T08:00:00Z");
@@ -90,7 +90,7 @@ describe("pruneSnapshots", () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
     const act = (id: string) => ({ id, leagueId: "hawks", type: "set_lineup" as const, status: "confirmed" as const, periodKey: `2026-${id}`, idempotencyKey: id, payload: {} });
-    await db.insert(actions).values([act("a1"), act("a2"), act("a3")] as never);
+    await insertActions(db, [act("a1"), act("a2"), act("a3")] as never);
     await db.insert(executorWakeups).values([
       { actionId: "a1", taskId: "t", token: "x", expiresAt: daysAgo(39), usedAt: daysAgo(40), createdAt: daysAgo(41) },
       { actionId: "a2", taskId: "t", token: "x", expiresAt: daysAgo(35), usedAt: null, createdAt: daysAgo(36) },

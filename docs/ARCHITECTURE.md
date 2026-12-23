@@ -592,7 +592,11 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   (the Hawks' `SalaryBook` from FODS's My Team: the MLE `known` only when FODS gives its remaining amount and it is not
   the taxpayer MLE, the G-League budget, the approved DPE), `mleUnread` (any other team: the full MLE, not known),
   `fodsThrough` (a FODS contract's last salaried season); `ideaSalaryCheck` and `brainstormSalaryCheck` give the other
-  team `mleUnread` and lead with the exception's condition (`headlineOf`), never the reversal note.
+  team `mleUnread` and lead with the exception's condition (`headlineOf`), never the reversal note. That condition is
+  data too (audit D-16): `@fa/rules` marks the finding `condition: true`, `conditionOf` puts it on the verdict
+  (`SalaryVerdict.condition`, `DeadlineCheck.condition`), and the trade agent's pitches, the deadline targets, the
+  counter autopilot's drafts (`CounterDraft.condition`) and the GM session's trade replies carry it into the row
+  (`explanation.condition`) and print `conditionLine` above Approve.
   `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
@@ -788,7 +792,14 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   `Flash`, since the page streams in after the browser's own jump, Dec 5 2026); each
   move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
   claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`
-  `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
+  `waiverClaimOutcome`, the scorecard's own reading). **A Done Kyle tapped by mistake can be undone for 24 hours**
+  (audit Dec 22 2026 U-08; his card that day, "Undo for 24 hours"): the Done's answer carries an Undo button
+  (`components/Flash.tsx`, the `undo` the redirect names) and the move's page an Undo Done until the day is up
+  (`UndoDoneButton`, `@fa/db` `undoDoneUntil`); both post to `undoDoneMove` → `lib/decide.ts` `undoDoneFromSite` →
+  `@fa/db` `undoDone`, which takes only Kyle's own Done (`isKyleActor`) within `UNDO_DONE_HOURS` back to `alerted`, so
+  the card is on the to-do again and the planner and the site treat the move as not made (`reported_done → alerted`
+  in `ACTION_TRANSITIONS` and in the database, migration 0023); the 7-day by-hand clock still runs from the card's first
+  alert. The link's and Slack's Done answers end with `DONE_UNDO_HINT`. Settings edits the registry's site-editable keys (name, team
   names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
   `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
   the after-first-save block), pause / unpause (the whole league or one move type), for NFL leagues the Scans section
@@ -1322,6 +1333,12 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `lib/hawks-deadline.ts` `deadlinePiece` reads a target's term names; `lib/hawks-finish.ts` counts no term as a 1st;
   `lib/trade-agent.ts` `pitchMessage` says a swap's sides. Web: the Brainstorm page's Grade link leaves terms off and
   marks the version "terms".
+- The salary reads' age (audit D-17, Dec 23 2026): `lib/hawks-brainstorm.ts` `SALARY_READ_MAX_AGE_HOURS` (72, the Pick
+  Ledger's rule), `freshSalaryRead`, `staleSalaryNote`. The nightly sweep and `inquiryInput` (counters, GM grades)
+  build the CBA's books only from a `fods-my-team` / `fods-rosters` read under 72 hours old; an older one leaves every
+  check "unchecked" (never pitched) and `BuildContext.salariesStale` says why on the Brainstorm page, the deadline
+  board and the run's note. Salary weighed in the values still uses the newest My Team read; the monthly cap tables
+  give deal ends only and keep their own cadence.
 
 ### The deadline plan (Dec 6 2026, Session 5p)
 - `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
@@ -1859,7 +1876,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   report a write after a cancel the same way.
 - `apps/worker` `lib/trade-agent.ts`: the Hawks' pitches are judged with each owner's state (`ownerStates`: open rows,
   today's sends, the last send), so `pitchesPerOwnerPerDay` and `followUpQuietHours` apply; a held pitch is journaled
-  `held:` and not recorded.
+  `held:` and not recorded. Since audit D-26 (Dec 23 2026) the last message is any message sent as Kyle to that owner
+  (a pitch, a counter or GM reply, an Ask Memphis DM; confirmed, or failed "posted…" within 7 days) or Kyle's own
+  newest post in his DM with him in the stored talk; and the nightly sweep passes the deadline board's open
+  conversations (`offerState` `busyTeams`, `PitchRouting.busyTeams`), so no brainstorm pitch goes to a team in talks.
 - `@fa/planner` `mlb/trade-agent.ts` and `apps/worker` `lib/baseball-trades.ts`: `docs/BASEBALL-TRADE-AGENT.md`.
   `@fa/planner` `nba/gm-session.ts` (`GmReplyContext`, `namesATrade`, `boundGmTimes`): `docs/GM-SESSION.md`.
 

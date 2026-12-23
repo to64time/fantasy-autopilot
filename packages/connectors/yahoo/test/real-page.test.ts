@@ -154,6 +154,17 @@ describe.skipIf(!existsSync(REAL_PAGE))("setLineup against the real page (record
     expect(r).toMatchObject({ outcome: "confirmed", posted: true });
     if (r.outcome === "confirmed") expect(r.moves).toEqual([{ key: "29325", from: "QB", to: "BN" }, { key: "40900", from: "BN", to: "QB" }]);
   });
+  it("posts only to this team's roster form: a form naming another address saves nothing (audit S-04)", async () => {
+    for (const action of ["/f1/751011/3/editroster", "/f1/751011/commish/editroster", "https://evil.example/f1/751011/6/editroster", "/f1/999999/6/editroster"]) {
+      const page = html.replace('action="/f1/751011/6/editroster"', `action="${action}"`).replace('action="https://football.fantasysports.yahoo.com/f1/751011/6/editroster"', `action="${action}"`);
+      expect(page).toContain(action);
+      const browser = new RecordedBrowser({ [url]: page });
+      const r = await setLineup(browser, { ref, leagueId: "hypeseason", period: { season: 2026, week: WEEK }, ruleset, index, lineup: swapQb });
+      expect(r).toMatchObject({ outcome: "failed", posted: false });
+      if (r.outcome === "failed") expect(r.reason).toMatch(/not saved: the roster form posts to/);
+      expect(browser.posts).toEqual([]);
+    }
+  });
   it("refuses to move the player whose game is final, before posting anything", async () => {
     const browser = new RecordedBrowser({ [url]: html });
     const lineup = before.lineup.map((a) => (a.playerId === egbuka.id ? { ...a, slot: "BN" } : a.playerId === shakir.id ? { ...a, slot: "W/R" } : a));

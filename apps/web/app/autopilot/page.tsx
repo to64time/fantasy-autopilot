@@ -2,7 +2,7 @@ import policyFile from "../../../../leagues/autopilot.json" with { type: "json" 
 import frontOfficeFile from "../../../../leagues/hawks/front-office.json" with { type: "json" };
 import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
 import { GM_RECORD_KIND, type GmSessionRecord, parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
-import { MOVE_KINDS, type MoveKind, NOT_ENFORCED, type Tier, loadPolicy, tierOf } from "@fa/autopilot";
+import { MOVE_KINDS, type MoveKind, NOT_ENFORCED, TIER_SET_ELSEWHERE, type Tier, loadPolicy, tierOf, tierSetElsewhere } from "@fa/autopilot";
 import { globalStop, recentDecisions } from "@fa/db";
 import { Flash } from "@/components/Flash";
 import { StopSwitch } from "@/components/StopSwitch";
@@ -83,8 +83,10 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
                   {ids.map((id) => {
                     const t = tierOf(policy, id, k);
                     const listed = !!policy.leagues[id]!.tiers[k];
-                    const note = policy.leagues[id]!.tierNotes?.[k];
-                    const tag = listed ? <span className={`tag${TIER_TONE[t] ? ` ${TIER_TONE[t]}` : ""}`}>{TIER_LABEL[t]}</span> : <span className="muted">n/a</span>;
+                    // A tier the ladder decides (audit H-04) says so on the tag and in its note, so the file never reads as the switch.
+                    const elsewhere = listed ? tierSetElsewhere(id, k) : undefined;
+                    const note = [policy.leagues[id]!.tierNotes?.[k], elsewhere ? `Not the switch: ${elsewhere}.` : undefined].filter(Boolean).join(" ");
+                    const tag = listed ? <span className={`tag${TIER_TONE[t] && !elsewhere ? ` ${TIER_TONE[t]}` : ""}`}>{TIER_LABEL[t]}{elsewhere ? " (ladder)" : ""}</span> : <span className="muted">n/a</span>;
                     // The note behind a tier opens on a tap (audit U-02: it was a hover title a phone cannot reach).
                     return <td key={id}>{note ? <details className="why"><summary>{tag}</summary><p>{note}</p></details> : tag}</td>;
                   })}
@@ -94,6 +96,9 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
           </table>
         </div>
         <p className="muted" style={{ margin: "8px" }}>A move type moves up a tier only on your word (docs/DECISIONS.md). Limits: {gLeagueLimitsLine(policy.leagues.hawks?.limits, frontOfficeFile.gLeague)}; payroll stays under {policy.leagues.hawks?.limits.payrollCeiling}; never traded: {(policy.leagues.hawks?.limits.untouchable ?? []).join(", ")}.</p>
+        {Object.entries(TIER_SET_ELSEWHERE).filter(([id]) => ids.includes(id)).map(([id, e]) => (
+          <p key={`ladder-${id}`} className="muted" style={{ margin: "8px" }}>Marked (ladder): {e.why}.</p>
+        ))}
         {notEnforcedLines(policy.leagues, NOT_ENFORCED).map((line) => (
           <p key={line} className="muted" style={{ margin: "8px" }}>In the file, checked by no code: {line}.</p>
         ))}

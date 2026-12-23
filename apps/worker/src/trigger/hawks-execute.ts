@@ -13,7 +13,7 @@
  */
 import { concurrencyLimit, idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
-import { executionPolicy, pacificStamp } from "@fa/core";
+import { executionPolicy, mayRunSubmitted, pacificStamp } from "@fa/core";
 import { type Db, type LeagueSettings, WROTE_AFTER_END, actions, expireLapsed, expireStaleByHand, failStuckReads, histories, leagues, openPostgres, isPaused, raiseException, reportWriteAfterEnd, resolveOpenExceptions, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
@@ -31,8 +31,9 @@ import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleag
 import { openFods } from "../lib/hawks-reads";
 import { type FodsSignInNotice, fodsSessionState } from "../lib/fods-session";
 import { executePickupsSubmitted, pickupOutcomePush, submittedPickups } from "../lib/hawks-pickups";
-import { SlackSender } from "@fa/connector-slack";
-import { pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
+import { checkedHawksSender, pitchOutcomeWords, sendSubmittedPitches } from "../lib/pitch-send";
+import { slackConfig } from "../lib/hawks-slack";
+import { hawksMessageCheck } from "../lib/pitch-checks";
 import { GWINNETT, notifyTradeAgent, sendBaseballPitches } from "../lib/baseball-trades";
 import { autopilotPolicy } from "../lib/autopilot";
 import { executeGwinnettSubmitted, gwinnettOutcomePush, submittedGwinnett } from "../lib/gwinnett";
@@ -115,10 +116,12 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     }
     // A lineup the `auto` level submitted itself runs only while the level is still `auto`: once Kyle lowers lineups to
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
-    // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
+    // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). After approval only Kyle's own step
+    // counts, whoever else submitted it (@fa/core `mayRunSubmitted`, audit Dec 22 H-03).
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && submissions(hist.get(a.id) ?? []).at(-1)?.actor === AUTO_ACTOR) {
-      const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
+      const by = submissions(hist.get(a.id) ?? []).at(-1)?.actor;
+      const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted ${by === AUTO_ACTOR ? "automatically while the level was auto" : `by ${by ?? "nobody on record"}, not Kyle`}. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
       continue;
@@ -457,7 +460,15 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
     try {
       const token = env.slackSendToken();
       const quiet = autopilotPolicy().leagues[HAWKS_LEAGUE_ID]?.limits.quietHoursPT;
-      const sent = budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS) ? await sendSubmittedPitches(db, token ? new SlackSender(token) : undefined, new Date(), quiet ? { quietHoursPT: quiet } : {}) : [];
+      let sent: Awaited<ReturnType<typeof sendSubmittedPitches>> = [];
+      if (budget.start("the Hawks' approved messages", SLACK_SEND_ROOM_MS)) {
+        // Whose token, first (audit H-06): a token for another workspace sends nothing, and the rows wait with the reason.
+        const slack = slackConfig();
+        const checked = await checkedHawksSender(db, token, { ...(slack.workspaceId ? { workspaceId: slack.workspaceId } : {}), ...(slack.notWorkspaces ? { notWorkspaces: slack.notWorkspaces } : {}) });
+        // The last check from the stored reads (audit X-12): a named player gone, or the DM answered since the draft.
+        const check = hawksMessageCheck(db, (m, d) => logger.warn(m, d));
+        sent = await sendSubmittedPitches(db, checked.sender, new Date(), { ...(quiet ? { quietHoursPT: quiet } : {}), ...(checked.noSender ? { noSender: checked.noSender } : {}), ...(checked.workspace ? { workspace: checked.workspace } : {}), check });
+      }
       if (sent.length) logger.info("trade pitches", { reason, sent });
       for (const r of sent) {
         if (r.outcome === "skipped") continue;

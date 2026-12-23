@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { activePushSubscriptions, clearScanHit, deliverNotice, disablePushSubscription, markNoticesRead, markPushResults, resolveException, waitingOnKyleCount } from "@fa/db";
 import { sendAppPush } from "@fa/notify";
 import { db } from "@/lib/db";
-import { decideFromSite, isSiteDecision } from "@/lib/decide";
+import { decideFromSite, isSiteDecision, undoDoneFromSite } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
 import { askRead } from "@/lib/reads";
 import { siteVapid } from "@/lib/vapid";
@@ -17,6 +17,17 @@ export async function decideMove(formData: FormData): Promise<void> {
   const decision = String(formData.get("decision") ?? "");
   if (!id || !isSiteDecision(decision)) redirect(withFlash(back, "bad", "That button did not say which move or what to do."));
   const r = await decideFromSite(db(), { actionId: id, decision });
+  // A Done's answer carries its Undo button (audit U-08): components/Flash.tsx shows it for this move.
+  const url = withFlash(back, r.ok ? "good" : "bad", r.text);
+  redirect(r.ok && decision === "done" ? `${url}&undo=${encodeURIComponent(id)}` : url);
+}
+
+/** Undo on a Done Kyle tapped in the last 24 hours (audit U-08; his card Dec 22 2026, "Undo for 24 hours"). */
+export async function undoDoneMove(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"));
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect(withFlash(back, "bad", "That button did not say which move."));
+  const r = await undoDoneFromSite(db(), { actionId: id });
   redirect(withFlash(back, r.ok ? "good" : "bad", r.text));
 }
 

@@ -23,6 +23,22 @@ export const BRAINSTORM_KIND = "hawks-brainstorm";
 export const PICK_LEDGER_KIND = "fods-pick-ledger";
 /** A ledger older than this is not used: a protection or swap agreed since would be missed. */
 export const PICK_LEDGER_MAX_AGE_HOURS = 72;
+/**
+ * A FODS salary read (My Team, the Rosters page) older than this checks no trade: a trade or a signing since would be
+ * missed, so the CBA's check is "unchecked", which keeps an idea from being pitched (audit D-17; the Pick Ledger's rule).
+ */
+export const SALARY_READ_MAX_AGE_HOURS = 72;
+
+/** The read when it is fresh enough to check a trade against (`SALARY_READ_MAX_AGE_HOURS`); else undefined. */
+export function freshSalaryRead<T extends { fetchedAt: Date }>(read: T | undefined, now: Date): T | undefined {
+  return read && now.getTime() - read.fetchedAt.getTime() <= SALARY_READ_MAX_AGE_HOURS * 3_600_000 ? read : undefined;
+}
+
+/** Why the salaries go unchecked when a read is too old ("FODS's My Team read 2026-12-18 ..."); undefined when none is. */
+export function staleSalaryNote(reads: Record<string, { fetchedAt: Date } | undefined>, now: Date): string | undefined {
+  const old = Object.entries(reads).flatMap(([label, r]) => (r && !freshSalaryRead(r, now) ? [`${label} read ${r.fetchedAt.toISOString().slice(0, 10)}`] : []));
+  return old.length ? `salaries unchecked: FODS's ${old.join(" and ")} is over ${SALARY_READ_MAX_AGE_HOURS} hours old, so no idea is pitched on it` : undefined;
+}
 export const DIGEST_KIND = "hawks-brainstorm-digest";
 
 export interface BrainstormSnapshot extends Brainstorm {
@@ -81,6 +97,8 @@ export interface BuildContext {
   talk?: LeagueTalk;
   myBook?: SalaryBook;
   bookFor: (teamId: string) => SalaryBook | undefined;
+  /** Set when a FODS salary read was too old to check against (`staleSalaryNote`, audit D-17): the page says why. */
+  salariesStale?: string;
   decay: number;
   gamesLeft: number;
   reactions: readonly TradeReaction[];
@@ -355,7 +373,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     myTeamId: ctx.myTeamId,
     myName: mine.teamName,
     rules: { weights: ctx.rules.weights, untouchable: ctx.rules.untouchable, sell: ctx.rules.sell, withhold: ctx.rules.withhold, maxPerSide: ctx.rules.maxPerSide, perGroup: ctx.rules.delivery.digest.perGroup },
-    salaries: ctx.myBook ? (ctx.rostersPage ? `FODS: My Team and the League Index (${ctx.rostersPage.teams.length} teams${ctx.rostersPage.verified ? "" : ", not all checked out"})` : "FODS: My Team only; other teams' salaries unchecked") : "salaries unchecked (no FODS read yet)",
+    salaries: ctx.salariesStale ?? (ctx.myBook ? (ctx.rostersPage ? `FODS: My Team and the League Index (${ctx.rostersPage.teams.length} teams${ctx.rostersPage.verified ? "" : ", not all checked out"})` : "FODS: My Team only; other teams' salaries unchecked") : "salaries unchecked (no FODS read yet)"),
   };
 }
 

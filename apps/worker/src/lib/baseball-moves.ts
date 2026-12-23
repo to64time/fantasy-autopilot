@@ -24,7 +24,7 @@ import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
-import { executionPolicy, isKyleActor, periodKey } from "@fa/core";
+import { executionPolicy, isKyleActor, mayRunSubmitted, periodKey } from "@fa/core";
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
@@ -320,7 +320,7 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
   const recorded: Array<{ id: string; type: "fa_bid" | "restructure"; player: string; title: string; body: string }> = [];
   const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
   const record = async (input: { kind: "offseason_bid" | "restructure"; type: "fa_bid" | "restructure"; player: string; subject: string; payrollAfter?: number; payload: Record<string, unknown>; facts: unknown; summary: string; text: string; todo: string }) => {
-    const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
+    const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", now, actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") return;
     const level = executionPolicy(settings.automation?.[input.type]);
     // Every offseason move waits for Kyle's Approve, even at a level of auto (his words: each one before it goes in).
@@ -671,7 +671,8 @@ export async function executeBaseballSubmitted(
       await fail(`not run: the level for ${type} is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if ((hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR && executionPolicy(level) !== "auto") {
+    // After approval only Kyle's own step counts, whoever else submitted it (@fa/core `mayRunSubmitted`, audit Dec 22 H-03).
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
       await fail(`not run: level ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }

@@ -45,7 +45,8 @@
         "gleagueBudget": 100000,
         "payrollCeiling": "apron1",
         "untouchable": [
-          "Darryn Peterson"
+          "Darryn Peterson",
+          "Zuby Ejiofor"
         ],
         "tradeValueFloor": 0,
         "pitchesPerOwnerPerDay": 1,

@@ -144,6 +144,8 @@ export const LAST_PITCH_DAYS_BEFORE = 1;
 export interface DeadlineCheck {
   verdict: "legal" | "illegal" | "unclear" | "unknown" | "unchecked";
   note?: string;
+  /** A legal that rests on the other team's unread mid-level (`SalaryVerdict.condition`, audit D-16). */
+  condition?: string;
 }
 
 export type DeadlineTargetState =

@@ -414,7 +414,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       // The tier in leagues/autopilot.json is a record only here (audit H-02; its "why" line says so): the ladder decides.
       // Phase 0 of the autopilot: the lineup's verdict is journaled beside what the ladder does (no change in behaviour
       // until the gate: every auto lineup reads "act" in the journal).
-      await decideAndRecord(db, { leagueId: HAWKS_LEAGUE_ID, kind: "set_lineup", subject: `Hawks ${date}: ${day.plan.moves.length} lineup move${day.plan.moves.length === 1 ? "" : "s"} (+${(day.plan.expected - day.plan.currentExpected).toFixed(1)})` }, { source: "hawks-daily", actionType: "set_lineup", actionId: action.id, warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+      await decideAndRecord(db, { leagueId: HAWKS_LEAGUE_ID, kind: "set_lineup", subject: `Hawks ${date}: ${day.plan.moves.length} lineup move${day.plan.moves.length === 1 ? "" : "s"} (+${(day.plan.expected - day.plan.currentExpected).toFixed(1)})` }, { source: "hawks-daily", now, actionType: "set_lineup", actionId: action.id, warn: (m, d) => logger.warn(m, d) }).catch((e) =>
         logger.warn("autopilot decide failed", { error: e instanceof Error ? e.message : String(e) }),
       );
       const auto = await autoSubmit(db, action.id, {

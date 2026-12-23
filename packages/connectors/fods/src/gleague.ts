@@ -15,7 +15,7 @@
  * force-drop and the G-League / main-roster switches. The write gate refuses all of them (`FORBIDDEN_WRITE_PATTERNS`).
  * Every write here is read before and re-read after: `confirmed` only when the re-read shows it.
  */
-import { type FodsBrowser, ForbiddenWriteError, guarded, isSignInPage, LoginRequiredError } from "./browser";
+import { type FodsBrowser, ForbiddenWriteError, fodsId, guarded, isFodsId, isSignInPage, LoginRequiredError } from "./browser";
 import { FODS_ORIGIN } from "./browser";
 import { dollars as fodsDollars } from "./cap-page";
 
@@ -29,7 +29,7 @@ export function gleagueFaUrl(q?: string): string {
   return u.toString();
 }
 export function twoWayUrl(playerId: string): string {
-  return `${FODS_ORIGIN}/nba/player/${playerId}/two-way`;
+  return `${FODS_ORIGIN}/nba/player/${fodsId(playerId)}/two-way`;
 }
 
 export interface GleagueFaRow {
@@ -197,6 +197,7 @@ export type PlaceBidResult =
 export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): Promise<PlaceBidResult> {
   const browser = guarded(raw, ["gleague-bid"]);
   if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's bid form; nothing was posted" };
+  if (input.playerId !== undefined && !isFodsId(input.playerId)) return { outcome: "failed", posted: false, reason: `"${String(input.playerId).slice(0, 60)}" is not a FODS player id; nothing was posted` };
   const url = gleagueFaUrl(input.name);
   const before = await readPage(browser, url);
   if (!before.periodOpen) return { outcome: "failed", posted: false, reason: "G-League free agency is closed on FODS; nothing was posted" };
@@ -280,6 +281,7 @@ export type TwoWayResult = { outcome: "confirmed"; posted: boolean; verifiedAt: 
 export async function switchToTwoWay(raw: FodsBrowser, input: { playerId: string; name: string }): Promise<TwoWayResult> {
   const browser = guarded(raw, ["two-way"]);
   if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's two-way form; nothing was posted" };
+  if (!isFodsId(input.playerId)) return { outcome: "failed", posted: false, reason: `"${String(input.playerId).slice(0, 60)}" is not a FODS player id; nothing was posted` };
   const pageUrl = `${FODS_ORIGIN}/nba/player/${input.playerId}`;
   const read = async () => {
     const p = await browser.get(pageUrl);
@@ -313,7 +315,7 @@ export async function switchToTwoWay(raw: FodsBrowser, input: { playerId: string
  * the commissioner's "⚙ Force-drop" (`/nba/player/<id>/drop`): never used (the write gate refuses it).
  */
 export function waiveUrl(playerId: string): string {
-  return `${FODS_ORIGIN}/nba/waive?player=${playerId}`;
+  return `${FODS_ORIGIN}/nba/waive?player=${fodsId(playerId)}`;
 }
 export const WAIVE_URL = `${FODS_ORIGIN}/nba/waive`;
 /** The franchise name FODS shows for the Hawks. */
@@ -392,6 +394,7 @@ export type WaiveResult =
 export async function waiveGleaguePlayer(raw: FodsBrowser, input: { playerId: string; name: string }): Promise<WaiveResult> {
   const browser = guarded(raw, ["gleague-waive"]);
   if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's waive form; nothing was posted" };
+  if (!isFodsId(input.playerId)) return { outcome: "failed", posted: false, reason: `"${String(input.playerId).slice(0, 60)}" is not a FODS player id; nothing was posted` };
   const read = async (url: string) => {
     const p = await browser.get(url);
     if (isSignInPage(p)) throw new LoginRequiredError(p.finalUrl);
