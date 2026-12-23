@@ -134,7 +134,7 @@ def cmd_pt(client: PoliteClient, args) -> None:
     data, ppl = L.load(client, [s - 3, s - 2, s - 1], PT.levels())
     rows = PT.table(client, data, ppl, s, args.rosters)
     paths = PT.write_table(rows, s, args.out)
-    model = PT.load_model(PT.model_path())
+    model, _spring = PT.model_for(client, s, any(lvl == "AA" for (_y, lvl) in data) and PT.levels()[-1] == 12)
     print(f"{len(rows)} player-sides; model {model['version'] if model else 'none'} "
           f"({json.dumps(model['decisions']) if model else 'Marcel'})")
     for k, pth in paths.items():

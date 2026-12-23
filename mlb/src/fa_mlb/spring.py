@@ -235,10 +235,11 @@ def playing_time(pr, lines, season: int, scaled: bool) -> tuple[float, float]:
 
 def pt_scale(m: "Member", lines, season: int) -> None:
     """Scale his projected season to the MLB time M1 expects (the study's decision rule chose it: spring-2027.json).
-    A projection already timed by the fitted playing-time model (pt.py, `pt_model` "pt-v1") is left as it is: M1 on top
-    would cut the same fringe players twice. M1 stays for Marcel's playing time (FA_MLB_PT=off)."""
+    A projection already timed by a fitted playing-time model (pt.py, `pt_model` "pt-v1" or a later file's version,
+    "pt-aa-v1") is left as it is: M1 on top would cut the same fringe players twice. M1 stays for Marcel's playing time
+    (FA_MLB_PT=off)."""
     pr = m.pv.proj if m.pv else None
-    if not pr or lines is None or getattr(pr, "pt_model", None) == "pt-v1":
+    if not pr or lines is None or (getattr(pr, "pt_model", None) or "").startswith("pt-"):
         return
     pa0, outs0 = playing_time(pr, lines, season, False)
     pa1, outs1 = playing_time(pr, lines, season, True)

@@ -502,12 +502,37 @@ def stage7(client, D, s6: dict) -> dict:
     return res
 
 
+def write_spring(client, D, run: str, out_dir: Path | None = None) -> Path:
+    """SP1's file, fitted on every season with a target through 2026, as the tools read it: models/pt-spring-v1.json
+    (Double-A's features and the spring's two; read with the spring facts of the season it projects)."""
+    from fa_mlb.http import write_atomic
+
+    out_dir = out_dir or MODEL_DIR
+    A_ = AA(client, D)
+    sp = springs(client)
+    rows = spring_rows(pt_rows(client, D, A_, "all"), sp)
+    m = pt_model_sp(rows, PTS.LAST_TARGET, PT.FEATURES_AA)
+    seasons = {s_: {str(h): sorted({r.A for r in rows if r.side == s_ and h in r.y and PTS.usable(r.A)})
+                    for h in PT.HORIZONS} for s_ in PT.SIDES}
+    body = {"version": "pt-spring-v1", "fitted": run, "prereg": "studies/PREREG-model-v5.md",
+            "study": f"studies/results/model-v5-{run}.json",
+            "features": {s_: PT.FEATURES_AA[s_] + PT.SPRING_FEATURES for s_ in PT.SIDES},
+            "decisions": m["decisions"], "asof_seasons": seasons, "fits": m["fits"], "double_a": "all",
+            "spring": {"days_before_opening": PT.SPRING_DAYS,
+                       "reads": "the 40-man rosters and injured list seven days before the season it projects"}}
+    body["checksum"] = PT.checksum(body)
+    path = out_dir / "pt-spring-v1.json"
+    write_atomic(path, json.dumps(body, separators=(",", ":")))
+    return path
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stages", default="5", help="the stages to run, e.g. 5,6")
     ap.add_argument("--json")
     ap.add_argument("--no-write", action="store_true")
     ap.add_argument("--write-aa", action="store_true", help="write AA2's model files (after stage 6 adopts it)")
+    ap.add_argument("--write-spring", action="store_true", help="write SP1's model file (after stage 7 adopts it)")
     a = ap.parse_args()
     stages = {int(x) for x in a.stages.split(",")}
     client = PoliteClient()
@@ -532,6 +557,8 @@ def main() -> None:
         s7 = stage7(client, D, s6)
         res["stages"]["7_spring"] = s7
         print(json.dumps({k: s7[k] for k in ("decision",)}, indent=1, default=str), flush=True)
+    if a.write_spring:
+        print("wrote", write_spring(client, D, date.today().isoformat()), flush=True)
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=1, default=str) + "\n")
 

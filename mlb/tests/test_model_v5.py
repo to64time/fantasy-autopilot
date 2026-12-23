@@ -218,9 +218,59 @@ def test_project_reads_double_a_only_when_its_lines_are_loaded(monkeypatch):
         return {}
     monkeypatch.setattr(P, "project_all", fake_project_all)
     monkeypatch.setattr(PT, "load_asof", lambda client, season, today=None: PT.AsOf(season))
+    monkeypatch.setattr(PT, "load_spring", lambda client, season, today=None: None)
     monkeypatch.delenv("FA_MLB_AA", raising=False)
     PT.project(None, lines, people, 2026)
     PT.project(None, {k: v for k, v in lines.items() if k[1] != "AA"}, people, 2026)
     monkeypatch.setenv("FA_MLB_AA", "off")
     PT.project(None, lines, people, 2026)
     assert seen == ["all", "off", "off"] and P.DOUBLE_A == "off"
+
+
+# ── stage 7 in the tools ────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_committed_spring_file_reads_double_a_and_the_spring():
+    m = PT.load_model(PT.SPRING_MODEL_PATH)
+    assert m["version"] == "pt-spring-v1" and m["spring"]["days_before_opening"] == PT.SPRING_DAYS == 7
+    for side in PT.SIDES:
+        for h in PT.HORIZONS:
+            assert m["fits"][side][str(h)]["features"] == PT.FEATURES_AA[side] + PT.SPRING_FEATURES
+
+
+def test_the_spring_model_takes_over_once_the_spring_facts_exist(monkeypatch):
+    facts = PT.SpringAsOf(2027, date(2027, 3, 18))
+    monkeypatch.delenv("FA_MLB_AA", raising=False)
+    monkeypatch.delenv("FA_MLB_SPRING", raising=False)
+    monkeypatch.setattr(PT, "load_spring", lambda client, season, today=None: facts)
+    m, sp = PT.model_for(None, 2027, aa=True)
+    assert m["version"] == "pt-spring-v1" and sp is facts
+    m, sp = PT.model_for(None, 2027, aa=False)  # no Double-A lines: v1 as before, no spring
+    assert m["version"] == "pt-v1" and sp is None
+    monkeypatch.setenv("FA_MLB_SPRING", "off")
+    m, sp = PT.model_for(None, 2027, aa=True)
+    assert m["version"] == "pt-aa-v1" and sp is None
+    monkeypatch.delenv("FA_MLB_SPRING")
+    monkeypatch.setattr(PT, "load_spring", lambda client, season, today=None: None)  # before the spring day
+    assert PT.model_for(None, 2027, aa=True)[0]["version"] == "pt-aa-v1"
+    assert PT.model_for(None, 2027, aa=True, path=PT.MODEL_PATH)[0]["version"] == "pt-v1"  # a named file wins
+
+
+class _Seasons:
+    def __init__(self, start):
+        self.start = start
+
+    def get(self, *a, **k):
+        start = self.start
+
+        class R:
+            def json(self):
+                return {"seasons": [{"regularSeasonStartDate": start}] if start else []}
+        return R()
+
+
+def test_load_spring_waits_for_its_day_and_for_a_schedule():
+    assert PT.spring_day(_Seasons("2027-03-25"), 2027) == date(2027, 3, 18)
+    assert PT.spring_day(_Seasons(None), 2027) is None
+    assert PT.load_spring(_Seasons("2027-03-25"), 2027, today=date(2027, 3, 18)) is None  # not before the day is past
+    assert PT.load_spring(_Seasons(None), 2027, today=date(2027, 4, 1)) is None

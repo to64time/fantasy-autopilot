@@ -190,11 +190,13 @@ def spring_from_transactions(txns: list[dict], day: date) -> tuple[set[int], set
     return il, il60, elbow
 
 
-def spring_day(client, season: int) -> date:
+def spring_day(client, season: int) -> date | None:
+    """Seven days before `season`'s first regular-season date (None while MLB has not set one)."""
     f = client.get(statsapi.SOURCE, "summary", f"{statsapi.BASE}/seasons/{season}", {"sportId": 1},
                    **statsapi._open(date(season, 1, 1)))
-    start = _d(f.json()["seasons"][0]["regularSeasonStartDate"])
-    return start - timedelta(days=SPRING_DAYS)
+    info = (f.json().get("seasons") or [{}])[0]
+    start = _d(info.get("regularSeasonStartDate"))
+    return start - timedelta(days=SPRING_DAYS) if start else None
 
 
 def load_spring(client, season: int, today: date | None = None) -> SpringAsOf | None:
@@ -202,7 +204,7 @@ def load_spring(client, season: int, today: date | None = None) -> SpringAsOf | 
     that day (the Dec 1 facts are then all there is)."""
     today = today or date.today()
     day = spring_day(client, season)
-    if day >= today:
+    if day is None or day >= today:
         return None
     teams = [t for t in statsapi.teams(client, (1,), season) if (t.get("sport") or {}).get("id") == 1]
     out = SpringAsOf(season, day)
@@ -525,7 +527,7 @@ def apply(projs: dict[int, Projection], lines, asof: AsOf, model: dict, rs,
                       else np.array([marcel_share(pr, side, lines) for pr in sel]))
                 for pr, v in zip(sel, pt):
                     set_time(pr, side, float(v))
-                    pr.pt_model = VERSION
+                    pr.pt_model = model.get("version", VERSION)
                 changed[side] = len(sel)
             elif how == "M2":
                 pt = predict(model["fits"][side][str(h)], X_for(model["fits"][side][str(h)]), side)
@@ -542,11 +544,37 @@ def set_time(pr: Projection, side: str, v: float) -> None:
         pr.pitcher = pitcher_line(pr.pit_rates, v, pr.start_share, pr.ip_per_gs)
 
 
+SPRING_MODEL_PATH = MODEL_PATH.parent / "pt-spring-v1.json"
+
+
+def spring_in_use() -> bool:
+    """SP1 (PREREG-model-v5.md stage 7) was fitted on Double-A's build: it is in use with Double-A, its file there and
+    FA_MLB_SPRING not "off"; a tool then reads it once the season's spring facts exist (`load_spring`)."""
+    import os
+
+    from . import project as P
+
+    return P.double_a_in_use() and SPRING_MODEL_PATH.exists() and os.environ.get("FA_MLB_SPRING") != "off"
+
+
 def model_path() -> Path:
-    """The playing-time model file the tools use: Double-A's when it is in use, else v1's."""
+    """The playing-time model file the tools use before the spring: Double-A's when it is in use, else v1's."""
     from . import project as P
 
     return P.DOUBLE_A_FILES["pt"] if P.double_a_in_use() else MODEL_PATH
+
+
+def model_for(client, season: int, aa: bool, path=None, today: date | None = None):
+    """(model, spring facts) for projecting `season`: a named file as it is; otherwise, with Double-A in, the spring
+    model once the spring facts exist (seven days before the season), else Double-A's; else v1's."""
+    if path:
+        return load_model(path), None
+    spring = load_spring(client, season, today) if aa and spring_in_use() else None
+    if spring is not None:
+        return load_model(SPRING_MODEL_PATH), spring
+    from . import project as P
+
+    return load_model(P.DOUBLE_A_FILES["pt"] if aa else MODEL_PATH), None
 
 
 def levels() -> tuple[int, ...]:
@@ -577,10 +605,10 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
     try:
         projs = P.project_all(lines, people, season, pitcher_model=None)
         env = os.environ.get("FA_MLB_PT")
-        model = None if env == "off" else load_model(path or env or (P.DOUBLE_A_FILES["pt"] if aa else None))
+        model, spring = (None, None) if env == "off" else model_for(client, season, aa, path or env, today)
         if model is not None:
             asof = load_asof(client, season - 1, today)
-            apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
+            apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"), spring=spring)
         P.apply_adopted_pitcher_model(projs)
         P.apply_adopted_hitter_model(projs)
         P.apply_adopted_aging(projs)  # the seasons after this one (studies/PREREG-model-v4.md stage 3)
@@ -596,7 +624,7 @@ def table(client, lines, people, season: int, rosters: str | None = None, path: 
     from . import fods, idmaps, project as P, scoring
 
     aa = P.double_a_in_use() and any(lvl == "AA" for (_s, lvl) in lines)
-    model = load_model(path or (P.DOUBLE_A_FILES["pt"] if aa else None))
+    model, spring = model_for(client, season, aa, path, today)
     rs = scoring.variant(scoring.load_ruleset(), "rule")
     before = P.DOUBLE_A
     P.DOUBLE_A = "all" if aa else "off"
@@ -613,7 +641,7 @@ def table(client, lines, people, season: int, rosters: str | None = None, path: 
     out = []
     for side in SIDES:
         sel = [pr for pr in base.values() if (pr.hitter if side == "H" else pr.pitcher)]
-        feats = [features(pr, side, lines, asof, qmean, rs) for pr in sel]
+        feats = [features(pr, side, lines, asof, qmean, rs, spring) for pr in sel]
         pred = {}
         for h in HORIZONS:
             fit = (model or {}).get("fits", {}).get(side, {}).get(str(h))
