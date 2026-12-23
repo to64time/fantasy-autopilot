@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { leagues, snapshots } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
-import { executorWakeups, actions, readRequests } from "@fa/db";
+import { executorWakeups, readRequests } from "@fa/db";
 import { DEFAULT_KEEP_DAYS, PRUNE_KEEP_DAYS, SNAPSHOT_KEEP, pruneKinds, pruneSnapshots } from "../src/lib/prune";
 
 const now = new Date("2026-12-02T08:00:00Z");

@@ -57,7 +57,7 @@ describe("dispatchDecision", () => {
 describe("the dispatcher's first query (audit O-03)", () => {
   it("is every approved move waiting on a Yahoo league, and nothing else", async () => {
     const { insertActions, openMemoryDb } = await import("@fa/db/testing");
-    const { actions, leagues } = await import("@fa/db");
+    const { leagues } = await import("@fa/db");
     const { yahooQueue } = await import("../src/trigger/yahoo-cloud");
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" }, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
