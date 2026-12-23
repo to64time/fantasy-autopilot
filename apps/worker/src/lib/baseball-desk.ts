@@ -43,7 +43,7 @@ import {
   rostersDue,
 } from "@fa/planner/mlb-desk";
 import { pacificHour } from "@fa/autopilot";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { BASEBALL_SLACK_DIGEST_KIND } from "./baseball-slack";
 import { repoFile } from "./env";
 import { pacificDay } from "@fa/core";
@@ -88,12 +88,16 @@ export const DESK_RETRY_HOURS = 3;
 
 const pacificDayOf = pacificDay;
 
-/** Whether a desk read of today's Pacific day is stored (its `periodKey` is the day it was read for). */
+/**
+ * Whether a desk read of today's Pacific day with Gwinnett's roster is stored (its `periodKey` is the day it was read
+ * for). A read whose roster page failed is stored for the rest, but counts as failed for the retry rule (audit R-02):
+ * the roster carries the payroll the day's bids are checked against.
+ */
 export async function deskReadStoredToday(db: Db, now: Date): Promise<boolean> {
   const [row] = await db
     .select({ id: snapshots.id })
     .from(snapshots)
-    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, pacificDayOf(now))))
+    .where(and(isNull(snapshots.leagueId), eq(snapshots.kind, BASEBALL_DESK_READ_KIND), eq(snapshots.periodKey, pacificDayOf(now)), sql`${snapshots.payload} ? 'myTeam'`))
     .limit(1);
   return !!row;
 }
@@ -289,7 +293,11 @@ export interface RunBaseballDeskResult {
   skipped?: boolean;
 }
 
-/** One morning's desk (see the module's header). Throws when FODS stops the read or nothing at all could be read. */
+/**
+ * One morning's desk (see the module's header). Throws when FODS stops the read or nothing at all could be read. A read
+ * without Gwinnett's roster is stored and pushed as usual, says so in its note, and is read again within the morning's
+ * retry hours (`deskStartIfDue`; audit R-02).
+ */
 export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promise<RunBaseballDeskResult> {
   const config = deps.config ?? baseballDeskConfig();
   // One read a Pacific day (audit B-01): a second start the same day opens nothing unless it was asked for.
@@ -330,7 +338,7 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
   for (const o of open) await resolveException(db, o.id, "the baseball desk read FODS again");
   const pruned = await pruneBaseballDesk(db, deps.now);
-  const note = `read ${pageCount(read)} pages${rosters ? ` and ${rosters.length} rosters${carried.length ? ` (${carried.map((t) => t.team).join(", ")} kept from the last read)` : ""}` : ""}${read.missed.length ? `, ${read.missed.length} missed (${read.missed.slice(0, 3).map((m) => m.page).join(", ")}${read.missed.length > 3 ? ` and ${read.missed.length - 3} more` : ""})` : ""}; ${desk.matters.length} thing${desk.matters.length === 1 ? "" : "s"} that matter${desk.matters.length === 1 ? "s" : ""}${pushed ? ", pushed" : desk.push ? "" : ", no push"}${pushNote}${pruned ? `; pruned ${pruned} old snapshots` : ""}`;
+  const note = `${read.myTeam ? "" : "Gwinnett's roster page was not read (tried again within the morning's retry hours); "}read ${pageCount(read)} pages${rosters ? ` and ${rosters.length} rosters${carried.length ? ` (${carried.map((t) => t.team).join(", ")} kept from the last read)` : ""}` : ""}${read.missed.length ? `, ${read.missed.length} missed (${read.missed.slice(0, 3).map((m) => m.page).join(", ")}${read.missed.length > 3 ? ` and ${read.missed.length - 3} more` : ""})` : ""}; ${desk.matters.length} thing${desk.matters.length === 1 ? "" : "s"} that matter${desk.matters.length === 1 ? "s" : ""}${pushed ? ", pushed" : desk.push ? "" : ", no push"}${pushNote}${pruned ? `; pruned ${pruned} old snapshots` : ""}`;
   return { note, desk, pushed };
 }
 

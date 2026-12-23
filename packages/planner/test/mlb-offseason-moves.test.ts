@@ -210,6 +210,25 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     expect(sent.bids).toEqual([]);
   });
 
+  it("says when his auction ends, and asks again at once when the ask ran out with an auction a bid moved on (audit U-07)", () => {
+    const now = new Date("2027-01-04T17:30:00Z");
+    const end = "2027-01-06T11:59:00.000Z";
+    const o = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })] }));
+    expect(o.bids[0]).toMatchObject({ player: "Randy Arozarena", endsAt: end });
+    expect(offseasonMovesPush({ ...o, bids: [o.bids[0]!, { ...o.bids[0]!, player: "Somebody Else" }] })!.body).toMatch(/auction ends Wed, Jan 6, 3:59 AM PT[\s\S]*Reject on a bid turns him down for the offseason/);
+    // An end already past is not offered as one.
+    expect(planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: "2027-01-04T12:00:00.000Z" })] })).bids[0]!.endsAt).toBeUndefined();
+    // Yesterday's ask ran out at its auction's end (4 AM), and a last-minute bid moved the end on: asked again now.
+    const withAuction = ask({ status: "expired", endsAt: "2027-01-04T12:00:00.000Z", updatedAt: new Date("2027-01-04T12:00:00.000Z") });
+    const again = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })], bids: [withAuction] }));
+    expect(again.bids.map((b) => b.player)).toContain("Randy Arozarena");
+    // One that ran out on Kyle (its end was later) still waits the two days.
+    const onKyle = ask({ status: "expired", endsAt: end, updatedAt: new Date("2027-01-04T12:00:00.000Z") });
+    const quiet = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })], bids: [onKyle] }));
+    expect(quiet.bids.map((b) => b.player)).not.toContain("Randy Arozarena");
+    expect(quiet.waiting.find((w) => w.player === "Randy Arozarena")!.why).toMatch(/lapsed without your tap/);
+  });
+
   it("withdraws the ask when he signs elsewhere, or his auction closes with another team high, and never counts a close as lost", () => {
     const signed = planOffseasonMoves(plan, state({ payroll: after, market: [aro(undefined, { fantasyTeam: "Durham Bulls" })], bids: [ask()] }));
     expect(signed.supersede.map((x) => x.why)).toEqual(["Durham Bulls signed him: the ask is moot"]);
@@ -252,6 +271,34 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     expect(early.waiting.find((w) => w.player === "Ian Happ")?.why).toMatch(/opened from 2027-02-01 or 36 hours before AAA's close if nobody bids/);
     const last = planOffseasonMoves(timed, state({ now: new Date("2027-01-03T20:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
     expect(last.bids.find((b) => b.player === "Ian Happ")!.why).toMatch(/no bid on him yet, and AAA's auctions close within 36 hours: opened at the plan's price/);
+    // A close already past opens nothing (audit D-15): the target waits for the plan's date.
+    const past = planOffseasonMoves(timed, state({ now: new Date("2027-01-05T09:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
+    expect(past.bids.find((b) => b.player === "Ian Happ")).toBeUndefined();
+  });
+});
+
+describe("after an auction is over (audit D-05)", () => {
+  const after = PAYROLL - 14_500_000;
+  it("a target won holds nothing more (his contract is on FODS's payroll) and one a rival signed opens the first backup", () => {
+    // Arozarena won: off the free-agent list, on Gwinnett's roster page with his 2027 salary, which FODS's payroll now
+    // carries. Newcomb lost: his page shows Durham's team.
+    const market = allFound().map((m) => (m.player === "Randy Arozarena" ? { player: m.player, found: false } : m.player === "Sean Newcomb" ? { player: m.player, found: false, fantasyTeam: "Durham Bulls" } : m));
+    const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
+    const o = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, contracts: won, market }));
+    expect(o.waiting.find((w) => w.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", why: "signed with Gwinnett Stripers", holds: 0 });
+    expect(o.waiting.find((w) => w.player === "Sean Newcomb")).toEqual({ player: "Sean Newcomb", why: "signed with Durham Bulls: lost", holds: 0 });
+    // 202.87 + 18.27 + 6.08 = 227.22; Happ 241.84, Bednar 248.54, Ward 258.51, Laureano (the first backup) 262.88.
+    expect(o.bids.map((b) => b.player)).toEqual(["Ian Happ", "David Bednar", "Taylor Ward", "Ramon Laureano"]);
+    expect(o.waiting.find((w) => w.player === "Jesus Luzardo")?.why).toMatch(/2 signings above are lost/);
+    // Before the fix the same morning held Arozarena's price on top of his contract: "not a free agent in AAA on FODS yet".
+    const blind = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, market: market.map((m) => (m.player === "Sean Newcomb" ? { player: m.player, found: false } : m)) }));
+    expect(blind.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ why: "not a free agent in AAA on FODS yet", holds: 18_270_000 });
+  });
+
+  it("a confirmed bid on a player now on Gwinnett's roster page is not counted again", () => {
+    const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
+    expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "confirmed", 18_270_000)], market: [{ player: "Randy Arozarena", found: false }] }).size).toBe(0);
+    expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "awaiting_approval", 18_270_000)], market: [] }).size).toBe(0);
   });
 });
 

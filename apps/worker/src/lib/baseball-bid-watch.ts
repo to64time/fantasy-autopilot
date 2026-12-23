@@ -110,7 +110,7 @@ export async function watchContext(db: Db, plan: OffseasonMovesPlan, config: Bid
     ...(values ? { values } : {}),
     ...(rosters ? { rosters } : {}),
     ...(desk?.payload.myTeam ? { myRoster: desk.payload.myTeam } : {}),
-    ...(previous?.seen ? { previous: { seen: previous.seen, clock: previous.clock, builtAt: previous.builtAt } } : {}),
+    ...(previous?.seen ? { previous: { seen: previous.seen, clock: previous.clock, builtAt: previous.builtAt, ...(previous.live ? { live: previous.live } : {}) } } : {}),
   };
 }
 

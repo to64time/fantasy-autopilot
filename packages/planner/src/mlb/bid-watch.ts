@@ -20,6 +20,7 @@
  *   "answer" target's opening ahead of it (`closeAt`).
  */
 import { z } from "zod";
+import { pointsToBeat } from "@fa/rules";
 import type { MarketEntry, OffseasonMovesPlan } from "./offseason-moves";
 import { nameKey } from "./offseason-moves";
 import type { BaseballRosterPage } from "./desk";
@@ -247,21 +248,23 @@ export function auctionsOf(pending: readonly PendingAuction[], bids: readonly Le
 }
 
 /**
- * AAA's clock from its own pages: each pending auction's end against its last bid. Every end 48 hours (±30 minutes) after
- * the last bid: the CBA's rolling clock. Two or more auctions ending together whose last bids are hours apart, or an end
- * far past 48 hours: one fixed close. Otherwise unknown (no auction, or no end shown).
+ * AAA's clock from its own pages: each live auction's end (still ahead at `now`) against its last bid. Every end 48 hours
+ * (±30 minutes) after the last bid: the CBA's rolling clock. Fixed only when two or more auctions share one end (±2
+ * minutes), their last bids hours apart, and none fits 48 hours: that shared end is the close (audit D-15: one auction
+ * with an odd end read as "fixed", with the close taken from the earliest end of any auction, which opened every
+ * "answer" target weeks early). Anything else, mixed evidence included, is unknown; a close already past is ignored.
  */
-export function readClock(auctions: ReadonlyArray<Pick<Auction, "endsAt" | "bids" | "pending">>): Clock {
-  const live = auctions.filter((a) => a.pending && a.endsAt && a.bids.length);
-  if (!live.length) return { kind: "unknown", note: "no auction with a shown end and a bid yet" };
+export function readClock(auctions: ReadonlyArray<Pick<Auction, "endsAt" | "bids" | "pending">>, now: Date): Clock {
+  const live = auctions.filter((a) => a.pending && a.endsAt && a.bids.length && Date.parse(a.endsAt) > now.getTime());
+  if (!live.length) return { kind: "unknown", note: "no live auction with a shown end and a bid yet" };
   const rows = live.map((a) => ({ end: Date.parse(a.endsAt!), last: Math.max(...a.bids.map((b) => Date.parse(b.at))) }));
   const hours = rows.map((r) => (r.end - r.last) / 3_600_000);
-  if (hours.every((h) => Math.abs(h - 48) <= 0.5)) return { kind: "rolling", hours: 48, note: `each auction ends 48 hours after its last bid (${rows.length} read)` };
-  const ends = [...new Set(rows.map((r) => Math.round(r.end / 60_000)))];
-  const together = rows.filter((r) => Math.abs(r.end - rows[0]!.end) <= 120_000);
-  const spread = together.length >= 2 ? Math.max(...together.map((r) => r.last)) - Math.min(...together.map((r) => r.last)) : 0;
-  if ((ends.length === 1 && together.length >= 2 && spread > 2 * 3_600_000) || hours.some((h) => h > 72)) {
-    const closeAt = new Date(Math.min(...rows.map((r) => r.end))).toISOString();
+  const fits48 = (h: number) => Math.abs(h - 48) <= 0.5;
+  if (hours.every(fits48)) return { kind: "rolling", hours: 48, note: `each auction ends 48 hours after its last bid (${rows.length} read)` };
+  const oneEnd = rows.every((r) => Math.abs(r.end - rows[0]!.end) <= 120_000);
+  const spread = Math.max(...rows.map((r) => r.last)) - Math.min(...rows.map((r) => r.last));
+  if (rows.length >= 2 && oneEnd && !hours.some(fits48) && spread > 2 * 3_600_000) {
+    const closeAt = new Date(Math.max(...rows.map((r) => r.end))).toISOString();
     return { kind: "fixed", closeAt, note: `auctions close at a fixed time (${when(closeAt)} PT), not 48 hours after the last bid` };
   }
   return { kind: "unknown", note: `the ends do not read as either rule yet (${hours.map((h) => `${h.toFixed(1)}h`).join(", ")} after the last bids)` };
@@ -269,10 +272,12 @@ export function readClock(auctions: ReadonlyArray<Pick<Auction, "endsAt" | "bids
 
 /**
  * The morning's market read with the newest pages laid over it: a target on the pending page has his high bid and end
- * from them; one bid on this offseason who has left the page is `ended` (the next morning reads who signed him); the rest
- * stay as the morning read them.
+ * from them; one bid on this offseason who has left the page is `ended` (the next morning reads who signed him) only once
+ * an end FODS showed for him (the morning's) has passed at `now` (audit X-09: a pending page that read empty took every
+ * auction as closed and withdrew Kyle's untapped asks). Without a known end that has passed he keeps the history's high
+ * bid and stays open; the rest stay as the morning read them.
  */
-export function overlayMarket(morning: readonly MarketEntry[], plan: Pick<OffseasonMovesPlan, "bids">, auctions: ReadonlyArray<Pick<Auction, "playerId" | "player" | "high" | "endsAt" | "pending">>): MarketEntry[] {
+export function overlayMarket(morning: readonly MarketEntry[], plan: Pick<OffseasonMovesPlan, "bids">, auctions: ReadonlyArray<Pick<Auction, "playerId" | "player" | "high" | "endsAt" | "pending">>, now: Date): MarketEntry[] {
   const out: MarketEntry[] = [];
   for (const b of plan.bids) {
     const was = morning.find((m) => nameKey(m.player) === nameKey(b.player));
@@ -286,7 +291,9 @@ export function overlayMarket(morning: readonly MarketEntry[], plan: Pick<Offsea
       out.push(was);
       continue;
     }
-    out.push({ player: b.player, found: true, fodsId: a.playerId, high: { ...a.high }, ...(a.endsAt ? { endsAt: a.endsAt } : {}), ...(a.pending ? {} : { ended: true }) });
+    const knownEnd = a.endsAt ?? was?.endsAt;
+    const ended = !a.pending && !!knownEnd && Date.parse(knownEnd) <= now.getTime();
+    out.push({ player: b.player, found: true, fodsId: a.playerId, high: { ...a.high }, ...(knownEnd ? { endsAt: knownEnd } : {}), ...(ended ? { ended: true } : {}) });
   }
   return out;
 }
@@ -303,7 +310,8 @@ export interface BidWatchInput {
   rosters?: RostersSnapshot;
   /** Gwinnett's own newest roster (the desk's daily read), when newer than the 30. */
   myRoster?: BaseballRosterPage;
-  previous?: Pick<BidWatch, "seen" | "clock" | "builtAt">;
+  /** The last watch: what it had seen, its clock, and what it found live (kept when the pending bids do not read: X-09). */
+  previous?: Pick<BidWatch, "seen" | "clock" | "builtAt"> & { live?: BidWatch["live"] };
   /** Targets out of the plan's play (signed elsewhere, turned down by Kyle), by name key. */
   out?: ReadonlySet<string>;
 }
@@ -388,9 +396,13 @@ export function watchBids(input: BidWatchInput): BidWatch {
     const base: TargetWatch = { player: b.player, role: b.role, open: b.open ?? "now", years: b.years, walkAwayAav: b.walkAwayAav, walkAwayPoints: Math.round(walkAwayPoints * 100) / 100, state: "no bids" };
     if (!a) return base;
     const mine = sameTeam(a.high.team, me);
-    const t: TargetWatch = { ...base, state: !a.pending ? "closed" : mine ? "yours" : "rival high", high: a.high, ...(a.endsAt ? { endsAt: a.endsAt } : {}) };
-    if (mine || !a.pending) return t;
-    const needed = Math.round((a.high.points + 1) * 100) / 100;
+    // Closed only when the pending page read, he has left it and an end FODS showed for him has passed (audit X-09):
+    // a page that did not read, or read empty while his end is ahead, never closes him.
+    const end = a.endsAt ?? input.previous?.live?.find((l) => nameKey(l.player) === nameKey(a.player))?.endsAt;
+    const closed = !a.pending && !!read.pending && !!end && Date.parse(end) <= now.getTime();
+    const t: TargetWatch = { ...base, state: closed ? "closed" : mine ? "yours" : "rival high", high: a.high, ...(end ? { endsAt: end } : {}) };
+    if (mine || closed) return t;
+    const needed = pointsToBeat(a.high);
     const aav = Math.max(b.aav, Math.ceil((needed * 1e6) / (b.years * mults(b.years)) / 10_000) * 10_000);
     const team = teams.find((x) => sameTeam(x.team, a.high.team));
     const g = a.gainToHigh;
@@ -419,7 +431,7 @@ export function watchBids(input: BidWatchInput): BidWatch {
   });
 
   // The clock, the market, what is new.
-  const clock = readClock(auctions);
+  const clock = readClock(auctions, now);
   const shares = auctions.filter((a) => a.share !== undefined && a.share > 0).map((a) => a.share!);
   const med = median(shares);
   const assumed = config.rivals.marketFactor;
@@ -435,9 +447,13 @@ export function watchBids(input: BidWatchInput): BidWatch {
   const seenBefore = new Set(input.previous?.seen ?? []);
   const fresh = input.previous ? bids.filter((b) => !seenBefore.has(bidKey(b))) : bids;
   const out = input.out ?? new Set<string>();
-  const live = auctions
-    .filter((a) => a.pending && ((a.role && !out.has(nameKey(a.player))) || a.bidders.some((t) => sameTeam(t, me)) || sameTeam(a.high.team, me)))
-    .map((a) => ({ player: a.player, ...(a.endsAt ? { endsAt: a.endsAt } : {}), high: a.high.team, mine: sameTeam(a.high.team, me) }));
+  // With no pending page read nothing says an auction closed: the last watch's live list stands, so the later passes
+  // still run (audit X-09: one bad read stopped every pass of the day).
+  const live = !read.pending && input.previous?.live
+    ? input.previous.live
+    : auctions
+        .filter((a) => a.pending && ((a.role && !out.has(nameKey(a.player))) || a.bidders.some((t) => sameTeam(t, me)) || sameTeam(a.high.team, me)))
+        .map((a) => ({ player: a.player, ...(a.endsAt ? { endsAt: a.endsAt } : {}), high: a.high.team, mine: sameTeam(a.high.team, me) }));
 
   // What matters to Kyle: a rival on a target, a closed target auction, a competing division rival's lead on a player
   // worth something to it, the clock read for the first time.

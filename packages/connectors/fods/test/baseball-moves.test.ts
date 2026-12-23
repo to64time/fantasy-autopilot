@@ -24,6 +24,7 @@ import {
   parseBaseballFreeAgents,
   parseBaseballMyBids,
   parseBaseballPendingBids,
+  pointsToBeat,
   parseBaseballPlayerPage,
   submitBaseballBid,
   submitBaseballRestructure,
@@ -56,6 +57,11 @@ describe("baseball bid points", () => {
     expect(bidPoints(5, 18_270_000)).toBe(109.62);
     expect(bidPoints(3, 8_710_000)).toBe(41.81);
     expect(() => bidPoints(6, 1_000_000)).toThrow(/1-5/);
+  });
+  it("beat a high bid by a full point, over the next whole number when only the rounded header gave it (audit X-16)", () => {
+    expect(pointsToBeat({ points: 46.3 })).toBe(47.3);
+    expect(pointsToBeat({ points: 46.3, exact: true })).toBe(47.3);
+    expect(pointsToBeat({ points: 46, exact: false })).toBe(48);
   });
   it("finds the smallest AAV, in $10,000 steps, that reaches a point total", () => {
     expect(aavForPoints(1, 47.3)).toBe(23_650_000);
@@ -124,7 +130,7 @@ describe("the baseball lists", () => {
     const b = new RecordedBrowser({ [baseballFreeAgentsUrl(AAA, "Alec Bohm")]: html, [baseballPendingBidsUrl(AAA)]: EMPTY_PENDING });
     expect(await findLeagueFreeAgent(b, AAA, "Alec Bohm", "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a")).toEqual({ id: "7815dc16-13f3-4c7b-8d3d-2e68eb1b4d4a", name: "Alec Bohm", via: "free-agents" });
   });
-  it("says so when a list's table has headers it does not know, and reads a page with no table as empty", () => {
+  it("says so when a list's table has headers it does not know, and reads a page with no table as empty (the pending bids only on FODS's words)", () => {
     const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/free-agents-aaa-by-name-2026-12-22.html", import.meta.url), "utf8");
     const changed = html.replace("<th>Status</th>", "<th>State</th>");
     expect(() => parseBaseballFreeAgents(changed)).toThrow(/FODS changed the free-agent search: its table's headers are Name \| Position \| MLB Team \| 2026 Pts \| State \| Action/);
@@ -132,8 +138,36 @@ describe("the baseball lists", () => {
     expect(() => parseBaseballBidHistory(changed)).toThrow(/FODS changed the bid history/);
     const empty = "<html><body><main><h2>MLB Free Agents</h2><p>No players found.</p></main></body></html>";
     expect(parseBaseballFreeAgents(empty)).toEqual([]);
-    expect(parseBaseballPendingBids(empty)).toEqual([]);
     expect(parseBaseballBidHistory(empty)).toEqual([]);
+    // The pending bids are empty only on FODS's own words (audit X-09); a page with neither is not "no bids".
+    expect(parseBaseballPendingBids(EMPTY_PENDING)).toEqual([]);
+    expect(() => parseBaseballPendingBids(empty)).toThrow(/FODS changed the pending bids: no table and no "No pending bids"/);
+  });
+  it("never reads the pending bids as empty when a column is renamed or no row reads (audit X-09)", () => {
+    const html = moves("bids-pending-mlb");
+    expect(() => parseBaseballPendingBids(html.replace("<th>AAV</th>", "<th>Avg Salary</th>"))).toThrow(/FODS changed the pending bids: its table has no AAV column/);
+    expect(() => parseBaseballPendingBids(html.replace("<th>Player</th>", "<th>Name</th>"))).toThrow(/FODS changed the pending bids: its table has no Player column/);
+    // A new money format in every row: a loud miss, never "every auction closed".
+    const millions = html.replace(/<td>\$[\d,]+<\/td>/g, () => "<td>$1.2M</td>");
+    expect(millions).not.toBe(html);
+    expect(() => parseBaseballPendingBids(millions)).toThrow(/FODS changed the pending bids: none of its 2 rows read/);
+    // One odd row is left out and the other still reads.
+    const oneOdd = html.replace("<td>$23,150,000</td>", () => "<td>$23.15M</td>");
+    expect(oneOdd).not.toBe(html);
+    expect(parseBaseballPendingBids(oneOdd).map((r) => r.name)).toHaveLength(1);
+  });
+  it("never reads the league's bid history as nobody bid when a column is renamed or no row reads (audit X-09)", () => {
+    const html = readFileSync(new URL("../../../../fixtures/baseball/fods/moves/bids-history-aaa-2026-12-16.html", import.meta.url), "utf8");
+    expect(() => parseBaseballBidHistory(html.replace("<th>Years</th>", "<th>Length</th>"))).toThrow(/FODS changed the bid history: its table has no Years column/);
+    const millions = html.replace(/<td>\$[\d,]+<\/td>/g, () => "<td>$1.2M</td>");
+    expect(millions).not.toBe(html);
+    expect(() => parseBaseballBidHistory(millions)).toThrow(/FODS changed the bid history: none of its \d+ rows read/);
+  });
+  it("never reads a player's bid history as no bid when a column is renamed or no row reads (audit X-09)", () => {
+    const html = withHistory(moves("player-free-agent"), [["Durham Bulls", 36, 2, 10_000_000, "2026-12-20T18:00:00"]]);
+    expect(parseBaseballPlayerPage(html).bidHistory).toHaveLength(1);
+    expect(() => parseBaseballPlayerPage(html.replace("<th>AAV</th>", "<th>Salary</th>"))).toThrow(/FODS changed the player page's bid history: its table has no AAV column/);
+    expect(() => parseBaseballPlayerPage(html.replace("<td>$10,000,000</td>", () => "<td>$10M</td>"))).toThrow(/FODS changed the player page's bid history: none of its 1 row read/);
   });
   it("reads the pending bids with each bid's end", () => {
     const rows = parseBaseballPendingBids(moves("bids-pending-mlb"));

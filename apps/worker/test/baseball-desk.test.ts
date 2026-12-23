@@ -158,6 +158,28 @@ describe("the baseball desk run", () => {
     await close();
   });
 
+  it("a read whose roster page failed is stored, says so, and counts as failed for the morning's retries (audit R-02)", async () => {
+    const { db, close, notify } = await setup();
+    const at = (iso: string) => deskStartIfDue(db, new Date(iso), config);
+    // 8 AM PST: FODS answers the roster with a page that is not a roster (the rest reads).
+    const broken = () => new Browser(pages({ [baseballUrls.roster(GW)]: "<html><body><main><h2>Something went wrong</h2><p>Please try again.</p></main></body></html>" }));
+    const first = await runBaseballDesk(db, { now: new Date("2026-12-11T16:10:00Z"), openFods: broken, notify, config });
+    expect(first.note).toMatch(/^Gwinnett's roster page was not read \(tried again within the morning's retry hours\); /);
+    const [stored] = await latest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND);
+    expect(stored!.payload.myTeam).toBeUndefined();
+    expect(stored!.payload.missed.map((m) => m.page)).toContain("my roster");
+    // Not the day's read: the next hour starts the desk again, and that run opens FODS.
+    expect(await at("2026-12-11T17:05:00Z")).toBe("baseball-desk-2026-12-11-h9");
+    let opened = 0;
+    const second = await runBaseballDesk(db, { now: new Date("2026-12-11T17:10:00Z"), openFods: () => (opened++, new Browser(pages())), notify, config });
+    expect(opened).toBe(1);
+    expect(second.skipped).toBeUndefined();
+    expect(second.note).not.toMatch(/roster page was not read/);
+    // With the roster in, the day is read.
+    expect(await at("2026-12-11T18:05:00Z")).toBeUndefined();
+    await close();
+  });
+
   it("a second start the same Pacific day opens nothing on FODS, unless it is forced or the rosters are asked (audit B-01)", async () => {
     const { db, close, notify, pushes } = await setup();
     await runBaseballDesk(db, { now: new Date("2026-12-11T16:30:00Z"), openFods: () => new Browser(pages()), notify, config });
