@@ -435,7 +435,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `hawks-execute-now`; `hawks-grade` (6 AM PT) first expires every Hawks lineup row of a day already over that is still
   open (`expirePastLineups`, actor `policy`, the NFL's `expireOpen` for a day; Nov 30 2026), then grades past days once
   their box scores are in; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
-  shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
+  shared `hawks-executor` limit, a push per settled move (its lineup writer is Fantrax's only: once the registry has the
+  Hawks on another platform, each approved lineup ends failed unsent and a non-blocking `lineup-platform` exception
+  tells Kyle once, audit X-13): Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
   site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
   a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
