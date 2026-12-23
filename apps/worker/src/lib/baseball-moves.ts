@@ -255,7 +255,8 @@ export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonM
         found: true,
         fodsId: m.id,
         ...(page.fantasyTeam ? { fantasyTeam: page.fantasyTeam } : {}),
-        ...(high ? { high: { team: high.team, points: high.points, ...(high.years ? { years: high.years } : {}), ...(high.aav ? { aav: high.aav } : {}), ...(high.at ? { at: high.at } : {}) } } : {}),
+        // `exact: false` rides along when only the rounded header gave the high (audit X-16: the planner prices it as the sender does).
+        ...(high ? { high: { team: high.team, points: high.points, ...(high.exact ? {} : { exact: false }), ...(high.years ? { years: high.years } : {}), ...(high.aav ? { aav: high.aav } : {}), ...(high.at ? { at: high.at } : {}) } } : {}),
         ...(endsAt ? { endsAt } : {}),
       });
     } catch (e) {

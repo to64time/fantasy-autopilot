@@ -317,6 +317,25 @@ describe("the executor", () => {
     expect(settled.find((a) => a.type === "fa_bid")!.platformRef).toMatch(/^fods:bid:0a0a0a0a-1111-4222-8333-444444444444:109\.62 @ /);
   });
 
+  it("prices a raise over FODS's rounded header as the sender checks it, so the approved bid goes out (audit X-16)", async () => {
+    const { db } = await setup();
+    // His page shows Durham's bid only in the header, rounded ("$110"), with no Bid History table.
+    const header = arozarenaPage.replace("<h3>Contract Details", '<div class="bid-status-banner"><h3>Active Bid</h3><p><strong>Current Bid:</strong> $110 by <strong><span class="team-name-colored">Durham Bulls</span></strong></p><p><strong>Bid Expires:</strong> <span id="bid-countdown" data-end="2026-12-13T17:00:00Z"></span></p></div><h3>Contract Details');
+    expect(header).not.toBe(arozarenaPage);
+    const read = await readOffseasonMarket(market({ search: arozarenaSearch, page: header }), plan, new Set(), { pending: [] });
+    expect(read.find((m) => m.player === "Randy Arozarena")!.high).toEqual({ team: "Durham Bulls", points: 110, exact: false });
+    const run = await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: header }), notify: async () => undefined });
+    const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
+    // The next whole number over "110" is 111, and a point over it 112: the sender's rule, so it is never refused.
+    expect((bid.payload as { points: number }).points).toBeGreaterThanOrEqual(112);
+    expect(run.outcome!.bids.find((b) => b.player === "Randy Arozarena")!.why).toMatch(/Durham Bulls holds about 110 points \(FODS's rounded figure; his Bid History did not read\); this is a point over the next whole number/);
+    await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
+    const fods = market({ search: arozarenaSearch, page: header });
+    const [sent] = (await executeBaseballSubmitted(db, { browser: () => fods, now: NOW })).filter((r) => r.type === "fa_bid");
+    expect(fods.posts.map((x) => x.url)).toEqual([BASEBALL_BID_URL]);
+    expect(sent!.note ?? "").not.toMatch(/a new bid needs/);
+  });
+
   it("confirms Woodruff's restructure as a request when FODS takes it for the commissioner (Dec 12 2026), and pushes that", async () => {
     const { db } = await setup();
     await runBaseballMoves(db, { now: NOW, openFods: () => market(), notify: async () => undefined });

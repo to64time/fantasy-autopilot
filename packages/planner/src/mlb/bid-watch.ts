@@ -20,6 +20,7 @@
  *   "answer" target's opening ahead of it (`closeAt`).
  */
 import { z } from "zod";
+import { pointsToBeat } from "@fa/rules";
 import type { MarketEntry, OffseasonMovesPlan } from "./offseason-moves";
 import { nameKey } from "./offseason-moves";
 import type { BaseballRosterPage } from "./desk";
@@ -401,7 +402,7 @@ export function watchBids(input: BidWatchInput): BidWatch {
     const closed = !a.pending && !!read.pending && !!end && Date.parse(end) <= now.getTime();
     const t: TargetWatch = { ...base, state: closed ? "closed" : mine ? "yours" : "rival high", high: a.high, ...(end ? { endsAt: end } : {}) };
     if (mine || closed) return t;
-    const needed = Math.round((a.high.points + 1) * 100) / 100;
+    const needed = pointsToBeat(a.high);
     const aav = Math.max(b.aav, Math.ceil((needed * 1e6) / (b.years * mults(b.years)) / 10_000) * 10_000);
     const team = teams.find((x) => sameTeam(x.team, a.high.team));
     const g = a.gainToHigh;

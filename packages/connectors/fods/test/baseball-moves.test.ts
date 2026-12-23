@@ -24,6 +24,7 @@ import {
   parseBaseballFreeAgents,
   parseBaseballMyBids,
   parseBaseballPendingBids,
+  pointsToBeat,
   parseBaseballPlayerPage,
   submitBaseballBid,
   submitBaseballRestructure,
@@ -56,6 +57,11 @@ describe("baseball bid points", () => {
     expect(bidPoints(5, 18_270_000)).toBe(109.62);
     expect(bidPoints(3, 8_710_000)).toBe(41.81);
     expect(() => bidPoints(6, 1_000_000)).toThrow(/1-5/);
+  });
+  it("beat a high bid by a full point, over the next whole number when only the rounded header gave it (audit X-16)", () => {
+    expect(pointsToBeat({ points: 46.3 })).toBe(47.3);
+    expect(pointsToBeat({ points: 46.3, exact: true })).toBe(47.3);
+    expect(pointsToBeat({ points: 46, exact: false })).toBe(48);
   });
   it("finds the smallest AAV, in $10,000 steps, that reaches a point total", () => {
     expect(aavForPoints(1, 47.3)).toBe(23_650_000);

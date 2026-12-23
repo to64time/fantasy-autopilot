@@ -25,7 +25,7 @@
  * raise may pass the walk-away by his share. When AAA's auctions close at one fixed time, an "answer" target nobody has
  * bid on opens before it (`closeAt`, `lastCallHours`), not after.
  */
-import { BID_STEP_POINTS, aavForPoints, bidPoints } from "@fa/rules";
+import { aavForPoints, bidPoints, pointsToBeat } from "@fa/rules";
 import { pacificDay } from "../nba/calendar";
 
 export interface OffseasonBidPlan {
@@ -136,8 +136,11 @@ export interface MarketEntry {
   fodsId?: string;
   /** The fantasy team he is on: signed. */
   fantasyTeam?: string;
-  /** The high bid (exact from the Bid History when shown), with its terms and time when the history gave them. */
-  high?: { team: string; points: number; years?: number; aav?: number; at?: string };
+  /**
+   * The high bid (exact from the Bid History when shown), with its terms and time when the history gave them; `exact:
+   * false` when only the page's rounded header gave it (audit X-16: `pointsToBeat`).
+   */
+  high?: { team: string; points: number; exact?: boolean; years?: number; aav?: number; at?: string };
   /** When his auction ends (FODS's clock), when shown. */
   endsAt?: string;
   /**
@@ -401,7 +404,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     // An ask still waiting for Kyle's tap that another team's bid has passed since: it could only fail at the send, so a
     // new one (a point over the new high, if the walk-away allows) replaces it.
     const passed =
-      replaceable && m?.found && !m.readError && m.high && nameKey(m.high.team) !== nameKey(plan.team.name) && replaceable.points < Math.round((m.high.points + BID_STEP_POINTS) * 100) / 100 - 0.005;
+      replaceable && m?.found && !m.readError && m.high && nameKey(m.high.team) !== nameKey(plan.team.name) && replaceable.points < pointsToBeat(m.high) - 0.005;
     if (passed) out.supersede.push({ id: replaceable!.id!, player: b.player, why: `${m!.high!.team} bid ${m!.high!.points.toFixed(2)} points since: your ${replaceable!.years}y ${money(replaceable!.aav)} (${replaceable!.points.toFixed(2)}) can no longer win` });
     else if (last && OPEN.has(last.status)) {
       wait(last.status === "submitted" ? `your Approve is in: ${money(last.aav)} x ${last.years} is being sent` : `waiting on your Approve: ${last.years}y ${money(last.aav)} (${last.points.toFixed(1)} points)`, last.aav);
@@ -442,7 +445,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       continue;
     }
     const planPoints = bidPoints(b.years, b.aav);
-    const needed = m.high ? Math.round((m.high.points + BID_STEP_POINTS) * 100) / 100 : planPoints;
+    const needed = m.high ? pointsToBeat(m.high) : planPoints;
     const aav = planPoints >= needed ? b.aav : aavForPoints(b.years, needed);
     // Kyle's allowance past the walk-away, against the one rival it names and only while that rival is the high bidder.
     const st = state.stretch?.[key];
@@ -466,7 +469,9 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     const points = bidPoints(b.years, aav);
     const terms = m.high?.years && m.high.aav ? ` (${m.high.years}y ${money(m.high.aav)})` : "";
     const over = m.high
-      ? `${m.high.team} holds ${m.high.points.toFixed(2)} points${terms}; this is a point over`
+      ? m.high.exact === false
+        ? `${m.high.team} holds about ${m.high.points.toFixed(0)} points (FODS's rounded figure; his Bid History did not read)${terms}; this is a point over the next whole number`
+        : `${m.high.team} holds ${m.high.points.toFixed(2)} points${terms}; this is a point over`
       : b.open === "answer"
         ? lastCall && !(plan.lateFrom !== undefined && day >= plan.lateFrom)
           ? `no bid on him yet, and AAA's auctions close within ${state.lastCallHours ?? 36} hours: opened at the plan's price`

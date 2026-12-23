@@ -23,7 +23,7 @@
  */
 import { type HTMLElement, parse } from "node-html-parser";
 import { type FodsBrowser, FODS_ORIGIN, guarded, isSignInPage, LoginRequiredError } from "./browser";
-import { BID_MULTIPLIERS, BID_STEP_POINTS, bidPoints } from "@fa/rules";
+import { BID_MULTIPLIERS, bidPoints, pointsToBeat } from "@fa/rules";
 import { type ContractCell, baseballDollars, contractCell, parseBaseballRoster } from "./baseball";
 
 export const BASEBALL_BID_URL = `${FODS_ORIGIN}/baseball/bid`;
@@ -58,7 +58,7 @@ export function baseballBidHistoryUrl(leagueId: string): string {
   return u.toString();
 }
 
-export { BID_MULTIPLIERS, BID_STEP_POINTS, aavForPoints, bidPoints } from "@fa/rules";
+export { BID_MULTIPLIERS, BID_STEP_POINTS, aavForPoints, bidPoints, pointsToBeat } from "@fa/rules";
 
 /** A name as FODS and the plan compare it (accents, case, punctuation and suffixes aside). */
 export const baseballNameKey = (s: string) =>
@@ -577,8 +577,9 @@ export async function submitBaseballBid(raw: FodsBrowser, input: BaseballBidInpu
     return no(`this raise was allowed past your walk-away only against ${input.onlyOver}, and ${high ? `${high.team} holds the high bid now (${high.points.toFixed(2)} points)` : "nobody holds a bid on him now"}`, { playerId });
   }
   if (high && baseballNameKey(high.team) !== baseballNameKey(input.teamName)) {
-    // The header's figure is rounded: without the history, a full point over the next whole number.
-    const needed = Math.round((high.exact ? high.points + BID_STEP_POINTS : Math.floor(high.points) + 1 + BID_STEP_POINTS) * 100) / 100;
+    // The header's figure is rounded: without the history, a full point over the next whole number (`pointsToBeat`,
+    // the planner's rule too: audit X-16).
+    const needed = pointsToBeat(high);
     if (points < needed) return no(`${high.team} holds ${high.points.toFixed(2)} points on ${before.name}; this bid is ${points.toFixed(2)}, and a new bid needs ${needed.toFixed(2)}`, { playerId, outbid: { team: high.team, points: high.points, needed } });
   }
 
