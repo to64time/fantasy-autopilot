@@ -7,9 +7,9 @@
  * the trade agent, its Approve short, never sent once the pick is made.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { RecordedBrowser, baseballPageState, baseballUrls } from "@fa/connector-fods";
-import { actions, leagues, snapshots, transition } from "@fa/db";
+import { describe, expect, it, vi } from "vitest";
+import { type FodsRemoteBrowser, RecordedBrowser, baseballPageState, baseballUrls } from "@fa/connector-fods";
+import { actions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { BASEBALL_DRAFT_ROOM_HTML_KIND, type DraftBoard, type DraftTradeIdea } from "@fa/planner/mlb-draft-day";
@@ -18,6 +18,8 @@ import type { TradeAgentConfig, TradeSheet } from "@fa/planner/mlb-trade-agent";
 import { and, eq, isNull } from "drizzle-orm";
 import { BASEBALL_DRAFT_KIND, BASEBALL_DRAFT_READ_FAILED_KIND, draftPitchStillGood, draftPitches, loadClassFile, loadDraftConfig, readRoomLive, runBaseballDraft, startBaseballDraftIfDue } from "../src/lib/baseball-draft";
 import { BASEBALL_SLACK_MESSAGES_KIND } from "../src/lib/baseball-slack";
+import { FODS_LOGIN_REQUIRED, fodsLoginTag, fodsSessionState } from "../src/lib/fods-session";
+import { openFods } from "../src/lib/hawks-reads";
 import { GWINNETT, planBaseballPitches, sendBaseballPitches } from "../src/lib/baseball-trades";
 
 const closedHtml = readFileSync(new URL("../../../fixtures/baseball/fods/draft-room-2026-12-10.html", import.meta.url), "utf8");
@@ -216,6 +218,79 @@ describe("a live read", () => {
       expect(await startBaseballDraftIfDue(h.db, at("20:30"), async () => undefined)).toBeUndefined();
       expect(await startBaseballDraftIfDue(h.db, at("21:00"), async () => undefined)).toMatch(/^baseball-draft-live-/);
     } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("a FODS sign-in stop (audit S-01)", () => {
+  // A made-up login: the draft room's read signs in as every other FODS job does, and a refusal is remembered.
+  const ENV = { FODS_USERNAME: "owner@example.test", FODS_PASSWORD: "made-up-pass-1", APPROVAL_SECRET: "s".repeat(40), BROWSERLESS_TOKEN: "t" };
+  /** A browser whose every page is FODS's sign-in page; what was typed is counted. */
+  function signInWall() {
+    const log = { typed: 0, opened: 0 };
+    const connect = async (): Promise<FodsRemoteBrowser> => {
+      log.opened++;
+      let current = "";
+      return {
+        newContext: async () => ({
+          addCookies: async () => undefined,
+          cookies: async () => [],
+          newPage: async () => ({
+            goto: async (url) => {
+              current = url;
+              return { status: () => 200 };
+            },
+            url: () => (current ? "https://frontofficedynastysports.com/login" : ""),
+            content: async () => '<html><body><form action="/login"><input name="username"><input type="password" name="password"></form></body></html>',
+            fill: async () => void log.typed++,
+            click: async () => void log.typed++,
+            press: async () => void log.typed++,
+            check: async () => void log.typed++,
+            waitForURL: async () => undefined,
+          }),
+        }),
+        close: async () => undefined,
+      };
+    };
+    return { connect, log };
+  }
+
+  it("is told once through the shared FODS sign-in exception, even with the room closed, and the refused login is never typed again", async () => {
+    const h = await setup();
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    try {
+      await h.db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} as never });
+      const wall = signInWall();
+      // What the task does: the hold and the kept session first, then the browser with them.
+      const live = async () => {
+        const state = await fodsSessionState(h.db, { env: ENV });
+        return () => openFods({ connect: wall.connect, env: ENV, state });
+      };
+      const first = await runBaseballDraft(h.db, { now: at("19:00"), notify: h.notify, openFods: await live() });
+      expect(first.note).toMatch(/read failed.*did not accept the stored login/);
+      expect(h.pushes).toHaveLength(1);
+      expect(h.pushes[0]).toMatchObject({ title: "Draft board: FODS needs a sign-in", noticeId: "baseball-draft-signin-2026-12-17", urgent: false });
+      expect(h.pushes[0]!.body).toMatch(/FODS's draft room could not be read: FODS asked for a sign-in/);
+      expect(h.pushes[0]!.body).not.toContain(ENV.FODS_PASSWORD);
+      const open = await h.db.select().from(exceptions).where(eq(exceptions.kind, FODS_LOGIN_REQUIRED));
+      expect(open).toHaveLength(1);
+      expect(open[0]).toMatchObject({ leagueId: "hawks", status: "open", blocks: false });
+      expect(open[0]!.message).toMatch(/^Nothing was read\./);
+      expect(open[0]!.message).toContain(`[stored login ${fodsLoginTag({ username: ENV.FODS_USERNAME, password: ENV.FODS_PASSWORD }, ENV)}]`);
+      const typed = wall.log.typed;
+      expect(typed).toBeGreaterThan(0);
+      // The next reads: the login is on hold, no cookie, so no browser opens and nothing is typed or told again.
+      const opened = wall.log.opened;
+      const second = await runBaseballDraft(h.db, { now: at("20:00"), notify: h.notify, openFods: await live() });
+      expect(second.note).toMatch(/read failed.*turned the stored login down/);
+      await runBaseballDraft(h.db, { now: at("21:00"), notify: h.notify, openFods: await live() });
+      expect(wall.log.typed).toBe(typed);
+      expect(wall.log.opened).toBe(opened);
+      expect(h.pushes).toHaveLength(1);
+      expect(await h.db.select().from(exceptions).where(eq(exceptions.kind, FODS_LOGIN_REQUIRED))).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
       await h.close();
     }
   });

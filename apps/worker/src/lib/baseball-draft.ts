@@ -43,6 +43,7 @@ import {
 import { BASEBALL_DESK_READ_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
+import { noteFodsSignIn } from "./fods-session";
 import { getBaseball } from "./baseball-desk";
 import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-slack";
 import { repoFile } from "./env";
@@ -206,7 +207,10 @@ export async function gatherDraft(db: Db, now: Date, read: Read = readRepo, warn
 export interface RunDraftDeps {
   now: Date;
   notify: (p: { title: string; body: string; noticeId: string; urgent: boolean }) => Promise<void>;
-  /** A live read: the read-only cloud browser (`openFods()`), closed when the read is done. */
+  /**
+   * A live read: the read-only cloud browser (`openFods({ state })`, with the sign-in hold and the kept session as
+   * every other FODS job: audit S-01), closed when the read is done.
+   */
   openFods?: () => FodsBrowser & { close(): Promise<void> };
   read?: Read;
   warn?: (m: string, d?: Record<string, unknown>) => void;
@@ -225,7 +229,10 @@ export async function readRoomLive(fods: FodsBrowser, config: DraftConfig): Prom
   return { room, html: page.html };
 }
 
-/** One run (see the module's header). A live read that fails is marked (the cadence counts it) and told once a day while the room is open. */
+/**
+ * One run (see the module's header). A live read that fails is marked (the cadence counts it) and told once a day while
+ * the room is open; a sign-in stop is told once, through the shared FODS sign-in exception.
+ */
 export async function runBaseballDraft(db: Db, deps: RunDraftDeps): Promise<RunDraftResult> {
   const read = deps.read ?? readRepo;
   const warn = deps.warn ?? (() => undefined);
@@ -244,7 +251,18 @@ export async function runBaseballDraft(db: Db, deps: RunDraftDeps): Promise<RunD
       const message = (e as Error).message ?? String(e);
       await saveSnapshot(db, { source: "worker", kind: BASEBALL_DRAFT_READ_FAILED_KIND, periodKey: day, fetchedAt: deps.now, payload: { at: deps.now.toISOString(), error: message.slice(0, 300) } });
       let pushed = false;
-      if (g.previous?.status === "open") {
+      // A sign-in stop goes through the reads' own exception (audit S-01): a refused login is remembered there, so no
+      // later read types it again, and Kyle is told once when it opens, whether or not the room is open. On hold
+      // already: nothing new to say.
+      const signIn = await noteFodsSignIn(db, e, { waiting: "FODS's draft room", read: true }).catch(() => undefined);
+      if (signIn) {
+        if (signIn.created) {
+          await deps
+            .notify({ title: "Draft board: FODS needs a sign-in", body: signIn.body, noticeId: `baseball-draft-signin-${day}`, urgent: false })
+            .then(() => (pushed = true))
+            .catch(() => undefined);
+        }
+      } else if (g.previous?.status === "open") {
         await deps
           .notify({ title: "Draft board: FODS's draft room could not be read", body: `${message.slice(0, 200)}\nThe board tries again at the next read; meanwhile check the room on FODS yourself.`, noticeId: `baseball-draft-readfail-${day}`, urgent: false })
           .then(() => (pushed = true))

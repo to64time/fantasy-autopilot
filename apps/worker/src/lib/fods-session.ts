@@ -142,19 +142,23 @@ export interface FodsSignInNotice {
 }
 
 /**
- * A sign-in stop met while sending an approved move (audit R-05): the reads' own exception, opened once, and the push
- * for it. Undefined for any other error. `waiting` names the move that stays approved.
+ * A sign-in stop met while sending an approved move (audit R-05), or with `read`, while reading a page (the draft
+ * room: audit S-01): the reads' own exception, opened once, and the push for it. Undefined for any other error.
+ * `waiting` names the move that stays approved, or the page that was not read.
  */
-export async function noteFodsSignIn(db: Db, e: unknown, opts: { waiting: string; env?: Record<string, string | undefined> }): Promise<FodsSignInNotice | undefined> {
+export async function noteFodsSignIn(db: Db, e: unknown, opts: { waiting: string; read?: boolean; env?: Record<string, string | undefined> }): Promise<FodsSignInNotice | undefined> {
   if (!(e instanceof FodsLoginRequiredError)) return undefined;
   const env = opts.env ?? process.env;
   const title = "Hawks: FODS needs a sign-in";
   const said = scrubLogin((e as Error).message, fodsLogin(env));
-  const body = `${opts.waiting} could not be sent: FODS asked for a sign-in. ${said} It stays approved and is sent once FODS lets the cloud in again (until its approval runs out). Lineups on Fantrax are not affected.`;
+  const body = opts.read
+    ? `${opts.waiting} could not be read: FODS asked for a sign-in. ${said} It is read again once FODS lets the cloud in again. Lineups on Fantrax are not affected.`
+    : `${opts.waiting} could not be sent: FODS asked for a sign-in. ${said} It stays approved and is sent once FODS lets the cloud in again (until its approval runs out). Lineups on Fantrax are not affected.`;
   // On hold: the exception that holds it is open already, and Kyle was told when it opened.
   if (e instanceof FodsSignInHeldError) return { created: false, title, body };
   const typed = e instanceof FodsSignInRefusedError || e instanceof FodsSignInStoppedError;
-  const note = typed ? `Nothing was sent. ${said} (docs/SETUP.md §10)` : `FODS asked for a sign-in, so nothing was sent: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${said}`;
+  const done = opts.read ? "read" : "sent";
+  const note = typed ? `Nothing was ${done}. ${said} (docs/SETUP.md §10)` : `FODS asked for a sign-in, so nothing was ${done}: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${said}`;
   // Not blocking, as the reads' own: a FODS sign-in never stops the Fantrax lineups.
   const raised = await raiseException(db, { leagueId: SIGN_IN_LEAGUE, kind: FODS_LOGIN_REQUIRED, message: fodsSignInMessage(e, note, env), blocks: false });
   return { created: raised.created, title, body };
