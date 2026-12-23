@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { gmSubmitSql, type GmSession } from "../src/nba/gm-session";
+import { GM_DRAFT_KIND, GM_REQUEST_KIND, gmSubmitSql, type GmSession } from "../src/nba/gm-session";
 // The repo's hook on Supabase's execute_sql (audit S-01): plain JavaScript, so Claude Code can run it with no build.
 // @ts-expect-error no types for the hook file
-import { LOOKUP_TIMEOUT, bare, decide, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
+import { GM_HAND_OFF_KINDS, LOOKUP_TIMEOUT, bare, decide, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
 
 const ask = (q: string) => expect(decide(q).permissionDecision, q).toBe("ask");
 const allow = (q: string) => expect(decide(q).permissionDecision, q).toBe("allow");
@@ -113,5 +113,14 @@ describe("the SQL guard (Kyle, Dec 21 2026: ask before a command on the live dat
     ask(q.replace("insert into read_requests", "insert into actions"));
     ask(`${q}\nupdate actions set status = 'submitted';`);
     ask(q.replace("'hawks', 'claude'", "'hawks', 'kyle'"));
+  });
+  it("lets the hand-off store only its own two labels (audit S-03)", () => {
+    // The guard's pinned labels are the ones the session writes.
+    expect(GM_HAND_OFF_KINDS).toEqual({ snapshot: GM_DRAFT_KIND, request: GM_REQUEST_KIND });
+    const q = gmSubmitSql({ readThrough: "2026-12-21T17:00:00Z", replies: [] } as unknown as GmSession, "2026-12-21");
+    allow(q);
+    // The same outline with another label (a Slack read, a FODS read, another read request) asks.
+    for (const kind of ["hawks-league-talk", "fods-my-team", "fods-rosters", "gm-session", "gm-session-draftx"]) ask(q.replace(`'claude', '${GM_DRAFT_KIND}'`, `'claude', '${kind}'`));
+    for (const kind of ["fods-page", "fantrax-team", "league-refresh", "gm-session-draft"]) ask(q.replace(`'hawks', '${GM_REQUEST_KIND}', s.id`, `'hawks', '${kind}', s.id`));
   });
 });

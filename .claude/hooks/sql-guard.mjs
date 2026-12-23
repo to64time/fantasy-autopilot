@@ -155,12 +155,21 @@ export function lookupSql(query) {
   ].join("\n");
 }
 
+/**
+ * The two labels the GM session's hand-off writes (`GM_DRAFT_KIND` and `GM_REQUEST_KIND` in
+ * packages/planner/src/nba/gm-session.ts; the test checks they still agree), written into the shape below as they are.
+ * Pinned (audit S-03): with any label let through, the same statement could plant a record the worker reads as a Slack
+ * or FODS read.
+ */
+export const GM_HAND_OFF_KINDS = { snapshot: "gm-session-draft", request: "gm-session" };
+
 /** Is this the daily GM session's hand-off, exactly as `gmSubmitSql` (packages/planner/src/nba/gm-session.ts) writes it? */
 export function isGmHandOff(query) {
+  if (typeof query !== "string") return false;
   const parts = query.split("$gm$");
   if (parts.length !== 3) return false;
   const shape = `${parts[0]}$gm$…$gm$${parts[2]}`.replace(/\s+/g, " ").trim();
-  return /^with p as \(select \$gm\$…\$gm\$::jsonb as payload\), s as \( insert into snapshots \(id, league_id, source, kind, period_key, fetched_at, sha256, payload\) select gen_random_uuid\(\)::text, 'hawks', 'claude', '[a-z0-9-]+', '\d{4}-\d{2}-\d{2}', now\(\), encode\(sha256\(convert_to\(p\.payload::text, 'UTF8'\)\), 'hex'\), p\.payload from p returning id \) insert into read_requests \(id, league_id, kind, target, requested_by\) select gen_random_uuid\(\)::text, 'hawks', '[a-z0-9-]+', s\.id, 'claude:gm-session' from s returning id as request_id, target as draft_id;$/.test(shape);
+  return /^with p as \(select \$gm\$…\$gm\$::jsonb as payload\), s as \( insert into snapshots \(id, league_id, source, kind, period_key, fetched_at, sha256, payload\) select gen_random_uuid\(\)::text, 'hawks', 'claude', 'gm-session-draft', '\d{4}-\d{2}-\d{2}', now\(\), encode\(sha256\(convert_to\(p\.payload::text, 'UTF8'\)\), 'hex'\), p\.payload from p returning id \) insert into read_requests \(id, league_id, kind, target, requested_by\) select gen_random_uuid\(\)::text, 'hawks', 'gm-session', s\.id, 'claude:gm-session' from s returning id as request_id, target as draft_id;$/.test(shape);
 }
 
 /**
