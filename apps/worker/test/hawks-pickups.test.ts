@@ -182,8 +182,11 @@ describe("the nightly run", () => {
   it("an approved offer is sent through FODS's form and confirmed from My Offers; nothing goes without the Approve", async () => {
     const { db, close } = await setup();
     try {
-      await planPickupRun(db, deps({ autopilot: withTier("approve") }));
+      // The raise is on the ask and in the row (audit D-24), sent as written: a flat second year here.
+      await planPickupRun(db, deps({ autopilot: withTier("approve"), policy: { ...DEFAULT_PICKUP_POLICY, raisePct: 0 } }));
       const [row] = await offers(db);
+      expect(row!.payload).toMatchObject({ years: 2, finalYearOption: "team", raisePct: 0 });
+      expect((row!.explanation as { text: string }).text).toMatch(/the minimum, 2 years with a team option, a 0% raise in year two/);
       const opened = myOffers.replace("<tbody>", `<tbody><tr><td><a href="/nba/player/${PHILLIPS}">Julian Phillips</a></td><td><span class="tc-tag">PENDING</span></td><td>2yr</td><td>$2,449,421</td><td>$5,021,313</td><td>Dec 07 05:10</td><td><a href="/nba/offers/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee">VIEW</a></td></tr>`);
       const browser = new RecordedBrowser({ [MY_OFFERS_URL]: myOffers, [offerFormUrl(PHILLIPS)]: formPage }, (url, _b, pages) => {
         if (url === FA_OFFER_SUBMIT_URL) pages.set(MY_OFFERS_URL, opened);
@@ -195,7 +198,7 @@ describe("the nightly run", () => {
       const r = await executePickupsSubmitted(db, { browser: () => browser, now: NOW });
       expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
       expect(browser.posts).toHaveLength(1);
-      expect(browser.posts[0]!.body).toMatchObject({ exception_used: "Min", starting_salary: "2449421", years: "2", final_year_option: "team" });
+      expect(browser.posts[0]!.body).toMatchObject({ exception_used: "Min", starting_salary: "2449421", years: "2", final_year_option: "team", raise_pct: "0" });
       const [after] = await offers(db);
       expect(after!.status).toBe("confirmed");
     } finally {

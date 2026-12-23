@@ -27,7 +27,7 @@ const pool = fx("free-agents-2026-12-06.html");
 const form = fx("fa-offer-new-2026-12-06-phillips.html");
 const mine = fx("my-offers-2026-12-06.html");
 const PHILLIPS = "90cbfabf-06e5-458b-a804-41c2210c1715";
-const offer = { ownTeamId: HAWKS_TEAM_ID, name: "Julian Phillips", years: 2, finalYearOption: "team" as const, maxSalary: 3_000_000 };
+const offer = { ownTeamId: HAWKS_TEAM_ID, name: "Julian Phillips", years: 2, finalYearOption: "team" as const, raisePct: 5, maxSalary: 3_000_000 };
 
 /** My Offers with one more row on top: an open offer to Phillips. */
 function withPhillips(status = "PENDING", starting = 2_449_421, years = 2): string {
@@ -110,6 +110,17 @@ describe("submitFaOffer", () => {
     });
     expect((await submitFaOffer(roomy, { ...offer, maxOpen: 2 })).outcome).toBe("confirmed");
     expect((await submitFaOffer(browser(withPhillips()), { ...offer, maxOpen: 1 })).outcome).toBe("confirmed");
+  });
+
+  it("sends Kyle's raise as written, never the form's default, and refuses a form with no raise field or one that does not take it (audit D-24)", async () => {
+    const flat = browser(withPhillips());
+    expect((await submitFaOffer(flat, { ...offer, raisePct: 0 })).outcome).toBe("confirmed");
+    expect(flat.posts[0]?.body).toMatchObject({ raise_pct: "0" });
+    const noField = new RecordedBrowser({ [MY_OFFERS_URL]: mine, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form.replace(/<input[^>]*name="raise_pct"[^>]*>/, "") });
+    expect(await submitFaOffer(noField, offer)).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no raise field.*nothing was posted/) });
+    const over = browser(withPhillips());
+    expect(await submitFaOffer(over, { ...offer, raisePct: 9 })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/a 9% raise is outside what the form takes \(0 to 8%\)/) });
+    expect([...noField.posts, ...over.posts]).toEqual([]);
   });
 
   it("posts nothing when an offer to him is already open", async () => {

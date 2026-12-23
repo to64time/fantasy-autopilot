@@ -113,8 +113,11 @@ export interface OfferForm {
   /** The minimum salary the page fills in for this player, and the minimum deal's longest length. */
   minSalary?: number;
   minMaxYears?: number;
-  /** The raise field's default. */
+  /** Whether the form has the raise field at all, its default, and the least and most it takes (`min` / `max`). */
+  raiseField: boolean;
   raisePct?: number;
+  raiseMin?: number;
+  raiseMax?: number;
 }
 
 export function parseOfferForm(html: string): OfferForm {
@@ -138,7 +141,15 @@ export function parseOfferForm(html: string): OfferForm {
   };
   const minSalary = num(/const minSalary\s*=\s*(\d+)\s*;/);
   const minMaxYears = num(/const minMaxYears\s*=\s*(\d+)\s*;/);
-  const raisePct = num(/name="raise_pct"[^>]*value="([\d.]+)"/);
+  // The raise field itself (audit D-24): its default, and the least and most FODS's form takes.
+  const raiseInput = html.match(/<input[^>]*name="raise_pct"[^>]*>/i)?.[0];
+  const attrOf = (a: string) => {
+    const m = raiseInput?.match(new RegExp(`\\b${a}="([\\d.]+)"`, "i"))?.[1];
+    return m !== undefined && Number.isFinite(Number(m)) ? Number(m) : undefined;
+  };
+  const raisePct = attrOf("value");
+  const raiseMin = attrOf("min");
+  const raiseMax = attrOf("max");
   return {
     ...(playerId ? { playerId } : {}),
     ...(playerName ? { playerName: text(playerName) } : {}),
@@ -147,7 +158,10 @@ export function parseOfferForm(html: string): OfferForm {
     exceptions,
     ...(minSalary !== undefined ? { minSalary } : {}),
     ...(minMaxYears !== undefined ? { minMaxYears } : {}),
+    raiseField: !!raiseInput,
     ...(raisePct !== undefined ? { raisePct } : {}),
+    ...(raiseMin !== undefined ? { raiseMin } : {}),
+    ...(raiseMax !== undefined ? { raiseMax } : {}),
   };
 }
 
@@ -223,8 +237,11 @@ export interface FaOfferInput {
   finalYearOption: "" | "team" | "player";
   /** Never a starting salary above this (Kyle's cap for a pickup), whatever the page's minimum for him. */
   maxSalary: number;
-  /** The raise; the page's default when not given. */
-  raisePct?: number;
+  /**
+   * The yearly raise in percent: Kyle's (front-office.json `pickups.raisePct`), sent as written. The form's own default
+   * is never used, and a form with no raise field, or one that does not take this raise, is refused (audit D-24).
+   */
+  raisePct: number;
   /**
    * The most offers open at a time (Kyle's rule, front-office.json `pickups.maxOpenOffers`): with this many open to
    * other players on My Offers, nothing is posted (audit D-14). Left out, not checked.
@@ -284,7 +301,9 @@ export async function submitFaOffer(raw: FodsBrowser, input: FaOfferInput): Prom
   if (form.minSalary > input.maxSalary) return no(`his minimum is $${form.minSalary.toLocaleString("en-US")}, over the $${input.maxSalary.toLocaleString("en-US")} cap`);
   if (!Number.isInteger(input.years) || input.years < 1) return no(`${input.years} years is not a length`);
   if (form.minMaxYears !== undefined && input.years > form.minMaxYears) return no(`a minimum deal runs at most ${form.minMaxYears} years on FODS, not ${input.years}`);
-  const raise = input.raisePct ?? form.raisePct ?? 0;
+  if (!form.raiseField) return no("the offer form has no raise field, so the approved raise cannot be set");
+  if (!Number.isFinite(input.raisePct) || input.raisePct < (form.raiseMin ?? 0) || (form.raiseMax !== undefined && input.raisePct > form.raiseMax)) return no(`a ${input.raisePct}% raise is outside what the form takes (${form.raiseMin ?? 0} to ${form.raiseMax ?? "?"}%)`);
+  const raise = input.raisePct;
   const fields = {
     player_id: playerId,
     offering_team_id: input.ownTeamId,

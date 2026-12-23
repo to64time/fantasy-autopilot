@@ -63,6 +63,7 @@ export function pickupPolicy(read: () => { pickups?: Partial<PickupPolicy> } = f
   }
   if (!Number.isInteger(p.years) || p.years < 1 || p.years > 2) throw new Error("front-office.json pickups.years: 1 or 2 (FODS's minimum deal runs at most 2 years)");
   if (!["", "team", "player"].includes(p.finalYearOption)) throw new Error('front-office.json pickups.finalYearOption: "", "team" or "player"');
+  if (typeof p.raisePct !== "number" || !Number.isFinite(p.raisePct) || p.raisePct < 0 || p.raisePct > 8) throw new Error("front-office.json pickups.raisePct: a percent from 0 to 8 (FODS's offer form)");
   if (typeof p.tank !== "boolean") throw new Error("front-office.json pickups.tank must be true or false");
   if (!Array.isArray(p.exclude) || p.exclude.some((n) => typeof n !== "string")) throw new Error("front-office.json pickups.exclude must be a list of names");
   return p;
@@ -268,9 +269,9 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
       leagueId: HAWKS,
       period: { season, date: plan.date },
       type: "fa_offer",
-      payload: { player: o.player, fodsId: o.fodsId, years: o.years, finalYearOption: o.finalYearOption, maxSalary: o.maxSalary },
+      payload: { player: o.player, fodsId: o.fodsId, years: o.years, finalYearOption: o.finalYearOption, ...(o.years > 1 ? { raisePct: o.raisePct } : {}), maxSalary: o.maxSalary },
       actor: PICKUP_ACTOR,
-      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}), then tap Done.`, journalId: v.journalId },
+      explanation: { why: o.why, competeValue: o.competeValue, summary: `Pickup: offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, text: `Offer ${o.player} the minimum: ${o.why}.${tank ? ` ${tank.line}` : ""}`, ...(tank ? { tank } : {}), todo: `Send it on FODS yourself (${o.player} → Submit offer → Minimum, ${o.years} years${o.years > 1 && o.finalYearOption ? `, ${o.finalYearOption} option` : ""}${o.years > 1 ? `, raise ${o.raisePct}%` : ""}), then tap Done.`, journalId: v.journalId },
       approvalExpiresAt: expiresAt,
       // One transaction with the insert; a row an earlier run left `proposed` takes the step now (audit R-01).
       firstStep:
@@ -399,7 +400,7 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       skip(`no longer approved (now ${fresh?.status ?? "missing"})`);
       continue;
     }
-    const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; maxSalary: number };
+    const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; raisePct?: number; maxSalary: number };
     if (p.maxSalary > policy.maxSalary) {
       await fail(`$${p.maxSalary} is over the $${policy.maxSalary} cap in front-office.json; nothing was posted`);
       continue;
@@ -408,7 +409,8 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
     try {
       browser ??= deps.browser();
       // My Offers is read first at the send: no offer goes while as many are open there as Kyle's rule allows (D-14).
-      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, maxSalary: p.maxSalary, maxOpen: policy.maxOpenOffers, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
+      // The raise is the one on the ask (audit D-24); a row made before it was written there takes Kyle's rule.
+      r = await send(browser, { ownTeamId: HAWKS_TEAM_ID, name: p.player, years: p.years, finalYearOption: p.finalYearOption, raisePct: p.raisePct ?? policy.raisePct, maxSalary: p.maxSalary, maxOpen: policy.maxOpenOffers, ...(p.fodsId ? { playerId: p.fodsId } : {}) });
     } catch (e) {
       // Nothing known to have been sent (a sign-in stop, Browserless down): the row stays approved for the next pass,
       // which reads My Offers again before anything.
