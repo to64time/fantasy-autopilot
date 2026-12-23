@@ -189,6 +189,19 @@ export const FINAL_LOCK_CHECK_LEAD_MINUTES = 10;
 /** A lock check's name on its booking and on its heartbeat: the watchdog matches the two (audit R-19). */
 export const lockCheckReason = (slot: string, final: boolean): string => (final ? `Final lock check ${slot}` : `Lock check ${slot}`);
 
+/**
+ * How long a delayed run may wait to start once its time has come, in seconds (Trigger.dev's `ttl`, counted from the
+ * end of the delay): until its event, so a T-90 or a lock check that a platform delay holds past the kickoff is dropped
+ * instead of acting as if on time (audit R-21). The watchdog then says it did not finish, which is true. Undefined
+ * when the event is not ahead of the start (no expiry is better than one in the past).
+ */
+export function ttlUntil(at: Date, event: Date | undefined, now: Date): number | undefined {
+  if (!event) return undefined;
+  const start = Math.max(at.getTime(), now.getTime());
+  const seconds = Math.floor((event.getTime() - start) / 1000);
+  return seconds >= 60 ? seconds : undefined;
+}
+
 export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = LOCK_CHECK_LEAD_MINUTES): Array<Booking & { lockAt: Date; slot: string }> {
   const out: Array<Booking & { lockAt: Date; slot: string }> = [];
   for (const b of bookings) {

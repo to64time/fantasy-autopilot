@@ -43,6 +43,12 @@ async function runLockCheck(payload: LockCheckPayload) {
     try {
       const now = new Date();
       const lockAt = new Date(payload.lockAt);
+      // Started after the lock (a platform delay the run's expiry did not catch): the slot has locked, the buttons have
+      // expired, and "1 minute to lock" would be false (audit R-21). Quiet; the lineup's own outcome pushes say the rest.
+      if (now.getTime() >= lockAt.getTime()) {
+        logger.warn("lock check started after the lock; nothing sent", { league: payload.leagueId, slot: payload.slot, lockAt: payload.lockAt });
+        return { check: "locked", pushed: false };
+      }
       // The T-90 ran 90 minutes before the lock; a few minutes' margin for a late start.
       const since = new Date(lockAt.getTime() - (T_MINUS_MINUTES + 10) * 60_000);
       let check: Awaited<ReturnType<typeof lineupAtLock>>;

@@ -339,7 +339,21 @@ describe("baseballReportBooking: the Sunday Gwinnett report (Kyle, Dec 11 2026)"
   });
 });
 
-describe("a lock check's name (audit R-19)", () => {
+describe("a delayed run's expiry (audit R-21) and a lock check's name (audit R-19)", () => {
+  const at = new Date("2026-12-27T17:30:00Z");
+  const kickoff = new Date("2026-12-27T18:00:00Z");
+  it("runs until its event: a lock check 30 minutes before kickoff may start for 30 minutes", async () => {
+    const { ttlUntil } = await import("../src/lib/bookings");
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T12:00:00Z"))).toBe(1800);
+    // A run fired late (its time already past) has only what is left until the event.
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T17:45:00Z"))).toBe(900);
+  });
+  it("no expiry without an event, or with the event under a minute away or past", async () => {
+    const { ttlUntil } = await import("../src/lib/bookings");
+    expect(ttlUntil(at, undefined, at)).toBeUndefined();
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T17:59:30Z"))).toBeUndefined();
+    expect(ttlUntil(at, kickoff, new Date("2026-12-27T18:10:00Z"))).toBeUndefined();
+  });
   it("names the two checks as their bookings do", async () => {
     const { lockCheckReason } = await import("../src/lib/bookings");
     expect(lockCheckReason("CAR@GB", false)).toBe("Lock check CAR@GB");

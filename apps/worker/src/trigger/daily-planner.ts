@@ -12,7 +12,7 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env, mlbSeasonAt, repoFile } from "../lib/env";
@@ -30,6 +30,12 @@ import type { notifyRelease } from "./notify-release";
 import type { weeklyReportTask } from "./weekly-report";
 import type { baseballReportTask } from "./baseball-report";
 import type { yahooCloud } from "./yahoo-cloud";
+
+/** Trigger.dev's `ttl` for a delayed run whose event is known (lib/bookings.ts `ttlUntil`), or nothing. */
+const ttlOption = (at: Date, event: Date | undefined, now: Date): { ttl?: number } => {
+  const ttl = ttlUntil(at, event, now);
+  return ttl ? { ttl } : {};
+};
 
 export const dailyPlanner = schedules.task({
   id: "daily-planner",
@@ -226,7 +232,9 @@ export const dailyPlanner = schedules.task({
             const lateStart = cloudRead ? latePlanStart(b, now) : undefined;
             await planAndAlert.trigger(
             { league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}), ...(b.lockSlot ? { lockAt: b.lockSlot.kickoff.toISOString() } : {}) },
-            { ...(b.dueAt ? (lateStart ? { delay: lateStart } : {}) : { delay: b.at }), idempotencyKey },
+            // A T-90 that a platform delay holds past its kickoff is dropped, not run late (audit R-21). The other plan
+            // runs (the 8:30 plans, the waiver run) carry no expiry: late, they still plan the later slots.
+            { ...(b.dueAt ? (lateStart ? { delay: lateStart } : {}) : { delay: b.at }), idempotencyKey, ...(b.reason.startsWith("T-90 ") ? ttlOption(lateStart ?? b.at, b.lockSlot?.kickoff, now) : {}) },
           );
             booked.push({ league: league.id, task: "plan-and-alert", at: (lateStart ?? b.at).toISOString(), reason: b.reason });
           }
@@ -235,7 +243,7 @@ export const dailyPlanner = schedules.task({
           for (const [minutes, final] of [[LOCK_CHECK_LEAD_MINUTES, false], [FINAL_LOCK_CHECK_LEAD_MINUTES, true]] as const) {
             for (const c of lockCheckBookings(bookings, now, league.id, minutes)) {
               const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
-              await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, reason: c.reason, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey });
+              await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, reason: c.reason, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey, ...ttlOption(c.at, c.lockAt, now) });
               booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
             }
           }
