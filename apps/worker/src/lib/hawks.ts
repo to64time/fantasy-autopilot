@@ -23,6 +23,7 @@ import {
   type NbaLiveInjury,
   type NbaPlayerGame,
   type NbaRosterPlayer,
+  type NbaTeam,
   parseCsv,
   ESPN_INJURIES_PAGE_SCRIPT,
   ESPN_NBA_INJURIES_MIRROR,
@@ -70,7 +71,54 @@ export interface HawksSources {
   dynasty?: HawksDynastySources;
   /** Why they could not be loaded (the plan goes out without dynasty values). */
   dynastyError?: string;
+  /**
+   * The files that did not download this run and what stood in (audit R-08; only when `loadHawksSources` was given a
+   * database): each is a source problem on the plan and the to-do.
+   */
+  fallbacks?: SourceFallback[];
 }
+
+/** A file the run could not download (audit R-08): its copy from the database stood in, or nothing did. */
+export interface SourceFallback {
+  source: "schedule" | "rosters" | "injuries" | "depth";
+  /** The download's error, cut. */
+  error: string;
+  /** When the copy that stood in was saved (ISO); absent: nothing stood in (the depth charts, or no copy on record). */
+  copyAt?: string;
+  /** The copy's own day, for the daily files (their `asOf`). */
+  copyAsOf?: string;
+}
+
+const SOURCE_LABEL: Record<SourceFallback["source"], string> = { schedule: "the NBA schedule", rosters: "ESPN's NBA rosters", injuries: "the daily injury file", depth: "the depth charts" };
+
+/**
+ * One line on a file that failed and what stood in. With `now` (the plan's text) it adds the download's error and the
+ * copy's age; without (the to-do's stale-sources notice) it stays the same from run to run, so one notice is raised
+ * and pushed for it, not one a run.
+ */
+export function fallbackLine(f: SourceFallback, now?: Date): string {
+  const what = `${SOURCE_LABEL[f.source]} did not download${now ? ` (${f.error.slice(0, 120)})` : ""}`;
+  if (!f.copyAt) return `${what}: ${f.source === "depth" ? "the depth-rank prior for players without minutes is off" : "nothing stood in"}`;
+  const saved = new Date(f.copyAt);
+  const hours = now ? Math.max(0, (now.getTime() - saved.getTime()) / 3_600_000) : undefined;
+  const age = hours === undefined ? "" : hours < 1 ? ", under an hour old" : hours < 48 ? `, ${Math.round(hours)} h old` : `, ${Math.round(hours / 24)} days old`;
+  const when = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(saved);
+  return `${what}: the copy saved ${when} PT stood in (${f.copyAsOf ? `the file of ${f.copyAsOf}` : "the database's newest"}${age})`;
+}
+
+/**
+ * Why the run cannot plan injuries at all, or undefined (audit R-08): the daily file and its archived copy both missing
+ * and ESPN's live list not read. Then no lineup is planned, as when the file's download ended the run before; with any
+ * one of the three the plan goes out (whether a stale one may still save by itself is audit D-11's question).
+ */
+export function noInjuryData(sources: Pick<HawksSources, "fallbacks" | "liveInjuries">): string | undefined {
+  const f = sources.fallbacks?.find((x) => x.source === "injuries" && !x.copyAt);
+  if (!f || sources.liveInjuries) return undefined;
+  return `No injury data for the Hawks plan: the daily injury file did not download (${f.error.slice(0, 160)}), no copy of it is on record, and ESPN's live list was not read`;
+}
+
+/** The kinds of the schedule's and rosters' copies (one a day at most; pruned after a few days, `lib/prune.ts`). */
+export const SOURCE_COPY_KINDS = { schedule: "nba-schedule-copy", rosters: "nba-rosters-copy" } as const;
 
 export type HawksDynastySources = DynastySources;
 
@@ -360,6 +408,8 @@ export interface HawksSourcesAsOf {
   boxThrough?: string;
   /** Completed regular-season game days after `boxThrough` and before the planned day: the projection has not seen them. */
   staleGameDays: string[];
+  /** The files that did not download and what stood in (audit R-08), one line each (`fallbackLine`). */
+  fallbacks?: string[];
 }
 
 /** How far the box scores reach, and which completed game days they are missing (sportsdataverse updates at 07:00 UTC). */
@@ -371,7 +421,8 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   // day was listed (audit BUG-157). A regular-season day before the planned one has been played.
   for (const g of sources.schedule) if (g.seasonType === 2 && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
   const partial = liveInjuriesPartial(sources);
-  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), ...(partial ? { liveInjuriesPartial: partial } : {}), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
+  const fallbacks = (sources.fallbacks ?? []).map((f) => fallbackLine(f, sources.fetchedAt));
+  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), ...(partial ? { liveInjuriesPartial: partial } : {}), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort(), ...(fallbacks.length ? { fallbacks } : {}) };
 }
 
 /**
@@ -381,8 +432,9 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
  * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in;
  * the depth charts, when given, not older than theirs (the remainder of BUG-094; the same day of grace as the injuries).
  */
-export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries"> & { depth?: HawksSources["depth"] }, date: string, now: Date): string[] {
-  const problems: string[] = [];
+export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries" | "fallbacks"> & { depth?: HawksSources["depth"] }, date: string, now: Date): string[] {
+  // A file that did not download and what stood in (audit R-08): said first, worded the same each run (no age).
+  const problems: string[] = (sources.fallbacks ?? []).map((f) => fallbackLine(f));
   const regular = sources.schedule.filter((g) => g.seasonType === 2);
   if (!regular.length) problems.push("the NBA schedule file has no regular-season game (a renamed column, or the wrong season)");
   const played = regular.some((g) => g.completed && g.gameDate < date);
@@ -522,11 +574,37 @@ const DAY = 24 * 3_600_000;
  * the lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure
  * there is kept as `dynastyError` and the rest still loads.
  */
-export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset } = {}): Promise<HawksSources> {
+/**
+ * The day's NBA sources: the schedule, ESPN's rosters, two seasons of box scores, the daily injury file and the depth
+ * charts. Given a database (`fallback`, the lineup run: audit R-08), a file that does not download does not end the run:
+ * the schedule and rosters fall back to their newest copy in the database, the injury file and the depth charts to
+ * their newest archived day (`archiveNbaSnapshots`), and the depth charts to none; each is listed in `fallbacks` with
+ * the copy's age. The box scores have no stand-in (the projection is built on them): their failure still ends the run.
+ * Without a database every failure ends the run, as before.
+ */
+export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset; fallback?: { db: Db } } = {}): Promise<HawksSources> {
   const cacheDir = env.rawDir();
   const text = async (key: keyof typeof SOURCES, s: number, maxAgeMs = DAY) => (await fetchText(SOURCES[key].url({ season: s }), { cacheDir, cacheName: `${key}-${s}.csv`, maxAgeMs })).text;
-  const schedule = parseNbaSchedule(parseCsv(await text("sdvNbaSchedule", season)));
-  const espnRosters = parseNbaRosters(parseCsv(await text("sdvNbaRosters", season)));
+  const fallbacks: SourceFallback[] = [];
+  const db = opts.fallback?.db;
+  async function orCopy<T>(source: SourceFallback["source"], download: () => Promise<T>, copy: (db: Db) => Promise<{ value: T; at: Date; asOf?: string } | undefined>, none?: () => T): Promise<T> {
+    try {
+      return await download();
+    } catch (e) {
+      if (!db) throw e;
+      const error = (e as Error).message ?? String(e);
+      const c = await copy(db).catch(() => undefined);
+      if (c) {
+        fallbacks.push({ source, error, copyAt: c.at.toISOString(), ...(c.asOf ? { copyAsOf: c.asOf } : {}) });
+        return c.value;
+      }
+      if (!none) throw e;
+      fallbacks.push({ source, error });
+      return none();
+    }
+  }
+  const schedule = await orCopy("schedule", async () => parseNbaSchedule(parseCsv(await text("sdvNbaSchedule", season))), (d) => scheduleCopy(d, season));
+  const espnRosters = await orCopy("rosters", async () => parseNbaRosters(parseCsv(await text("sdvNbaRosters", season))), (d) => rostersCopy(d, season));
   const box = [...parseNbaPlayerBox(parseCsv(await text("sdvNbaPlayerBox", season - 1, 30 * DAY))), ...parseNbaPlayerBox(parseCsv(await text("sdvNbaPlayerBox", season, 6 * 3_600_000)))];
   const history = new Map<string, NbaPlayerGame[]>();
   for (const g of box) {
@@ -535,15 +613,93 @@ export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset
     else history.set(g.athleteId, [g]);
   }
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
-  const injuries = latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes)));
-  const depth = latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes)));
-  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date(), season };
+  // The injury file: with no copy either it is empty here, and the run stops unless ESPN's live list stands in.
+  const injuries = await orCopy(
+    "injuries",
+    async () => latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes))),
+    (d) => archivedInjuries(d),
+    () => ({ asOf: undefined, byAthlete: new Map<string, NbaInjuryRow>() }),
+  );
+  const depth = await orCopy(
+    "depth",
+    async () => latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes))),
+    (d) => archivedDepth(d),
+    () => latestNbaDepth([]),
+  );
+  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date(), season, ...(fallbacks.length ? { fallbacks } : {}) };
   if (opts.dynasty) {
     try {
       out.dynasty = await loadDynastySources(season, opts.dynasty, text);
     } catch (e) {
       out.dynastyError = `dynasty inputs not loaded: ${(e as Error).message}`;
     }
+  }
+  return out;
+}
+
+async function newestSnapshot(db: Db, kind: string, periodKey?: string): Promise<{ fetchedAt: Date; periodKey: string | null; payload: unknown } | undefined> {
+  const [row] = await db
+    .select({ fetchedAt: snapshots.fetchedAt, periodKey: snapshots.periodKey, payload: snapshots.payload })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, kind), ...(periodKey !== undefined ? [eq(snapshots.periodKey, periodKey)] : [])))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row;
+}
+
+/** The newest copy of the season's schedule (`saveSourceCopies`), its tip-offs as dates again. */
+export async function scheduleCopy(db: Db, season: number): Promise<{ value: NbaGame[]; at: Date } | undefined> {
+  const row = await newestSnapshot(db, SOURCE_COPY_KINDS.schedule, String(season));
+  const games = (row?.payload as { games?: Array<Omit<NbaGame, "tipoff"> & { tipoff: string }> } | undefined)?.games;
+  if (!row || !games?.length) return undefined;
+  return { value: games.map((g) => ({ ...g, tipoff: new Date(g.tipoff) })), at: row.fetchedAt };
+}
+
+/** The newest copy of the season's ESPN rosters (`saveSourceCopies`). */
+export async function rostersCopy(db: Db, season: number): Promise<{ value: NbaRosterPlayer[]; at: Date } | undefined> {
+  const row = await newestSnapshot(db, SOURCE_COPY_KINDS.rosters, String(season));
+  const players = (row?.payload as { players?: NbaRosterPlayer[] } | undefined)?.players;
+  if (!row || !players?.length) return undefined;
+  return { value: players, at: row.fetchedAt };
+}
+
+/** The newest archived day of ESPN's injury file (`archiveNbaSnapshots`). */
+async function archivedInjuries(db: Db): Promise<{ value: HawksSources["injuries"]; at: Date; asOf?: string } | undefined> {
+  const row = await newestSnapshot(db, "nba-injuries");
+  const p = row?.payload as { asOf?: string; rows?: NbaInjuryRow[] } | undefined;
+  if (!row || !p?.asOf || !Array.isArray(p.rows)) return undefined;
+  return { value: { asOf: p.asOf, byAthlete: new Map(p.rows.map((r) => [r.athleteId, r])) }, at: row.fetchedAt, asOf: p.asOf };
+}
+
+/** The newest archived day of ESPN's depth charts (`archiveNbaSnapshots`). */
+async function archivedDepth(db: Db): Promise<{ value: HawksSources["depth"]; at: Date; asOf?: string } | undefined> {
+  const row = await newestSnapshot(db, "nba-depth");
+  const p = row?.payload as { asOf?: string; rows?: Array<{ athleteId: string; rank: number; position: string; team?: NbaTeam }> } | undefined;
+  if (!row || !p?.asOf || !Array.isArray(p.rows)) return undefined;
+  return { value: { asOf: p.asOf, byAthlete: new Map(p.rows.map(({ athleteId, ...d }) => [athleteId, d])) }, at: row.fetchedAt, asOf: p.asOf };
+}
+
+/**
+ * The schedule's and rosters' copies (audit R-08): one each per Eastern day, from a run that downloaded them (never a
+ * copy of a copy, so a copy's age stays true). Read only when a download fails (`loadHawksSources`).
+ */
+export async function saveSourceCopies(db: Db, sources: Pick<HawksSources, "schedule" | "espnRosters" | "season" | "fallbacks">, now: Date): Promise<{ schedule?: boolean; rosters?: boolean }> {
+  const out: { schedule?: boolean; rosters?: boolean } = {};
+  if (!sources.season) return out;
+  const season = String(sources.season);
+  const today = easternDay(now);
+  const fresh = async (kind: string) => {
+    const row = await newestSnapshot(db, kind, season);
+    return !row || easternDay(row.fetchedAt) !== today;
+  };
+  const fellBack = new Set((sources.fallbacks ?? []).map((f) => f.source));
+  if (!fellBack.has("schedule") && sources.schedule.length && (await fresh(SOURCE_COPY_KINDS.schedule))) {
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: SOURCE_COPY_KINDS.schedule, periodKey: season, fetchedAt: now, payload: { season: sources.season, games: sources.schedule } });
+    out.schedule = true;
+  }
+  if (!fellBack.has("rosters") && sources.espnRosters.length && (await fresh(SOURCE_COPY_KINDS.rosters))) {
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: SOURCE_COPY_KINDS.rosters, periodKey: season, fetchedAt: now, payload: { season: sources.season, players: sources.espnRosters } });
+    out.rosters = true;
   }
   return out;
 }
@@ -909,6 +1065,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model}.`);
   const partial = p.sourcesAsOf.liveInjuriesPartial;
   if (partial) lines.push(`ESPN's live list held ${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily} on the daily file of ${p.sourcesAsOf.injuries ?? "?"}: the daily file stands for anyone missing from it.`);
+  for (const f of p.sourcesAsOf.fallbacks ?? []) lines.push(`SOURCE FALLBACK: ${f}.`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
 }

@@ -30,7 +30,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, noInjuryData, openFantrax, planHawksDay, rosterInjuries, saveSourceCopies, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, wrongTeamStop } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
@@ -131,7 +131,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // The site's start token for reads (trade partners, salaries), refreshed here and nightly by hawks-cap.
     await armReadToken(db, { now, warn: (m, d) => logger.warn(m, d) });
     const { ruleset, aliases, fit, crosswalk, dynastyFit } = hawksConfig();
-    // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
+    // The NBA files first (audit R-08): one that fails stops the run before a Browserless unit is spent, and the
+    // schedule, rosters, injury file and depth charts fall back to their copies in the database (said on the plan).
+    const sources = await loadHawksSources(season, { dynasty: ruleset, fallback: { db } });
+    sources.ruleset = ruleset;
+    if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
+    if (sources.fallbacks) logger.warn("NBA files that did not download", { fallbacks: sources.fallbacks });
+    // Every Fantrax read of the run in one Browserless connection (billed by the 30 s).
     let roster: FantraxRoster;
     // A period has two head-to-head opponents (audit BUG-154): the first is `matchup`, the rest `moreMatchups`. Each
     // is read live; a read Fantrax answers with another team (or that fails) falls back to the newest verified roster
@@ -227,11 +233,14 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         logger.warn("hawks opponent fallback failed", { opponentId: o.id, error: (e as Error).message });
       }
     }
-    const sources = await loadHawksSources(season, { dynasty: ruleset });
-    sources.ruleset = ruleset;
-    if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
     const archived = await archiveNbaSnapshots(db, sources, now);
     if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
+    try {
+      const copies = await saveSourceCopies(db, sources, now);
+      if (copies.schedule || copies.rosters) logger.info("saved the schedule and rosters copies", copies);
+    } catch (e) {
+      logger.warn("schedule and rosters copies not saved", { error: (e as Error).message });
+    }
     // Late injury news (Kyle, Oct 24 2026: both, newest wins): ESPN's live list, read through Browserless after the
     // Fantrax session closed (the free plan's two browsers), and since when Fantrax has shown each tag. Either one
     // failing leaves the daily file / no tag history: the plan still goes out.
@@ -239,6 +248,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (live.live) sources.liveInjuries = live.live;
     else logger.warn("ESPN live injuries not used; the daily file stands", { error: live.error });
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "espn", kind: "nba-injuries-live", periodKey: date, fetchedAt: now, payload: live.record });
+    // No injury data at all (the file and its copy missing, the live list not read): no lineup, as before audit R-08.
+    const noInjuries = noInjuryData(sources);
+    if (noInjuries) throw new Error(noInjuries);
     // Sources that came back empty or old (audit BUG-094): on the to-do and pushed once a day; the plan still goes out.
     const problems = sourceProblems(sources, date, now);
     if (problems.length) {

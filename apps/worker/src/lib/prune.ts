@@ -45,6 +45,10 @@ export const SNAPSHOT_KEEP: readonly KeepRule[] = [
   { kind: "hawks-free-agents", days: 30, league: HAWKS },
   { kind: "hawks-offseason", days: 30, league: HAWKS },
   { kind: "hawks-league-contracts", days: 30, league: HAWKS },
+  // The lineup run's stand-ins for the NBA schedule and ESPN's rosters (audit R-08), one a day: read only when the
+  // day's download fails, and then the newest (always kept).
+  { kind: "nba-schedule-copy", days: 3, league: HAWKS },
+  { kind: "nba-rosters-copy", days: 3, league: HAWKS },
   // The same-day refresh's trade list (build B), a row per change: three days of trades in each.
   { kind: "hawks-refresh", days: 7, league: HAWKS },
   // The tank tracker (Dec 10 2026): rebuilt whole each night and refresh; the trend reads the finish odds, not these.
