@@ -14,7 +14,7 @@ import { requireRuleset } from "@fa/rules";
 import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, fantraxPeriodCheck, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjuriesWhole, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, fantraxPeriodCheck, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -62,6 +62,28 @@ describe("the Hawks' day", () => {
     expect(day.text).toMatch(/Hawks 2026-10-21: 11 NBA games/);
     // The roster sample covers 11 NBA teams, so some Hawks have no ESPN data in this test; the live file covers all.
     expect(day.unmatched.length).toBeLessThan(13);
+  });
+
+  it("a player in an IR slot with no injury report on either site and a game is said, never moved (audit D-12)", () => {
+    const now = new Date("2026-10-21T17:00:00Z");
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: src, date: "2026-10-21", now });
+    expect(base.healthyOnIr).toBeUndefined();
+    const healthy = base.players.find((p) => p.athleteId && p.tipoff && p.pPlay === 1 && !parseRosterInfo(rosterData).players.find((r) => r.scorerId === p.id)!.tag)!;
+    expect(healthy).toBeDefined();
+    const onIr = JSON.parse(JSON.stringify(rosterData));
+    for (const r of onIr.tables[0].rows) if (r.scorer?.scorerId === healthy.id) r.statusId = "3";
+    const day = planHawksDay({ ruleset, roster: parseRosterInfo(onIr), sources: src, date: "2026-10-21", now });
+    expect(day.healthyOnIr?.map((h) => h.name)).toEqual([healthy.name]);
+    expect(day.plan.lineup.find((a) => a.playerId === healthy.id)?.slot).toBe("IR");
+    expect(day.text).toContain(`HEALTHY ON IR: ${healthy.name} has no injury report on ESPN or Fantrax`);
+    // On ESPN's report he is no news.
+    const injured = { asOf: "2026-10-21", athleteId: healthy.athleteId!, name: healthy.name, position: "G", status: "Out", fantasyStatus: "OUT" as const, injury: "Knee" };
+    const live = { fetchedAt: now, byAthlete: new Map([...src.injuries.byAthlete, [healthy.athleteId!, injured]]) };
+    expect(planHawksDay({ ruleset, roster: parseRosterInfo(onIr), sources: { ...src, liveInjuries: live }, date: "2026-10-21", now }).healthyOnIr).toBeUndefined();
+    // A stale or partial ESPN list says nothing (he may only have fallen off it).
+    expect(planHawksDay({ ruleset, roster: parseRosterInfo(onIr), sources: src, date: "2026-10-21", now: new Date("2026-10-24T17:00:00Z") }).healthyOnIr).toBeUndefined();
+    expect(espnInjuriesWhole({ injuries: src.injuries, liveInjuries: { fetchedAt: now, byAthlete: new Map() } }, now)).toBe(false);
+    expect(espnInjuriesWhole(src, now)).toBe(true);
   });
 
   it("one too many on the bench (a 2-for-1 trade) is a roster limit: the best six are still planned, said once (audit O-03)", () => {

@@ -285,6 +285,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     } else {
       await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "fantrax-shape", `the ${date} run believed Fantrax's read again (closed by itself)`).catch((e: unknown) => logger.warn("fantrax-shape close failed", { error: (e as Error).message }));
     }
+    // A healed player left in an IR slot (audit D-12): said once each (a fortnight apart at most); never moved, his
+    // activation is Kyle's. The notices close themselves once no one is in that state.
+    for (const h of day.healthyOnIr ?? []) {
+      const lead = `${h.name} is on the Hawks' IR with no injury report`;
+      await noticeOnce(db, { kind: "ir-healthy", message: `${lead} on ESPN or Fantrax (${h.why})`, dedupeOn: lead, dedupeSince: new Date(now.getTime() - 14 * 86_400_000), title: `Hawks: ${h.name} looks healthy on IR`, body: `${h.name} is in an IR slot on Fantrax, but neither ESPN nor Fantrax lists an injury, and ${h.why}. The lineup never moves anyone off IR, so he is not started; Fantrax's IR rule makes the roster illegal 3 lineup periods after his tag goes. Activating him is a roster move, yours on Fantrax.` });
+    }
+    if (!day.healthyOnIr?.length) await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "ir-healthy", `the ${date} run found no healthy player on IR (closed by itself)`).catch((e: unknown) => logger.warn("ir-healthy close failed", { error: (e as Error).message }));
     // A player no ESPN name matches is worth 0 every day (audit D-02): said once each, on the to-do, a week apart at most.
     for (const n of unmatchedNotices(roster, day.unmatched)) {
       await noticeOnce(db, { kind: "unmatched-player", message: n.message, dedupeOn: n.dedupeOn, dedupeSince: new Date(now.getTime() - 7 * 86_400_000), title: n.title, body: n.body });

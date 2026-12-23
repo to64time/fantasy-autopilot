@@ -360,6 +360,12 @@ export interface HawksDayPlan {
    * many on the bench after a 2-for-1 trade): the best lineup of the others is still saved, and the run says it once.
    */
   rosterLimit?: string[];
+  /**
+   * Players in an IR slot that neither ESPN nor Fantrax lists as injured, whose team plays today or who played in the
+   * last three days (audit D-12): the lineup never moves anyone off IR, so each is said once; the activation is Kyle's.
+   * Only on a run whose ESPN injury data is whole and fresh (a player dropped from a stale or partial list stays quiet).
+   */
+  healthyOnIr?: Array<{ id: string; name: string; team?: string; why: string }>;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -464,6 +470,18 @@ export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history
     if (ageH > limitH + 24) problems.push(`the depth charts are from ${depthAsOf} (limit ${limitH} h): the depth-rank prior for players without minutes is old`);
   }
   return problems;
+}
+
+/**
+ * Whether ESPN's injury data at this run is whole and fresh enough that a player missing from it is off the report
+ * (audit D-12): the live list read in full, else a daily file inside its limit (the same rule as `sourceProblems`).
+ */
+export function espnInjuriesWhole(sources: Pick<HawksSources, "injuries" | "liveInjuries">, now: Date): boolean {
+  if (sources.liveInjuries) return !liveInjuriesPartial(sources);
+  const asOf = sources.injuries.asOf;
+  if (!asOf) return false;
+  const ageH = (now.getTime() - Date.parse(`${asOf}T12:00:00Z`)) / 3_600_000;
+  return ageH <= SOURCES.sdvNbaInjuries.maxAgeMs / 3_600_000 + 24;
 }
 
 /** The league's latest box-score day before `date`, once per history and day: `nbaAppearances` stops there (audit BUG-025). */
@@ -985,6 +1003,9 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   // Fantrax's game cells and lock marks are believed only when they look like Fantrax's (audit D-10): a changed roster
   // page would otherwise read as nobody plays, or everybody is locked, and every run would end "No moves" in silence.
   const shape = fantraxReadShape(roster, rows, day, input.now, readToday);
+  const espnWhole = espnInjuriesWhole(sources, input.now ?? new Date(`${date}T17:00:00Z`));
+  const healthyOnIr: NonNullable<HawksDayPlan["healthyOnIr"]> = [];
+  const threeDaysBack = easternDay(new Date(Date.parse(`${date}T12:00:00Z`) - 3 * 86_400_000));
   for (const { p, m, espn, fantraxTeam, team, espnTipoff, platformSaysGame: shown } of rows) {
     const current = rules.players.find((x) => x.id === p.scorerId)!;
     const platformSaysGame = shape.cells ? shown : !!espnTipoff;
@@ -1004,6 +1025,11 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date, boxThroughFor(sources, date), appearanceFlagsOf(input.fit.params)) : undefined,
       season: nbaSeasonOfDay(date),
     });
+    // On IR with no injury report on either site, and in a game today or lately (audit D-12): said, never moved.
+    if (p.status === "ir" && m.athleteId && espnWhole && !p.tag && !report.injury) {
+      const played = (sources.history.get(m.athleteId) ?? []).some((g) => g.gameDate >= threeDaysBack && g.gameDate < date && (g.stats.min ?? 0) > 0);
+      if (espnTipoff || played) healthyOnIr.push({ id: p.scorerId, name: p.name, ...(team ? { team } : {}), why: played ? "he has played in the last three days" : `${team} plays today` });
+    }
     // Unmatched, he has no data and is worth 0 whatever his game; the run pushes his name once (`unmatchedNotices`).
     let note = m.athleteId ? `${team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}): no data, valued 0${tipoff ? `; ${team} plays today` : "; treated as no game"}`;
     if (!m.athleteId) unmatched.push(p.name);
@@ -1034,6 +1060,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   if (periodCheck) out.periodCheck = periodCheck;
   const countOnly = rosterCountOnly(ruleset, plan.lineup, plan.violations);
   if (countOnly) out.rosterLimit = countOnly.map((v) => v.message);
+  if (healthyOnIr.length) out.healthyOnIr = healthyOnIr;
   out.text = describeHawksPlan(out);
   return out;
 }
@@ -1063,6 +1090,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (lock) lines.push(lock);
   for (const f of p.fantraxProblems ?? []) lines.push(`FANTRAX READ: ${f}.`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
+  for (const h of p.healthyOnIr ?? []) lines.push(`HEALTHY ON IR: ${h.name} has no injury report on ESPN or Fantrax and ${h.why}; the lineup never moves anyone off IR, activating him is a roster move on Fantrax.`);
   if (p.rosterLimit) lines.push(`ROSTER LIMIT: ${p.rosterLimit.join("; ")} Only a roster move fixes it (a drop, or IR for an injured player); the best lineup of the others is still saved.`);
   else if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;
