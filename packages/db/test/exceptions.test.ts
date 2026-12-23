@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceptions, leagues, openExceptions, raiseException, resolveException, resolveOpenExceptions } from "../src/index";
+import { exceptions, leagues, openExceptions, openExceptionsExcept, raiseException, recordIntent, resolveException, resolveOpenExceptions } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 describe("exceptions", () => {
@@ -85,6 +85,25 @@ describe("exceptions", () => {
     expect(await openExceptions(db, "hawks")).toEqual([]);
     const login = await raiseException(db, { leagueId: "hawks", kind: "login-required", message: "Fantrax asked for a login" });
     expect((await openExceptions(db, "hawks")).map((e) => e.id)).toEqual([login.id]);
+    await close();
+  });
+
+  it("leaves out only the ones raised on a row of the types named; no row or another type still holds (audit X-08)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "A", sport: "nba", platform: "fantrax" });
+    const drop = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-12-23" }, type: "gleague_drop", payload: { player: "Flowers" }, actor: "planner:gleague" });
+    const lineup = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-12-23" }, type: "set_lineup", payload: { lineup: [] }, actor: "planner:hawks" });
+    const fods = await raiseException(db, { leagueId: "hawks", actionId: drop.action.id, kind: "unverified-write", message: "the drop was not confirmed" });
+    expect((await openExceptionsExcept(db, "hawks", ["gleague_drop", "fa_offer"])).map((e) => e.id)).toEqual([]);
+    // The FODS moves, reading openExceptions, are still held by it.
+    expect((await openExceptions(db, "hawks")).map((e) => e.id)).toEqual([fods.id]);
+    const onLineup = await raiseException(db, { leagueId: "hawks", actionId: lineup.action.id, kind: "unverified-write", message: "the lineup was not confirmed" });
+    const noRow = await raiseException(db, { leagueId: "hawks", kind: "some-new-kind", message: "nobody listed this" });
+    const global = await raiseException(db, { kind: "free-plan-limit", message: "80%" });
+    const held = (await openExceptionsExcept(db, "hawks", ["gleague_drop", "fa_offer"])).map((e) => e.id).sort();
+    expect(held).toEqual([onLineup.id, noRow.id, global.id].sort());
+    // Nothing named: the same list as openExceptions.
+    expect((await openExceptionsExcept(db, "hawks", [])).map((e) => e.id).sort()).toEqual([fods.id, ...held].sort());
     await close();
   });
 });

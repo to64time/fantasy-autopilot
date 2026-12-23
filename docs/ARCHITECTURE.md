@@ -413,7 +413,9 @@ When a change alters what a section below says, update the section in the same c
   saved; on the site, every Approve answer (the site, the alert link, the Slack button) adds the same warning when a
   move nothing woke waits for a PC loop that has not run in 20 minutes: `apps/web/lib/wake.ts` `staleExecutorLine`);
   a `plan-and-alert` run held
-  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`). **The watchdog** (audit BUG-080, Nov 2026;
+  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`);
+  the Hawks' lineup runs leave out an exception raised on a FODS move's row (audit X-08: `lib/hawks.ts`
+  `lineupExceptions` over `@fa/db` `openExceptionsExcept`; it holds the FODS moves only). **The watchdog** (audit BUG-080, Nov 2026;
 `lib/watchdog.ts`; since audit R-04, Dec 17 2026, also Gwinnett's booked lineup runs (`gwinnett-lineup` in `WATCHED_RUNS`, its own bookings in its heartbeat) and the baseball feeds (`WATCHED_FEEDS`, one entry a task: `baseball-desk`, `baseball-moves`, `baseball-news`, `baseball-slack`; each heartbeat says when the next run is due, `nextBy`, and whether the run caught a failure, `ok: false`, and told Kyle itself, `told`)): the planner, `plan-and-alert` and `hawks-daily` record a `job-heartbeat` snapshot when they return
 (`withHeartbeat`; the planner's lists what it booked and the errors it caught, and a planner run with errors throws so
 the platform retries it); `scans-dispatch` checks every 15 minutes for a planner not finished by 5:30 AM PT, a booked

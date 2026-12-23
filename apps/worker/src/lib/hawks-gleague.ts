@@ -815,9 +815,10 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           } else out.push({ actionId: a.id, type, outcome: t.ok ? "confirmed" : "skipped", note: r.note, posted: r.posted });
         } else {
           await fail(r.reason, r.posted);
-          // A waive that may or may not have gone through holds the Hawks' automation until Kyle has looked (audits
-          // B-03, B-26): the roster is not known, and no second drop is planned on a guess.
-          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS before anything else runs.` });
+          // A waive that may or may not have gone through holds the Hawks' FODS moves until Kyle has looked (audits
+          // B-03, B-26): the roster is not known, and no second drop is planned on a guess. Raised on the drop's row, so
+          // the Fantrax lineups are not held by it (audit X-08, lib/hawks.ts lineupExceptions).
+          if (r.posted) await raiseException(db, { leagueId: HAWKS, actionId: a.id, kind: "unverified-write", message: `The drop of ${p.player} was sent to FODS but the re-read did not show him gone: ${r.reason}. Check My Team on FODS: no other G-League move or free-agent offer is sent until this is resolved. The Fantrax lineups are not held.` });
         }
       } else {
         if (pacificDay(now) > twoWayDeadline(nbaSeasonOfDay(pacificDay(now)))) {

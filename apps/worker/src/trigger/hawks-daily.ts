@@ -19,7 +19,7 @@ import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod,
 import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { decideAndRecord } from "../lib/autopilot";
-import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, raiseException, recordIntent, resolveOpenExceptions, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
@@ -30,7 +30,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, lineupExceptions, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
 import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
@@ -108,7 +108,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       logger.warn("trade pitch pushes failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
-    const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
+    // A FODS move's unconfirmed write holds the FODS moves, not the lineups (audit X-08).
+    const blocking = await lineupExceptions(db, HAWKS_LEAGUE_ID);
     if (blocking.length && league.mode !== "observe") {
       // Never silently (audit BUG-005: a stale Fantrax cookie or an illegal plan stopped the auto lineups for days and
       // nobody knew): the held push, once per exception per Pacific day (three plan runs a day would be a flood).

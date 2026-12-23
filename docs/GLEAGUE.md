@@ -121,6 +121,13 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   still answers its outbid (its spot is already held). Kyle gets one push for that read.
 - **The push says what goes by itself** (U-06): a raise sent by itself is listed "Raising to $X on Y by itself (your
   rule)" and in the title, and only the moves waiting on Kyle are counted "to approve".
+- **An unconfirmed drop holds the FODS moves, not the lineups** (X-08; built on the recommended answer to the audit's
+  question, "hold only other FODS moves", and droppable if Kyle answers otherwise): the drop's `unverified-write` is
+  raised on its row, and the Fantrax lineup runs (`hawks-daily`, `hawks-execute`) read the open exceptions without
+  those on a FODS move's row (`lib/hawks.ts` `lineupExceptions`, `@fa/db` `openExceptionsExcept`). The G-League and
+  pickup executors still read every open exception, so no other bid, switch, drop or offer goes until Kyle has looked.
+  A stop on no row (a sign-in, an illegal plan, Browserless down), one on a lineup's row and any new kind still hold
+  the lineups.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
