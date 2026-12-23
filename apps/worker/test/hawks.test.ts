@@ -663,6 +663,32 @@ describe("the Hawks' day", () => {
     }
   });
 
+  it("a save Fantrax refuses, its roster unchanged on the re-read, fails without holding the Hawks (audit X-07)", async () => {
+    const day = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: src, date: "2026-10-21" });
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const recorded = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId }, actor: "planner:hawks", approvalExpiresAt: new Date("2026-10-21T23:00:00Z") });
+      await transition(db, { actionId: recorded.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [recorded.action.id], decision: "approve", actor: "kyle" });
+      const wantedIds = new Set(day.plan.moves.map((m) => m.playerId));
+      const transport = new RecordedTransport({
+        getTeamRosterInfo: () => rosterData,
+        confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) =>
+          data.confirm === true ? { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [...wantedIds].map((scorerId) => ({ scorerId, text: "moved" })) } } : { fantasyResponse: { msgType: "ERROR", errorMsg: "Something went wrong" } },
+      });
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true }), now: new Date("2026-10-21T18:00:00Z") });
+      expect(report.results[0]).toMatchObject({ outcome: "failed", posted: true, unchanged: true });
+      expect(report.raised).toEqual([]);
+      expect(await openExceptions(db, "hawks")).toEqual([]);
+      const [push] = outcomePushes(report);
+      expect(push).toMatchObject({ title: "Hawks: lineup not saved", body: expect.stringMatching(/^Fantrax did not take it, and its roster shows the lineup as it was \(Fantrax rejected the lineup: Something went wrong.*\)\. Nothing is held: the next run reads Fantrax and saves again\.$/s) });
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("fails a submitted row once a moved player's game has started, without posting", async () => {
     const handle = await openMemoryDb();
     const db = handle.db;

@@ -52,7 +52,7 @@ export interface HawksExecuteReport {
    * `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. `auto`: the row was submitted
    * by the `auto` level, not by Kyle's Approve; then `date`, `gain` and `planText` (the plan's own text) go in the push.
    */
-  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
+  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; /** Sent, and the re-read shows nothing changed (audit X-07): no hold. */ unchanged?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
   /**
    * Exceptions this pass raised; `push` when Kyle must hear it now (a sign-in or setup stop, the ladder): each holds every
    * Hawks lineup until resolved, and used to be raised in silence (audit BUG-005). `created` is false for one already open.
@@ -216,12 +216,15 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
     await archiveReads();
-    if (result.posted) {
+    // Sent, and the re-read shows the lineup as it was (audit X-07: the answer lost, or Fantrax refused it): nothing
+    // changed on Fantrax, so nothing is held; the next plan run reads Fantrax and saves again.
+    const unchanged = result.posted && result.unchanged === true;
+    if (result.posted && !unchanged) {
       // Its push is the row's own ("lineup not confirmed", outcomePushes), which names the exception.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
       report.raised.push({ id: raised.id, kind: "unverified-write", created: raised.created });
     }
-    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...about });
+    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...(unchanged ? { unchanged } : {}), ...about });
   }
   return report;
 }
@@ -235,6 +238,7 @@ function outcomePush(r: HawksExecuteReport["results"][number]): Array<{ title: s
   const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
   if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
   if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
+  if (r.outcome === "failed" && r.posted && r.unchanged) return [{ title: "Hawks: lineup not saved", body: `Fantrax did not take it, and its roster shows the lineup as it was (${r.note}). Nothing is held: the next run reads Fantrax and saves again.` }];
   if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
   if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
   return [];
