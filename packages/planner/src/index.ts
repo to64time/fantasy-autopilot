@@ -390,6 +390,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const rosteredIds = new Set([...input.rosters.values()].flat().map((p) => p.id));
   const unknownTags = [...inj.values()].filter((r) => r.statusUnknown !== undefined && rosteredIds.has(r.gsisId));
   if (unknownTags.length) notes.push(`Injury status not recognised, read as no tag (check by hand, as you would a Questionable): ${unknownTags.map((r) => `${r.name} "${r.statusUnknown}"`).join("; ")}.`);
+  // Yahoo's own tag is the fresher source and had no such note (audit D-22): a word outside the list is read as
+  // Questionable, never as healthy, and the plan names it for each of my players.
+  const unknownYahoo = (input.rosters.get(input.myTeam) ?? []).filter((p) => p.position !== "DEF" && !knownStatusWord(p.status ?? ""));
+  if (unknownYahoo.length) notes.push(`Yahoo status not recognised, read as Questionable (check by hand): ${unknownYahoo.map((p) => `${p.name} "${p.status}"`).join("; ")}.`);
   const scheduledWeeks = new Set<number>();
   for (const key of input.teamGames.keys()) {
     const [s, w] = key.split("|");
@@ -437,7 +441,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
     // The more severe of the injury report and Yahoo (audit BUG-161): a blank report row is no information, and Yahoo's
     // reserve tags (read as "O") always count.
-    const reported = p.position === "DEF" ? "" : moreSevere(normalizeStatus(inj.get(p.id)?.status ?? ""), normalizeStatus(p.status ?? ""));
+    const reported = p.position === "DEF" ? "" : moreSevere(normalizeStatus(inj.get(p.id)?.status ?? ""), yahooStatus(p.status ?? ""));
     const status = w === week ? reported : "";
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
@@ -1133,6 +1137,17 @@ function normalizeStatus(s: string): GameStatus {
   // NFI-A read as healthy before).
   if (["O", "OUT", "IR", "IR-R", "PUP", "PUP-R", "PUP-P", "NFI", "NFI-R", "NFI-A", "SUSP", "CEL", "NA"].includes(u)) return "O";
   return "";
+}
+/** Words that mean "no tag": blank, and Yahoo's Probable. */
+const HEALTHY_WORDS = ["", "P", "PROBABLE"];
+/** Whether a status word is one the planner knows (audit D-22). */
+export function knownStatusWord(s: string): boolean {
+  const u = s.trim().toUpperCase();
+  return HEALTHY_WORDS.includes(u) || normalizeStatus(u) !== "";
+}
+/** Yahoo's tag as a game status: a word outside the list is Questionable, not healthy (audit D-22). */
+export function yahooStatus(s: string): GameStatus {
+  return knownStatusWord(s) ? normalizeStatus(s.trim()) : "Q";
 }
 const SEVERITY: Record<GameStatus, number> = { "": 0, Q: 1, D: 2, O: 3 };
 /** The more severe of two game statuses: O > D > Q > "" (healthy or no information). */
