@@ -104,6 +104,12 @@ export interface GwinnettLineupConfig {
   callUps?: { minGain: number; maxIdeas: number; spMax: number; approvalHours: number };
   /** The pitching plan (docs/BASEBALL-PITCHING.md). */
   pitching?: PitchingConfig;
+  /**
+   * The recorded game-day Lineup page (under `fixtures/`, with a locked row and an injured row) the reader's tests run
+   * on. Until one is captured on a game day and set here, every lineup save waits for Kyle's Approve (audit X-04: the
+   * reader's lock and injury signs were never seen on a real page).
+   */
+  gameDayCapture?: string | null;
 }
 
 export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8"), money: (season: number) => GwinnettMoney = gwinnettMoneyInForce): GwinnettLineupConfig {
@@ -123,6 +129,13 @@ export function gwinnettRates(cfg: GwinnettLineupConfig): DayRates {
 
 /** Why an automatic lineup save waits for Approve while the ruleset is a draft (audit B-10). */
 export const DRAFT_RULESET_ASK = "the baseball ruleset is still a draft; lineups save themselves once you accept it";
+/** Why an automatic lineup save waits for Approve until a game-day Lineup page was captured (audit X-04). */
+export const GAME_DAY_PAGE_ASK = "FODS's Lineup page has not been seen on a game day yet (a locked and an injured row); lineups save themselves once one is captured and tested";
+
+/** The asks that hold an automatic lineup save for Kyle's Approve, in the order the push says them. */
+export function lineupSaveAsks(ruleset: Pick<Ruleset, "status">, cfg: Pick<GwinnettLineupConfig, "gameDayCapture">): string[] {
+  return [...(ruleset.status !== "accepted" ? [DRAFT_RULESET_ASK] : []), ...(cfg.gameDayCapture ? [] : [GAME_DAY_PAGE_ASK])];
+}
 
 export function gwinnettRuleset(cfg: GwinnettLineupConfig): Ruleset {
   const r = loadRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
@@ -348,7 +361,7 @@ export interface GwinnettRunResult {
   pitching?: string;
 }
 
-const toPage = (p: BaseballLineupPage): LineupPage => ({ teamId: p.teamId, date: p.date, caps: p.caps, rows: p.rows.map((r) => ({ id: r.id, name: r.name, positions: r.positions, ...(r.mlbTeam ? { mlbTeam: r.mlbTeam } : {}), slot: r.slot, options: r.options, locked: r.locked, il: r.il, minors: r.minors, sent: r.sent })) });
+const toPage = (p: BaseballLineupPage): LineupPage => ({ teamId: p.teamId, date: p.date, caps: p.caps, rows: p.rows.map((r) => ({ id: r.id, name: r.name, positions: r.positions, ...(r.mlbTeam ? { mlbTeam: r.mlbTeam } : {}), slot: r.slot, options: r.options, locked: r.locked, il: r.il, minors: r.minors, sent: r.sent, ...(r.held ? { held: r.held } : {}) })) });
 
 function samePlacement(plan: BaseballLineupPlan, saved: Record<string, string> | undefined): boolean {
   if (!saved) return false;
@@ -521,7 +534,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       note: "",
       clubs: [...clubs].map(([teamId, d]) => ({ teamId, games: d.games, firstPitch: d.firstPitch, lineupsPosted: d.lineupsPosted })),
     };
-    const lineup = await saveLineup(db, { browser, page, pageReadAt, plan, ruleset, now, date, deps });
+    const lineup = await saveLineup(db, { browser, page, pageReadAt, plan, ruleset, now, date, deps, cfg });
     state.lineup = { outcome: lineup.outcome, note: lineup.note };
     Object.assign(snap, lineup);
     await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: GWINNETT_LINEUP_KIND, periodKey: date, fetchedAt: now, payload: snap });
@@ -708,7 +721,7 @@ async function lineupHold(db: Db): Promise<string | undefined> {
 
 async function saveLineup(
   db: Db,
-  input: { browser: FodsBrowser; page: LineupPage; pageReadAt: Date; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps },
+  input: { browser: FodsBrowser; page: LineupPage; pageReadAt: Date; plan: BaseballLineupPlan; ruleset: Ruleset; now: Date; date: string; deps: GwinnettRunDeps; cfg: GwinnettLineupConfig },
 ): Promise<Pick<GwinnettLineupSnapshot, "outcome" | "note" | "saved">> {
   const { page, plan, date, deps } = input;
   const current = Object.fromEntries(page.rows.map((r) => [r.id, r.slot]));
@@ -726,8 +739,10 @@ async function saveLineup(
   }
   const decided = await decideAndRecord(db, { leagueId: GWINNETT, kind: "set_lineup", subject, legal: "legal" }, { source: "gwinnett-lineup", actionType: "set_lineup", facts: { changes: plan.changes, total: plan.total, current: plan.current, notes: plan.notes }, warn: deps.warn });
   // A ruleset Kyle has not accepted never drives a save by itself (hard rule 2; audit B-10; Kyle's card, Dec 17 2026:
-  // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted".
-  const verdict = decided.outcome === "act" && input.ruleset.status !== "accepted" ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, DRAFT_RULESET_ASK] } : decided;
+  // "Ask me until it's accepted"): the save waits for his Approve until `status` is "accepted". Nor does a reader whose
+  // lock and injury signs were never seen on a game day's page (audit X-04).
+  const asks = lineupSaveAsks(input.ruleset, input.cfg);
+  const verdict = decided.outcome === "act" && asks.length ? { ...decided, outcome: "ask" as const, reasons: [...decided.reasons, ...asks] } : decided;
   const { settings } = await settingsInForce(db, GWINNETT);
   const level = executionPolicy(settings.automation?.set_lineup);
   const wouldSave = level !== "never" && (verdict.outcome === "act" || verdict.outcome === "ask");

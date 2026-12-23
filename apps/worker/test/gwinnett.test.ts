@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
+import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  GwinnettRunError, DRAFT_RULESET_ASK, executeGwinnettSubmitted, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, executeGwinnettSubmitted, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -45,6 +45,8 @@ const cfg: GwinnettLineupConfig = {
   ilMoves: { approvalHours: 24 },
   spring: { windowDays: 7 },
   callUps: { minGain: 15, maxIdeas: 3, spMax: 6, approvalHours: 24 },
+  // The save's own tests run as if a game-day page had been captured (audit X-04); the real config's gate has its test.
+  gameDayCapture: "test: a game-day page",
 };
 
 /** Apply a posted lineup form to the page (each `slot[<id>]` selected), as FODS's save would. */
@@ -143,6 +145,34 @@ describe("the morning run", () => {
     } finally {
       await close();
     }
+  });
+
+  it("with no game-day page captured, an accepted ruleset still waits for Kyle's Approve (audit X-04)", async () => {
+    const { db, close, browser, pushes, deps } = await setup();
+    try {
+      const r = await runGwinnettLineup(db, { ...deps, config: { ...cfg, gameDayCapture: null } });
+      expect(r).toMatchObject({ date: DATE, outcome: "waiting" });
+      expect(browser.posts.filter((p) => p.url === BASEBALL_LINEUP_SUBMIT_URL)).toHaveLength(0);
+      const push = pushes.find((p) => p.kind === "gwinnett-lineup")!;
+      expect(push.mode).toBe("approve");
+      expect(push.body).toContain(GAME_DAY_PAGE_ASK);
+      expect(push.body).not.toContain(DRAFT_RULESET_ASK);
+      expect(lineupSaveAsks({ status: "accepted" }, { gameDayCapture: "fixtures/x.html" })).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("the real config holds saves until a game-day page with a locked and an injured row is captured (audit X-04)", () => {
+    const real = JSON.parse(read("leagues/baseball/lineups.json")) as GwinnettLineupConfig;
+    if (!real.gameDayCapture) {
+      expect(lineupSaveAsks({ status: "accepted" }, real)).toEqual([GAME_DAY_PAGE_ASK]);
+      return;
+    }
+    // Once a session sets it: the capture is a real page the reader parses, with a locked row and an injured row.
+    const page = parseBaseballLineupPage(read(real.gameDayCapture));
+    expect(page.rows.some((r) => r.locked)).toBe(true);
+    expect(page.rows.some((r) => r.il)).toBe(true);
   });
 
   it("saves the best lineup by itself, confirms it from the re-read and pushes what changed", async () => {

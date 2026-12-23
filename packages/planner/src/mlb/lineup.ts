@@ -14,7 +14,8 @@
  * - nobody scores on a day his club does not play (or plays a game that was postponed).
  * The lineup is `@fa/decisions` `optimizeLineup` (exact), over the slots FODS offers each player (its own eligibility)
  * and the smaller of FODS's footnote and the CBA for each slot's count (Dec 11 2026: SP 1 on FODS, 2 in the CBA:
- * asked of Justin). Rows past first pitch keep their slot; IL and minors rows are never moved.
+ * asked of Justin). Rows past first pitch keep their slot; IL and minors rows, and a row at a slot the reader does not
+ * know, are never moved (audit X-04).
  */
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { mlbTeamId, type TeamDay } from "@fa/ingest";
@@ -32,6 +33,8 @@ export interface LineupPageRow {
   il: boolean;
   minors: boolean;
   sent: boolean;
+  /** Left as it is: the page shows a slot the reader does not know (audit X-04). */
+  held?: string;
 }
 export interface LineupPage {
   teamId: string;
@@ -332,7 +335,7 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
     if (page.caps[s.slot] !== undefined && page.caps[s.slot] !== s.count) notes.push(`FODS's page allows ${page.caps[s.slot]} ${s.slot}, the CBA ${s.count}: the lineup uses ${caps[s.slot]} (a question for Justin).`);
   }
 
-  const movable = page.rows.filter((r) => !r.minors && !r.il && r.sent);
+  const movable = page.rows.filter((r) => !r.minors && !r.il && !r.held && r.sent);
   const players: PlayerDay[] = [];
   const valued: ValuedPlayer[] = [];
   for (const row of page.rows) {
@@ -340,7 +343,7 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
     const rate = rates.byFods.get(row.id) ?? (known !== undefined ? rates.byMlbam.get(known) : undefined) ?? rates.byName.get(nameKey(row.name));
     const mlbam = known ?? rate?.mlbam;
     const club = mlbTeamId(row.mlbTeam);
-    const p = row.minors || row.il ? { value: 0, why: row.il ? "on the IL" : "in the minors" } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
+    const p = row.minors || row.il || row.held ? { value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
     players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
     if (!movable.includes(row)) continue;
     valued.push({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: p.value });
@@ -369,6 +372,14 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
   const total = sum(lineup.filter((a) => a.slot !== BENCH_SLOT).map((a) => a.id));
   const current = sum(movable.filter((r) => !RESERVE.has(r.slot)).map((r) => r.id));
 
+  // What the page would not let the plan touch (audit X-04: the reader fails closed), so a save that changes nothing
+  // says why.
+  const held = page.rows.filter((r) => r.held);
+  if (held.length) notes.push(`Left as FODS has them (a slot the reader does not know): ${held.map((r) => `${r.name} (${r.slot})`).join(", ")}.`);
+  if (page.rows.length && !movable.some((r) => !r.locked)) {
+    const n = (f: (r: LineupPageRow) => boolean) => page.rows.filter(f).length;
+    notes.push(`FODS's page shows no row the lineup can move (${n((r) => r.locked)} locked, ${n((r) => r.il)} injured, ${n((r) => r.minors)} in the minors, ${n((r) => !!r.held)} held, ${n((r) => !r.sent)} not in the form): nothing is changed.`);
+  }
   const fallback = players.filter((p) => p.fallback && movable.some((r) => r.id === p.id));
   if (fallback.length) notes.push(`No projection for ${fallback.map((p) => p.name).join(", ")}: replacement-level rates used.`);
   const empty = Object.entries(caps).filter(([slot, n]) => n > lineup.filter((a) => a.slot === slot).length);

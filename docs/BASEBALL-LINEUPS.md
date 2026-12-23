@@ -4,7 +4,10 @@ Kyle's card, Fri Dec 11 2026, 8:19 AM PST, on "How should Gwinnett's daily lineu
 season starts?": **"Lineups auto, pickups on Approve"** ("Each game day the best lineup is saved on FODS by itself and
 the push lists what changed; every bid, claim, call-up or IL move waits for your one tap"). In force from MLB's 2027
 opening day (Mar 24); nothing runs before it. The ledger: `set_lineup` at `auto`, `fa_bid`, `waiver_claim` and
-`roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`). **While the ruleset is a draft** (Kyle's card, Dec 17 2026: "Ask me until it's accepted"; audit B-10) each lineup the autopilot would save by itself waits for his Approve instead; the saves start by themselves once `leagues/baseball/ruleset.v1.json` is accepted.
+`roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`). **While the ruleset is a draft** (Kyle's card, Dec 17 2026: "Ask me until it's accepted"; audit B-10) each lineup the autopilot would save by itself waits for his Approve instead; the saves start by themselves once `leagues/baseball/ruleset.v1.json` is accepted. **Nor until a game day's page has
+been seen** (audit X-04, Dec 22 2026): the only real Lineup page (Dec 11 2026) was an off day with no locked or injured
+row, so every save also waits for Approve while `lineups.json` `gameDayCapture` is null. A session sets it to a recorded
+game-day page (a locked row and an injured row) once the reader's test passes on it.
 
 ## The day
 
@@ -52,7 +55,11 @@ The lineup itself is `@fa/decisions` `optimizeLineup` (exact) over the slots FOD
 eligibility) and the smaller of FODS's footnote and the CBA per slot. **FODS's Lineup page says 1 SP, the CBA 2
 SP** (a question for Justin): the lineup uses 1 until it is settled, and every plan says so. It always fills a slot
 when anyone can play it (Kyle's rule from the Hawks, Nov 24 2026). Rows past first pitch keep their slot; IL and
-minors rows are never moved. The save is FODS's own form (`/baseball/lineup/submit`), read before, confirmed only from
+minors rows are never moved. **The reader fails closed** (audit X-04): a row is locked on any lock sign (a `locked`
+class on it or anything in it, as the page's legend dot is drawn, a lock icon, a disabled select, a slot sent from a
+hidden input, `data-locked`), injured on any injury sign (an IL or IR tag or class, the IL or IR slot: the legend says
+"MINORS / IR"), and held where it is when its selected slot is one the reader does not know. A page that lets nothing
+move says so in the plan's notes. The save is FODS's own form (`/baseball/lineup/submit`), read before, confirmed only from
 the re-read (`@fa/connector-fods` `setBaseballLineup`). The CBA counts benching a star as tanking: the lineup only ever
 sits a player for a reason the push gives (no game, not in the posted order, not today's starter).
 

@@ -103,6 +103,37 @@ describe("the Lineup page", () => {
     expect(baseballLineupProblems(page, [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.webb, slot: "SP" }], caps)).toEqual([]);
   });
 
+  it("fails closed on every lock and injury sign a game day's page could use (audit X-04)", () => {
+    const caps = baseballSlotCaps(page, ruleset);
+    // The real off-day page: no row is locked, injured or held, and DL Hall's name is no injury tag.
+    expect(page.rows.filter((r) => r.locked || r.il || r.held)).toEqual([]);
+    const row = (id: string) => new RegExp(`<tr>(<td class="player-name">)([^<]*)(</td>(?:(?!</tr>).)*?)<select name="slot\\[${id}\\]">((?:(?!</select>).)*)</select>`);
+    const marte = (html: string) => parseBaseballLineupPage(html).rows.find((r) => r.id === ID.marte)!;
+    const variants: Record<string, string> = {
+      // The page's own legend: a dot with the class "locked" beside the name.
+      dot: lineupHtml.replace(row(ID.marte), '<tr>$1<span class="dot locked"></span>$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+      icon: lineupHtml.replace(row(ID.marte), '<tr>$1<span class="lock-icon">🔒</span>$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+      disabled: lineupHtml.replace(row(ID.marte), '<tr>$1$2$3<select name="slot[' + ID.marte + ']" disabled>$4</select><input type="hidden" name="slot[' + ID.marte + ']" value="BENCH">'),
+      hidden: lineupHtml.replace(row(ID.marte), '<tr>$1$2$3<input type="hidden" name="slot[' + ID.marte + ']" value="BENCH">'),
+      data: lineupHtml.replace(row(ID.marte), '<tr data-locked="true">$1$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+    };
+    for (const [how, html] of Object.entries(variants)) {
+      expect(marte(html).locked, how).toBe(true);
+      expect(baseballLineupProblems(parseBaseballLineupPage(html), [{ playerId: ID.marte, slot: "2B" }], caps)[0], how).toMatch(/locked|not part of the page's form/);
+    }
+    expect(marte(variants.icon!).name).toBe("Ketel Marte");
+    // The legend's "MINORS / IR": a row at an IR slot, or tagged by class, is injured and never moved.
+    const ir = lineupHtml.replace(row(ID.marte), (_m, a: string, b: string, c: string, opts: string) => `<tr>${a}${b}${c}<select name="slot[${ID.marte}]">${opts.replace(/ selected=""/g, "")}<option value="IR" selected="">IR</option></select>`);
+    expect(marte(ir)).toMatchObject({ slot: "IR", il: true, locked: false });
+    expect(baseballLineupProblems(parseBaseballLineupPage(ir), [{ playerId: ID.marte, slot: "UT" }], caps)[0]).toMatch(/injured list is a roster move/);
+    const tagged = lineupHtml.replace(row(ID.marte), '<tr>$1$2 <span class="badge ir">IR</span>$3<select name="slot[' + ID.marte + ']">$4</select>');
+    expect(marte(tagged).il).toBe(true);
+    // A selected slot the reader does not know: held where it is.
+    const odd = lineupHtml.replace(row(ID.marte), (_m, a: string, b: string, c: string, opts: string) => `<tr>${a}${b}${c}<select name="slot[${ID.marte}]">${opts.replace(/ selected=""/g, "")}<option value="DL" selected="">DL</option></select>`);
+    expect(marte(odd)).toMatchObject({ slot: "DL", held: expect.stringMatching(/"DL", a slot the reader does not know/) });
+    expect(baseballLineupProblems(parseBaseballLineupPage(odd), [{ playerId: ID.marte, slot: "2B" }], caps)[0]).toMatch(/a slot the reader does not know/);
+  });
+
   it("refuses a wanted lineup naming one player twice, before anything is posted (audit B-29)", async () => {
     const caps = baseballSlotCaps(page, ruleset);
     const twice = [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.marte, slot: "BENCH" }];

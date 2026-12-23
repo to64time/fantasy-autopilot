@@ -127,6 +127,19 @@ describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", (
     expect(p.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).not.toBe("2B");
   });
 
+  it("never moves a row the reader held, and says when the page lets nothing move (audit X-04)", () => {
+    const held: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => (r.name === "Ketel Marte" ? { ...r, slot: "DL", held: 'FODS shows him at "DL", a slot the reader does not know: left as he is' } : r)) };
+    const p = planBaseballLineup({ page: held, ruleset, rates, clubs });
+    expect(p.lineup.some((a) => a.id === row("Ketel Marte").id)).toBe(false);
+    expect(p.changes.some((c) => c.id === row("Ketel Marte").id)).toBe(false);
+    expect(p.players.find((x) => x.id === row("Ketel Marte").id)).toMatchObject({ value: 0, why: expect.stringMatching(/does not know/) });
+    expect(p.notes.join(" ")).toMatch(/Left as FODS has them \(a slot the reader does not know\): Ketel Marte \(DL\)/);
+    const allLocked: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => ({ ...r, locked: true })) };
+    const q = planBaseballLineup({ page: allLocked, ruleset, rates, clubs });
+    expect(q.changes).toEqual([]);
+    expect(q.notes.join(" ")).toMatch(/FODS's page shows no row the lineup can move \(40 locked, 0 injured, 15 in the minors, 0 held, 0 not in the form\): nothing is changed/);
+  });
+
   it("starts both probables when the page allows two", () => {
     const two: LineupPage = { ...page, caps: { ...page.caps, SP: 2 } };
     const sf = clubs.get(137)!;

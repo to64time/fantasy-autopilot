@@ -1579,7 +1579,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 ### Gwinnett's lineups and pickups (Dec 11 2026; `docs/BASEBALL-LINEUPS.md`)
 - `@fa/connector-fods` `baseball-lineup.ts`: `parseBaseballLineupPage` (FODS's `/baseball/lineup` form: team, date,
   each row's `slot[<uuid>]` select, eligible slots, locked rows after first pitch, MINORS rows unmovable, the caps from
-  the page's footnote), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
+  the page's footnote; since audit X-04 it fails closed: any lock sign in a row (a `locked` class on it or anything in
+  it, a lock icon, a disabled select, a hidden slot input, `data-locked`) is `locked`, any IL/IR tag, class or slot is
+  `il`, and a selected slot it does not know is `held`, never moved), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
   re-reads the page: confirmed only when each wanted slot reads back; a locked or ineligible slot is refused before the
   POST); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
   40man,il,activate}`, IL with `duration` 10/15/60, confirmed by the roster page's re-read); `baseball-players.ts`
@@ -1611,7 +1613,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver
   claim `alerted`), `executeGwinnettSubmitted` (run by `hawks-execute`: an approved `roster_move`'s steps in order, a
   partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
-  `gwinnett-lineup-failed`.
+  `gwinnett-lineup-failed`. `lineupSaveAsks`: an automatic save waits for Approve while the ruleset is a draft
+  (audit B-10) or `lineups.json` `gameDayCapture` is null (audit X-04).
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
 
 ### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
