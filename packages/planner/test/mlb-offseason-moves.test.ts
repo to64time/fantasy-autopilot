@@ -252,6 +252,9 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     expect(early.waiting.find((w) => w.player === "Ian Happ")?.why).toMatch(/opened from 2027-02-01 or 36 hours before AAA's close if nobody bids/);
     const last = planOffseasonMoves(timed, state({ now: new Date("2027-01-03T20:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
     expect(last.bids.find((b) => b.player === "Ian Happ")!.why).toMatch(/no bid on him yet, and AAA's auctions close within 36 hours: opened at the plan's price/);
+    // A close already past opens nothing (audit D-15): the target waits for the plan's date.
+    const past = planOffseasonMoves(timed, state({ now: new Date("2027-01-05T09:00:00Z"), payroll: after, market: allFound(), closeAt, lastCallHours: 36 }));
+    expect(past.bids.find((b) => b.player === "Ian Happ")).toBeUndefined();
   });
 });
 

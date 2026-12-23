@@ -129,10 +129,25 @@ describe("the auctions", () => {
 
   it("read AAA's clock: 48 hours from the last bid, one fixed close, or not yet known", () => {
     const a = auctionsOf(pending, offseasonBids(history, config.offseasonFrom, "AAA"), "AAA");
-    expect(readClock(a)).toMatchObject({ kind: "rolling", hours: 48 });
+    expect(readClock(a, NOW)).toMatchObject({ kind: "rolling", hours: 48 });
     const fixedEnd = "2027-01-05T07:59:00.000Z";
-    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })))).toEqual({ kind: "fixed", closeAt: fixedEnd, note: expect.stringMatching(/fixed time \(Mon, Jan 4, 11:59 PM PT\)/) });
-    expect(readClock([])).toMatchObject({ kind: "unknown" });
+    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })), NOW)).toEqual({ kind: "fixed", closeAt: fixedEnd, note: expect.stringMatching(/fixed time \(Mon, Jan 4, 11:59 PM PT\)/) });
+    expect(readClock([], NOW)).toMatchObject({ kind: "unknown" });
+  });
+
+  it("never calls the clock fixed on one odd auction or mixed evidence, nor on a close already past (audit D-15)", () => {
+    const a = auctionsOf(pending, offseasonBids(history, config.offseasonFrom, "AAA"), "AAA");
+    // The audit's case: one auction's newest bid is missing from the history, so its end reads 80 hours after its last.
+    const odd = a.map((x) => (x.playerId === SP ? { ...x, bids: x.bids.map((b) => ({ ...b, at: "2027-01-01T12:00:00.000Z" })) } : x));
+    expect(readClock(odd, NOW)).toMatchObject({ kind: "unknown" });
+    // One auction alone far past 48 hours: unknown, no longer "fixed".
+    expect(readClock(odd.filter((x) => x.playerId === SP), NOW)).toMatchObject({ kind: "unknown" });
+    // Two sharing an end, but one of them 48 hours after its last bid: mixed, unknown.
+    const shared = plus48("2027-01-02T21:00:00.000Z");
+    expect(readClock(a.filter((x) => x.playerId !== SS).map((x) => ({ ...x, endsAt: shared })), NOW)).toMatchObject({ kind: "unknown" });
+    // A fixed close that has passed: no live auction, unknown.
+    const fixedEnd = "2027-01-05T07:59:00.000Z";
+    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })), new Date("2027-01-05T08:30:00Z"))).toMatchObject({ kind: "unknown" });
   });
 
   it("lay the newest pages over the morning's read, keep a signing, and mark a closed auction ended", () => {

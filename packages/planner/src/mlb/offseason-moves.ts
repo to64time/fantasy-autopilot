@@ -334,7 +334,8 @@ export function payrollWithBid(
 export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonState): OffseasonMovesOutcome {
   const now = state.now.getTime();
   const day = pacificDay(state.now);
-  const lastCall = state.closeAt !== undefined && Number.isFinite(Date.parse(state.closeAt)) && now >= Date.parse(state.closeAt) - (state.lastCallHours ?? 36) * 3_600_000;
+  // Only while the close is still ahead (audit D-15): a close already past opens nothing.
+  const lastCall = state.closeAt !== undefined && Number.isFinite(Date.parse(state.closeAt)) && now < Date.parse(state.closeAt) && now >= Date.parse(state.closeAt) - (state.lastCallHours ?? 36) * 3_600_000;
   const late = (plan.lateFrom !== undefined && day >= plan.lateFrom) || lastCall;
   const ceiling = plan.budget.taxLine + plan.budget.overMax;
   const contractOf = (name: string) => state.contracts[nameKey(name)];

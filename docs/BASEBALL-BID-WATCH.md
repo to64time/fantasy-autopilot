@@ -55,10 +55,13 @@ The settings are `leagues/baseball/bid-watch.json`; the team, league, division a
 - **Each team bidding**: its bids this offseason, the auctions it leads and what they add to its 2027 payroll, its room
   under the line after its likely tenders (the rival tracker's estimate) and after those leads, and how many points it
   can bid at the plan's length without going over the line.
-- **AAA's clock**: each end against its auction's last bid. Every end 48 hours after the last bid is the CBA's rolling
-  clock; auctions ending together though their last bids were hours apart (FODS's MLB league showed every pending bid
-  ending Jan 4 11:59 PM in December 2026) is one fixed close. With a fixed close, an "answer" target nobody has bid on
-  opens 36 hours before it (`lastCallHours`), not after it.
+- **AAA's clock**: each live auction's end (still ahead) against its last bid. Every end 48 hours after the last bid is
+  the CBA's rolling clock; two or more auctions sharing one end though their last bids were hours apart, none of them
+  48 hours after its last bid (FODS's MLB league showed every pending bid ending Jan 4 11:59 PM in December 2026), is
+  one fixed close at that shared end. One odd auction, or ends that fit neither rule, read unknown (audit D-15: one
+  auction with a missing history row read as "fixed" and opened every "answer" target weeks early). With a fixed close,
+  an "answer" target nobody has bid on opens 36 hours before it (`lastCallHours`), not after it, and never once it has
+  passed.
 - **The market**: the high bids as a share of the model's 2027 values, against the 0.62 the plans assume.
 - **What is new** since the last watch, and what matters to Kyle: a rival's bid on a target (with what beating it takes
   and what the player adds to that rival), a target's auction closing, a competing division rival leading on a player

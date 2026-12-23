@@ -247,21 +247,23 @@ export function auctionsOf(pending: readonly PendingAuction[], bids: readonly Le
 }
 
 /**
- * AAA's clock from its own pages: each pending auction's end against its last bid. Every end 48 hours (±30 minutes) after
- * the last bid: the CBA's rolling clock. Two or more auctions ending together whose last bids are hours apart, or an end
- * far past 48 hours: one fixed close. Otherwise unknown (no auction, or no end shown).
+ * AAA's clock from its own pages: each live auction's end (still ahead at `now`) against its last bid. Every end 48 hours
+ * (±30 minutes) after the last bid: the CBA's rolling clock. Fixed only when two or more auctions share one end (±2
+ * minutes), their last bids hours apart, and none fits 48 hours: that shared end is the close (audit D-15: one auction
+ * with an odd end read as "fixed", with the close taken from the earliest end of any auction, which opened every
+ * "answer" target weeks early). Anything else, mixed evidence included, is unknown; a close already past is ignored.
  */
-export function readClock(auctions: ReadonlyArray<Pick<Auction, "endsAt" | "bids" | "pending">>): Clock {
-  const live = auctions.filter((a) => a.pending && a.endsAt && a.bids.length);
-  if (!live.length) return { kind: "unknown", note: "no auction with a shown end and a bid yet" };
+export function readClock(auctions: ReadonlyArray<Pick<Auction, "endsAt" | "bids" | "pending">>, now: Date): Clock {
+  const live = auctions.filter((a) => a.pending && a.endsAt && a.bids.length && Date.parse(a.endsAt) > now.getTime());
+  if (!live.length) return { kind: "unknown", note: "no live auction with a shown end and a bid yet" };
   const rows = live.map((a) => ({ end: Date.parse(a.endsAt!), last: Math.max(...a.bids.map((b) => Date.parse(b.at))) }));
   const hours = rows.map((r) => (r.end - r.last) / 3_600_000);
-  if (hours.every((h) => Math.abs(h - 48) <= 0.5)) return { kind: "rolling", hours: 48, note: `each auction ends 48 hours after its last bid (${rows.length} read)` };
-  const ends = [...new Set(rows.map((r) => Math.round(r.end / 60_000)))];
-  const together = rows.filter((r) => Math.abs(r.end - rows[0]!.end) <= 120_000);
-  const spread = together.length >= 2 ? Math.max(...together.map((r) => r.last)) - Math.min(...together.map((r) => r.last)) : 0;
-  if ((ends.length === 1 && together.length >= 2 && spread > 2 * 3_600_000) || hours.some((h) => h > 72)) {
-    const closeAt = new Date(Math.min(...rows.map((r) => r.end))).toISOString();
+  const fits48 = (h: number) => Math.abs(h - 48) <= 0.5;
+  if (hours.every(fits48)) return { kind: "rolling", hours: 48, note: `each auction ends 48 hours after its last bid (${rows.length} read)` };
+  const oneEnd = rows.every((r) => Math.abs(r.end - rows[0]!.end) <= 120_000);
+  const spread = Math.max(...rows.map((r) => r.last)) - Math.min(...rows.map((r) => r.last));
+  if (rows.length >= 2 && oneEnd && !hours.some(fits48) && spread > 2 * 3_600_000) {
+    const closeAt = new Date(Math.max(...rows.map((r) => r.end))).toISOString();
     return { kind: "fixed", closeAt, note: `auctions close at a fixed time (${when(closeAt)} PT), not 48 hours after the last bid` };
   }
   return { kind: "unknown", note: `the ends do not read as either rule yet (${hours.map((h) => `${h.toFixed(1)}h`).join(", ")} after the last bids)` };
@@ -428,7 +430,7 @@ export function watchBids(input: BidWatchInput): BidWatch {
   });
 
   // The clock, the market, what is new.
-  const clock = readClock(auctions);
+  const clock = readClock(auctions, now);
   const shares = auctions.filter((a) => a.share !== undefined && a.share > 0).map((a) => a.share!);
   const med = median(shares);
   const assumed = config.rivals.marketFactor;
