@@ -1613,7 +1613,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
   `runGwinnettSpring`, the call-ups only, snapshot `gwinnett-roster-check`, MLB's Opening Day checked against the
   config, exception `gwinnett-season-dates`), `gwinnettFollowUps` (2-hour slates, 40 min ahead; with more slates than runs, the slates with the most of
-  Gwinnett's players, audit D-19),
+  Gwinnett's players, audit D-19), `gwinnettEarlyBooking` (audit D-21: the morning run, and the spring check on Opening
+  Day's eve, read tomorrow's schedule in the same MLB connection and book a run 40 minutes before a first pitch earlier
+  than the 8:30 run plus the lead),
   `runGwinnettLineup` (MLB first, so a later slate whose plan matches the saved one opens no browser; `set_lineup` through
   `decideAndRecord` at `auto`, `autoSubmit`, `setBaseballLineup`, snapshot `gwinnett-lineup`; the morning run proposes
   `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver

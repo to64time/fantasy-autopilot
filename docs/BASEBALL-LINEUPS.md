@@ -15,9 +15,15 @@ game-day page (a locked row and an injured row) once the reader's test passes on
 | --- | --- | --- |
 | 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`), and on each of the 7 days before it (`spring`) | none |
 | 8:30 AM, Mar 17-23 | `gwinnett-lineup` (spring roster check, no lineup): FODS's roster page, where MLB has each player and MLB's season dates; the call-ups (`docs/BASEBALL-SPRING.md`) | about 2 |
+| 40 min before a game of Gwinnett's clubs that starts before 9:10 AM PT | `gwinnett-lineup` (early, audit D-21): booked the day before by the morning run (on Opening Day's eve by the spring check) from tomorrow's schedule, read in the same MLB connection; it saves the lineup as a later-slate run does, and the 8:30 run still comes | about 2, on those few days |
 | 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule, yesterday's and today's roster moves and where MLB has each player (one connection), FODS's Lineup page; saves the best lineup; IL moves; call-ups; on Mondays the pickups; books the later runs | about 2 |
 | 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since) and where MLB has each player (the same connection); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
 | every 15 min, 9 AM-7 PM, and on Approve | `hawks-execute` runs approved roster moves and any approved lineup left for today | about 1 per approved row |
+
+**When players lock** is still a question for Justin (audit D-21; `leagues/baseball/intake.json` `lineup.lock`, status
+doubt): the design assumes each player locks at his own game's first pitch. If the whole lineup locks at the day's first
+pitch, the later-slate runs cannot save anything and one save before the first pitch is all there is; that change waits
+for his answer.
 
 A slate is the games starting within two hours of the first one; the morning run looks at the clubs of Gwinnett's
 active players. With more later slates than runs, the runs go to the slates with the most of Gwinnett's players, a tie

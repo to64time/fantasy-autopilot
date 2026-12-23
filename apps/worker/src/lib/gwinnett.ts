@@ -280,6 +280,29 @@ export function gwinnettFollowUps(clubs: ReadonlyMap<number, TeamDay>, gwinnettC
     });
 }
 
+/** The day after `day` (YYYY-MM-DD). */
+const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Tomorrow's early run (audit D-21): when a game of Gwinnett's clubs starts before the morning run plus the lead (9:10
+ * AM PT: an 11:05 AM Eastern holiday game, an overseas series), a run `leadMinutes` before that first pitch, booked the
+ * day before from the schedule the day's run reads anyway, so those players are set before they lock. It is a later-slate
+ * run (it saves the lineup and books nothing); the 8:30 run still comes. Undefined on any other day.
+ */
+export function gwinnettEarlyBooking(tomorrow: ReadonlyMap<number, TeamDay>, gwinnettClubs: ReadonlyMap<number, number> | ReadonlySet<number>, day: string, now: Date, cfg: Pick<GwinnettLineupConfig, "regularSeason" | "morningPT" | "leadMinutes">): GwinnettBooking | undefined {
+  if (!inRegularSeason(cfg, day)) return undefined;
+  const ids = gwinnettClubs instanceof Map ? [...gwinnettClubs.keys()] : [...gwinnettClubs];
+  const first = ids
+    .map((id) => tomorrow.get(id)?.firstPitch)
+    .filter((t): t is string => !!t)
+    .map((t) => new Date(t).getTime())
+    .sort((a, b) => a - b)[0];
+  if (first === undefined) return undefined;
+  const at = new Date(first - cfg.leadMinutes * 60_000);
+  if (at.getTime() >= localInstant(day, cfg.morningPT).getTime() || at.getTime() <= now.getTime()) return undefined;
+  return { at, reason: `before the ${ptClock(new Date(first))} PT slate (ahead of the ${cfg.morningPT} run)`, idempotencyKey: `${GWINNETT}|lineup|${at.toISOString()}` };
+}
+
 /** The roster page's players as the pickups and IL moves see them. */
 export function gwinnettPlayers(page: BaseballRosterPage, rates: DayRates): GwinnettPlayer[] {
   const out: GwinnettPlayer[] = [];
@@ -449,6 +472,30 @@ export async function runGwinnettLineup(db: Db, deps: GwinnettRunDeps): Promise<
   }
 }
 
+/** Gwinnett's clubs at the last read: the newest lineup page's, else the spring check's active players' MLB clubs. */
+async function lastClubs(db: Db): Promise<Map<number, number> | undefined> {
+  const lineup = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND);
+  if (lineup) return clubsOn(lineup.payload.page);
+  const check = await latestSnapshot<GwinnettRosterCheck>(db, GWINNETT_ROSTER_CHECK_KIND);
+  if (!check) return undefined;
+  const out = new Map<number, number>();
+  for (const p of check.payload.players) if (p.status === "active" && p.mlb?.teamId !== undefined) out.set(p.mlb.teamId, (out.get(p.mlb.teamId) ?? 0) + 1);
+  return out.size ? out : undefined;
+}
+
+/** Book tomorrow's early run from its schedule as read (audit D-21); a read that failed is a warning, never a stop. */
+async function bookEarly(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, read: { json?: unknown; error?: string } | undefined, tomorrow: string, book: (list: readonly GwinnettBooking[]) => Promise<void>, clubs?: ReadonlyMap<number, number>): Promise<void> {
+  try {
+    if (!read?.json) throw new Error(read?.error ?? "no answer");
+    const days = teamDays(playableGames(parseMlbSchedule(read.json, tomorrow)));
+    const mine = clubs ?? (await lastClubs(db)) ?? new Set(days.keys());
+    const early = gwinnettEarlyBooking(days, mine, tomorrow, deps.now, cfg);
+    if (early) await book([early]);
+  } catch (e) {
+    deps.warn?.("gwinnett: tomorrow's schedule was not read; no run booked before an early game", { tomorrow, error: (e as Error).message });
+  }
+}
+
 async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string, state: RunState, book: (list: readonly GwinnettBooking[]) => Promise<void>): Promise<GwinnettRunResult> {
   const { now } = deps;
   // The morning run first closes Gwinnett's asks Kyle did not approve in time (audit B-02), so the pickups and roster
@@ -461,7 +508,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
       deps.warn?.("gwinnett: the sweep of lapsed asks failed; the run goes on", { error: (e as Error).message });
     }
   }
-  if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date);
+  if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date, book);
   if (!inRegularSeason(cfg, date)) return { date, note: `${date} is not a regular-season day (${cfg.regularSeason.start} to ${cfg.regularSeason.end}): nothing read` };
   const ruleset = deps.ruleset ?? gwinnettRuleset(cfg);
   const rates = gwinnettRates(cfg);
@@ -482,16 +529,21 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   }
   const pUrls = file && cfg.pitching ? pitchingUrls(date, cfg.season, cfg.pitching) : undefined;
   const txUrl = deps.kind === "morning" ? mlbTransactionsUrl(yesterday, date) : undefined;
+  // Tomorrow's schedule, in the morning (audit D-21): a game before the 8:30 run plus the lead gets a run before it.
+  const tomorrow = nextDay(date);
+  const tomorrowUrl = deps.kind === "morning" && inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
   const urls = [
     mlbScheduleUrl(date),
     ...(txUrl ? [txUrl] : []),
     ...(peopleUrl ? [peopleUrl] : []),
     ...(pUrls ? [pUrls.splits, ...(deps.kind === "morning" ? [pUrls.range] : [])] : []),
+    ...(tomorrowUrl ? [tomorrowUrl] : []),
   ];
   const got = await deps.fetchJsons(urls);
   const schedule = got.find((g) => g.url === urls[0]);
   if (!schedule?.json) throw new Error(`MLB's schedule was not read: ${schedule?.error ?? "no answer"}`);
   const games = playableGames(parseMlbSchedule(schedule.json, date));
+  if (tomorrowUrl) await bookEarly(db, deps, cfg, got.find((g) => g.url === tomorrowUrl), tomorrow, book);
   if (!games.length) return { date, note: `no MLB games on ${date}: nothing to set` };
   const clubs = teamDays(games);
   state.clubs = clubs;
@@ -659,7 +711,7 @@ const seasonUrl = (season: number) => `https://statsapi.mlb.com/api/v1/seasons/$
  * A morning in the week before Opening Day: no lineup (no games), FODS's roster page, where MLB has each player, the
  * call-ups for Kyle's Approve, and MLB's Opening Day against the config's (told once if it moved).
  */
-async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string): Promise<GwinnettRunResult> {
+async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineupConfig, date: string, book: (list: readonly GwinnettBooking[]) => Promise<void>): Promise<GwinnettRunResult> {
   const { now } = deps;
   const rates = gwinnettRates(cfg);
   const browser = deps.openFods();
@@ -672,11 +724,22 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
     const counts = rosterCounts(roster);
     if (!counts) return { date, note: "FODS's roster page showed no 26-man or 40-man count: no call-ups looked at" };
     const ids = players.map((p) => p.mlbam).filter((m): m is number => m !== undefined);
-    const urls = [mlbPeopleUrl(ids), seasonUrl(cfg.season)];
+    // On Opening Day's eve, Opening Day's schedule too (audit D-21: a game before the 8:30 run gets a run before it).
+    const tomorrow = nextDay(date);
+    const tomorrowUrl = inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
+    const urls = [mlbPeopleUrl(ids), seasonUrl(cfg.season), ...(tomorrowUrl ? [tomorrowUrl] : [])];
     const got = await deps.fetchJsons(urls);
     const ppl = got.find((g) => g.url === urls[0]);
     if (!ppl?.json) throw new Error(`where MLB has Gwinnett's players was not read: ${ppl?.error ?? "no answer"}`);
     const levels = parseMlbPeople(ppl.json);
+    if (tomorrowUrl) {
+      const clubs = new Map<number, number>();
+      for (const p of players) {
+        const team = p.status === "active" && p.mlbam !== undefined ? levels.get(p.mlbam)?.teamId : undefined;
+        if (team !== undefined) clubs.set(team, (clubs.get(team) ?? 0) + 1);
+      }
+      await bookEarly(db, deps, cfg, got.find((g) => g.url === tomorrowUrl), tomorrow, book, clubs.size ? clubs : undefined);
+    }
     const mlbStart = ((got.find((g) => g.url === urls[1])?.json as { seasons?: Array<{ regularSeasonStartDate?: string }> } | undefined)?.seasons ?? [])[0]?.regularSeasonStartDate;
     if (mlbStart && mlbStart !== cfg.regularSeason.start) {
       const message = `MLB's Opening Day is now ${mlbStart}; leagues/baseball/lineups.json still says ${cfg.regularSeason.start}. The lineup runs and the spring checks follow the config: a chat on the repo moves both dates (regularSeason) before then.`;

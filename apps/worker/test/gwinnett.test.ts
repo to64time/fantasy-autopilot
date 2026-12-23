@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, approvedLineupInstead, executeGwinnettSubmitted, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, approvedLineupInstead, executeGwinnettSubmitted, gwinnettEarlyBooking, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -124,6 +124,36 @@ describe("bookings", () => {
     expect(runs[0]!.reason).toBe("before the 10:10 AM PT slate");
     expect(gwinnettFollowUps(clubs, new Set([134, 116, 137, 147]), new Date("2026-07-18T15:30:00Z"), { leadMinutes: 40, followUps: 1 })).toHaveLength(1);
     expect(gwinnettFollowUps(clubs, new Set([147]), new Date("2026-07-18T15:30:00Z"), { leadMinutes: 40, followUps: 2 })).toEqual([]);
+  });
+
+  it("books a run the day before for a game that starts before the 8:30 run plus the lead (audit D-21)", () => {
+    const at = (iso: string): TeamDay => ({ games: 1, firstPitch: iso, probables: [], lineup: new Set(), lineupsPosted: false, postedGames: 0, opponents: [1], home: [true] });
+    const real = { ...cfg, regularSeason: { start: "2027-03-24", end: "2027-09-26" } };
+    const now = new Date("2027-07-03T15:30:00Z"); // Sat Jul 3, 8:30 AM PDT
+    // Jul 4: Boston's 11:05 AM Eastern game (8:05 AM PDT), the rest in the afternoon.
+    const july4 = new Map<number, TeamDay>([[111, at("2027-07-04T15:05:00Z")], [147, at("2027-07-04T17:05:00Z")]]);
+    expect(gwinnettEarlyBooking(july4, new Map([[111, 1], [147, 3]]), "2027-07-04", now, real)).toEqual({
+      at: new Date("2027-07-04T14:25:00Z"),
+      reason: "before the 8:05 AM PT slate (ahead of the 08:30 run)",
+      idempotencyKey: "gwinnett|lineup|2027-07-04T14:25:00.000Z",
+    });
+    // Not when Gwinnett has nobody in the early game, a 10:05 AM PT start, or off the season.
+    expect(gwinnettEarlyBooking(july4, new Set([147]), "2027-07-04", now, real)).toBeUndefined();
+    expect(gwinnettEarlyBooking(new Map([[111, at("2027-07-04T17:05:00Z")]]), new Set([111]), "2027-07-04", now, real)).toBeUndefined();
+    expect(gwinnettEarlyBooking(july4, new Set([111]), "2027-10-04", now, real)).toBeUndefined();
+  });
+
+  it("the morning run reads tomorrow's schedule in its MLB connection and books the early run (audit D-21)", async () => {
+    const { db, close, booked, deps } = await setup();
+    try {
+      const tomorrow = JSON.parse(read("fixtures/baseball/mlb/schedule-2026-07-18.json").replaceAll('"2026-07-18"', '"2026-12-12"').replaceAll("2026-07-18T17:10:00Z", "2026-12-12T15:05:00Z").replaceAll("2026-07-18T", "2026-12-12T").replaceAll("2026-07-19T", "2026-12-13T"));
+      const asked: string[][] = [];
+      await runGwinnettLineup(db, { ...deps, fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("date=2026-12-12") ? tomorrow : url.includes("/schedule") ? schedule : tx }))) });
+      expect(asked[0]!.filter((u) => u.includes("/schedule"))).toHaveLength(2);
+      expect(booked).toContain("2026-12-12T14:25:00.000Z"); // 6:25 AM PST, 40 minutes before a 7:05 AM first pitch
+    } finally {
+      await close();
+    }
   });
 
   it("with more slates than runs, the runs go to the slates with the most of Gwinnett's players (audit D-19)", () => {
@@ -450,7 +480,7 @@ describe("call-ups", () => {
         now: new Date(NOW.getTime() + 60_000),
         fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/people") ? people : url.includes("/schedule") ? schedule : tx }))),
       });
-      expect(asked[0]).toHaveLength(3);
+      expect(asked[0]).toHaveLength(4); // the schedule, the moves, the people, and tomorrow's schedule (audit D-21)
       expect(asked[0]![2]).toBe(mlbPeopleUrl(asked[0]![2]!.match(/personIds=([\d,]+)/)![1]!.split(",").map(Number)));
       expect(r.callUps).toHaveLength(1);
     } finally {
