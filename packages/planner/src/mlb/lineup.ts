@@ -166,11 +166,13 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
     pts: r2(pts),
   };
   if (role === "H") {
-    const pa = num(row.pa);
-    if (!pa || pa <= 0) return undefined;
-    const starts = pa / PA_PER_START;
+    const pa = Math.max(0, num(row.pa) ?? 0);
     const bat = num(row.bat_per_pa);
     const ppa = num(row.pts_per_pa);
+    // A hitter the playing time leaves at 0 PA keeps his per-start rate when the table carries it (start rate 0): a
+    // call-up in season then has a rate for the lineup and the in-season blend to work on.
+    if (pa <= 0 && ppa === undefined) return undefined;
+    const starts = pa / PA_PER_START;
     return { ...base, role: "H", hit: { perStart: r2(ppa !== undefined ? ppa * PA_PER_START : pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) }, ...(bat !== undefined ? { pre: { rate: r4(bat), unit: PA_PER_START } } : {}) };
   }
   const gs = num(row.gs) ?? 0;
@@ -180,13 +182,14 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
   const ppo = num(row.pts_per_out);
   const ops = num(row.outs_per_start);
   if (role === "SP" || slot === "SP") {
-    if (ppo !== undefined && ops !== undefined && ops > 0 && ip > 0) return { ...base, role: "SP", sp: { perStart: r2(ppo * ops) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: r2(ops) } } : {}) };
+    if (ppo !== undefined && ops !== undefined && ops > 0) return { ...base, role: "SP", sp: { perStart: r2(ppo * ops) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: r2(ops) } } : {}) };
     if (gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
   }
-  if ((role === "RP" || slot === "RP") && ip > 0) {
-    const apps = Math.max(1, ip / RELIEF_IP_PER_APP);
-    const perApp = ppo !== undefined ? ppo * 3 * RELIEF_IP_PER_APP : pts / apps;
-    return { ...base, role: "RP", rp: { perApp: r2(perApp), appRate: r3(Math.min(0.6, apps / SEASON_GAMES)) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: 3 * RELIEF_IP_PER_APP } } : {}) };
+  // A reliever the playing time leaves at 0 innings keeps his rate when the table carries it (appearance rate 0).
+  if ((role === "RP" || slot === "RP") && (ip > 0 || ppo !== undefined)) {
+    const apps = ip / RELIEF_IP_PER_APP;
+    const perApp = ppo !== undefined ? ppo * 3 * RELIEF_IP_PER_APP : pts / Math.max(1, apps);
+    return { ...base, role: "RP", rp: { perApp: r2(perApp), appRate: r3(Math.min(0.6, Math.max(ip > 0 ? 1 : 0, apps) / SEASON_GAMES)) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: 3 * RELIEF_IP_PER_APP } } : {}) };
   }
   return undefined;
 }

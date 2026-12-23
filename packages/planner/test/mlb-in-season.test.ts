@@ -87,6 +87,11 @@ describe("the in-season blend", () => {
     expect(dayRateFromValues({ name: "Arm", role: "RP", slot: "RP", pts: "50", ip: "40", pts_per_out: "0.4" })?.rp?.perApp).toBe(1.2);
   });
 
+  it("keeps a hitter projected at no playing time when the table carries his rate, at a start rate of 0", () => {
+    expect(dayRateFromValues({ name: "Fringe", role: "H", pts: "0.2", pa: "0", pts_per_pa: "0.5034", bat_per_pa: "0.5" })).toMatchObject({ hit: { perStart: 2.11, startRate: 0 }, pre: { rate: 0.5, unit: 4.2 } });
+    expect(dayRateFromValues({ name: "Fringe", role: "H", pts: "0.2", pa: "0" })).toBeUndefined(); // an old table: no rate, as before
+  });
+
   it("uses the amounts the Python study fitted (mlb/models/ros-v1.json) and is off until Kyle turns it on", () => {
     const fitted = JSON.parse(read("mlb/models/ros-v1.json"));
     const cfg = JSON.parse(read("leagues/baseball/lineups.json"));

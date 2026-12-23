@@ -6,6 +6,7 @@ scoring reading. `write()` puts the league table (CSV), Gwinnett's table and a J
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import os
@@ -115,12 +116,27 @@ def rows(run: Run) -> list[dict]:
     return out
 
 
+NOMINAL_PA, NOMINAL_OUTS = 100.0, 30.0
+
+
 def _preseason_rates(pr, rs) -> dict:
     """The rates the day rates are made of, unrounded by the playing time (a player projected for a few PA or a part
-    of a start still gets his true rate): batting and all points per PA, core and all points per out, outs per start."""
-    pre = ROS.preseason(pr, rs) if pr else {}
-    h = pr.hitter if pr and pr.hitter and pr.hitter.get("b_pa", 0) > 0 else None
-    p = pr.pitcher if pr and pr.pitcher and pr.pitcher.get("p_outs", 0) > 0 else None
+    of a start still gets his true rate): batting and all points per PA, core and all points per out, outs per start.
+    A player the playing time leaves at 0 PA (0 outs) gets them from his projected rates on a nominal line, so a
+    call-up still has a rate in the lineup."""
+    if pr is None:
+        return {k: "" for k in ("bat_per_pa", "core_per_out", "pts_per_pa", "pts_per_out", "outs_per_start")}
+    from . import project as P
+
+    shell = copy.copy(pr)
+    if not (pr.hitter and pr.hitter.get("b_pa", 0) > 0) and pr.hit_rates:
+        shell.hitter = P.hitter_line(pr.hit_rates, NOMINAL_PA)
+    if not (pr.pitcher and pr.pitcher.get("p_outs", 0) > 0) and pr.pit_rates:
+        shell.pitcher = P.pitcher_line(pr.pit_rates, NOMINAL_OUTS, pr.start_share, pr.ip_per_gs)
+    pre = ROS.preseason(shell, rs)
+    h = shell.hitter if shell.hitter and shell.hitter.get("b_pa", 0) > 0 else None
+    p = shell.pitcher if shell.pitcher and shell.pitcher.get("p_outs", 0) > 0 else None
+    pr = shell
     return {"bat_per_pa": round(pre["H"][1], 4) if "H" in pre else "",
             "core_per_out": round(pre["P"][1], 4) if "P" in pre else "",
             "pts_per_pa": round(rs.score(h) / h["b_pa"], 4) if h else "",

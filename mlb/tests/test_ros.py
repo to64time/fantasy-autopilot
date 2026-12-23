@@ -56,3 +56,22 @@ def test_model_file_round_trip_and_checksum(tmp_path):
 def test_the_committed_model_loads():
     m = R.load_model()
     assert m and set(m["k"]) == set(R.GROUPS)
+
+
+def test_the_values_table_gives_a_zero_time_player_his_rates():
+    from fa_mlb import project as P, report
+
+    rates = {k: 0.0 for k in P.HIT_RATES + P.FLD_RATES}
+    rates.update({"b_1b": 0.15, "b_hr": 0.04, "b_so": 0.2})
+    timed = Projection(2, "y", 2027, 24.0, hit_rates=dict(rates), hitter=P.hitter_line(rates, 300.0))
+    benched = Projection(3, "z", 2027, 24.0, hit_rates=dict(rates), hitter=P.hitter_line(rates, 0.0))
+    a, b = report._preseason_rates(timed, RS), report._preseason_rates(benched, RS)
+    assert a["pts_per_pa"] != "" and b["pts_per_pa"] == pytest.approx(a["pts_per_pa"])
+    assert b["bat_per_pa"] == pytest.approx(a["bat_per_pa"])
+    assert benched.hitter["b_pa"] == 0.0  # the projection itself keeps no time
+    prates = {k: 0.0 for k in P.PIT_RATES + P.REL_RATES + P.START_RATES}
+    prates.update({"p_so": 0.33, "p_er": 0.15})
+    arm = Projection(4, "w", 2027, 26.0, pit_rates=prates, pitcher=P.pitcher_line(prates, 0.0, 0.0, 0.0))
+    c = report._preseason_rates(arm, RS)
+    assert c["pts_per_out"] != "" and c["core_per_out"] != "" and c["outs_per_start"] == ""
+    assert report._preseason_rates(None, RS)["pts_per_pa"] == ""
