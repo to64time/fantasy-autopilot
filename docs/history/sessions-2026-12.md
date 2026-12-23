@@ -6,6 +6,22 @@ entries as they were written.
 
 ---
 
+## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
+- Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and
+  dry runs only, no merge, no deploy, no cloud job touched). Nine commits: R-03, R-04, R-01, R-05, R-11, R-18, R-19,
+  R-21, R-10. New: `packages/db/src/jobs-alive.ts` and `browserless-use.ts`; the worker's `lib/planner-retry.ts`,
+  `hawks-skip.ts`, `executor-sweep.ts`, `baseball-market-health.ts`; the site's `/api/cron/jobs-alive` and six daily
+  crons in `apps/web/vercel.json`; SETUP §18 (`CRON_SECRET`).
+- Partly fixed, on purpose: R-05 (nothing is switched off past 90%: which reads go first is Kyle's choice) and R-21
+  (the Hawks' pre-tip run keeps no expiry).
+- `pnpm check`: typecheck and lint clean; 3,465 of 3,469 tests passed, 3 skipped and one failed
+  (`hawks-held.test.ts`, which still expected no notice when Fantrax is busy: R-01 now raises one that holds nothing).
+  The test was updated and its file re-run: 10 of 10 pass.
+- The coordinator asked for batch 2 as its own stacked PR; this thread may push only to its own branch, so the work
+  is a local branch with a bundle in the project files until PR 291 merges or Kyle allows a second branch.
+- `AUDIT.md` also marks the other threads' reports: batch 4 and X-08 (PR 292) and batch 3 (PR 293; D-11 not built,
+  it waits on Kyle's answer about stale injury data).
+
 ## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
 - Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:
   "Everything that is live". Stage 1: 12 reviewers and 6 separate verifiers; `AUDIT.md` replaced the Dec 17 report

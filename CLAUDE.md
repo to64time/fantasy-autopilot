@@ -322,6 +322,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   something it is built from changed (`apps/web/ignore-build.sh`: markdown, `docs/`, `.claude/`, `.github/`,
   `apps/worker`, `apps/pc-executor` and tests skip it), plus Vercel's "skip unaffected projects" setting. Put the
   handoff's docs in the code PR itself rather than a docs-only PR after it.
+  **The site watches the jobs** (audit R-03, Dec 22 2026): six daily Vercel crons (`apps/web/vercel.json`; Hobby
+  allows each once a day, within its hour) call `/api/cron/jobs-alive`, which reads `scans-dispatch`'s heartbeat and,
+  after 60 quiet minutes, raises `jobs-stopped` and rings the app; it needs `CRON_SECRET` on Vercel (SETUP §18).
 - **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
   window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
   and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`

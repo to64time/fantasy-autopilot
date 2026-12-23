@@ -15,9 +15,9 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | Batch | Findings | State |
 |---|---|---|
 | 1. HypeSeason playoffs | X-01, R-06, R-07, X-02, D-01, O-01, D-06, D-07, X-06, R-20, R-13 | Fixed Dec 22 (D-01, X-02, D-06 partly: see each); `pnpm check` passed |
-| 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Not started |
-| 3. Hawks lineup | see section 6 | Another thread |
-| 4. G League and pickups | see section 6 | Another thread |
+| 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); `pnpm check` passed; its own pull request after PR 291 |
+| 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, `pnpm check` passed there (3,408 tests) |
+| 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, `pnpm check` passed there (3,406 tests) |
 | 5. Gwinnett bids | see section 6 | Another thread |
 | 6. Security | see section 6 | Another thread |
 | 7. Messages and Approve screens | see section 6 | Another thread |
@@ -30,6 +30,12 @@ Left open in batch 1, on purpose:
 - **D-06:** an unranked player's value is unchanged (a model change needs a backtest first); the plan now names him.
 - **R-06:** the new restart script has not run on Windows yet.
 - **R-20:** an elimination before the last playoff week is not detected.
+
+Left open in batch 2, on purpose:
+- **R-03:** the site's push needs one setting from you, `CRON_SECRET` on Vercel (SETUP §18). It rings the app's phones only; the site holds no Slack key.
+- **R-05:** past 90% nothing is switched off by itself. Which reads to drop first is your choice. The meter is the jobs' own count from the deploy on; Browserless's dashboard is the exact figure.
+- **R-21:** the Hawks' pre-tip run keeps no expiry.
+- **R-04, R-21:** starting the planner from the dispatcher and the run expiry were read from Trigger.dev's SDK and docs, never run against Trigger.dev (no cloud job was triggered for a test).
 
 ## 1. Summary
 
@@ -121,6 +127,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** on a game day, does Yahoo's team page change a player's tag to O (or anything) once he is declared inactive? One saved page from a Sunday morning answers it.
 
 #### D-02: A player the ESPN files cannot place is worth 0 and benched, even when Fantrax shows his game, with no alert
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a player's game comes from his Fantrax team (ESPN's only when Fantrax has none); a rostered player no ESPN name matches is pushed once.
 - **Severity:** high
 - **Confidence:** Verified — read `planHawksDay` and `resolveNbaIds`; `leagues/hawks/espn-ids.json` holds 12 ids, so the rest of the roster is matched by name every run; grep of the worker found no push or exception for an unmatched player (the only traces are a line in the plan text and a note on the site's lineup page, `apps/web/app/l/[league]/lineup/page.tsx:268`).
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -132,6 +139,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A Fantrax cell that is non-empty for a postponed game would count as a game; keep ESPN's postponed status as a veto.
 
 #### D-03: After the weakest signing's drop fails, the next hourly plan drops the second weakest by itself
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** after a failed G-League drop, that player stays the one to drop and nobody else goes until My Team is read again.
 - **Severity:** high
 - **Confidence:** Verified — re-ran `swap.ts` (unit 11 of 10: nothing pending → drops `A Weak`; A's name in the pending set → drops `B Second`). Read `pendingPlayers` (a failed G-League row of any type keeps its player out for 3 days), `dropsInFlight` (a failed row is not counted), and the executor's drop branch.
 - **Affects:** Hawks; FODS; cloud; live (`gLeague.autoSwap` is true in `front-office.json`); the one drop that goes without Approve
@@ -143,6 +151,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** The unit can sit at 11 until Kyle acts or My Team is re-read; new bids already stop in that state.
 
 #### D-04: One failed raise turns the auto-raise off for that player for 3 days, longer than any auction
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** a raise refused because the price moved is answered on the next hourly run.
 - **Severity:** high
 - **Confidence:** Verified — re-ran `swap.ts` (Hawks $2,000, Celtics $5,000: raise $7,000; with the player in the pending set: no bid, note "let go: a bid on him already waits for Kyle"). Read `pendingPlayers` (`FAILED_QUIET_MS` 3 days; an auction window is 24 hours) and `placeGleagueBid`'s "the minimum is ... over the approved" refusal.
 - **Affects:** Hawks; FODS; cloud; live (`autoRaise` true). Stakes: one G-League player per case, inside the $15,000 cap.
@@ -215,6 +224,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** extend the Dec 2 stopgap to flex spots now, or wait for the play-rate study?
 
 #### D-10: A change in Fantrax's roster answer freezes the lineup at "No moves" and nobody is told
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** the roster parser finds Fantrax's Opponent column by its header and checks the game cells and lock marks before the plan believes them; a doubtful read raises one notice. Not built: checking a locked row against the archived read.
 - **Severity:** medium
 - **Confidence:** Verified for the mechanics (read the code; re-ran both scratch scripts: with every row locked before any tip-off the plan has 0 moves and the lock check prints nothing: `verdict: no started games | lockedBeforeTipoff: 17 | text: undefined`). Likely for the trigger: it needs Fantrax to change its answer, which has not happened (21 confirmed saves in 30 days).
 - **Affects:** Hawks; Fantrax; cloud (`hawks-daily` at 9 AM, 3 PM and pre-tip); live
@@ -226,6 +236,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A false alarm on a real league-wide postponement day; a move planned on the fallback could be refused by Fantrax's preview, which is a safe failure.
 
 #### D-11: A run with no fresh injury data still saves by itself, and can undo a bench move Kyle just made
+- **Not built (Dec 22; batch 3 thread):** waits on your answer to the section 5 question on stale injury data.
 - **Severity:** medium
 - **Confidence:** Verified for the path (read `hawks-daily.ts:236-249,389-400` and `sourceProblems`); Likely for the scenario. Lowered because three things must coincide (ESPN's live read fails, the daily file misses him, Fantrax has not tagged him yet), Fantrax's tag is still read live on every run, and both halves are recorded choices: "the plan still goes out" on stale sources, and `auto` saving "even over his own edits" (CLAUDE.md, DECISIONS.md:47).
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -238,6 +249,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** When injury data is stale, should an automatic save still be allowed to bring a player back into the lineup, or should that one wait for your Approve?
 
 #### D-12: A healed player left on Fantrax's IR is never started and never mentioned
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a player in an IR slot with no tag and no injury report whose team is playing is pushed once every 14 days. Nothing moves him.
 - **Severity:** medium
 - **Confidence:** Verified in code that IR is never touched or flagged (grep found no "healthy and still on IR" notice anywhere in the worker or planner); what Fantrax does to an "illegal" roster here is not in the repo.
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -250,6 +262,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** What does Fantrax do in this league when the roster goes "illegal" for a healthy player on IR (block lineup changes, zero the score, nothing)? And would the commissioner treat a healthy player parked on IR as tanking?
 
 #### D-13: When ESPN and Fantrax disagree on an injury, Fantrax wins against any ESPN entry older than two days, and a Fantrax "Doubtful" counts as 50%
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** between ESPN's report and Fantrax's tag the newer one wins; the stricter one only when the tag's age is unknown.
 - **Severity:** medium
 - **Confidence:** Verified for the logic (re-ran the scratch: ESPN "Out" updated Dec 19 against a Fantrax day-to-day tag gives `Fantrax GTD 0.5`; a Fantrax-only "Knee - Doubtful" gives `0.5`). Likely for how often: the Fantrax labels seen so far are "Game-time decision", "Out Indefinitely" and "Inactive"; when both sites list the player as game-time, ESPN's row and its cue word are used, so the gap is only when ESPN is silent or disagrees.
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -261,6 +274,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** More players held at 0 on a stale Fantrax "Out" tag; the plan text already says which side decided.
 
 #### D-14: Pickups: an offer still waiting on Approve does not count as open, so a second offer is proposed past the limit of one
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** an offer waiting on Approve counts as open; the send checks My Offers' open count.
 - **Severity:** medium
 - **Confidence:** Verified by reading `offerRows` (only `submitted` rows add to `open`; a waiting row only blocks its own player), `planPickupRun` (`openOffers = max(rows.open, open on FODS)`), `planPickups` (`maxOpenOffers - openOffers`) and the executor (re-checks `maxSalary` only). `maxOpenOffers` is 1. Not run on PGlite. The lead's database read shows one `fa_offer` waiting on Approve now.
 - **Affects:** Hawks; FODS; cloud; `fa_offer` on Approve; live
@@ -373,6 +387,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** forecasts stay single-position.
 
 #### D-24: A free-agent offer sends the form's default yearly raise, which Kyle never saw
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** the offer raise is `pickups.raisePct` (5, today's figure). It is stored, shown and sent, and the form's default is never used.
 - **Severity:** low
 - **Confidence:** Verified by reading `fa-offer.ts` (`input.raisePct ?? form.raisePct ?? 0`; the executor passes no raise) and the row's payload and push (years, option, the minimum only); `docs/PICKUPS.md` does not mention a raise.
 - **Affects:** Hawks; FODS; `fa_offer`; live
@@ -384,6 +399,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** FODS may refuse a raise under its own minimum; the send then fails with FODS's message and nothing is sent.
 
 #### D-25: "Spent this season" assumes FODS's "Budget" figure falls after a win
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** the amount left to bid is Available plus Committed, capped at Budget. It does not depend on Q11.
 - **Severity:** low
 - **Confidence:** Likely — read `rosterFrom` (FODS's "Budget" is taken first) and the planner (`spent = season budget - budget`). Both recorded pages (Dec 6) show Budget $100,000 before any signing; no page after a signing is in the repo.
 - **Affects:** Hawks; FODS; the plan's money line and the autopilot's season backstop; live
@@ -458,6 +474,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** the cloud and the PC start together more often; the lease already covers that. Saving only the unlocked part of a lineup changes what Approve means and needs Kyle's word.
 
 #### X-03: "Never a rookie" rests on a tag the cap-table stand-in does not carry
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** when My Team comes from the cap-table stand-in, no player it cannot vouch for is dropped or switched; the executor checks again before a switch.
 - **Severity:** high
 - **Confidence:** Verified for the guard failing open — re-ran `tags.ts`: My Team's fixture gives Ngoy, Essengue, Lewis, Ishchenko `["UP/DOWN ELIG"]`, `neverDropped: true`; the cap-table fixture gives the same four `["GL"]`, `neverDropped: false`. Read `cap-read.ts`, `hawks-reads.ts:233`, `rosterFrom`, `dropBlocked`, `dropTarget`, the planner's swap pool. Nothing reads the snapshot's `from` for G-League decisions (grep: only `hawks-offseason.ts` and `hawks-offers.ts` use it). Not checked: whether production's newest My Team snapshot is a stand-in today.
 - **Affects:** Hawks; FODS; cloud (hourly G-League plan, `hawks-execute`); live
@@ -504,6 +521,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** two more page loads in the bad case; in the cloud they must fit inside the run's time limit.
 
 #### X-07: A save whose answer is lost or refused is never re-read, and it stops every later Hawks lineup until Kyle resolves it
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a save whose answer is lost, refused or for another period is settled by a re-read: all of it shown is confirmed with a warning, none of it is "not saved" with no hold, part of it or a failed re-read is the hold as before.
 - **Severity:** medium
 - **Confidence:** Verified — read `setLineup` and the executor; re-ran the scratch (Fantrax applies the change, the answer is dropped): `outcome failed, posted true ... calls: getTeamRosterInfo > preview > execute`, no re-read.
 - **Affects:** Hawks; Fantrax; cloud (`hawks-execute`, `hawks-execute-now`, then every `hawks-daily`); live
@@ -515,6 +533,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A re-read a moment before a slow write lands would say "not saved" and the next run would save again; that costs one extra push, since each run reads first.
 
 #### X-08: An unconfirmed FODS write (G-League bid, drop, two-way, free-agent offer) also stops the Fantrax lineup saves
+- **Fixed (Dec 22, PR 292 commit 4be5ad3, not merged; reported by the batch 4 thread):** built on the recommended answer to question 7, in its own commit that can be dropped: an exception on a FODS move's row holds only FODS moves, not the lineups.
 - **Severity:** medium
 - **Confidence:** Verified — read `openExceptions` (filters by league and blocking only, not by site) and the four raises.
 - **Affects:** Hawks; Fantrax and FODS; cloud; live
@@ -538,6 +557,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A genuinely odd row must stay readable: fail only when every row is skipped.
 
 #### X-10: A G-League auto raise or auto drop decided while Stop is on goes out by itself after Resume
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** Stop and blocking exceptions hold the auto raise and auto drop before they are recorded; moves that do go are journaled.
 - **Severity:** medium
 - **Confidence:** Verified — read `record()` and the executor; grep shows the only pause check in the file is the executor's; the reviewer's scratch check 2 re-run: with Stop on the row was recorded `submitted`, and after Resume it was still `submitted`.
 - **Affects:** Hawks; FODS (G-League bids and waives); cloud (`hawks-slack` hourly 6 AM-11 PM, `hawks-read` nightly, then `hawks-execute`); live (`autoRaise` and `autoSwap` are both true, one G-League bid was confirmed this month)
@@ -595,6 +615,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Is `FANTRAX_USER_AGENT` set on Trigger.dev (Production)?
 
 #### X-15: A bid is posted over the Hawks' own lead when the approved amount is above it
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** no bid is posted over the Hawks' own lead; a leading row is confirmed without a post.
 - **Severity:** low
 - **Confidence:** Verified by reading `placeGleagueBid`: "nothing to do" only when the Hawks lead at or above the amount; leading at less, the bid is posted.
 - **Affects:** Hawks; FODS; cloud executor; live
@@ -630,6 +651,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### R: Scheduling and reliability
 
 #### R-01: When Browserless is unavailable Kyle is told once, then skipped runs are silent for as long as that notice stays open
+- **Fixed (Dec 22, commit a441ae8; batch 2, not merged):** a Hawks plan run skipped for Browserless pushes on the first skip of each Pacific day and on a pre-tip run's last try, books one retry five minutes later (about one unit when it connects) and leaves a not-OK heartbeat. The notice is one per outage and closes when a Fantrax read or save goes through. The executor's skip, silent until now, raises the same non-blocking notice with one push.
 - **Severity:** high
 - **Confidence:** Verified — read `raiseException` (no new row or push while an open one has the same message), grep: nothing closes `browser-unavailable` (unlike `stale-sources`); the skip is recorded as a normal heartbeat so the watchdog is quiet; a returned skip is not retried. Not exercised live. The estimates in CLAUDE.md put Browserless use near 745-775 of 1,000 units a month, so running out is realistic.
 - **Affects:** Hawks; Fantrax; cloud (`hawks-daily`, and the executor); live
@@ -652,6 +674,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A day-old roster is used for the ceiling check (already allowed up to 30 hours); a stricter parser turns a quiet wrong read into a loud missed page.
 
 #### R-03: Nothing outside Trigger.dev tells Kyle when Trigger.dev itself has stopped
+- **Fixed (Dec 22, commit a3179bc; batch 2, not merged):** `scans-dispatch` leaves a heartbeat every 15 minutes and the site, which runs on Vercel, reads it: an amber chip on every page after 45 minutes without one and a red one after an hour, and `/api/cron/jobs-alive` (six daily Vercel crons) opens one non-blocking notice a day and rings the phones signed up to the app. The dispatcher closes the notice when it runs again. The push needs `CRON_SECRET` set on Vercel (SETUP §18); without it only the chip works. The push reaches the app's phones only: the site holds no Slack key.
 - **Severity:** high
 - **Confidence:** Verified — read `apps/worker/src/trigger/scans.ts:76-160` (the watchdog and the database-down push both run inside `scans-dispatch`); grep of `apps/web` for "heartbeat" found nothing; `apps/web/vercel.json` has no cron; the four workflows are all hand-started. The daily GM session runs outside Trigger.dev but does not check the jobs.
 - **Affects:** all three leagues; cloud; live
@@ -663,6 +686,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A false "jobs are dead" when the database is slow; keep the threshold generous.
 
 #### R-04: The 4 AM planner does not heal itself; a failed morning books nothing until Kyle restarts it
+- **Fixed (Dec 22, commit 76a8e92; batch 2, not merged):** `scans-dispatch` starts `daily-planner` again when it has not run by 5:15 AM PT or its newest run finished with errors: every 30 minutes, six tries a day at most, each with its own idempotency key. One push says when the day is whole again, and the watchdog's two planner warnings now say it is being retried. Starting a scheduled task by `tasks.trigger` was read from the SDK's source, not run against Trigger.dev.
 - **Severity:** high
 - **Confidence:** Verified — read `apps/worker/src/trigger/daily-planner.ts:31-34, 150-160`, `apps/worker/src/lib/watchdog.ts:147, 160-178`, `apps/worker/trigger.config.ts:12`; grep found no other starter of `daily-planner`. Scratch re-run: a warning at 5:30 AM on a weekday is held to 7:00 AM.
 - **Affects:** HypeSeason (T-90 ask, Sunday plan, lock checks, waiver run), Hawks (9:00 / 3:00 runs) if the run never starts, Gwinnett in season; cloud; live
@@ -674,6 +698,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A permanent error (wrong season setting) would be retried all day; cap the tries and keep one push per gap.
 
 #### R-05: Nothing counts Browserless units or warns before the 1,000 a month run out
+- **Partly fixed (Dec 22, commit c19a726; batch 2, not merged):** every connection opened through `connectBrowserless` is recorded when it closes (site, seconds, units), the calendar month's sum by site is on the System page, and the dispatcher pushes once at 70% and once at 90%. CLAUDE.md's tally now says what it leaves out. Not done: skipping optional reads past 90% (which reads to drop is your choice), and the meter has not been compared with Browserless's dashboard. It counts from the deploy on, by calendar month in UTC, and misses a connection whose job died before closing it.
 - **Severity:** high
 - **Confidence:** Likely — grep of `apps/worker/src` and `packages` found no code that sums connections or units per month (only `baseball-bid-watch` caps its own passes, `baseball-bid-watch.ts:94`); `connectBrowserless` (`browserless.ts:15-23`) rethrows any connect error with no special case for an exhausted plan. The arithmetic is CLAUDE.md's own. Real usage is only on Browserless's dashboard.
 - **Affects:** Hawks (Fantrax lineup saves, FODS reads and sends), Gwinnett (FODS), HypeSeason's cloud backup (Yahoo); cloud; live
@@ -712,6 +737,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** a false warning when Kyle turns the PC off on purpose; send it once per stretch.
 
 #### R-08: The lineup run dies if any one of six data files fails to download, including two it barely needs
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a failed download of the NBA schedule or rosters no longer ends the run: the database's newest copy (kept 3 days) stands in, and is named in the plan and on the stale-sources notice. Box scores, and having no injury data at all, still stop the run.
 - **Severity:** medium
 - **Confidence:** Verified — read `loadHawksSources` (six downloads in a row, no try around any) and `fetchBytes` (no retry, no stored copy); the cache is the run's own temporary disk.
 - **Affects:** Hawks; cloud; live
@@ -723,6 +749,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Planning on an older schedule copy on the rare day a game moved; show the copy's age.
 
 #### R-09: The pickups and G-League bid plans use My Team's last read whatever its age
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** if My Team is over 2 days old, no new bid, swap, drop, switch or pickup offer is planned; raises on approved bids still go.
 - **Severity:** medium
 - **Confidence:** Verified by reading: `planPickupRun` checks the age of the pool read only; `planGleagueRun` takes the newest My Team with no limit; only the drop check has the 48-hour limit.
 - **Affects:** Hawks; FODS; cloud; `fa_offer` (roster spots, payroll under apron #1) and new `gleague_bid` rows; live; each behind Approve
@@ -734,6 +761,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** No offers during a FODS read outage, which is the intent.
 
 #### R-10: A morning that proposes nothing because FODS could not be read looks exactly like a quiet morning
+- **Fixed (Dec 22, commit 96e90f1; batch 2, not merged):** the moves run judges its own market read: every target unread, more than half unread, the pending-bids page missed, or no target found three mornings in a row while AAA has live auctions raises one non-blocking notice with one push a day, closed by a later good read. More than half unread leaves the plan incomplete, so the day's two retries run (2-4 Browserless units on a bad morning). `baseball-rivals` and `baseball-bid-watch` are still not watched feeds.
 - **Severity:** medium
 - **Confidence:** Verified — grep: `readError` is set at `baseball-moves.ts:235` and used nowhere else in the worker or the site outside the planner's waiting line; the plan is saved `complete: true` whatever the market read held; the watchdog's feed list has `baseball-desk`, `baseball-moves`, `baseball-news`, `baseball-slack` and not `baseball-rivals` or `baseball-bid-watch`.
 - **Affects:** Gwinnett; FODS; cloud; the site; live
@@ -745,6 +773,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** One or two more Browserless units on a bad morning; a false alarm before free agency opens unless it is keyed on live auctions.
 
 #### R-11: The Hawks executor's scheduled fallback only runs 9:00 AM-7:45 PM
+- **Fixed (Dec 22, commit d3fcc7a; batch 2, not merged):** `scans-dispatch` starts the Hawks executor's own pass for a Hawks or Gwinnett move that has been approved for five minutes before 9 AM or after 8 PM PT, once per quarter hour. Slack sends are left to their own quiet hours; FODS bids and offers you approved in the evening now go out that evening.
 - **Severity:** medium
 - **Confidence:** Verified — `apps/worker/src/trigger/hawks-execute.ts:505` (`*/15 9-19`), `apps/worker/src/lib/auto.ts:31-40` (a failed start is only a warning), `scans.ts:133-141` (the round-the-clock sweep restarts waiting reads only). Scratch re-run: on Dec 25 2026 with a 9:00 AM tip the early run is booked for 8:30 AM. `hawks-slack` runs 6 AM-11 PM and can record an auto raise outside the executor's hours.
 - **Affects:** Hawks (Fantrax lineup saves, FODS G-League bids and offers), Gwinnett (FODS bids, pitches); cloud; live
@@ -779,6 +808,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** a few minutes less for Kyle to approve.
 
 #### R-14: The single pre-tip run can be timed off a player who cannot start
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** the pre-tip run is timed off the first player who could start, and the day's one booking is rebooked under the same key, never a second run. Not built: the optional second late check.
 - **Severity:** low
 - **Confidence:** Verified — read `hawksPreTipBooking` and its caller; `day.players` includes IR and ruled-out players, each with a tip-off.
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -825,6 +855,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Site-edited levels differ on purpose; the check must skip them or it rings daily.
 
 #### R-18: A push that every channel refuses is recorded and never sent again
+- **Fixed (Dec 22, commit 0bf75f6; batch 2, not merged):** the 15-minute sweep that releases held pushes also takes a ring-now push that was recorded with an error and never sent, from 5 minutes to 3 hours old, with the same claim and the same check that a decision is still open. The Slack DM gets one retry when its request got no answer at all (never after a timeout).
 - **Severity:** low
 - **Confidence:** Verified — `packages/db/src/notifications.ts:245-262` (the error is noted and thrown), `:273-280` (only held rows are retried), `packages/notify/src/slack.ts:76-104` (one retry, for a rate limit only), `packages/notify/src/push.ts:70` (it throws only when no channel delivered); production has 1 push subscription.
 - **Affects:** all leagues; cloud; live
@@ -836,6 +867,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A double ring if a send worked but its note failed; the held-push pattern already handles that.
 
 #### R-19: The lock check, HypeSeason's pre-lock reminder, is itself unwatched
+- **Fixed (Dec 22, commit cad6775; batch 2, not merged):** the lock check records a heartbeat under its booking's name and is a watched run with a five-minute grace, so one that did not finish is told at the next quarter hour, before the kickoff. The scheduled `hawks-execute` pass still leaves no heartbeat; `scans-dispatch` does (R-03). On the day of the deploy a check booked by the old code may be reported once as not finished.
 - **Severity:** low
 - **Confidence:** Verified — `apps/worker/src/lib/watchdog.ts:36` (the watched list has `plan-and-alert`, `hawks-daily`, `gwinnett-lineup` only), `apps/worker/src/trigger/lock-check.ts:28-31` (no heartbeat, two attempts).
 - **Affects:** HypeSeason; cloud; live
@@ -859,6 +891,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A league whose ruleset has no playoff weeks must keep today's behaviour.
 
 #### R-21: Time-critical delayed runs carry no expiry, so one that starts late acts as if on time
+- **Partly fixed (Dec 22, commit 7785c73; batch 2, not merged):** the planner gives each T-90 run and lock check a Trigger.dev `ttl` that ends at its kickoff (the ttl counts from the end of the delay, per Trigger.dev's docs; not run against Trigger.dev), and a lock check that starts after the lock returns quietly. The Hawks' pre-tip run and the 8:30 plans keep no expiry: started late, they still help the later games.
 - **Severity:** low
 - **Confidence:** Likely — grep found no `ttl` on any booking in `daily-planner.ts` or `hawks-daily.ts`; `apps/worker/src/lib/lock-check.ts:92` floors the minutes at 1. Not run against Trigger.dev. One thing that limits the harm: the lock check's buttons expire at the lock (`apps/worker/src/trigger/lock-check.ts:64-65`), and the executors refuse started games, so a late run misleads but saves nothing wrong.
 - **Affects:** HypeSeason, Hawks; cloud; live
@@ -894,6 +927,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### B: Bugs
 
 #### B-01: A G-League bid whose post got no answer is reported as "FODS refused the bid", nothing sent
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** a bid post with no answer is marked sent but unverified (an exception, never re-sent), not "refused".
 - **Severity:** medium
 - **Confidence:** Verified by reading `placeGleagueBid`: a thrown post becomes `{"error":"no answer: ..."}`, the reason becomes "FODS refused the bid: no answer: ...", and `posted` is false. The worker raises its "sent but not confirmed" exception only when `posted` is true. Not run (needs a browser stub).
 - **Affects:** Hawks; FODS; cloud executor; pushes; live
@@ -905,6 +939,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** One more exception row on a real timeout.
 
 #### B-02: Every plan and push says "(GTD at half)" but that is no longer the rule
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** the plan's line for a tagged player gives his real chance to play and its source, not "GTD at half".
 - **Severity:** low
 - **Confidence:** Verified — read `apps/worker/src/lib/hawks.ts:787` against `packages/planner/src/nba/expected.ts:28-43`.
 - **Affects:** Hawks; pushes and the site's plan text; live
@@ -916,6 +951,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### B-03: If Fantrax answers the roster read with another team, the run still plans and records moves from that team's roster
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a plan read that answers another team stops the run before anything is planned or recorded, with one notice; the next right read closes it.
 - **Severity:** low
 - **Confidence:** Verified — read `hawks-daily.ts:166-175` (only the opponents are corrected) and `:256` (the plan uses the read as is). No bad write is possible: the executor passes the registered team and `setLineup` refuses another team's read (`lineup.ts:155-161`).
 - **Affects:** Hawks; Fantrax; cloud and site
@@ -927,6 +963,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None on Fantrax.
 
 #### B-04: An unexpected error in the lineup step aborts everything else the executor pass does
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** an unexpected error in the executor's lineup step is logged and said once, and the other steps still run; a `FANTRAX_COOKIE` with no `name=value` pair is the sign-in stop, worded for a bad paste.
 - **Severity:** low
 - **Confidence:** Verified — read `hawks-execute.ts:309` (the lineup step is the only section without its own try/catch; the G-League, pickup, Gwinnett and Slack sections each have one), `:187-188` (unknown errors are rethrown) and `browser-transport.ts:121-122` (a cookie that parses to nothing throws a plain error).
 - **Affects:** Hawks and Gwinnett; cloud (`hawks-execute`)
@@ -1104,6 +1141,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** more slot moves per save, each one a change Kyle approves.
 
 #### O-03: One player too many on the bench (the usual state after a 2-for-1 trade) stops every lineup until Kyle resolves it by hand
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** one too many players on the bench no longer holds every lineup: the best lineup of the others is saved, the plan says ROSTER LIMIT and one push goes; an illegal-plan hold re-plans and closes itself on the next legal plan.
 - **Severity:** low
 - **Confidence:** Verified — my scratch run of `planDailyLineup` with 6 starters and 10 bench players: `errors [ 'Slot BN has 10 players; it holds 9.' ]`; read `hawks-daily.ts:111-118,330-344`: the blocking `illegal-plan` exception makes later runs return before they read Fantrax, so nothing can close it. He is pushed when it is raised and once a day after.
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -1130,6 +1168,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### H: Code health
 
 #### H-01: The planned day is never checked against the period Fantrax is showing
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** the period Fantrax's roster page shows is compared with the day planned, logged and kept on the snapshot. It refuses nothing.
 - **Severity:** low
 - **Confidence:** Verified — grep: `periodStartMs` / `periodEndMs` are parsed (`roster.ts:240-241`) and used nowhere. The scheduled runs (9 AM, 3 PM, pre-tip) are not affected.
 - **Affects:** Hawks; Fantrax; cloud; only a run started by hand with a date, or late at night
@@ -1196,6 +1235,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** One more Slack call an hour.
 
 #### H-07: Two FODS readers use a loose dollar parser that drops a minus sign and a K or M suffix
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** the G-League page and My Offers read money with FODS's strict parser.
 - **Severity:** low
 - **Confidence:** Verified for the parsing (read `gleague.ts:69-72` and `fa-offer.ts:47-50`; the reviewer's scratch output matches the regex). Likely for the effect: the recorded G-League page prints plain `$93,000` and its script formats with `toLocaleString`, and a row's high bid is taken first from the `openBid(...)` argument, not the cell (`gleague.ts:109`).
 - **Affects:** Hawks; FODS G-League bids and free-agent offers; cloud; live, behind Approve
@@ -1218,6 +1258,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Changing a key changes which stored rows match; run the name-join tests before and after.
 
 #### H-09: Kyle's G-League limits are in three places and the code's fallback values contradict him
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** every G-League limit must be in `front-office.json`; a missing one stops the plan with a push.
 - **Severity:** low
 - **Confidence:** Verified — read `packages/planner/src/nba/gleague.ts:300-318`, `leagues/hawks/front-office.json` `gLeague`, `leagues/autopilot.json:43-45`, `apps/worker/src/lib/hawks-gleague.ts:84`.
 - **Affects:** Hawks; FODS G-League bids; cloud; live, behind Approve
@@ -1364,6 +1405,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** a page parser to check on a real playoff page.
 
 #### U-05: Two pushes say something other than what happened
+- **Fixed (Dec 22, PR 293, not merged; reported by the batch 3 thread):** a CAPTCHA, bot check or 403 says the cookie may be fine and not to refresh it yet (still a stop); the unconfirmed-save push says it was sent and could not be confirmed, and why.
 - **Severity:** low
 - **Confidence:** Verified — read `fantraxSignInStop` (`hawks.ts:463-470`: one fixed body, "the Fantrax session cookie is stale"), `browser-transport.ts:87-92` and `api.ts:124` (a bot check or any 403 becomes the same sign-in stop), and `outcomePush` (`hawks-execute.ts:238`).
 - **Affects:** Hawks; Fantrax; pushes
@@ -1375,6 +1417,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### U-06: The G-League push says "to approve ... nothing is placed without it" for a raise that goes by itself
+- **Fixed (Dec 22, PR 292, not merged; reported by the batch 4 thread):** the push lists auto raises on their own and counts only the rest "to approve".
 - **Severity:** low
 - **Confidence:** Verified by reading `gleaguePlanPush` (the title and the line are built whenever the plan has a bid) and `planGleagueRun` (an auto raise is submitted and started at once, then the same push is sent). The reviewer's second point (the "let go" push while a row is open) follows from finding 3's wording at `gleague.ts:617` and `hawks-gleague.ts:463-467`.
 - **Affects:** Hawks; pushes; live

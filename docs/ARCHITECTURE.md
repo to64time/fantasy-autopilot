@@ -299,6 +299,20 @@ When a change alters what a section below says, update the section in the same c
   trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
+- **The Dec 22 audit's batch 2** (knowing when something is dead, `AUDIT.md`): `scans-dispatch` writes a
+  `job-heartbeat` each pass, and `@fa/db` `jobs-alive.ts` reads the newest (`jobsAlive`: late after 45 minutes,
+  stopped after 60); the site shows it as a chip (`lib/freshness.ts` `jobsChip`) and `/api/cron/jobs-alive` (Vercel
+  cron, `CRON_SECRET` bearer, a public path in `proxy.ts`) raises the non-blocking `jobs-stopped` notice and rings the
+  app, closed by the dispatcher's next pass (R-03). The dispatcher also: starts `daily-planner` again when its beat is
+  missing after 5:15 AM PT (`lib/planner-retry.ts`, R-04); counts the month's Browserless connections recorded by
+  `connectBrowserless` (`@fa/db` `browserless-use.ts`) and pushes at 70% and 90% (R-05); starts an executor pass for
+  an approved Hawks move waiting outside the hourly window (`lib/executor-sweep.ts`, R-11). `hawks-daily` retries a
+  run skipped for Browserless after 5 minutes and raises `browser-unavailable` (`blocks: false`) from 9 AM PT, and
+  `hawks-execute` does so for an approved save it could not send (`lib/hawks-skip.ts`, R-01). `claimHeldNotices` also
+  claims a ringing push that failed (`dueFailedRings`, R-18) and `postSlack` retries once on a network error. The lock
+  check runs in `withHeartbeat` and the watchdog watches it (R-19); T-90 and lock-check bookings carry a `ttl` to the
+  kickoff (`ttlUntil`, R-21). `baseball-moves` counts mornings with the market unread
+  (`lib/baseball-market-health.ts`, R-10).
 - **The Dec 22 audit's batch 1** (HypeSeason, `AUDIT.md`): `lib/bookings.ts` also books a full plan at 8:30 AM on a
   game day that is not a Sunday and at 6 PM the evening before an early kickoff (O-01), nothing once the NFL week is
   past the ruleset's last playoff week (`fantasySeasonOver`, R-20), and a late plan run starts four minutes after its
