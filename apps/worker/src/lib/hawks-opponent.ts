@@ -9,7 +9,7 @@
  *
  * 1. **Who the opponent is**: `periodOppnentTeamIds` of Kyle's own read, kept only when that read is his team (the
  *    league's `platformTeamId`) and only for ids that are other teams of the league. When the plan's own read answered
- *    another team, the opponents come from his newest archived read of his own team inside today's matchup period.
+ *    another team, the run stops before planning (`wrongTeamStop`, audit B-03): nothing is planned from it.
  * 2. **Their roster**: the newest verified read of that team on record within `FALLBACK_MAX_AGE_MS`: an archived
  *    `fantrax-roster` row (a past opponent or trade-partner read, whose answer named that team) or the team's players in
  *    the nightly league map (`hawks-league` `values`). The matchup then says which source and when it was read.
@@ -21,6 +21,26 @@ import { and, desc, eq, gte } from "drizzle-orm";
 const HAWKS = "hawks";
 /** An opponent roster older than this is not used: three nights covers a skipped sweep and a weekend of plan runs. */
 export const FALLBACK_MAX_AGE_MS = 72 * 3_600_000;
+
+/** The start of the notice's message: one open notice for it however often the next runs meet it. */
+export const WRONG_TEAM_NOTICE = "Fantrax's roster read answered another team";
+
+/**
+ * The stop when the plan's read is not Kyle's team (audit B-03): the plan, its moves and the site's Hawks card would all
+ * be built from someone else's roster, and every save would then fail at the executor's own team check. So nothing is
+ * planned or recorded: one notice with a push, closed by itself when a read names the Hawks again. Undefined when the
+ * read is his team, or when the registry names no team to check against.
+ */
+export function wrongTeamStop(roster: Pick<FantraxRoster, "teamId" | "teams">, myTeamId: string | null | undefined, date: string): { message: string; title: string; body: string } | undefined {
+  if (!myTeamId || roster.teamId === myTeamId) return undefined;
+  const name = roster.teams.find((t) => t.id === roster.teamId)?.name;
+  const got = name ? `${name} (team ${roster.teamId || "?"})` : `team ${roster.teamId || "?"}`;
+  return {
+    message: `${WRONG_TEAM_NOTICE} (${got}, not the Hawks' ${myTeamId}), so the ${date} plan was not made: nothing was planned or recorded from it. The next run reads again.`,
+    title: "Hawks: Fantrax answered another team",
+    body: `Fantrax's roster read for the ${date} plan answered ${got} instead of the Hawks, so no lineup was planned from it and nothing was saved. The next run reads again; if it keeps happening, the Fantrax cookie may belong to another account (docs/SETUP.md §8).`,
+  };
+}
 
 export interface CheckedOpponents {
   /** The opponents to read, in Fantrax's order, each another team of the league. */
@@ -65,23 +85,6 @@ function parsed(response: unknown): FantraxRoster | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * Kyle's opponents from his newest archived read of his own team taken on one of `dates` (today's matchup period, else
- * today), with that roster (the odds' own side): used when the plan's own read answered another team. Undefined when
- * none is on record.
- */
-export async function archivedOpponentIds(db: Db, input: { myTeamId: string; now: Date; dates: string[] }): Promise<{ ids: string[]; readAt: Date; roster: FantraxRoster } | undefined> {
-  for (const r of await archivedReads(db, input.now, 2 * 86_400_000)) {
-    if (r.payload.teamId !== input.myTeamId || r.payload.read === "opponent" || r.payload.read === "trade") continue;
-    if (!r.periodKey || !input.dates.includes(r.periodKey)) continue;
-    const roster = parsed(r.payload.response);
-    if (!roster || roster.teamId !== input.myTeamId) continue;
-    const checked = checkedOpponentIds(roster, input.myTeamId);
-    if (checked.ids.length) return { ids: checked.ids, readAt: r.fetchedAt, roster };
-  }
-  return undefined;
 }
 
 export interface FallbackRoster {

@@ -990,8 +990,9 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   skips a stream dropping a protected player (BUG-134).
 - **Hawks opponent fallback (Dec 6 2026, `apps/worker/src/lib/hawks-opponent.ts`):** the plan's opponents are kept
   only when its own read is the Hawks (`leagues.platformTeamId`) and each id is another team of the league
-  (`checkedOpponentIds`); a plan read that answered another team takes the opponents, and Kyle's side of the odds, from
-  his newest archived read inside today's matchup period (`archivedOpponentIds`). An opponent read Fantrax answers with
+  (`checkedOpponentIds`); a plan read that answered another team stops the run before planning (audit B-03,
+  `wrongTeamStop`): nothing is planned, recorded or pushed from it but one `fantrax-wrong-team` notice (no hold, closed by
+  itself when a read names the Hawks again). An opponent read Fantrax answers with
   another team (`TeamRosterUnsupportedError`) or that fails falls back, after the Browserless session closes (no units),
   to the newest verified roster of that team within 72 hours: an archived `fantrax-roster` row whose answer names him,
   or his players in the nightly `hawks-league` map (`fallbackOpponentRoster`); the matchup carries `rosterNote` (source

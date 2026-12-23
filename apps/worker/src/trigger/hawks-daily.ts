@@ -32,7 +32,7 @@ import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, type HawksMatchup, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, rosterInjuries, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../lib/hawks";
 import { hawksDpeFlags } from "../lib/hawks-dpe";
-import { archivedOpponentIds, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, pacificTime } from "../lib/hawks-opponent";
+import { WRONG_TEAM_NOTICE, checkedOpponentIds, fallbackNote, fallbackOpponentRoster, wrongTeamStop } from "../lib/hawks-opponent";
 import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { latestFinish, tankGameFor } from "../lib/hawks-tank";
 import { freeAgentPush } from "../lib/hawks-free-agents";
@@ -138,8 +138,6 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // of that team on record (lib/hawks-opponent.ts), after the session closes.
     const opponents: Array<{ id: string; roster?: FantraxRoster; rosterNote?: string; error?: unknown }> = [];
     let opponentProblem: string | undefined;
-    // Kyle's own side of the odds: this run's read, or his archived read when this run's answered another team.
-    let mySide: FantraxRoster | undefined;
     let periods: MatchupPeriod[] | { error: unknown } | undefined;
     // The Hawks' own Fantrax team (the registry's platformTeamId): a plan read answering another team is caught by it.
     const [registered] = await db.select({ teamId: leagues.platformTeamId }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
@@ -151,6 +149,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       roster = read.roster;
       // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
       await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
+      // Another team's read (audit B-03): nothing is planned, recorded or pushed from it (not even its news), one notice.
+      const wrong = wrongTeamStop(roster, myTeamId, date);
+      if (wrong) {
+        await fx.close();
+        fx = undefined;
+        logger.warn("hawks plan read answered another team: nothing planned", { got: roster.teamId, myTeamId });
+        await noticeOnce(db, { kind: "fantrax-wrong-team", message: wrong.message, dedupeOn: WRONG_TEAM_NOTICE, title: wrong.title, body: wrong.body });
+        return { skipped: "wrong-team", got: roster.teamId };
+      }
       // Real-NBA bad news about his players (Kyle, Nov 22 2026: "Bad news only"), from this read's news lines.
       try {
         const n = await nbaNewsPushes(db, { now, players: newsInRosterData(read.data), notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }) });
@@ -164,18 +171,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       } catch (e) {
         periods = { error: e };
       }
-      // Who Kyle plays: his own read's opponents, kept only when that read is his team and each is another team.
+      // Who Kyle plays: his own read's opponents (the read is his team, checked above), each another team of the league.
       const checked = checkedOpponentIds(roster, myTeamId);
-      let ids = checked.ids;
-      mySide = roster;
-      if (checked.wrongTeam && myTeamId) {
-        const period = periods && !("error" in periods) ? matchupPeriodFor(periods, date) : undefined;
-        const archived = await archivedOpponentIds(db, { myTeamId, now, dates: period?.dates ?? [date] });
-        ids = archived?.ids ?? [];
-        mySide = archived?.roster;
-        opponentProblem = `Fantrax's roster read answered team ${checked.wrongTeam}, not the Hawks${archived ? `; the opponents come from the Hawks' read of ${pacificTime(archived.readAt)}` : ", and no read of the Hawks this matchup period is on record to name the opponent"}`;
-        logger.warn("hawks plan read answered another team", { got: checked.wrongTeam, opponents: ids });
-      } else if (checked.dropped.length) {
+      const ids = checked.ids;
+      if (checked.dropped.length) {
         logger.warn("hawks opponent ids dropped", { dropped: checked.dropped, kept: ids });
         if (!ids.length) opponentProblem = `Fantrax listed no other team as the opponent (${checked.dropped.join(", ")})`;
       }
@@ -212,6 +211,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await fx?.close();
     }
     if (fx) logger.info("fantrax reads", { connections: fx.connections() });
+    if (myTeamId) await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "fantrax-wrong-team", `the ${date} run's read named the Hawks again (closed by itself)`).catch((e: unknown) => logger.warn("fantrax-wrong-team close failed", { error: (e as Error).message }));
     for (const o of opponents) {
       if (o.roster) continue;
       // Fantrax ignored the teamId (answered another team) or the read failed: the newest verified roster on record.
@@ -282,13 +282,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
       }
       const odds: HawksMatchup[] = [];
-      for (const o of mySide ? opponents : []) {
+      for (const o of opponents) {
         if (!o.roster) {
           logger.warn("hawks matchup skipped", { opponentId: o.id, error: (o.error as Error)?.message });
           continue;
         }
         try {
-          odds.push(hawksMatchup(mySide!, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
+          odds.push(hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
         } catch (e) {
           logger.warn("hawks matchup skipped", { opponentId: o.id, error: (e as Error).message });
         }
