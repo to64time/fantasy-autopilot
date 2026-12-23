@@ -46,6 +46,7 @@ import { pacificHour } from "@fa/autopilot";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { BASEBALL_SLACK_DIGEST_KIND } from "./baseball-slack";
 import { repoFile } from "./env";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_DESK_EXCEPTION = "baseball-desk-failed";
 /** Days the desk's own snapshots are kept (the newest of each kind always). */
@@ -85,7 +86,7 @@ export function deskStartKey(now: Date, config: Pick<BaseballDeskSettings, "read
 /** Hours after `readAfterHour` in which a morning with no stored read is tried again (4 starts at most a day). */
 export const DESK_RETRY_HOURS = 3;
 
-const pacificDayOf = (now: Date) => now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const pacificDayOf = pacificDay;
 
 /** Whether a desk read of today's Pacific day is stored (its `periodKey` is the day it was read for). */
 export async function deskReadStoredToday(db: Db, now: Date): Promise<boolean> {

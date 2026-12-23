@@ -46,14 +46,13 @@ import { mlbValues } from "./baseball-report";
 import { getBaseball } from "./baseball-desk";
 import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-slack";
 import { repoFile } from "./env";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_DRAFT_KIND } from "@fa/planner/mlb-draft-day";
 export const BASEBALL_DRAFT_TASK = "baseball-draft";
 
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
-const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const HOUR = 3_600_000;
 /** The desk's read of the room stands this long (a morning read is the day's). */
 const DESK_ROOM_MAX_AGE_MS = 36 * HOUR;

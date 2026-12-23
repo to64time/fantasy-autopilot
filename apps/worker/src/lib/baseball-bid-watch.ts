@@ -25,14 +25,13 @@ import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { rostersWithDivision } from "./baseball-rivals";
 import { repoFile } from "./env";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_BID_WATCH_KIND } from "@fa/planner/mlb-bid-watch";
 export const BASEBALL_BID_WATCH_TASK = "baseball-bid-watch";
 /** The actor of a withdrawn ask (never Kyle's: the planner asks again, as it would not after his own no). */
 export const BID_WATCH_ACTOR = "planner:baseball-bid-watch";
 const GWINNETT = "gwinnett";
-const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 /** Older roster reads looked through for a division team the newest one missed (the rival tracker's rule). */
 const ROSTER_READS_BACK = 4;
 

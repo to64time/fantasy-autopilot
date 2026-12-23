@@ -43,6 +43,7 @@ import { BASEBALL_NEWS_KIND, type BaseballNews, type NewsConfig, type WatchCandi
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
 import { GWINNETT, gwinnettLineupConfig, gwinnettRates } from "./gwinnett";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_NEWS_KIND } from "@fa/planner/mlb-news";
 export const BASEBALL_NEWS_TASK = "baseball-news";
@@ -50,7 +51,6 @@ export const BASEBALL_NEWS_TASK = "baseball-news";
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
 const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const pacificTime = (d: Date) => d.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** The morning read waits for the desk's read (Gwinnett's roster) until this Pacific time, then goes without it. */

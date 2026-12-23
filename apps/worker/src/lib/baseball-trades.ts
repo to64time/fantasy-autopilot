@@ -58,6 +58,7 @@ import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
 import { deadlinePitches } from "./baseball-deadline";
 import { DRAFT_PITCH_HOURS, draftPitchStillGood, draftPitches } from "./baseball-draft";
+import { pacificDay } from "@fa/core";
 
 export const GWINNETT = "gwinnett";
 export { BASEBALL_TRADE_AGENT_KIND, BASEBALL_TRADE_TALKS_KIND };
@@ -66,7 +67,6 @@ export const PICK_HOURS: readonly [number, number] = [9, 19];
 /** How Kyle's Slack is named in the pushes. */
 const WHERE = "your AAA Slack";
 
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const pacificHour = (d: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d));
 
 /** `leagues/baseball/trade-offers.json` (the trade finder's offer sheet). Throws when unreadable. */

@@ -24,6 +24,7 @@ import { z } from "zod";
 import { type BaseballCalendar, type BaseballDeskRead, type BaseballRosterPage, type BaseballRosterPlayer, type BaseballStandings, type BaseballStandingsRow, calendarDay, money } from "./desk";
 import { type MlbValue, type MlbValuesFile, bestLineup, bestPar, leagueFarms, onTeamIn, playerNameKey, valueOf } from "./strength";
 import { type TradeSheet, type TradeSheetOffer, parseTradeProtections } from "./trade-agent";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_DEADLINE_KIND = "baseball-deadline";
 export const MLB_DYNASTY_FILE = (season: number) => `fixtures/models/mlb-dynasty-${season}.json`;
@@ -96,9 +97,7 @@ export interface MlbDynastyFile {
 
 /* ------------------------------------------------------------ helpers ------------------------------------------------------------ */
 
-const TZ = "America/Los_Angeles";
 const DAY = 86_400_000;
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });

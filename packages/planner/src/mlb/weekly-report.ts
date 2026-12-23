@@ -13,6 +13,7 @@
 import { type BaseballActivity, type BaseballDeskRead, type BaseballDeskSlackPost, type BaseballPageState, type BaseballRosterPage, type BaseballTableRow, calendarDay, gist, money } from "./desk";
 import { type Farm, HIT_SLOTS, type MlbValuesFile, type TeamStrength, bestPar, leagueFarms, leagueStrength, onTeamIn, valueOf } from "./strength";
 import type { ReportMove } from "../weekly-report";
+import { pacificDay } from "@fa/core";
 
 export const GWINNETT_REPORT_KIND = "baseball-weekly-report";
 
@@ -88,7 +89,6 @@ export interface GwinnettReport {
 
 const TZ = "America/Los_Angeles";
 const WEEK_MS = 7 * 86_400_000;
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: iso.length === 10 ? "UTC" : TZ });
 const shortWhen = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ });
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;

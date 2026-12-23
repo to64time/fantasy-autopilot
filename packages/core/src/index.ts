@@ -169,6 +169,11 @@ export function strictNumber(raw: unknown): number | "missing" | "invalid" {
   return Number.isFinite(n) ? n : "invalid";
 }
 
+/** The calendar day in Pacific time ("YYYY-MM-DD"). The one copy (audit H-15: 17 files each had their own). */
+export function pacificDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
 /**
  * A moment as Kyle reads it: Pacific time, "Dec 14, 9:05 AM PST" (PDT in summer). For ledger notes, console lines and
  * anything else written for him; the instant itself stays an ISO string or a Date wherever code reads it (audit B-39).
