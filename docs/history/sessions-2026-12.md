@@ -6,6 +6,44 @@ entries as they were written.
 
 ---
 
+## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
+- Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and
+  dry runs only, no merge, no deploy, no cloud job touched). Nine commits: R-03, R-04, R-01, R-05, R-11, R-18, R-19,
+  R-21, R-10. New: `packages/db/src/jobs-alive.ts` and `browserless-use.ts`; the worker's `lib/planner-retry.ts`,
+  `hawks-skip.ts`, `executor-sweep.ts`, `baseball-market-health.ts`; the site's `/api/cron/jobs-alive` and six daily
+  crons in `apps/web/vercel.json`; SETUP §18 (`CRON_SECRET`).
+- Partly fixed, on purpose: R-05 (nothing is switched off past 90%: which reads go first is Kyle's choice) and R-21
+  (the Hawks' pre-tip run keeps no expiry).
+- `pnpm check`: typecheck and lint clean; 3,465 of 3,469 tests passed, 3 skipped and one failed
+  (`hawks-held.test.ts`, which still expected no notice when Fantrax is busy: R-01 now raises one that holds nothing).
+  The test was updated and its file re-run: 10 of 10 pass.
+- Kyle, 8:24 PM PST, to the coordinator's post asking to merge PRs 291 and 292, deploy and restart the PC loop: "yes
+  merge and deploy". The two were merged into a local copy of main and checked together first (3,443 pass), then
+  merged (main e55f09f). The PC's loop was restarted on it at 8:38 PM (`apps\pc-executor\restart-loop.cmd`, its first
+  Windows run) and the jobs deployed from the PC at 8:41 PM as 20261223.2. The first deploy try stopped with "Project
+  not found": `TRIGGER_PROJECT_REF` is in no file on the PC; the logged-in CLI lists it (SETUP §2 now says so).
+- Batch 2 then went onto the thread's branch from the new main (one import conflict with PR 292 in
+  `hawks-execute.ts`) as PR 296; `pnpm check` passed there: 341 files, 3,490 tests.
+- Batch 9 (cleanup), on the local branch `audit-batch-9` until PR 296 merges: D-22, R-17, H-02, H-12, D-23 fixed;
+  D-08, X-14, H-13, H-15, H-11 partly; R-15 is covered by R-01. Not built, each for a stated reason in `AUDIT.md`:
+  D-09, D-27, X-05, P-01, U-03, O-02, U-04, H-08, H-14, O-04.
+- `AUDIT.md` also marks the other threads' reports: batch 4 and X-08 (PR 292), batch 3 (PR 293; D-11 not built,
+  it waits on Kyle's answer about stale injury data), batch 5 (PR 294), batch 8 (PR 295) and batches 6 and 7 (PR 297;
+  U-08 and U-09 not built).
+
+---
+
+## Audit batch 8 (Gwinnett in-season lineups, before Mar 24) — Tue Dec 22, 2026, about 7:15-8:45 PM PST: the branch `claude/project-thread-c5ygmo`
+- Kyle, Dec 22 2026 (to the audit's summary): "yes lets fix it all"; his Stage 2 rules (one commit per finding, tests
+  and dry runs only, stop when a fix grows, never merge or deploy). Batch 8 of AUDIT.md (Dec 22): X-04, H-16, D-18,
+  R-12, D-19, D-20, D-21, R-23, H-17, H-10, X-13, D-28, one commit each.
+- Left for the answers the audit thread carries: D-21's whole-lineup lock (Justin), X-13's move date (Memphis), H-10's
+  1 SP or 2 (Justin), D-28's walk-away cap (Kyle).
+- Bigger than the audit said, so not done: H-17's rebuild of `leagues/baseball/day-rates-2027.json` from the Dec 17
+  tables (a median 37 points less a player, 17 tests pin the Dec 11 numbers, 94 rostered players drop out, 8 of them
+  Gwinnett's minor leaguers). The rates stay; a check tells Kyle from Feb 1 while they are older than the values.
+- Nothing ran against a live site; `pnpm check` in the container before the PR.
+
 ## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
 - Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:
   "Everything that is live". Stage 1: 12 reviewers and 6 separate verifiers; `AUDIT.md` replaced the Dec 17 report

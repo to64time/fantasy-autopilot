@@ -15,8 +15,19 @@ import { type DeskDecisionRecord, type DpeRecord, type HoldChoiceRecord, type Le
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
-/** The move types the site's ladder covers. */
+/** The move types the site's ladder covers for the NFL league. */
 export const LADDER_TYPES = ["set_lineup", "move_to_ir", "add", "drop", "add_drop", "waiver_claim"] as const satisfies readonly ActionType[];
+/** The baseball team's moves the site can turn off or back to Approve (Dec 11 2026: the offseason autopilot's). */
+export const MLB_LADDER_TYPES = ["fa_bid", "tender", "restructure"] as const satisfies readonly ActionType[];
+
+/**
+ * The move types a league's ladder covers, by its sport: the Hawks only lineups (every other move is a cap move Kyle
+ * makes), a baseball league its offseason moves, the NFL league all six; any other sport none. The Settings page shows
+ * these and `updateLadder` saves only these (audit B-07: the save knew the NFL list only).
+ */
+export function ladderTypesFor(sport: string): readonly ActionType[] {
+  return sport === "nba" ? ["set_lineup"] : sport === "nfl" ? LADDER_TYPES : sport === "mlb" ? MLB_LADDER_TYPES : [];
+}
 /** Positions a pickup suggestion can be hidden for. */
 export const PICKUP_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 
@@ -37,14 +48,14 @@ export class SettingsError extends Error {
 export async function editLeagueSettings<T>(
   db: Db,
   leagueId: string,
-  edit: (current: LeagueSettings) => { next?: LeagueSettings; result: T },
+  edit: (current: LeagueSettings, league: { sport: string }) => { next?: LeagueSettings; result: T },
   missing: (leagueId: string) => Error = (id) => new SettingsError(`league ${id} is not in the database`),
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await boundWaits(tx);
-    const [row] = await tx.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
+    const [row] = await tx.select({ settings: leagues.settings, sport: leagues.sport }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
     if (!row) throw missing(leagueId);
-    const { next, result } = edit(row.settings ?? {});
+    const { next, result } = edit(row.settings ?? {}, { sport: row.sport });
     if (next) await tx.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
     return result;
   });
@@ -61,18 +72,21 @@ function stamp(next: LeagueSettings, part: "automation" | "preferences", keys: r
 }
 
 /**
- * Set move types' levels from the site. Every type named must be on the ladder and every level one the site may set,
- * or nothing is written. A type set here also leaves the after-first-save block: Kyle's newest choice wins over a
- * level still waiting on the first confirmed save.
+ * Set move types' levels from the site. Every type named must be on the league's ladder (`ladderTypesFor` its sport)
+ * and every level one the site may set, or nothing is written. A type set here also leaves the after-first-save block:
+ * Kyle's newest choice wins over a level still waiting on the first confirmed save.
  */
 export async function updateLadder(db: Db, leagueId: string, levels: Partial<Record<string, string>>, actor: string, now: Date = new Date()): Promise<LeagueSettings> {
   const entries = Object.entries(levels);
-  for (const [type, level] of entries) {
-    if (!(LADDER_TYPES as readonly string[]).includes(type)) throw new SettingsError(`${type.replace(/_/g, " ")} is not on the ladder: trades and cap moves are always yours`);
-    if (level === "auto") throw new SettingsError("automatic is set in a chat, not on the site");
-    if (!(SITE_LEVELS as readonly string[]).includes(level ?? "")) throw new SettingsError(`"${level}" is not a level the site can set`);
-  }
-  return editLeagueSettings(db, leagueId, (current) => {
+  return editLeagueSettings(db, leagueId, (current, league) => {
+    // The league's sport names its ladder, read with the row's lock (no unlocked read first: BUG-050). A throw here
+    // writes nothing.
+    const ladder: readonly string[] = ladderTypesFor(league.sport);
+    for (const [type, level] of entries) {
+      if (!ladder.includes(type)) throw new SettingsError(`${type.replace(/_/g, " ")} is not on the ladder: trades and cap moves are always yours`);
+      if (level === "auto") throw new SettingsError("automatic is set in a chat, not on the site");
+      if (!(SITE_LEVELS as readonly string[]).includes(level ?? "")) throw new SettingsError(`"${level}" is not a level the site can set`);
+    }
     if (!entries.length) return { result: current };
     const next: LeagueSettings = { ...current, automation: { ...current.automation } };
     const after = { ...current.automationAfterFirstSave };

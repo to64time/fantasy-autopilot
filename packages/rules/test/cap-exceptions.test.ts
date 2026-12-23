@@ -41,12 +41,15 @@ describe("the full mid-level as a trade exception (Pg. 9; Kyle: \"Legal if MLE u
     expect(r.sides[1].exception).toEqual({ kind: "mle", amount: 12 * M, players: ["X"], known: false });
     expect(r.sides[1].rule).toContain("X ($12M) under its mid-level as a trade exception (if $12M of it is unused), no salary matched");
     expect(notes(r).some((t) => t.startsWith("Buyers: legal if its mid-level has at least $12M unused") && t.includes("the full MLE is $15.044M"))).toBe(true);
+    // The condition is marked as one, so a pitch carries it on (audit D-16).
+    expect(r.findings.filter((f) => f.condition).map((f) => f.team)).toEqual(["Buyers"]);
     // Read and too small: illegal.
     expect(check(a, { ...b, mle: { unused: 10 * M, known: true } }).sides[1].verdict).toBe("illegal");
     // Read and big enough: legal, no condition.
     const known = check(a, { ...b, mle: { unused: 15_044_000, known: true } });
     expect(known.sides[1].verdict).toBe("legal");
     expect(notes(known).some((t) => t.startsWith("Buyers takes X under its mid-level"))).toBe(true);
+    expect(known.findings.some((f) => f.condition)).toBe(false);
   });
 
   it("only under the luxury tax line, judged on the payroll after the trade", () => {

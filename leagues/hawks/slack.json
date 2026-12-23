@@ -1,6 +1,10 @@
 {
   "note": "The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). `owners`: a Slack user id, handle or display name -> the Fantrax team id, only by Kyle's word, for an owner whose Slack name does not match his franchise on its own (the parser matches a name that contains the whole franchise name or exactly one franchise nickname; anything else is listed as unmatched, never guessed). `notTeams`: a Slack account that is no franchise (the league's news feed, an agent) -> what it is, by Kyle's word; its posts stay in the talk but are never matched to a team or listed as unmatched. `nicknames`: a short name the owners use -> the player's full name as the rosters spell it; add one only when it is beyond doubt.",
   "workspace": "thedynastyassociation.slack.com",
+  "workspaceId": "T022S1CA466",
+  "workspaceIdNote": "The Dynasty Association's team id (Slack's auth.test team_id), from the \"Hawks front office\" app made in it (docs/history/sessions-2026-10.md). The hourly read and the sender refuse a token for any other workspace (audit Dec 22 2026, H-06).",
+  "notWorkspaces": ["T04N19DPL3U"],
+  "notWorkspacesNote": "The baseball league's workspace (AAA; leagues/baseball/slack.json): its tokens are never the Hawks'.",
   "owners": {
     "U06UVC6L927": "z76sg6tsmo1jpsti",
     "U05371EPR0W": "nc9617e5mo1jpsti",

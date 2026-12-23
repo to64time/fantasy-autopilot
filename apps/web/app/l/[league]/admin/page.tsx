@@ -5,11 +5,11 @@ import { adminView, askTier } from "@/lib/admin-desk";
 import { leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
+import { pacificDay } from "@fa/core";
 
 export const dynamic = "force-dynamic";
 
 const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const pacificDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
 const STATUS_TAG: Record<string, { text: string; tone: string }> = { open: { text: "Not asked", tone: "warn" }, asked: { text: "Asked", tone: "" }, settled: { text: "Settled", tone: "good" }, dropped: { text: "Dropped", tone: "" } };
 
 /**

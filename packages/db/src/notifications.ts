@@ -9,7 +9,7 @@
  * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
  */
 import { randomUUID } from "node:crypto";
-import { getTableColumns, and, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { getTableColumns, and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { raiseException, resolveException } from "./exceptions";
 import { editLeagueSettings, SettingsError } from "./site-settings";
@@ -279,6 +279,34 @@ export async function dueHeldNotices(db: Db, now: Date = new Date()): Promise<No
     .orderBy(notifications.createdAt);
 }
 
+/** A push meant to ring at once that every channel refused is tried again by the sweep for this long (audit R-18). */
+export const FAILED_RING_RETRY_MS = 3 * 3_600_000;
+/** ... and not in its first minutes: the job that sent it may still be retrying it itself. */
+export const FAILED_RING_WAIT_MS = 5 * 60_000;
+
+/**
+ * Pushes that were to ring at once and that no channel took (audit R-18): recorded with their error, never marked
+ * sent, and until Dec 22 2026 never tried again, so "Approve this bid" could stay in the inbox unrung while Slack and
+ * the app's push service both had a bad minute. The sweep that releases held pushes now takes these too, for three
+ * hours, with the same claim (`held_until`, unused on a ring row, is the claim's clock).
+ */
+export async function dueFailedRings(db: Db, now: Date = new Date()): Promise<Notification[]> {
+  return db
+    .select()
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.delivery, "ring"),
+        isNull(notifications.sentAt),
+        isNotNull(notifications.error),
+        or(isNull(notifications.heldUntil), lte(notifications.heldUntil, now)),
+        gte(notifications.createdAt, new Date(now.getTime() - FAILED_RING_RETRY_MS)),
+        lte(notifications.createdAt, new Date(now.getTime() - FAILED_RING_WAIT_MS)),
+      ),
+    )
+    .orderBy(notifications.createdAt);
+}
+
 /** How long a release keeps the held pushes it claimed: one that dies before sending leaves them to a sweep after this. */
 export const HELD_CLAIM_MS = 10 * 60_000;
 
@@ -291,15 +319,27 @@ export const HELD_CLAIM_MS = 10 * 60_000;
  * rows are due again when the claim runs out. Each row comes back with the `heldUntil` it had before the claim.
  */
 export async function claimHeldNotices(db: Db, now: Date = new Date()): Promise<Notification[]> {
-  const due = await dueHeldNotices(db, now);
-  if (!due.length) return [];
-  const claimed = await db
-    .update(notifications)
-    .set({ heldUntil: new Date(now.getTime() + HELD_CLAIM_MS) })
-    .where(and(inArray(notifications.id, due.map((n) => n.id)), eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now)))
-    .returning();
-  const mine = new Set(claimed.map((c) => c.id));
-  return due.filter((n) => mine.has(n.id));
+  const held = await dueHeldNotices(db, now);
+  // The pushes that were to ring at once and reached no channel (audit R-18), claimed the same way.
+  const rings = await dueFailedRings(db, now);
+  if (!held.length && !rings.length) return [];
+  const until = new Date(now.getTime() + HELD_CLAIM_MS);
+  const claimed = held.length
+    ? await db
+        .update(notifications)
+        .set({ heldUntil: until })
+        .where(and(inArray(notifications.id, held.map((n) => n.id)), eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now)))
+        .returning()
+    : [];
+  const claimedRings = rings.length
+    ? await db
+        .update(notifications)
+        .set({ heldUntil: until })
+        .where(and(inArray(notifications.id, rings.map((n) => n.id)), eq(notifications.delivery, "ring"), isNull(notifications.sentAt), or(isNull(notifications.heldUntil), lte(notifications.heldUntil, now))))
+        .returning()
+    : [];
+  const mine = new Set([...claimed, ...claimedRings].map((c) => c.id));
+  return [...held, ...rings].filter((n) => mine.has(n.id));
 }
 
 /** A claimed held push that was not sent is due again at once (the next sweep retries it), its error noted. */

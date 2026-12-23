@@ -142,7 +142,9 @@ export class BrowserFantraxTransport implements FantraxTransport {
       return await sent;
     } catch (e) {
       // The connection dropped or the in-page fetch gave up: no answer. Named, so a read or a preview that ends this way
-      // is not taken for Fantrax refusing the lineup (audit BUG-115); a write may still have left.
+      // is not taken for Fantrax refusing the lineup (audit BUG-115); a write may still have left. The page is dropped
+      // (audit X-07): the next call, the re-read that settles a save, opens a fresh one instead of the dead one.
+      await this.close();
       throw new FantraxTransportError(`no answer from the Browserless browser: ${(e as Error).message}`);
     }
   }

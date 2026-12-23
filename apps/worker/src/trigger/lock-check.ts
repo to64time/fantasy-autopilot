@@ -7,11 +7,12 @@
 import { logger, task } from "@trigger.dev/sdk";
 import { isPaused, openExceptions, openPostgres } from "@fa/db";
 import { composeAlert } from "@fa/notify";
-import { T_MINUS_MINUTES } from "../lib/bookings";
+import { T_MINUS_MINUTES, lockCheckReason } from "../lib/bookings";
 import { cloudMode } from "../lib/cloud-browser";
 import { env } from "../lib/env";
 import { lineupAtLock, lockCheckPush } from "../lib/lock-check";
 import { databaseDown, push, pushDirect } from "../lib/push";
+import { withHeartbeat } from "../lib/watchdog";
 import { armYahooWake, yahooCloudCannot } from "../lib/yahoo-wake";
 
 export interface LockCheckPayload {
@@ -23,17 +24,31 @@ export interface LockCheckPayload {
   slot: string;
   /** The final check, 10 minutes before the lock: speaks only for a lineup still waiting or approved but not saved. */
   final?: boolean;
+  /** The booking's name (`lockCheckReason`); a check booked before Dec 22 2026 carries none and derives the same. */
+  reason?: string;
 }
 
 export const lineupLockCheck = task({
   id: "lineup-lock-check",
   machine: "micro",
   retry: { maxAttempts: 2 },
-  run: async (payload: LockCheckPayload) => {
+  // A heartbeat after each check that returns (audit R-19): the watchdog tells Kyle when the reminder itself failed.
+  run: async (payload: LockCheckPayload) =>
+    withHeartbeat({ task: "lineup-lock-check", leagueId: payload.leagueId, reason: payload.reason ?? lockCheckReason(payload.slot, payload.final === true), databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d) }, () => runLockCheck(payload)),
+});
+
+async function runLockCheck(payload: LockCheckPayload) {
+  {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const now = new Date();
       const lockAt = new Date(payload.lockAt);
+      // Started after the lock (a platform delay the run's expiry did not catch): the slot has locked, the buttons have
+      // expired, and "1 minute to lock" would be false (audit R-21). Quiet; the lineup's own outcome pushes say the rest.
+      if (now.getTime() >= lockAt.getTime()) {
+        logger.warn("lock check started after the lock; nothing sent", { league: payload.leagueId, slot: payload.slot, lockAt: payload.lockAt });
+        return { check: "locked", pushed: false };
+      }
       // The T-90 ran 90 minutes before the lock; a few minutes' margin for a late start.
       const since = new Date(lockAt.getTime() - (T_MINUS_MINUTES + 10) * 60_000);
       let check: Awaited<ReturnType<typeof lineupAtLock>>;
@@ -86,5 +101,5 @@ export const lineupLockCheck = task({
     } finally {
       await close();
     }
-  },
-});
+  }
+}

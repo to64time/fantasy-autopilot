@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { loadPolicy } from "@fa/autopilot";
 import { actions, autopilotDecisions, leagues, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import type { BrainstormIdea } from "@fa/planner";
+import { type BrainstormIdea, pacificDay } from "@fa/planner";
 import type { BrainstormSnapshot } from "../src/lib/hawks-brainstorm";
 import { deadlinePitches } from "../src/lib/hawks-deadline";
-import { PITCH_HELD, PITCH_NOT_SENT } from "../src/lib/pitch-send";
+import { PITCH_HELD, PITCH_NOT_SENT, recordPitch } from "../src/lib/pitch-send";
 import { deadlinePitch, journalPitches, ownerStates, pickPitches, pitchJudgedAt, pitchMessage, pitchVersion, recentPitchKeys, teamsHeld } from "../src/lib/trade-agent";
 import { pitchFocus } from "../src/lib/trade-market";
 
@@ -43,6 +43,15 @@ describe("the trade agent's pitches", () => {
     expect(p.map((x) => x.ideaKey)).toEqual(["a", "f", "g"]);
     expect(p[0]!.get).toEqual(["2028 1st"]);
     expect(p[0]!.message).toBe("Would you do Player kuz for 2028 1st?");
+  });
+  it("carries a legal's condition (their mid-level unused) on to the pitch, a deadline target's too (audit D-16)", () => {
+    const cond = "MIN: legal if its mid-level has at least $12M unused";
+    const i = idea("a", "min", "kuz", 5);
+    const withCond = { ...i, versions: i.versions.map((v) => (v.label === "expected" ? { ...v, salary: { verdict: "legal" as const, note: cond, condition: cond } } : v)) } as BrainstormIdea;
+    expect(pickPitches([withCond], new Set())[0]!.condition).toBe(cond);
+    expect(pickPitches([i], new Set())[0]!.condition).toBeUndefined();
+    const t = deadlinePitch({ teamId: "min", team: "Minnesota Timberwolves", price: "ask", give: ["Deandre Ayton"], get: ["Jerami Grant"], key: "deadline|deandre ayton|min|ask", state: "due", why: "", from: "2026-12-07", check: { verdict: "legal", note: cond, condition: cond } }, "Deandre Ayton");
+    expect(t.condition).toBe(cond);
   });
   it("skips an idea pitched in the last week and a loss for the Hawks", () => {
     const p = pickPitches([idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4, { me: -0.1 }), idea("c", "phx", "ach", 3)], new Set(["a"]));
@@ -153,6 +162,50 @@ describe("the per-owner pitch limits (audit B-22)", () => {
     // ...and once they have passed, the idea that was held is pitched.
     const later = new Date("2026-12-11T00:00:00Z"); // 4 PM PST, Dec 10: more than 48 hours after the send
     expect(teamsHeld(policy, await ownerStates(db, later), later).has("den")).toBe(false);
+    await close();
+  });
+
+  it("counts every message to the owner as the last one: a reply sent as Kyle, a send that may have gone out, Kyle's own DM post (audit D-26)", async () => {
+    const { db, close } = await setup();
+    const base = { channel: "slack-dm" as const, to: "D0DENVER01", teamId: "den", team: "DEN", give: [], get: [] };
+    // A counter reply to Denver Slack confirmed at 1 PM PST: a message, though not a pitch.
+    const reply = await recordPitch(db, { payload: { ...base, text: "That's more than I can do.", ideaKey: "reply:D0DENVER01:1.1", replyTo: "D0DENVER01:1.1", reply: "decline" }, day: "2026-12-08", outcome: "ask", now: NIGHT, explanation: "x", actor: "counter-autopilot" });
+    await transition(db, { actionId: reply.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    await transition(db, { actionId: reply.action.id, from: "submitted", to: "confirmed", actor: "executor:slack", platformRef: `D0DENVER01:${Date.parse("2026-12-08T21:00:00Z") / 1000}.000100` });
+    // A pitch to Minnesota whose send ended "posted, maybe" (the database's clock dates it): it may have reached him.
+    const maybe = await recordPitch(db, { payload: { ...base, to: "D0MINNES01", teamId: "min", team: "MIN", text: "Would you do X for Y?", ideaKey: "m1" }, day: "2026-12-08", outcome: "ask", now: NIGHT, explanation: "x" });
+    await transition(db, { actionId: maybe.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    const before = Date.now() - 1000;
+    await transition(db, { actionId: maybe.action.id, from: "submitted", to: "failed", actor: "executor:slack", note: "posted, maybe: Slack did not answer. It may have been sent, so it is not sent again: check the DM with MIN's owner" });
+    const after = new Date(Date.now() + 1000);
+    // A pitch that failed before anything went out is no message.
+    const never = await recordPitch(db, { payload: { ...base, to: "D0PHOENIX1", teamId: "phx", team: "PHX", text: "Would you do Z for W?", ideaKey: "p1" }, day: "2026-12-08", outcome: "ask", now: NIGHT, explanation: "x" });
+    await transition(db, { actionId: never.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    await transition(db, { actionId: never.action.id, from: "submitted", to: "failed", actor: "executor:slack", note: "Slack would not open the DM, nothing sent: channel_not_found" });
+    // Kyle's own post in his DM with Toronto at 4 PM PST, typed by him.
+    const talk = { posts: [{ id: "D0TORONT01:1.2", at: "2026-12-09T00:00:00Z", channel: { id: "D0TORONT01", kind: "dm" }, mine: true, withTeamId: "tor" }, { id: "D0TORONT01:1.1", at: "2026-12-09T01:00:00Z", channel: { id: "D0TORONT01", kind: "dm" }, mine: false, withTeamId: "tor" }] } as never;
+    const evening = new Date("2026-12-09T02:00:00Z"); // 6 PM PST, Dec 8
+    const states = await ownerStates(db, evening, talk);
+    expect(states.get("den")).toEqual({ messagesToCounterpartyToday: 0, lastMessageToCounterparty: new Date("2026-12-08T21:00:00Z") });
+    expect(states.has("phx")).toBe(false);
+    const now = await ownerStates(db, after);
+    const min = now.get("min")!;
+    expect(min.lastMessageToCounterparty!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(min.lastMessageToCounterparty!.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect(min.messagesToCounterpartyToday).toBe(pacificDay(min.lastMessageToCounterparty!) === pacificDay(after) ? 1 : 0);
+    expect(teamsHeld(policy, now, after).get("min")).toBeDefined();
+    expect(states.get("tor")).toEqual({ messagesToCounterpartyToday: 0, lastMessageToCounterparty: new Date("2026-12-09T00:00:00Z") });
+    const held = teamsHeld(policy, states, evening);
+    expect(held.has("den")).toBe(true);
+    expect(held.get("tor")).toMatch(/48 hours since the last message/);
+    await close();
+  });
+
+  it("leaves a team in open talks out of the night's pitches, saying so (audit D-26)", async () => {
+    const { db, close } = await setup();
+    const note = await journalPitches(db, snap([idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4)]), AFTERNOON, { owners, busyTeams: new Set(["den"]) }, undefined, undefined, policy);
+    expect(note).toBe("trade agent: 1 pitch (ask); 1 team in open talks left out");
+    expect((await rowsOf(db)).map((r) => r.team)).toEqual(["min"]);
     await close();
   });
 

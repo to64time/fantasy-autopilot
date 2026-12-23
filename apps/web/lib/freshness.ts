@@ -2,6 +2,7 @@
  * The strip on every page: how old the data is and whether an executor is around to carry out approved moves. Pure,
  * so the wording and the thresholds are tested without a database; `lib/data.ts` loads the rows.
  */
+import { jobsAlive } from "@fa/db";
 import { describeCloudCheck } from "./executor-state";
 import { ago, when } from "./format";
 
@@ -31,6 +32,8 @@ export interface FreshnessInput {
   lineupRuns?: ReadonlyMap<string, Date>;
   leases: ReadonlyArray<{ leagueId: string; holder: string; expiresAt: Date; lastPassAt: Date | null }>;
   cloud?: { lastCheck: string | null; lastCheckedAt: Date | null };
+  /** When the jobs' dispatcher last finished a pass (`@fa/db` `newestDispatchBeat`); absent or null: no chip. */
+  jobsBeat?: Date | null;
   now: Date;
 }
 
@@ -86,9 +89,25 @@ export function executorChip(leagueId: string, lease: FreshnessInput["leases"][n
   return { key: `exec:${leagueId}`, leagueId, tone, text, title };
 }
 
+/**
+ * The scheduled jobs themselves (audit R-03): the dispatcher on Trigger.dev leaves a heartbeat every 15 minutes, and
+ * this page runs on Vercel, so it can say what the jobs cannot say about themselves. Nothing while they are on time or
+ * before the first heartbeat exists; amber after 45 minutes, red after an hour. First in the strip.
+ */
+export function jobsChip(lastBeat: Date | null | undefined, now: Date): Chip | undefined {
+  const alive = jobsAlive(lastBeat, now);
+  if (alive.state === "unknown" || alive.state === "ok") return undefined;
+  const since = `${when(alive.lastBeat, now)} (${ago(alive.lastBeat, now)})`;
+  return alive.state === "stopped"
+    ? { key: "jobs", leagueId: null, tone: "bad", text: `The jobs have not run since ${since}`, title: `The scheduled jobs on Trigger.dev last ran ${since}: no plans, lineup asks, lineup saves or alerts are going out, and silence does not mean nothing is due. Check your lineups yourself until this clears.` }
+    : { key: "jobs", leagueId: null, tone: "warn", text: `The jobs are late: last ran ${since}`, title: "The scheduled jobs run every 15 minutes; this turns red after an hour without one." };
+}
+
 export function describeFreshness(input: FreshnessInput): Chip[] {
   const { now } = input;
   const chips: Chip[] = [];
+  const jobs = jobsChip(input.jobsBeat, now);
+  if (jobs) chips.push(jobs);
   for (const l of input.leagues) {
     const read = input.rosterReads.get(l.id);
     const plan = input.plans.get(l.id);

@@ -21,6 +21,7 @@
 import { protectedAmong } from "@fa/core";
 import { type BrainstormInput, type CounterVersion, gradeTrade, inquiryCounters } from "./brainstorm";
 import type { OfferVersion } from "./trade-offers";
+import { conditionLine } from "./league";
 
 export type CounterReplyKind = "accept" | "counter" | "decline";
 
@@ -39,6 +40,8 @@ export interface CounterDraft {
   getNames: string[];
   /** Lines for Kyle's push: why this reply, the grades. */
   why: string[];
+  /** The trade's legal holds only if the other team's mid-level is unused (`SalaryVerdict.condition`, audit D-16). */
+  condition?: string;
 }
 
 /** An offer's pick key (`<year>|<round>|<from>`) as the Brainstorm's asset id. */
@@ -111,7 +114,9 @@ export function draftCounterReply(input: BrainstormInput, c: CounterInput): Coun
   if (acceptable.length) {
     const v = acceptable[0]!.version;
     why.unshift(`Accept: their counter is legal and gains you ${sign(gainOf(v))} a game by your weights (floor ${floor}).`);
-    return { reply: "accept", message: acceptMessage(v), theirs: v, give: v.give, get: v.get, giveNames: v.giveNames, getNames: v.getNames, why };
+    const condition = v.salary.condition;
+    if (condition) why.splice(1, 0, conditionLine(condition));
+    return { reply: "accept", message: acceptMessage(v), theirs: v, give: v.give, get: v.get, giveNames: v.giveNames, getNames: v.getNames, why, ...(condition ? { condition } : {}) };
   }
 
   // Our counter: the Brainstorm's versions for the Hawks player Kyle offered (else the first of ours they asked for).
@@ -135,7 +140,9 @@ export function draftCounterReply(input: BrainstormInput, c: CounterInput): Coun
   if (ours) {
     why.unshift(`Counter: ${reason[0]!.toLowerCase()}${reason.slice(1)}`);
     why.push(gradeLine(`Your counter (${ours.label === "best-for-you" ? "the best for you" : `the Brainstorm's ${ours.label}`})`, ours));
-    return { reply: "counter", message: counterMessage(ours), ...(best ? { theirs: best } : {}), ours, give: ours.give, get: ours.get, giveNames: ours.giveNames, getNames: ours.getNames, why };
+    const condition = ours.salary.condition;
+    if (condition) why.splice(1, 0, conditionLine(condition));
+    return { reply: "counter", message: counterMessage(ours), ...(best ? { theirs: best } : {}), ours, give: ours.give, get: ours.get, giveNames: ours.giveNames, getNames: ours.getNames, why, ...(condition ? { condition } : {}) };
   }
   why.unshift(`Decline: ${reason[0]!.toLowerCase()}${reason.slice(1)} No other version with ${c.teamName} gains you anything that you haven't offered.`);
   const message = asksUntouchable ? `${asksUntouchable} isn't available.` : best && best.salary.verdict === "illegal" ? "That one doesn't work under the cap for me." : c.pitched ? "That's more than I can do. My offer stands." : "That's more than I can do.";

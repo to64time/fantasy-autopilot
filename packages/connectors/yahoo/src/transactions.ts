@@ -28,7 +28,7 @@ import { parsePendingClaims, parsePlayersPage, type YahooPlayerListRow } from ".
 import { fetchTeamPage, fetchTeamPageAfterSave, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import { buildTransactionBody, parseTransactionForm } from "./transaction-form";
-import { addPlayerUrl, dropPlayerUrl, playersUrl, resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
+import { addPlayerUrl, dropPlayerUrl, playersUrl, resolveUrl, teamPageUrl, type YahooLeagueRef, yahooPostRefusal } from "./urls";
 import { NOT_VERIFIED_REASON } from "./verified";
 
 export type TransactionKind = "add" | "drop" | "add_drop" | "waiver_claim";
@@ -292,6 +292,9 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
 
   // 4. Post once, then verify from a fresh read; the post's own response is not trusted.
   const postUrl = resolveUrl(confirmUrl, form.action);
+  // Only this team's add or drop confirmation (audit S-04): a form naming any other address posts nothing.
+  const refused = yahooPostRefusal(input.ref, postUrl, wantsAdd ? ["addplayer"] : ["dropplayer"]);
+  if (refused) return fail(postUrl, false, `nothing posted: the confirmation form posts to ${refused}`);
   await input.beforePost?.();
   let resp;
   try {

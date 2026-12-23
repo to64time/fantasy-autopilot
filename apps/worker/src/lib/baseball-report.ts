@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { type Db, actions, leagues, snapshots } from "@fa/db";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead, type BaseballDeskSlackPost } from "@fa/planner/mlb-desk";
-import { MLB_VALUES_FILE, type MlbValuesFile } from "@fa/planner/mlb-strength";
+import { MLB_VALUES_FILE, type MlbValuesFile, parseMlbValuesFile } from "@fa/planner/mlb-strength";
 import { type GwinnettReport, type GwinnettReportConfig, type GwinnettReportInput, type RostersRead, buildGwinnettReport, reportSeason } from "@fa/planner/mlb-weekly-report";
 import type { ReportMove } from "@fa/planner/weekly-report";
 import { and, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
@@ -33,13 +33,18 @@ export function gwinnettReportConfig(read: Read = readRepo): GwinnettReportConfi
   return { myTeam: desk.myTeam, league: desk.league, divisions: report.divisions, playoffs: report.playoffs, ...(report.goal ? { goal: report.goal } : {}), money: report.money, deadlineDays: report.deadlineDays, lineupThinPar: report.lineupThinPar };
 }
 
-/** The model's player values for `season` (`pnpm mlb:values`); undefined when the file is not there. */
+/**
+ * The model's player values for `season` (`pnpm mlb:values`); undefined when the file is not there. A file that is there
+ * but does not read as one throws (audit H-17), so a broken file is a failed run, not a report on no values.
+ */
 export function mlbValues(season: number, read: Read = readRepo): MlbValuesFile | undefined {
+  let text: string;
   try {
-    return JSON.parse(read(MLB_VALUES_FILE(season))) as MlbValuesFile;
+    text = read(MLB_VALUES_FILE(season));
   } catch {
     return undefined;
   }
+  return parseMlbValuesFile(JSON.parse(text), MLB_VALUES_FILE(season));
 }
 
 interface Stored<T> {

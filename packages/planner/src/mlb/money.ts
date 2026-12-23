@@ -19,14 +19,13 @@
 import { z } from "zod";
 import { type BaseballDeskRead, type BaseballRosterPage, money } from "./desk";
 import { playerNameKey } from "./strength";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_MONEY_KIND = "baseball-money";
 export const MLB_MONEY_FILE = (season: number) => `fixtures/models/mlb-money-${season}.json`;
 
-const TZ = "America/Los_Angeles";
 const DAY = 86_400_000;
 const M = 1_000_000;
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const int = (x: number) => Math.round(x).toLocaleString("en-US");

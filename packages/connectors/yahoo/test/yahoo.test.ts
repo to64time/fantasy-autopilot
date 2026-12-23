@@ -4,6 +4,7 @@ import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-man
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
+  yahooPostRefusal,
   LoginRequiredError,
   RecordedBrowser, buildLineupBody, fetchTeamPageAfterSave, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamOverview, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
@@ -247,3 +248,19 @@ describe("setLineup", () => {
     expect(getForm.posts).toEqual([]);
   });
 });
+
+describe("yahooPostRefusal (audit Dec 22 2026, S-04)", () => {
+  const ref = { leagueId: "751011", team: 6 };
+  it("allows only this team's page for the save, on Yahoo Fantasy Football's own host", () => {
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/6/editroster", ["editroster"])).toBeUndefined();
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/6/addplayer/", ["addplayer"])).toBeUndefined();
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/6/dropplayer", ["addplayer"])).toMatch(/not team 6's addplayer page/);
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/5/editroster", ["editroster"])).toMatch(/not team 6's/);
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/commish/editroster", ["editroster"])).toBeDefined();
+    expect(yahooPostRefusal(ref, "https://football.fantasysports.yahoo.com/f1/751011/6/editroster/../../commish", ["editroster"])).toBeDefined();
+    expect(yahooPostRefusal(ref, "http://football.fantasysports.yahoo.com/f1/751011/6/editroster", ["editroster"])).toMatch(/is not Yahoo Fantasy Football/);
+    expect(yahooPostRefusal(ref, "https://basketball.fantasysports.yahoo.com/f1/751011/6/editroster", ["editroster"])).toMatch(/is not Yahoo Fantasy Football/);
+    expect(yahooPostRefusal(ref, "not a url", ["editroster"])).toMatch(/not an address/);
+  });
+});
+

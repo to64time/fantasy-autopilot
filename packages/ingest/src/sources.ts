@@ -89,6 +89,8 @@ const SOURCES_DEF = {
     terms: "FantasyPros content redistributed by DynastyProcess; FantasyPros terms restrict copying; kept for Kyle's personal use by his choice",
     maxAgeMs: 8 * 24 * H, cadence: "weekly (Friday scrapes)",
   },
+  // NOT WIRED (audit H-12): the Sleeper and ESPN projection sources and The Odds API below are read by no job. They
+  // stay listed with their terms so a later session does not have to check them again.
   sleeperProjections: {
     id: "sleeper", kind: "projections",
     url: ({ season, week }) => `https://api.sleeper.com/projections/nfl/${season}/${week}?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K&position[]=DEF`,

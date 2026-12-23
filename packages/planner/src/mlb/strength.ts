@@ -13,7 +13,9 @@
  * a player the file does not know counts as replacement (0). Nothing here reads a site: the rosters are the stored
  * reads of the GM desk (`baseball-league-rosters`, `baseball-desk-read`).
  */
+import { z } from "zod";
 import type { BaseballRosterPage, BaseballRosterPlayer } from "./desk";
+import { ISO_DAY, checkedFile } from "./file-check";
 
 export const MLB_VALUES_FILE = (season: number) => `fixtures/models/mlb-values-${season}.json`;
 
@@ -50,6 +52,31 @@ export interface MlbValuesFile {
   known?: string[];
 }
 
+const MLB_VALUE_SHAPE = z.object({
+  name: z.string(),
+  elig: z.array(z.string()),
+  hit: z.tuple([z.number(), z.number()]).optional(),
+  utPar: z.number().optional(),
+  pitchPar: z.number().optional(),
+  valueM: z.number().optional(),
+  prospect: z.object({ valueM: z.number(), level: z.string().optional(), org: z.string().optional(), age: z.number().optional() }).optional(),
+});
+const MLB_VALUES_SHAPE = z.object({
+  season: z.number().int(),
+  modelDate: z.string().regex(ISO_DAY),
+  model: z.string(),
+  sources: z.record(z.string(), z.string()),
+  replacement: z.record(z.string(), z.number()),
+  players: z.record(z.string(), MLB_VALUE_SHAPE),
+  freeAgents: z.record(z.string(), MLB_VALUE_SHAPE).optional(),
+  known: z.array(z.string()).optional(),
+});
+
+/** The values file checked against its shape (audit H-17); `what` names it in the error. */
+export function parseMlbValuesFile(json: unknown, what = "the player values file"): MlbValuesFile {
+  return checkedFile<MlbValuesFile>(MLB_VALUES_SHAPE, json, what);
+}
+
 /** A name as a match key: lower case, accents and punctuation gone, Jr./Sr./II/III dropped. */
 export function playerNameKey(name: string): string {
   return name
@@ -73,6 +100,14 @@ export function valueOf(values: MlbValuesFile, p: Pick<BaseballRosterPlayer, "id
   return values.freeAgents[playerNameKey(p.name)];
 }
 
+/**
+ * The lineup the values count (audit H-10: tied by tests to `leagues/baseball/ruleset.v1.json`, to the Python model's
+ * copy in `mlb/src/fa_mlb/league.py` and to the writer's slots). The hitters and relievers are the ruleset's daily
+ * starters; the six starters are the season's count (the CBA's six on the 26-man, `lineups.json` `callUps.spMax`),
+ * not the day's SP slots (2 in the ruleset, 1 in FODS's page footnote: a question for Justin). If he answers 1, a day
+ * holds fewer starts than six starters make and the values overrate starters: a change here reruns the value files and
+ * the bid list.
+ */
 export const HIT_SLOTS = ["C", "1B", "2B", "SS", "3B", "OF", "OF", "OF", "UT"] as const;
 export const SP_SLOTS = 6;
 export const RP_SLOTS = 4;

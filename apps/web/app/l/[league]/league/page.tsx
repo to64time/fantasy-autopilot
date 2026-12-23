@@ -16,10 +16,10 @@ import { signed, when } from "@/lib/format";
 import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters, picksCheckLine, talkIdeas } from "@/lib/hawks-league";
 import { actUrl } from "@/lib/act";
 import { type HawksOffseasonSnapshot, nextSummerLine, nextSummerPlan } from "@/lib/offseason";
+import { pacificDay } from "@fa/core";
 
 export const dynamic = "force-dynamic";
 
-const pacificDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
 const TIMELINE_LABEL: Record<string, string> = { contender: "Contender", middle: "Middle", rebuilder: "Rebuilder" };
 
 /**

@@ -144,7 +144,12 @@ export interface PlanInput {
   heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date; savedAt?: Date };
   /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
   rosterImport?: { fetchedAt: Date; periodKey: string };
-  /** Sleeper's and ESPN's projected points this week, logged in the source log only (review D1; no decision reads them). */
+  /**
+   * Sleeper's and ESPN's projected points this week, for the source log only (review D1; no decision reads them).
+   * NOT WIRED (audit H-12): no job sets this (the direct Sleeper / ESPN fetch from Trigger.dev was left out, hard rule
+   * 7), so the log's `sleeper` and `espn` fields are always absent and the weekly grade compares ours, Yahoo and
+   * FantasyPros only.
+   */
   publicProjections?: PublicProjections;
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
   snapRows?: SnapRow[];
@@ -238,6 +243,8 @@ export interface QuestionableStarter {
   slot: string;
   expected: number;
   kickoff?: Date;
+  /** Set to "D" for a Doubtful starter of a lineup Kyle set himself (audit D-08); absent for Questionable. */
+  tag?: "D";
   /** The best unlocked bench player eligible at his slot who projects any points; absent when the bench has none. */
   replacement?: { id: string; name: string; expected: number };
 }
@@ -250,15 +257,21 @@ export function questionableStarters(input: {
   starters: ReadonlyArray<{ id: string; name: string; slot: string; expected: number; status: string; locked: boolean; kickoff?: Date }>;
   bench: ReadonlyArray<{ id: string; name: string; expected: number; locked: boolean; positions: readonly string[] }>;
   slotEligibility: (slot: string, positions: readonly string[]) => boolean;
+  /**
+   * A lineup Kyle set himself keeps a Doubtful starter (only Out, a bye or 0% is swapped there), so he is listed too,
+   * most doubtful first: the plan and the T-90 push then name the swap it knows (audit D-08).
+   */
+  doubtfulToo?: boolean;
 }): QuestionableStarter[] {
   const used = new Set<string>();
   const out: QuestionableStarter[] = [];
-  for (const s of input.starters.filter((x) => x.status === "Q" && !x.locked).sort((a, b) => b.expected - a.expected)) {
+  const listed = input.starters.filter((x) => (x.status === "Q" || (input.doubtfulToo && x.status === "D")) && !x.locked);
+  for (const s of listed.sort((a, b) => Number(b.status === "D") - Number(a.status === "D") || b.expected - a.expected)) {
     const rep = input.bench
       .filter((b) => !b.locked && b.expected > 0 && !used.has(b.id) && input.slotEligibility(s.slot, b.positions))
       .sort((a, b) => b.expected - a.expected)[0];
     if (rep) used.add(rep.id);
-    out.push({ id: s.id, name: s.name, slot: s.slot, expected: s.expected, ...(s.kickoff ? { kickoff: s.kickoff } : {}), ...(rep ? { replacement: { id: rep.id, name: rep.name, expected: rep.expected } } : {}) });
+    out.push({ id: s.id, name: s.name, slot: s.slot, expected: s.expected, ...(s.kickoff ? { kickoff: s.kickoff } : {}), ...(s.status === "D" ? { tag: "D" as const } : {}), ...(rep ? { replacement: { id: rep.id, name: rep.name, expected: rep.expected } } : {}) });
   }
   return out;
 }
@@ -285,9 +298,16 @@ export function unrankedThisWeek(
 
 /** One line per Questionable starter: who he is and who starts if he sits. */
 export function describeQuestionable(q: readonly QuestionableStarter[]): string[] {
-  return q.map((s) => s.replacement
-    ? `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable: if he is inactive, start ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) at ${s.slot}`
-    : `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable and no unlocked bench player can fill ${s.slot}`);
+  return q.map((s) => {
+    if (s.tag === "D") {
+      return s.replacement
+        ? `${s.name} (${s.slot}) is Doubtful and still starts in the lineup you set: ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) can take ${s.slot}. Nothing is changed unless you change it`
+        : `${s.name} (${s.slot}) is Doubtful and still starts in the lineup you set; no unlocked bench player can fill ${s.slot}`;
+    }
+    return s.replacement
+      ? `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable: if he is inactive, start ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) at ${s.slot}`
+      : `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable and no unlocked bench player can fill ${s.slot}`;
+  });
 }
 
 export interface Plan {
@@ -390,6 +410,14 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const rosteredIds = new Set([...input.rosters.values()].flat().map((p) => p.id));
   const unknownTags = [...inj.values()].filter((r) => r.statusUnknown !== undefined && rosteredIds.has(r.gsisId));
   if (unknownTags.length) notes.push(`Injury status not recognised, read as no tag (check by hand, as you would a Questionable): ${unknownTags.map((r) => `${r.name} "${r.statusUnknown}"`).join("; ")}.`);
+  // Yahoo's own tag is the fresher source and had no such note (audit D-22): a word outside the list is read as
+  // Questionable, never as healthy, and the plan names it for each of my players.
+  const unknownYahoo = (input.rosters.get(input.myTeam) ?? []).filter((p) => p.position !== "DEF" && !knownStatusWord(p.status ?? ""));
+  if (unknownYahoo.length) notes.push(`Yahoo status not recognised, read as Questionable (check by hand): ${unknownYahoo.map((p) => `${p.name} "${p.status}"`).join("; ")}.`);
+  // Yahoo's own position list decides which slots a player may take (audit D-23); a list without the player file's
+  // position is named, because his projection is still made at the file's position.
+  const wrongPosition = (input.rosters.get(input.myTeam) ?? []).filter((p) => p.positionMismatch);
+  if (wrongPosition.length) notes.push(`Position differs from Yahoo's (the lineup follows Yahoo; the projection uses the player file's): ${wrongPosition.map((p) => `${p.name}: ${p.positionMismatch}`).join("; ")}.`);
   const scheduledWeeks = new Set<number>();
   for (const key of input.teamGames.keys()) {
     const [s, w] = key.split("|");
@@ -437,7 +465,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
     // The more severe of the injury report and Yahoo (audit BUG-161): a blank report row is no information, and Yahoo's
     // reserve tags (read as "O") always count.
-    const reported = p.position === "DEF" ? "" : moreSevere(normalizeStatus(inj.get(p.id)?.status ?? ""), normalizeStatus(p.status ?? ""));
+    const reported = p.position === "DEF" ? "" : moreSevere(normalizeStatus(inj.get(p.id)?.status ?? ""), yahooStatus(p.status ?? ""));
     const status = w === week ? reported : "";
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
@@ -757,6 +785,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // lineup holds him, and teams name their inactives about 90 minutes before kickoff. Each is named with the bench
   // player who would take his slot, so the late check can say it and ask for one more read before the kickoff.
   const questionable = questionableStarters({
+    doubtfulToo: !!held,
     starters: myStarters.map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, slot: a.slot, expected: f.expected, status: f.status, locked: f.locked, kickoff: f.kickoff }; }),
     bench: lineup.filter((a) => a.slot === BENCH).map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, expected: f.expected, locked: f.locked, positions: f.position === "DEF" ? ["DEF"] : [f.position] }; }),
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
@@ -1134,6 +1163,17 @@ function normalizeStatus(s: string): GameStatus {
   if (["O", "OUT", "IR", "IR-R", "PUP", "PUP-R", "PUP-P", "NFI", "NFI-R", "NFI-A", "SUSP", "CEL", "NA"].includes(u)) return "O";
   return "";
 }
+/** Words that mean "no tag": blank, and Yahoo's Probable. */
+const HEALTHY_WORDS = ["", "P", "PROBABLE"];
+/** Whether a status word is one the planner knows (audit D-22). */
+export function knownStatusWord(s: string): boolean {
+  const u = s.trim().toUpperCase();
+  return HEALTHY_WORDS.includes(u) || normalizeStatus(u) !== "";
+}
+/** Yahoo's tag as a game status: a word outside the list is Questionable, not healthy (audit D-22). */
+export function yahooStatus(s: string): GameStatus {
+  return knownStatusWord(s) ? normalizeStatus(s.trim()) : "Q";
+}
 const SEVERITY: Record<GameStatus, number> = { "": 0, Q: 1, D: 2, O: 3 };
 /** The more severe of two game statuses: O > D > Q > "" (healthy or no information). */
 function moreSevere(a: GameStatus, b: GameStatus): GameStatus {
@@ -1203,7 +1243,7 @@ export function describePlan(plan: Plan): string {
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
-  for (const l of describeQuestionable(plan.questionable ?? [])) lines.push(`Questionable: ${l}`);
+  for (const l of describeQuestionable(plan.questionable ?? [])) lines.push(l.includes(" is Doubtful ") ? `Doubtful: ${l}` : `Questionable: ${l}`);
   if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
   for (const st of plan.stashes ?? []) lines.push(`Playoff stash: ${st.summary}`);
   for (const i of plan.intents) if (i.approval) lines.push(`Needs your approval: ${i.summary} (${i.approval})`);

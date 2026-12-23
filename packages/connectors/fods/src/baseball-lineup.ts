@@ -12,7 +12,12 @@
  * keeps every slot within both the page's count and the ruleset's.
  *
  * Verified against Kyle's real page of Fri Dec 11 2026 (fixtures/baseball/fods/lineup-2026-12-11.html), read in his
- * signed-in browser pane; nothing was posted.
+ * signed-in browser pane; nothing was posted. That page was an off day: it had no locked row, no injured row and no
+ * disabled select, and its legend marks a lock with a dot (`<span class="dot locked">`) and names "MINORS / IR". How a
+ * game day's page marks either is not known yet (audit X-04), so the reader fails closed: any lock sign in a row (a
+ * `locked` class on the row or anything in it, a lock icon, a disabled select, a slot sent from a hidden input, a
+ * `data-locked` mark) makes it locked; an injury sign (an IL or IR tag or class, the IL or IR slot) makes it injured; a
+ * selected slot the reader does not know makes it held. None of those rows is ever moved.
  */
 import { type HTMLElement, parse } from "node-html-parser";
 import { FODS_ORIGIN, type FodsBrowser, ForbiddenWriteError, guarded } from "./browser";
@@ -30,8 +35,11 @@ export function baseballLineupUrl(ref: { teamId?: string; date?: string } = {}):
 /** The lineup's starting slots, in FODS's spelling. */
 export const BASEBALL_STARTING_SLOTS = ["C", "1B", "2B", "3B", "SS", "OF", "UT", "SP", "RP"] as const;
 export type BaseballStartingSlot = (typeof BASEBALL_STARTING_SLOTS)[number];
-/** Slots that are not in the day's lineup. */
-export const BASEBALL_RESERVE_SLOTS = ["BENCH", "MINORS", "IL"] as const;
+/** Slots that are not in the day's lineup ("IR": the page's legend says "MINORS / IR", audit X-04). */
+export const BASEBALL_RESERVE_SLOTS = ["BENCH", "MINORS", "IL", "IR"] as const;
+/** The injured slots: a row selected at one is never moved. */
+const INJURED_SLOTS = new Set(["IL", "IR"]);
+const KNOWN_SLOTS = new Set<string>([...BASEBALL_STARTING_SLOTS, ...BASEBALL_RESERVE_SLOTS]);
 
 export interface BaseballLineupRow {
   /** FODS player uuid (the select's `slot[<uuid>]`). */
@@ -48,14 +56,16 @@ export interface BaseballLineupRow {
   slot: string;
   /** The slots the page offers him: FODS's own eligibility. */
   options: string[];
-  /** Past his first pitch: the page will not move him until tomorrow. */
+  /** Past his first pitch: the page will not move him until tomorrow. Any lock sign in the row (audit X-04). */
   locked: boolean;
-  /** On an injured list (the page's IL tag, or the IL slot). */
+  /** On an injured list: an IL or IR tag or class in the row, or the IL or IR slot (audit X-04). */
   il: boolean;
   /** In the minors (the MINORS slot). */
   minors: boolean;
   /** Whether the page's form sends this row (a select that is not disabled, or a hidden slot input). */
   sent: boolean;
+  /** Why the row is left as it is although no lock or injury sign was read: a selected slot the reader does not know. */
+  held?: string;
 }
 
 export interface BaseballLineupPage {
@@ -111,6 +121,12 @@ function selectedOf(select: HTMLElement): string | undefined {
   return sel ? (sel.getAttribute("value") ?? clean(sel.text)) : undefined;
 }
 
+/** Whether the row, or anything in it, carries a class token matching `token`. */
+function rowHasClass(tr: HTMLElement, token: RegExp): boolean {
+  const has = (el: HTMLElement) => (el.getAttribute("class") ?? "").split(/\s+/).some((c) => token.test(c.toLowerCase()));
+  return has(tr) || tr.querySelectorAll("*").some(has);
+}
+
 export function parseBaseballLineupPage(html: string): BaseballLineupPage {
   const root = parse(html);
   const main = root.querySelector("main") ?? root;
@@ -132,8 +148,9 @@ export function parseBaseballLineupPage(html: string): BaseballLineupPage {
     if (!id) throw new BaseballLineupPageError(`a lineup row's field "${field.getAttribute("name")}" carries no player uuid`);
     const nameCell = tr.querySelector(".player-name") ?? tr.querySelector("td");
     const ilTag = nameCell?.querySelector(".il-tag");
+    const lockIcon = nameCell?.querySelector(".lock-icon");
     // The name cell's own words, without the IL tag or the lock icon beside the name.
-    const tagText = [ilTag, nameCell?.querySelector(".lock-icon")].map((el) => clean(el?.text)).filter(Boolean);
+    const tagText = [ilTag, lockIcon].map((el) => clean(el?.text)).filter(Boolean);
     let listedName = clean(nameCell?.text);
     for (const t of tagText) listedName = clean(listedName.replace(t, " "));
     const posText = clean(tr.querySelector(".pos")?.text);
@@ -141,8 +158,11 @@ export function parseBaseballLineupPage(html: string): BaseballLineupPage {
     const options = select ? select.querySelectorAll("option").map((o) => o.getAttribute("value") ?? clean(o.text)) : [];
     // What the form sends: a hidden slot input (a locked row), else the select's chosen option.
     const slot = hiddenSlot?.getAttribute("value") ?? (select ? selectedOf(select) : undefined) ?? "BENCH";
-    const locked = /\blocked\b/.test(tr.getAttribute("class") ?? "");
     const disabled = select ? select.getAttribute("disabled") !== undefined : true;
+    // Fail closed (audit X-04): every sign of a lock the page could use, not only the row's class.
+    const locked = !!lockIcon || !!hiddenSlot || (!!select && disabled) || rowHasClass(tr, /^(locked|lock|lock-icon)$/) || /^(1|true|yes|locked)$/i.test(tr.getAttribute("data-locked") ?? "");
+    const injured = !!ilTag || INJURED_SLOTS.has(slot) || rowHasClass(tr, /^(il|ir|il-tag|ir-tag|injured|injury)$/);
+    const held = KNOWN_SLOTS.has(slot) ? undefined : `FODS shows him at "${slot}", a slot the reader does not know: left as he is`;
     rows.push({
       id,
       name: displayName(listedName),
@@ -152,9 +172,10 @@ export function parseBaseballLineupPage(html: string): BaseballLineupPage {
       slot,
       options,
       locked,
-      il: !!ilTag || slot === "IL",
+      il: injured,
       minors: slot === "MINORS",
       sent: !!hiddenSlot || !disabled,
+      ...(held ? { held } : {}),
     });
   }
   if (!rows.length) throw new BaseballLineupPageError("the lineup form has no player rows");
@@ -222,8 +243,9 @@ export function baseballLineupProblems(page: BaseballLineupPage, wanted: readonl
     }
     if (w.slot === r.slot) continue;
     if (r.minors || w.slot === "MINORS") problems.push(`${r.name}: the minors are a roster move, never a lineup change`);
-    else if (r.il || w.slot === "IL") problems.push(`${r.name}: the injured list is a roster move, never a lineup change`);
+    else if (r.il || INJURED_SLOTS.has(w.slot)) problems.push(`${r.name}: the injured list is a roster move, never a lineup change`);
     else if (r.locked) problems.push(`${r.name} is locked (his game has started)`);
+    else if (r.held) problems.push(`${r.name}: ${r.held}`);
     else if (!r.options.includes(w.slot)) problems.push(`${r.name} cannot play ${w.slot} (FODS offers ${r.options.join(", ") || "nothing"})`);
     else if (!r.sent) problems.push(`${r.name}'s row is not part of the page's form`);
     else after.set(r.id, w.slot);
@@ -263,6 +285,12 @@ export interface SetBaseballLineupInput {
   lineup: WantedSlot[];
   /** The ruleset's starters, so a slot is never filled past the smaller of the page's count and the CBA's. */
   ruleset?: { roster: { starters: ReadonlyArray<{ slot: string; count: number }> } };
+  /**
+   * When the wanted lineup cannot be saved on the page as read (audit D-20: a player in an approved lineup has locked
+   * since it was planned), the lineup to save instead, on that same read; it is checked exactly as the wanted one, and
+   * undefined means nothing is posted.
+   */
+  instead?: (page: BaseballLineupPage, problems: string[]) => { lineup: WantedSlot[]; note: string } | undefined;
 }
 
 export interface BaseballLineupMove {
@@ -273,7 +301,7 @@ export interface BaseballLineupMove {
 }
 
 export type SetBaseballLineupResult =
-  | { outcome: "confirmed"; posted: boolean; url: string; moves: BaseballLineupMove[]; verifiedAt: Date; page: BaseballLineupPage }
+  | { outcome: "confirmed"; posted: boolean; url: string; moves: BaseballLineupMove[]; verifiedAt: Date; page: BaseballLineupPage; instead?: { note: string; problems: string[] } }
   | { outcome: "failed"; posted: boolean; postedUnknown?: boolean; url: string; reason: string; detail?: unknown };
 
 /**
@@ -298,21 +326,29 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   if (input.date && before.date !== input.date) return { outcome: "failed", posted: false, url, reason: `the page shows ${before.date}, not the wanted ${input.date}` };
 
   const caps = baseballSlotCaps(before, input.ruleset);
-  const problems = baseballLineupProblems(before, input.lineup, caps);
-  if (problems.length) return { outcome: "failed", posted: false, url, reason: "the wanted lineup cannot be saved on this page", detail: problems };
+  let lineup = input.lineup;
+  let instead: { note: string; problems: string[] } | undefined;
+  const problems = baseballLineupProblems(before, lineup, caps);
+  if (problems.length) {
+    const alt = input.instead?.(before, problems);
+    const altProblems = alt ? baseballLineupProblems(before, alt.lineup, caps) : [];
+    if (!alt || altProblems.length) return { outcome: "failed", posted: false, url, reason: "the wanted lineup cannot be saved on this page", detail: alt ? { problems, instead: altProblems } : problems };
+    lineup = alt.lineup;
+    instead = { note: alt.note, problems };
+  }
 
   const byId = new Map(before.rows.map((r) => [r.id, r]));
   const moves: BaseballLineupMove[] = [];
-  for (const w of input.lineup) {
+  for (const w of lineup) {
     const r = byId.get(w.playerId)!;
     if (r.slot !== w.slot) moves.push({ playerId: r.id, name: r.name, from: r.slot, to: w.slot });
   }
-  if (!moves.length) return { outcome: "confirmed", posted: false, url, moves, verifiedAt: new Date(), page: before };
+  if (!moves.length) return { outcome: "confirmed", posted: false, url, moves, verifiedAt: new Date(), page: before, ...(instead ? { instead } : {}) };
   if (!browser.postForm) return { outcome: "failed", posted: false, url, reason: "this browser cannot send FODS's form (no postForm)" };
 
   let reply;
   try {
-    reply = await browser.postForm(url, buildBaseballLineupForm(before, input.lineup), "urlencoded");
+    reply = await browser.postForm(url, buildBaseballLineupForm(before, lineup), "urlencoded");
   } catch (e) {
     if (e instanceof ForbiddenWriteError || e instanceof ReadOnlyFodsBrowserError) return { outcome: "failed", posted: false, url, reason: `not sent: ${(e as Error).message}` };
     return { outcome: "failed", posted: true, postedUnknown: true, url, reason: `the save may have reached FODS, but no answer came back: ${(e as Error).message}. Check the Lineup page.` };
@@ -334,5 +370,5 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   const now = new Map(after.rows.map((r) => [r.id, r.slot]));
   const missing = moves.filter((m) => now.get(m.playerId) !== m.to);
   if (missing.length) return { outcome: "failed", posted: true, url, reason: said.error ? `FODS refused the lineup: ${said.error}` : "posted, but the re-read does not show every wanted slot", detail: missing.map((m) => ({ ...m, shows: now.get(m.playerId) ?? "(gone)" })) };
-  return { outcome: "confirmed", posted: true, url, moves, verifiedAt: new Date(), page: after };
+  return { outcome: "confirmed", posted: true, url, moves, verifiedAt: new Date(), page: after, ...(instead ? { instead } : {}) };
 }

@@ -90,6 +90,36 @@ export function ilStates(events: readonly MlbRosterEvent[]): Map<number, { on: b
   return out;
 }
 
+/**
+ * Each player's IL state as it stands (audit R-12): where MLB's roster has him now, with the moves read only for what
+ * the roster read cannot say. On an MLB club's IL (D7/D10/D15/D60) = on, its length from the code; on its active roster
+ * = off; in the minors or with no club = no state (an IL move is about MLB's lists only). A move dated `today` wins over
+ * the roster read, which may lag it; an older move gives way to it. Without a roster read, the moves alone (`ilStates`).
+ */
+export function ilStandings(
+  levels: ReadonlyMap<number, Pick<MlbWhere, "level" | "code">> | undefined,
+  events: readonly MlbRosterEvent[],
+  today: string,
+): Map<number, { on: boolean; days?: number; date: string; description: string }> {
+  const moved = ilStates(events);
+  if (!levels?.size) return moved;
+  const out = new Map<number, { on: boolean; days?: number; date: string; description: string }>();
+  for (const [mlbam, where] of levels) {
+    const move = moved.get(mlbam);
+    if (move && move.date === today) {
+      out.set(mlbam, move);
+      continue;
+    }
+    if (where.level === "il") {
+      const days = Number(where.code?.match(/^D(\d+)$/)?.[1]) || move?.days;
+      out.set(mlbam, { on: true, ...(days ? { days } : {}), date: move?.on ? move.date : today, description: move?.on ? move.description : `MLB's roster has him on the ${days ? `${days}-day ` : ""}injured list (${where.code ?? "IL"})` });
+    } else if (where.level === "mlb") out.set(mlbam, { on: false, date: move && !move.on ? move.date : today, description: move && !move.on ? move.description : "MLB's roster has him on his club's active roster" });
+  }
+  // A move for a player the roster read left out (not asked, or not answered): the move as it is.
+  for (const [mlbam, move] of moved) if (!levels.has(mlbam)) out.set(mlbam, move);
+  return out;
+}
+
 /* ------------------------------------------------------------ where a player is ------------------------------------------------------------ */
 
 /** Where MLB has a player now: on an MLB club's active roster, on its IL, in the minors (a farm club, optioned, or

@@ -1,7 +1,10 @@
 /** Late injury news for the Hawks (Kyle, Oct 24 2026: ESPN live + Fantrax tags, newest wins). */
 import { describe, expect, it } from "vitest";
 import type { NbaLiveInjury } from "@fa/ingest";
-import { loadEspnLiveInjuries, newestInjury, tagSinceFromReads, tagsInArchivedRead } from "../src/lib/hawks";
+import { availabilityFactor } from "@fa/planner";
+import { leagues } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { archiveFantraxRoster, fantraxTagSince, loadEspnLiveInjuries, newestInjury, tagSinceFromReads, tagsInArchivedRead } from "../src/lib/hawks";
 import { type JsonBrowser, readJsonInBrowser } from "../src/lib/browserless";
 
 const espn = (fantasyStatus: NbaLiveInjury["fantasyStatus"], updatedAt?: string): NbaLiveInjury => ({ asOf: "2026-10-24", athleteId: "1", name: "P", position: "G", status: "x", fantasyStatus, injury: "Knee", updatedAt: updatedAt ? new Date(updatedAt) : undefined });
@@ -25,6 +28,27 @@ describe("newestInjury", () => {
     expect(newestInjury(espn("GTD"), out, undefined)).toMatchObject({ source: "Fantrax", injury: { fantasyStatus: "OUT" } });
     expect(newestInjury(espn("OUT"), gtd, undefined)).toMatchObject({ source: "ESPN", injury: { fantasyStatus: "OUT" } });
   });
+  it("a tag shown since the oldest read on record may be older than it: newer only against an ESPN entry after it, else the stricter wins (audit D-13)", () => {
+    const from = t("2026-12-20T17:00:00Z");
+    // ESPN has him Out since Friday; Fantrax's day-to-day tag has shown on every read of the two days: ESPN's Out stands.
+    const old = newestInjury(espn("OUT", "2026-12-18T20:00:00Z"), gtd, from, { tagsFrom: from });
+    expect(old).toMatchObject({ source: "ESPN", by: "stricter", injury: { fantasyStatus: "OUT" } });
+    // The other way round: Fantrax's Out (shown all along) beats ESPN's older day-to-day.
+    expect(newestInjury(espn("GTD", "2026-12-18T20:00:00Z"), out, from, { tagsFrom: from })).toMatchObject({ source: "Fantrax", by: "stricter", injury: { fantasyStatus: "OUT" } });
+    // ESPN's entry came after the tag was already showing: ESPN is newer, whatever the tag's real start.
+    expect(newestInjury(espn("GTD", "2026-12-21T20:00:00Z"), out, from, { tagsFrom: from })).toMatchObject({ source: "ESPN", by: "newer" });
+    // A tag first seen after the oldest read has a known start: the newer side wins as before (he was upgraded).
+    expect(newestInjury(espn("OUT", "2026-12-18T20:00:00Z"), gtd, t("2026-12-21T17:00:00Z"), { tagsFrom: from })).toMatchObject({ source: "Fantrax", by: "newer", injury: { fantasyStatus: "GTD" } });
+    // Without the window (another team's values) nothing changes: the tag's date is taken as its start.
+    expect(newestInjury(espn("OUT", "2026-12-18T20:00:00Z"), gtd, from)).toMatchObject({ source: "Fantrax", injury: { fantasyStatus: "GTD" } });
+  });
+  it("Fantrax's label rides as the comment, so its cue word sets the rate (audit D-13: a Fantrax Doubtful counted 0.5)", () => {
+    const doubtful = newestInjury(undefined, { status: "GTD", label: "Knee - Doubtful" }, t("2026-12-21T17:00:00Z"));
+    expect(doubtful.injury).toMatchObject({ fantasyStatus: "GTD", injury: "Knee", comment: "Knee - Doubtful" });
+    expect(availabilityFactor(doubtful.injury!.fantasyStatus, doubtful.injury!.comment)).toBe(0.03);
+    const plain = newestInjury(undefined, gtd, undefined);
+    expect(availabilityFactor(plain.injury!.fantasyStatus, plain.injury!.comment)).toBe(0.5);
+  });
 });
 
 describe("since when Fantrax shows a tag", () => {
@@ -45,6 +69,23 @@ describe("since when Fantrax shows a tag", () => {
   it("reads the tags from an archived fantrax-roster payload", () => {
     const payload = { read: "plan", teamId: "x", response: { tables: [{ rows: [{ scorer: { scorerId: "a", icons: [{ typeId: "30", tooltip: "Back - Out Indefinitely" }] } }, { scorer: { scorerId: "b", icons: [{ typeId: "9", tooltip: "Oct 22, 1:00 PM: news" }] } }, { cells: [] }] }] } };
     expect([...tagsInArchivedRead(payload)]).toEqual([["a", "OUT"], ["b", undefined]]);
+  });
+  it("from the archive: each tag's first sighting and the oldest read of the two days (audit D-13)", async () => {
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      const data = (icons: unknown[]) => ({ tables: [{ rows: [{ scorer: { scorerId: "a", icons } }] }] });
+      const now = t("2026-12-22T17:00:00Z");
+      await archiveFantraxRoster(db, { data: data([{ typeId: "1", tooltip: "Knee - Day-to-Day" }]), date: "2026-12-19", now: t("2026-12-19T17:00:00Z"), teamId: "me", read: "plan" }); // older than two days: not read
+      await archiveFantraxRoster(db, { data: data([{ typeId: "1", tooltip: "Knee - Day-to-Day" }]), date: "2026-12-21", now: t("2026-12-21T17:00:00Z"), teamId: "me", read: "plan" });
+      await archiveFantraxRoster(db, { data: data([]), date: "2026-12-21", now: t("2026-12-21T16:00:00Z"), teamId: "other", read: "opponent" });
+      await archiveFantraxRoster(db, { data: data([{ typeId: "1", tooltip: "Knee - Day-to-Day" }]), date: "2026-12-22", now, teamId: "me", read: "plan" });
+      const tags = await fantraxTagSince(db, "me", now);
+      expect(tags.since.get("a")).toEqual(t("2026-12-21T17:00:00Z"));
+      expect(tags.from).toEqual(t("2026-12-21T17:00:00Z"));
+    } finally {
+      await close();
+    }
   });
 });
 

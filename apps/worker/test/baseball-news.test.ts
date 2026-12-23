@@ -7,11 +7,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { snapshots } from "@fa/db";
+import { exceptions, leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import { BASEBALL_NEWS_KIND, type FetchJsons, newsSlotDue, runBaseballNews, startBaseballNewsIfDue, watchCandidates } from "../src/lib/baseball-news";
+import { GWINNETT } from "../src/lib/gwinnett";
 import { parseNewsConfig } from "@fa/planner/mlb-news";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -181,6 +182,63 @@ describe("a read", () => {
       expect(next.news!.missed).toEqual([{ what: "ESPN's injury list", error: "an empty list: taken as not read" }]);
       expect(Object.keys(next.news!.espn)).toEqual(onList);
       expect(next.news!.items.filter((i) => i.kind === "hurt-off")).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("the season dates check in the morning read (audit R-23)", () => {
+  const withSeason = (answer: (url: string) => unknown, log: string[][] = []): FetchJsons => async (urls) =>
+    (await stub(log)(urls)).map((r) => (r.url.includes("/seasons/") ? { url: r.url, json: answer(r.url) } : r));
+
+  it("tells once when the config's season is over and a new one is coming, in the same connection", async () => {
+    const h = await openMemoryDb();
+    try {
+      const db = h.db;
+      await db.insert(leagues).values({ id: GWINNETT, name: "Gwinnett Stripers", sport: "mlb", platform: "fods", settings: {} as never });
+      const told: Array<{ title: string; body: string }> = [];
+      const log: string[][] = [];
+      const fetchJsons = withSeason(() => ({ seasons: [{ seasonId: "2028", regularSeasonStartDate: "2028-03-23", regularSeasonEndDate: "2028-09-24" }] }), log);
+      const deps = { fetchJsons, notify: async () => undefined, alert: async (p: { title: string; body: string }) => void told.push(p), read, rates: { byFods: RATES } };
+      // Jan 31 2028: nothing asked yet.
+      await runBaseballNews(db, { ...deps, now: at("2028-01-31T19:00:00Z") });
+      expect(log.flat().filter((u) => u.includes("/seasons/"))).toEqual([]);
+      expect(told).toEqual([]);
+      // Feb 1 2028: MLB's 2028 dates in the read's one connection, and one push.
+      await runBaseballNews(db, { ...deps, now: at("2028-02-01T19:00:00Z") });
+      expect(log).toHaveLength(2);
+      expect(log[1]!.filter((u) => u.includes("/seasons/"))).toEqual(["https://statsapi.mlb.com/api/v1/seasons/2028?sportId=1"]);
+      expect(told).toHaveLength(1);
+      expect(told[0]!.title).toBe("Gwinnett: the 2028 season is not set up");
+      expect(told[0]!.body).toMatch(/MLB's 2028 regular season is 2028-03-23 to 2028-09-24/);
+      // The next morning: the exception stands, so no second push.
+      await runBaseballNews(db, { ...deps, now: at("2028-02-02T19:00:00Z") });
+      expect(told).toHaveLength(1);
+      const open = await db.select().from(exceptions).where(eq(exceptions.kind, "gwinnett-season-dates"));
+      expect(open.map((e) => [e.status, e.blocks])).toEqual([["open", false]]);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("tells when MLB moved Opening Day, from Feb 1 of the season, even before the spring window", async () => {
+    const h = await openMemoryDb();
+    try {
+      const db = h.db;
+      await db.insert(leagues).values({ id: GWINNETT, name: "Gwinnett Stripers", sport: "mlb", platform: "fods", settings: {} as never });
+      const told: Array<{ title: string; body: string }> = [];
+      const fetchJsons = withSeason(() => ({ seasons: [{ seasonId: "2027", regularSeasonStartDate: "2027-03-25", regularSeasonEndDate: "2027-09-26" }] }));
+      await runBaseballNews(db, { now: at("2027-02-10T19:00:00Z"), fetchJsons, notify: async () => undefined, alert: async (p) => void told.push(p), read, rates: { byFods: RATES } });
+      expect(told.map((t) => t.title)).toEqual(["Gwinnett: MLB's Opening Day moved"]);
+      expect(told[0]!.body).toMatch(/Opening Day is now 2027-03-25 \(the config says 2027-03-24\)/);
+      // The day rates made before the player values are told too (audit H-17), once.
+      const values = JSON.stringify({ season: 2027, modelDate: "2026-12-17", model: "test", sources: {}, replacement: {}, players: {} });
+      const withValues = (path: string) => (path === "fixtures/models/mlb-values-2027.json" ? values : read(path));
+      for (const day of ["2027-02-11", "2027-02-12"]) {
+        await runBaseballNews(db, { now: at(`${day}T19:00:00Z`), fetchJsons, notify: async () => undefined, alert: async (p) => void told.push(p), read: withValues, rates: { byFods: RATES, madeAt: "2026-12-11" } });
+      }
+      expect(told.map((t) => t.title)).toEqual(["Gwinnett: MLB's Opening Day moved", "Gwinnett: the day rates are older than the values"]);
     } finally {
       await h.close();
     }

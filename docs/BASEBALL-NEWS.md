@@ -63,7 +63,8 @@ first read is the baseline (its players are listed under "Hurt now", not pushed)
   transactions at every level for the last 7 days (3 in season; the first read 7), MLB's clubs and their levels (once a
   week), where MLB has each watched player (`rosterEntries`, morning only), ESPN's MLB injury list (its other address in
   a second connection only when the first fails), the name searches, and in the season's mornings the last 21 days of
-  games with their posted lineups and the watched pitchers' game logs. About 1 unit a read: about 30 a month in the
+  games with their posted lineups and the watched pitchers' game logs; from Feb 1, MLB's season dates for the lineup
+  config's season check (audit R-23, `docs/BASEBALL-LINEUPS.md` → The season's dates). About 1 unit a read: about 30 a month in the
   offseason, 60 in the season.
 - A read that gets nothing at all fails (the task retries once); a part it misses is listed on the page under "Not read
   this time" and its state carries over (ESPN's list, where each player is). An empty ESPN list is taken as not read

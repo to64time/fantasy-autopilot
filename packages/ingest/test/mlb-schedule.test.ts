@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  batCountsFromStat, firstPitchOf, ilStates, mlbPeopleUrl, mlbStartsScheduleUrl, mlbScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, mlbTransactionsUrl, parseMlbGames, parseMlbPeople,
+  batCountsFromStat, firstPitchOf, ilStandings, ilStates, mlbPeopleUrl, mlbStartsScheduleUrl, mlbScheduleUrl, mlbTeamId, mlbTeamSplitsUrl, mlbTransactionsUrl, parseMlbGames, parseMlbPeople,
   parseMlbRosterEvents, parseMlbSchedule, parseMlbTeamSplits, playableGames, teamDays,
 } from "../src";
 
@@ -161,6 +161,28 @@ describe("MLB roster moves (Stats API transactions, Jul 18 2026)", () => {
     expect(il.get(of("Tomoyuki Sugano")[0]!.mlbam)).toMatchObject({ on: false });
     expect(mlbTransactionsUrl("2027-04-01", "2027-04-02")).toBe("https://statsapi.mlb.com/api/v1/transactions?sportId=1&startDate=2027-04-01&endDate=2027-04-02");
     expect(() => parseMlbRosterEvents({})).toThrow(/not an MLB transactions/);
+  });
+
+  it("works out the IL as it stands from where MLB has each player, today's moves winning (audit R-12)", () => {
+    const ev = (mlbam: number, kind: "il-placed" | "il-activated", date: string, days?: number) => ({ id: mlbam, mlbam, name: String(mlbam), date, kind, ...(days ? { days } : {}), description: `${kind} ${date}` });
+    const levels = new Map([
+      [1, { level: "il" as const, code: "D60" }], // placed before Opening Day: no move in the window
+      [2, { level: "mlb" as const, code: "A" }], // activated long ago
+      [3, { level: "minors" as const, code: "MIN" }], // optioned: no IL state
+      [4, { level: "il" as const, code: "D15" }], // activated today, the read lags
+      [5, { level: "mlb" as const, code: "A" }], // placed today, the read lags
+      [6, { level: "il" as const, code: "D10" }], // activated yesterday and placed again: the read wins
+    ]);
+    const events = [ev(4, "il-activated", "2027-04-02"), ev(5, "il-placed", "2027-04-02", 10), ev(6, "il-activated", "2027-04-01"), ev(7, "il-placed", "2027-04-01", 15)];
+    const s = ilStandings(levels, events, "2027-04-02");
+    expect(s.get(1)).toEqual({ on: true, days: 60, date: "2027-04-02", description: "MLB's roster has him on the 60-day injured list (D60)" });
+    expect(s.get(2)).toMatchObject({ on: false });
+    expect(s.has(3)).toBe(false);
+    expect(s.get(4)).toMatchObject({ on: false, date: "2027-04-02" });
+    expect(s.get(5)).toMatchObject({ on: true, days: 10 });
+    expect(s.get(6)).toMatchObject({ on: true, days: 10 });
+    expect(s.get(7)).toMatchObject({ on: true, days: 15, date: "2027-04-01" }); // not in the read: the move as it is
+    expect(ilStandings(undefined, events, "2027-04-02")).toEqual(ilStates(events));
   });
 });
 

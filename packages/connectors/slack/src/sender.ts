@@ -45,6 +45,16 @@ export class SlackNoAnswerError extends SlackApiError {
 }
 
 /**
+ * Whether a call that failed may be tried again on a later pass because Slack carried out nothing for certain to be
+ * lost (audit Dec 22 2026, R-22): it gave no answer, or it said to slow down (`ratelimited`, HTTP 429). Only for a call
+ * that posts nothing (opening a DM); a post's no-answer is never retried (hard rule 4).
+ */
+export function retryableSlackError(e: unknown): boolean {
+  if (e instanceof SlackNoAnswerError) return true;
+  return e instanceof SlackApiError && (e.code === "ratelimited" || e.code === "HTTP 429");
+}
+
+/**
  * A message's text as plain words, the same for what was sent and what Slack hands back (audit B-09): Slack stores `&`,
  * `<` and `>` as entities, wraps a URL in angle brackets (`<url>`, `<url|label>`), writes a mention as `<@U…>` and
  * returns a Unicode emoji as its `:shortcode:`. Links become their label (else the URL), mentions their id or name,
@@ -130,6 +140,20 @@ export class SlackSender {
   }
 
   /**
+   * The DM conversation for `to` (audit Dec 22 2026, R-22): a DM id as it is; an owner's user id opened with
+   * `conversations.open`, which posts nothing, so the caller opens it before it claims the send and, when Slack gives no
+   * answer or says to slow down (`retryableSlackError`), leaves the move for the next pass.
+   */
+  async openDm(to: string): Promise<string> {
+    if (SLACK_DM_ID.test(to)) return to;
+    if (!SLACK_USER_ID.test(to)) throw new Error(`openDm: "${to}" is neither a DM nor a Slack user id`);
+    const opened = await this.call("conversations.open", { users: to });
+    const id = typeof (opened.channel as Json | undefined)?.id === "string" ? ((opened.channel as Json).id as string) : undefined;
+    if (!id || !SLACK_DM_ID.test(id)) throw new SlackApiError("conversations.open", "no DM id");
+    return id;
+  }
+
+  /**
    * Send one DM to one owner and re-read it: `to` is Kyle's DM conversation with him (D…) or the owner's user id (U…),
    * never a channel. Throws only when nothing was sent: Slack refused the post (`ok: false`, a 4xx) or the DM could not
    * be opened. A post Slack never answered comes back `uncertain` unless the DM's re-read shows it (audit B-08).
@@ -139,13 +163,7 @@ export class SlackSender {
     const body = text.trim();
     if (!body) throw new Error("sendDm: an empty message");
     if (body.length > MAX_PITCH_CHARS) throw new Error(`sendDm: ${body.length} characters, over ${MAX_PITCH_CHARS}`);
-    let channel = to;
-    if (SLACK_USER_ID.test(to)) {
-      const opened = await this.call("conversations.open", { users: to });
-      const id = typeof (opened.channel as Json | undefined)?.id === "string" ? ((opened.channel as Json).id as string) : undefined;
-      if (!id || !SLACK_DM_ID.test(id)) throw new SlackApiError("conversations.open", "no DM id");
-      channel = id;
-    }
+    const channel = await this.openDm(to);
     const startedAt = Date.now();
     let posted: Json;
     try {

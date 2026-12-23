@@ -25,6 +25,7 @@ import { z } from "zod";
 import type { BaseballPageState, BaseballRosterPage, BaseballTableRow } from "./desk";
 import { type MlbValuesFile, playerNameKey } from "./strength";
 import type { TradeSheet, TradeSheetOffer } from "./trade-agent";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_DRAFT_KIND = "baseball-draft";
 /** The draft room's page kept whole when the board cannot read its picks (to fit the reader to the real page). */
@@ -1034,7 +1035,7 @@ export interface ReadDueInput {
 }
 
 const pacificHourOf = (d: Date) => Number(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }));
-const pacificDayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const pacificDayOf = pacificDay;
 
 /**
  * Whether a live read of the room (one Browserless session) is due now, and why: while the room is open, every

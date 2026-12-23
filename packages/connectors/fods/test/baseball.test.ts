@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BASEBALL_LEAGUE_IDS,
+  BaseballRosterUnreadError,
   activityTime,
   baseballDollars,
   baseballPageState,
@@ -72,6 +73,20 @@ describe("FODS's baseball roster page", () => {
     expect(d.players[0]).toMatchObject({ id: "49d6b572-7499-4135-b9e4-2ee1a576f068", name: "Ryan Jeffers", positions: ["C", "DH"], mlbTeam: "MIN", fpts: 260.5, status: "active", contract: { "2026": 6_700_000, "2027": "UFA" } });
     const other = d.players.find((p) => p.name === "Max Muncy")!;
     expect(other).toMatchObject({ id: "513977ba-2800-4e72-a96c-f35a1660d1d1", mlbTeam: "OAK", fpts: 495.5 });
+  });
+
+  it("reads a money table sorted by its year column (the arrow FODS adds to a sorted header, audit R-02)", () => {
+    const sorted = page("roster-gwinnett").replace("<th>Year</th>", "<th>Year \u25B2</th>");
+    expect(sorted).not.toBe(page("roster-gwinnett"));
+    expect(parseBaseballRoster(sorted).financials["Total Payroll"]!["2027"]).toBe(217_373_067);
+  });
+
+  it("never reads a page that is not a roster as a roster of nobody with no payroll (audit R-02)", () => {
+    expect(() => parseBaseballRoster(page("bids-pending"))).toThrow(BaseballRosterUnreadError);
+    expect(() => parseBaseballRoster(page("bids-pending"))).toThrow(/did not read as a roster \(no money table, no player\)/);
+    // His page with the money table gone (FODS renamed its Year column): a loud miss, not a roster without money.
+    const noMoney = page("roster-gwinnett").replace(/<th>Year<\/th>/g, "<th>Season</th>");
+    expect(() => parseBaseballRoster(noMoney)).toThrow(/no money table/);
   });
 });
 

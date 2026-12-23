@@ -17,6 +17,7 @@ import { type BaseballPush, type BaseballSlackConfig, type BaseballSlackDigest, 
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 import { directoryHash } from "./hawks-slack";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_SLACK_MESSAGES_KIND = "baseball-slack-messages";
 export const BASEBALL_SLACK_DIGEST_KIND = "baseball-slack-digest";
@@ -99,7 +100,6 @@ export class WrongWorkspaceError extends Error {
   }
 }
 
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const dayBefore = (iso: string, days: number) => pacificDay(new Date(Date.parse(iso) - days * 86_400_000));
 
 async function latest<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {

@@ -16,16 +16,16 @@
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
-import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
+import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isFodsId, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
-import { executionPolicy, isKyleActor } from "@fa/core";
+import { executionPolicy, isKyleActor, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, actions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
 import type { Cap } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
+import { autoFirstStep, startAuto } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { pacificTime } from "./hawks-opponent";
@@ -258,7 +258,7 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     const v = await decideAndRecord(
       db,
       { leagueId: HAWKS, kind: "fa_offer", subject: `Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, payrollAfter: o.payrollAfterMax, ceiling: roster.apron1, legal: "legal", ...(tank ? { tank: tankGuardFacts(tank) } : {}) },
-      { source: "pickups", actionType: "fa_offer", facts: tank ? { ...o, tank } : o, policy: ap, warn: deps.warn },
+      { source: "pickups", now, actionType: "fa_offer", facts: tank ? { ...o, tank } : o, policy: ap, warn: deps.warn },
     );
     verdicts.push({ player: o.player, outcome: v.outcome });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") continue;
@@ -387,7 +387,8 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       await fail(`not run: the level for fa_offer is ${level ?? "unset"}; nothing was posted`);
       continue;
     }
-    if (executionPolicy(level) === "after-approval" && (hist.get(a.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    // After approval only Kyle's own step counts, whoever else submitted it (@fa/core `mayRunSubmitted`, audit Dec 22 H-03).
+    if (!mayRunSubmitted(level, hist.get(a.id) ?? [])) {
       await fail(`not run: level now ${level}, which needs Kyle's own Approve; nothing was posted`);
       continue;
     }
@@ -401,6 +402,11 @@ export async function executePickupsSubmitted(db: Db, deps: { browser: () => Fod
       continue;
     }
     const p = a.payload as { player: string; fodsId?: string; years: number; finalYearOption: "" | "team" | "player"; raisePct?: number; maxSalary: number };
+    // Only a FODS uuid goes into the offer form's address (audit S-05): a row with anything else is closed, unsent.
+    if (p.fodsId !== undefined && !isFodsId(p.fodsId)) {
+      await fail(`"${String(p.fodsId).slice(0, 60)}" is not a FODS player id; nothing was posted`);
+      continue;
+    }
     if (p.maxSalary > policy.maxSalary) {
       await fail(`$${p.maxSalary} is over the $${policy.maxSalary} cap in front-office.json; nothing was posted`);
       continue;

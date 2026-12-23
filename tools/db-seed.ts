@@ -11,9 +11,10 @@
  * checked first (registry, ladder, preferences; tools/lib/seed-check.ts): a problem in any one stops the tool before it
  * writes anything, migrations included (audit BUG-228).
  *   DATABASE_URL=postgres://... pnpm db:seed [--registry-from-file]
+ *   DATABASE_URL=postgres://... pnpm db:seed --check   (compares the move levels only; writes nothing, exit 1 on a difference)
  */
 import { readFileSync } from "node:fs";
-import { applyAutomation, applyPreferences, leagues, openPostgres, seedRegistry } from "@fa/db";
+import { type FileLadder, applyAutomation, applyPreferences, checkLadderDrift, leagues, openPostgres, seedRegistry } from "@fa/db";
 import { migratePostgresDb } from "@fa/db/migrate";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "./lib/seed-check";
@@ -36,6 +37,18 @@ const { preferences: preferencesByLeague, problems } = checkSeedLeagues(
   (id) => index.get(id),
 );
 if (problems.length) throw new Error(`leagues.json does not check out (nothing written: no migration, league row, registry, ladder or preference): ${problems.join("; ")}`);
+// `--check`: compare the file's move levels with the stored ones and write nothing, migrations included (audit R-17).
+if (process.argv.includes("--check")) {
+  const check = openPostgres(url);
+  let drift: string[];
+  try {
+    drift = await checkLadderDrift(check.db, cfg.leagues as Array<{ id: string } & FileLadder>, { raise: false });
+  } finally {
+    await check.close();
+  }
+  console.log(drift.length ? `The move levels differ (nothing written):\n  ${drift.join("\n  ")}` : "The move levels in leagues.json and the database are in step (nothing written).");
+  process.exit(drift.length ? 1 : 0);
+}
 const { db, close } = openPostgres(url);
 try {
   await migratePostgresDb(db);

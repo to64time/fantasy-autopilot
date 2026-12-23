@@ -69,7 +69,7 @@ export function inactivesFollowUp(input: {
     : `Teams name their inactives about now, and no further read of Yahoo is booked before the ${clock(lock, input.tz)} kickoff${input.bookingFailed ? " (it could not be booked)" : input.cloudRead ? "" : " (the cloud browser is off)"}: check ${players.length > 1 ? "them" : "him"} on Yahoo yourself.`;
   return {
     players,
-    push: { title: `Questionable starter${players.length > 1 ? "s" : ""} before ${games}: ${names}`, body: `${describeQuestionable(players).join("\n")}\n\n${next}` },
+    push: { title: `${players.every((p) => p.tag === "D") ? "Doubtful" : players.some((p) => p.tag === "D") ? "Doubtful and Questionable" : "Questionable"} starter${players.length > 1 ? "s" : ""} before ${games}: ${names}`, body: `${describeQuestionable(players).join("\n")}\n\n${next}` },
     ...(book
       ? {
           plan: { at, reason: `${INACTIVES}${games}`, idempotencyKey: `${input.leagueId}|inactives-check|${lock.toISOString()}` },

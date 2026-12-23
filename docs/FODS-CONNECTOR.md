@@ -2,7 +2,11 @@
 
 > **Oct 21 2026: FODS is not live yet.** The league scores and locks lineups on Fantrax this season (Kyle); the
 > Fantrax connector (`docs/fantrax-survey.md`, `packages/connectors/fantrax`) is the one in use. This connector is
-> kept, tested and ready for the day the league moves.
+> kept, tested and ready for the day the league moves. It is not wired into the Hawks' executor yet: that is a code
+> change (the writer, and the plan's Fantrax player ids crosswalked to FODS's), and the date of the move is a question
+> for Memphis. Until then, once `leagues/leagues.json` (and the registry) has the Hawks on `fods`, the executor saves
+> nothing and tells Kyle once (exception `lineup-platform`, audit X-13), instead of saving on Fantrax and reading it
+> back as confirmed. Re-capture FODS's NBA Lineup page (last checked against Oct 20 2026) before wiring it.
 
 The Hawks' league runs on Front Office Dynasty Sports (FODS), a site built by someone else, with no API, behind
 Kyle's login. The connector reads and writes it the way the Yahoo one does: a `FodsBrowser` (Playwright on

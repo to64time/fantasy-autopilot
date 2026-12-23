@@ -19,14 +19,14 @@ describe("the paths that need no sign-in", () => {
   const passes = (res: Response) => !res.headers.get("location");
 
   it("lets through the login page, one approval link and Slack's webhook, matched whole", async () => {
-    for (const path of ["/login", "/a/abc.def", "/api/slack/interact"]) {
+    for (const path of ["/login", "/a/abc.def", "/api/slack/interact", "/api/cron/jobs-alive"]) {
       expect(isPublicPath(path), path).toBe(true);
       expect(passes(await run(path)), path).toBe(true);
     }
   });
 
   it("sends anything that only starts like them to the sign-in page", async () => {
-    for (const path of ["/loginx", "/login/x", "/a/", "/a/abc/def", "/a", "/api/slack", "/api/slack/interact/x", "/api/slack/other", "/api/act/decideMove", "/l/hawks"]) {
+    for (const path of ["/loginx", "/login/x", "/a/", "/a/abc/def", "/a", "/api/slack", "/api/slack/interact/x", "/api/slack/other", "/api/cron", "/api/cron/jobs-alive/x", "/api/cron/other", "/api/act/decideMove", "/l/hawks"]) {
       expect(isPublicPath(path), path).toBe(false);
       const res = await run(path);
       expect(new URL(res.headers.get("location")!).pathname, path).toBe("/login");

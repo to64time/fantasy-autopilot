@@ -204,6 +204,24 @@ function excuseBenchOverflow(rs: Ruleset, byId: ReadonlyMap<string, RosterPlayer
   );
 }
 
+/**
+ * The errors no lineup change can fix (audit O-03), when they are the lineup's only errors: the roster over its limit
+ * (`roster-too-large`), or the bench over its count with every starter spot filled, because more players are off IR
+ * and the minors than the starter and bench spots hold (the usual state the day a 2-for-1 trade lands). Only a roster
+ * move clears them (a drop, an IR stint: Kyle's), and the best lineup of the others is legal in every other respect, so
+ * it may still be saved. Returns those errors; undefined when there is no error or any error is of another kind.
+ */
+export function rosterCountOnly(rs: Ruleset, lineup: readonly SlotAssignment[], violations: readonly Violation[]): Violation[] | undefined {
+  const errors = violations.filter((v) => v.severity === "error");
+  if (!errors.length) return undefined;
+  const starterSlots = new Set(rs.roster.starters.map((s) => s.slot));
+  const starterSpots = rs.roster.starters.reduce((n, s) => n + s.count, 0);
+  const startersFilled = lineup.filter((a) => starterSlots.has(a.slot)).length;
+  const active = lineup.filter((a) => a.slot !== INJURED_RESERVE && a.slot !== MINORS).length;
+  const benchIsCount = startersFilled === starterSpots && active > starterSpots + rs.roster.bench;
+  return errors.every((v) => v.code === "roster-too-large" || (v.code === "slot-over-capacity" && v.slot === BENCH && benchIsCount)) ? errors : undefined;
+}
+
 export function hasErrors(violations: readonly Violation[]): boolean {
   return violations.some((v) => v.severity === "error");
 }

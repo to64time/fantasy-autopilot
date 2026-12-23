@@ -33,7 +33,11 @@ session follows the new text; the scheduled task itself never changes.
     no message of any kind names an untouchable player; a `dm_reply` or `offer_decline` whose words set a player or
     pick against another ("Smith for Jones", "I'd send you… ", "straight up") is refused (`namesATrade`); a trade
     kind's message names every graded player by last name (a suffix like Jr. set aside), every graded pick by year and
-    round, and no other player of the two rosters and no other pick or year.
+    round, and no other player of the two rosters and no other pick or year. A `dm_reply` that agrees ("sounds good,
+    send it over", "I'm in", "we have an agreement"; `readsAsAgreement`, its "can't accept" / "no deal" set aside)
+    while an offer of theirs is open in that DM (the offer reader's, from the last 72 hours; else a post of theirs
+    whose words propose a trade) is refused: an accept goes as `trade_accept`, graded (audit X-17). Every reply's push
+    says whether the post answered, or an earlier one in that DM, was read as an offer and what it asks of Kyle.
   - The hand-off's times (`boundGmTimes`, audit B-46): a `ranAt` in the future or over 48 hours old refuses the output
     whole; a `readThrough` later than now, than `ranAt` or than the newest stored post is brought down to it, with the
     reason in the record's `timeNotes`. `pnpm gm:check` refuses both, so the session fixes them before it submits.
@@ -149,7 +153,8 @@ few sentences): the decision, why, the downside, what would change it. Then one 
 - **Short and to the point**, in Kyle's voice (his past DMs in the history are the model): "Would you do X for Y?",
   "Can't do that one. Would you do X for Y?", "Deal: X for Y. Send it over and I'll accept.", "Not right now, thanks."
   One or two sentences, no greeting paragraph, no explaining the model, no "my numbers say".
-- **Kinds:** `dm_reply` (words only: an answer, a "not now", a question back; it must not propose a trade);
+- **Kinds:** `dm_reply` (words only: an answer, a "not now", a question back; it must not propose a trade, nor agree to
+  an offer open in that DM);
   `trade_counter` (proposes a trade: `give` = Kyle's side, `get` = theirs, names exactly as the boards write them,
   picks as "2030 1st (MEM)"); `trade_accept` (their offer's version as written, nothing added); `offer_decline` (turns
   an offer down, names no trade). The message must name every player in `give` and `get`.

@@ -466,6 +466,17 @@ describe("a FODS page kept whole (Dec 7 2026, for the G-League drop)", () => {
   it("cuts only values whose name says token, never the form's own fields", () => {
     expect(scrubCapturedPage('<input type="hidden" name="authenticity_token" value="x1"><input name="amount" value="5">', undefined)).toBe('<input type="hidden" name="authenticity_token" value="[cut]"><input name="amount" value="5">');
   });
+
+  it("looks at every name and id on a tag, and cuts the stored login (audit S-05)", () => {
+    // The token's name after an innocent id, or its id after an innocent name: both cut.
+    expect(scrubCapturedPage('<input id="f1" type="hidden" name="csrf_token" value="s3cr3t">', undefined)).toBe('<input id="f1" type="hidden" name="csrf_token" value="[cut]">');
+    expect(scrubCapturedPage('<meta name="page" id="csrf-meta" content="s3cr3t">', undefined)).toBe('<meta name="page" id="csrf-meta" content="[cut]">');
+    // A data- attribute that ends in "name" is not the tag's name.
+    expect(scrubCapturedPage('<input data-name="token" name="amount" value="5">', undefined)).toBe('<input data-name="token" name="amount" value="5">');
+    // The login FODS printed on the page after a waive: cut when the executor passes it (it passed none before).
+    const html = scrubCapturedPage("<p>Signed in as kyle.owner@example.com</p>", { username: "kyle.owner@example.com", password: "pw-123456" });
+    expect(html).not.toContain("kyle.owner@example.com");
+  });
 });
 
 describe("starting reads", () => {

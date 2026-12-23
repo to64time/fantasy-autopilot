@@ -9,6 +9,18 @@ export const BID_MULTIPLIERS: Readonly<Record<number, number>> = { 1: 2.0, 2: 1.
 /** The CBA's step: a new bid beats the high bid by a full point. */
 export const BID_STEP_POINTS = 1;
 
+/**
+ * The points a new bid needs to pass a high bid: a full point over it. A figure from the player page's header is
+ * rounded ("46" for a 46.30 bid; `exact: false`), so the high could be anything below the next whole number and that
+ * is taken as the high. One rule for the planner's ask and the sender's check (audit X-16: the planner asked 47.00 over
+ * a "46" header, the sender demanded 48.00 and failed the approved row each day). `exact` left out means exact (the Bid
+ * History's rows and the pending page carry the hundredths).
+ */
+export function pointsToBeat(high: { points: number; exact?: boolean }): number {
+  const base = high.exact === false ? Math.floor(high.points) + 1 : high.points;
+  return Math.round((base + BID_STEP_POINTS) * 100) / 100;
+}
+
 /** A bid's points, to the hundredth as FODS shows them. */
 export function bidPoints(years: number, aav: number): number {
   const m = BID_MULTIPLIERS[years];

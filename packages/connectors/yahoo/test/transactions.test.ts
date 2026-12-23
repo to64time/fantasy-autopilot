@@ -110,6 +110,14 @@ describe("addDrop", () => {
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, added: fa.id, dropped: benchWr.id, claim: false });
     expect(browser.posts).toHaveLength(1);
   });
+  it("posts nothing when the confirmation form names another team's or a commissioner's address (audit S-04)", async () => {
+    for (const action of ["/f1/751011/2/addplayer", "/f1/751011/commishaddplayer", "/f1/751011/6/dropplayer"]) {
+      const browser = new RecordedBrowser(pages([faRow(fa)], renderConfirmPage({ apid: fa.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }).replace("/f1/751011/6/addplayer", action)));
+      const r = await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });
+      expect(r).toMatchObject({ outcome: "failed", posted: false });
+      expect(browser.posts).toEqual([]);
+    }
+  });
   it("drops a player without an add through the dropplayer page", async () => {
     const dropUrl = dropPlayerUrl(ref, benchRow.yahooId);
     const browser = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index), [dropUrl]: renderConfirmPage({ dpid: benchRow.yahooId }).replace("/addplayer", "/dropplayer") }, (url, body, p) => {

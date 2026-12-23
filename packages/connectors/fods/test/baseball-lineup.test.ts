@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertAllowedWrite,
   BASEBALL_LINEUP_SUBMIT_URL,
+  BASEBALL_STARTING_SLOTS,
   baseballLineupProblems,
   baseballLineupUrl,
   baseballMoveProblems,
@@ -103,6 +104,37 @@ describe("the Lineup page", () => {
     expect(baseballLineupProblems(page, [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.webb, slot: "SP" }], caps)).toEqual([]);
   });
 
+  it("fails closed on every lock and injury sign a game day's page could use (audit X-04)", () => {
+    const caps = baseballSlotCaps(page, ruleset);
+    // The real off-day page: no row is locked, injured or held, and DL Hall's name is no injury tag.
+    expect(page.rows.filter((r) => r.locked || r.il || r.held)).toEqual([]);
+    const row = (id: string) => new RegExp(`<tr>(<td class="player-name">)([^<]*)(</td>(?:(?!</tr>).)*?)<select name="slot\\[${id}\\]">((?:(?!</select>).)*)</select>`);
+    const marte = (html: string) => parseBaseballLineupPage(html).rows.find((r) => r.id === ID.marte)!;
+    const variants: Record<string, string> = {
+      // The page's own legend: a dot with the class "locked" beside the name.
+      dot: lineupHtml.replace(row(ID.marte), '<tr>$1<span class="dot locked"></span>$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+      icon: lineupHtml.replace(row(ID.marte), '<tr>$1<span class="lock-icon">🔒</span>$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+      disabled: lineupHtml.replace(row(ID.marte), '<tr>$1$2$3<select name="slot[' + ID.marte + ']" disabled>$4</select><input type="hidden" name="slot[' + ID.marte + ']" value="BENCH">'),
+      hidden: lineupHtml.replace(row(ID.marte), '<tr>$1$2$3<input type="hidden" name="slot[' + ID.marte + ']" value="BENCH">'),
+      data: lineupHtml.replace(row(ID.marte), '<tr data-locked="true">$1$2$3<select name="slot[' + ID.marte + ']">$4</select>'),
+    };
+    for (const [how, html] of Object.entries(variants)) {
+      expect(marte(html).locked, how).toBe(true);
+      expect(baseballLineupProblems(parseBaseballLineupPage(html), [{ playerId: ID.marte, slot: "2B" }], caps)[0], how).toMatch(/locked|not part of the page's form/);
+    }
+    expect(marte(variants.icon!).name).toBe("Ketel Marte");
+    // The legend's "MINORS / IR": a row at an IR slot, or tagged by class, is injured and never moved.
+    const ir = lineupHtml.replace(row(ID.marte), (_m, a: string, b: string, c: string, opts: string) => `<tr>${a}${b}${c}<select name="slot[${ID.marte}]">${opts.replace(/ selected=""/g, "")}<option value="IR" selected="">IR</option></select>`);
+    expect(marte(ir)).toMatchObject({ slot: "IR", il: true, locked: false });
+    expect(baseballLineupProblems(parseBaseballLineupPage(ir), [{ playerId: ID.marte, slot: "UT" }], caps)[0]).toMatch(/injured list is a roster move/);
+    const tagged = lineupHtml.replace(row(ID.marte), '<tr>$1$2 <span class="badge ir">IR</span>$3<select name="slot[' + ID.marte + ']">$4</select>');
+    expect(marte(tagged).il).toBe(true);
+    // A selected slot the reader does not know: held where it is.
+    const odd = lineupHtml.replace(row(ID.marte), (_m, a: string, b: string, c: string, opts: string) => `<tr>${a}${b}${c}<select name="slot[${ID.marte}]">${opts.replace(/ selected=""/g, "")}<option value="DL" selected="">DL</option></select>`);
+    expect(marte(odd)).toMatchObject({ slot: "DL", held: expect.stringMatching(/"DL", a slot the reader does not know/) });
+    expect(baseballLineupProblems(parseBaseballLineupPage(odd), [{ playerId: ID.marte, slot: "2B" }], caps)[0]).toMatch(/a slot the reader does not know/);
+  });
+
   it("refuses a wanted lineup naming one player twice, before anything is posted (audit B-29)", async () => {
     const caps = baseballSlotCaps(page, ruleset);
     const twice = [{ playerId: ID.marte, slot: "2B" }, { playerId: ID.marte, slot: "BENCH" }];
@@ -177,6 +209,28 @@ describe("saving the lineup", () => {
     const r3 = await setBaseballLineup(b3, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: [...wanted, { playerId: ID.cole, slot: "SP" }], ruleset });
     expect(r3).toMatchObject({ outcome: "failed", posted: false });
     expect(b1.posts.length + b2.posts.length + b3.posts.length).toBe(0);
+  });
+
+  it("saves the lineup the caller gives instead when the wanted one cannot go on the page as read, checked the same (audit D-20)", async () => {
+    const lockedHtml = locked(lineupHtml, ID.marte);
+    const after = (pages: Map<string, string>) => pages.set(url, withSlot(lockedHtml, ID.webb, "SP"));
+    const b = new RecordedBrowser({ [url]: lockedHtml }, (u, _body, pages) => {
+      if (u === BASEBALL_LINEUP_SUBMIT_URL) after(pages);
+      return '<main><div class="flash flash-ok">Lineup saved.</div></main>';
+    });
+    const seen: string[][] = [];
+    const r = await setBaseballLineup(b, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset, instead: (_page, problems) => (seen.push(problems), { lineup: [{ playerId: ID.webb, slot: "SP" }], note: "Ketel Marte left out" }) });
+    expect(seen).toEqual([["Ketel Marte is locked (his game has started)"]]);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, moves: [{ playerId: ID.webb, to: "SP" }], instead: { note: "Ketel Marte left out", problems: ["Ketel Marte is locked (his game has started)"] } });
+    expect((b.posts[0]!.body as Record<string, string>)[`slot[${ID.marte}]`]).toBe("BENCH");
+    // An instead that cannot go either: nothing is posted.
+    const b2 = new RecordedBrowser({ [url]: lockedHtml });
+    const r2 = await setBaseballLineup(b2, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset, instead: () => ({ lineup: [{ playerId: ID.marte, slot: "UT" }], note: "x" }) });
+    expect(r2).toMatchObject({ outcome: "failed", posted: false });
+    expect(b2.posts).toEqual([]);
+    // No instead given: refused whole, as before.
+    const b3 = new RecordedBrowser({ [url]: lockedHtml });
+    expect(await setBaseballLineup(b3, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset })).toMatchObject({ outcome: "failed", posted: false });
   });
 
   it("confirms without posting when nothing changes", async () => {
@@ -277,5 +331,12 @@ describe("roster moves", () => {
     expect(r).toMatchObject({ outcome: "failed", posted: false });
     if (r.outcome === "failed") expect(r.detail).toEqual(["the 40-man is full (40/40): make room before activating"]);
     expect(b.posts).toHaveLength(0);
+  });
+});
+
+describe("the writer's slots against the ruleset (audit H-10)", () => {
+  it("are the ruleset's starting slots, so a slot the ruleset adds is never skipped by the save", () => {
+    const ruleset = JSON.parse(readFileSync(new URL("../../../../leagues/baseball/ruleset.v1.json", import.meta.url), "utf8")) as { roster: { starters: Array<{ slot: string }> } };
+    expect([...BASEBALL_STARTING_SLOTS].sort()).toEqual(ruleset.roster.starters.map((s) => s.slot).sort());
   });
 });

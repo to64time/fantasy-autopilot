@@ -5,7 +5,7 @@
 import { and, desc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { type ReadKind, type ReadRequest, type RegisteredLeague, type ScanHit, actionEvents, actions, browserSessions, exceptions, executorLeases, openScanHits, readRegistry, recentReadRequests, snapshots } from "@fa/db";
+import { type ReadKind, type ReadRequest, type RegisteredLeague, type ScanHit, actionEvents, actions, browserSessions, exceptions, executorLeases, newestDispatchBeat, openScanHits, pauses, readRegistry, recentReadRequests, snapshots } from "@fa/db";
 import { db } from "./db";
 import { ladderCheck } from "./decide";
 import { latestNotes } from "./executor-state";
@@ -184,12 +184,15 @@ const todoEverywhere = cache(async (): Promise<{ needsYou: TodoItem[]; fyi: Todo
     openScanHits(d, undefined, 500).catch((): ScanHit[] => []),
   ]);
   const rows = [...needs, ...info];
-  const [events, canRun] = await Promise.all([
+  const [events, canRun, openPauses] = await Promise.all([
     rows.length ? d.select({ actionId: actionEvents.actionId, note: actionEvents.note, at: actionEvents.at }).from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))) : Promise.resolve([]),
     // Approve only where the ladder in force lets an executor run the type (audit BUG-012).
     ladderCheck(d, [...new Set(rows.map((r) => r.leagueId))]),
+    // What holds an approved move, said on its card (audit U-01); a failed read only leaves that line out.
+    info.some((r) => r.status === "submitted") ? d.select({ leagueId: pauses.leagueId, actionType: pauses.actionType }).from(pauses).where(isNull(pauses.clearedAt)).catch(() => []) : Promise.resolve([]),
   ]);
-  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
+  const platforms = new Map(leagueRows.map((l) => [l.id, l.platform]));
+  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, pauses: openPauses, platforms, now });
 });
 
 /** When the newest snapshot of a kind was fetched: one probe of an index, never a pass over the kind's rows. */
@@ -223,10 +226,12 @@ export async function freshness(leagueId?: string, now: Date = new Date()): Prom
       ? [{ league: l.id, kind: DESK_READ_KIND, at: newestFetchedAt(null, DESK_READ_KIND) }, { league: l.id, kind: LINEUP_RUN_KIND, at: newestFetchedAt(l.id, LINEUP_RUN_KIND) }]
       : [...ROSTER_KINDS, ...PLAN_KINDS].map((kind) => ({ league: l.id, kind, at: newestFetchedAt(l.id, kind) })),
   );
-  const [times, leases, cloudRows] = await Promise.all([
+  const [times, leases, cloudRows, jobsBeat] = await Promise.all([
     Promise.all(probes.map((p) => p.at)),
     d.select().from(executorLeases),
     yahoo ? d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : Promise.resolve([]),
+    // The jobs' own heartbeat (audit R-03). A failed read is no chip, never a broken page.
+    newestDispatchBeat(d).catch(() => null),
   ]);
   // The newest of the kinds, per league, as the group-by gave it.
   const at = (kinds: string[]) => {
@@ -237,7 +242,7 @@ export async function freshness(leagueId?: string, now: Date = new Date()): Prom
     });
     return m;
   };
-  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], now });
+  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], jobsBeat, now });
 }
 
 /** My roster in the newest Yahoo roster read (`roster-import`): who the preferences form can protect. */

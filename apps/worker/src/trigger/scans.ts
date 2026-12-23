@@ -8,7 +8,7 @@
  * board when it is due (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
+import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, raiseException, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -18,7 +18,10 @@ import { env } from "../lib/env";
 import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
-import { runWatchdog } from "../lib/watchdog";
+import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
+import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
+import { executorSweep, waitingMoves } from "../lib/executor-sweep";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
 import type { baseballDraft } from "./baseball-draft";
 
@@ -130,6 +133,63 @@ export const scansDispatch = schedules.task({
         if (databaseDown(e)) dbDown = (e as Error).message;
         return { gaps: 0, raised: 0 };
       });
+      // The 4 AM planner heals itself (lib/planner-retry.ts, audit R-04): not run by 5:15 AM, or finished with a league's
+      // bookings missing, it is started again from here every 30 minutes, six times a day at most; one push when the
+      // day is whole again. Never fails the pass.
+      try {
+        const healed = await healPlanner(db, {
+          now,
+          tz: env.timezone(),
+          warn: (m, d) => logger.warn(m, d),
+          start: async (key) => {
+            await tasks.trigger(PLANNER_TASK, {}, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) });
+          },
+          recovered: (r) => {
+            const alert = composeAlert({
+              title: "The planner recovered",
+              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. Nothing for you to do.`,
+              mode: "info",
+              platformUrl: `${env.approvalBaseUrl()}/system`,
+              approvalBaseUrl: env.approvalBaseUrl(),
+              secret: env.approvalSecret(),
+              expiresAt: new Date(now.getTime() + 86_400_000),
+              ntfyTopic: env.ntfyTopic(),
+              tags: ["warning"],
+            });
+            return push(db, { leagueId: null, group: "warning", kind: "job-missed", path: "/system" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          },
+        });
+        if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
+      } catch (e) {
+        logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
+      // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
+      // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.
+      try {
+        const warning = browserlessWarning(await browserlessMonth(db, now));
+        if (warning) {
+          // Any status since the month began: one Kyle cleared is not raised again for the same level.
+          const raised = await raiseException(db, { kind: BROWSERLESS_BUDGET_KIND, message: warning.message, blocks: false, dedupeSince: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)) });
+          if (raised.created) {
+            const alert = composeAlert({ title: warning.title, body: warning.body, mode: "info", platformUrl: `${env.approvalBaseUrl()}/system`, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 86_400_000), ntfyTopic: env.ntfyTopic(), tags: ["warning"] });
+            await push(db, { leagueId: null, group: "warning", kind: BROWSERLESS_BUDGET_KIND, path: "/system" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          }
+        }
+      } catch (e) {
+        logger.warn("browserless meter not checked", { error: (e as Error).message });
+      }
+      // Approved Hawks and Gwinnett moves outside the executor's 9:00 AM-7:45 PM schedule (lib/executor-sweep.ts, audit
+      // R-11): one whose own start failed is run from here after five minutes, instead of waiting for 9 AM (an early
+      // tip-off's 8:30 lineup). The executor's ordinary pass; one start per quarter hour. Never fails the pass.
+      try {
+        const sweep = executorSweep(await waitingMoves(db), now, env.timezone());
+        if (sweep) {
+          await tasks.trigger(HAWKS_EXECUTE_NOW, { actionIds: sweep.actionIds }, { idempotencyKey: await idempotencyKeys.create(sweep.idempotencyKey, { scope: "global" }), priority: EXECUTE_NOW_PRIORITY });
+          logger.info("started the Hawks executor for moves waiting outside its hours", { moves: sweep.actionIds.length });
+        }
+      } catch (e) {
+        logger.warn("off-hours executor sweep not run", { error: (e as Error).message });
+      }
       // Reads the site asked for whose start failed (no token, or Trigger.dev refused it): started from here at any
       // hour. Only the Hawks' executor pass did this, 9 AM-7:45 PM PT, so an evening "Read from FODS now" waited for the
       // morning (audit, Dec 1 2026). The same idempotency key as that pass: a read is never started twice.
@@ -155,6 +215,11 @@ export const scansDispatch = schedules.task({
       if (dbDown && now.getUTCMinutes() < 15) {
         await pushDirect("The database is unreachable", `The jobs cannot read or write Supabase (${dbDown.slice(0, 120)}): plans, alerts and lineup saves are stopped until it is back. Check your lineups yourself; this repeats hourly while it lasts.`, { warn: (m, d) => logger.warn(m, d) });
       }
+      // This pass's own heartbeat (audit R-03): the site, on Vercel, reads it, so something off Trigger.dev can say
+      // "the jobs have stopped" (a red chip on every page, a push from the site's daily checks). Not with the
+      // database down: there is nowhere to write it, and the push above has told him.
+      if (!dbDown) await closeJobsStopped(db, now).catch((e: unknown) => logger.warn("jobs-stopped notices not closed", { error: (e as Error).message }));
+      if (!dbDown) await recordHeartbeat(db, { task: DISPATCH_TASK, now, tz: env.timezone(), outcome: `${due.length} scan run(s) started, ${watchdog.gaps} gap(s)` }, { warn: (m, d) => logger.warn(m, d) });
       if (watchdog.gaps) logger.warn("watchdog", watchdog);
       return { due: due.length, released, watchdog };
     } finally {

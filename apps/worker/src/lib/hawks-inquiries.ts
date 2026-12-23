@@ -15,7 +15,7 @@ import { type BrainstormInput, type CounterVersion, type InquiryCounter, type In
 import { type FinishSnapshot, FINISH_KIND, lotteryAlertLines } from "@fa/planner/nba-finish-odds";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
-import { brainstormInput, franchiseKey, latestPickLedger, tradeReactions } from "./hawks-brainstorm";
+import { brainstormInput, franchiseKey, freshSalaryRead, latestPickLedger, staleSalaryNote, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig } from "./hawks-contracts";
 import { ideaLotteries } from "./hawks-finish";
 import { hawksDpeInForce } from "./hawks-dpe";
@@ -56,7 +56,10 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
     latest<FinishSnapshot>(db, FINISH_KIND),
     latestPickLedger(db, deps.now).catch(() => undefined),
   ]);
-  const page = capRead?.payload.page;
+  // A read over 72 hours old checks nothing (audit D-17), as the nightly sweep reads them.
+  const page = freshSalaryRead(capRead, deps.now)?.payload.page;
+  const rostersPage = freshSalaryRead(rostersRead, deps.now)?.payload.page;
+  const salariesStale = staleSalaryNote({ "My Team": capRead, "Rosters page": rostersRead?.payload.page ? rostersRead : undefined }, deps.now);
   // FODS's own count (its space to the lines), as the nightly brainstorm reads it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = page && deps.ruleset.cap ? fodsPayroll(page, deps.ruleset.cap) : page?.payroll;
   // The mid-level as FODS shows it and an approved DPE until the deadline (Kyle, Dec 5 2026), as the nightly sweep reads them.
@@ -64,7 +67,7 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
   const myBook: SalaryBook | undefined = page && myPayroll !== undefined ? myFodsBook(page, { team: mine.teamName, payroll: myPayroll, mainRoster: mine.players.filter((p) => p.status === "active" || p.status === "reserve").length, ...(dpe ? { dpe } : {}) }) : undefined;
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = league.values[teamId];
-    const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
+    const block = v && rostersPage?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
     return v && block ? partnerBook(v, block) : undefined;
   };
   const input = brainstormInput({
@@ -77,11 +80,12 @@ export async function inquiryInput(db: Db, league: HawksLeagueSnapshot, deps: { 
     map: league.map,
     // Re-sign or walk as last night's ideas counted it (build C; none on snapshots before it).
     assets: (v) => withResign(teamAssets(v, seasons), league.resign),
-    ...(capRead ? { capRead: { payload: { page: capRead.payload.page } } } : {}),
-    ...(rostersRead?.payload.page ? { rostersPage: rostersRead.payload.page } : {}),
+    ...(page ? { capRead: { payload: { page } } } : {}),
+    ...(rostersPage ? { rostersPage } : {}),
     ...(deps.talk ? { talk: deps.talk } : {}),
     ...(myBook ? { myBook } : {}),
     bookFor,
+    ...(salariesStale ? { salariesStale } : {}),
     decay: league.window?.decay ?? 0.9,
     gamesLeft: Math.max(0, ...mine.ros.map((r) => r.gamesRemaining)),
     reactions: await tradeReactions(db),
