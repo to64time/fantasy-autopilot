@@ -8,7 +8,7 @@
  * board when it is due (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { DISPATCH_TASK, closeJobsStopped, openPostgres, readRegistry, stalePendingReads } from "@fa/db";
+import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, raiseException, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -160,6 +160,21 @@ export const scansDispatch = schedules.task({
         if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
       } catch (e) {
         logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
+      // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
+      // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.
+      try {
+        const warning = browserlessWarning(await browserlessMonth(db, now));
+        if (warning) {
+          // Any status since the month began: one Kyle cleared is not raised again for the same level.
+          const raised = await raiseException(db, { kind: BROWSERLESS_BUDGET_KIND, message: warning.message, blocks: false, dedupeSince: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)) });
+          if (raised.created) {
+            const alert = composeAlert({ title: warning.title, body: warning.body, mode: "info", platformUrl: `${env.approvalBaseUrl()}/system`, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 86_400_000), ntfyTopic: env.ntfyTopic(), tags: ["warning"] });
+            await push(db, { leagueId: null, group: "warning", kind: BROWSERLESS_BUDGET_KIND, path: "/system" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          }
+        }
+      } catch (e) {
+        logger.warn("browserless meter not checked", { error: (e as Error).message });
       }
       // Reads the site asked for whose start failed (no token, or Trigger.dev refused it): started from here at any
       // hour. Only the Hawks' executor pass did this, 9 AM-7:45 PM PT, so an evening "Read from FODS now" waited for the

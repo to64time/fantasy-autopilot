@@ -63,6 +63,8 @@ export const SNAPSHOT_KEEP: readonly KeepRule[] = [
   // A heartbeat per finished run. Read: the watchdog, 2 days back and 8 for Tuesday's scorecard check; each watched
   // feed's newest stays (the newest of each task is kept, by source).
   { kind: "job-heartbeat", days: 14, league: "*" },
+  // One row per Browserless connection (audit R-05): the meter sums the calendar month.
+  { kind: "browserless-use", days: 70, league: null },
   // The baseball desk's own three (Dec 10 2026: 45 days; the Sunday report and the trade agent read a week back, the
   // desk's baseline 7 mornings).
   { kind: "baseball-desk", days: DEFAULT_KEEP_DAYS, league: null },

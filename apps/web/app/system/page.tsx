@@ -1,5 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { browserSessions, executorLeases, latestExecutorVersion, pauses, snapshots } from "@fa/db";
+import { browserSessions, browserlessMonth, executorLeases, latestExecutorVersion, pauses, snapshots } from "@fa/db";
 import { Strip } from "@/components/Strip";
 import { allLeagues } from "@/lib/data";
 import { db } from "@/lib/db";
@@ -35,6 +35,8 @@ export default async function System() {
     const behind = v.behindExecutor === undefined ? "" : v.behindExecutor === 0 ? ", up to date with main" : `, ${v.behindExecutor} change${v.behindExecutor > 1 ? "s" : ""} behind main: run restart-loop.cmd`;
     return ` · PC code ${v.commit.slice(0, 7)}${v.branch && v.branch !== "main" ? ` on ${v.branch}` : ""}${behind} (checked ${when(v.at, now)})`;
   };
+  // The month's Browserless use by the jobs' own count (audit R-05); a failed read leaves the card out.
+  const units = await browserlessMonth(d, now).catch(() => undefined);
   const check = cloud ? describeCloudCheck(cloud.lastCheck) : undefined;
   const names = new Map(leagueRows.map((l) => [l.id, l.name]));
   const league = (id: string | null) => (id ? (names.get(id) ?? id) : "all leagues");
@@ -66,6 +68,18 @@ export default async function System() {
           </ul>
         )}
       </section>
+      {units ? (
+        <section className="card stack-sm" aria-labelledby="units">
+          <h2 id="units" className="eyebrow">Browserless units</h2>
+          <ul className="plain">
+            <li className={units.level >= 90 ? "bad" : units.level >= 70 ? "warn" : undefined}>
+              About {units.units.toLocaleString("en-US")} of {units.cap.toLocaleString("en-US")} used in {units.month} ({units.percent}%), over {units.connections} connection{units.connections === 1 ? "" : "s"}
+            </li>
+            {units.byLabel.length > 0 && <li>By site: {units.byLabel.map((r) => `${r.label} ${r.units}`).join(" · ")}</li>}
+            <li>The jobs' own count since the meter went live; Browserless's dashboard has the exact figure. You get one push at 70% and one at 90%.</li>
+          </ul>
+        </section>
+      ) : null}
       <section className="card tight" aria-labelledby="fresh">
         <h2 id="fresh" className="eyebrow" style={{ margin: "0 8px 8px" }}>Data freshness</h2>
         <div className="scroll">

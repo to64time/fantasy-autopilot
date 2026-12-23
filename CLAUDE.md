@@ -346,7 +346,13 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   evening, ≈30 a month, and while it is open hourly 7 AM-11 PM PT (every 15 minutes near Gwinnett's pick, 24 a day at
   most), ≈100-170 once for a week-long draft (≈775 offseason until the draft is over, with the bid watch at its cap); the season's call-up read and the pitching plan's two reads ride in the lineup run's MLB connection (none);
   Gwinnett's lineup runs in the season (Mar 24-Sep 26, after the offseason moves stop) about 1 a game day for the morning read and save plus about 1 for each later slate whose plan changed, and Monday's pickup check 2-4, ≈110 a month in season (≈760 in season with the news watch's 60, the offseason moves' share gone);
-  the rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
+  the rest is the room for Yahoo in the cloud. **This tally is an estimate and runs low** (audit R-05, Dec 22 2026): it
+  leaves out the G-League nightly read (1-2 a night, ≈45 a month), every approved send (about 1 each), the extra
+  connection a FODS sign-in costs and all of Yahoo in the cloud, and counts same-day refreshes at 60-80 where their cap
+  is 210. **The jobs count their own use**: each connection is recorded when it closes (`lib/browserless.ts`
+  `connectBrowserless`, the one place that connects; `@fa/db` `browserless-use.ts`), the month's sum by site is on the
+  site's System page, and `scans-dispatch` pushes once at 70% and once at 90%. Go by that count and Browserless's own
+  dashboard before adding a read. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
   with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11), and it starts the baseball workspace's read
   (`baseball-slack`, `SLACK_BASEBALL_USER_TOKEN`, SETUP §16) with no schedule of its own; `scans-dispatch` (every 15
   min, micro) makes 8 of the free plan's 10 schedules.

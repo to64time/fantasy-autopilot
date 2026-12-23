@@ -430,7 +430,7 @@ export function openFantrax(opts: { allowWrites?: boolean; connect?: BrowserFant
   if (!cookie) throw new MissingFantraxCookieError();
   if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
   const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
-  const transport = new BrowserFantraxTransport({ connect: opts.connect ?? connectBrowserless, cookie, userAgent: env.fantraxUserAgent() });
+  const transport = new BrowserFantraxTransport({ connect: opts.connect ?? (() => connectBrowserless({ label: "fantrax" })), cookie, userAgent: env.fantraxUserAgent() });
   return { client: new FantraxClient(transport, leagueId, { allowWrites: opts.allowWrites }), close: () => transport.close(), connections: () => transport.connections };
 }
 type BrowserFantraxTransportOptions = ConstructorParameters<typeof BrowserFantraxTransport>[0];

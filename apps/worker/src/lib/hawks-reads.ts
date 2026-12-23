@@ -57,7 +57,7 @@ export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env
     throw new MissingFodsCookieError();
   }
   if (!opts.connect && !e.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
-  const browser = new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, ...(kept ? { cookies: kept } : {}), login, userAgent: env.fantraxUserAgent(), ...(opts.writes?.length ? { writes: opts.writes } : {}) });
+  const browser = new BrowserFodsBrowser({ connect: opts.connect ?? ((() => connectBrowserless({ label: "fods" })) as unknown as () => Promise<FodsRemoteBrowser>), cookie, ...(kept ? { cookies: kept } : {}), login, userAgent: env.fantraxUserAgent(), ...(opts.writes?.length ? { writes: opts.writes } : {}) });
   if (!state?.save && !state?.clear) return browser;
   const close = browser.close.bind(browser);
   let settled = false;
