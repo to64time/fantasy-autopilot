@@ -25,7 +25,7 @@
         "commissioner_control": "never"
       },
       "tierNotes": {
-        "set_lineup": "Kyle, Oct 24 2026: lineups auto.",
+        "set_lineup": "Kyle, Oct 24 2026: lineups auto. A record only (audit H-02): what the Hawks lineup run does is decided by the ladder (leagues.json automation.set_lineup, stored in the database), and this tier's verdict is journaled beside it. To make lineups wait for Approve, change the ladder, not this line.",
         "gleague_bid": "Kyle, Dec 6 2026 (\"so lets set it up where you run this\"; docs/GLEAGUE.md): each new bid behind his Approve (leagues.json gleague_bid recommend). Limits from his card of Dec 7 2026, 6:46 PM PST (\"Up to $15k a player, fill all 10\", after the commissioner said the $100k resets each season): up to $15k a bid, the season's $100k with no monthly hold-back.",
         "trade_pitch": "Kyle, Dec 6 2026: \"i want you to send them but not say sent using claude\"; card \"One tap per pitch\": each pitch is sent as him (SLACK_SEND_TOKEN, no tag) after his Approve.",
         "call_up": "Kyle, Dec 6 2026: \"i dont want you to call anybody up\".",
