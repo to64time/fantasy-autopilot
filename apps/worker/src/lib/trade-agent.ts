@@ -7,7 +7,7 @@
  * in his DM with that owner once he taps it. A pitch to a team whose owner's DM is not known is logged, never guessed.
  */
 import { type Move, type Policy, decide, inQuietHours, pacificHour, quietEnds } from "@fa/autopilot";
-import { type Db, actions, autopilotDecisions, recordDecisionResult } from "@fa/db";
+import { type Db, actions, autopilotDecisions, histories, mayHaveReachedPlatform, recordDecisionResult } from "@fa/db";
 import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, nbaNameKey, pacificDay } from "@fa/planner";
 import { parsePickTermLabel } from "@fa/rules";
 import { and, eq, gte, inArray } from "drizzle-orm";
@@ -133,32 +133,57 @@ export interface OwnerState {
   lastMessageToCounterparty?: Date;
 }
 
+/** A failed send this recent is looked at for "may have been sent" (longer than any per-owner limit's window). */
+const MAYBE_SENT_DAYS = 7;
+
 /**
- * Each team's pitches as the ledger has them (audit B-22: the limits in `autopilot.json`, one pitch an owner a day and
- * 48 quiet hours after the last message, were never given this, so they never fired). Counted for an owner's day: every
- * pitch to him still waiting for Kyle's Approve or for its send (it will reach him once tapped), and every pitch Slack
- * confirmed on the Pacific day of `at`. The last message is the newest confirmed pitch. Replies and the commissioner's
- * questions are not pitches.
+ * Each team's owner as the ledger and the talk have him (audit B-22: the limits in `autopilot.json`, one pitch an owner a
+ * day and 48 quiet hours after the last message, were never given this, so they never fired). Counted for an owner's
+ * day: every pitch to him still waiting for Kyle's Approve or for its send (it will reach him once tapped), and every
+ * pitch that reached Slack, or may have, on the Pacific day of `at`. The last message to him (audit D-26) is the newest
+ * of: any message the system sent him as Kyle (a pitch, a counter or GM reply, an Ask Memphis DM) that Slack confirmed
+ * or that may have gone out (a send that ended "posted, maybe"), and Kyle's own newest post in his DM with him in the
+ * stored talk (`talk`), whoever drafted it.
  */
-export async function ownerStates(db: Db, at: Date): Promise<Map<string, OwnerState>> {
+export async function ownerStates(db: Db, at: Date, talk?: Pick<LeagueTalk, "posts">): Promise<Map<string, OwnerState>> {
   const rows = await db
-    .select({ status: actions.status, payload: actions.payload, platformRef: actions.platformRef, updatedAt: actions.updatedAt })
+    .select({ id: actions.id, status: actions.status, payload: actions.payload, platformRef: actions.platformRef, updatedAt: actions.updatedAt })
     .from(actions)
-    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "trade_propose"), inArray(actions.status, ["awaiting_approval", "submitted", "confirmed"])));
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "trade_propose"), inArray(actions.status, ["awaiting_approval", "submitted", "confirmed", "failed"])));
+  const failed = rows.filter((r) => r.status === "failed" && at.getTime() - r.updatedAt.getTime() <= MAYBE_SENT_DAYS * 86_400_000);
+  const events = await histories(db, failed.map((r) => r.id));
   const day = pacificDay(at);
   const out = new Map<string, OwnerState>();
+  const stateOf = (teamId: string) => out.get(teamId) ?? out.set(teamId, { messagesToCounterpartyToday: 0 }).get(teamId)!;
+  const sentTo = (s: OwnerState, sentAt: Date) => {
+    if (!s.lastMessageToCounterparty || sentAt > s.lastMessageToCounterparty) s.lastMessageToCounterparty = sentAt;
+  };
   for (const r of rows) {
     const p = r.payload as Partial<PitchPayload> | null;
-    if (!p || p.channel !== "slack-dm" || !p.teamId || p.reply || p.gm || p.ask || p.replyTo) continue;
-    const s = out.get(p.teamId) ?? { messagesToCounterpartyToday: 0 };
+    if (!p || p.channel !== "slack-dm" || !p.teamId) continue;
+    const pitch = !(p.reply || p.gm || p.ask || p.replyTo);
+    let sentAt: Date | undefined;
     if (r.status === "confirmed") {
       // `platformRef` is `<channel>:<ts>` (pitch-send.ts): Slack's own time of the message.
       const ts = Number(r.platformRef?.slice(r.platformRef.lastIndexOf(":") + 1));
-      const sentAt = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(r.updatedAt);
-      if (pacificDay(sentAt) === day) s.messagesToCounterpartyToday += 1;
-      if (!s.lastMessageToCounterparty || sentAt > s.lastMessageToCounterparty) s.lastMessageToCounterparty = sentAt;
-    } else s.messagesToCounterpartyToday += 1;
-    out.set(p.teamId, s);
+      sentAt = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(r.updatedAt);
+    } else if (r.status === "failed") {
+      const ending = (events.get(r.id) ?? []).filter((e) => e.fromStatus !== e.toStatus).at(-1);
+      if (!mayHaveReachedPlatform(r, ending)) continue;
+      sentAt = ending?.at ?? r.updatedAt;
+    } else if (!pitch) continue; // a reply still waiting is not a message yet
+    const s = stateOf(p.teamId);
+    if (!sentAt) s.messagesToCounterpartyToday += 1;
+    else {
+      if (pitch && pacificDay(sentAt) === day) s.messagesToCounterpartyToday += 1;
+      sentTo(s, sentAt);
+    }
+  }
+  // Kyle's own posts in his DM with the owner (read hourly), whoever wrote them: his talks count as messages too.
+  for (const post of talk?.posts ?? []) {
+    if (!post.mine || post.channel.kind !== "dm" || !post.withTeamId) continue;
+    const t = new Date(post.at);
+    if (Number.isFinite(t.getTime()) && t <= at) sentTo(stateOf(post.withTeamId), t);
   }
   return out;
 }
@@ -192,6 +217,11 @@ export interface DeadlinePitches {
 export interface PitchRouting {
   talk?: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">>;
   owners?: Record<string, string>;
+  /**
+   * Teams with an open conversation (the deadline plan's `offerState`: open and Kyle's move, or its last post under a
+   * few days old): no pitch goes to them while it is open (audit D-26).
+   */
+  busyTeams?: ReadonlySet<string>;
 }
 
 /** Journal tonight's pitches and record those the autopilot lets through; returns a note for the run's summary. */
@@ -199,8 +229,10 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
   // The per-owner limits (audit B-22): one pitch an owner a day, quiet hours after the last message. A team they hold
   // tonight is left out before the picks, so its slot goes to another team and its idea comes back another night.
   const judgedAt = pitchJudgedAt(now, policy.leagues[HAWKS]?.limits.quietHoursPT);
-  const states = await ownerStates(db, judgedAt);
+  const states = await ownerStates(db, judgedAt, routing.talk);
   const held = teamsHeld(policy, states, judgedAt);
+  // A team in open talks gets no other pitch (audit D-26); the deadline board already marks it busy.
+  for (const teamId of routing.busyTeams ?? []) if (!held.has(teamId)) held.set(teamId, "an open conversation with them");
   // The deadline plan's due targets first (Kyle, Dec 6 2026: the week-by-week sell plan), then the brainstorm's best
   // ideas in the nights' remaining slots, never about a player the plan is selling or a team it pitched tonight.
   const planned = (deadline?.due ?? []).filter((d) => !held.has(d.target.teamId)).slice(0, PITCHES_PER_NIGHT).map((d) => deadlinePitch(d.target, d.player, d.tank));
@@ -235,6 +267,8 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);
   }
-  const heldNote = held.size ? `; ${held.size} team${held.size === 1 ? "" : "s"} left out by the per-owner limits` : "";
+  const busy = [...held.values()].filter((r) => r === "an open conversation with them").length;
+  const limited = held.size - busy;
+  const heldNote = `${limited ? `; ${limited} team${limited === 1 ? "" : "s"} left out by the per-owner limits` : ""}${busy ? `; ${busy} team${busy === 1 ? "" : "s"} in open talks left out` : ""}`;
   return pitches.length ? `trade agent: ${pitches.length} pitch${pitches.length === 1 ? "" : "es"}${planned.length ? ` (${planned.length} from the deadline plan)` : ""} (${outcomes.join(", ")})${heldNote}` : `trade agent: no pitch tonight${heldNote}`;
 }

@@ -1832,7 +1832,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   report a write after a cancel the same way.
 - `apps/worker` `lib/trade-agent.ts`: the Hawks' pitches are judged with each owner's state (`ownerStates`: open rows,
   today's sends, the last send), so `pitchesPerOwnerPerDay` and `followUpQuietHours` apply; a held pitch is journaled
-  `held:` and not recorded.
+  `held:` and not recorded. Since audit D-26 (Dec 23 2026) the last message is any message sent as Kyle to that owner
+  (a pitch, a counter or GM reply, an Ask Memphis DM; confirmed, or failed "posted…" within 7 days) or Kyle's own
+  newest post in his DM with him in the stored talk; and the nightly sweep passes the deadline board's open
+  conversations (`offerState` `busyTeams`, `PitchRouting.busyTeams`), so no brainstorm pitch goes to a team in talks.
 - `@fa/planner` `mlb/trade-agent.ts` and `apps/worker` `lib/baseball-trades.ts`: `docs/BASEBALL-TRADE-AGENT.md`.
   `@fa/planner` `nba/gm-session.ts` (`GmReplyContext`, `namesATrade`, `boundGmTimes`): `docs/GM-SESSION.md`.
 
