@@ -87,6 +87,14 @@ describe("a button posted to /api/act/<name>", () => {
     expect(sameSite(new Headers({ origin: "not a url" }), hosts)).toBe(false);
     expect(sameSite(new Headers(), hosts)).toBe(true);
   });
+  it("refuses a post whose Origin is null, whatever its Referer says (audit S-06)", async () => {
+    expect(sameSite(new Headers({ origin: "null" }), hosts)).toBe(false);
+    expect(sameSite(new Headers({ origin: "null", referer: "https://fa.example.com/l/hawks" }), hosts)).toBe(false);
+    const r = await runFormAction("returns", form({}), new Headers({ origin: "null", cookie: site.get("cookie")! }), hosts, actions);
+    expect(r.status).toBe(403);
+    expect(r.outcome).toBe("refused");
+    expect(sameSite(new Headers({ origin: "https://fa.example.com" }), hosts)).toBe(true);
+  });
   it("names a fixed URL", () => {
     expect(actUrl("decideMove")).toBe("/api/act/decideMove");
   });
