@@ -305,6 +305,8 @@ export interface HawksDayPlan {
   lockCheck: HawksLockCheck;
   /** What this run did not believe in Fantrax's read (`fantraxReadShape`, audit D-10); absent when all looked right. */
   fantraxProblems?: string[];
+  /** Fantrax's displayed period against the planned day (`fantraxPeriodCheck`, audit H-01): on record, refuses nothing yet. */
+  periodCheck?: FantraxPeriodCheck;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -768,6 +770,34 @@ export function fantraxReadShape(
   return { cells, locks, problems };
 }
 
+export interface FantraxPeriodCheck {
+  /** The Eastern day planned. */
+  planned: string;
+  /** Fantrax's period stamps as instants, and as Eastern days. */
+  startAt: string;
+  endAt: string;
+  startDay: string;
+  endDay: string;
+  /** The planned day lies within the stamps' Eastern days (ends included). */
+  contains: boolean;
+}
+
+/**
+ * Fantrax's displayed lineup period (`displayedStartDate` / `displayedEndDate`) against the planned day (audit H-01: the
+ * plan assumed the roster Fantrax answers with is for the day planned, and the executor's period check came from the
+ * same assumption). Only recorded for now: what the stamps mean is unverified (the Oct 21 2026 capture of period 2,
+ * Oct 21, reads Oct 20 00:00 to Oct 21 00:00 Eastern), so a week of runs is read before a mismatch refuses a plan.
+ * Undefined when the read had no stamps.
+ */
+export function fantraxPeriodCheck(roster: Pick<FantraxRoster, "periodStartMs" | "periodEndMs">, planned: string): FantraxPeriodCheck | undefined {
+  if (roster.periodStartMs === undefined || roster.periodEndMs === undefined) return undefined;
+  const start = new Date(roster.periodStartMs);
+  const end = new Date(roster.periodEndMs);
+  const startDay = easternDay(start);
+  const endDay = easternDay(end);
+  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, contains: startDay <= planned && planned <= endDay };
+}
+
 /** Pure: the day's plan from a roster and the sources. */
 export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
@@ -842,6 +872,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
   const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), text: "", sourcesAsOf: asOf };
+  const periodCheck = fantraxPeriodCheck(roster, date);
+  if (periodCheck) out.periodCheck = periodCheck;
   out.text = describeHawksPlan(out);
   return out;
 }

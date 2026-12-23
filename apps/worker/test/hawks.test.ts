@@ -14,7 +14,7 @@ import { requireRuleset } from "@fa/rules";
 import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, fantraxPeriodCheck, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -193,6 +193,19 @@ describe("the Hawks' day", () => {
     expect(late.fantraxProblems).toBeUndefined();
     expect(late.players.every((p) => p.locked)).toBe(true);
     expect(late.plan.moves).toEqual([]);
+  });
+
+  it("Fantrax's displayed period is compared with the planned day and kept on the plan, refusing nothing (audit H-01)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", now: new Date("2026-10-21T16:00:00Z") });
+    // Kyle's capture of period 2 (Oct 21): stamps of Oct 20 00:00 and Oct 21 00:00 Eastern.
+    expect(day.periodCheck).toEqual({ planned: "2026-10-21", startAt: "2026-10-20T04:00:00.000Z", endAt: "2026-10-21T04:00:00.000Z", startDay: "2026-10-20", endDay: "2026-10-21", contains: true });
+    expect(hawksPlanSnapshot(day).periodCheck).toEqual(day.periodCheck);
+    // A late manual run planning tomorrow from today's period: on record as outside, and still planned.
+    const tomorrow = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-22", now: new Date("2026-10-22T06:00:00Z") });
+    expect(tomorrow.periodCheck).toMatchObject({ planned: "2026-10-22", contains: false });
+    expect(tomorrow.players.length).toBe(day.players.length);
+    expect(fantraxPeriodCheck({}, "2026-10-21")).toBeUndefined();
   });
 
   it("a player no ESPN name matches is said once by name and the alias file (audit D-02)", () => {

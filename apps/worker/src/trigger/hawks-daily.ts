@@ -316,6 +316,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       day.text = describeHawksPlan(day);
     }
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
+    // Fantrax's displayed period against the planned day (audit H-01): logged and kept on the plan for a week of runs
+    // before a mismatch refuses anything (what Fantrax's stamps mean is unverified).
+    if (day.periodCheck?.contains) logger.info("fantrax period vs the planned day", { ...day.periodCheck, period: day.fantraxPeriod });
+    else if (day.periodCheck) logger.warn("fantrax period vs the planned day: outside", { ...day.periodCheck, period: day.fantraxPeriod });
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
     // One more run 30 minutes before my first tip-off (late injury news), from the tip-offs this plan holds.
@@ -545,6 +549,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     ...(day.tankGame ? { tankGame: day.tankGame } : {}),
     lockCheck: day.lockCheck,
     ...(day.fantraxProblems?.length ? { fantraxProblems: day.fantraxProblems } : {}),
+    ...(day.periodCheck ? { periodCheck: day.periodCheck } : {}),
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,
     text: day.text,
