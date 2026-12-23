@@ -71,13 +71,21 @@ function agoWords(from: Date, now: Date): string {
 }
 
 /**
- * The PC loop's state in one sentence when it is off (no pass for EXECUTOR_STALE_MINUTES, or none on record); empty
- * when it ran lately or the cloud browser saves the moves (YAHOO_CLOUD=run).
+ * Who can save an Approve, in one sentence, when that is in doubt; empty when the PC loop ran lately, or the cloud
+ * browser saves the moves (YAHOO_CLOUD=run) and can act. With the cloud on, the PC off and the cloud's session unusable
+ * (`cloudCannot`, lib/dispatch.ts `cloudCannotAct`) nothing can save it; with the cloud usable and the PC off the
+ * final check says the cloud's save takes a few minutes, so an Approve at the last minute can land after the lock
+ * (audit X-02: the push 10 minutes before a kickoff said neither).
  */
-export function executorOffLine(lastPass: Date | undefined, now: Date, tz: string, opts: { cloud?: boolean } = {}): string {
-  if (opts.cloud) return "";
+export function executorOffLine(lastPass: Date | undefined, now: Date, tz: string, opts: { cloud?: boolean; cloudCannot?: string; final?: boolean } = {}): string {
+  const pcOff = !lastPass || now.getTime() - lastPass.getTime() > EXECUTOR_STALE_MINUTES * 60_000;
+  if (opts.cloud) {
+    if (!pcOff) return "";
+    if (opts.cloudCannot) return `Nothing can save an Approve right now: your PC loop is off and ${opts.cloudCannot}. Set the lineup on Yahoo yourself.`;
+    return opts.final ? "Your PC loop is off, so the cloud browser saves an Approve, which takes a few minutes: approve now, or set the lineup on Yahoo yourself if the lock is closer than that." : "";
+  }
   if (!lastPass) return "No executor pass is on record: an Approve saves nothing until the PC loop runs. Start it, or set the lineup on Yahoo yourself.";
-  if (now.getTime() - lastPass.getTime() <= EXECUTOR_STALE_MINUTES * 60_000) return "";
+  if (!pcOff) return "";
   return `Your PC loop last ran ${agoWords(lastPass, now)} ago (${dayClock(lastPass, tz)}): an Approve saves nothing until it runs again. Start it, or set the lineup on Yahoo yourself.`;
 }
 
@@ -88,7 +96,7 @@ export function executorOffLine(lastPass: Date | undefined, now: Date, tz: strin
  */
 export function lockCheckPush(
   check: LockCheck,
-  ctx: { week: number; lockAt: Date; slot: string; now: Date; tz: string; blocking?: ReadonlyArray<{ kind: string; message: string }>; final?: boolean; cloud?: boolean },
+  ctx: { week: number; lockAt: Date; slot: string; now: Date; tz: string; blocking?: ReadonlyArray<{ kind: string; message: string }>; final?: boolean; cloud?: boolean; cloudCannot?: string },
 ): { title: string; body: string; mode: "approve" | "info"; actionId?: string } | undefined {
   const locks = `Locks at ${clock(ctx.lockAt, ctx.tz)} (${ctx.slot}).`;
   const what = `Week ${ctx.week} lineup`;
@@ -106,11 +114,11 @@ export function lockCheckPush(
     return { title: `No lineup plan ran: ${what}`, body: `The T-90 plan for ${ctx.slot} recorded nothing. ${locks} Check the lineup on Yahoo yourself; the site's System page shows the jobs.`, mode: "info" };
   }
   if (check.kind === "awaiting") {
-    const off = executorOffLine(check.lastPass, ctx.now, ctx.tz, { cloud: ctx.cloud });
+    const off = executorOffLine(check.lastPass, ctx.now, ctx.tz, { cloud: ctx.cloud, cloudCannot: ctx.cloudCannot, final: ctx.final });
     return { title: `${lead}Still waiting for your Approve: ${what}`, body: `${check.summary}\n${locks} Approve here, or on the site's to-do.${off ? `\n${off}` : ""}`, mode: "approve", actionId: check.actionId };
   }
   if (check.kind === "approved-unsaved") {
-    const off = executorOffLine(check.lastPass, ctx.now, ctx.tz, { cloud: ctx.cloud });
+    const off = executorOffLine(check.lastPass, ctx.now, ctx.tz, { cloud: ctx.cloud, cloudCannot: ctx.cloudCannot, final: ctx.final });
     const seen = off || (check.lastPass ? `The executor last ran at ${clock(check.lastPass, ctx.tz)}: check that the PC loop is running, or make it on Yahoo by hand.` : "");
     return { title: `${lead}Approved but not saved yet: ${what}`, body: `${check.summary}\n${locks} ${seen}`.trimEnd(), mode: "info" };
   }

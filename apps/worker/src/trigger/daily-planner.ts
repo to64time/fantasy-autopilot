@@ -12,10 +12,13 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
-import { env, mlbSeasonAt } from "../lib/env";
+import { env, mlbSeasonAt, repoFile } from "../lib/env";
+import { deliverOnce, push } from "../lib/push";
+import { requireRuleset } from "@fa/rules";
+import { readFileSync } from "node:fs";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
@@ -188,16 +191,44 @@ export const dailyPlanner = schedules.task({
           } catch {
             myNflTeams = undefined;
           }
-          const bookings = dailyBookings({ games: games!, now, league, tz: env.timezone(), myNflTeams });
+          // After the league's last playoff week nothing is booked (audit R-20), and Kyle hears it once.
+          let lastWeek: number | undefined;
+          try {
+            lastWeek = lastFantasyWeek(requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))));
+          } catch (e) {
+            logger.warn("ruleset not read for the season's last week; booking as before", { league: league.id, error: (e as Error).message });
+          }
+          if (fantasySeasonOver(games!, now, lastWeek)) {
+            logger.info("fantasy season over: no NFL runs booked", { league: league.id, lastWeek });
+            if (entry.mode === "recommend") {
+              const message = { title: `${league.id}: the fantasy season is over`, body: `Week ${lastWeek} was the last playoff week, so no more plan runs, lock checks or waiver runs are booked for this league. They start again with next season's schedule.` };
+              await deliverOnce(db, { leagueId: league.id, key: `season-over|${env.season(now)}`, message }, (m) => push(db, { leagueId: league.id, group: "intel", kind: "season-over", path: `/l/${league.id}` }, { ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) })).catch((e: unknown) => logger.warn("season-over push not sent", { error: (e as Error).message }));
+            }
+            continue;
+          }
+          const bookings = dailyBookings({ games: games!, now, league, tz: env.timezone(), myNflTeams, lastWeek });
+          // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
+          // Started before the plan runs (audit R-13): a late plan run waits a few minutes for its read.
+          const cloudRead = cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read");
+          if (cloudRead) {
+            for (const r of cloudReadBookings(bookings, now, league.id)) {
+              const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
+              // By id, with the type only: the planner never loads the cloud job's code.
+              await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });
+              booked.push({ league: league.id, task: "yahoo-cloud", at: r.at.toISOString(), reason: r.reason });
+            }
+          }
           for (const b of bookings) {
             // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
             const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
-            // A T-90 whose time has passed before its kickoff runs at once (no delay; audit BUG-058).
+            // A T-90 whose time has passed before its kickoff runs at once (audit BUG-058), or a few minutes later when a
+            // cloud read was started for it just above (audit R-13).
+            const lateStart = cloudRead ? latePlanStart(b, now) : undefined;
             await planAndAlert.trigger(
             { league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}), ...(b.lockSlot ? { lockAt: b.lockSlot.kickoff.toISOString() } : {}) },
-            { ...(b.dueAt ? {} : { delay: b.at }), idempotencyKey },
+            { ...(b.dueAt ? (lateStart ? { delay: lateStart } : {}) : { delay: b.at }), idempotencyKey },
           );
-            booked.push({ league: league.id, task: "plan-and-alert", at: b.at.toISOString(), reason: b.reason });
+            booked.push({ league: league.id, task: "plan-and-alert", at: (lateStart ?? b.at).toISOString(), reason: b.reason });
           }
           // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved;
           // and the final one 10 minutes before it (Nov 22 2026): only a lineup still waiting or approved but not saved.
@@ -206,15 +237,6 @@ export const dailyPlanner = schedules.task({
               const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
               await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey });
               booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
-            }
-          }
-          // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
-          if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {
-            for (const r of cloudReadBookings(bookings, now, league.id)) {
-              const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
-              // By id, with the type only: the planner never loads the cloud job's code.
-              await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });
-              booked.push({ league: league.id, task: "yahoo-cloud", at: r.at.toISOString(), reason: r.reason });
             }
           }
         } catch (e) {

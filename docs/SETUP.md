@@ -216,6 +216,15 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
 5. `pnpm --filter @fa/pc-executor start run --loop 300` — executes moves you approved, every 5 minutes, and stops
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.
+**Updating the PC: `apps\pc-executor\restart-loop.cmd`** (audit R-06, Dec 22 2026). Double-click it (or run it in a
+terminal) after a merge that changes the executor: it stops the loop, refuses to go on if tracked files have local
+changes, switches to `main`, fast-forwards it, installs the packages, prints the commit it will run and starts the loop
+through the Windows task "Fantasy Autopilot - Yahoo executor loop" (the one launcher; without that task it runs the
+loop in its own window and restarts it after an exit, five times at most). Every stop says why and that the loop is not
+running. The loop records the commit it runs (the site's System page shows it), and the watchdog pushes once when that
+code is behind `main` or when the loop has been quiet for three hours on a game day. The older, untracked
+`restart-loop.cmd` in the repo's root can be deleted.
+
 **One command at a time.** The browser profile can be open in only one process, so stop a running loop (Ctrl+C) before
 `login`, `read`, `run` or `export-session`, and start it again after. A second command that meets the open profile stops
 before any move ("the Yahoo profile is open in another executor command or login window") and leaves your approved

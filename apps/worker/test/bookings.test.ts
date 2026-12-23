@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -20,13 +20,63 @@ const games: Game[] = [
 const league = { id: "hypeseason", waivers: { alert: { day: "Tue" as const, time: "18:00" } } };
 const at = (b: { at: Date }) => b.at.toISOString();
 
+describe("latePlanStart (audit R-13)", () => {
+  const now = new Date("2026-10-18T11:10:00Z"); // 4:10 AM PDT, a London game at 6:30 AM
+  const kickoff = new Date("2026-10-18T13:30:00Z");
+  it("gives a late plan run four minutes for the read started with it", () => {
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, now)).toEqual(new Date("2026-10-18T11:14:00Z"));
+  });
+  it("never pushes it within 20 minutes of the kickoff, and leaves a run that is not late alone", () => {
+    const close = new Date("2026-10-18T13:08:00Z");
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, close)).toEqual(new Date("2026-10-18T13:10:00Z"));
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, new Date("2026-10-18T13:09:30Z"))).toBeUndefined();
+    expect(latePlanStart({ lockSlot: { kickoff, games: "A@B" } }, now)).toBeUndefined();
+  });
+});
+
+describe("after the fantasy season (audit R-20)", () => {
+  // Week 17 ends Mon Jan 4 2027; week 18 is Sun Jan 10.
+  const late = [game(17, "A", "B", "2027-01-03T18:00:00Z"), game(17, "C", "D", "2027-01-05T01:15:00Z"), game(18, "E", "F", "2027-01-10T18:00:00Z")];
+  it("books nothing once the NFL week is past the league's last playoff week, and everything until then", () => {
+    const lastWeek = lastFantasyWeek({ playoffs: { weeks: [15, 16, 17] } });
+    expect(lastWeek).toBe(17);
+    const sunday = new Date("2027-01-03T12:00:00Z"); // Sun Jan 3, 4 AM PST: week 17, the title game
+    expect(fantasySeasonOver(late, sunday, lastWeek)).toBe(false);
+    expect(dailyBookings({ games: late, now: sunday, league, tz, lastWeek }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
+    const tuesday = new Date("2027-01-05T12:00:00Z"); // Tue Jan 5: the NFL's week 18
+    expect(fantasySeasonOver(late, tuesday, lastWeek)).toBe(true);
+    expect(dailyBookings({ games: late, now: tuesday, league, tz, lastWeek })).toEqual([]);
+    // A ruleset with no playoff weeks keeps booking as before.
+    expect(lastFantasyWeek({})).toBeUndefined();
+    expect(fantasySeasonOver(late, tuesday, undefined)).toBe(false);
+    expect(dailyBookings({ games: late, now: tuesday, league, tz }).map((x) => x.reason)).toEqual(["Waiver run"]);
+  });
+});
+
 describe("dailyBookings", () => {
-  it("books T-90 for Thursday's kickoff and nothing else on a Thursday 4 AM run", () => {
+  it("on a Thursday 4 AM run books the morning plan and the T-90 for the night's kickoff (audit O-01)", () => {
     const now = new Date("2026-10-15T11:00:00Z"); // Thu Oct 15, 04:00 PDT
     const b = dailyBookings({ games, now, league, tz });
-    expect(b.map((x) => [x.reason, at(x), x.week])).toEqual([["T-90 BUF@LA", "2026-10-15T22:45:00.000Z", 6]]);
-    expect(b[0]!.idempotencyKey).toBe("hypeseason|6|T-90|2026-10-15T22:45:00.000Z");
-    expect(b[0]!.focus).toBeUndefined();
+    expect(b.map((x) => [x.reason, at(x), x.week])).toEqual([["Game day 8:30 plan", "2026-10-15T15:30:00.000Z", 6], ["T-90 BUF@LA", "2026-10-15T22:45:00.000Z", 6]]);
+    expect(b[0]!.idempotencyKey).toBe("hypeseason|6|Game day plan|2026-10-15T15:30:00.000Z");
+    expect(b[0]!.lockSlot).toBeUndefined(); // the T-90 keeps the slot's lock checks
+    expect(b[1]!.idempotencyKey).toBe("hypeseason|6|T-90|2026-10-15T22:45:00.000Z");
+    expect(b[1]!.focus).toBeUndefined();
+    // Not once 8:30 has passed, and not when none of my players is in the day's games (the T-90 still runs: BUG-225).
+    expect(dailyBookings({ games, now: new Date("2026-10-15T16:00:00Z"), league, tz }).map((x) => x.reason)).toEqual(["T-90 BUF@LA"]);
+    expect(dailyBookings({ games, now, league, tz, myNflTeams: new Set(["KC"]) }).map((x) => x.reason)).toEqual(["T-90 BUF@LA"]);
+  });
+  it("an early kickoff on a day that is not a Sunday gets its plan the evening before (Christmas Day, audit O-01)", () => {
+    // Fri Dec 25 2026, 10:00 AM PST: its T-90 is 8:30 AM, so the morning plan would be the T-90 itself.
+    const xmas = [game(16, "A", "B", "2026-12-25T01:15:00Z"), game(16, "C", "D", "2026-12-25T18:00:00Z"), game(16, "E", "F", "2026-12-25T21:30:00Z")];
+    const thu = dailyBookings({ games: xmas, now: new Date("2026-12-24T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) }); // Thu Dec 24, 04:00 PST
+    expect(thu.map((x) => [x.reason, at(x)])).toEqual([["T-90 A@B", "2026-12-24T23:45:00.000Z"], ["Evening-before plan (early kickoff tomorrow)", "2026-12-25T02:00:00.000Z"]]);
+    // Christmas morning itself: the T-90s only (8:30 is the first one).
+    const fri = dailyBookings({ games: xmas, now: new Date("2026-12-25T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) });
+    expect(fri.map((x) => x.reason)).toEqual(["T-90 C@D"]);
+    // A re-run of the planner that evening books the same key; none for a Sunday's early slot (it has the 8:30 plan).
+    expect(dailyBookings({ games: xmas, now: new Date("2026-12-24T20:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) }).find((x) => x.reason.startsWith("Evening"))!.idempotencyKey).toBe(thu[1]!.idempotencyKey);
+    expect(dailyBookings({ games, now: new Date("2026-10-17T11:00:00Z"), league, tz }).map((x) => x.reason)).toEqual([]);
   });
   it("on Sunday books the 8:30 plan and one T-90 per later kickoff slot, naming every game in the slot", () => {
     const now = new Date("2026-10-18T11:00:00Z"); // Sun Oct 18, 04:00 PDT
@@ -82,7 +132,7 @@ describe("dailyBookings", () => {
   it("on Monday books T-90 for the night game; the window stops short of the waiver evening", () => {
     const now = new Date("2026-10-19T11:00:00Z"); // Mon Oct 19, 04:00 PDT
     const b = dailyBookings({ games, now, league, tz });
-    expect(b.map((x) => [x.reason, at(x)])).toEqual([["T-90 HOU@SF", "2026-10-19T22:45:00.000Z"]]);
+    expect(b.map((x) => [x.reason, at(x)])).toEqual([["Game day 8:30 plan", "2026-10-19T15:30:00.000Z"], ["T-90 HOU@SF", "2026-10-19T22:45:00.000Z"]]);
   });
   it("on Tuesday the week has rolled to 7, no kickoff is near, and the waiver run is booked for 18:00 local", () => {
     const now = new Date("2026-10-20T11:00:00Z"); // Tue Oct 20, 04:00 PDT
@@ -108,7 +158,7 @@ describe("dailyBookings", () => {
     const thuNow = new Date("2026-10-15T11:00:00Z");
     const thu = dailyBookings({ games, now: thuNow, league, tz, myNflTeams: new Set(["KC"]) });
     expect(thu.map((x) => [x.reason, at(x), x.lockSlot?.games])).toEqual([["T-90 BUF@LA", "2026-10-15T22:45:00.000Z", "BUF@LA"]]);
-    expect(thu[0]!.idempotencyKey).toBe(dailyBookings({ games, now: thuNow, league, tz, myNflTeams: new Set(["BUF"]) })[0]!.idempotencyKey);
+    expect(thu[0]!.idempotencyKey).toBe(dailyBookings({ games, now: thuNow, league, tz, myNflTeams: new Set(["BUF"]) }).find((x) => x.reason.startsWith("T-90"))!.idempotencyKey);
     expect(lockCheckBookings(thu, thuNow, "hypeseason").map((c) => c.slot)).toEqual(["BUF@LA"]);
     expect(cloudReadBookings(thu, thuNow, "hypeseason")).toHaveLength(1);
     // Monday night likewise.
@@ -116,7 +166,7 @@ describe("dailyBookings", () => {
     // A day with two kickoff slots (a December Saturday, or Sunday above) keeps the roster filter.
     const sat = [game(15, "A", "B", "2026-12-19T18:00:00Z"), game(15, "C", "D", "2026-12-19T21:30:00Z")];
     expect(dailyBookings({ games: sat, now: new Date("2026-12-19T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["KC"]) })).toEqual([]);
-    expect(dailyBookings({ games: sat, now: new Date("2026-12-19T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) }).map((x) => x.reason)).toEqual(["T-90 C@D"]);
+    expect(dailyBookings({ games: sat, now: new Date("2026-12-19T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) }).map((x) => x.reason)).toEqual(["Game day 8:30 plan", "T-90 C@D"]);
     // Once the day's only game has kicked off, nothing (its slot is still counted as that day's one slot).
     expect(dailyBookings({ games, now: new Date("2026-10-16T00:20:00Z"), league, tz, myNflTeams: new Set(["KC"]) }).map((x) => x.reason)).toEqual([]);
   });
