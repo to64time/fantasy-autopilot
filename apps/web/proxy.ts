@@ -4,10 +4,11 @@ import { LOGIN_PAGE_HEADER, SESSION_COOKIE, SESSION_COOKIE_OPTIONS, loginPageMar
 
 /**
  * The paths that need no sign-in, each matched whole (audit BUG-203: prefixes let "/loginx" or "/a/x/y" through): the
- * login page, one signed approval link (`/a/<token>`, its own signature) and Slack's webhook (Slack's signature).
+ * login page, one signed approval link (`/a/<token>`, its own signature), Slack's webhook (Slack's signature) and
+ * Vercel's cron check that the jobs are alive (audit R-03: its own CRON_SECRET, and it answers nobody without one).
  */
 export function isPublicPath(pathname: string): boolean {
-  return pathname === "/login" || /^\/a\/[^/]+$/.test(pathname) || pathname === "/api/slack/interact";
+  return pathname === "/login" || /^\/a\/[^/]+$/.test(pathname) || pathname === "/api/slack/interact" || pathname === "/api/cron/jobs-alive";
 }
 
 /** Go on to the page or route. A header a visitor sent under the layout's mark name never reaches it. */

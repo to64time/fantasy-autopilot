@@ -19,3 +19,4 @@ export * from "./notifications";
 export * from "./push-subscriptions";
 export * from "./autopilot";
 export * from "./executor-version";
+export * from "./jobs-alive";

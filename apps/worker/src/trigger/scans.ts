@@ -8,7 +8,7 @@
  * board when it is due (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { openPostgres, readRegistry, stalePendingReads } from "@fa/db";
+import { DISPATCH_TASK, closeJobsStopped, openPostgres, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -18,7 +18,7 @@ import { env } from "../lib/env";
 import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
-import { runWatchdog } from "../lib/watchdog";
+import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
 import type { baseballDraft } from "./baseball-draft";
 
@@ -155,6 +155,11 @@ export const scansDispatch = schedules.task({
       if (dbDown && now.getUTCMinutes() < 15) {
         await pushDirect("The database is unreachable", `The jobs cannot read or write Supabase (${dbDown.slice(0, 120)}): plans, alerts and lineup saves are stopped until it is back. Check your lineups yourself; this repeats hourly while it lasts.`, { warn: (m, d) => logger.warn(m, d) });
       }
+      // This pass's own heartbeat (audit R-03): the site, on Vercel, reads it, so something off Trigger.dev can say
+      // "the jobs have stopped" (a red chip on every page, a push from the site's daily checks). Not with the
+      // database down: there is nowhere to write it, and the push above has told him.
+      if (!dbDown) await closeJobsStopped(db, now).catch((e: unknown) => logger.warn("jobs-stopped notices not closed", { error: (e as Error).message }));
+      if (!dbDown) await recordHeartbeat(db, { task: DISPATCH_TASK, now, tz: env.timezone(), outcome: `${due.length} scan run(s) started, ${watchdog.gaps} gap(s)` }, { warn: (m, d) => logger.warn(m, d) });
       if (watchdog.gaps) logger.warn("watchdog", watchdog);
       return { due: due.length, released, watchdog };
     } finally {

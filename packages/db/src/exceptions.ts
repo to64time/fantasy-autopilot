@@ -104,9 +104,9 @@ export async function openExceptionsExcept(db: Db, leagueId: string, types: read
 /**
  * Kinds that only tell Kyle something and never hold a league, whatever their row says: a push that could not be sent
  * (Oct 29 2026: the Week 8 T-90's `alert-failed`, raised before it was marked non-blocking, held every HypeSeason run
- * and save after it, silently).
+ * and save after it, silently). `jobs-stopped` is the site's own notice that the jobs are not running (audit R-03).
  */
-export const NEVER_BLOCKS: ReadonlySet<string> = new Set(["alert-failed", "job-missed", "push-channel-failed"]);
+export const NEVER_BLOCKS: ReadonlySet<string> = new Set(["alert-failed", "job-missed", "push-channel-failed", "jobs-stopped"]);
 
 /** Resolve every open exception of `kind` for the league (e.g. login-challenge once Kyle has signed in); returns how many. */
 export async function resolveOpenExceptions(db: Db, leagueId: string, kind: string, resolution: string): Promise<number> {

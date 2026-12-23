@@ -83,6 +83,7 @@ const EXCEPTION_TITLES: Record<string, string> = {
   "page-changed": "The site's page changed",
   "browser-unavailable": "The cloud browser could not be reached",
   "fods-read-failed": "The FODS salary read is failing",
+  "jobs-stopped": "The scheduled jobs stopped",
 };
 
 export function exceptionTitle(kind: string): string {
