@@ -51,6 +51,7 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
+import { pacificTime } from "./hawks-opponent";
 import { FODS_PAGE_KIND, scrubCapturedPage } from "./hawks-reads";
 import { storedMessages } from "./hawks-slack";
 
@@ -471,6 +472,8 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   const fa = faRead?.payload;
   const pending = new Set(detail.why.keys());
   const season = nbaSeasonOfDay(pacificDay(now));
+  // My Team too old to plan the unit on (audit R-09; the drop check's two days): no new bid, swap, drop or switch.
+  const myTeamStale = myTeamRead && now.getTime() - myTeamRead.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS ? `${pacificTime(myTeamRead.fetchedAt)}, over two days ago` : undefined;
   const plan = planGleague({
     roster,
     board,
@@ -486,6 +489,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     dropping,
     pendingBids,
     dropFailed,
+    ...(myTeamStale ? { myTeamStale } : {}),
   });
   // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
   const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
@@ -512,6 +516,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // after Resume plans again from FODS's page. A move that waits for his Approve is recorded as before.
   const blocking = await openExceptions(db, HAWKS);
   const notices: Array<{ id: string; title: string; body: string }> = [];
+  if (myTeamStale && myTeamRead) notices.push({ id: `stale:${myTeamRead.fetchedAt.toISOString()}`, title: "Hawks G League: no new bids until My Team is read", body: `FODS's My Team was last read ${myTeamStale}, so the plan makes no new bid, swap, drop or two-way switch on a roster that old; raises on bids you approved still answer their outbids. The nightly read tries again.` });
   const heldPlayers = new Set<string>();
   const subjectOf = (type: "gleague_bid" | "two_way" | "gleague_drop", payload: Record<string, unknown>) =>
     type === "gleague_bid" ? `Bid $${Number(payload.amount ?? 0).toLocaleString("en-US")} on ${String(payload.player)}` : type === "gleague_drop" ? `Drop ${String(payload.player)}` : `Two-way ${String(payload.player)}`;

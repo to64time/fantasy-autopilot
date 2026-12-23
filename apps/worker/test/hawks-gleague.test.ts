@@ -155,12 +155,38 @@ describe("the G-League run", () => {
       expect(await expireLapsed(db, at(24))).toHaveLength(1);
       expect((await bids(db)).map((b) => b.status)).toEqual(["expired"]);
       // Inside three days of the lapse nothing is asked again; after them the bid comes back as a new row, one push.
+      // (My Team is read each night: a read older than two days plans no new bid, audit R-09.)
+      await snap(db, "fods-my-team", at(46).toISOString(), myTeam);
       expect((await run(48)).plan?.bids).toEqual([]);
       expect(await bids(db)).toHaveLength(1);
+      await snap(db, "fods-my-team", at(92).toISOString(), myTeam);
       const back = await run(20 + 73);
       expect(back.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
       expect((await bids(db)).map((b) => b.status).sort()).toEqual(["awaiting_approval", "expired"]);
       expect(pushes).toEqual(["Hawks G League: 1 bid to approve", "Hawks G League: 1 bid to approve"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("plans no new bid on a My Team read over two days old, says so once, and plans again after the next read (audit R-09)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      // My Team was read Sat Dec 5, 11:39 PM PST; three days on, the nightly reads have failed since.
+      const late = new Date("2026-12-09T08:00:00Z");
+      const deps = { now: late, policy, messages: [], notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      const r = await planGleagueRun(db, deps);
+      expect(r.plan?.bids).toEqual([]);
+      expect(r.plan?.notes.join(" ")).toMatch(/FODS's My Team was last read Sat, Dec 5, 11:39 PM PST, over two days ago: no new bid, swap, drop or two-way switch/);
+      expect(await bids(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks G League: no new bids until My Team is read"]);
+      await planGleagueRun(db, { ...deps, now: new Date(late.getTime() + 3_600_000) });
+      expect(pushes).toHaveLength(1);
+      // The night's read comes back: the bid is planned.
+      await snap(db, "fods-my-team", new Date(late.getTime() + 2 * 3_600_000).toISOString(), myTeam);
+      const after = await planGleagueRun(db, { ...deps, now: new Date(late.getTime() + 3 * 3_600_000) });
+      expect(after.plan?.bids.map((b) => b.player)).toEqual(["Tobi Lawal"]);
     } finally {
       await close();
     }

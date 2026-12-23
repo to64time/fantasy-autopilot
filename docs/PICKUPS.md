@@ -28,6 +28,9 @@ NBA side has no waivers): it never waives, drops or calls anyone up, and never u
   (30 days after Kyle's no).
 - **Payroll stays under apron #1** at the cap's worst case (`autopilot.json` payrollCeiling).
 - **A full main roster means no offer** (a note on the plan, no push); the system never drops anyone to make room.
+- **My Team at most two days old** (audit R-09): the roster and payroll checks above are made on FODS's My Team. A read
+  older than 48 hours plans no offer: the plan's first note says when it was read, Kyle gets one push for that read
+  ("no offers until My Team is read"), and the agencies' answers are still pushed. The next good read plans again.
 
 ## Where it runs
 - **Nightly read** (`hawks-cap`, 10:40 PM PT, in the G-League read's FODS session: two more page loads, no new

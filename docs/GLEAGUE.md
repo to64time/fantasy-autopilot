@@ -116,6 +116,9 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   the first run after Resume plans again from FODS's page; a raise held past its auction's close is lost. Moves that
   wait for his Approve are recorded as before. The automatic ones are journaled `act` (tier `auto`) when they go; they
   count toward `autoMovesPerDay`, which no other Hawks kind uses today (lineups and reads are exempt).
+- **No new bid on an old My Team** (R-09): with My Team's last read over two days old (the drop check's limit), the plan
+  makes no new bid, swap bid, drop or two-way switch and says when My Team was read; a raise on a bid Kyle approved
+  still answers its outbid (its spot is already held). Kyle gets one push for that read.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

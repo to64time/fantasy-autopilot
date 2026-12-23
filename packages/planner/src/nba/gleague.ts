@@ -455,6 +455,11 @@ export interface GleaguePlanInput {
    * D-04): newer than the feed's, the next raise answers that price, not the feed's stale one.
    */
   seenHighs?: ReadonlyMap<string, { amount: number; team?: string; at: string }>;
+  /**
+   * Set when FODS's My Team was last read too long ago to plan the unit on (audit R-09): when it was read, for Kyle.
+   * No new bid, swap, drop or two-way switch is planned; a raise on a bid Kyle approved still answers its outbid.
+   */
+  myTeamStale?: string;
 }
 
 /** League-drafted players and rookie deals (FODS's UP/DOWN ELIG), and Peterson: never dropped by the plan. */
@@ -572,6 +577,8 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const free = Math.max(0, Math.min(unit.twoWay.max, policy.twoWays) - unit.twoWay.used - waitingSwitches);
   if (date > input.twoWayDeadline) {
     if (free) notes.push(`The two-way deadline (${input.twoWayDeadline}) has passed: ${free} two-way slot${free > 1 ? "s" : ""} stay empty this season.`);
+  } else if (free && input.myTeamStale) {
+    // No switch on an old roster (audit R-09): the note below says why.
   } else if (free) {
     const eligible = unit.players
       .filter((p) => isSwitchable(p) && !pending.has(nameKey(p.name)))
@@ -629,13 +636,16 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
       return at !== undefined && (readAtMs === undefined || Date.parse(at) > readAtMs);
     })
     .map((p) => p.name);
-  const swapPool = policy.autoSwap && !unranked.length && !dropHeld.length ? swappable.sort((x, y) => scoreOf(nameKey(x.name))! - scoreOf(nameKey(y.name))!) : [];
+  const stale = input.myTeamStale;
+  if (stale) notes.push(`FODS's My Team was last read ${stale}: no new bid, swap, drop or two-way switch is planned on a roster that old; raises on bids you approved still answer their outbids. The nightly read tries again.`);
+  const swapPool = policy.autoSwap && !unranked.length && !dropHeld.length && !stale ? swappable.sort((x, y) => scoreOf(nameKey(x.name))! - scoreOf(nameKey(y.name))!) : [];
   if (policy.autoSwap && unranked.length) notes.push(`Swaps wait for a value on ${unranked.join(", ")} (the next free-agent list has it).`);
   if (policy.autoSwap && dropHeld.length) notes.push(`The drop of ${dropHeld.join(", ")} did not go through: no G-League drop goes by itself and no swap is bid until FODS's My Team is read again (each night); to choose the drop yourself, name a drop (front-office.json gLeague.drop).`);
   // Spots past FODS's cap the unit already owes (a win posted, a Hawks bid leading while full) come first.
   let swapsUsed = Math.max(0, usedAfter + held - unit.gLeague.max);
   const swapTarget = (key: string): { against: GleagueRoster["players"][number]; need: number } | { refuse: string } => {
     if (policy.autoSwap && dropHeld.length) return { refuse: `no G-League spot left, and no swap until My Team is read again after the failed drop of ${dropHeld.join(", ")}` };
+    if (stale) return { refuse: `no G-League spot left, and no swap while My Team's last read is ${stale}` };
     const against = swapPool[swapsUsed];
     if (!against) return { refuse: policy.autoSwap ? "no G-League spot left, and no bid signing left to swap out" : "no G-League spot left" };
     const mine = scoreOf(key);
@@ -683,7 +693,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const score = (x: GleagueCandidate) => x.competeValue * (1 + policy.youthWeight * Math.max(0, 25 - (x.age ?? 25)));
   const ranked = [...input.candidates].sort((a, b) => score(b) - score(a));
   const skipped: string[] = [];
-  for (const c of ranked) {
+  for (const c of stale ? [] : ranked) {
     if (openBids >= policy.maxOpenBids) break;
     const full = spots <= 0 || hardSpots <= 0;
     if (full && (!policy.autoSwap || !swapPool[swapsUsed])) break;
@@ -737,6 +747,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   if (overNow > 0) {
     if (!policy.autoSwap) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: name a drop (front-office.json gLeague.drop).`);
     else if (dropHeld.length) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: no drop by itself while the failed drop of ${dropHeld.join(", ")} waits for My Team's next read.`);
+    else if (stale) notes.push(`The G-League unit is ${usedAfter} of ${unit.gLeague.max}: no drop by itself until My Team is read again.`);
     else {
       const out = swapPool.filter((p) => p.id).slice(0, overNow);
       for (const p of out) drops.push({ player: p.name, fodsId: p.id, ...(valueOf(nameKey(p.name)) !== undefined ? { competeValue: valueOf(nameKey(p.name))! } : {}), why: `the unit is ${usedAfter} of ${unit.gLeague.max} after ${unit.joined.length ? unit.joined.map((j) => j.player).join(", ") : "a win"}; he is the weakest G-League bid signing (about ${Math.round(valueOf(nameKey(p.name)) ?? 0).toLocaleString("en-US")} points projected in 2029-30), no salary and no dead money (Kyle, Dec 7: "auto drop the worst player")` });

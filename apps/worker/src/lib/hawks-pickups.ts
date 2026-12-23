@@ -28,6 +28,7 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { frontOfficeConfig } from "./hawks-contracts";
+import { pacificTime } from "./hawks-opponent";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import { latestFinish, pickupTankCost } from "./hawks-tank";
 import { type TankCost, tankGuardFacts } from "@fa/planner/nba-tank";
@@ -45,6 +46,8 @@ const FAILED_QUIET_MS = 3 * 86_400_000;
 const REJECTED_QUIET_MS = 30 * 86_400_000;
 /** The pool read is the word on who is free for this long. */
 const POOL_MAX_AGE_MS = 36 * 3_600_000;
+/** My Team older than this plans no offer (audit R-09): the same two days as the G-League drop check. */
+const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
 
 export interface PickupPoolSnapshot {
   readAt: string;
@@ -203,7 +206,8 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const pool = await latest<PickupPoolSnapshot>(db, PICKUP_POOL_KIND);
   if (!pool || now.getTime() - pool.fetchedAt.getTime() > POOL_MAX_AGE_MS) return { skipped: "no fresh read of FODS's free-agent pool (the nightly read)", verdicts, recorded: [], pushed: 0 };
   const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
-  const myTeam = (await latest<{ page?: MyTeamPage }>(db, "fods-my-team"))?.payload.page;
+  const myTeamRead = await latest<{ page?: MyTeamPage }>(db, "fods-my-team");
+  const myTeam = myTeamRead?.payload.page;
   const board = (await latest<{ cards?: Card[] }>(db, "hawks-contracts"))?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
   const roster = pickupRoster(myTeam, board?.cards ?? [], deps.cap, fa?.lists.feePerMillion, season);
@@ -214,7 +218,13 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   for (const o of openOnFods) rows.pending.add(nameKey(o.name));
   const openOffers = Math.max(rows.open, openOnFods.length);
   const untouchable = ap.leagues[HAWKS]?.limits.untouchable ?? [];
-  const plan = planPickups({ candidates: pickupCandidates(fa, pool.payload), roster, policy, now, untouchable, pending: rows.pending, openOffers, sentThisWeek: rows.week });
+  const planned = planPickups({ candidates: pickupCandidates(fa, pool.payload), roster, policy, now, untouchable, pending: rows.pending, openOffers, sentThisWeek: rows.week });
+  // A full roster and apron #1 are judged on My Team: never on a read that old (audit R-09; the drop check's two
+  // days). No offer is planned, the plan says why, and Kyle is told once for that read; the offers' answers still go.
+  const stale = myTeamRead && now.getTime() - myTeamRead.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS ? `${pacificTime(myTeamRead.fetchedAt)}, over two days ago` : undefined;
+  const staleNote = stale ? `FODS's My Team was last read ${stale}: no offer is planned on a roster and payroll that old. The nightly read tries again.` : undefined;
+  if (stale && planned.offers.length) deps.warn?.("pickups: My Team too old to plan offers on", { myTeamReadAt: myTeamRead!.fetchedAt.toISOString(), offers: planned.offers.map((o) => o.player) });
+  const plan = staleNote ? { ...planned, offers: [], notes: [staleNote, ...planned.notes] } : planned;
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PLAN_KIND, periodKey: plan.date, fetchedAt: now, payload: { ...plan, generatedAt: now.toISOString() } });
 
   const { settings } = await settingsInForce(db, HAWKS);
@@ -278,7 +288,9 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const tankLines = asked.map((o) => (tankOf.get(o.player) ? `${o.player}: ${tankOf.get(o.player)!.line}` : undefined)).filter((l): l is string => !!l);
   const shown = planPush && tankLines.length ? { ...planPush, body: `${planPush.body}\n${tankLines.join("\n")}` } : planPush;
   const statusLines = offerStatusLines(pool.payload.offers, done);
-  const ids = statusLines.map((l) => l.id);
+  const staleId = stale ? `stale:${myTeamRead!.fetchedAt.toISOString()}` : undefined;
+  const staleNew = staleId && !done.has(staleId) ? staleId : undefined;
+  const ids = [...statusLines.map((l) => l.id), ...(staleNew ? [staleNew] : [])];
   try {
     if (shown) {
       await deps.notify({ ...shown, path: "/" });
@@ -286,6 +298,10 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     }
     if (statusLines.length) {
       await deps.notify({ title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") });
+      pushed++;
+    }
+    if (staleNew && staleNote) {
+      await deps.notify({ title: "Hawks pickups: no offers until My Team is read", body: staleNote });
       pushed++;
     }
   } catch (e) {

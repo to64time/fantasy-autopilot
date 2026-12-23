@@ -127,6 +127,28 @@ describe("the nightly run", () => {
     }
   });
 
+  it("plans no offer on a My Team read over two days old, says so once, and offers again after the next read (audit R-09)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      // Sat Dec 5's My Team, Tue Dec 8 2 AM PST: the pool is fresh, the roster and payroll are not.
+      const late = new Date("2026-12-08T10:00:00Z");
+      const d = deps({ now: late, autopilot: withTier("approve"), notify: async (p: { title: string; body: string }) => void pushes.push(p) });
+      const r = await planPickupRun(db, d);
+      expect(r.plan?.offers).toEqual([]);
+      expect(r.plan?.notes[0]).toMatch(/FODS's My Team was last read Sat, Dec 5, 11:39 PM PST, over two days ago: no offer is planned/);
+      expect(await offers(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks pickups: no offers until My Team is read"]);
+      await planPickupRun(db, { ...d, now: new Date(late.getTime() + 3_600_000) });
+      expect(pushes).toHaveLength(1);
+      await snap(db, "fods-my-team", new Date(late.getTime() + 2 * 3_600_000).toISOString(), myTeam);
+      await planPickupRun(db, { ...d, now: new Date(late.getTime() + 3 * 3_600_000) });
+      expect((await offers(db)).map((a) => (a.payload as { player: string }).player)).toEqual(["Julian Phillips"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("the Stop button turns it back into a log", async () => {
     const { db, close } = await setup();
     try {
