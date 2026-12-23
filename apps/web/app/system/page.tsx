@@ -1,5 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { browserSessions, executorLeases, pauses, snapshots } from "@fa/db";
+import { browserSessions, executorLeases, latestExecutorVersion, pauses, snapshots } from "@fa/db";
 import { Strip } from "@/components/Strip";
 import { allLeagues } from "@/lib/data";
 import { db } from "@/lib/db";
@@ -12,6 +12,7 @@ export default async function System() {
   const d = db();
   // Read together (audit P-08). The group-by passes over every snapshot row; this page is opened rarely (audit P-09).
   // The sealed text never leaves the database: only when and how the session was last used.
+  const now = new Date();
   const [freshness, active, leases, [cloud], leagueRows] = await Promise.all([
     d
       .select({ leagueId: snapshots.leagueId, source: snapshots.source, kind: snapshots.kind, latest: sql<string>`max(${snapshots.fetchedAt})` })
@@ -26,7 +27,14 @@ export default async function System() {
       .where(eq(browserSessions.platform, "yahoo")),
     allLeagues(),
   ]);
-  const now = new Date();
+  // The code each PC loop last said it runs (audit X-01); none before a loop on that code has started.
+  const versions = new Map(await Promise.all(leases.map(async (l) => [l.leagueId, await latestExecutorVersion(d, l.leagueId).catch(() => undefined)] as const)));
+  const codeLine = (leagueId: string): string => {
+    const v = versions.get(leagueId);
+    if (!v) return "";
+    const behind = v.behindExecutor === undefined ? "" : v.behindExecutor === 0 ? ", up to date with main" : `, ${v.behindExecutor} change${v.behindExecutor > 1 ? "s" : ""} behind main: run restart-loop.cmd`;
+    return ` · PC code ${v.commit.slice(0, 7)}${v.branch && v.branch !== "main" ? ` on ${v.branch}` : ""}${behind} (checked ${when(v.at, now)})`;
+  };
   const check = cloud ? describeCloudCheck(cloud.lastCheck) : undefined;
   const names = new Map(leagueRows.map((l) => [l.id, l.name]));
   const league = (id: string | null) => (id ? (names.get(id) ?? id) : "all leagues");
@@ -43,7 +51,7 @@ export default async function System() {
       <section className="card stack-sm" aria-labelledby="executors">
         <h2 id="executors" className="eyebrow">Executors</h2>
         {leases.length === 0 ? <p className="empty">No executor has worked on Yahoo yet.</p> : (
-          <ul className="plain">{leases.map((l) => <li key={l.leagueId}><b>{league(l.leagueId)}</b>: {describeLease(l, now)}{l.lastPassAt ? ` · last pass ${when(l.lastPassAt, now)} (${ago(l.lastPassAt, now)})` : ""} · last holder {l.holder}</li>)}</ul>
+          <ul className="plain">{leases.map((l) => <li key={l.leagueId}><b>{league(l.leagueId)}</b>: {describeLease(l, now)}{l.lastPassAt ? ` · last pass ${when(l.lastPassAt, now)} (${ago(l.lastPassAt, now)})` : ""} · last holder {l.holder}{codeLine(l.leagueId)}</li>)}</ul>
         )}
       </section>
       <section className="card stack-sm" aria-labelledby="cloud">

@@ -20,12 +20,14 @@
  *     nightly league map, one entry a task) that has not
  *     run by the time its own last heartbeat said the next run was due (`nextBy`, from the task's own start rule), or
  *     whose newest runs failed without telling Kyle themselves (`ok: false`, not `told`).
+ *   - a PC loop whose newest version record says its executor code is behind main (audit X-01: the PC ran Dec 6 code
+ *     for sixteen days);
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
  * is new; the exception's message carries the day or the slot, so the same gap is told once, also after Kyle clears it
  * (one cleared in the last three days counts). Exceptions of this kind older than three days are closed, so the to-do
  * does not fill with history.
  */
-import { type Db, exceptions, openPostgres, raiseException, resolveException, snapshots } from "@fa/db";
+import { type Db, type ExecutorVersion, exceptions, executorLeases, latestExecutorVersion, openPostgres, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { localInstant, localParts } from "@fa/planner";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
@@ -289,7 +291,31 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
       ...(due ? { dueBy: due } : {}),
     });
   }
+  // The PC loop's code (audit X-01), for the same leagues.
+  for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) {
+    const [lease] = await db.select({ holder: executorLeases.holder, lastPassAt: executorLeases.lastPassAt }).from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
+    // A league no executor ever passed on is not watched here (nothing to go quiet).
+    if (!lease?.lastPassAt) continue;
+    const version = await latestExecutorVersion(db, leagueId);
+    const behind = pcLoopBehindGap({ leagueId, version, now, tz });
+    if (behind) gaps.push(behind);
+  }
   return gaps;
+}
+
+/** A version record older than this says nothing about what runs now. */
+const VERSION_FRESH_MS = 24 * 3_600_000;
+
+const day = (d: Date, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
+/** The PC loop says its executor code is behind main (audit X-01). One gap per commit it runs. */
+export function pcLoopBehindGap(input: { leagueId: string; version?: (ExecutorVersion & { at: Date }) | undefined; now: Date; tz: string }): Gap | undefined {
+  const v = input.version;
+  if (!v || !v.behindExecutor || input.now.getTime() - v.at.getTime() > VERSION_FRESH_MS) return undefined;
+  return {
+    leagueId: input.leagueId,
+    title: "Your PC's Yahoo code is behind",
+    message: `${input.leagueId}: the PC loop runs commit ${v.commit.slice(0, 7)}${v.committedAt && !Number.isNaN(Date.parse(v.committedAt)) ? ` from ${day(new Date(v.committedAt), input.tz)}` : ""}${v.branch && v.branch !== "main" ? ` on branch ${v.branch}` : ""}, and main has ${v.behindExecutor} newer change${v.behindExecutor > 1 ? "s" : ""} to the code it saves with. Fixes merged since then do not apply to the moves it makes: run restart-loop.cmd in the repo folder (it switches to main, pulls and restarts the loop).`,
+  };
 }
 
 /** One watchdog pass: raise each new gap as a `job-missed` exception and tell Kyle once; close old ones. */

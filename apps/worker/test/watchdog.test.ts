@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deliveryFor, exceptions, leagues, openExceptions, resolveException, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
+import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
 
 // Thu Nov 19 2026, PST (UTC−8).
 const tz = "America/Los_Angeles";
@@ -282,5 +282,19 @@ describe("the watchdog (audit BUG-080)", () => {
   it("reads a run that caught its failure as failed (audit R-04)", () => {
     expect(outcomeOf({ failed: "FODS asked for a sign-in" })).toBe("failed: FODS asked for a sign-in");
     expect(outcomeOf({ skipped: undefined, recorded: 2 })).not.toMatch(/^skipped/);
+  });
+});
+
+describe("the PC loop's own gaps (audit X-01)", () => {
+  const SHA = "29e4c207aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  it("tells a loop whose code is behind main, from a fresh version record only", () => {
+    const v = { host: "DESKTOP", commit: SHA, committedAt: "2026-11-06T23:34:00-08:00", branch: "main", behindExecutor: 2, at: pt("06:00") };
+    const gap = pcLoopBehindGap({ leagueId: "hypeseason", version: v, now: pt("09:00"), tz })!;
+    expect(gap.title).toBe("Your PC's Yahoo code is behind");
+    expect(gap.message).toContain("runs commit 29e4c20 from Nov 6, and main has 2 newer changes to the code it saves with");
+    expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, behindExecutor: 0 }, now: pt("09:00"), tz })).toBeUndefined();
+    expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, behindExecutor: undefined }, now: pt("09:00"), tz })).toBeUndefined();
+    expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, at: pt("06:00", "2026-11-17") }, now: pt("09:00"), tz })).toBeUndefined();
+    expect(pcLoopBehindGap({ leagueId: "hypeseason", version: undefined, now: pt("09:00"), tz })).toBeUndefined();
   });
 });
