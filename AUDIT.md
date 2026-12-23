@@ -19,8 +19,8 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, `pnpm check` passed there (3,408 tests) |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, merged Dec 22 on your "yes merge and deploy" (291 and 292 checked together first: 3,443 tests pass) |
 | 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread (U-07 partly): PR 294, `pnpm check` passed there (3,403 tests) |
-| 6. Security | see section 6 | Another thread |
-| 7. Messages and Approve screens | see section 6 | Another thread |
+| 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), `pnpm check` passed there (3,510 tests); it adds migration 0022 |
+| 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05 (U-08, U-09 not built: see each) | Fixed Dec 22 by its thread: PR 297 |
 | 8. Before the baseball season | X-04, D-18, D-19, R-12, D-20, D-21, X-13, H-16, H-17, R-23, H-10, D-28 | Fixed Dec 22 by its thread (H-17 partly): PR 295, `pnpm check` passed there (3,415 tests) |
 | 9. Cleanup | the rest | Not started |
 
@@ -303,6 +303,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A real fixed close with one live auction would read "unknown" and the last-call opening would wait for Feb 1; acceptable while each ask is on Approve.
 
 #### D-16: A pitch counts as "legal" on the assumption that the other team's whole mid-level is unused, and the push drops the condition
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the mid-level condition is carried to pitches, counters and GM replies, and printed above Approve.
 - **Severity:** medium
 - **Confidence:** Verified by reading the chain: another team's mid-level is assumed full and unused (`mleUnread`), the cap check returns "legal" with the condition only as a note, the trade agent and the counter autopilot look only at the word "legal", and the Hawks' push body is the message plus the tank line. `docs/DECISIONS.md:341-343` records Kyle's choice "Legal if MLE unused" with "Kyle confirms with the other team before sending": the code follows the first half and gives him no way to do the second.
 - **Affects:** Hawks; nightly trade agent, the pitch Kyle approves, the counter autopilot's accept; cloud; live
@@ -314,6 +315,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Fewer pitches to teams over the cap.
 
 #### D-17: "legal" is judged on the newest FODS salary reads whatever their age
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** FODS salary reads over 72 hours old check nothing (marked unchecked), and the notes say why.
 - **Severity:** medium
 - **Confidence:** Verified by reading that there is no age limit: `latestPayload` returns the newest read and none of the callers for `fods-my-team`, `fods-rosters` or `fods-cap-tables` look at its date, while the Pick Ledger has a 72-hour limit (`hawks-brainstorm.ts:25`, `:137`). Likely for the scenario: it needs the nightly FODS read to be down for days, and Kyle is alerted when a FODS sign-in fails; how often that has happened was not checked.
 - **Affects:** Hawks; nightly brainstorm, deadline board, pitches, counter replies, GM grades; cloud; live
@@ -422,6 +424,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** On FODS's G-League page now, after the Dec 7 wins, does "Budget" still read $100,000 or has it gone down by what the wins cost? (One capture of `/nba/gleague-fa` settles it.)
 
 #### D-26: The nightly brainstorm pitches ignore open conversations; the per-owner limits count only the agent's own confirmed pitches
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** pitches skip teams in open talks; the last message counts replies, maybe-sent ones and Kyle's own DM posts.
 - **Severity:** low
 - **Confidence:** Verified by reading: `ownerStates` skips every row that is a reply, a GM reply, an Ask Memphis DM or has `replyTo`, and counts only rows that are waiting, approved or confirmed. `busyTeams` (teams with an open conversation) is used only by the deadline plan (`hawks-deadline.ts:56-102`, `deadline.ts:286`); grep finds no use on the brainstorm path.
 - **Affects:** Hawks; nightly trade agent; cloud; live
@@ -582,6 +585,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A raise held by a stop can miss its auction's close; the push should say a raise was not placed.
 
 #### X-11: Who a Hawks pitch goes to is the newest name-matched DM, ahead of Kyle's own owners list, and the push never names the person
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** a pitch goes to the listed owner, never a former one; the push names him.
 - **Severity:** medium
 - **Confidence:** Verified: re-ran the reviewer's script (with one DM matched to the team it returns that DM, with two the newer, and Kyle's listed owner only when there is no DM at all). Read `league-talk.ts:691`: a DM's team is taken from the other member's Slack name with no check that the member is still active (the `deleted` filter at `:751` covers only the owner-id list). No Hawks row sets `toName`, so the push says "to <team>'s owner". Note the DM-first order is the documented design (`pitch-send.ts:91-96`); the gap is the former-owner case and the unnamed recipient.
 - **Affects:** Hawks; trade agent pitches, sent from Kyle's Slack on his Approve; cloud; live
@@ -593,6 +597,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A pitch that used to continue an existing DM with a co-owner would go to the listed owner instead.
 
 #### X-12: Nothing is checked again between the draft and the send, and a drafted reply is never withdrawn when the conversation moves on
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** just before a send, it is refused if a player has left that roster or the owner has posted since the draft.
 - **Severity:** medium
 - **Confidence:** Verified by reading `sendSubmittedPitches`: before sending it checks pause, quiet hours, expiry, Kyle's Approve and the "sending" claim. The only freshness check is the optional `check` hook at `:279`, and the Hawks' call passes none (`hawks-execute.ts:453`); Gwinnett passes one only for draft-pick pitches. An Approve is good for 24 hours (`pitch-send.ts:122`). `rosterMaxAgeDays` is 9 in `leagues/baseball/trade-agent.json:13`.
 - **Affects:** Hawks and Gwinnett; the cloud sender, Kyle's Slack; live
@@ -653,6 +658,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A raise one point dearer than needed when the header was already exact.
 
 #### X-17: A GM-session `dm_reply` can accept another owner's offer in words, ungraded and past the untouchable check
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** a plain GM reply that agrees while an offer is open is refused; reply pushes say when an offer is open.
 - **Severity:** low
 - **Confidence:** Verified: re-ran the reviewer's script; against a post offering a trade for Darryn Peterson, the replies "Sounds good, let's do it. Send it over.", "Yes, I'm in. Send it over and I'll hit accept on my end." and "That works for me, we have an agreement." all pass as a plain reply with no reasons; only "Deal. Send it over." is refused.
 - **Affects:** Hawks; the daily GM session's drafted replies, sent from Kyle's Slack on his Approve; live
@@ -921,6 +927,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** An expired run leaves no heartbeat, so the watchdog reports "did not finish", which is the right message.
 
 #### R-22: A time-out before the post closes the row for good as "Slack refused it"
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the DM is opened before the send is claimed.
 - **Severity:** low
 - **Confidence:** Verified by reading: opening the DM (`conversations.open`) is outside the "no answer" handling that protects the post itself, so a time-out or a "slow down" answer there lands in the catch that closes the row as failed. The note "nothing sent" is true; the cost is that the approval is spent.
 - **Affects:** Gwinnett above all (every pitch opens the DM by user id), Hawks when the recipient is a user id; cloud sender; live
@@ -1006,6 +1013,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### B-06: The database's lifecycle guard covers updates only; a row can be inserted in any status
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** migration 0022: the database refuses a move inserted in any status but proposed, or with a platform reference.
 - **Severity:** low
 - **Confidence:** Verified — both triggers on `actions` are `BEFORE UPDATE` (`packages/db/drizzle/0001_append_only_events.sql:24-26`, `0012_ledger_lifecycle_guard.sql:34-36`); the only INSERT trigger is on `action_events` (`0012:57`). Scratch check 1 re-run: a direct insert as `confirmed` with no platform reference was accepted.
 - **Affects:** every league; only hand-typed SQL (the code always inserts `proposed`)
@@ -1043,6 +1051,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** The draft read stops while the hold is open, which is the intent.
 
 #### S-02: A write can be worded to pass the SQL guard as a read, and `commit` takes it out of the read-only wrapper
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the SQL guard reads comments, quotes, E'' strings and dollar quotes the way Postgres does.
 - **Severity:** medium
 - **Confidence:** Verified for the hook and for Postgres behaviour; Likely for production. Re-ran the reviewer's two scripts (same output). Then ran my own `pg2.mjs`: created `fa_lookup` the way migration 0021 does, and ran each statement exactly as the hook rewrites it (`decide(...).updatedInput.query`). Control: inside the wrapper the statement runs as `fa_lookup` with `transaction_read_only = on`, and a hidden `delete` without `commit` fails ("cannot execute DELETE in a read-only transaction"). With a hidden `commit;` all four wordings (quote inside a `/* */` comment, quote inside a `--` comment, `E'\''`, a `"'"` column name) were answered `allow` by the hook, ran with no error, and changed the row; the row recorded `current_user = postgres` (the full login, not `fa_lookup`) and `transaction_read_only = off`. `rollback;` and `end;` in place of `commit;` work the same way. Not checked: that Supabase's endpoint sends the text as one multi-statement query like PGlite does (the hook's own comment at line 56-57 says it does, checked Dec 22 2026).
 - **Affects:** all leagues (the production database: ledger, settings, pauses, leases); Claude sessions on this repo using Supabase's `execute_sql`; live
@@ -1054,6 +1063,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A few honest lookups (one with a comment, or a text value containing a semicolon) would start asking Kyle; that is the safe direction.
 
 #### S-03: The SQL guard's "GM hand-off" exception lets a session write a snapshot of ANY kind without Kyle's prompt
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the GM hand-off may store only its two snapshot kinds.
 - **Severity:** medium
 - **Confidence:** Verified for the guard: re-ran the reviewer's script; a hand-off-shaped statement with snapshot kind `hawks-league-talk` or `fods-my-team` (and any read-request kind) is answered `allow`, and since it is not treated as a read it runs as written, with full rights, outside the read-only wrapper. The hook's test (`packages/planner/test/sql-guard.test.ts:64-76`) changes the actor, the table and the source but never the kind. Verified that readers take "the newest snapshot of that kind" with no check of who wrote it: about 50 files do this and only the watchdog and one Gwinnett heartbeat filter on source. Not traced to the end: the G-League planner also reads stored snapshots this way (`apps/worker/src/lib/hawks-gleague.ts:99-102`, `:317-318`, `:329`), and it has steps that run without Approve (answering an outbid, the auto-swap); whether a forged stored read could steer one of those, or whether the sender's own fresh read of FODS stops it, I did not establish.
 - **Affects:** Hawks (the statement is pinned to league `hawks`); a Claude session on the repo, above all the unattended daily GM session, then the cloud worker; live
@@ -1065,6 +1075,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None for the guard. The source filter needs a check of what each writer uses today, or a real read would be ignored.
 
 #### S-04: A save is posted to whatever address the page's form names; nothing checks it is my team's roster, add or drop page
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** Yahoo saves post only to this team's roster, add and drop pages (trades are not gated).
 - **Severity:** low
 - **Confidence:** Verified that no check exists — `resolveUrl` is the only step between the parsed form action and `browser.post`. Partial limit already in place: the post is a same-origin request from the Yahoo page, so another host would not get his cookies. A different path on the same host is not checked.
 - **Affects:** HypeSeason; Yahoo; PC loop and cloud; no known case
@@ -1077,6 +1088,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** are you the commissioner of ATMFL2013 on Yahoo? If not, this stays a cheap hardening step.
 
 #### S-05: A player id from the ledger goes into FODS page addresses unchecked; executor page captures are not scrubbed of the login
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** only a FODS uuid is accepted in a write's address; captures cut the login.
 - **Severity:** low
 - **Confidence:** Verified by reading. The posts are safe (the write gate and the forms' own ids). The page loads are not checked (`/nba/player/${id}`, `/nba/waive?player=${id}`, the offer form). `hawks-gleague.ts:598` passes `undefined` as the login to the scrub; the scrub tests only the first of `name` / `id` on a tag.
 - **Affects:** Hawks; FODS; cloud executor; stored page captures; latent (nothing wrong today)
@@ -1088,6 +1100,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### S-06: `/api/act` and the push sign-up accept a post with `Origin: null` or with no Origin and no Referer
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the site's buttons refuse `Origin: null`.
 - **Severity:** low
 - **Confidence:** Verified by reading (`if (!from || from === "null") return true`), and the Dec 17 audit's own test log records the same behaviour ("no Origin true, `null` true"). Not exploitable today: the session cookie is `SameSite=Lax`, so a cross-site form post carries no cookie.
 - **Affects:** the site (every button, push sign-up); live
@@ -1099,6 +1112,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A browser extension that strips the Origin header on Kyle's own phone would make every button refuse.
 
 #### S-07: S-13 is still open: the Trigger.dev runs workflow runs any branch's copy of the tool with the production token
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the trigger-runs workflow runs only on main.
 - **Severity:** low
 - **Confidence:** Verified by reading: `trigger-runs.yml` has no main-only condition (Deploy jobs and Set up database do); AUDIT.md's fix table says "S-13 open".
 - **Affects:** Trigger.dev production; only someone who can already write to the repo can start it; live
@@ -1110,6 +1124,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** The tool can no longer be tried from a branch before a merge.
 
 #### S-08: The Slack button's failure reply carries the raw error text
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** a failed Slack tap gives a fixed sentence; the error is only logged.
 - **Severity:** low
 - **Confidence:** Verified by reading: the catch block posts the first 200 characters of the error into Slack. It goes only to Kyle's own DM.
 - **Affects:** all leagues; the Slack DM to Kyle; live
@@ -1213,6 +1228,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Obeying it changes behaviour only if the two files disagree.
 
 #### H-03: "Did Kyle approve this row" is checked two different ways
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** one `kyleApproved` / `mayRunSubmitted` rule for every executor; the G-League goes-alone mark is in the payload.
 - **Severity:** low
 - **Confidence:** Verified — read each check: Yahoo (`packages/connectors/yahoo/src/execute.ts:38-41, 266`) and the Slack sender (`apps/worker/src/lib/pitch-send.ts:159-161`) require a step by a `kyle` actor; the Hawks and Gwinnett executors only refuse when the last submitter is `policy:auto` (`apps/worker/src/trigger/hawks-execute.ts:118`, `apps/worker/src/lib/hawks-gleague.ts:544`). The database trigger (`packages/db/drizzle/0001_append_only_events.sql:13-17`) does not protect `explanation`.
 - **Affects:** Hawks (Fantrax, FODS) and Gwinnett (FODS); cloud; no wrong move possible today
@@ -1224,6 +1240,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Moving the mark into the payload changes those rows' keys on the day of the deploy (one possible repeat ask).
 
 #### H-04: `decideAndRecord` lets a caller's state overwrite the pause it just read; several callers judge time by the wall clock
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** `decideAndRecord` keeps Stop and the run's clock; the Autopilot page marks the ladder's tiers.
 - **Severity:** low
 - **Confidence:** Verified — read `apps/worker/src/lib/autopilot.ts:40-49` (the caller's `state` is spread after `paused`); scratch check 3 re-run: `paused: undefined` from a caller gave "act", `paused: true` gave "log". Callers that pass a time: `baseball-trades.ts:334`, `trade-agent.ts:213`; the others do not. `hawks-daily.ts:389-394` journals the lineup verdict and does not obey it ("Phase 0").
 - **Affects:** Hawks and Gwinnett; cloud; no production effect today (no caller passes an empty pause)
@@ -1235,6 +1252,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Obeying the verdict for Hawks lineups changes behaviour; only with Kyle's word.
 
 #### H-05: Two untouchable lists that have drifted; the autopilot's own has only Peterson
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** Ejiofor is added to `autopilot.json`; a test keeps both lists equal.
 - **Severity:** low
 - **Confidence:** Verified by reading both files: `leagues/hawks/front-office.json:106-109` lists Peterson and Ejiofor (Kyle, Dec 21 2026); `leagues/autopilot.json:47-49` lists Peterson only. The GM session takes its list from the autopilot file (`apps/worker/src/lib/gm-session.ts:119`). The brainstorm and the counter autopilot use both, so nothing offers Ejiofor today.
 - **Affects:** Hawks; the autopilot's last check and the GM session; live, no wrong pitch today
@@ -1246,6 +1264,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** None.
 
 #### H-06: The Hawks' two Slack tokens are never checked for whose workspace or whose user they are; "Kyle's posts" are found by display name
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** the Hawks' Slack tokens are checked for workspace T022S1CA466, and Kyle is known by his user id.
 - **Severity:** low
 - **Confidence:** Verified by reading and grep: no identity check (`auth.test` / `whoami`) in `apps/worker/src/lib/hawks-slack.ts` or `apps/worker/src/trigger/hawks-execute.ts`; the baseball side does check. `mine` is set by the team matched from the author's Slack name (`league-talk.ts:689-690`).
 - **Affects:** Hawks; hourly read and the sender; cloud; live
@@ -1386,6 +1405,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 ### U: UX
 
 #### U-01: Approve answers "Saving it now" / "It runs at the executor's next pass" while Stop, a pause or a blocking exception will hold the move
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** Approve says when Stop, a pause or a problem will hold the move.
 - **Severity:** medium
 - **Confidence:** Verified by reading for the answer text (`approveRefusal` checks only expiry and the ladder; grep for pause / exception reads in `decide.ts`, `wake.ts`, `slack-interact.ts`, `app/a/[token]/route.ts` finds none). Likely for "no push follows": the executors record a skip in their report (`packages/connectors/yahoo/src/execute.ts:187-194`, `apps/worker/src/trigger/hawks-execute.ts:95-103`); I did not trace every pass's push either. Partial mitigation seen: an open exception does show on the to-do as "blocked".
 - **Affects:** all three leagues; the site's buttons, the Slack button, the approval link; live
@@ -1397,6 +1417,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** Two more small database reads per tap; wording only.
 
 #### U-02: The to-do's Approve for a message sent as Kyle does not show the message
+- **Fixed (Dec 22, PR 297, not merged; reported by the batches 6 and 7 thread):** a message sent as Kyle is shown in full with its recipient beside its Approve.
 - **Severity:** medium
 - **Confidence:** Verified by reading: the row stores the words as `explanation.message` (`apps/worker/src/lib/pitch-send.ts:130`), the to-do card shows only the one-line summary (a reply is cut at 60 characters) and the History page shows `explanation.text` (the "why"), not the message. The only place the site prints the message is the Autopilot page's "Tonight's pitches" list, which has no buttons. The Slack/app push does show the full message.
 - **Affects:** Hawks (pitches, counter replies, GM replies, Ask Memphis) and Gwinnett (pitches); the site; live
@@ -1467,6 +1488,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Needs my confirmation:** Should Reject on a bid mean "drop this player for the offseason" (today's behaviour) or "not at this price, ask again if it changes"?
 
 #### U-08: A mistaken Done cannot be undone and blocks that exact move for the rest of the period
+- **Not built (Dec 22; batches 6 and 7 thread):** stopped as bigger than the audit said (a lifecycle-guard migration plus roster checks for each platform); put to you by that thread.
 - **Severity:** low
 - **Confidence:** Verified for the mechanism — `packages/core/src/index.ts:99` (`reported_done` can only go to `confirmed`), `packages/planner/src/record.ts:79-87`, `apps/web/lib/own-moves.ts:79-81`. Likely for who is affected: production shows 5 confirmed HypeSeason lineups (so the after-first-save ladder should be in force) and Hawks `contract` rows alerted 9, reported done 3. Not checked: how many taps Done takes, and what a mistaken Done hides on a contract reminder.
 - **Affects:** by-hand rows of every league (Hawks contract reminders today; HypeSeason pickups only if the ladder falls back to observe); site and alert links
@@ -1478,6 +1500,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A claim marked done does not show on the roster until waivers run; the check must wait for that.
 
 #### U-09: One tap approves in Slack and on the site, with Reject beside it and no confirm
+- **Not built (Dec 22; batches 6 and 7 thread):** waits on your answer to the question about a second tap.
 - **Severity:** low
 - **Confidence:** Verified by reading: Slack buttons carry no confirm step (`packages/notify/src/slack.ts:26-44`), the site's Approve and Reject are side by side in one form (`apps/web/components/DecisionButtons.tsx:28-34`), and an Approve wakes the executor at once (`apps/web/lib/decide.ts:99-102`). `docs/DECISIONS.md` records Kyle choosing one tap several times ("One tap per pitch" :421, "One tap each, sent as you" :851, "Send on my Approve" :831).
 - **Affects:** all leagues; Slack DM buttons and every page with the buttons; live
