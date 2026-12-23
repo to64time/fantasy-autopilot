@@ -82,6 +82,12 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **A round that ended with no signing posted is over** once a new round for the same player begins: it holds no money
   and no spot, FODS's page row goes to the new round, and no raise answers a window whose clock has passed.
 
+### Checks added by the audit (Batch 4, Dec 22 2026)
+- **A failed drop holds every other drop** (D-03): the player whose drop failed (the plan's own or one Kyle named) stays
+  on the list of signings the plan may let go (`dropFailures` → `planGleague` `dropFailed`), so the next hour never
+  turns to the second weakest. While the failure is newer than My Team's read, nothing is dropped and no swap is bid by
+  itself; the failure's push says so once. After the next My Team read the weakest is tried again from that read.
+
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
 one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget

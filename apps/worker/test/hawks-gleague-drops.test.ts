@@ -326,6 +326,37 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
     }
   });
 
+  it("a drop that fails holds every other drop until My Team is read again, and the push says so once (audit D-03)", async () => {
+    const { db, close } = await won();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      const deps = { now: AFTER, policy: POLICY, messages: feed, notify: async (p: { title: string; body: string }) => void pushes.push(p) };
+      await planGleagueRun(db, deps);
+      // The waive page names nobody: nothing is posted, and the row fails.
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: "<html><body>Something else</body></html>" });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
+      expect(r).toMatchObject({ outcome: "failed", posted: false });
+      expect(b.posts).toEqual([]);
+      expect(gleagueOutcomePush(r!, "Ulrich Chomche")?.body).toMatch(/No other G-League player is dropped by itself until FODS's My Team is read again/);
+      // The next hours: no drop of the second weakest (Tyler Smith), and no new row of any kind.
+      for (const h of [1, 2, 5]) {
+        const next = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + h * 3_600_000) });
+        expect(next.plan?.drops).toBeUndefined();
+        expect(next.plan?.bids).toEqual([]);
+        expect(next.plan?.notes.join(" ")).toMatch(/The drop of Ulrich Chomche did not go through/);
+      }
+      expect((await drops(db)).map((d) => [(d.payload as { player: string }).player, d.status])).toEqual([["Ulrich Chomche", "failed"]]);
+      // My Team read again after the failure (11 of 10, Chomche still on it): the next day he is the one tried again.
+      const reread = { page: { ...full.page, capacity: { "G-LEAGUE": { max: 10, used: 11 }, "TWO-WAY UNIT": { max: 3, used: 0 } }, units: [{ unit: "g-league", contracts: [...full.page.units[0]!.contracts, contract("b702eb53-ef96-42d7-936b-82ef47ede2b9", "Juan Nunez")] }] } };
+      await snap(db, "fods-my-team", new Date(Date.now() + 60_000).toISOString(), reread);
+      await snap(db, "hawks-free-agents", "2026-12-09T07:39:00Z", { lists: { ...lists.lists, values: [...lists.lists.values, { name: "Juan Nunez", age: 22, competeValue: 280 }] } });
+      const day = await planGleagueRun(db, { ...deps, now: new Date(AFTER.getTime() + 24 * 3_600_000) });
+      expect(day.plan?.drops?.map((d) => d.player)).toEqual(["Ulrich Chomche"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("with autoSwap turned off, the drop it already made waits: nothing is posted without Kyle's Approve", async () => {
     const { db, close } = await won();
     try {

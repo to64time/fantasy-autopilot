@@ -211,6 +211,24 @@ export async function dropsInFlight(db: Db, myTeamReadAt: Date | undefined): Pro
 }
 
 /**
+ * G-League drops that failed in the last 14 days, the newest failure per player (name key to when; audit D-03): the plan
+ * keeps the player among the signings it may let go, and drops or swaps nobody by itself while a failure is newer than
+ * My Team's read.
+ */
+export async function dropFailures(db: Db, now: Date): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ payload: actions.payload, updatedAt: actions.updatedAt })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "gleague_drop"), eq(actions.status, "failed"), gte(actions.updatedAt, new Date(now.getTime() - REJECTED_QUIET_MS))));
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const k = playerOf(r);
+    if (k && (!out.has(k) || out.get(k)! < r.updatedAt.toISOString())) out.set(k, r.updatedAt.toISOString());
+  }
+  return out;
+}
+
+/**
  * 2029-30 values from the last week's free-agent lists, newest first: a player the Hawks signed drops off the next list,
  * and his two-way switch is still ranked by his value.
  */
@@ -325,13 +343,14 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   // signing posted after the read wins: withFodsAuctions).
   const board = read && Date.parse(read.readAt) > now.getTime() - 26 * 3_600_000 ? withFodsAuctions(feedBoard, read.page.live, HAWKS_FRANCHISE, { readAt: read.readAt, now }) : feedBoard;
   // The plan's other inputs do not depend on one another: asked for together (audit H-05), not one after another.
-  const [faRead, pending, pendingTwoWays, known, dropping, pendingBids] = await Promise.all([
+  const [faRead, pending, pendingTwoWays, known, dropping, pendingBids, dropFailed] = await Promise.all([
     latest<FreeAgentsSnapshot>(db, "hawks-free-agents"),
     pendingPlayers(db, now),
     openTwoWays(db),
     knownValues(db, now),
     dropsInFlight(db, myTeamRead?.fetchedAt),
     waitingBids(db, now),
+    dropFailures(db, now),
   ]);
   const fa = faRead?.payload;
   const season = nbaSeasonOfDay(pacificDay(now));
@@ -347,6 +366,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     knownValues: known,
     dropping,
     pendingBids,
+    dropFailed,
   });
   // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
   const lastPlan = await latest<Record<string, unknown>>(db, GLEAGUE_PLAN_KIND);
@@ -677,7 +697,11 @@ export async function dropBlocked(db: Db, player: string, now: Date = new Date()
 export function gleagueOutcomePush(r: GleagueExecuteResult, player: string): { title: string; body: string } | undefined {
   if (r.afterEnd) return { title: `Hawks G League: the ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} went through although ${r.afterEnd === "cancelled" ? "it was cancelled" : `it had ${r.afterEnd}`}`, body: r.note };
   if (r.outcome === "confirmed") return { title: r.type === "two_way" ? `Hawks G League: ${player} is on a two-way` : r.type === "gleague_drop" ? `Hawks G League: ${player} dropped` : `Hawks G League: bid placed on ${player}`, body: `FODS confirmed it on a re-read: ${r.note}.` };
-  if (r.outcome === "failed") return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.` };
+  if (r.outcome === "failed") {
+    // After a failed drop nobody else goes by itself until FODS's My Team is read again (audit D-03): said once, here.
+    const held = r.type === "gleague_drop" ? " No other G-League player is dropped by itself until FODS's My Team is read again (each night); to choose the drop yourself, name him in front-office.json gLeague.drop." : "";
+    return { title: `Hawks G League: ${r.type === "two_way" ? "two-way switch" : r.type === "gleague_drop" ? "drop" : "bid"} for ${player} not made`, body: `${r.posted ? "It was sent to FODS but not confirmed: check FODS. " : "Nothing was changed on FODS: "}${r.note}.${held}` };
+  }
   return undefined;
 }
 

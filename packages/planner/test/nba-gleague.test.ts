@@ -395,6 +395,26 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(p.bids.map((b) => [b.player, b.swapFor])).toEqual([["Adama Bal", "Lachlan Olbrich"]]);
   });
 
+  it("after a failed drop, drops nobody else and bids no swap until My Team is read again, then tries the weakest again (audit D-03)", () => {
+    // Flowers's drop failed after My Team's read: his failed row puts him in the pending set.
+    const failedAt = new Date(AFTER.getTime() - 30 * 60_000).toISOString();
+    const held = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, pending: new Set([nameKey("Trentyn Flowers")]), dropFailed: new Map([[nameKey("Trentyn Flowers"), failedAt]]) });
+    expect(held.drops).toBeUndefined();
+    expect(held.bids).toEqual([]);
+    expect(held.spots).toMatchObject({ used: 11, max: 10 });
+    expect(held.notes.join(" ")).toMatch(/The drop of Trentyn Flowers did not go through: no G-League drop goes by itself/);
+    expect(gleaguePlanPush(held)).toBeUndefined();
+    // Without the failure known, the pending set alone used to hand the drop to the second weakest (Olbrich).
+    const before = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, pending: new Set([nameKey("Trentyn Flowers")]) });
+    expect(before.drops?.map((d) => d.player)).toEqual(["Lachlan Olbrich"]);
+    // My Team read again after the failure, Flowers still on it: he is still the weakest, and the one tried again.
+    const reread = { ...FULL, readAt: new Date(AFTER.getTime() - 10 * 60_000).toISOString(), gLeague: { used: 11, max: 10 }, players: [...FULL.players, { id: "nunez", name: "Juan Nunez", tags: [], unit: "g-league" as const }] };
+    // (Nunez, on My Team now, is valued over Flowers here so that Flowers stays the weakest bid signing.)
+    const known = new Map([...KNOWN, [nameKey("Juan Nunez"), { value: 400, age: 22 }]]);
+    const again = plan({ roster: reread, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: known, pending: new Set([nameKey("Trentyn Flowers")]), dropFailed: new Map([[nameKey("Trentyn Flowers"), failedAt]]) });
+    expect(again.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
+  });
+
   it("waits for a value on every signing before it drops or swaps anyone", () => {
     const known = new Map(KNOWN);
     known.delete(nameKey("Trentyn Flowers"));
