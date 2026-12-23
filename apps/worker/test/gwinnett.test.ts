@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, playerDatabaseUrl } from "@fa/connector-fods";
+import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, parseBaseballRoster, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, executeGwinnettSubmitted, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, executeGwinnettSubmitted, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -387,6 +387,33 @@ describe("call-ups", () => {
       expect(asked[0]).toHaveLength(3);
       expect(asked[0]![2]).toBe(mlbPeopleUrl(asked[0]![2]!.match(/personIds=([\d,]+)/)![1]!.split(",").map(Number)));
       expect(r.callUps).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("one rate lookup for the lineup, the IL moves and the call-ups (audit H-16)", () => {
+  it("a roster player whose FODS id the rates file lacks is found by his name, with his MLBAM id", async () => {
+    const rates = gwinnettRates(cfg);
+    const roster = parseBaseballRoster(rosterHtml);
+    const lukes = roster.players.find((p) => p.id === LUKES)!;
+    const unknown = "99999999-9999-4999-8999-999999999999";
+    const moved = { ...roster, players: roster.players.map((p) => (p.id === LUKES ? { ...p, id: unknown } : p)) };
+    expect(rates.byFods.has(unknown)).toBe(false);
+    const found = gwinnettPlayers(moved, rates).find((p) => p.fodsId === unknown)!;
+    expect(found.name).toBe(lukes.name);
+    expect(found.rate?.name).toBe("Nathan Lukes");
+    expect(found.mlbam).toBe(664770);
+    // The call-ups' and IL moves' MLBAM ids follow the same lookup from the last lineup read.
+    const { db, close, deps } = await setup();
+    try {
+      await runGwinnettLineup(db, deps);
+      const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_LINEUP_KIND));
+      const payload = snap!.payload as { page: { rows: Array<{ id: string; name: string }> } };
+      payload.page.rows = payload.page.rows.map((r) => (r.id === LUKES ? { ...r, id: unknown } : r));
+      await db.update(snapshots).set({ payload: payload as never }).where(eq(snapshots.id, snap!.id));
+      expect(await gwinnettMlbIds(db, rates)).toContain(664770);
     } finally {
       await close();
     }

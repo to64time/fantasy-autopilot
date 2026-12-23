@@ -49,7 +49,7 @@ import {
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
-import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, readDayRates } from "@fa/planner/mlb-lineup";
+import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, rateFor, readDayRates } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -273,7 +273,9 @@ export function gwinnettPlayers(page: BaseballRosterPage, rates: DayRates): Gwin
   const out: GwinnettPlayer[] = [];
   for (const p of page.players) {
     if (p.status === "restricted" || p.status === "other") continue;
-    const rate = rates.byFods.get(p.id);
+    // FODS id, else a name one player holds (audit H-16: half the rates file has no FODS id, so a pickup since
+    // would otherwise have no rate and no MLBAM id here, and no IL move or call-up).
+    const rate = rateFor(rates, { fodsId: p.id, name: p.name });
     const opts = optionsUsed(p.options);
     out.push({
       fodsId: p.id,
@@ -607,11 +609,12 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
 }
 
 /** MLBAM ids of everyone on Gwinnett at the last read: the newest lineup snapshot's rows, else the spring check's. */
-async function gwinnettMlbIds(db: Db, rates: DayRates): Promise<number[]> {
+export async function gwinnettMlbIds(db: Db, rates: DayRates): Promise<number[]> {
   const lineup = await latestSnapshot<GwinnettLineupSnapshot>(db, GWINNETT_LINEUP_KIND);
   const check = lineup ? undefined : await latestSnapshot<GwinnettRosterCheck>(db, GWINNETT_ROSTER_CHECK_KIND);
-  const fods = lineup ? lineup.payload.page.rows.map((r) => r.id) : (check?.payload.players ?? []).map((p) => p.fodsId);
-  return [...new Set(fods.map((id) => rates.byFods.get(id)?.mlbam).filter((m): m is number => m !== undefined))];
+  // The same lookup as the lineup's (audit H-16): FODS id, the MLBAM id the check stored, a name one player holds.
+  const people: Array<{ fodsId: string; mlbam?: number; name: string }> = lineup ? lineup.payload.page.rows.map((r) => ({ fodsId: r.id, name: r.name })) : (check?.payload.players ?? []);
+  return [...new Set(people.map((p) => p.mlbam ?? rateFor(rates, p)?.mlbam).filter((m): m is number => m !== undefined))];
 }
 
 /** The spring check's snapshot: who was where, and the call-ups proposed. */

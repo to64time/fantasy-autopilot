@@ -5,7 +5,7 @@ import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -48,6 +48,24 @@ describe("day rates from the projection model's values", () => {
     expect(r.byName.has(nameKey("Yunior Marte"))).toBe(false);
     expect(r.byName.get("jose ramirez")?.fodsId).toBe("f3");
     expect(r.byMlbam.get(2)?.rp?.perApp).toBe(1.25);
+  });
+
+  it("finds a player by FODS id, then MLBAM id, then a name only one player holds (audit H-16)", () => {
+    const file = dayRatesFile(
+      [
+        { name: "Yunior Marte", role: "SP", slot: "SP", pts: "100", gs: "10", mlbam_id: "1" },
+        { name: "Yunior Marte", role: "RP", slot: "RP", pts: "50", ip: "40", mlbam_id: "2" },
+        { name: "José Ramírez", role: "H", pts: "500", pa: "650", mlbam_id: "3", fods_id: "f3" },
+        { name: "Jo Adell", role: "H", pts: "300", pa: "500", mlbam_id: "4" },
+      ],
+      { version: "t", season: 2027, source: "test", madeAt: "2026-12-11" },
+    );
+    const r = readDayRates(file);
+    expect(rateFor(r, { fodsId: "f3", name: "Somebody Else" })?.name).toBe("José Ramírez");
+    expect(rateFor(r, { fodsId: "unknown", mlbam: 2, name: "Yunior Marte" })?.role).toBe("RP");
+    expect(rateFor(r, { fodsId: "unknown", name: "Jo Adell" })?.mlbam).toBe(4);
+    expect(rateFor(r, { fodsId: "unknown", name: "Yunior Marte" })).toBeUndefined(); // two players hold the name
+    expect(rateFor(r, { fodsId: "unknown" })).toBeUndefined();
   });
 
   it("covers Gwinnett's whole Lineup page", () => {

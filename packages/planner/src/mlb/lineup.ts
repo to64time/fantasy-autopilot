@@ -208,6 +208,14 @@ export function readDayRates(file: DayRatesFile): DayRates {
 }
 
 /**
+ * A player's day rates: by FODS id, else his MLBAM id, else a name only one player in the file holds (audit H-16: the
+ * lineup, the IL moves and the call-ups all find a player this way; a name two players share is never a match).
+ */
+export function rateFor(rates: DayRates, p: { fodsId?: string; mlbam?: number; name?: string }): DayRate | undefined {
+  return (p.fodsId ? rates.byFods.get(p.fodsId) : undefined) ?? (p.mlbam !== undefined ? rates.byMlbam.get(p.mlbam) : undefined) ?? (p.name ? rates.byName.get(nameKey(p.name)) : undefined);
+}
+
+/**
  * Rates for a player the values file does not have (a call-up, a pickup since): a replacement-level line, so a
  * projected regular is always preferred and he is never left out when he is all there is.
  */
@@ -340,7 +348,7 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
   const valued: ValuedPlayer[] = [];
   for (const row of page.rows) {
     const known = input.mlbamByFods?.get(row.id);
-    const rate = rates.byFods.get(row.id) ?? (known !== undefined ? rates.byMlbam.get(known) : undefined) ?? rates.byName.get(nameKey(row.name));
+    const rate = rateFor(rates, { fodsId: row.id, ...(known !== undefined ? { mlbam: known } : {}), name: row.name });
     const mlbam = known ?? rate?.mlbam;
     const club = mlbTeamId(row.mlbTeam);
     const p = row.minors || row.il || row.held ? { value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
