@@ -1612,7 +1612,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
   `runGwinnettSpring`, the call-ups only, snapshot `gwinnett-roster-check`, MLB's Opening Day checked against the
-  config, exception `gwinnett-season-dates`), `gwinnettFollowUps` (2-hour slates, 40 min ahead; with more slates than runs, the slates with the most of
+  config, exception `gwinnett-season-dates`), `seasonDatesToRead` / `gwinnettSeasonDatesCheck` /
+  `raiseGwinnettSeasonDates` (audit R-23: from Feb 1 the news watch's morning read checks MLB's dates for the config's
+  season and, once the config's season is a past year, says it has run out; at most one push a week while it stands), `gwinnettFollowUps` (2-hour slates, 40 min ahead; with more slates than runs, the slates with the most of
   Gwinnett's players, audit D-19), `gwinnettEarlyBooking` (audit D-21: the morning run, and the spring check on Opening
   Day's eve, read tomorrow's schedule in the same MLB connection and book a run 40 minutes before a first pitch earlier
   than the 8:30 run plus the lead),

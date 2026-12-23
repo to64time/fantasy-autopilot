@@ -133,6 +133,22 @@ is not FODS's: on Dec 11 some of its top names were not in AAA's pool at all); o
 - **Roster room**: a full 40-man (40/40 on Dec 10) means a release or DFA first, Kyle's own move (the write gate
   refuses both); the push names the least projected 40-man player. A full 26-man: who goes down.
 
+## The season's dates (audit R-23)
+
+`leagues/baseball/lineups.json` holds one season (2027, `regularSeason` from MLB's Stats API): no run is booked
+outside it. So that a moved or finished season is never quiet, the news watch's morning read (`baseball-news`, every
+morning of the year) checks the dates in its one MLB connection (no unit more), from Feb 1:
+
+- From Feb 1 of the season's year to Opening Day's eve, MLB's dates for that season (`/api/v1/seasons/<year>`): if
+  Opening Day or the last day moved, Kyle is told (the spring check of the 7 days before Opening Day still does the
+  same).
+- From Feb 1 of any later year, the config has run out: Kyle is told that no lineup run, spring check or call-up will
+  happen that year, with MLB's new dates when they read, until a chat on the repo moves `season`, `regularSeason`,
+  `ratesPath` and `pitching.matchupsPath` (with that season's day rates and matchup file).
+
+Each is a non-blocking exception `gwinnett-season-dates` and one push to the lineup page; while it stands open, or
+for a week after it is closed, it is not told again.
+
 ## What is not done (yet)
 
 - **In-season form**: the day rates are the preseason values. FODS's per-game points (`/api/player/<id>/gamelog`) and

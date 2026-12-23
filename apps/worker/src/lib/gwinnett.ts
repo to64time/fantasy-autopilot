@@ -705,7 +705,85 @@ export interface GwinnettRosterCheck {
   note: string;
 }
 
-const seasonUrl = (season: number) => `https://statsapi.mlb.com/api/v1/seasons/${season}?sportId=1`;
+/** MLB's season dates (statsapi `/seasons/<year>`). */
+export const gwinnettSeasonUrl = (season: number) => `https://statsapi.mlb.com/api/v1/seasons/${season}?sportId=1`;
+
+/**
+ * MLB's regular season from the `/seasons/<season>` answer; undefined when it is not that season's (a `seasonId` that
+ * names another) or names no dates.
+ */
+export function parseMlbSeasonDates(json: unknown, season: number): { season: number; start?: string; end?: string } | undefined {
+  const s = ((json as { seasons?: Array<{ seasonId?: string; regularSeasonStartDate?: string; regularSeasonEndDate?: string }> } | undefined)?.seasons ?? [])[0];
+  if (!s || (s.seasonId !== undefined && s.seasonId !== String(season))) return undefined;
+  const iso = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
+  const start = iso(s.regularSeasonStartDate);
+  const end = iso(s.regularSeasonEndDate);
+  if (!start && !end) return undefined;
+  return { season, ...(start ? { start } : {}), ...(end ? { end } : {}) };
+}
+
+/** From this day of each year (MM-DD) the season dates are checked each morning (audit R-23). */
+export const SEASON_CHECK_FROM = "02-01";
+
+/**
+ * Which MLB season the morning's check reads on `day` (Pacific), if any (audit R-23): from Feb 1 of the config's
+ * Opening Day's year to the day before it, the config's season (has MLB moved the dates?); from Feb 1 of any year after
+ * the config's last day, that year's (the config has run out). In the season, and from its end to the next Feb 1,
+ * nothing.
+ */
+export function seasonDatesToRead(cfg: Pick<GwinnettLineupConfig, "season" | "regularSeason">, day: string): number | undefined {
+  const year = Number(day.slice(0, 4));
+  const { start, end } = cfg.regularSeason;
+  if (day > end) return year > Number(end.slice(0, 4)) && day >= `${year}-${SEASON_CHECK_FROM}` ? year : undefined;
+  return day < start && day >= `${start.slice(0, 4)}-${SEASON_CHECK_FROM}` ? cfg.season : undefined;
+}
+
+export interface SeasonDatesAlert {
+  /** The message's start, the exception's dedupe prefix: one open (or raised in the last week) per season and problem. */
+  key: string;
+  title: string;
+  message: string;
+}
+
+/**
+ * What the season dates check says on `day` (audit R-23): the config's season is over and a new one is coming (no
+ * lineup run, spring check or call-up will happen until a chat moves the config), or MLB's dates for the config's
+ * season differ from it. `mlb` is MLB's answer for `seasonDatesToRead`'s season, when it was read.
+ */
+export function gwinnettSeasonDatesCheck(cfg: Pick<GwinnettLineupConfig, "season" | "regularSeason">, day: string, mlb?: { season: number; start?: string; end?: string }): SeasonDatesAlert | undefined {
+  const season = seasonDatesToRead(cfg, day);
+  if (season === undefined) return undefined;
+  const { start, end } = cfg.regularSeason;
+  if (season !== cfg.season) {
+    const key = `Gwinnett's season dates (${season}): leagues/baseball/lineups.json is still on ${cfg.season}`;
+    const theirs = mlb?.season === season && mlb.start ? ` MLB's ${season} regular season is ${mlb.start} to ${mlb.end ?? "a date not yet named"}.` : "";
+    return {
+      key,
+      title: `Gwinnett: the ${season} season is not set up`,
+      message: `${key} (${start} to ${end}), so no lineup run, spring roster check or call-up will happen in ${season}.${theirs} A chat on the repo moves season, regularSeason, ratesPath and pitching.matchupsPath to ${season}, with that season's day rates and matchup file.`,
+    };
+  }
+  if (mlb?.season !== season) return undefined;
+  const moved = [
+    mlb.start && mlb.start !== start ? `Opening Day is now ${mlb.start} (the config says ${start})` : "",
+    mlb.end && mlb.end !== end ? `the last day is now ${mlb.end} (the config says ${end})` : "",
+  ].filter(Boolean);
+  if (!moved.length) return undefined;
+  const key = `Gwinnett's season dates (${season}): MLB's dates moved`;
+  return {
+    key,
+    title: mlb.start && mlb.start !== start ? "Gwinnett: MLB's Opening Day moved" : "Gwinnett: MLB's season dates moved",
+    message: `${key}: ${moved.join(" and ")}. The lineup runs and the spring checks follow leagues/baseball/lineups.json: a chat on the repo moves regularSeason before then.`,
+  };
+}
+
+/** Raise the check's alert (never blocking) and push it when it is new; at most once a week while it stands. */
+export async function raiseGwinnettSeasonDates(db: Db, alert: SeasonDatesAlert, now: Date, notify: (p: { title: string; body: string }) => Promise<void>): Promise<boolean> {
+  const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_SEASON_DATES, message: alert.message, blocks: false, dedupeOn: alert.key, dedupeSince: new Date(now.getTime() - 7 * 86_400_000) });
+  if (!raised.created) return false;
+  await notify({ title: alert.title, body: alert.message });
+  return true;
+}
 
 /**
  * A morning in the week before Opening Day: no lineup (no games), FODS's roster page, where MLB has each player, the
@@ -727,7 +805,7 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
     // On Opening Day's eve, Opening Day's schedule too (audit D-21: a game before the 8:30 run gets a run before it).
     const tomorrow = nextDay(date);
     const tomorrowUrl = inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
-    const urls = [mlbPeopleUrl(ids), seasonUrl(cfg.season), ...(tomorrowUrl ? [tomorrowUrl] : [])];
+    const urls = [mlbPeopleUrl(ids), gwinnettSeasonUrl(cfg.season), ...(tomorrowUrl ? [tomorrowUrl] : [])];
     const got = await deps.fetchJsons(urls);
     const ppl = got.find((g) => g.url === urls[0]);
     if (!ppl?.json) throw new Error(`where MLB has Gwinnett's players was not read: ${ppl?.error ?? "no answer"}`);
@@ -740,12 +818,10 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
       }
       await bookEarly(db, deps, cfg, got.find((g) => g.url === tomorrowUrl), tomorrow, book, clubs.size ? clubs : undefined);
     }
-    const mlbStart = ((got.find((g) => g.url === urls[1])?.json as { seasons?: Array<{ regularSeasonStartDate?: string }> } | undefined)?.seasons ?? [])[0]?.regularSeasonStartDate;
-    if (mlbStart && mlbStart !== cfg.regularSeason.start) {
-      const message = `MLB's Opening Day is now ${mlbStart}; leagues/baseball/lineups.json still says ${cfg.regularSeason.start}. The lineup runs and the spring checks follow the config: a chat on the repo moves both dates (regularSeason) before then.`;
-      const raised = await raiseException(db, { leagueId: GWINNETT, kind: GWINNETT_SEASON_DATES, message, blocks: false, dedupeOn: "" }).catch(() => undefined);
-      if (raised?.created) await deps.notify({ title: "Gwinnett: MLB's Opening Day moved", body: message, mode: "info", kind: "gwinnett-season-dates", priority: 4 });
-    }
+    const mlbSeason = parseMlbSeasonDates(got.find((g) => g.url === urls[1])?.json, cfg.season);
+    const mlbStart = mlbSeason?.start;
+    const dates = gwinnettSeasonDatesCheck(cfg, date, mlbSeason);
+    if (dates) await raiseGwinnettSeasonDates(db, dates, now, (p) => deps.notify({ ...p, mode: "info", kind: GWINNETT_SEASON_DATES, priority: 4 })).catch((e: unknown) => deps.warn?.("gwinnett season dates: the alert failed", { error: (e as Error).message }));
     const callUps = cfg.callUps ? await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason: 1, now, date, cfg, deps }) : [];
     const away = players.filter((p) => p.status === "active" && p.mlbam !== undefined && (levels.get(p.mlbam)?.level === "minors" || levels.get(p.mlbam)?.level === "none"));
     const note = `${callUps.length} call-up${callUps.length === 1 ? "" : "s"} proposed` + (away.length ? `; on the 26-man but not on an MLB roster: ${away.map((p) => `${p.name} (${levels.get(p.mlbam!)!.level === "none" ? "no club" : "minors"})`).join(", ")}` : "");

@@ -18,6 +18,7 @@ import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gw
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
   GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, approvedLineupInstead, executeGwinnettSubmitted, gwinnettEarlyBooking, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  gwinnettSeasonDatesCheck, parseMlbSeasonDates, seasonDatesToRead,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -457,7 +458,7 @@ describe("call-ups", () => {
       expect((row!.payload as { steps: Array<{ move: string; player: string }> }).steps.map((s) => [s.move, s.player])).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
       expect(armed).toContain(row!.id);
       expect(pushes.find((p) => p.kind === "gwinnett-call-up")).toMatchObject({ mode: "approve", actionId: row!.id });
-      expect(pushes.find((p) => p.kind === "gwinnett-season-dates")!.body).toMatch(/now 2026-12-21; leagues\/baseball\/lineups.json still says 2026-12-14/);
+      expect(pushes.find((p) => p.kind === "gwinnett-season-dates")!.body).toMatch(/Opening Day is now 2026-12-21 \(the config says 2026-12-14\)/);
       const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_ROSTER_CHECK_KIND));
       const check = snap!.payload as GwinnettRosterCheck;
       expect(check.note).toMatch(/^1 call-up proposed; on the 26-man but not on an MLB roster: Luis Gil \(minors\)/);
@@ -809,5 +810,40 @@ describe("what the pushes say is true (audits B-20, B-21, B-06)", () => {
     } finally {
       await close();
     }
+  });
+});
+
+describe("the season dates (audit R-23)", () => {
+  const dates = { season: 2027, regularSeason: { start: "2027-03-24", end: "2027-09-26" } };
+
+  it("are read from Feb 1 to Opening Day's eve, and from Feb 1 of any year after the config's season", () => {
+    const at = (day: string) => seasonDatesToRead(dates, day);
+    expect(["2026-12-23", "2027-01-31"].map(at)).toEqual([undefined, undefined]);
+    expect(["2027-02-01", "2027-03-23"].map(at)).toEqual([2027, 2027]);
+    expect(["2027-03-24", "2027-07-04", "2027-09-26", "2027-10-01", "2027-12-31", "2028-01-31"].map(at)).toEqual(Array(6).fill(undefined));
+    expect(["2028-02-01", "2028-06-15", "2029-02-01"].map(at)).toEqual([2028, 2028, 2029]);
+  });
+
+  it("say when the config has run out, with MLB's new dates when they were read", () => {
+    const out = gwinnettSeasonDatesCheck(dates, "2028-02-01");
+    expect(out!.title).toBe("Gwinnett: the 2028 season is not set up");
+    expect(out!.message).toMatch(/^Gwinnett's season dates \(2028\): leagues\/baseball\/lineups.json is still on 2027 \(2027-03-24 to 2027-09-26\), so no lineup run, spring roster check or call-up will happen in 2028\. A chat/);
+    expect(out!.message.startsWith(out!.key)).toBe(true);
+    const told = gwinnettSeasonDatesCheck(dates, "2028-02-01", { season: 2028, start: "2028-03-23", end: "2028-09-24" });
+    expect(told!.message).toMatch(/MLB's 2028 regular season is 2028-03-23 to 2028-09-24\./);
+    expect(told!.key).toBe(out!.key);
+  });
+
+  it("say when MLB moved the config's season, and nothing when the dates agree or the answer is another season's", () => {
+    expect(gwinnettSeasonDatesCheck(dates, "2027-02-10", { season: 2027, start: "2027-03-24", end: "2027-09-26" })).toBeUndefined();
+    expect(gwinnettSeasonDatesCheck(dates, "2027-02-10")).toBeUndefined();
+    const moved = gwinnettSeasonDatesCheck(dates, "2027-02-10", { season: 2027, start: "2027-03-25", end: "2027-09-26" });
+    expect(moved!.title).toBe("Gwinnett: MLB's Opening Day moved");
+    expect(moved!.message).toMatch(/Opening Day is now 2027-03-25 \(the config says 2027-03-24\)\. The lineup runs/);
+    const end = gwinnettSeasonDatesCheck(dates, "2027-02-10", { season: 2027, end: "2027-09-27" });
+    expect(end!.title).toBe("Gwinnett: MLB's season dates moved");
+    expect(parseMlbSeasonDates({ seasons: [{ seasonId: "2026", regularSeasonStartDate: "2026-03-26" }] }, 2027)).toBeUndefined();
+    expect(parseMlbSeasonDates({ seasons: [{ seasonId: "2027", regularSeasonStartDate: "2027-03-25", regularSeasonEndDate: "2027-09-26" }] }, 2027)).toEqual({ season: 2027, start: "2027-03-25", end: "2027-09-26" });
+    expect(parseMlbSeasonDates({ seasons: [] }, 2027)).toBeUndefined();
   });
 });
