@@ -77,6 +77,32 @@ export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise
   return page;
 }
 
+/** How often the proof of a save is read (audit X-06), and the wait between tries. */
+export const REREAD_TRIES = 3;
+export const REREAD_WAIT_MS = 3_000;
+
+/**
+ * The team page read as the proof of a save just posted (audit X-06): tried up to three times, a few seconds apart,
+ * before the write is called unverified. One slow or failed page load used to mark a saved lineup failed and hold the
+ * league behind an `unverified-write` exception. Only the read is repeated, never the save; a sign-in page stops at
+ * once (nothing gets past a login prompt).
+ */
+export async function fetchTeamPageAfterSave(browser: YahooBrowser, url: string, opts: { tries?: number; waitMs?: number; sleep?: (ms: number) => Promise<void> } = {}): Promise<FetchedPage> {
+  const tries = Math.max(1, opts.tries ?? REREAD_TRIES);
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await sleep(opts.waitMs ?? REREAD_WAIT_MS);
+    try {
+      return await fetchTeamPage(browser, url);
+    } catch (e) {
+      if (e instanceof LoginRequiredError) throw e;
+      last = e;
+    }
+  }
+  throw new Error(`${(last as Error).message} (read ${tries} times)`);
+}
+
 /** One team's roster for a week, straight from its Yahoo page. */
 export async function readTeam(browser: YahooBrowser, input: {
   ref: Pick<YahooLeagueRef, "leagueId"> & Partial<Pick<YahooLeagueRef, "team">>;

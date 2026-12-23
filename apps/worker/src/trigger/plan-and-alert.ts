@@ -4,7 +4,7 @@
  * whose level in force is `auto` (HypeSeason lineups once the first lineup save is confirmed, Kyle Oct 27), the row
  * submitted by the planner and a push saying so.
  */
-import { task, logger } from "@trigger.dev/sdk";
+import { idempotencyKeys, task, tasks, logger } from "@trigger.dev/sdk";
 import type { ActionType } from "@fa/core";
 import { type Db, type LeagueSettings, leagues, openPostgres, isLeaguePaused, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
@@ -16,7 +16,10 @@ import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
 import { type PushNotice, push } from "../lib/push";
-import { cloudMode } from "../lib/cloud-browser";
+import { cloudMode, cloudPermits } from "../lib/cloud-browser";
+import { inactivesFollowUp, isLateCheck } from "../lib/inactives";
+import type { yahooCloud } from "./yahoo-cloud";
+import { armYahooWake } from "../lib/yahoo-wake";
 import { withHeartbeat } from "../lib/watchdog";
 
 export interface PlanJobPayload {
@@ -72,7 +75,10 @@ async function planAndAlertRun(payload: PlanJobPayload) {
     }
     const now = new Date();
     const input = await buildPlanInput(db, payload.league, payload.week, now);
-    const fresh = checkFreshness(input.inputAges, now);
+    // A rank page for another week holds a lineup run (audit D-07). The waiver run goes ahead and says so: early in
+    // the week the page can still be last week's, and its pickups are valued on the rest of the season.
+    const otherWeek = payload.focus === "waivers" ? input.inputAges.find((a) => a.otherPeriod)?.otherPeriod : undefined;
+    const fresh = checkFreshness(input.inputAges, now, { period: payload.focus !== "waivers" });
     if (!fresh.ok) {
       // The ages are the data's own now (lib/context.ts), so this can fire. The run holds and Kyle hears it at every run
       // it holds; the exception is informational, since a blocking one (its `blocks` scope is ignored by
@@ -96,14 +102,15 @@ async function planAndAlertRun(payload: PlanJobPayload) {
     const recorded = await recordPlan(db, plan, { mode: payload.mode, rosterReadAt: input.rosterImport?.fetchedAt });
     const waivers = payload.focus === "waivers";
     const picks = pickupIntents(plan);
-    const text = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
+    const planText = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
+    const text = otherWeek ? `${planText}\nNote: this week's rank page is still another week's (${otherWeek}); this week's numbers lean on it.` : planText;
     logger.info(waivers ? "waiver run" : "plan", { text, intents: plan.intents.length, pickups: picks.length, mode: payload.mode });
     const alertable = waivers ? picks : plan.intents;
     const { rows: alertedActions, paused } = await rowsToAlert(db, payload.league.id, recorded.actions, alertable);
     if (paused.length) logger.warn("paused move types: recorded, not alerted", { types: paused });
     // A T-90 run is the late-scratch check: it alerts only when it found something Kyle has not been alerted about.
     // The scheduled plan and the waiver run always alert.
-    const lateCheck = payload.reason.startsWith("T-90");
+    const lateCheck = isLateCheck(payload.reason);
     const shouldAlert = shouldAlertRun(payload.mode, lateCheck, alertedActions);
     if (shouldAlert) {
       // A row an earlier plan recorded (the same move) now carries this plan: its summary, and the roster read the
@@ -163,11 +170,39 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
         // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
         // A decision: its buttons expire with the alert, so one made in the quiet hours that would expire first still rings.
+        // An Approve starts the cloud run at once when the cloud saves the moves (lib/yahoo-wake.ts, audit X-02).
+        if (g.mode === "approve") await armYahooWake(db, { actionIds: ready.map((a) => a.id), expiresAt: alertFields.expiresAt, warn: (m, d) => logger.warn(m, d) });
         const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: dueByOf(payload, alertFields.expiresAt) };
         await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
       }
     }
-    return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(paused.length ? { paused } : {}) };
+    // The inactives check (lib/inactives.ts, audit D-01): a T-90 whose slot starts a Questionable player says so, and
+    // books one more Yahoo read and plan run before the kickoff when the cloud browser may read. A failure here never
+    // fails the run: the plan and its alerts above are already out.
+    let inactivesCheck: string | undefined;
+    if (payload.mode === "recommend" && !waivers) {
+      const followInput = { reason: payload.reason, lockAt: payload.lockAt, now, tz: env.timezone(), leagueId: payload.league.id, questionable: plan.questionable ?? [], cloudRead: cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read") };
+      const follow = inactivesFollowUp(followInput);
+      if (follow) {
+        let booked = false;
+        try {
+          if (follow.plan && follow.read) {
+            await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: payload.league.id, mode: "read", week: payload.week, reason: follow.read.reason }, { ...(follow.read.at > now ? { delay: follow.read.at } : {}), idempotencyKey: await idempotencyKeys.create(follow.read.idempotencyKey, { scope: "global" }) });
+            await planAndAlert.trigger({ ...payload, reason: follow.plan.reason }, { delay: follow.plan.at, idempotencyKey: await idempotencyKeys.create(follow.plan.idempotencyKey, { scope: "global" }) });
+            booked = true;
+            inactivesCheck = follow.plan.at.toISOString();
+          }
+        } catch (e) {
+          logger.error("inactives check not booked", { message: (e as Error).message });
+        }
+        // The push promises the second run only when it was booked.
+        const said = booked || !follow.plan ? follow.push : inactivesFollowUp({ ...followInput, bookingFailed: true })!.push;
+        await push(db, { leagueId: payload.league.id, group: "warning", kind: "nfl-questionable", path: `/l/${payload.league.id}/lineup`, dueBy: dueByOf(payload) }, { ntfy: { topic: env.ntfyTopic(), title: said.title, body: said.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+          logger.error("questionable push failed", { message: (e as Error).message }),
+        );
+      }
+    }
+    return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(inactivesCheck ? { inactivesCheck } : {}), ...(paused.length ? { paused } : {}) };
   } finally {
     await close();
   }

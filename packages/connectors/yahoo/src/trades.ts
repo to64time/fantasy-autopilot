@@ -17,7 +17,7 @@ import type { Ruleset } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, isSignInPage, isTransientStatus, leavesMoveApproved } from "./browser";
 import { rowKeyFor } from "./lineup";
-import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { fetchTeamPage, fetchTeamPageAfterSave, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
 import {
   type TradeDecision, buildProposeBody, confirmationStep, decisionControl, parseProposeForm, parseTradeOffers, parseTradeReviewPage,
@@ -35,6 +35,8 @@ export interface TradeReadInput {
    * (the executor renews its lease and re-checks the move is still approved).
    */
   beforePost?: () => Promise<void>;
+  /** The proof read after the save: tries and wait (roster.ts `fetchTeamPageAfterSave`; the tests pass no wait). */
+  reread?: { tries?: number; waitMs?: number; sleep?: (ms: number) => Promise<void> };
   /**
    * An earlier send of this same move may have reached Yahoo: the executor marks a trade row right before each send,
    * and a run that never recorded how it ended (the PC slept or was killed between the post and the ledger write)
@@ -224,7 +226,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
 
   let check;
   try {
-    check = await fetchTeamPage(browser, url);
+    check = await fetchTeamPageAfterSave(browser, url, input.reread);
   } catch (e) {
     return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
   }
@@ -380,7 +382,7 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
 
   let check;
   try {
-    check = await fetchTeamPage(browser, url);
+    check = await fetchTeamPageAfterSave(browser, url, input.reread);
   } catch (e) {
     return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
   }

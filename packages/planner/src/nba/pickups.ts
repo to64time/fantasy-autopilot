@@ -33,6 +33,11 @@ export interface PickupPolicy {
   /** The deal asked: years (FODS allows at most 2 at the minimum) and the last year's option. */
   years: number;
   finalYearOption: "" | "team" | "player";
+  /**
+   * The yearly raise on a deal of more than one year, in percent (FODS's offer form allows 0 to 8): sent as written and
+   * shown on the ask, never the form's own default (audit D-24).
+   */
+  raisePct: number;
   /** No starting salary above this, whatever FODS's minimum for the player (a check on the page's figure). */
   maxSalary: number;
   /** Main-roster spots left empty on purpose. */
@@ -49,6 +54,7 @@ export const DEFAULT_PICKUP_POLICY: PickupPolicy = {
   offersPerWeek: 2,
   years: 2,
   finalYearOption: "team",
+  raisePct: 5,
   maxSalary: 3_500_000,
   keepOpenSpots: 0,
   tank: true,
@@ -102,6 +108,8 @@ export interface PlannedOffer {
   competeValue: number;
   years: number;
   finalYearOption: PickupPolicy["finalYearOption"];
+  /** The yearly raise sent with it (Kyle's `raisePct`), in percent. */
+  raisePct: number;
   maxSalary: number;
   why: string;
   /** Payroll after it at the cap's worst case (the salary FODS fills in is at most `maxSalary`). */
@@ -146,7 +154,10 @@ export interface PickupPlanInput {
   untouchable: readonly string[];
   /** Players with an open, recent failed or turned-down row (left alone). */
   pending: ReadonlySet<string>;
-  /** Offers open with agencies now (sent, not answered), and offers sent in the last 7 days. */
+  /**
+   * Offers open now: with an agency (sent, not answered) or still to go (waiting on Kyle's Approve, by hand, approved);
+   * and offers sent in the last 7 days.
+   */
   openOffers: number;
   sentThisWeek: number;
 }
@@ -186,7 +197,7 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
   const byOpen = policy.maxOpenOffers - input.openOffers;
   const byWeek = policy.offersPerWeek - input.sentThisWeek;
   const room = Math.min(spots, byOpen, byWeek);
-  if (byOpen <= 0) notes.push(`${input.openOffers} offer${input.openOffers === 1 ? "" : "s"} already with an agency (at most ${policy.maxOpenOffers} at a time).`);
+  if (byOpen <= 0) notes.push(`${input.openOffers} offer${input.openOffers === 1 ? "" : "s"} already open or waiting on your Approve (at most ${policy.maxOpenOffers} at a time).`);
   else if (byWeek <= 0) notes.push(`${input.sentThisWeek} offers sent in the last 7 days (at most ${policy.offersPerWeek}).`);
   let payroll = roster.payroll;
   for (const c of ok) {
@@ -206,8 +217,9 @@ export function planPickups(input: PickupPlanInput): PickupPlan {
       competeValue: Math.round(c.competeValue),
       years: policy.years,
       finalYearOption: policy.finalYearOption,
+      raisePct: policy.raisePct,
       maxSalary: policy.maxSalary,
-      why: `${c.age}, ${Math.round(c.competeValue)} projected in the compete season, ${c.perGame.toFixed(1)} a game now (no lineup spot taken while tanking); the minimum, ${policy.years} year${policy.years > 1 ? "s" : ""}${policy.years > 1 && policy.finalYearOption ? ` with a ${policy.finalYearOption} option` : ""}${tax}${fee}`,
+      why: `${c.age}, ${Math.round(c.competeValue)} projected in the compete season, ${c.perGame.toFixed(1)} a game now (no lineup spot taken while tanking); the minimum, ${policy.years} year${policy.years > 1 ? "s" : ""}${policy.years > 1 && policy.finalYearOption ? ` with a ${policy.finalYearOption} option` : ""}${policy.years > 1 ? `, a ${policy.raisePct}% raise in year two` : ""}${tax}${fee}`,
       payrollAfterMax: after,
     });
     payroll = after;

@@ -188,7 +188,9 @@ desk refuses any path outside `/baseball`. Leagues by `league_id`: MLB `1111…`
   form is known to take (`WRITE_FIELDS`). In-page POSTs time out after 15 seconds and a form POST does not follow a
   redirect (it is reported as a 302 and the re-read decides).
 - **Money and counts that do not parse stop the write**: no G-League bid without the budget table read whole, no
-  baseball call-up or activation without the roster page's counts.
+  baseball call-up or activation without the roster page's counts. Every NBA reader takes a money cell whole, by the
+  cap page's `dollars` (audit H-07, Dec 22 2026): `-$5,000` is minus five thousand, and `$15K`, `$2.4M` or a cell with
+  words is unread (the G-League page and My Offers used to read the digits alone, so `-$5,000` was room).
 - **A waive is confirmed only from what the pages show**: his page is read before the post (his, and the Hawks'), and
   after it must be his page without the Hawks' banner, or the waive page must list the request as pending for him and
   the Hawks. A post with no answer, or a page that is not his, is `failed` as unverified and holds the Hawks'

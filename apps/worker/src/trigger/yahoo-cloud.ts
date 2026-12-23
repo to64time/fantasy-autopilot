@@ -5,16 +5,18 @@
  *   yahoo-cloud-dispatch  every 10 minutes: when YAHOO_CLOUD=run, an approved move is due (not paused, not a held move
  *                         before its next try, no open exception) and the session is usable, starts a run; after
  *                         Browserless or the session failed it waits 30 minutes (lib/dispatch.ts).
+ *   yahoo-execute-now     started by the site's Approve with the move's wake token (lib/yahoo-wake.ts, audit X-02):
+ *                         the dispatcher's own check for that move's league, now, instead of at the next 10-minute pass.
  * One run at a time (queue limit 1), never retried by the platform: a write is never blind-retried (CLAUDE.md rule 4);
  * the next dispatch re-reads Yahoo first.
  */
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { holdState } from "@fa/connector-yahoo";
-import { type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
+import { type BrowserSession, type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { connectBrowserless } from "../lib/browserless";
 import { cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
 import { dispatchDecision } from "../lib/dispatch";
@@ -22,6 +24,7 @@ import { env, repoFile } from "../lib/env";
 import { push } from "../lib/push";
 import { cloudPass } from "../lib/yahoo-cloud";
 import { loadJobLeagues } from "../lib/registry";
+import { YAHOO_EXECUTE_NOW } from "../lib/yahoo-wake";
 
 export interface YahooCloudPayload {
   leagueId: string;
@@ -86,6 +89,67 @@ export async function yahooQueue(db: Db): Promise<Array<{ id: string; type: (typ
     .where(and(eq(actions.status, "submitted"), eq(leagues.platform, "yahoo")));
 }
 
+type YahooQueue = Awaited<ReturnType<typeof yahooQueue>>;
+
+/** The dispatcher's decision for one league (lib/dispatch.ts) from what the database holds now. */
+export async function leagueDispatch(db: Db, leagueId: string, queue: YahooQueue, session: BrowserSession | undefined, now: Date): Promise<ReturnType<typeof dispatchDecision>> {
+  const waiting = queue.filter((w) => w.leagueId === leagueId);
+  return dispatchDecision({
+    session,
+    waiting: await Promise.all(
+      waiting.map(async (w) => {
+        const h = await holdState(db, w.id);
+        return { paused: await isPaused(db, leagueId, w.type), retryAt: h.retryAt, lastHoldAt: h.lastHoldAt };
+      }),
+    ),
+    openExceptions: (await openExceptions(db, leagueId)).length,
+    now,
+  });
+}
+
+/**
+ * Which leagues a wake starts a run for (audit X-02): the leagues of the approved moves it names that still wait, each
+ * under the dispatcher's own rule. Nothing unless YAHOO_CLOUD=run.
+ */
+export async function wakeDispatch(db: Db, actionIds: readonly string[], opts: { setting?: string; now?: Date } = {}): Promise<{ start: string[]; skipped: Record<string, string> }> {
+  const out = { start: [] as string[], skipped: {} as Record<string, string> };
+  if (cloudMode(opts.setting ?? process.env.YAHOO_CLOUD) !== "run") return { ...out, skipped: { all: "YAHOO_CLOUD is not run" } };
+  if (!actionIds.length) return { ...out, skipped: { all: "no move named" } };
+  const queue = await yahooQueue(db);
+  const named = new Set((await db.select({ id: actions.id }).from(actions).where(inArray(actions.id, [...actionIds]))).map((r) => r.id));
+  const leagueIds = [...new Set(queue.filter((w) => named.has(w.id)).map((w) => w.leagueId))];
+  if (!leagueIds.length) return { ...out, skipped: { all: "the named moves are not waiting on Yahoo" } };
+  const session = await loadBrowserSession(db, "yahoo");
+  const now = opts.now ?? new Date();
+  for (const id of leagueIds) {
+    const decision = await leagueDispatch(db, id, queue, session, now);
+    if (decision.start) out.start.push(id);
+    else out.skipped[id] = decision.reason;
+  }
+  return out;
+}
+
+/** Started by the site's Approve with the move's wake token. Starts a run and nothing else; never retried by the platform. */
+export const yahooExecuteNow = task({
+  id: YAHOO_EXECUTE_NOW,
+  machine: "micro",
+  retry: { maxAttempts: 1 },
+  run: async (payload: { actionIds?: string[] }, { ctx }) => {
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const decided = await wakeDispatch(db, payload?.actionIds ?? []);
+      for (const leagueId of decided.start) {
+        // Keyed on this wake, and queued behind any run already going (queue limit 1): the lease covers the PC loop.
+        await yahooCloud.trigger({ leagueId, mode: "run", reason: "approved just now" }, { idempotencyKey: `${leagueId}|yahoo-run|${ctx.run.id}` });
+      }
+      logger.info("yahoo-execute-now", decided);
+      return decided;
+    } finally {
+      await close();
+    }
+  },
+});
+
 export const yahooCloudDispatch = schedules.task({
   id: "yahoo-cloud-dispatch",
   cron: "*/10 * * * *",
@@ -105,18 +169,7 @@ export const yahooCloudDispatch = schedules.task({
       const session = await loadBrowserSession(db, "yahoo");
       const now = new Date();
       for (const l of await db.select({ id: leagues.id }).from(leagues).where(eq(leagues.platform, "yahoo"))) {
-        const waiting = queue.filter((w) => w.leagueId === l.id);
-        const decision = dispatchDecision({
-          session,
-          waiting: await Promise.all(
-            waiting.map(async (w) => {
-              const h = await holdState(db, w.id);
-              return { paused: await isPaused(db, l.id, w.type), retryAt: h.retryAt, lastHoldAt: h.lastHoldAt };
-            }),
-          ),
-          openExceptions: (await openExceptions(db, l.id)).length,
-          now,
-        });
+        const decision = await leagueDispatch(db, l.id, queue, session, now);
         if (!decision.start) {
           skipped[l.id] = decision.reason;
           continue;

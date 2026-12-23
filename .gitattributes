@@ -1,0 +1,2 @@
+# Windows batch files need CRLF line ends on checkout, whatever the PC's git settings (audit R-06).
+*.cmd text eol=crlf

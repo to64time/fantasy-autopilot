@@ -7,6 +7,8 @@
  *     audit BUG-225), the late-scratch check; at once when that time has passed and the kickoff has not (audit BUG-058);
  *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone; when the early slot's T-90 falls on it,
  *     that one run stands in for both (audit BUG-057);
+ *   - on any other game day with a slot of mine, the same morning plan at 08:30; the evening before (18:00) when that
+ *     slot's T-90 would be at or before 08:30 (audit O-01);
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
  * Idempotency keys carry the league, the week, the kind of run and the instant it fires, so a re-run of the daily
  * planner (the same day, or an evening run whose 24 hours overlap the next 4 AM run's) books nothing twice.
@@ -28,6 +30,9 @@ export interface Booking {
 }
 
 export const SUNDAY_PLAN_TIME = "08:30";
+/** The morning plan on a game day that is not a Sunday, and the plan the evening before an early kickoff (audit O-01). */
+export const GAME_DAY_PLAN_TIME = "08:30";
+export const EVENING_BEFORE_PLAN_TIME = "18:00";
 export const T_MINUS_MINUTES = 90;
 export const WINDOW_MS = 24 * 3_600_000;
 
@@ -57,8 +62,25 @@ export function noGameAheadError(games: readonly Game[], now: Date, tz: string, 
   return `the ${season} NFL schedule has no regular-season game ahead (${held}), so no NFL plan runs, lock checks or waiver runs were booked: SEASON on Trigger.dev is likely last year's (set it to this season, or remove it so the date sets it), or the schedule file does not have the season yet`;
 }
 
-export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
+/** The last NFL week a league's fantasy season plays: its last playoff week; undefined when the ruleset names none. */
+export function lastFantasyWeek(ruleset: { playoffs?: { weeks?: readonly number[] } }): number | undefined {
+  const weeks = ruleset.playoffs?.weeks ?? [];
+  return weeks.length ? Math.max(...weeks) : undefined;
+}
+
+/**
+ * Whether the league's fantasy season is over (audit R-20): the NFL week now is past the league's last playoff week.
+ * The NFL plays a week after most fantasy title games, and the planner used to keep booking plan runs, lock checks and
+ * the waiver run for it, with Approve buttons. False when the ruleset names no playoff weeks (as before).
+ */
+export function fantasySeasonOver(games: readonly Game[], now: Date, lastWeek: number | undefined): boolean {
+  const week = upcomingWeek(games, now);
+  return lastWeek !== undefined && week !== undefined && week > lastWeek;
+}
+
+export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string>; lastWeek?: number }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
+  if (fantasySeasonOver(games, now, args.lastWeek)) return [];
   const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);
   const dayEnd = new Date(now.getTime() + WINDOW_MS);
   const upcoming = games.filter((g) => g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
@@ -119,6 +141,32 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
     const at = localInstant(today.date, SUNDAY_PLAN_TIME, tz);
     if (at > now) out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan", at) });
   }
+  // Any other game day (Thursday, a holiday Friday, Saturday, Monday): the same morning plan, so the first ask for a
+  // lineup is not the T-90 itself (audit O-01, Dec 22 2026: every HypeSeason lineup waits for Kyle's tap, and on those
+  // days he had 90 minutes). A day whose first slot kicks off so early that its T-90 is at or before the morning plan
+  // gets its plan the evening before instead. Only for a slot with one of my players (every slot when no roster is
+  // known), never for a day's single slot without one, and never on a Sunday, which has its own plan.
+  const mine = (day: string): Date | undefined => {
+    let first: Date | undefined;
+    for (const g of games) {
+      if (g.gameType !== "REG" || g.week !== week || g.kickoff <= now || localParts(g.kickoff, tz).date !== day) continue;
+      if (!involvesMe(g)) continue;
+      if (!first || g.kickoff < first) first = g.kickoff;
+    }
+    return first;
+  };
+  if (today.weekday !== "Sun") {
+    const first = mine(today.date);
+    const at = localInstant(today.date, GAME_DAY_PLAN_TIME, tz);
+    if (first && at > now && first.getTime() - T_MINUS_MINUTES * 60_000 > at.getTime()) out.push({ at, reason: "Game day 8:30 plan", week, idempotencyKey: key("Game day plan", at) });
+  }
+  const tomorrow = localParts(new Date(localInstant(today.date, "12:00", tz).getTime() + 24 * 3_600_000), tz);
+  if (tomorrow.weekday !== "Sun") {
+    const first = mine(tomorrow.date);
+    const morning = localInstant(tomorrow.date, GAME_DAY_PLAN_TIME, tz);
+    const at = localInstant(today.date, EVENING_BEFORE_PLAN_TIME, tz);
+    if (first && at > now && first.getTime() - T_MINUS_MINUTES * 60_000 <= morning.getTime()) out.push({ at, reason: "Evening-before plan (early kickoff tomorrow)", week, idempotencyKey: key("Evening-before plan", at) });
+  }
   const spec = league.waivers?.alert;
   if (spec) {
     const at = nextWaiverAlert(now, spec, tz);
@@ -153,6 +201,25 @@ export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagu
     out.push({ at, lockAt, slot, reason: minutesBefore === LOCK_CHECK_LEAD_MINUTES ? `Lock check ${slot}` : `Final lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
   }
   return out;
+}
+
+/** How long a late plan run waits for the cloud read started with it (audit R-13). */
+export const LATE_PLAN_WAIT_MINUTES = 4;
+/** A late plan run is never pushed closer to its kickoff than this. */
+const LATE_PLAN_MIN_LEAD_MINUTES = 20;
+
+/**
+ * When a late booking's plan run starts once a cloud read is started with it (audit R-13): a T-90 whose time had
+ * passed ran at once, at the same moment as the Yahoo read meant to precede it, so the one plan with no time to spare
+ * stood on the roster read from before. A few minutes later, never within 20 minutes of the kickoff; undefined (run at
+ * once) for a booking that is not late, or when that would leave no wait.
+ */
+export function latePlanStart(b: Pick<Booking, "dueAt" | "lockSlot">, now: Date): Date | undefined {
+  if (!b.dueAt) return undefined;
+  const wait = now.getTime() + LATE_PLAN_WAIT_MINUTES * 60_000;
+  const latest = b.lockSlot ? b.lockSlot.kickoff.getTime() - LATE_PLAN_MIN_LEAD_MINUTES * 60_000 : wait;
+  const at = Math.min(wait, latest);
+  return at - now.getTime() >= 60_000 ? new Date(at) : undefined;
 }
 
 /** How long before each booked plan run the cloud browser re-reads the rosters (YAHOO_CLOUD read or run). */
