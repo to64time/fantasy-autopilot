@@ -210,7 +210,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
     const facts = { ideaKey: p.ideaKey, kind: p.kind, give: p.give, get: p.get, mePerGame: p.mePerGame, themPerGame: p.themPerGame, message: p.message, from: snap.date, ...(to ? { to } : {}), ...(p.tank ? { tank: p.tank } : {}) };
     // The nightly sweep runs at about 10:40 PM: judged as of the hour quiet hours end, when the push goes out, with
     // what the ledger says of this owner (the limits' backstop: `held` above already left his team out).
-    const v = await decideAndRecord(db, move, { source: "trade-agent", facts, state: { now: judgedAt, ...(states.get(p.teamId) ?? { messagesToCounterpartyToday: 0 }) }, policy, ...(warn ? { warn } : {}) });
+    const v = await decideAndRecord(db, move, { source: "trade-agent", now: judgedAt, facts, state: states.get(p.teamId) ?? { messagesToCounterpartyToday: 0 }, policy, ...(warn ? { warn } : {}) });
     if (v.outcome === "wait") {
       // A per-owner limit: no row and no push tonight; the idea may be pitched again once the limit allows.
       if (v.journalId) await recordDecisionResult(db, v.journalId, `${PITCH_HELD} ${v.reasons.at(-1) ?? "a per-owner limit"}; not recorded, pitched again when allowed`);

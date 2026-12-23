@@ -169,7 +169,7 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
         ...(draft.reply !== "decline" ? { legal: verdict === "legal" ? ("legal" as const) : verdict === "illegal" ? ("illegal" as const) : ("unclear" as const) } : {}),
       };
       const facts = { replyTo: d.offer.id, reply: draft.reply, message: draft.message, give: draft.giveNames, get: draft.getNames, why: draft.why, theirs: d.offer.text, ...(v ? { mePerGame: v.mePerGame, themPerGame: v.themPerGame } : {}), ...(tank ? { tank } : {}) };
-      const verdictOf = await decideAndRecord(db, move, { source: "counter-autopilot", actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
+      const verdictOf = await decideAndRecord(db, move, { source: "counter-autopilot", now: deps.now, actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
       if (verdictOf.outcome !== "ask" && verdictOf.outcome !== "wait" && verdictOf.outcome !== "veto" && verdictOf.outcome !== "act") {
         notes.push(`${team}: ${verdictOf.outcome} (${verdictOf.reasons.at(-1) ?? verdictOf.tier})`);
         continue;

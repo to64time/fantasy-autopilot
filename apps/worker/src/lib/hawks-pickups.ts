@@ -239,7 +239,7 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
     const v = await decideAndRecord(
       db,
       { leagueId: HAWKS, kind: "fa_offer", subject: `Offer ${o.player} the minimum (${o.years} yr${o.years > 1 ? "s" : ""})`, payrollAfter: o.payrollAfterMax, ceiling: roster.apron1, legal: "legal", ...(tank ? { tank: tankGuardFacts(tank) } : {}) },
-      { source: "pickups", actionType: "fa_offer", facts: tank ? { ...o, tank } : o, policy: ap, warn: deps.warn },
+      { source: "pickups", now, actionType: "fa_offer", facts: tank ? { ...o, tank } : o, policy: ap, warn: deps.warn },
     );
     verdicts.push({ player: o.player, outcome: v.outcome });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") continue;

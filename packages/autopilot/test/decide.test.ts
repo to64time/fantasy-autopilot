@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
-import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, decide, gleagueBidLimits, inQuietHours, isUntouchable, loadPolicy, tierOf } from "../src/index";
+import leaguesFile from "../../../leagues/leagues.json" with { type: "json" };
+import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, TIER_SET_ELSEWHERE, decide, gleagueBidLimits, inQuietHours, isUntouchable, loadPolicy, tierOf, tierSetElsewhere } from "../src/index";
 
 const NOON_PT = new Date("2026-12-07T20:00:00Z"); // 12:00 PM PST
 const MIDNIGHT_PT = new Date("2026-12-08T08:30:00Z"); // 12:30 AM PST
@@ -189,5 +190,29 @@ describe("limits whose state nobody read (audit H-03)", () => {
   it("names the limits no code checks, each one still in the schema", () => {
     expect(Object.keys(NOT_ENFORCED)).toEqual(["addDropsPerWeek"]);
     expect(real.leagues.hypeseason!.limits.addDropsPerWeek).toBe(2);
+  });
+});
+
+describe("tiers the ladder decides (audit Dec 22 2026, H-04)", () => {
+  const real = loadPolicy(policyFile);
+  const ladder = new Map((leaguesFile as unknown as { leagues: { id: string; automation?: Record<string, string> }[] }).leagues.map((l) => [l.id, l.automation ?? {}]));
+  it("names only leagues the policy file has, and the moves they list", () => {
+    for (const [id, e] of Object.entries(TIER_SET_ELSEWHERE)) {
+      expect(real.leagues[id], id).toBeDefined();
+      if (e.kinds !== "all") for (const k of e.kinds) expect(real.leagues[id]!.tiers[k], `${id} ${k}`).toBeDefined();
+    }
+  });
+  it("marks the Hawks' lineup tier and every HypeSeason tier, never another Hawks or Gwinnett tier", () => {
+    expect(tierSetElsewhere("hawks", "set_lineup")).toMatch(/ladder/);
+    expect(tierSetElsewhere("hawks", "gleague_bid")).toBeUndefined();
+    expect(tierSetElsewhere("gwinnett", "set_lineup")).toBeUndefined();
+    for (const k of Object.keys(real.leagues.hypeseason!.tiers)) expect(tierSetElsewhere("hypeseason", k as never), k).toMatch(/ladder/);
+  });
+  it("says what the ladder says today", () => {
+    // The page's line quotes the ladder's lineup setting; a ladder change that leaves the line behind fails here.
+    expect(ladder.get("hawks")!.set_lineup).toBe("auto");
+    expect(TIER_SET_ELSEWHERE.hawks!.why).toContain("set_lineup auto");
+    expect(ladder.get("hypeseason")!.set_lineup).toBe("recommend");
+    expect(TIER_SET_ELSEWHERE.hypeseason!.why).toContain("every lineup waits for your Approve");
   });
 });

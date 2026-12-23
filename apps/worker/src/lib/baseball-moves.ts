@@ -306,7 +306,7 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
   const recorded: Array<{ id: string; type: "fa_bid" | "restructure"; player: string; title: string; body: string }> = [];
   const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
   const record = async (input: { kind: "offseason_bid" | "restructure"; type: "fa_bid" | "restructure"; player: string; subject: string; payrollAfter?: number; payload: Record<string, unknown>; facts: unknown; summary: string; text: string; todo: string }) => {
-    const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
+    const v = await decideAndRecord(db, { leagueId: GWINNETT, kind: input.kind, subject: input.subject, ...(input.payrollAfter !== undefined ? { payrollAfter: input.payrollAfter, ceiling: outcome.ceiling } : {}), legal: "legal" }, { source: "baseball-offseason", now, actionType: input.type, facts: input.facts, policy: ap, ...(deps.warn ? { warn: deps.warn } : {}) });
     if (v.outcome !== "ask" && v.outcome !== "act" && v.outcome !== "kyle") return;
     const level = executionPolicy(settings.automation?.[input.type]);
     // Every offseason move waits for Kyle's Approve, even at a level of auto (his words: each one before it goes in).

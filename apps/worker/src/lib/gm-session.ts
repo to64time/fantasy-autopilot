@@ -214,7 +214,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       }
 
       const facts = { replyTo: reply.replyTo, kind: reply.kind, message: reply.text, give: giveNames, get: getNames, read: conv.read, ...(grade ? { grade } : {}), draftId };
-      const verdict = await decideAndRecord(db, move, { source: "gm-session", actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
+      const verdict = await decideAndRecord(db, move, { source: "gm-session", now: deps.now, actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
       if (verdict.outcome !== "ask" && verdict.outcome !== "wait" && verdict.outcome !== "veto" && verdict.outcome !== "act") {
         replies.push({ ...base, team, status: "refused", ...(grade ? { grade } : {}), reasons: [`autopilot: ${verdict.outcome} (${verdict.reasons.at(-1) ?? verdict.tier})`] });
         continue;
