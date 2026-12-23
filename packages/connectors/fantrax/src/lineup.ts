@@ -16,7 +16,7 @@
  * preview line must name its player. A busy answer (HTTP 429 / 5xx) or a dropped browser on the read or the preview is
  * a not-sent error thrown to the caller, which keeps the move approved (audit BUG-115).
  */
-import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
+import { type Ruleset, type SlotAssignment, rosterCountOnly, validateLineup } from "@fa/rules";
 import { FantraxApiError, type FantraxClient, FantraxTransportError, LoginRequiredError, nothingSent } from "./api";
 import { FantraxBrowserUnavailableError } from "./browser-transport";
 import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
@@ -177,8 +177,11 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   const { players, lineup: current } = toRulesRoster(before);
   const wantedBy = new Map(input.lineup.map((a) => [a.playerId, a.slot]));
   const wanted: SlotAssignment[] = current.map((a) => ({ slot: wantedBy.get(a.playerId) ?? a.slot, playerId: a.playerId }));
-  const errors = validateLineup(input.ruleset, players, wanted, { previous: current }).filter((v) => v.severity === "error");
-  if (errors.length) return { outcome: "failed", posted: false, period: before.period, reason: "wanted lineup is not legal for the current roster", detail: errors };
+  // A roster count no lineup change can fix (audit O-03: one too many on the bench after a 2-for-1 trade) does not stop
+  // the save of the others; Fantrax itself may still refuse it, at the preview, before anything is sent.
+  const violations = validateLineup(input.ruleset, players, wanted, { previous: current });
+  const errors = violations.filter((v) => v.severity === "error");
+  if (errors.length && !rosterCountOnly(input.ruleset, wanted, violations)) return { outcome: "failed", posted: false, period: before.period, reason: "wanted lineup is not legal for the current roster", detail: errors };
 
   const moves: LineupMove[] = [];
   for (const a of input.lineup) {

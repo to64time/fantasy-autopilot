@@ -42,7 +42,7 @@ import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { type NbaContext, appearanceFlagsOf, buildDynastySeason, nbaSeasonOfDay, projectNba, returnRun, seasonStartAtCheckpoints, tonightPlayRate } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, availabilityFactor, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
-import { type Ruleset, requireRuleset } from "@fa/rules";
+import { type Ruleset, requireRuleset, rosterCountOnly } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
 import { type BrowserRead, type JsonBrowser, type JsonPage, connectBrowserless, readJsonInBrowser } from "./browserless";
@@ -355,6 +355,11 @@ export interface HawksDayPlan {
   fantraxProblems?: string[];
   /** Fantrax's displayed period against the planned day (`fantraxPeriodCheck`, audit H-01): on record, refuses nothing yet. */
   periodCheck?: FantraxPeriodCheck;
+  /**
+   * The plan's errors when they are only roster counts no lineup change can fix (`rosterCountOnly`, audit O-03: one too
+   * many on the bench after a 2-for-1 trade): the best lineup of the others is still saved, and the run says it once.
+   */
+  rosterLimit?: string[];
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -570,13 +575,10 @@ export function illegalPlanPush(date: string, errors: readonly string[]): { titl
 const DAY = 24 * 3_600_000;
 
 /**
- * The free sources, cached for a day (box scores of last season for a month). With `dynasty` (the ruleset that scores
- * the lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure
- * there is kept as `dynastyError` and the rest still loads.
- */
-/**
- * The day's NBA sources: the schedule, ESPN's rosters, two seasons of box scores, the daily injury file and the depth
- * charts. Given a database (`fallback`, the lineup run: audit R-08), a file that does not download does not end the run:
+ * The day's free NBA sources, cached for a day (box scores of last season for a month): the schedule, ESPN's rosters,
+ * two seasons of box scores, the daily injury file and the depth charts. With `dynasty` (the ruleset that scores the
+ * lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure there
+ * is kept as `dynastyError` and the rest still loads. Given a database (`fallback`, the lineup run: audit R-08), a file that does not download does not end the run:
  * the schedule and rosters fall back to their newest copy in the database, the injury file and the depth charts to
  * their newest archived day (`archiveNbaSnapshots`), and the depth charts to none; each is listed in `fallbacks` with
  * the copy's age. The box scores have no stand-in (the projection is built on them): their failure still ends the run.
@@ -1030,6 +1032,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), text: "", sourcesAsOf: asOf };
   const periodCheck = fantraxPeriodCheck(roster, date);
   if (periodCheck) out.periodCheck = periodCheck;
+  const countOnly = rosterCountOnly(ruleset, plan.lineup, plan.violations);
+  if (countOnly) out.rosterLimit = countOnly.map((v) => v.message);
   out.text = describeHawksPlan(out);
   return out;
 }
@@ -1059,7 +1063,8 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (lock) lines.push(lock);
   for (const f of p.fantraxProblems ?? []) lines.push(`FANTRAX READ: ${f}.`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
-  if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
+  if (p.rosterLimit) lines.push(`ROSTER LIMIT: ${p.rosterLimit.join("; ")} Only a roster move fixes it (a drop, or IR for an injured player); the best lineup of the others is still saved.`);
+  else if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;
   // Each tagged player's P(plays) is in his own line (audit B-02: a fixed "GTD at half" here no longer said the rule).
   lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model}.`);

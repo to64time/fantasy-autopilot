@@ -64,6 +64,20 @@ describe("the Hawks' day", () => {
     expect(day.unmatched.length).toBeLessThan(13);
   });
 
+  it("one too many on the bench (a 2-for-1 trade) is a roster limit: the best six are still planned, said once (audit O-03)", () => {
+    expect(planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: src, date: "2026-10-21" }).rosterLimit).toBeUndefined();
+    // Three of the G-League unit put on the reserve: sixteen on the main roster for six starters and nine bench spots.
+    const crowded = JSON.parse(JSON.stringify(rosterData));
+    for (const r of crowded.tables[0].rows.filter((x: { statusId?: string }) => x.statusId === "9").slice(0, 3)) r.statusId = "2";
+    const day = planHawksDay({ ruleset, roster: parseRosterInfo(crowded), sources: src, date: "2026-10-21" });
+    expect(day.players).toHaveLength(16);
+    expect(day.plan.violations.filter((v) => v.severity === "error").map((v) => v.message)).toEqual(["Slot BN has 10 players; it holds 9."]);
+    expect(day.rosterLimit).toEqual(["Slot BN has 10 players; it holds 9."]);
+    expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
+    expect(day.text).toMatch(/ROSTER LIMIT: Slot BN has 10 players; it holds 9\. Only a roster move fixes it/);
+    expect(day.text).not.toMatch(/RULE ERRORS/);
+  });
+
   it("late injury news: a Fantrax tag benches a starter ESPN's file had healthy; ESPN's newer live entry beats an older tag", () => {
     const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: src, date: "2026-10-21" });
     const star = base.plan.starters.find((x) => x.player.expected > 0 && x.player.athleteId)!.player;

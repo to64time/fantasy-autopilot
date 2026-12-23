@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { hasErrors, requireRuleset, validateLineup } from "../src/index";
+import { hasErrors, requireRuleset, rosterCountOnly, validateLineup } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rs = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -42,5 +42,39 @@ describe("the allowance is not for a slot a two-step move would fill (audit BUG-
     const v = validateLineup(hawks, roster(true), lineup);
     expect(hasErrors(v)).toBe(false);
     expect(v.map((x) => x.code)).toContain("bench-overflow-empty-slot");
+  });
+});
+
+describe("errors no lineup change can fix (audit O-03)", () => {
+  const hawks = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hawks/ruleset.v1.json`, "utf8")));
+  const p = (id: string, pos: string) => ({ id, positions: [pos] });
+  const starters = [["G", "g1"], ["G", "g2"], ["F", "f1"], ["F", "f2"], ["C", "c"], ["FLX", "x"]] as const;
+  const benchIds = (n: number) => Array.from({ length: n }, (_, i) => `b${i}`);
+  const roster = (bench: number) => [p("g1", "G"), p("g2", "G"), p("f1", "F"), p("f2", "F"), p("c", "C"), p("x", "G"), ...benchIds(bench).map((id) => p(id, "F"))];
+  const lineup = (bench: number, extra: Array<[string, string]> = []) => [...starters, ...benchIds(bench).map((id) => ["BN", id] as const), ...extra].map(([slot, playerId]) => ({ slot, playerId }));
+
+  it("ten on a nine-man bench with all six starting (a 2-for-1 trade): the count is the only error", () => {
+    const v = validateLineup(hawks, roster(10), lineup(10));
+    expect(v.filter((x) => x.severity === "error").map((x) => x.message)).toEqual(["Slot BN has 10 players; it holds 9."]);
+    expect(rosterCountOnly(hawks, lineup(10), v)?.map((x) => x.code)).toEqual(["slot-over-capacity"]);
+  });
+
+  it("a legal lineup has none; a bench over its count while a starter spot sits empty is a lineup error", () => {
+    expect(rosterCountOnly(hawks, lineup(9), validateLineup(hawks, roster(9), lineup(9)))).toBeUndefined();
+    // The FLX starter benched: ten on the bench, one spot open, so a lineup change does fix it.
+    const flxBenched = lineup(9).map((a) => (a.playerId === "x" ? { ...a, slot: "BN" } : a));
+    expect(rosterCountOnly(hawks, flxBenched, validateLineup(hawks, roster(9), flxBenched))).toBeUndefined();
+  });
+
+  it("any other error with the count keeps the lineup illegal", () => {
+    // A forward at G is ineligible: no longer only a count.
+    const wrong = lineup(10).map((a) => (a.playerId === "g1" ? { ...a, playerId: "b0" } : a.playerId === "b0" ? { ...a, playerId: "g1" } : a));
+    const v = validateLineup(hawks, roster(10), wrong);
+    expect(v.some((x) => x.code === "ineligible")).toBe(true);
+    expect(rosterCountOnly(hawks, wrong, v)).toBeUndefined();
+  });
+
+  it("the roster over its limit counts too", () => {
+    expect(rosterCountOnly(hawks, lineup(9), [{ severity: "error", code: "roster-too-large", message: "Roster has 41 players; the limit is 40." }])?.map((x) => x.code)).toEqual(["roster-too-large"]);
   });
 });

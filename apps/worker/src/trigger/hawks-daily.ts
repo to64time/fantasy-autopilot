@@ -55,6 +55,10 @@ export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
 export const EXECUTE_NOW_PRIORITY = 3_600;
 /** The start of the notice that Fantrax's roster read looks changed (audit D-10): it is kept once by it. */
 export const FANTRAX_SHAPE_NOTICE = "Fantrax's roster read does not look like Fantrax's";
+/** The start of every illegal-plan message: one open at a time (audit O-03). */
+export const ILLEGAL_PLAN_NOTICE = "The Hawks plan for";
+/** The start of the roster-limit notice's message (audit O-03). */
+export const ROSTER_LIMIT_NOTICE = "The Hawks roster is over a limit no lineup change can fix";
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
 export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
 
@@ -111,13 +115,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
-    if (blocking.length && league.mode !== "observe") {
+    const heldPush = (list: ReadonlyArray<{ id: string; kind: string; message: string }>) =>
+      heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking: list, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
+    // A hold by an illegal plan alone is re-checked (audit O-03): the run reads Fantrax and plans again, and closes it
+    // itself once the plan is legal; still illegal, the plan's own path below holds and says it, once a day.
+    const illegalOnly = blocking.length > 0 && blocking.every((e) => e.kind === "illegal-plan");
+    if (blocking.length && league.mode !== "observe" && !illegalOnly) {
       // Never silently (audit BUG-005: a stale Fantrax cookie or an illegal plan stopped the auto lineups for days and
       // nobody knew): the held push, once per exception per Pacific day (three plan runs a day would be a flood).
-      const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
+      const held = await heldPush(blocking);
       if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
       return { skipped: "exceptions", kinds: blocking.map((e) => e.kind), pushed: held.pushed };
     }
+    if (illegalOnly) logger.info("held by an illegal plan: planning again to check it", { open: blocking.length });
 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
@@ -357,9 +367,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });
     }
     const errors = day.plan.violations.filter((v) => v.severity === "error");
-    if (errors.length) {
-      const message = `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}`;
-      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message });
+    if (errors.length && !day.rosterLimit) {
+      const message = `${ILLEGAL_PLAN_NOTICE} ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}`;
+      // One open at a time (audit O-03: held runs now plan again, and a new day's message would open a second).
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message, dedupeOn: ILLEGAL_PLAN_NOTICE });
       // It holds every Hawks lineup until resolved: Kyle hears it now (audit BUG-005), and the held push once a day after.
       if (raised.created) {
         try {
@@ -368,8 +379,23 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         } catch (err) {
           logger.error("hawks illegal-plan push failed; the next skipped run's held push says it", { error: (err as Error).message });
         }
+      } else if (league.mode !== "observe") {
+        const held = await heldPush([{ id: raised.id, kind: "illegal-plan", message }]);
+        if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
       }
       return { skipped: "illegal-plan", errors };
+    }
+    // Legal again (or only a count a roster move fixes): an illegal-plan hold closes itself.
+    const unheld = await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "illegal-plan", `the ${date} run's plan is legal${day.rosterLimit ? " but for a roster count" : ""} (closed by itself)`).catch((e: unknown) => {
+      logger.warn("illegal-plan close failed", { error: (e as Error).message });
+      return 0;
+    });
+    if (unheld) logger.info("illegal-plan closed: the plan is legal again", { closed: unheld });
+    // A count no lineup change can fix (audit O-03): the best lineup of the others is saved, and Kyle hears it once a day.
+    if (day.rosterLimit) {
+      await noticeOnce(db, { kind: "roster-limit", message: `${ROSTER_LIMIT_NOTICE}: ${day.rosterLimit.join("; ")}`, dedupeOn: ROSTER_LIMIT_NOTICE, dedupeSince: new Date(now.getTime() - 86_400_000), title: "Hawks: the roster is over its limit", body: `${day.rosterLimit.map((m) => `• ${m}`).join("\n")}\nOnly a roster move fixes it: a drop, or IR for an injured player (yours to make on Fantrax). The best lineup of the others is still saved; Fantrax may refuse it until then, and the save says so.` });
+    } else {
+      await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "roster-limit", `the ${date} run found the roster within its limits (closed by itself)`).catch((e: unknown) => logger.warn("roster-limit close failed", { error: (e as Error).message }));
     }
     if (!day.plan.moves.length) {
       // Fantrax already shows the best lineup: the day's earlier rows (the 9 AM one still waiting on Approve, or approved

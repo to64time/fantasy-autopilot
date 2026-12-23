@@ -321,6 +321,22 @@ describe("setLineup's guards from the audit of Nov 2026", () => {
     const illegal = custom({ exec: { textArray: { model: { ...model, numIllegalRosterMsgs: 1, firstIllegalRosterPeriod: 5, illegalRosterMsgs: ["Too many players"] } } } });
     expect(await setLineup(new FantraxClient(illegal, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "confirmed", posted: true, warnings: ["Too many players (first illegal period 5)"] });
   });
+  it("one too many on the bench (a 2-for-1 trade) does not stop the save of the others; any other error still does (audit O-03)", async () => {
+    // Three of the G-League unit put on the reserve: ten on a nine-man bench, all six starting.
+    const crowded = JSON.parse(JSON.stringify(rosterData));
+    const minors = crowded.tables[0].rows.filter((r: { statusId?: string }) => r.statusId === "9").slice(0, 3);
+    expect(minors).toHaveLength(3);
+    for (const r of minors) r.statusId = "2";
+    const crowdedRules = toRulesRoster(parseRosterInfo(crowded));
+    expect(validateLineup(ruleset, crowdedRules.players, crowdedRules.lineup).filter((v) => v.severity === "error").map((v) => v.message)).toEqual(["Slot BN has 10 players; it holds 9."]);
+    const t = custom({ roster: crowded });
+    const res = await setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+    expect(res).toMatchObject({ outcome: "confirmed", posted: true });
+    // A guard at C with the same crowding: refused before anything is sent.
+    const bad = custom({ roster: crowded });
+    expect(await setLineup(new FantraxClient(bad, LEAGUE, { allowWrites: true }), { ruleset, lineup: [{ slot: "C", playerId: BOGI }] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not legal/) });
+    expect(writes(bad)).toHaveLength(0);
+  });
   it("a preview line without a player id is refused before the execute (audit BUG-111)", async () => {
     const t = custom({ preview: { lineupChanges: [...changes, { text: "Active to Reserve" }] } });
     const res = await setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
