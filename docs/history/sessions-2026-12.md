@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Audit batch 8 (Gwinnett in-season lineups, before Mar 24) — Tue Dec 22, 2026, about 7:15-8:45 PM PST: the branch `claude/project-thread-c5ygmo`
+- Kyle, Dec 22 2026 (to the audit's summary): "yes lets fix it all"; his Stage 2 rules (one commit per finding, tests
+  and dry runs only, stop when a fix grows, never merge or deploy). Batch 8 of AUDIT.md (Dec 22): X-04, H-16, D-18,
+  R-12, D-19, D-20, D-21, R-23, H-17, H-10, X-13, D-28, one commit each.
+- Left for the answers the audit thread carries: D-21's whole-lineup lock (Justin), X-13's move date (Memphis), H-10's
+  1 SP or 2 (Justin), D-28's walk-away cap (Kyle).
+- Bigger than the audit said, so not done: H-17's rebuild of `leagues/baseball/day-rates-2027.json` from the Dec 17
+  tables (a median 37 points less a player, 17 tests pin the Dec 11 numbers, 94 rostered players drop out, 8 of them
+  Gwinnett's minor leaguers). The rates stay; a check tells Kyle from Feb 1 while they are older than the values.
+- Nothing ran against a live site; `pnpm check` in the container before the PR.
+
 ## Session 7k (Hawks trade values from the league's market) — Tue Dec 22, 2026, about 11:05 AM-11:50 AM PST: the branch `claude/project-thread-wy9qxc`
 - Kyle, 11:04 AM PST: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (two Memphis firsts asked for Essengue); 11:08 AM: "ok i like
