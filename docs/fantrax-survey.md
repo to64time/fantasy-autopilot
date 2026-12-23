@@ -35,6 +35,8 @@ One row per player (`scorer`: `scorerId` e.g. `03e6u`, `name`, `teamShortName` `
 free agent, `posShortNames` `"G,F"`, `posIds`, `minorsEligible`), with `posId`, `statusId`, `eligiblePosIds`,
 `eligibleStatusIds`, `cells` (Age, **Opponent** `"@WAS<br/>Wed 4:00PM"` with `eventId`, then the stat columns of the
 view) and `actions` (`[{ typeId: "4" }]` = the swap control; taken as "unlocked" until a game day shows otherwise).
+The Opponent cell is found by the table's `header.cells` (`key: "opponent"`, shown "Opp"), never by position (audit
+D-10, Dec 2026); a header without it leaves every cell empty and `opponentColumn: "missing"`.
 Rows without a `scorer` are empty slots ("Reserve spot(s) available").
 
 Ids: positions **300 PG, 301 SG, 302 G, 303 SF, 304 PF, 305 C, 306 F, 307 Flex**; statuses **1 Active, 2 Reserve,
@@ -80,6 +82,13 @@ ones → execute → re-read, and confirms only from the re-read (`docs/FODS-CON
   (`verdict`: "no started games" / "rows agree" / "rows disagree"; the alert text and the Hawks page print it when there
   is something to say). The 9 AM and 3 PM PT runs happen before most tip-offs, so the first evidence will come from a
   weekend matinee or an execute read after 4 PM PT; the schedule lock wins either way.
+- **A read that cannot be Fantrax's is not believed** (audit D-10, Dec 2026; `fantraxReadShape` in
+  `apps/worker/src/lib/hawks.ts`): no Opponent column; no game shown for any of the Hawks whose teams play by ESPN's
+  schedule (three or more); most rows locked before the day's first NBA tip-off (15 minutes before it). Such a run plans
+  on ESPN's schedule alone (who plays, each player locked at his tip-off), puts a FANTRAX READ line in the plan's text and
+  opens a `fantrax-shape` notice with one push; the notice closes itself once a run believes the read again. A move the
+  fallback plans that Fantrax will not take is refused at the preview. Still open: settling what a locked row looks like
+  from the archived game-day reads (`fantrax-roster` snapshots, `read` `execute-before` / `execute-after` after a tip-off).
 - The first real save is Kyle's first Approve: the planner's moves go through `setLineup` with the cookie transport.
 
 ## Terms

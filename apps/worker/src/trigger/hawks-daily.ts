@@ -53,6 +53,8 @@ export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
  * hour before it. It cannot interrupt the read already running.
  */
 export const EXECUTE_NOW_PRIORITY = 3_600;
+/** The start of the notice that Fantrax's roster read looks changed (audit D-10): it is kept once by it. */
+export const FANTRAX_SHAPE_NOTICE = "Fantrax's roster read does not look like Fantrax's";
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
 export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
 
@@ -254,6 +256,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
     const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tags?.since, ...(tags?.from ? { fantraxTagsFrom: tags.from } : {}), dynastyFit });
+    // Fantrax's read that does not look like Fantrax's (audit D-10): planned on ESPN's schedule, said once (and again
+    // at most once a day after Kyle clears it); the notice closes itself once a run believes the read again.
+    if (day.fantraxProblems?.length) {
+      await noticeOnce(db, { kind: "fantrax-shape", message: `${FANTRAX_SHAPE_NOTICE}: ${day.fantraxProblems.join("; ")}`, dedupeOn: FANTRAX_SHAPE_NOTICE, dedupeSince: new Date(now.getTime() - 86_400_000), title: "Hawks: Fantrax's roster page looks changed", body: `${day.fantraxProblems.map((p) => `• ${p}`).join("\n")}\nThe lineup was planned from ESPN's schedule instead; a move Fantrax will not take fails at its preview and says so. A chat on this repo should check the Fantrax parser (docs/fantrax-survey.md).` });
+    } else {
+      await resolveOpenExceptions(db, HAWKS_LEAGUE_ID, "fantrax-shape", `the ${date} run believed Fantrax's read again (closed by itself)`).catch((e: unknown) => logger.warn("fantrax-shape close failed", { error: (e as Error).message }));
+    }
     // A player no ESPN name matches is worth 0 every day (audit D-02): said once each, on the to-do, a week apart at most.
     for (const n of unmatchedNotices(roster, day.unmatched)) {
       await noticeOnce(db, { kind: "unmatched-player", message: n.message, dedupeOn: n.dedupeOn, dedupeSince: new Date(now.getTime() - 7 * 86_400_000), title: n.title, body: n.body });
@@ -535,6 +544,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     matchupNote: day.matchupNote,
     ...(day.tankGame ? { tankGame: day.tankGame } : {}),
     lockCheck: day.lockCheck,
+    ...(day.fantraxProblems?.length ? { fantraxProblems: day.fantraxProblems } : {}),
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,
     text: day.text,

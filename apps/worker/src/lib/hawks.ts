@@ -303,6 +303,8 @@ export interface HawksDayPlan {
   tankGame?: TankGame;
   /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
   lockCheck: HawksLockCheck;
+  /** What this run did not believe in Fantrax's read (`fantraxReadShape`, audit D-10); absent when all looked right. */
+  fantraxProblems?: string[];
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -721,6 +723,51 @@ export function stashProjections(input: { roster: FantraxRoster; sources: HawksS
     });
 }
 
+/** Fantrax's rows are believed only above these (audit D-10): enough players to judge, and a clear majority. */
+export const FANTRAX_SHAPE_MIN_ROWS = 3;
+/** How long before the day's first NBA tip-off a locked row is a data problem, not a lock. */
+export const FANTRAX_EARLY_LOCK_MS = 15 * 60_000;
+
+/**
+ * Whether this run believes Fantrax's game cells (`cells`) and lock marks (`locks`), and why not (audit D-10). Both are
+ * read from the roster page by guesswork: the game cell is a column of the table, the lock is a row without the swap
+ * control (unverified). Not believed: a header with no Opponent column; a read of the planned day in which none of the
+ * Hawks whose teams play by ESPN's schedule shows a game; most rows locked before any NBA game of the day has tipped
+ * off. Then ESPN's schedule stands in for the run (who plays, and the lock at each tip-off).
+ */
+export function fantraxReadShape(
+  roster: Pick<FantraxRoster, "opponentColumn">,
+  rows: ReadonlyArray<{ p: Pick<FantraxRoster["players"][number], "status" | "locked">; espnTipoff?: Date; platformSaysGame: boolean }>,
+  day: Pick<ReturnType<typeof gamesOn>, "games">,
+  now: Date | undefined,
+  readToday: boolean,
+): { cells: boolean; locks: boolean; problems: string[] } {
+  const problems: string[] = [];
+  let cells = true;
+  if (roster.opponentColumn === "missing") {
+    cells = false;
+    problems.push("Fantrax's roster table has no Opponent column, so its game cells say nothing: who plays comes from ESPN's schedule this run");
+  } else if (readToday) {
+    const playing = rows.filter((r) => r.espnTipoff);
+    if (playing.length >= FANTRAX_SHAPE_MIN_ROWS && !playing.some((r) => r.platformSaysGame)) {
+      cells = false;
+      problems.push(`Fantrax showed no game for any of the ${playing.length} Hawks whose teams play today by ESPN's schedule, so its game cells are not believed: ESPN's schedule stands this run`);
+    }
+  }
+  let locks = true;
+  const firstTip = day.games.filter((g) => g.timeValid !== false).map((g) => g.tipoff.getTime()).sort((a, b) => a - b)[0];
+  if (now && firstTip !== undefined && now.getTime() < firstTip - FANTRAX_EARLY_LOCK_MS) {
+    const open = rows.filter((r) => r.p.status !== "ir");
+    const locked = open.filter((r) => r.p.locked).length;
+    if (locked >= FANTRAX_SHAPE_MIN_ROWS && locked * 2 > open.length) {
+      locks = false;
+      const clock = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+      problems.push(`Fantrax showed ${locked} of ${open.length} Hawks rows locked at ${clock(now.getTime())} PT, before the day's first tip-off at ${clock(firstTip)} PT, so its lock marks are not believed: each player locks at his game's tip-off this run`);
+    }
+  }
+  return { cells, locks, problems };
+}
+
 /** Pure: the day's plan from a roster and the sources. */
 export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
@@ -735,18 +782,24 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   // `now`), Fantrax showing no game wins over ESPN's schedule (audit BUG-212): Fantrax scores the day, and a postponed
   // game, or a trade ESPN's daily file has not caught up with, scores nothing there.
   const readToday = !!input.now && easternDay(input.now) === date;
-  for (const p of roster.players) {
-    if (p.status === "minors") continue;
+  const rows = roster.players
+    .filter((p) => p.status !== "minors")
+    .map((p) => {
+      const m = resolved.get(p.scorerId)!;
+      const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
+      // His NBA team today: Fantrax's (it follows a real trade the day it happens; ESPN's roster file can lag by days),
+      // else ESPN's (audit D-02: a traded player's new team's games went uncounted until the file caught up). Either way
+      // the game and its tip-off come from ESPN's schedule, which drops a postponed game: that stays the veto.
+      const fantraxTeam = normalizeNbaTeam(p.nbaTeam);
+      const team = fantraxTeam ?? espn?.team;
+      return { p, m, espn, fantraxTeam, team, espnTipoff: team ? day.teams.get(team) : undefined, platformSaysGame: p.opponent.trim() !== "" };
+    });
+  // Fantrax's game cells and lock marks are believed only when they look like Fantrax's (audit D-10): a changed roster
+  // page would otherwise read as nobody plays, or everybody is locked, and every run would end "No moves" in silence.
+  const shape = fantraxReadShape(roster, rows, day, input.now, readToday);
+  for (const { p, m, espn, fantraxTeam, team, espnTipoff, platformSaysGame: shown } of rows) {
     const current = rules.players.find((x) => x.id === p.scorerId)!;
-    const m = resolved.get(p.scorerId)!;
-    const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    // His NBA team today: Fantrax's (it follows a real trade the day it happens; ESPN's roster file can lag by days),
-    // else ESPN's (audit D-02: a traded player's new team's games went uncounted until the file caught up). Either way
-    // the game and its tip-off come from ESPN's schedule, which drops a postponed game: that stays the veto.
-    const fantraxTeam = normalizeNbaTeam(p.nbaTeam);
-    const team = fantraxTeam ?? espn?.team;
-    const espnTipoff = team ? day.teams.get(team) : undefined;
-    const platformSaysGame = p.opponent.trim() !== "";
+    const platformSaysGame = shape.cells ? shown : !!espnTipoff;
     const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
     const tipoff = fantraxNoGame ? undefined : espnTipoff;
     const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId), { ...(input.fantraxTagsFrom ? { tagsFrom: input.fantraxTagsFrom } : {}) });
@@ -777,7 +830,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
     const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
+    const rowLocked = shape.locks && p.locked;
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: rowLocked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
     rosInputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, input.fit));
   }
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
@@ -787,7 +841,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, text: "", sourcesAsOf: asOf };
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), text: "", sourcesAsOf: asOf };
   out.text = describeHawksPlan(out);
   return out;
 }
@@ -815,6 +869,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
   if (lock) lines.push(lock);
+  for (const f of p.fantraxProblems ?? []) lines.push(`FANTRAX READ: ${f}.`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;

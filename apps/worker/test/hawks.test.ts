@@ -159,6 +159,42 @@ describe("the Hawks' day", () => {
     expect(off.tipoff).toBeUndefined();
   });
 
+  it("Fantrax's game cells and lock marks are not believed when they cannot be Fantrax's: ESPN's schedule stands, and the plan says so (audit D-10)", () => {
+    const date = "2026-10-21";
+    const now = new Date("2026-10-21T16:00:00Z"); // 9 AM PT, before the day's first tip-off (4 PM PT)
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    expect(base.fantraxProblems).toBeUndefined();
+    // Every game cell blank on a read of the planned day while ESPN has games: the cells are not believed.
+    const blank = parseRosterInfo(rosterData);
+    for (const p of blank.players) p.opponent = "";
+    const noCells = planHawksDay({ ruleset, roster: blank, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    expect(noCells.fantraxProblems).toEqual([expect.stringMatching(/^Fantrax showed no game for any of the \d+ Hawks whose teams play today/)]);
+    expect(noCells.players.map((p) => [p.name, p.expected])).toEqual(base.players.map((p) => [p.name, p.expected]));
+    expect(noCells.text).toMatch(/FANTRAX READ: Fantrax showed no game/);
+    // One blank cell is a postponed game (BUG-212), not a changed page: believed.
+    const one = parseRosterInfo(rosterData);
+    one.players.find((p) => p.name === "Kyle Kuzma")!.opponent = "";
+    expect(planHawksDay({ ruleset, roster: one, sources: { ...src, ruleset }, date, fit, crosswalk, now }).fantraxProblems).toBeUndefined();
+    // The header lost its Opponent column: ESPN's schedule, whatever the cells.
+    const gone = structuredClone(rosterData);
+    gone.tables[0].header.cells = gone.tables[0].header.cells.filter((c: { key?: string }) => c.key !== "opponent");
+    const noColumn = planHawksDay({ ruleset, roster: parseRosterInfo(gone), sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    expect(noColumn.fantraxProblems).toEqual([expect.stringMatching(/no Opponent column/)]);
+    expect(noColumn.players.map((p) => p.expected)).toEqual(base.players.map((p) => p.expected));
+    // Every row without the swap control at 9 AM PT: not locks. Each player locks at his tip-off, so the plan still moves.
+    const locked = parseRosterInfo(rosterData);
+    for (const p of locked.players) p.locked = true;
+    const early = planHawksDay({ ruleset, roster: locked, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    expect(early.fantraxProblems).toEqual([expect.stringMatching(/^Fantrax showed 13 of 13 Hawks rows locked at 9:00 AM PT, before the day's first tip-off at 4:00 PM PT/)]);
+    expect(early.players.every((p) => !p.locked)).toBe(true);
+    expect(early.plan.moves).toEqual(base.plan.moves);
+    // After the first tip-off a locked row may be a lock: believed (the schedule's lock and Fantrax's both count).
+    const late = planHawksDay({ ruleset, roster: locked, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-21T23:30:00Z") });
+    expect(late.fantraxProblems).toBeUndefined();
+    expect(late.players.every((p) => p.locked)).toBe(true);
+    expect(late.plan.moves).toEqual([]);
+  });
+
   it("a player no ESPN name matches is said once by name and the alias file (audit D-02)", () => {
     const roster = parseRosterInfo(rosterData);
     const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, now: new Date("2026-10-21T16:00:00Z") });

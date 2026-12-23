@@ -38,6 +38,30 @@ describe("the real roster of Oct 21 2026", () => {
     expect(roster.applyToFuturePeriods).toBe(true);
     expect(roster.opponentTeamIds).toEqual(["z76sg6tsmo1jpsti"]);
   });
+  it("reads each row's game from the column the header names Opponent, never by position (audit D-10)", () => {
+    expect(roster.opponentColumn).toBe("header");
+    expect(roster.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+    // Fantrax adds a column in front: the header still finds the opponent.
+    const shifted = structuredClone(rosterData);
+    const t = shifted.tables[0];
+    t.header.cells.unshift({ key: "rank", name: "Rank", shortName: "Rk" });
+    for (const r of t.rows) if (Array.isArray(r.cells)) r.cells.unshift({ content: "1" });
+    const moved = parseRosterInfo(shifted);
+    expect(moved.opponentColumn).toBe("header");
+    expect(moved.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+    // A header with no Opponent column: every cell is empty and the roster says the column is missing.
+    const gone = structuredClone(rosterData);
+    gone.tables[0].header.cells = gone.tables[0].header.cells.filter((c: { key?: string }) => c.key !== "opponent");
+    const missing = parseRosterInfo(gone);
+    expect(missing.opponentColumn).toBe("missing");
+    expect(missing.players.every((p) => p.opponent === "")).toBe(true);
+    // No header at all: the second cell, as before.
+    const bare = structuredClone(rosterData);
+    delete bare.tables[0].header;
+    const assumed = parseRosterInfo(bare);
+    expect(assumed.opponentColumn).toBe("assumed");
+    expect(assumed.players.find((p) => p.scorerId === BOGI)!.opponent).toBe("DAL<br/>Wed 5:30PM");
+  });
   it("is a legal lineup under the Hawks ruleset with minors set aside", () => {
     const { players, lineup, minors } = toRulesRoster(roster);
     expect(players).toHaveLength(13);
