@@ -124,7 +124,7 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
     },
     ...(o.max !== undefined ? { max: o.max } : {}),
   });
-  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read" };
+  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.salariesStale ?? (ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read") };
 }
 
 export async function saveDeadlineBoard(db: Db, snap: DeadlineSnapshot, now: Date): Promise<void> {

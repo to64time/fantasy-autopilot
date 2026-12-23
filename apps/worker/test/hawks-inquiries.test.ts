@@ -189,4 +189,18 @@ describe("trade inquiries on Slack", () => {
     expect(input!.salary!(NYK, input!.me.players.filter((p) => p.id === "05qtm"), knicks.players.filter((p) => p.id === "049ki"))).toMatchObject({ verdict: "legal" });
     await s.close();
   });
+
+  it("checks no salary on FODS reads over 72 hours old: the same trade is unchecked, so nothing is pitched on it (audit D-17)", async () => {
+    const s = await setup();
+    const ruleset = (await import("@fa/rules")).requireRuleset(JSON.parse((await import("node:fs")).readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+    const trade = (input: NonNullable<Awaited<ReturnType<typeof inquiryInput>>["input"]>) =>
+      input.salary!(NYK, input.me.players.filter((p) => p.id === "05qtm"), input.teams.find((t) => t.teamId === NYK)!.players.filter((p) => p.id === "049ki"));
+    // Read Tue Dec 1 at 11:39 PM PST: still good Thursday night, too old by Friday morning.
+    const fresh = await inquiryInput(s.db, leagueSnapshot() as HawksLeagueSnapshot, { now: new Date("2026-12-04T07:00:00Z"), ruleset });
+    expect(trade(fresh.input!)).toMatchObject({ verdict: "legal" });
+    const old = await inquiryInput(s.db, leagueSnapshot() as HawksLeagueSnapshot, { now: new Date("2026-12-04T08:00:00Z"), ruleset });
+    expect(trade(old.input!)).toMatchObject({ verdict: "unchecked" });
+    expect(old.input!.teams.find((t) => t.teamId === NYK)!.payroll).toBeUndefined();
+    await s.close();
+  });
 });

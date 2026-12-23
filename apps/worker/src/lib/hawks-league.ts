@@ -24,7 +24,7 @@ import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, stashProjections, tradeWindow } from "./hawks";
-import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, latestPickLedger, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
+import { type BrainstormSnapshot, type BuildContext, buildBrainstorm, freshSalaryRead, latestPickLedger, saveBrainstorm, staleSalaryNote, tradeReactions } from "./hawks-brainstorm";
 import { hawksHoldChoices, refreshSummerUses } from "./hawks-summer";
 import { franchiseKey, frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { refreshDynastyPlan } from "./hawks-dynasty-plan";
@@ -447,9 +447,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   });
 
   // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".
-  const capRead = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
-  const picksCheck = picksCheckOf(mineV.picks ?? [], capRead);
-  const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  // A read over 72 hours old checks nothing (audit D-17): the check is "unchecked" and the note says why.
+  const capReadAny = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
+  const picksCheck = picksCheckOf(mineV.picks ?? [], capReadAny);
+  const rostersReadAny = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  const capRead = freshSalaryRead(capReadAny, deps.now);
+  const rostersRead = freshSalaryRead(rostersReadAny, deps.now);
+  const salariesStale = staleSalaryNote({ "My Team": capReadAny, "Rosters page": rostersReadAny?.payload.page ? rostersReadAny : undefined }, deps.now);
   // My payroll on FODS's own count (its space to the lines), as the Cap tab and the trade checker use it (Kyle's "Payroll fix", Dec 3 2026).
   const myPayroll = capRead && ruleset.cap ? fodsPayroll(capRead.payload.page, ruleset.cap) : capRead?.payload.page.payroll;
   // An approved DPE (Kyle, Dec 5 2026: "Flag + use once approved") until the trade deadline; the mid-level as FODS shows it.
@@ -501,7 +505,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   };
   // Salary weighed (Kyle, Nov 22 2026: "Weigh cost in trade ideas", every season by weight, at the league's going rate):
   // each player's committed salary from My Team and the cap tables, priced at the contracts board's rate tonight.
-  const salaries = salaryLookup({ values, myTeamId, ...(capRead ? { mine: capRead.payload.page } : {}), tables, seasons: windowSeasons(currentSeason, seasons) });
+  // Salary weighed (not checked) on the newest My Team read, whatever its age: it ranks ideas, it never makes one legal.
+  const salaries = salaryLookup({ values, myTeamId, ...(capReadAny ? { mine: capReadAny.payload.page } : {}), tables, seasons: windowSeasons(currentSeason, seasons) });
   let salaryMode: "shadow" | "on" = "shadow";
   try {
     salaryMode = frontOfficeConfig().trades?.salaryCost ?? "shadow";
@@ -595,6 +600,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           ...(talk ? { talk: talk.payload } : {}),
           ...(myBook ? { myBook } : {}),
           bookFor,
+          ...(salariesStale ? { salariesStale } : {}),
           decay: dynastyFit.window.decay,
           gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
           reactions: await tradeReactions(db),
@@ -695,8 +701,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     ...(picksCheck ? { picksCheck } : {}),
     failures,
     salaries: {
-      ...(capRead ? { mine: `My Team read ${capRead.fetchedAt.toISOString()}` } : {}),
-      ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises${rostersRead.payload.page.verified ? "" : " (parser unverified)"}` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
+      ...(capReadAny ? { mine: `My Team read ${capReadAny.fetchedAt.toISOString()}${capRead ? "" : " (too old to check a trade)"}` } : {}),
+      ...(rostersReadAny ? { rosters: rostersReadAny.payload.page ? `Rosters page read ${rostersReadAny.fetchedAt.toISOString()}, ${rostersReadAny.payload.page.teams.length} franchises${rostersReadAny.payload.page.verified ? "" : " (parser unverified)"}${rostersRead ? "" : " (too old to check a trade)"}` : `Rosters page: ${rostersReadAny.payload.error ?? "not parsed"}` } : {}),
     },
     calendar,
     ...(sell ? { sell } : {}),
@@ -733,7 +739,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote += `; dynasty plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}${tankNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${salariesStale ?? (myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)")}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}; ${resign.note}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}; ${summerNote}${finishNote}${tankNote}`;
   return { text, snapshot };
 }
 

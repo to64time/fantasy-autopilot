@@ -1285,6 +1285,12 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `lib/hawks-deadline.ts` `deadlinePiece` reads a target's term names; `lib/hawks-finish.ts` counts no term as a 1st;
   `lib/trade-agent.ts` `pitchMessage` says a swap's sides. Web: the Brainstorm page's Grade link leaves terms off and
   marks the version "terms".
+- The salary reads' age (audit D-17, Dec 23 2026): `lib/hawks-brainstorm.ts` `SALARY_READ_MAX_AGE_HOURS` (72, the Pick
+  Ledger's rule), `freshSalaryRead`, `staleSalaryNote`. The nightly sweep and `inquiryInput` (counters, GM grades)
+  build the CBA's books only from a `fods-my-team` / `fods-rosters` read under 72 hours old; an older one leaves every
+  check "unchecked" (never pitched) and `BuildContext.salariesStale` says why on the Brainstorm page, the deadline
+  board and the run's note. Salary weighed in the values still uses the newest My Team read; the monthly cap tables
+  give deal ends only and keep their own cadence.
 
 ### The deadline plan (Dec 6 2026, Session 5p)
 - `leagues/hawks/deadline-plan.json` and `@fa/planner` `deadline.ts` (`parseDeadlinePlan`, `deadlineBoard`,
