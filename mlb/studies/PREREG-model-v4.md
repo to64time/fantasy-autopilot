@@ -123,3 +123,12 @@ them have good seasons, and the PAR of a mid-range player is a little high.
 2024-2026 PAR RMSE beside values v3's, the day-line quality starts against `qs.exact_counts`). For each adopted stage,
 its fit for 2027 (trained on everything through 2026 by the same rules) goes to `mlb/models/`, and the tools read it;
 nothing in force (the bid list, the trade agent's offer sheet, the day rates) is rewritten by the study.
+
+## Amendment, Dec 23 2026 about 2:15 PM PST (before stage 3 ran)
+Stage 1 has run (quality starts v2 did not pass; v1 stays) and stage 2 is running; stage 3 has not run. A look at the
+aging curves fit on 2006-2017 pairs only (no test season) showed every stat drifting at every age the same way the
+league did (strikeouts up 1-2% a year at all ages for hitters, home runs allowed up 5-8% a year for pitchers in the
+2015-2017 home-run surge): the year-to-year ratio of raw rates measures the league's change as well as the player's.
+The standard delta method compares rates relative to each season's league. So, in stage 3, each rate in a pair is
+divided by MLB's rate of that stat in its season (all MLB batting counts over all MLB PA; all pitching counts over all
+MLB outs) before the ratio is taken. Nothing else in stage 3, and nothing in the gates, changes.
