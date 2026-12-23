@@ -89,6 +89,8 @@ export const TERMINAL_STATUSES: ReadonlySet<ActionStatus> = new Set([
  *    the alert went out, and Kyle makes it himself, then Done; audit BUG-012).
  *  - `submitted → cancelled`: Kyle withdraws a move he approved before an executor ran it (audit BUG-014). The
  *    executors re-read the row right before each save, so a withdrawn move is not sent.
+ *  - `reported_done → alerted`: Kyle takes back a Done he tapped by mistake, within 24 hours, and the by-hand card is
+ *    back (audit U-08; his card Dec 22 2026, "Undo for 24 hours"). Only @fa/db `undoDone` takes this step.
  */
 export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionStatus[]>> = {
   proposed: ["awaiting_approval", "alerted", "submitted", "expired", "cancelled"],
@@ -96,7 +98,7 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionSt
   alerted: ["confirmed", "reported_done", "expired", "cancelled"],
   submitted: ["confirmed", "failed", "expired", "cancelled"],
   confirmed: [],
-  reported_done: ["confirmed"],
+  reported_done: ["confirmed", "alerted"],
   failed: [],
   expired: [],
   cancelled: [],

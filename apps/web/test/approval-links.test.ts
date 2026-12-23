@@ -319,3 +319,24 @@ describe("the link and Slack Approve check the ladder and the approval time, as 
     await close();
   });
 });
+
+describe("a Done from the alert's link or Slack (audit U-08)", () => {
+  it("says the move's page on the site can undo it for 24 hours", async () => {
+    const { db, close, id } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    // Done takes a by-hand card: both moves wait in `alerted`.
+    await transition(db, { actionId: id, from: "awaiting_approval", to: "alerted", actor: "notifier" });
+    const other = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [2] }, actor: "planner", firstStep: { to: "alerted", actor: "notifier" } });
+    const link = await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(signApproval(SECRET, { actionId: id, decision: "done", expiresAt: inHour() })));
+    expect(link.status).toBe(200);
+    expect(await link.text()).toMatch(/^Recorded: done for 1 move \(set_lineup now reported_done\)\. Tapped it by mistake\? You can undo it within 24 hours on the move's page on the site\.$/);
+    const s = slackDeps(db);
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: other.action.id, decision: "done", expiresAt: inHour() })), s.deps);
+    await s.runDeferred();
+    expect(s.posts[0]!.body.text).toBe("Recorded done for 1 move. Tapped it by mistake? You can undo it within 24 hours on the move's page on the site.");
+    // The link's Done is Kyle's own tap, so the move's page offers Undo for it.
+    expect((await history(db, id)).at(-1)).toMatchObject({ toStatus: "reported_done", actor: "kyle:link" });
+    await close();
+  });
+});

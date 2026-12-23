@@ -47,10 +47,10 @@ describe("idempotency keys", () => {
 });
 
 describe("action lifecycle", () => {
-  it("terminal statuses have no way out except reported_done -> confirmed", () => {
+  it("terminal statuses have no way out except reported_done -> confirmed, and back to alerted (Undo, audit U-08)", () => {
     for (const s of TERMINAL_STATUSES) {
       const next = ACTION_TRANSITIONS[s];
-      expect(s === "reported_done" ? next : next.length).toEqual(s === "reported_done" ? ["confirmed"] : 0);
+      expect(s === "reported_done" ? next : next.length).toEqual(s === "reported_done" ? ["confirmed", "alerted"] : 0);
     }
   });
 

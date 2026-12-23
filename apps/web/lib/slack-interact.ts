@@ -10,7 +10,7 @@
  */
 import { type Db, applyDecision } from "@fa/db";
 import { approvalSecretProblem, tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
-import { refusedText, screenDecision } from "./decide";
+import { DONE_UNDO_HINT, refusedText, screenDecision } from "./decide";
 import { afterApproveText } from "./holds";
 import { wakeExecutors } from "./wake";
 
@@ -128,7 +128,7 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
       const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
       const wake = await (deps.wake ?? wakeExecutors)(d, approved);
       const text = r.applied
-        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${notApproved}${await afterApproveText(d, approved, wake.woken, deps.now ?? new Date())}`
+        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${notApproved}${await afterApproveText(d, approved, wake.woken, deps.now ?? new Date())}${v.token.decision === "done" ? DONE_UNDO_HINT : ""}`
         : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).${notApproved}`;
       await reply(text);
     } catch (e) {

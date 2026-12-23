@@ -771,7 +771,14 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   `Flash`, since the page streams in after the browser's own jump, Dec 5 2026); each
   move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
   claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`
-  `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
+  `waiverClaimOutcome`, the scorecard's own reading). **A Done Kyle tapped by mistake can be undone for 24 hours**
+  (audit Dec 22 2026 U-08; his card that day, "Undo for 24 hours"): the Done's answer carries an Undo button
+  (`components/Flash.tsx`, the `undo` the redirect names) and the move's page an Undo Done until the day is up
+  (`UndoDoneButton`, `@fa/db` `undoDoneUntil`); both post to `undoDoneMove` → `lib/decide.ts` `undoDoneFromSite` →
+  `@fa/db` `undoDone`, which takes only Kyle's own Done (`isKyleActor`) within `UNDO_DONE_HOURS` back to `alerted`, so
+  the card is on the to-do again and the planner and the site treat the move as not made (`reported_done → alerted`
+  in `ACTION_TRANSITIONS` and in the database, migration 0023); the 7-day by-hand clock still runs from the card's first
+  alert. The link's and Slack's Done answers end with `DONE_UNDO_HINT`. Settings edits the registry's site-editable keys (name, team
   names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
   `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
   the after-first-save block), pause / unpause (the whole league or one move type), for NFL leagues the Scans section

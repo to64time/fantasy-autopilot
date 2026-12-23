@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { actionEvents, actions } from "@fa/db";
-import { DecisionButtons } from "@/components/DecisionButtons";
+import { actionEvents, actions, undoDoneUntil } from "@fa/db";
+import { DecisionButtons, UndoDoneButton } from "@/components/DecisionButtons";
 import { SlackMessageQuote } from "@/components/SlackMessageQuote";
 import { Flash } from "@/components/Flash";
 import { CLAIM_LABEL, claimStates } from "@/lib/claims";
@@ -45,6 +45,8 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
         </div>
         {message ? <SlackMessageQuote message={message} /> : null}
         <DecisionButtons actionId={a.id} status={a.status} executable={executable} back={movePath(a)} />
+        {/* A Done Kyle tapped in the last 24 hours can be taken back (audit U-08). */}
+        <UndoDoneButton actionId={a.id} until={undoDoneUntil(a, events, now)} back={movePath(a)} />
         {typeof planText === "string" ? <pre className="notes" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{planText}</pre> : null}
       </section>
       <section className="card tight" aria-labelledby="steps">

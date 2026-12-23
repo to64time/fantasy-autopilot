@@ -25,6 +25,8 @@ import {
   rejectedByKyle,
   restampOpenAction,
   transition,
+  undoDone,
+  undoDoneUntil,
 } from "../src/index";
 import { insertActions, openMemoryDb } from "../src/testing";
 
@@ -592,5 +594,55 @@ describe("expireStaleByHand (Kyle, Dec 21 2026: by-hand reminders clear after 7 
     expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day))).toEqual([]);
     expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [], leagueId: "someone-else" })).toEqual([]);
     expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [] })).toContain(contract);
+  });
+});
+
+describe("undoDone (audit U-08; Kyle's card Dec 22 2026, \"Undo for 24 hours\")", () => {
+  const period = { season: 2026, week: 34 };
+  const hour = 3_600_000;
+  const byHand = async (name: string) => (await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: name }, actor: "planner", firstStep: { to: "alerted", actor: "notifier" } })).action.id;
+  const done = async (id: string, actor = "kyle:site") => expect((await applyDecision(db, { actionIds: [id], decision: "done", actor })).applied).toBe(1);
+  const statusOf = async (id: string) => (await db.select().from(actions).where(sql`${actions.id} = ${id}`))[0]!.status;
+
+  it("takes back Kyle's own Done within 24 hours: the by-hand card is back, and Done and Undo work again", async () => {
+    const id = await byHand("u1");
+    await done(id, "kyle:slack");
+    const doneAt = (await history(db, id)).at(-1)!.at;
+    expect(undoDoneUntil({ status: "reported_done" }, await history(db, id), new Date())).toEqual(new Date(doneAt.getTime() + 24 * hour));
+    expect(await undoDone(db, { actionId: id, actor: "kyle:site", now: new Date(Date.now() + 23 * hour) })).toMatchObject({ ok: true, action: { status: "alerted" } });
+    expect((await history(db, id)).map((e) => `${e.fromStatus}>${e.toStatus} ${e.actor}`)).toEqual(["null>proposed planner", "proposed>alerted notifier", "alerted>reported_done kyle:slack", "reported_done>alerted kyle:site"]);
+    // The card is open again: Done takes it, and that Done can be undone in its turn.
+    await done(id);
+    expect((await undoDone(db, { actionId: id, actor: "kyle:site", now: new Date() })).ok).toBe(true);
+    expect(await statusOf(id)).toBe("alerted");
+  });
+
+  it("refuses after 24 hours, a Done that was not Kyle's tap, a move the platform confirmed, and anyone but Kyle; the row stays as it is", async () => {
+    const late = await byHand("u2");
+    await done(late, "kyle:link");
+    expect(await undoDone(db, { actionId: late, actor: "kyle:site", now: new Date(Date.now() + 25 * hour) })).toMatchObject({ ok: false, reason: "too-late", doneAt: expect.any(Date) });
+    expect(undoDoneUntil({ status: "reported_done" }, await history(db, late), new Date(Date.now() + 25 * hour))).toBeUndefined();
+    const notHis = await byHand("u3");
+    expect(await transition(db, { actionId: notHis, from: "alerted", to: "reported_done", actor: "claude:chat", note: "Kyle said so in chat" })).toMatchObject({ ok: true });
+    expect(await undoDone(db, { actionId: notHis, actor: "kyle:site", now: new Date() })).toMatchObject({ ok: false, reason: "not-kyles" });
+    const confirmed = await byHand("u4");
+    await done(confirmed);
+    expect(await transition(db, { actionId: confirmed, from: "reported_done", to: "confirmed", actor: "executor:yahoo", platformRef: "roster shows the add" })).toMatchObject({ ok: true });
+    expect(await undoDone(db, { actionId: confirmed, actor: "kyle:site", now: new Date() })).toEqual({ ok: false, reason: "not-done", status: "confirmed" });
+    expect(undoDoneUntil({ status: "confirmed" }, await history(db, confirmed), new Date())).toBeUndefined();
+    const byJob = await byHand("u5");
+    await done(byJob);
+    expect(await undoDone(db, { actionId: byJob, actor: "policy", now: new Date() })).toEqual({ ok: false, reason: "not-kyles" });
+    expect(await undoDone(db, { actionId: await byHand("u6"), actor: "kyle:site", now: new Date() })).toEqual({ ok: false, reason: "not-done", status: "alerted" });
+    expect(await undoDone(db, { actionId: "00000000-0000-4000-8000-000000000000", actor: "kyle:site", now: new Date() })).toEqual({ ok: false, reason: "not-found" });
+    expect(await Promise.all([late, notHis, confirmed, byJob].map(statusOf))).toEqual(["reported_done", "reported_done", "confirmed", "reported_done"]);
+  });
+
+  it("an undone card's 7-day clock still runs from when it first went out", async () => {
+    const id = await byHand("u7");
+    await done(id);
+    expect((await undoDone(db, { actionId: id, actor: "kyle:site", now: new Date() })).ok).toBe(true);
+    expect(await expireStaleByHand(db, new Date(Date.now() + 6 * 86_400_000))).not.toContain(id);
+    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * 86_400_000))).toContain(id);
   });
 });
