@@ -78,8 +78,9 @@ for S.
   same three-season mean and no shrinkage.
 - **Neutral lines**: each MLB or Triple-A season line's counts of those stats divided by the player's mix of parks that
   season (his plate appearances, or batters faced, at each park, from the pitch store) times the parks' factors; hits
-  allowed by the hit factors weighted by that season's hit mix, earned runs and runs batted in by the runs factor.
-  Everything that reads lines for the rates (league averages, Triple-A translation factors, the projection, the rate
+  allowed by the hit types' factors weighted by the level's hit mix that season; runs scored, runs batted in and
+  earned runs by the runs factor. A line with no park mix (a Triple-A season before 2022, or a player the pitch store
+  does not have) is divided by its league's factor alone (Triple-A) or left as it is (MLB). Everything that reads lines for the rates (league averages, Triple-A translation factors, the projection, the rate
   fits' inputs and targets) reads the neutral lines. Playing time reads the lines as they were.
 - **The park for S**: the player's team on MLB's 40-man rosters of Dec 1 before S; its park is the venue where it
   played most home games in S-1. The rate is multiplied by 0.5 x f_home + 0.5 x (30 - f_home) / 29. No team: neutral.
