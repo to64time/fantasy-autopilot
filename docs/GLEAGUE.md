@@ -96,6 +96,12 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
 - **A bid post with no answer is sent and unverified** (B-01), like the waive, the offer and the two-way switch: unless
   the re-read shows the Hawks leading at the amount, the row fails with `posted: true` and a non-blocking
   `unverified-write` exception, and the push says to check FODS. Only FODS's own error is "FODS refused the bid".
+- **A rookie read from the cap table is never dropped or switched** (X-03): when FODS serves My Team short, the night's
+  read saves the team's cap table in its place (`from: "cap-table"`), which tags a league-drafted rookie only "GL", as
+  it does any G-League contract. Every G-League decision reads My Team through `gleagueMyTeam`: on a stand-in each
+  player's tags come from the newest full My Team read that lists him; a player no full read lists has no tags
+  (`tagsKnown: false`), so the plan never drops or switches him (and says so), a named drop for him is skipped, and the
+  send-time checks (`dropBlocked`, `twoWayBlocked`) refuse him.
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names

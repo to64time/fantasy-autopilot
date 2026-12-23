@@ -332,6 +332,11 @@ export interface GleagueRoster {
     name: string;
     /** FODS's tags ("UP/DOWN ELIG": a league-drafted rookie deal). */
     tags: string[];
+    /**
+     * False when My Team was read only from the cap table and no full read shows his tags (audit X-03): a rookie deal
+     * cannot be ruled out, so the plan never drops or switches him.
+     */
+    tagsKnown?: false;
     unit: "g-league" | "two-way";
   }>;
 }
@@ -558,7 +563,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   // best 2029-30 value first, one per two-way slot not already used or held by a switch waiting on Kyle.
   const date = pacificDay(now);
   const twoWays: PlannedTwoWay[] = [];
-  const isSwitchable = (p: GleagueRoster["players"][number]) => p.unit === "g-league" && !p.tags.some((t) => /UP\/?DOWN/i.test(t));
+  const isSwitchable = (p: GleagueRoster["players"][number]) => p.unit === "g-league" && p.tagsKnown !== false && !p.tags.some((t) => /UP\/?DOWN/i.test(t));
   const waitingSwitches = unit.players.filter((p) => isSwitchable(p) && input.pendingTwoWays?.has(nameKey(p.name))).length;
   const free = Math.max(0, Math.min(unit.twoWay.max, policy.twoWays) - unit.twoWay.used - waitingSwitches);
   if (date > input.twoWayDeadline) {
@@ -605,8 +610,10 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const failed = input.dropFailed ?? new Map<string, string>();
   const signings = unit.players.filter((p) => {
     const k = nameKey(p.name);
-    return p.unit === "g-league" && !neverDropped(p) && (!pending.has(k) || (failed.has(k) && !input.pendingTwoWays?.has(k)));
+    return p.unit === "g-league" && p.tagsKnown !== false && !neverDropped(p) && (!pending.has(k) || (failed.has(k) && !input.pendingTwoWays?.has(k)));
   });
+  const untagged = unit.players.filter((p) => p.unit === "g-league" && p.tagsKnown === false).map((p) => p.name);
+  if (untagged.length && (policy.autoSwap || policy.twoWays > 0)) notes.push(`My Team was last read from the cap table, which does not show a rookie deal: ${untagged.join(", ")} ${untagged.length > 1 ? "are" : "is"} never dropped or switched by the plan until a full My Team read shows ${untagged.length > 1 ? "their contracts" : "his contract"}.`);
   const swappable = signings.filter((p) => !joinedKeys.has(nameKey(p.name)));
   const unranked = swappable.filter((p) => scoreOf(nameKey(p.name)) === undefined).map((p) => p.name);
   // A drop that failed after My Team's read: the unit is not known, so nothing is dropped or swapped by itself until

@@ -415,6 +415,21 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(again.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
   });
 
+  it("never drops or switches a player whose tags My Team's read does not carry (audit X-03: the cap table's stand-in)", () => {
+    // The cap table tags the league-drafted rookies "GL"; with no full My Team read on record they carry no tags.
+    const standIn = { ...FULL, players: FULL.players.map((p) => (p.tags.includes("UP/DOWN ELIG") ? { ...p, tags: ["GL"], tagsKnown: false as const } : p)) };
+    const p = plan({ roster: standIn, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN });
+    expect(p.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
+    expect(p.notes.join(" ")).toMatch(/My Team was last read from the cap table, which does not show a rookie deal: Noa Essengue, Narcisse Ngoy, Malique Lewis, Vsevolod Ishchenko, Zuby Ejiofor, Darryn Peterson are never dropped or switched/);
+    expect(p.notes.join(" ")).not.toMatch(/Swaps wait for a value/);
+    // Read as tags, "GL" made the rookies bid signings: the plan waited on their values with a note that was not true.
+    const asTags = { ...standIn, players: standIn.players.map(({ tagsKnown: _k, ...rest }) => rest) };
+    expect(plan({ roster: asTags, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN }).notes.join(" ")).toMatch(/Swaps wait for a value on Noa Essengue/);
+    // No two-way switch either, with two-way slots allowed.
+    const tw = plan({ roster: { ...standIn, gLeague: { used: 10, max: 10 } }, candidates: [], policy: { ...POLICY, twoWays: 3 }, now: AT, knownValues: KNOWN });
+    expect(tw.twoWays.map((t) => t.player)).toEqual(["Kennedy Chandler", "Lachlan Olbrich", "Tyler Smith"]);
+  });
+
   it("waits for a value on every signing before it drops or swaps anyone", () => {
     const known = new Map(KNOWN);
     known.delete(nameKey("Trentyn Flowers"));

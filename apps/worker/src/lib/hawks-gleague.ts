@@ -47,7 +47,7 @@ import {
   targetRefusal,
   withFodsAuctions,
 } from "@fa/planner";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { AUTO_ACTOR, autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
@@ -127,6 +127,57 @@ export function candidatesFrom(fa: FreeAgentsSnapshot | undefined, read: Gleague
   return out;
 }
 
+type MyTeamContract = { id: string; name: string; tags?: string[] };
+type MyTeamPayload = { page?: Record<string, unknown> & { units?: Array<{ unit: string; contracts?: MyTeamContract[] }> }; from?: string };
+/** My Team's newest read as the G-League decisions use it (`gleagueMyTeam`). */
+export interface GleagueMyTeam {
+  payload: MyTeamPayload;
+  fetchedAt: Date;
+  /**
+   * The cap table stood in for My Team's rows (`from: "cap-table"`, lib/hawks-reads.ts): each player's tags are the
+   * newest real read's (`tagsFrom`), and `unknown` lists the G-League and two-way players no real read shows.
+   */
+  standIn?: { tagsFrom?: Date; unknown: string[] };
+}
+
+/**
+ * My Team's newest read for every G-League decision that rests on a contract's tags (audit X-03). The cap table that
+ * stands in when FODS serves My Team short tags a league-drafted rookie only "GL", as it does any G-League contract, so
+ * on a stand-in each player's tags are taken from the newest real My Team read that lists him (a rookie deal does not
+ * change), and a player no real read lists carries no tags at all: nothing that rests on "never a rookie" is done for
+ * him (`rosterFrom` marks him `tagsKnown: false`; `dropBlocked` and the two-way check refuse him).
+ */
+export async function gleagueMyTeam(db: Db): Promise<GleagueMyTeam | undefined> {
+  const read = await latest<MyTeamPayload>(db, "fods-my-team");
+  if (!read || read.payload.from !== "cap-table") return read;
+  const [real] = await db
+    .select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, "fods-my-team"), sql`(${snapshots.payload} ->> 'from') is null`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const known = new Map<string, string[]>();
+  for (const u of (real?.payload as MyTeamPayload | undefined)?.page?.units ?? []) {
+    for (const c of u.contracts ?? []) {
+      if (!Array.isArray(c.tags)) continue;
+      known.set(`id:${c.id}`, c.tags);
+      known.set(`name:${nameKey(c.name)}`, c.tags);
+    }
+  }
+  const unknown: string[] = [];
+  const units = (read.payload.page?.units ?? []).map((u) => ({
+    ...u,
+    contracts: (u.contracts ?? []).map((c) => {
+      const tags = known.get(`id:${c.id}`) ?? known.get(`name:${nameKey(c.name)}`);
+      if (tags) return { ...c, tags };
+      if (u.unit === "g-league" || u.unit === "two-way") unknown.push(c.name);
+      const { tags: _standIn, ...rest } = c;
+      return rest;
+    }),
+  }));
+  return { payload: { ...read.payload, page: { ...read.payload.page, units } }, fetchedAt: read.fetchedAt, standIn: { ...(real ? { tagsFrom: real.fetchedAt } : {}), unknown } };
+}
+
 /** The Hawks' G-League unit from My Team (and FODS's G-League page for the budget, when newer); `readAt`: when My Team was read. */
 export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefined, read: GleagueFaSnapshot | undefined, readAt?: Date): GleagueRoster | undefined {
   const page = myTeam?.page as
@@ -136,7 +187,8 @@ export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefine
   if (!page || !cap?.["G-LEAGUE"] || !cap["TWO-WAY UNIT"]) return undefined;
   const players = (page.units ?? [])
     .filter((u) => u.unit === "g-league" || u.unit === "two-way")
-    .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: c.tags ?? [], unit: u.unit as "g-league" | "two-way" })));
+    // No tag list is "not known" (a cap-table stand-in with no real read of him: `gleagueMyTeam`), never "no tags".
+    .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: Array.isArray(c.tags) ? c.tags : [], ...(Array.isArray(c.tags) ? {} : { tagsKnown: false as const }), unit: u.unit as "g-league" | "two-way" })));
   const budget = read?.page.budget?.budget ?? page.gLeagueBudget;
   if (budget === undefined) return undefined;
   return { ...(readAt ? { readAt: readAt.toISOString() } : {}), gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
@@ -370,7 +422,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
   const { now } = deps;
   const policy = deps.policy ?? gleaguePolicy();
   const read = (await latest<GleagueFaSnapshot>(db, GLEAGUE_READ_KIND))?.payload;
-  const myTeamRead = await latest<{ page?: Record<string, unknown> }>(db, "fods-my-team");
+  const myTeamRead = await gleagueMyTeam(db);
   const roster = rosterFrom(myTeamRead?.payload, read, myTeamRead?.fetchedAt);
   if (!roster) return { skipped: "FODS's My Team has no G-League unit on record yet", recorded: [], pushed: 0 };
   if (read && !read.page.periodOpen) return { skipped: "G-League free agency is closed on FODS", recorded: [], pushed: 0 };
@@ -684,6 +736,13 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
           await fail("no FODS id for the player; nothing was posted");
           continue;
         }
+        // Only a G-League free agent the Hawks won is ever switched, never a league-drafted player: checked here too,
+        // and refused when My Team's last read cannot say (audit X-03: the cap table's stand-in tags a rookie "GL").
+        const switchBlocked = await twoWayBlocked(db, p.player);
+        if (switchBlocked) {
+          await fail(`${p.player}: ${switchBlocked}; nothing was posted`);
+          continue;
+        }
         const r = await switchToTwoWay(browser, { playerId: p.fodsId, name: p.player });
         if (r.outcome === "confirmed") {
           const platformRef = `fods:player:${p.fodsId}:two-way @ ${r.verifiedAt.toISOString()}`;
@@ -722,15 +781,33 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
  */
 const MY_TEAM_MAX_AGE_MS = 48 * 3_600_000;
 export async function dropBlocked(db: Db, player: string, now: Date = new Date()): Promise<string | undefined> {
-  const read = await latest<{ page?: { units?: Array<{ unit: string; contracts?: Array<{ name: string; tags?: unknown }> }> } }>(db, "fods-my-team");
+  const read = await gleagueMyTeam(db);
   const units = read?.payload.page?.units ?? [];
   if (!read || !units.length) return "FODS's My Team is not read, so his contract cannot be checked: never dropped on a guess";
   if (now.getTime() - read.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS) return "FODS's My Team was last read over two days ago, so his contract cannot be checked: never dropped on a guess";
   const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name }))).find((x) => nameKey(x.name) === nameKey(player));
   if (!onTeam) return "he is not on My Team's last read (another spelling, or signed since), so his contract cannot be checked: never dropped on a guess";
-  if (!Array.isArray(onTeam.tags)) return "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  if (!Array.isArray(onTeam.tags)) {
+    return read.standIn
+      ? "My Team was last read from the team's cap table, which does not show a rookie deal, and no full My Team read lists him: never dropped on a guess"
+      : "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  }
   if (neverDropped({ name: player, tags: onTeam.tags.map(String) })) return "a rookie, on a rookie deal or Peterson: never dropped";
   if (onTeam.unit !== "g-league") return "not on a G-League contract on My Team: never dropped here";
+  return undefined;
+}
+
+/**
+ * Why a two-way switch is not sent now, from My Team's last read, or undefined when it may go (audit X-03): a
+ * league-drafted player (UP/DOWN ELIG) is never switched, nor one whose tags the read does not carry (a cap-table
+ * stand-in with no full read of him). A player the read does not list (won since it) goes as before.
+ */
+export async function twoWayBlocked(db: Db, player: string): Promise<string | undefined> {
+  const read = await gleagueMyTeam(db);
+  const onTeam = (read?.payload.page?.units ?? []).flatMap((u) => u.contracts ?? []).find((c) => nameKey(c.name) === nameKey(player));
+  if (!onTeam) return undefined;
+  if (!Array.isArray(onTeam.tags)) return "My Team was last read from the team's cap table, which does not show a rookie deal, and no full My Team read lists him: never switched on a guess";
+  if (onTeam.tags.some((t) => /UP\/?DOWN/i.test(String(t)))) return "a league-drafted player (UP/DOWN ELIG): never a two-way switch";
   return undefined;
 }
 
