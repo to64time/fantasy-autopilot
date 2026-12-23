@@ -14,7 +14,7 @@ import { DEFAULT_PICKUP_POLICY } from "@fa/planner";
 import { actions, applyDecision, autopilotDecisions, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { PICKUP_POOL_KIND, executePickupsSubmitted, pickupOutcomePush, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
+import { PICKUP_POOL_KIND, executePickupsSubmitted, offerRows, pickupOutcomePush, offerStatusLines, pickupCandidates, pickupRoster, planPickupRun } from "../src/lib/hawks-pickups";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/hawks/fods", f), "utf8");
@@ -127,6 +127,45 @@ describe("the nightly run", () => {
     }
   });
 
+  it("plans no offer on a My Team read over two days old, says so once, and offers again after the next read (audit R-09)", async () => {
+    const { db, close } = await setup();
+    try {
+      const pushes: Array<{ title: string; body: string }> = [];
+      // Sat Dec 5's My Team, Tue Dec 8 2 AM PST: the pool is fresh, the roster and payroll are not.
+      const late = new Date("2026-12-08T10:00:00Z");
+      const d = deps({ now: late, autopilot: withTier("approve"), notify: async (p: { title: string; body: string }) => void pushes.push(p) });
+      const r = await planPickupRun(db, d);
+      expect(r.plan?.offers).toEqual([]);
+      expect(r.plan?.notes[0]).toMatch(/FODS's My Team was last read Sat, Dec 5, 11:39 PM PST, over two days ago: no offer is planned/);
+      expect(await offers(db)).toEqual([]);
+      expect(pushes.map((p) => p.title)).toEqual(["Hawks pickups: no offers until My Team is read"]);
+      await planPickupRun(db, { ...d, now: new Date(late.getTime() + 3_600_000) });
+      expect(pushes).toHaveLength(1);
+      await snap(db, "fods-my-team", new Date(late.getTime() + 2 * 3_600_000).toISOString(), myTeam);
+      await planPickupRun(db, { ...d, now: new Date(late.getTime() + 3 * 3_600_000) });
+      expect((await offers(db)).map((a) => (a.payload as { player: string }).player)).toEqual(["Julian Phillips"]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("an offer still waiting on Kyle's Approve counts as open: the next night proposes no second one until it lapses (audit D-14)", async () => {
+    const { db, close } = await setup();
+    try {
+      const d = deps({ autopilot: withTier("approve") });
+      await planPickupRun(db, d);
+      expect((await offers(db)).map((a) => a.status)).toEqual(["awaiting_approval"]);
+      expect(await offerRows(db, NOW, new Date(pool.readAt))).toMatchObject({ open: 1 });
+      // The next night, 20 hours on, the ask still waits: it holds the one open offer (and its roster spot).
+      const next = await planPickupRun(db, { ...d, now: new Date(NOW.getTime() + 20 * 3_600_000) });
+      expect(next.plan?.notes.join(" ")).toMatch(/1 offer already open or waiting on your Approve \(at most 1 at a time\)/);
+      // Once the 30 hours to approve are gone it holds nothing.
+      expect(await offerRows(db, new Date(NOW.getTime() + 31 * 3_600_000), new Date(pool.readAt))).toMatchObject({ open: 0 });
+    } finally {
+      await close();
+    }
+  });
+
   it("the Stop button turns it back into a log", async () => {
     const { db, close } = await setup();
     try {
@@ -143,8 +182,11 @@ describe("the nightly run", () => {
   it("an approved offer is sent through FODS's form and confirmed from My Offers; nothing goes without the Approve", async () => {
     const { db, close } = await setup();
     try {
-      await planPickupRun(db, deps({ autopilot: withTier("approve") }));
+      // The raise is on the ask and in the row (audit D-24), sent as written: a flat second year here.
+      await planPickupRun(db, deps({ autopilot: withTier("approve"), policy: { ...DEFAULT_PICKUP_POLICY, raisePct: 0 } }));
       const [row] = await offers(db);
+      expect(row!.payload).toMatchObject({ years: 2, finalYearOption: "team", raisePct: 0 });
+      expect((row!.explanation as { text: string }).text).toMatch(/the minimum, 2 years with a team option, a 0% raise in year two/);
       const opened = myOffers.replace("<tbody>", `<tbody><tr><td><a href="/nba/player/${PHILLIPS}">Julian Phillips</a></td><td><span class="tc-tag">PENDING</span></td><td>2yr</td><td>$2,449,421</td><td>$5,021,313</td><td>Dec 07 05:10</td><td><a href="/nba/offers/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee">VIEW</a></td></tr>`);
       const browser = new RecordedBrowser({ [MY_OFFERS_URL]: myOffers, [offerFormUrl(PHILLIPS)]: formPage }, (url, _b, pages) => {
         if (url === FA_OFFER_SUBMIT_URL) pages.set(MY_OFFERS_URL, opened);
@@ -156,7 +198,7 @@ describe("the nightly run", () => {
       const r = await executePickupsSubmitted(db, { browser: () => browser, now: NOW });
       expect(r).toMatchObject([{ actionId: row!.id, outcome: "confirmed", posted: true }]);
       expect(browser.posts).toHaveLength(1);
-      expect(browser.posts[0]!.body).toMatchObject({ exception_used: "Min", starting_salary: "2449421", years: "2", final_year_option: "team" });
+      expect(browser.posts[0]!.body).toMatchObject({ exception_used: "Min", starting_salary: "2449421", years: "2", final_year_option: "team", raise_pct: "0" });
       const [after] = await offers(db);
       expect(after!.status).toBe("confirmed");
     } finally {

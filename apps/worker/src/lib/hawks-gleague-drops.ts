@@ -17,7 +17,7 @@ import { nameKey, pacificDay } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
-import { GLEAGUE_ACTOR, GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, type GleagueFaSnapshot, HAWKS, pendingPlayers, rosterFrom } from "./hawks-gleague";
+import { GLEAGUE_ACTOR, GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, type GleagueFaSnapshot, HAWKS, gleagueMyTeam, pendingPlayers, rosterFrom } from "./hawks-gleague";
 
 export const DROP_TYPE = "gleague_drop" as const;
 /** How long a drop waits for Kyle's Approve before it expires (the next run asks again while he is still named). */
@@ -55,7 +55,7 @@ export function dropTarget(
   named: NamedDrop,
   on: {
     /** My Team's G-League and two-way units (lib/hawks-gleague.ts `rosterFrom`). */
-    players: Array<{ id: string; name: string; tags: string[]; unit: "g-league" | "two-way" }>;
+    players: Array<{ id: string; name: string; tags: string[]; unit: "g-league" | "two-way"; tagsKnown?: false }>;
     /** FODS's G-League page read (his id from the live auctions or a search). */
     read?: GleagueFaSnapshot;
     /** The latest plan's auctions the Hawks won (newer than My Team's nightly read). */
@@ -70,6 +70,8 @@ export function dropTarget(
     // League-drafted players (FODS's UP/DOWN ELIG) are on rookie deals: letting one go is a waiver with dead money,
     // which stays Kyle's own move on WordPress.
     if (mine.tags.some((t) => /UP\/DOWN/i.test(t))) return { skip: `${named.player} is a league-drafted player (UP/DOWN ELIG): waiving him is Kyle's own cap move` };
+    // My Team read only from the cap table, with no full read of him: a rookie deal cannot be ruled out (audit X-03).
+    if (mine.tagsKnown === false) return { skip: `${named.player}: My Team was last read from the cap table, which does not show a rookie deal, so his drop waits for a full My Team read` };
     return { fodsId: mine.id, via: "My Team" };
   }
   if (on.won?.some((w) => nameKey(w) === key)) {
@@ -106,8 +108,8 @@ export async function recordGleagueDrops(db: Db, deps: DropRunDeps): Promise<{ r
   const notes: string[] = [];
   if (!drops.length) return { recorded: [], pushed: 0, notes };
   const read = await latest<GleagueFaSnapshot>(db, GLEAGUE_READ_KIND);
-  const myTeam = await latest<{ page?: Record<string, unknown> }>(db, "fods-my-team");
-  const roster = rosterFrom(myTeam, read);
+  const myTeam = await gleagueMyTeam(db);
+  const roster = rosterFrom(myTeam?.payload, read);
   const plan = await latest<{ standing?: Array<{ player: string; status: string }> }>(db, GLEAGUE_PLAN_KIND);
   const won = (plan?.standing ?? []).filter((s) => s.status === "won").map((s) => s.player);
   const pending = await pendingPlayers(db, now);

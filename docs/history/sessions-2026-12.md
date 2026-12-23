@@ -17,6 +17,30 @@ entries as they were written.
   Gwinnett's minor leaguers). The rates stay; a check tells Kyle from Feb 1 while they are older than the values.
 - Nothing ran against a live site; `pnpm check` in the container before the PR.
 
+## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
+- Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:
+  "Everything that is live". Stage 1: 12 reviewers and 6 separate verifiers; `AUDIT.md` replaced the Dec 17 report
+  (kept in git history): 114 findings at `main` 16d0e2d in a new ID series (0 critical, 14 high, 39 medium, 61 low).
+  The check before any change: typecheck and lint clean, 3,382 tests pass, 3 skipped.
+- The most urgent finding was not in the code: the PC's checkout sat on a Dec 6 side branch (411 commits behind
+  `main`), and its restart script pulled `main` into that branch, so it could never update. Kyle, about 7:10 PM PST:
+  "yes lets fix it all". The PC was moved to `main` 16d0e2d and the loop restarted at 7:18 PM PST (a backup branch
+  `pc-backup-20261222` and a stash hold his local-only files; the untracked `restart-loop.cmd` got one line,
+  `git checkout main`, before its pull).
+- Batch 1, one commit per finding (tests only; nothing run against Yahoo): O-01 a full plan at 8:30 AM on every game
+  day with one of his players and at 6 PM the evening before an early kickoff; D-01 the T-90 names each Questionable
+  starter with his replacement and, where the cloud may read Yahoo, books one more read and plan 50 minutes before
+  kickoff (`lib/inactives.ts`); X-02 an Approve on a Yahoo move starts the cloud run at once (`yahoo-execute-now`,
+  `lib/yahoo-wake.ts`) and the lock check says when nothing can save it; X-01 the PC loop records the commit it runs
+  (`apps/pc-executor/src/version.ts`, a snapshot row) and the watchdog and System page say when it is behind;
+  R-07 one warning when the PC loop is quiet three hours on a game day; R-06 a tracked
+  `apps/pc-executor/restart-loop.cmd`; D-06 the plan names a starter with no row on this week's rank page; D-07 a
+  lineup run holds when the rank page is another week's; X-06 the proof read after a save is tried three times; R-20
+  nothing booked after the last playoff week; R-13 a late plan run waits four minutes for its Yahoo read.
+- Left open on purpose: no inactives source of its own (D-01); a lineup with one locked change is still refused whole
+  (X-02, needs his word); an unranked player's value is unchanged (D-06, a model change needs a backtest); the new
+  restart script has not run on Windows. Batches 3 to 8 are in five other threads; batches 2 and 9 follow here.
+
 ## Session 7k (Hawks trade values from the league's market) — Tue Dec 22, 2026, about 11:05 AM-11:50 AM PST: the branch `claude/project-thread-wy9qxc`
 - Kyle, 11:04 AM PST: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (two Memphis firsts asked for Essengue); 11:08 AM: "ok i like

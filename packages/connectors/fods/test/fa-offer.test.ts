@@ -27,7 +27,7 @@ const pool = fx("free-agents-2026-12-06.html");
 const form = fx("fa-offer-new-2026-12-06-phillips.html");
 const mine = fx("my-offers-2026-12-06.html");
 const PHILLIPS = "90cbfabf-06e5-458b-a804-41c2210c1715";
-const offer = { ownTeamId: HAWKS_TEAM_ID, name: "Julian Phillips", years: 2, finalYearOption: "team" as const, maxSalary: 3_000_000 };
+const offer = { ownTeamId: HAWKS_TEAM_ID, name: "Julian Phillips", years: 2, finalYearOption: "team" as const, raisePct: 5, maxSalary: 3_000_000 };
 
 /** My Offers with one more row on top: an open offer to Phillips. */
 function withPhillips(status = "PENDING", starting = 2_449_421, years = 2): string {
@@ -72,6 +72,14 @@ describe("the pages", () => {
     expect(f.raisePct).toBe(5);
   });
 
+  it("reads My Offers' and the pool's money cells whole: a K or M suffix is unread, never 15 dollars (audit H-07)", () => {
+    const odd = withPhillips().replace("<td>$2,449,421</td><td>$5,021,313</td>", "<td>$2.4M</td><td>$5,021,313</td>");
+    const row = parseMyOffers(odd).find((r) => r.name === "Julian Phillips");
+    expect(row?.starting).toBeUndefined();
+    expect(row?.total).toBe(5_021_313);
+    expect(parseMyOffers(withPhillips()).find((r) => r.name === "Julian Phillips")?.starting).toBe(2_449_421);
+  });
+
   it("reads My Offers: the summer's four offers, all finalized", () => {
     const rows = parseMyOffers(mine);
     expect(rows).toHaveLength(4);
@@ -87,6 +95,32 @@ describe("submitFaOffer", () => {
       { url: FA_OFFER_SUBMIT_URL, body: { player_id: PHILLIPS, offering_team_id: HAWKS_TEAM_ID, exception_used: "Min", years: "2", starting_salary: "2449421", raise_pct: "5", final_year_option: "team", notes: "", encoding: "urlencoded" } },
     ]);
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, playerId: PHILLIPS, salary: 2_449_421, years: 2, status: "PENDING", offerId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+  });
+
+  it("posts nothing while as many offers as Kyle allows are open to other players on My Offers (audit D-14)", async () => {
+    const vincent = `<tr><td><a href="/nba/player/11111111-2222-4333-8444-555555555555">Gabe Vincent</a></td><td><span class="tc-tag">WITH AGENT</span></td><td>1yr</td><td>$2,296,274</td><td>$2,296,274</td><td>Dec 07 04:10</td><td><a href="/nba/offers/bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee" class="tc-btn">VIEW &rsaquo;</a></td></tr>`;
+    const withVincent = mine.replace("<tbody>", `<tbody>${vincent}`);
+    const b = new RecordedBrowser({ [MY_OFFERS_URL]: withVincent, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form });
+    const r = await submitFaOffer(b, { ...offer, maxOpen: 1 });
+    expect(b.posts).toEqual([]);
+    expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/My Offers already shows 1 open offer \(Gabe Vincent, WITH AGENT\), and at most 1 may be open at a time; nothing was posted/) });
+    // Under the limit it goes as before; the summer's finalized offers never count.
+    const roomy = new RecordedBrowser({ [MY_OFFERS_URL]: withVincent, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form }, (url, _b, pages) => {
+      if (url === FA_OFFER_SUBMIT_URL) pages.set(MY_OFFERS_URL, withPhillips().replace("<tbody>", `<tbody>${vincent}`));
+    });
+    expect((await submitFaOffer(roomy, { ...offer, maxOpen: 2 })).outcome).toBe("confirmed");
+    expect((await submitFaOffer(browser(withPhillips()), { ...offer, maxOpen: 1 })).outcome).toBe("confirmed");
+  });
+
+  it("sends Kyle's raise as written, never the form's default, and refuses a form with no raise field or one that does not take it (audit D-24)", async () => {
+    const flat = browser(withPhillips());
+    expect((await submitFaOffer(flat, { ...offer, raisePct: 0 })).outcome).toBe("confirmed");
+    expect(flat.posts[0]?.body).toMatchObject({ raise_pct: "0" });
+    const noField = new RecordedBrowser({ [MY_OFFERS_URL]: mine, [freeAgentsUrl("Julian Phillips")]: pool, [offerFormUrl(PHILLIPS)]: form.replace(/<input[^>]*name="raise_pct"[^>]*>/, "") });
+    expect(await submitFaOffer(noField, offer)).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no raise field.*nothing was posted/) });
+    const over = browser(withPhillips());
+    expect(await submitFaOffer(over, { ...offer, raisePct: 9 })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/a 9% raise is outside what the form takes \(0 to 8%\)/) });
+    expect([...noField.posts, ...over.posts]).toEqual([]);
   });
 
   it("posts nothing when an offer to him is already open", async () => {

@@ -23,11 +23,21 @@ NBA side has no waivers): it never waives, drops or calls anyone up, and never u
 - **Tank**: never a player who would make the best six now (Kyle, Dec 6: bottom-3 finish). `tank: false` lifts it.
 - **G League first**: a player still G-League eligible (under 82 NBA games, or games not counted) is left to the
   G-League plan: a bid costs no salary and no main-roster spot.
-- **The minimum only**, at most **$3.5M** (a check on FODS's figure), **2 years with a team option** on the second.
+- **The minimum only**, at most **$3.5M** (a check on FODS's figure), **2 years with a team option** on the second,
+  and a **5% raise** in the second year (`raisePct`: the figure FODS's form filled in when the pickups were built, now
+  written down; audit D-24). The raise is stored on the row, shown on the ask and sent as written, never the form's own
+  default; a form with no raise field, or one that does not take the raise (it allows 0 to 8), is refused with nothing
+  posted.
 - **One offer open at a time, two a week**; a player with an open, recently failed or turned-down offer is left alone
-  (30 days after Kyle's no).
+  (30 days after Kyle's no). "Open" counts the offers on My Offers at the pool read plus every offer the ledger holds
+  that is not there yet: one waiting on Kyle's Approve (until its 30 hours run out), by hand, approved and not sent, or
+  confirmed after the read (audit D-14: an ask that waited a night counted as none). The executor checks My Offers
+  again before it posts: with as many offers open to other players as the rule allows, nothing is posted.
 - **Payroll stays under apron #1** at the cap's worst case (`autopilot.json` payrollCeiling).
 - **A full main roster means no offer** (a note on the plan, no push); the system never drops anyone to make room.
+- **My Team at most two days old** (audit R-09): the roster and payroll checks above are made on FODS's My Team. A read
+  older than 48 hours plans no offer: the plan's first note says when it was read, Kyle gets one push for that read
+  ("no offers until My Team is read"), and the agencies' answers are still pushed. The next good read plans again.
 
 ## Where it runs
 - **Nightly read** (`hawks-cap`, 10:40 PM PT, in the G-League read's FODS session: two more page loads, no new

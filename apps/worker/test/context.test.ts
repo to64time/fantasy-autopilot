@@ -91,9 +91,14 @@ describe("buildPlanInput", () => {
     const fp = input.inputAges.find((a) => a.source === "fantasyprosWeekly")!;
     expect(fp).toMatchObject({ basis: "scrape-date", asOf: new Date("2026-10-10T23:59:59.999Z") });
     expect(input.inputAges.find((a) => a.source === "nflverseInjuries")!.asOf).toBeUndefined();
-    expect(checkFreshness(input.inputAges, new Date("2026-10-12T12:00:00Z")).ok).toBe(true);
+    // The Oct 10 page ranks week 5's games (Oct 8-12) and the run plans week 6 (audit D-07): held whatever its age.
+    expect(fp.otherPeriod).toBe("240 of its 240 rows are for games from Oct 8 to Oct 12, and this week's games run Oct 15 to Oct 19");
+    expect(checkFreshness(input.inputAges, new Date("2026-10-12T12:00:00Z"), { period: true }).stale.map((s) => s.source)).toEqual(["fantasyprosWeekly"]);
+    // The early-week jobs keep the age rule alone.
+    const byAge = input.inputAges;
+    expect(checkFreshness(byAge, new Date("2026-10-12T12:00:00Z")).ok).toBe(true);
     // By the plan's Thursday the Oct 10 scrape is 4.5 days old (limit 3): the gate holds, though the copy is minutes old.
-    expect(checkFreshness(input.inputAges, now).stale.map((s) => s.source)).toEqual(["fantasyprosWeekly"]);
+    expect(checkFreshness(byAge, now).stale.map((s) => s.source)).toEqual(["fantasyprosWeekly"]);
     // The roster read is an input too (audit BUG-083): read Oct 14 1 PM PDT, it holds a plan from 36 hours on.
     const roster = input.inputAges.find((a) => a.source === "yahooRosterImport")!;
     expect(roster.fetchedAt).toEqual(new Date("2026-10-14T20:00:00Z"));
