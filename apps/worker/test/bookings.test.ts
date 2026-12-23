@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -19,6 +19,20 @@ const games: Game[] = [
 ];
 const league = { id: "hypeseason", waivers: { alert: { day: "Tue" as const, time: "18:00" } } };
 const at = (b: { at: Date }) => b.at.toISOString();
+
+describe("latePlanStart (audit R-13)", () => {
+  const now = new Date("2026-10-18T11:10:00Z"); // 4:10 AM PDT, a London game at 6:30 AM
+  const kickoff = new Date("2026-10-18T13:30:00Z");
+  it("gives a late plan run four minutes for the read started with it", () => {
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, now)).toEqual(new Date("2026-10-18T11:14:00Z"));
+  });
+  it("never pushes it within 20 minutes of the kickoff, and leaves a run that is not late alone", () => {
+    const close = new Date("2026-10-18T13:08:00Z");
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, close)).toEqual(new Date("2026-10-18T13:10:00Z"));
+    expect(latePlanStart({ dueAt: new Date("2026-10-18T12:00:00Z"), lockSlot: { kickoff, games: "A@B" } }, new Date("2026-10-18T13:09:30Z"))).toBeUndefined();
+    expect(latePlanStart({ lockSlot: { kickoff, games: "A@B" } }, now)).toBeUndefined();
+  });
+});
 
 describe("after the fantasy season (audit R-20)", () => {
   // Week 17 ends Mon Jan 4 2027; week 18 is Sun Jan 10.

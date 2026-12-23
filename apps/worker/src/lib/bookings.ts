@@ -203,6 +203,25 @@ export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagu
   return out;
 }
 
+/** How long a late plan run waits for the cloud read started with it (audit R-13). */
+export const LATE_PLAN_WAIT_MINUTES = 4;
+/** A late plan run is never pushed closer to its kickoff than this. */
+const LATE_PLAN_MIN_LEAD_MINUTES = 20;
+
+/**
+ * When a late booking's plan run starts once a cloud read is started with it (audit R-13): a T-90 whose time had
+ * passed ran at once, at the same moment as the Yahoo read meant to precede it, so the one plan with no time to spare
+ * stood on the roster read from before. A few minutes later, never within 20 minutes of the kickoff; undefined (run at
+ * once) for a booking that is not late, or when that would leave no wait.
+ */
+export function latePlanStart(b: Pick<Booking, "dueAt" | "lockSlot">, now: Date): Date | undefined {
+  if (!b.dueAt) return undefined;
+  const wait = now.getTime() + LATE_PLAN_WAIT_MINUTES * 60_000;
+  const latest = b.lockSlot ? b.lockSlot.kickoff.getTime() - LATE_PLAN_MIN_LEAD_MINUTES * 60_000 : wait;
+  const at = Math.min(wait, latest);
+  return at - now.getTime() >= 60_000 ? new Date(at) : undefined;
+}
+
 /** How long before each booked plan run the cloud browser re-reads the rosters (YAHOO_CLOUD read or run). */
 export const CLOUD_READ_LEAD_MINUTES = 15;
 
