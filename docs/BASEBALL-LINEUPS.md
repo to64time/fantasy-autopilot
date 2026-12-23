@@ -69,6 +69,12 @@ move says so in the plan's notes. The save is FODS's own form (`/baseball/lineup
 the re-read (`@fa/connector-fods` `setBaseballLineup`). The CBA counts benching a star as tanking: the lineup only ever
 sits a player for a reason the push gives (no game, not in the posted order, not today's starter).
 
+**An approved lineup** (audit D-20, Dec 22 2026) is saved by `hawks-execute` when Kyle taps, often hours after the
+plan. When it can no longer go as approved on the page read then (a player in it locked since, or gone), it is not
+refused whole: the lineup is re-planned on that page by the values the approved plan gave each player (kept on the row,
+`explanation.values`), the locked rows where they are, and the push lists every move left out or changed from what he
+approved.
+
 The push after a save: "Gwinnett lineup saved: N changes", the biggest starts first ("In SP: Logan Webb (probable
 starter)"), then who sits and why, and the projected points. The site's **Lineup** tab under `/l/gwinnett` shows the
 newest run.

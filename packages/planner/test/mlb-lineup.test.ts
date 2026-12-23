@@ -5,7 +5,7 @@ import { parseBaseballLineupPage } from "@fa/connector-fods";
 import { type MlbRosterEvent, parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, mlbAway, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, mlbAway, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates, replanLineup,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -192,6 +192,16 @@ describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", (
     const q = planBaseballLineup({ page: allLocked, ruleset, rates, clubs });
     expect(q.changes).toEqual([]);
     expect(q.notes.join(" ")).toMatch(/FODS's page shows no row the lineup can move \(40 locked, 0 injured, 15 in the minors, 0 held, 0 not in the form\): nothing is changed/);
+  });
+
+  it("re-plans by an approved plan's values: the same page gives the same lineup, a locked row keeps its slot (audit D-20)", () => {
+    const values = Object.fromEntries(plan.players.map((p) => [p.id, p.value]));
+    expect(replanLineup(page, ruleset, { values }).lineup).toEqual(plan.lineup);
+    const lockedMarte: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => (r.name === "Ketel Marte" ? { ...r, locked: true } : r)) };
+    const again = replanLineup(lockedMarte, ruleset, { values });
+    expect(again.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).toBe("BENCH");
+    expect(again.lineup.filter((a) => a.slot === "2B")).toHaveLength(1);
+    expect(again.players.find((p) => p.id === row("Logan Webb").id)?.why).toBe("as approved");
   });
 
   it("starts both probables when the page allows two", () => {

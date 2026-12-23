@@ -1583,7 +1583,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   it, a lock icon, a disabled select, a hidden slot input, `data-locked`) is `locked`, any IL/IR tag, class or slot is
   `il`, and a selected slot it does not know is `held`, never moved), `setBaseballLineup` (posts `/baseball/lineup/submit` urlencoded with every movable row, then
   re-reads the page: confirmed only when each wanted slot reads back; a locked or ineligible slot is refused before the
-  POST); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
+  POST; `instead`, since audit D-20: a lineup to save in its place on the same read when the wanted one cannot go,
+  checked the same); `baseball-roster-moves.ts` `moveBaseballPlayer` (JSON `{player_id, team_id}` to `/baseball/roster/move/{option,26man,
   40man,il,activate}`, IL with `duration` 10/15/60, confirmed by the roster page's re-read); `baseball-players.ts`
   `parsePlayerDatabase`, `findBaseballFreeAgent` (full name, then last name; found, owned, ambiguous). Write kinds
   `baseball-lineup`, `baseball-roster-move` (write gate: DFA, waive, restricted, trade-block, update-info and
@@ -1599,7 +1600,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   moves and the call-ups find a player the same way since audit H-16), `projectPlayerDay` (no game 0, a hitter not in a posted order 0, an SP only when the
   probable, an RP by appearance rate), `mlbAway` (audit D-18: MLB's IL, the minors or no club → 0 unless in today's
   posted order or a probable; today's MLB move wins over the roster read), `planBaseballLineup` (the exact optimizer on the smaller of FODS's and the CBA's
-  caps; FODS's `BENCH` is the rules' `BN`), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
+  caps; FODS's `BENCH` is the rules' `BN`), `replanLineup` (the same optimizer by an approved plan's values on a page
+  read later: audit D-20), `lineupPushText`; `mlb/pickups.ts` (subpath `mlb-pickups`): `pickupIdeas`
   (a free agent or waiver player against the weakest starter, reliever or fifth starter, rest of season, one-year bid at
   the minimum with a max by gain, needs a 40-man or 26-man spot named), `ilMoveIdeas` (MLB's IL into FODS's IL with a
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
@@ -1616,7 +1618,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `decideAndRecord` at `auto`, `autoSubmit`, `setBaseballLineup`, snapshot `gwinnett-lineup`; the morning run proposes
   `roster_move` rows and on Mondays `fa_bid` rows (payload `source: "pickups"`, years 1) awaiting Approve, a waiver
   claim `alerted`), `executeGwinnettSubmitted` (run by `hawks-execute`: an approved `roster_move`'s steps in order, a
-  partial failure raises `unverified-write`; a `roster_move` from `policy:auto` refused). Exception
+  partial failure raises `unverified-write`; an approved `set_lineup` that cannot go as approved is re-planned on the
+  page read then, `approvedLineupInstead`, audit D-20; a `roster_move` from `policy:auto` refused). Exception
   `gwinnett-lineup-failed`. `lineupSaveAsks`: an automatic save waits for Approve while the ruleset is a draft
   (audit B-10) or `lineups.json` `gameDayCapture` is null (audit X-04).
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.

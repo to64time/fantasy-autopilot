@@ -285,6 +285,12 @@ export interface SetBaseballLineupInput {
   lineup: WantedSlot[];
   /** The ruleset's starters, so a slot is never filled past the smaller of the page's count and the CBA's. */
   ruleset?: { roster: { starters: ReadonlyArray<{ slot: string; count: number }> } };
+  /**
+   * When the wanted lineup cannot be saved on the page as read (audit D-20: a player in an approved lineup has locked
+   * since it was planned), the lineup to save instead, on that same read; it is checked exactly as the wanted one, and
+   * undefined means nothing is posted.
+   */
+  instead?: (page: BaseballLineupPage, problems: string[]) => { lineup: WantedSlot[]; note: string } | undefined;
 }
 
 export interface BaseballLineupMove {
@@ -295,7 +301,7 @@ export interface BaseballLineupMove {
 }
 
 export type SetBaseballLineupResult =
-  | { outcome: "confirmed"; posted: boolean; url: string; moves: BaseballLineupMove[]; verifiedAt: Date; page: BaseballLineupPage }
+  | { outcome: "confirmed"; posted: boolean; url: string; moves: BaseballLineupMove[]; verifiedAt: Date; page: BaseballLineupPage; instead?: { note: string; problems: string[] } }
   | { outcome: "failed"; posted: boolean; postedUnknown?: boolean; url: string; reason: string; detail?: unknown };
 
 /**
@@ -320,21 +326,29 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   if (input.date && before.date !== input.date) return { outcome: "failed", posted: false, url, reason: `the page shows ${before.date}, not the wanted ${input.date}` };
 
   const caps = baseballSlotCaps(before, input.ruleset);
-  const problems = baseballLineupProblems(before, input.lineup, caps);
-  if (problems.length) return { outcome: "failed", posted: false, url, reason: "the wanted lineup cannot be saved on this page", detail: problems };
+  let lineup = input.lineup;
+  let instead: { note: string; problems: string[] } | undefined;
+  const problems = baseballLineupProblems(before, lineup, caps);
+  if (problems.length) {
+    const alt = input.instead?.(before, problems);
+    const altProblems = alt ? baseballLineupProblems(before, alt.lineup, caps) : [];
+    if (!alt || altProblems.length) return { outcome: "failed", posted: false, url, reason: "the wanted lineup cannot be saved on this page", detail: alt ? { problems, instead: altProblems } : problems };
+    lineup = alt.lineup;
+    instead = { note: alt.note, problems };
+  }
 
   const byId = new Map(before.rows.map((r) => [r.id, r]));
   const moves: BaseballLineupMove[] = [];
-  for (const w of input.lineup) {
+  for (const w of lineup) {
     const r = byId.get(w.playerId)!;
     if (r.slot !== w.slot) moves.push({ playerId: r.id, name: r.name, from: r.slot, to: w.slot });
   }
-  if (!moves.length) return { outcome: "confirmed", posted: false, url, moves, verifiedAt: new Date(), page: before };
+  if (!moves.length) return { outcome: "confirmed", posted: false, url, moves, verifiedAt: new Date(), page: before, ...(instead ? { instead } : {}) };
   if (!browser.postForm) return { outcome: "failed", posted: false, url, reason: "this browser cannot send FODS's form (no postForm)" };
 
   let reply;
   try {
-    reply = await browser.postForm(url, buildBaseballLineupForm(before, input.lineup), "urlencoded");
+    reply = await browser.postForm(url, buildBaseballLineupForm(before, lineup), "urlencoded");
   } catch (e) {
     if (e instanceof ForbiddenWriteError || e instanceof ReadOnlyFodsBrowserError) return { outcome: "failed", posted: false, url, reason: `not sent: ${(e as Error).message}` };
     return { outcome: "failed", posted: true, postedUnknown: true, url, reason: `the save may have reached FODS, but no answer came back: ${(e as Error).message}. Check the Lineup page.` };
@@ -356,5 +370,5 @@ export async function setBaseballLineup(rawBrowser: FodsBrowser, input: SetBaseb
   const now = new Map(after.rows.map((r) => [r.id, r.slot]));
   const missing = moves.filter((m) => now.get(m.playerId) !== m.to);
   if (missing.length) return { outcome: "failed", posted: true, url, reason: said.error ? `FODS refused the lineup: ${said.error}` : "posted, but the re-read does not show every wanted slot", detail: missing.map((m) => ({ ...m, shows: now.get(m.playerId) ?? "(gone)" })) };
-  return { outcome: "confirmed", posted: true, url, moves, verifiedAt: new Date(), page: after };
+  return { outcome: "confirmed", posted: true, url, moves, verifiedAt: new Date(), page: after, ...(instead ? { instead } : {}) };
 }

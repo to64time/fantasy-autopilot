@@ -365,17 +365,8 @@ export interface PlanLineupInput {
 
 /** The best legal lineup for the day, what changed and why. */
 export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
-  const { page, ruleset, rates, clubs } = input;
-  const caps: Record<string, number> = { ...page.caps };
-  for (const s of ruleset.roster.starters) caps[s.slot] = caps[s.slot] === undefined ? s.count : Math.min(caps[s.slot]!, s.count);
-  const notes: string[] = [];
-  for (const s of ruleset.roster.starters) {
-    if (page.caps[s.slot] !== undefined && page.caps[s.slot] !== s.count) notes.push(`FODS's page allows ${page.caps[s.slot]} ${s.slot}, the CBA ${s.count}: the lineup uses ${caps[s.slot]} (a question for Justin).`);
-  }
-
-  const movable = page.rows.filter((r) => !r.minors && !r.il && !r.held && r.sent);
+  const { page, rates, clubs } = input;
   const players: PlayerDay[] = [];
-  const valued: ValuedPlayer[] = [];
   for (const row of page.rows) {
     const known = input.mlbamByFods?.get(row.id);
     const rate = rateFor(rates, { fodsId: row.id, ...(known !== undefined ? { mlbam: known } : {}), name: row.name });
@@ -390,9 +381,36 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
           ? { value: 0, why: away, ...(rate ? {} : { fallback: true }) }
           : projectPlayerDay(row, rate, day, mlbam, input.startAdjust);
     players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
-    if (!movable.includes(row)) continue;
-    valued.push({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: p.value });
   }
+  return arrangeLineup(page, input.ruleset, players);
+}
+
+/**
+ * The best lineup on a page as read now, by the values an approved plan gave each player (audit D-20: a lineup Kyle
+ * approved hours after it was planned, with a player in it locked since). The same optimizer as `planBaseballLineup`,
+ * on the page's locks, minors, IL and held rows as they are now; a player the approved plan did not value is worth 0.
+ */
+export function replanLineup(page: LineupPage, ruleset: Ruleset, approved: { values: Readonly<Record<string, number>>; whys?: Readonly<Record<string, string>> }): BaseballLineupPlan {
+  const players: PlayerDay[] = page.rows.map((row) => {
+    if (row.minors || row.il || row.held) return { id: row.id, name: row.name, slot: row.slot, value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! };
+    const value = approved.values[row.id];
+    return { id: row.id, name: row.name, slot: row.slot, value: value ?? 0, why: value === undefined ? "not in the approved plan" : (approved.whys?.[row.id] ?? "as approved") };
+  });
+  return arrangeLineup(page, ruleset, players);
+}
+
+/** The exact optimizer over the page's movable rows by each player's value, with the plan's notes. */
+function arrangeLineup(page: LineupPage, ruleset: Ruleset, players: PlayerDay[]): BaseballLineupPlan {
+  const caps: Record<string, number> = { ...page.caps };
+  for (const s of ruleset.roster.starters) caps[s.slot] = caps[s.slot] === undefined ? s.count : Math.min(caps[s.slot]!, s.count);
+  const notes: string[] = [];
+  for (const s of ruleset.roster.starters) {
+    if (page.caps[s.slot] !== undefined && page.caps[s.slot] !== s.count) notes.push(`FODS's page allows ${page.caps[s.slot]} ${s.slot}, the CBA ${s.count}: the lineup uses ${caps[s.slot]} (a question for Justin).`);
+  }
+
+  const value = new Map(players.map((p) => [p.id, p.value]));
+  const movable = page.rows.filter((r) => !r.minors && !r.il && !r.held && r.sent);
+  const valued: ValuedPlayer[] = movable.map((row) => ({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: value.get(row.id) ?? 0 }));
 
   const starters = Object.entries(caps)
     .filter(([slot, n]) => n > 0 && !RESERVE.has(slot))
@@ -405,7 +423,6 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
   const best = optimizeLineup(rs, valued, { previous });
   if (best.note) notes.push(best.note);
 
-  const value = new Map(players.map((p) => [p.id, p.value]));
   const byId = new Map(page.rows.map((r) => [r.id, r]));
   const lineup = best.lineup.map((a) => ({ id: a.playerId, slot: toFods(a.slot) }));
   const changes: LineupChange[] = [];

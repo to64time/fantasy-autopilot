@@ -49,7 +49,7 @@ import {
 import { executionPolicy, isKyleActor } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
-import { type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, rateFor, readDayRates } from "@fa/planner/mlb-lineup";
+import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type DayRatesFile, type LineupPage, lineupPushText, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -781,7 +781,9 @@ async function saveLineup(
     type: "set_lineup",
     payload: { date, teamId: GWINNETT_TEAM_ID, lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), changes: plan.changes },
     actor: LINEUP_ACTOR,
-    explanation: { expected: plan.total, currentExpected: plan.current, summary: subject, text: text.body, notes: plan.notes, ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
+    // Each player's value and reason today, so an approved lineup that can no longer go as planned (a player locked by
+    // the time Kyle taps) is re-planned on the page as it is then by these same values (audit D-20).
+    explanation: { expected: plan.total, currentExpected: plan.current, summary: subject, text: text.body, notes: plan.notes, values: Object.fromEntries(plan.players.map((p) => [p.id, p.value])), whys: Object.fromEntries(plan.players.map((p) => [p.id, p.why])), ...(verdict.journalId ? { journalId: verdict.journalId } : {}) },
     approvalExpiresAt: new Date(input.now.getTime() + 8 * 3_600_000),
     // The plan has changes only when FODS's page, read by this run, differs from it: a row of the same lineup that
     // ended is made again (audit B-05: a later slate's run used to find the dead row and save nothing, all day).
@@ -825,16 +827,51 @@ async function saveLineup(
 /** How a row that ended under a save reads in a push ("you cancelled it", "it had expired"). */
 const endedWords = (ended: string) => (ended === "cancelled" ? "it was cancelled" : `it had ${ended}`);
 
+/**
+ * The lineup to save instead of an approved one that can no longer go as planned (audit D-20): the best lineup on the
+ * page as read now (its locks, minors, IL) by the values the approved plan gave each player, with what it leaves out
+ * of what Kyle approved. Undefined when the row carries no values (made before them).
+ */
+export function approvedLineupInstead(
+  approved: { changes?: Array<{ id: string; name: string; from: string; to: string }> },
+  explanation: { values?: Record<string, number>; whys?: Record<string, string> } | null | undefined,
+  ruleset: Ruleset,
+): ((page: BaseballLineupPage, problems: string[]) => { lineup: Array<{ playerId: string; slot: string }>; note: string } | undefined) | undefined {
+  const values = explanation?.values;
+  if (!values) return undefined;
+  return (raw, problems) => {
+    const plan = replanLineup(toPage(raw), ruleset, { values, ...(explanation?.whys ? { whys: explanation.whys } : {}) });
+    const page = new Map(raw.rows.map((r) => [r.id, r]));
+    const now = new Map(plan.lineup.map((a) => [a.id, a.slot]));
+    const approvedTo = new Map((approved.changes ?? []).map((c) => [c.id, c]));
+    const diffs: string[] = [];
+    for (const c of approved.changes ?? []) {
+      const at = now.get(c.id) ?? page.get(c.id)?.slot;
+      if (at === c.to) continue;
+      diffs.push(at && at !== c.from && at !== BENCH_SLOT ? `${c.name} to ${at} (approved ${c.to})` : `${c.name} ${c.from}→${c.to} not made`);
+    }
+    for (const a of plan.lineup) {
+      const from = page.get(a.id)?.slot;
+      if (from !== a.slot && !approvedTo.has(a.id)) diffs.push(`also ${page.get(a.id)?.name ?? a.id} ${from}→${a.slot}`);
+    }
+    return {
+      lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })),
+      note: `not as approved (${problems.join("; ")}), so re-planned on the page as it is now by the approved values (${plan.total} pts projected): ${diffs.join(", ") || "every approved move still made"}`,
+    };
+  };
+}
+
 /** Save one submitted lineup row and settle it from FODS's re-read. */
 async function runLineupRow(
   db: Db,
   browser: FodsBrowser,
   actionId: string,
-  p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset },
+  p: { date: string; lineup: Array<{ playerId: string; slot: string }>; ruleset: Ruleset; instead?: ReturnType<typeof approvedLineupInstead> },
 ): Promise<{ outcome: "confirmed" | "failed"; note: string; posted: boolean; saved?: Record<string, string>; afterEnd?: { title: string; body: string } }> {
-  const res = await setBaseballLineup(browser, { ownTeamId: GWINNETT_TEAM_ID, date: p.date, lineup: p.lineup, ruleset: p.ruleset });
+  const res = await setBaseballLineup(browser, { ownTeamId: GWINNETT_TEAM_ID, date: p.date, lineup: p.lineup, ruleset: p.ruleset, ...(p.instead ? { instead: p.instead } : {}) });
   if (res.outcome === "confirmed") {
-    const note = res.posted ? `confirmed from the re-read: ${res.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on FODS (nothing posted)";
+    const made = res.posted ? `confirmed from the re-read: ${res.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on FODS (nothing posted)";
+    const note = res.instead ? `${made}; ${res.instead.note}` : made;
     const platformRef = `fods:lineup:${p.date} @ ${res.verifiedAt.toISOString()}`;
     const t = await transition(db, { actionId, from: "submitted", to: "confirmed", actor: GWINNETT_EXECUTOR, note, platformRef });
     const saved = Object.fromEntries(res.page.rows.map((r) => [r.id, r.slot]));
@@ -1122,7 +1159,11 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
           out.push({ actionId: a.id, type, outcome: r.ok ? "failed" : "skipped", note: `expired: ${p.date} is over` });
           continue;
         }
-        const r = await runLineupRow(db, browser, a.id, { date: p.date, lineup: p.lineup, ruleset: gwinnettRuleset(deps.config ?? gwinnettLineupConfig()) });
+        const ruleset = gwinnettRuleset(deps.config ?? gwinnettLineupConfig());
+        // Approved hours after it was planned: a player locked since (or gone) no longer stops the whole save (audit
+        // D-20); the rest is re-planned on the page as read, and the push says what was left out.
+        const instead = approvedLineupInstead(a.payload as { changes?: Array<{ id: string; name: string; from: string; to: string }> }, a.explanation as { values?: Record<string, number>; whys?: Record<string, string> } | null, ruleset);
+        const r = await runLineupRow(db, browser, a.id, { date: p.date, lineup: p.lineup, ruleset, ...(instead ? { instead } : {}) });
         out.push({ actionId: a.id, type, outcome: r.afterEnd ? "skipped" : r.outcome, note: r.note, posted: r.posted, ...(r.afterEnd ? { afterEnd: r.afterEnd } : {}) });
         continue;
       }

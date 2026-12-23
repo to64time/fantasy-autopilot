@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
 import {
   GWINNETT, GWINNETT_LINEUP_KIND, GWINNETT_ROSTER_CHECK_KIND, GWINNETT_TEAM_ID, type GwinnettLineupConfig, type GwinnettRosterCheck, type GwinnettRunDeps,
-  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, executeGwinnettSubmitted, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
+  GwinnettRunError, DRAFT_RULESET_ASK, GAME_DAY_PAGE_ASK, approvedLineupInstead, executeGwinnettSubmitted, gwinnettMlbIds, gwinnettPlayers, gwinnettRates, lineupSaveAsks, gwinnettRuleset, gwinnettFailureMessage, gwinnettFollowUps, gwinnettLineupReopen, gwinnettMorningBooking, gwinnettRanToday, inSpringWindow, runGwinnettLineup,
 } from "../src/lib/gwinnett";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
@@ -483,6 +483,56 @@ describe("one rate lookup for the lineup, the IL moves and the call-ups (audit H
     } finally {
       await close();
     }
+  });
+});
+
+describe("an approved lineup with a player locked since it was planned (audit D-20)", () => {
+  it("saves the rest, re-planned on the page as read by the approved values, and says what was left out", async () => {
+    const { db, close, browser, deps } = await setup();
+    try {
+      // The draft ruleset: the morning's lineup waits for Kyle's Approve.
+      const asked = await runGwinnettLineup(db, { ...deps, ruleset: undefined });
+      expect(asked.outcome).toBe("waiting");
+      const [row] = await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "set_lineup")));
+      const changes = (row!.payload as { changes: Array<{ id: string; name: string; from: string; to: string }> }).changes;
+      const marte = changes.find((c) => c.name === "Ketel Marte")!;
+      expect(marte).toMatchObject({ from: "BENCH", to: "2B" });
+      expect((row!.explanation as { values: Record<string, number> }).values[marte.id]).toBeGreaterThan(0);
+      // He taps at 11 AM; Ketel Marte's game has started by then.
+      await applyDecision(db, { actionIds: [row!.id], decision: "approve", actor: "kyle" });
+      expect(browser.posts).toEqual([]);
+      const lineupUrl = baseballLineupUrl({ teamId: GWINNETT_TEAM_ID, date: DATE });
+      const lockedHtml = lineupHtml.replace(new RegExp(`<tr>(<td class="player-name">[^<]*</td>(?:(?!</tr>).)*slot\\[${marte.id}\\])`), '<tr class="locked">$1');
+      expect(lockedHtml).not.toBe(lineupHtml);
+      const later = new RecordedBrowser({ [lineupUrl]: lockedHtml }, (u, body, pages) => {
+        if (u === BASEBALL_LINEUP_SUBMIT_URL) pages.set(lineupUrl, applyForm(pages.get(lineupUrl)!, body as Record<string, string>));
+        return '<main><div class="flash flash-ok">Lineup saved.</div></main>';
+      });
+      const out = await executeGwinnettSubmitted(db, { browser: () => later, now: new Date(NOW.getTime() + 2.5 * 3_600_000), config: cfg });
+      expect(out).toHaveLength(1);
+      expect(out[0]).toMatchObject({ type: "set_lineup", outcome: "confirmed" });
+      expect(out[0]!.note).toMatch(/; not as approved \(Ketel Marte is locked \(his game has started\)\), so re-planned on the page as it is now by the approved values \(35 pts projected\): /);
+      expect(out[0]!.note).toContain("Ketel Marte BENCH→2B not made");
+      expect(out[0]!.note).toContain("Nasim Nunez to 2B (approved SS)");
+      const posts = later.posts.filter((p) => p.url === BASEBALL_LINEUP_SUBMIT_URL);
+      expect(posts).toHaveLength(1);
+      const body = posts[0]!.body as Record<string, string>;
+      expect(body[`slot[${marte.id}]`]).toBe("BENCH");
+      // The lineup is still full: 2B is filled by someone else, and every slot the approved lineup filled is filled.
+      const starting = (b: Record<string, string>) => Object.entries(b).filter(([k, v]) => k.startsWith("slot[") && !["BENCH", "MINORS", "IL", "IR"].includes(v)).length;
+      expect(starting(body)).toBe(changes.filter((c) => c.to !== "BENCH").length);
+      expect(Object.values(body).filter((v) => v === "2B")).toHaveLength(1);
+      expect(body[`slot[${changes.find((c) => c.name === "Logan Webb")!.id}]`]).toBe("SP");
+      const [done] = await db.select().from(actions).where(eq(actions.id, row!.id));
+      expect(done!.status).toBe("confirmed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("a row without the plan's values (made before them) is still refused whole", () => {
+    expect(approvedLineupInstead({ changes: [] }, null, gwinnettRuleset(cfg))).toBeUndefined();
+    expect(approvedLineupInstead({ changes: [] }, { whys: {} }, gwinnettRuleset(cfg))).toBeUndefined();
   });
 });
 

@@ -210,6 +210,28 @@ describe("saving the lineup", () => {
     expect(b1.posts.length + b2.posts.length + b3.posts.length).toBe(0);
   });
 
+  it("saves the lineup the caller gives instead when the wanted one cannot go on the page as read, checked the same (audit D-20)", async () => {
+    const lockedHtml = locked(lineupHtml, ID.marte);
+    const after = (pages: Map<string, string>) => pages.set(url, withSlot(lockedHtml, ID.webb, "SP"));
+    const b = new RecordedBrowser({ [url]: lockedHtml }, (u, _body, pages) => {
+      if (u === BASEBALL_LINEUP_SUBMIT_URL) after(pages);
+      return '<main><div class="flash flash-ok">Lineup saved.</div></main>';
+    });
+    const seen: string[][] = [];
+    const r = await setBaseballLineup(b, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset, instead: (_page, problems) => (seen.push(problems), { lineup: [{ playerId: ID.webb, slot: "SP" }], note: "Ketel Marte left out" }) });
+    expect(seen).toEqual([["Ketel Marte is locked (his game has started)"]]);
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true, moves: [{ playerId: ID.webb, to: "SP" }], instead: { note: "Ketel Marte left out", problems: ["Ketel Marte is locked (his game has started)"] } });
+    expect((b.posts[0]!.body as Record<string, string>)[`slot[${ID.marte}]`]).toBe("BENCH");
+    // An instead that cannot go either: nothing is posted.
+    const b2 = new RecordedBrowser({ [url]: lockedHtml });
+    const r2 = await setBaseballLineup(b2, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset, instead: () => ({ lineup: [{ playerId: ID.marte, slot: "UT" }], note: "x" }) });
+    expect(r2).toMatchObject({ outcome: "failed", posted: false });
+    expect(b2.posts).toEqual([]);
+    // No instead given: refused whole, as before.
+    const b3 = new RecordedBrowser({ [url]: lockedHtml });
+    expect(await setBaseballLineup(b3, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: wanted, ruleset })).toMatchObject({ outcome: "failed", posted: false });
+  });
+
   it("confirms without posting when nothing changes", async () => {
     const b = new RecordedBrowser({ [url]: lineupHtml });
     const r = await setBaseballLineup(b, { ownTeamId: GWINNETT, date: "2026-12-11", lineup: [{ playerId: ID.marte, slot: "BENCH" }] });
