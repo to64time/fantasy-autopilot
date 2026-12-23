@@ -43,6 +43,14 @@ export const SENT_AFTER_END = WROTE_AFTER_END;
  * trade agent and the deadline board read it as not pitched, so it comes back once the limit allows.
  */
 export const PITCH_HELD = "held:";
+/**
+ * How a journal row's result starts when its pitch found no one to send to (no DM, no owner on record): never in front
+ * of Kyle or the other owner, so it is not pitched either and comes back once the owner can be reached (Dec 23 2026:
+ * the Dec 21 Kuzma pitch to San Antonio was counted as tried and its target skipped).
+ */
+export const PITCH_NOT_SENT = "not sent:";
+/** A journal row whose pitch never reached Kyle (a held limit or no recipient): the board and the agent try it again. */
+export const neverPitched = (result: string | null | undefined) => !!result && (result.startsWith(PITCH_HELD) || result.startsWith(PITCH_NOT_SENT));
 /** The note on a row once its Approve push went out (the 9 AM run never pushes it again). */
 export const PITCH_PUSHED = "pitch pushed to Kyle";
 const PUSHED = PITCH_PUSHED;
