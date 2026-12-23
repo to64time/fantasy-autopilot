@@ -4,7 +4,7 @@
  * whose level in force is `auto` (HypeSeason lineups once the first lineup save is confirmed, Kyle Oct 27), the row
  * submitted by the planner and a push saying so.
  */
-import { task, logger } from "@trigger.dev/sdk";
+import { idempotencyKeys, task, tasks, logger } from "@trigger.dev/sdk";
 import type { ActionType } from "@fa/core";
 import { type Db, type LeagueSettings, leagues, openPostgres, isLeaguePaused, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
@@ -16,7 +16,9 @@ import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
 import { type PushNotice, push } from "../lib/push";
-import { cloudMode } from "../lib/cloud-browser";
+import { cloudMode, cloudPermits } from "../lib/cloud-browser";
+import { inactivesFollowUp, isLateCheck } from "../lib/inactives";
+import type { yahooCloud } from "./yahoo-cloud";
 import { withHeartbeat } from "../lib/watchdog";
 
 export interface PlanJobPayload {
@@ -103,7 +105,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
     if (paused.length) logger.warn("paused move types: recorded, not alerted", { types: paused });
     // A T-90 run is the late-scratch check: it alerts only when it found something Kyle has not been alerted about.
     // The scheduled plan and the waiver run always alert.
-    const lateCheck = payload.reason.startsWith("T-90");
+    const lateCheck = isLateCheck(payload.reason);
     const shouldAlert = shouldAlertRun(payload.mode, lateCheck, alertedActions);
     if (shouldAlert) {
       // A row an earlier plan recorded (the same move) now carries this plan: its summary, and the roster read the
@@ -167,7 +169,33 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
       }
     }
-    return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(paused.length ? { paused } : {}) };
+    // The inactives check (lib/inactives.ts, audit D-01): a T-90 whose slot starts a Questionable player says so, and
+    // books one more Yahoo read and plan run before the kickoff when the cloud browser may read. A failure here never
+    // fails the run: the plan and its alerts above are already out.
+    let inactivesCheck: string | undefined;
+    if (payload.mode === "recommend" && !waivers) {
+      const followInput = { reason: payload.reason, lockAt: payload.lockAt, now, tz: env.timezone(), leagueId: payload.league.id, questionable: plan.questionable ?? [], cloudRead: cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read") };
+      const follow = inactivesFollowUp(followInput);
+      if (follow) {
+        let booked = false;
+        try {
+          if (follow.plan && follow.read) {
+            await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: payload.league.id, mode: "read", week: payload.week, reason: follow.read.reason }, { ...(follow.read.at > now ? { delay: follow.read.at } : {}), idempotencyKey: await idempotencyKeys.create(follow.read.idempotencyKey, { scope: "global" }) });
+            await planAndAlert.trigger({ ...payload, reason: follow.plan.reason }, { delay: follow.plan.at, idempotencyKey: await idempotencyKeys.create(follow.plan.idempotencyKey, { scope: "global" }) });
+            booked = true;
+            inactivesCheck = follow.plan.at.toISOString();
+          }
+        } catch (e) {
+          logger.error("inactives check not booked", { message: (e as Error).message });
+        }
+        // The push promises the second run only when it was booked.
+        const said = booked || !follow.plan ? follow.push : inactivesFollowUp({ ...followInput, bookingFailed: true })!.push;
+        await push(db, { leagueId: payload.league.id, group: "warning", kind: "nfl-questionable", path: `/l/${payload.league.id}/lineup`, dueBy: dueByOf(payload) }, { ntfy: { topic: env.ntfyTopic(), title: said.title, body: said.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+          logger.error("questionable push failed", { message: (e as Error).message }),
+        );
+      }
+    }
+    return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(inactivesCheck ? { inactivesCheck } : {}), ...(paused.length ? { paused } : {}) };
   } finally {
     await close();
   }

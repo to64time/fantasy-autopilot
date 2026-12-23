@@ -231,6 +231,45 @@ export interface PlanIntent {
   expected?: ExpectedGain;
 }
 
+/** A starter tagged Questionable before his kickoff, and the bench player who would take his slot if he sits (audit D-01). */
+export interface QuestionableStarter {
+  id: string;
+  name: string;
+  slot: string;
+  expected: number;
+  kickoff?: Date;
+  /** The best unlocked bench player eligible at his slot who projects any points; absent when the bench has none. */
+  replacement?: { id: string; name: string; expected: number };
+}
+
+/**
+ * The Questionable starters of a lineup whose games have not started, most valuable first, each with the best unlocked
+ * bench player for his slot (one bench player per starter). Pure: the plan computes it, the late check words it.
+ */
+export function questionableStarters(input: {
+  starters: ReadonlyArray<{ id: string; name: string; slot: string; expected: number; status: string; locked: boolean; kickoff?: Date }>;
+  bench: ReadonlyArray<{ id: string; name: string; expected: number; locked: boolean; positions: readonly string[] }>;
+  slotEligibility: (slot: string, positions: readonly string[]) => boolean;
+}): QuestionableStarter[] {
+  const used = new Set<string>();
+  const out: QuestionableStarter[] = [];
+  for (const s of input.starters.filter((x) => x.status === "Q" && !x.locked).sort((a, b) => b.expected - a.expected)) {
+    const rep = input.bench
+      .filter((b) => !b.locked && b.expected > 0 && !used.has(b.id) && input.slotEligibility(s.slot, b.positions))
+      .sort((a, b) => b.expected - a.expected)[0];
+    if (rep) used.add(rep.id);
+    out.push({ id: s.id, name: s.name, slot: s.slot, expected: s.expected, ...(s.kickoff ? { kickoff: s.kickoff } : {}), ...(rep ? { replacement: { id: rep.id, name: rep.name, expected: rep.expected } } : {}) });
+  }
+  return out;
+}
+
+/** One line per Questionable starter: who he is and who starts if he sits. */
+export function describeQuestionable(q: readonly QuestionableStarter[]): string[] {
+  return q.map((s) => s.replacement
+    ? `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable: if he is inactive, start ${s.replacement.name} (${s.replacement.expected.toFixed(1)}) at ${s.slot}`
+    : `${s.name} (${s.slot}, ${s.expected.toFixed(1)}) is Questionable and no unlocked bench player can fill ${s.slot}`);
+}
+
 export interface Plan {
   leagueId: string;
   period: Period;
@@ -253,6 +292,8 @@ export interface Plan {
   matchupInProgress?: { mine: number; theirs: number };
   streaming: StreamDecision[];
   scratches: ScratchSwap[];
+  /** Starters tagged Questionable whose game has not started, each with the bench player who would take his slot (audit D-01). Absent when none. */
+  questionable?: QuestionableStarter[];
   intents: PlanIntent[];
   notes: string[];
   playoffs?: PlayoffOdds;
@@ -687,6 +728,15 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
   });
 
+  // Questionable starters whose game has not started (audit D-01): a Questionable tag keeps most of a projection, so the
+  // lineup holds him, and teams name their inactives about 90 minutes before kickoff. Each is named with the bench
+  // player who would take his slot, so the late check can say it and ask for one more read before the kickoff.
+  const questionable = questionableStarters({
+    starters: myStarters.map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, slot: a.slot, expected: f.expected, status: f.status, locked: f.locked, kickoff: f.kickoff }; }),
+    bench: lineup.filter((a) => a.slot === BENCH).map((a) => { const f = forecasts[a.playerId]!; return { id: f.id, name: f.name, expected: f.expected, locked: f.locked, positions: f.position === "DEF" ? ["DEF"] : [f.position] }; }),
+    slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
+  });
+
   const intents: Plan["intents"] = [];
   if (held) {
     // Kyle's own row saves his lineup; the plan adds a row only to swap out a starter ruled out.
@@ -866,7 +916,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, ...(matchupInProgress ? { matchupInProgress } : {}), streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, ...(matchupInProgress ? { matchupInProgress } : {}), streaming, scratches, ...(questionable.length ? { questionable } : {}), intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
     ...(held ? { held } : {}), freeAgents: freeAgentRows, ruleset,
     rosterValues: myValued.map((p) => ({ id: p.id, name: p.name, position: p.position, value: p.value, starter: p.starter, protected: p.protected })), rosWeeksEquivalent: ros.weeksEquivalent,
     hiddenPickupPositions: [...(input.preferences?.hiddenPickupPositions ?? [])],
@@ -1128,6 +1178,7 @@ export function describePlan(plan: Plan): string {
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
+  for (const l of describeQuestionable(plan.questionable ?? [])) lines.push(`Questionable: ${l}`);
   if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
   for (const st of plan.stashes ?? []) lines.push(`Playoff stash: ${st.summary}`);
   for (const i of plan.intents) if (i.approval) lines.push(`Needs your approval: ${i.summary} (${i.approval})`);
