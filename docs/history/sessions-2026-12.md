@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 7n (the rest of the audit merged, the two migrations, the instructions cut down) — Wed Dec 23, 2026, 7:26 AM PST to about noon
+- Kyle, 7:26 AM PST, to "merge all the remaining fixes, make two small updates to the live database, then deploy and
+  restart HypeSeason on your PC": "yes merge". PRs 293, 294, 295, 297 and batch 9 were merged into PR 296's branch
+  (conflicts: imports, and two places in `baseball-moves.ts` / `offseason-moves.ts` where both fixes were kept);
+  `pnpm check` on the whole: 355 files, 3,666 tests. Merged as main 5d07cba; PR 298 followed (3fba538).
+- Migrations 0022 and 0023 applied to the live database in one statement about 11:17 AM PST, after two tries whose
+  confirm prompt nobody answered; checked by a read (the insert guard is on, `reported_done` may step to `alerted`).
+- Kyle, 7:44 AM PST: "dont worry about hype season" (read as: drop the open HypeSeason audit questions, no new fixes).
+- O-04 and H-11: CLAUDE.md 52 KB to 12 KB, its old text whole in `docs/RULES-IN-DETAIL.md`; the handoff 85 KB to one
+  page, its old text in `docs/history/handoff-2026-12-22.md`.
+
+---
+
 ## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
 - Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and
   dry runs only, no merge, no deploy, no cloud job touched). Nine commits: R-03, R-04, R-01, R-05, R-11, R-18, R-19,
