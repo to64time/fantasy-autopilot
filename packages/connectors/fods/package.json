@@ -10,5 +10,8 @@
     "@fa/core": "workspace:*",
     "@fa/rules": "workspace:*",
     "node-html-parser": "7.0.1"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }
