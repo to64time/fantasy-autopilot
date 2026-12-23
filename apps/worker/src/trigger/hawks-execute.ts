@@ -24,7 +24,7 @@ import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
-import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, noticeOnce, notifyHawks } from "./hawks-daily";
 import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
@@ -229,6 +229,21 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   return report;
 }
 
+/** The start of the lineup step's failure notice (audit B-04): one open at a time, once a day at most after a clear. */
+export const LINEUP_STEP_NOTICE = "The Hawks executor's lineup step failed";
+
+/** The notice for a lineup step that threw (audit B-04): non-blocking, with one push. */
+export function lineupStepNotice(error: string, now: Date): { kind: string; message: string; dedupeOn: string; dedupeSince: Date; title: string; body: string } {
+  return {
+    kind: "executor-error",
+    message: `${LINEUP_STEP_NOTICE}: ${error}`,
+    dedupeOn: LINEUP_STEP_NOTICE,
+    dedupeSince: new Date(now.getTime() - 86_400_000),
+    title: "Hawks: the lineup step failed",
+    body: `The quarter-hour pass could not run the approved Hawks lineup (${error.slice(0, 200)}). It stays approved and the next pass tries again, reading Fantrax first; the G-League moves, pickups, Gwinnett's moves and the approved sends still ran. If it keeps happening, a chat on this repo should look at the hawks-execute runs on Trigger.dev.`,
+  };
+}
+
 /** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
 export function outcomePushes(report: Pick<HawksExecuteReport, "considered" | "results"> & Partial<HawksExecuteReport>): Array<{ title: string; body: string; actionId: string }> {
   return report.results.flatMap((r) => outcomePush(r).map((p) => ({ ...p, actionId: r.actionId })));
@@ -311,20 +326,30 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
     } catch (e) {
       logger.warn("hawks execute: the sweep of old by-hand reminders failed", { error: (e as Error).message });
     }
-    const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
-    if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
-    for (const p of outcomePushes(report)) {
-      try {
-        await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-lineup-outcome", mode: "info", priority: 3 });
-      } catch (e) {
-        logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
-      }
-    }
-    // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
+    // The lineup step has its own catch like every section after it (audit B-04): an unexpected error (a database
+    // error, say) is logged and said once, and the G-League moves, pickups, Gwinnett's moves and the approved sends
+    // still run. The lineup stays approved; the next pass reads Fantrax first, so nothing is sent twice.
+    let report: HawksExecuteReport = { considered: 0, results: [], raised: [], blocking: [] };
     try {
-      await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
+      report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
+      if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
+      for (const p of outcomePushes(report)) {
+        try {
+          await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-lineup-outcome", mode: "info", priority: 3 });
+        } catch (e) {
+          logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
+        }
+      }
+      // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
+      try {
+        await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
+      } catch (e) {
+        logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+      }
     } catch (e) {
-      logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
+      const error = ((e as Error)?.message ?? String(e)).slice(0, 300);
+      logger.error("hawks execute: the lineup step failed; the rest of the pass goes on", { reason, error });
+      await noticeOnce(db, lineupStepNotice(error, new Date()));
     }
     // The approved G-League bids, two-way switches (Kyle, Dec 6 2026) and drops (Dec 7 2026), on FODS in a Browserless
     // browser opened for those three writes only, and only when a row waits (no Browserless time otherwise). Never fails the lineup pass.

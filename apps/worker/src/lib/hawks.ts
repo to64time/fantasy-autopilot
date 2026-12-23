@@ -5,7 +5,7 @@
  * `planHawksDay` is pure given its inputs so a test can run it on the fixtures; `loadHawksInputs` does the fetching.
  */
 import { readFileSync } from "node:fs";
-import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
+import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, parseCookieHeader, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   ESPN_TEAM_IDS,
   easternDay,
@@ -512,8 +512,9 @@ export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, strin
 
 /** No FANTRAX_COOKIE on Trigger.dev: the Hawks jobs stop the way a login bounce stops them (`fantraxSignInStop`). */
 export class MissingFantraxCookieError extends Error {
-  constructor() {
-    super("Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md §8)");
+  /** `unparseable`: FANTRAX_COOKIE is set but reads as no cookie at all (audit B-04: a bad paste), treated as missing. */
+  constructor(public readonly why: "missing" | "unparseable" = "missing") {
+    super(why === "unparseable" ? "FANTRAX_COOKIE does not read as a cookie (expected name=value; name=value; docs/SETUP.md §8)" : "Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md §8)");
     this.name = "MissingFantraxCookieError";
   }
 }
@@ -541,6 +542,9 @@ export interface FantraxSession {
 export function openFantrax(opts: { allowWrites?: boolean; connect?: BrowserFantraxTransportOptions["connect"] } = {}): FantraxSession {
   const cookie = process.env.FANTRAX_COOKIE;
   if (!cookie) throw new MissingFantraxCookieError();
+  // A paste that holds no name=value pair would throw a plain error in the transport and end the whole executor pass
+  // (audit B-04): it is the sign-in stop for a missing cookie instead.
+  if (!parseCookieHeader(cookie).length) throw new MissingFantraxCookieError("unparseable");
   if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
   const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
   const transport = new BrowserFantraxTransport({ connect: opts.connect ?? connectBrowserless, cookie, userAgent: env.fantraxUserAgent() });
@@ -564,6 +568,15 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
       message: `BROWSERLESS_TOKEN is not set on Trigger.dev (Production), so the Hawks ${job} cannot reach Fantrax (the cloud jobs go through Browserless only): add it (docs/SETUP.md §8), ${resume}.`,
       title: "Fantrax: Browserless token needed",
       body: `The Hawks ${job} reaches Fantrax only through Browserless, and BROWSERLESS_TOKEN is not set. Add it on Trigger.dev (Production), ${resume}.`,
+    };
+  }
+  if (e instanceof MissingFantraxCookieError && e.why === "unparseable") {
+    return {
+      kind: "login-required",
+      skipped: "no-cookie",
+      message: `FANTRAX_COOKIE on Trigger.dev (Production) does not read as a cookie (expected name=value; name=value), so the Hawks ${job} cannot read Fantrax: paste Kyle's Fantrax session cookie again (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: the cookie does not read as one",
+      body: `FANTRAX_COOKIE on Trigger.dev (Production) holds no name=value pair, so the Hawks ${job} cannot read Fantrax. Paste the cookie again (docs/SETUP.md §8), ${resume}.`,
     };
   }
   if (e instanceof MissingFantraxCookieError) {

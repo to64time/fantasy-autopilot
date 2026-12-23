@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
-import { actions, applyDecision, history, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
+import { actions, applyDecision, exceptions, history, leagues, openExceptions, raiseException, recordIntent, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { gamesOn, latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, normalizeNbaTeam, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
@@ -17,7 +17,7 @@ import { appearanceRate } from "@fa/models";
 import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjuriesWhole, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, fantraxPeriodCheck, planHawksDay, sourceProblems, supersedeOpenLineups, unmatchedNotices } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
-import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
+import { LINEUP_STEP_NOTICE, executeHawksSubmitted, lineupStepNotice, outcomePushes } from "../src/trigger/hawks-execute";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -883,6 +883,68 @@ describe("the Hawks' day", () => {
       await handle.close();
     }
   });
+  it("a FANTRAX_COOKIE that holds no name=value pair is the missing-cookie stop, not an error that ends the executor pass (audit B-04)", () => {
+    const saved = { cookie: process.env.FANTRAX_COOKIE, token: process.env.BROWSERLESS_TOKEN };
+    process.env.BROWSERLESS_TOKEN = "token";
+    try {
+      for (const bad of ["not a cookie", " ; ; ", "Cookie: =abc"]) {
+        process.env.FANTRAX_COOKIE = bad;
+        let thrown: unknown;
+        try {
+          openFantrax();
+        } catch (e) {
+          thrown = e;
+        }
+        expect(thrown).toBeInstanceOf(MissingFantraxCookieError);
+        expect((thrown as MissingFantraxCookieError).why).toBe("unparseable");
+        const stop = fantraxSignInStop(thrown, "executor")!;
+        expect(stop).toMatchObject({ kind: "login-required", skipped: "no-cookie", title: "Fantrax: the cookie does not read as one" });
+        expect(stop.message).toMatch(/does not read as a cookie/);
+        expect(stop.message).not.toMatch(/not a cookie|abc/);
+      }
+      process.env.FANTRAX_COOKIE = "JSESSIONID=abc";
+      expect(() => openFantrax({ connect: async () => { throw new Error("no network in tests"); } })).not.toThrow();
+    } finally {
+      if (saved.cookie === undefined) delete process.env.FANTRAX_COOKIE;
+      else process.env.FANTRAX_COOKIE = saved.cookie;
+      if (saved.token === undefined) delete process.env.BROWSERLESS_TOKEN;
+      else process.env.BROWSERLESS_TOKEN = saved.token;
+    }
+  });
+
+  it("a lineup step that throws is said once a day, as a notice that holds nothing (audit B-04)", async () => {
+    const now = new Date("2026-12-23T18:00:00Z");
+    const first = lineupStepNotice("connection terminated unexpectedly", now);
+    expect(first).toMatchObject({ kind: "executor-error", dedupeOn: LINEUP_STEP_NOTICE, title: "Hawks: the lineup step failed" });
+    expect(first.message).toBe(`${LINEUP_STEP_NOTICE}: connection terminated unexpectedly`);
+    expect(first.body).toMatch(/stays approved and the next pass tries again, reading Fantrax first/);
+    expect(first.body).toMatch(/G-League moves, pickups, Gwinnett's moves and the approved sends still ran/);
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      // As noticeOnce raises it, at the pass's own clock.
+      const raise = (error: string, at: Date) => {
+        const n = lineupStepNotice(error, at);
+        return raiseException(db, { leagueId: "hawks", kind: n.kind, message: n.message, blocks: false, dedupeOn: n.dedupeOn, dedupeSince: n.dedupeSince, at });
+      };
+      const later = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+      const a = await raise("connection terminated unexpectedly", now);
+      expect(a.created).toBe(true);
+      // Another error a quarter hour later: the same notice, no second push.
+      expect((await raise('relation "actions" does not exist', later(0.25))).created).toBe(false);
+      // Kyle clears it; the next failure the same day stays quiet, the next day's is said again.
+      expect(await resolveException(db, a.id, "seen")).toBe(true);
+      expect((await raise("timeout", later(1))).created).toBe(false);
+      expect((await raise("timeout", later(26))).created).toBe(true);
+      // It never holds the Hawks lineups.
+      expect(await openExceptions(db, "hawks")).toEqual([]);
+      expect((await db.select().from(exceptions)).every((e) => e.blocks === false)).toBe(true);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("the cloud reaches Fantrax only through Browserless: no token stops the jobs like a missing cookie, and the session opens nothing until a call", async () => {
     const saved = { cookie: process.env.FANTRAX_COOKIE, token: process.env.BROWSERLESS_TOKEN };
     process.env.FANTRAX_COOKIE = "JSESSIONID=abc";
