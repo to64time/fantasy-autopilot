@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, ledgerMoves, offseasonMovesConfig, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
@@ -342,7 +342,7 @@ describe("the executor", () => {
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
     await transition(db, { actionId: bid.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site", note: "Approve" });
     // Asked since the Arozarena row was proposed: a pickup bid waiting on Kyle, which takes the room that was left.
-    await db.insert(actions).values({ id: "other-1", leagueId: "gwinnett", type: "fa_bid", status: "awaiting_approval", idempotencyKey: "other-1", periodKey: "2026-12-11", payload: { player: "Somebody Else", years: 1, aav: 40_000_000, maxAav: 40_000_000, source: "pickups" }, actor: "planner:test" } as never);
+    await insertActions(db, [{ id: "other-1", leagueId: "gwinnett", type: "fa_bid", status: "awaiting_approval", idempotencyKey: "other-1", periodKey: "2026-12-11", payload: { player: "Somebody Else", years: 1, aav: 40_000_000, maxAav: 40_000_000, source: "pickups" }, actor: "planner:test" }] as never);
     const fods = market({ search: arozarenaSearch, page: arozarenaPage });
     const r = await executeBaseballSubmitted(db, { browser: () => fods, now: NOW });
     expect(fods.posts).toEqual([]);

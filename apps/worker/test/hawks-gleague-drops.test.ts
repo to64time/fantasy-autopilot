@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { RecordedBrowser, WAIVE_URL, waiveUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actions, history, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueOutcomePush, gleaguePolicy, planGleagueRun } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
@@ -359,10 +359,7 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
   it("never sends an automatic drop of a league-drafted player, whatever the row says", async () => {
     const { db, close } = await won();
     try {
-      const [a] = await db
-        .insert(actions)
-        .values({ id: "x1", leagueId: "hawks", type: DROP_TYPE, status: "submitted", idempotencyKey: "x1", periodKey: "2026-12-08", payload: { player: "Narcisse Ngoy", fodsId: NGOY }, explanation: { autoSwap: true }, actor: "policy:auto" } as never)
-        .returning();
+      const [a] = await insertActions(db, [{ id: "x1", leagueId: "hawks", type: DROP_TYPE, status: "submitted", idempotencyKey: "x1", periodKey: "2026-12-08", payload: { player: "Narcisse Ngoy", fodsId: NGOY }, explanation: { autoSwap: true }, actor: "policy:auto" }] as never);
       const b = new RecordedBrowser({});
       const [r] = await executeGleagueSubmitted(db, { browser: () => b, now: AFTER, policy: POLICY });
       expect(r).toMatchObject({ actionId: a!.id, outcome: "failed", note: expect.stringMatching(/rookie deal or Peterson: never dropped; nothing was posted/) });

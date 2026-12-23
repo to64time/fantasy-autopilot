@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { GLEAGUE_BID_URL, HAWKS_TEAM_ID, RecordedBrowser, gleagueFaUrl } from "@fa/connector-fods";
 import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actionEvents, actions, applyDecision, autoActsSince, autopilotDecisions, exceptions, expireLapsed, histories, leagues, recordDecision, snapshots, transition } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { GLEAGUE_PUSHED_KIND, GLEAGUE_READ_KIND, candidatesFrom, executeGleagueSubmitted, gleagueOutcomePush, pendingPlayers, planGleagueRun, pushedBefore, rosterFrom } from "../src/lib/hawks-gleague";
 
@@ -135,7 +135,7 @@ describe("the G-League run", () => {
     const { db, close } = await setup();
     try {
       const row = (id: string, status: string, player: string, hoursAgo: number) => ({ id, leagueId: "hawks", type: "gleague_bid", status, periodKey: `2026-27-${id}`, idempotencyKey: id, payload: { player }, createdAt: new Date(NOW.getTime() - hoursAgo * 3_600_000), updatedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000) });
-      await db.insert(actions).values([row("p-new", "proposed", "Fresh Proposal", 0.2), row("p-old", "proposed", "Stranded Proposal", 30), row("w", "awaiting_approval", "Waiting Player", 30), row("c-kyle", "cancelled", "Refused Player", 100), row("f-won", "failed", "Won Already", 200)] as never);
+      await insertActions(db, [row("p-new", "proposed", "Fresh Proposal", 0.2), row("p-old", "proposed", "Stranded Proposal", 30), row("w", "awaiting_approval", "Waiting Player", 30), row("c-kyle", "cancelled", "Refused Player", 100), row("f-won", "failed", "Won Already", 200)] as never);
       await db.insert(actionEvents).values([
         { id: "e1", actionId: "c-kyle", fromStatus: "awaiting_approval", toStatus: "cancelled", actor: "kyle:site", at: new Date(NOW.getTime() - 100 * 3_600_000) },
         { id: "e2", actionId: "f-won", fromStatus: "submitted", toStatus: "failed", actor: "executor:fods", note: "FODS: this player has already been won", at: new Date(NOW.getTime() - 200 * 3_600_000) },

@@ -26,7 +26,7 @@ import {
   restampOpenAction,
   transition,
 } from "../src/index";
-import { openMemoryDb } from "../src/testing";
+import { insertActions, openMemoryDb } from "../src/testing";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -302,6 +302,20 @@ describe("database guards", () => {
   it("a raw duplicate insert is refused by the unique constraint", async () => {
     const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g3" }, actor: "planner" })).action;
     await expectDbError(db.insert(actions).values({ ...a, id: "another-id" }), /unique|duplicate/i);
+  });
+
+  it("a row is created proposed with no platform ref, whoever writes it (migration 0022, audit Dec 22 B-06)", async () => {
+    const raw = (id: string, more: Record<string, unknown>) => db.insert(actions).values({ id, leagueId: "hypeseason", periodKey: "2026-w06", type: "add", idempotencyKey: id, payload: { add: id }, ...more } as never);
+    // A repair statement typed during an incident: confirmed with no history, or with a made-up platform ref.
+    for (const status of ACTION_STATUSES.filter((x) => x !== "proposed")) await expectDbError(raw(`raw-${status}`, { status }), new RegExp(`a move starts proposed, not ${status}`));
+    await expectDbError(raw("raw-confirmed-ref", { status: "confirmed", platformRef: "yahoo:roster" }), /starts proposed/);
+    await expectDbError(raw("raw-ref", { status: "proposed", platformRef: "yahoo:roster" }), /new move has no platform_ref/);
+    // A plain proposed row (what the ledger writes) still goes, and then moves only along the lifecycle.
+    await raw("raw-ok", { status: "proposed" });
+    await expectDbError(db.update(actions).set({ status: "confirmed", platformRef: "x" }).where(sql`id = 'raw-ok'`), /cannot go from proposed to confirmed/);
+    // The tests' own seeding helper walks the lifecycle instead.
+    const [seeded] = await insertActions(db, [{ id: "seed-1", leagueId: "hypeseason", periodKey: "2026-w06", type: "add", idempotencyKey: "seed-1", payload: { add: "s1" }, status: "confirmed" }]);
+    expect(seeded).toMatchObject({ status: "confirmed", platformRef: "test:seed-1" });
   });
 
   it("an action-type pause must name a league", async () => {

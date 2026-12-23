@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
-import { openMemoryDb } from "@fa/db/testing";
+import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { GWINNETT_PITCHING_KIND, type PitchingPlanSnapshot } from "../src/lib/gwinnett-pitching";
@@ -204,7 +204,7 @@ describe("the morning run", () => {
     const { db, close, deps } = await setup();
     try {
       // A bid Kyle approved earlier, not yet on FODS's payroll: it holds its money against the same ceiling.
-      await db.insert(actions).values({ id: "out-1", leagueId: GWINNETT, type: "fa_bid", status: "awaiting_approval", idempotencyKey: "out-1", periodKey: DATE, payload: { player: "Somebody Else", years: 1, aav: 200_000_000, source: "offseason" } } as never);
+      await insertActions(db, [{ id: "out-1", leagueId: GWINNETT, type: "fa_bid", status: "awaiting_approval", idempotencyKey: "out-1", periodKey: DATE, payload: { player: "Somebody Else", years: 1, aav: 200_000_000, source: "offseason" } }] as never);
       const r = await runGwinnettLineup(db, deps);
       expect(r.pickups ?? []).toEqual([]);
       expect((await db.select().from(actions).where(and(eq(actions.leagueId, GWINNETT), eq(actions.type, "fa_bid")))).map((a) => a.id)).toEqual(["out-1"]);

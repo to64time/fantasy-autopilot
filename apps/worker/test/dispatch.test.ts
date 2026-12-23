@@ -56,14 +56,14 @@ describe("dispatchDecision", () => {
 
 describe("the dispatcher's first query (audit O-03)", () => {
   it("is every approved move waiting on a Yahoo league, and nothing else", async () => {
-    const { openMemoryDb } = await import("@fa/db/testing");
+    const { insertActions, openMemoryDb } = await import("@fa/db/testing");
     const { actions, leagues } = await import("@fa/db");
     const { yahooQueue } = await import("../src/trigger/yahoo-cloud");
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" }, { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
     expect(await yahooQueue(db)).toEqual([]);
     const row = (id: string, leagueId: string, status: string) => ({ id, leagueId, type: "set_lineup", status, periodKey: `2026-w1-${id}`, idempotencyKey: id, payload: {} });
-    await db.insert(actions).values([row("y-approved", "hypeseason", "submitted"), row("y-waiting", "hypeseason", "awaiting_approval"), row("y-done", "hypeseason", "confirmed"), row("h-approved", "hawks", "submitted")] as never);
+    await insertActions(db, [row("y-approved", "hypeseason", "submitted"), row("y-waiting", "hypeseason", "awaiting_approval"), row("y-done", "hypeseason", "confirmed"), row("h-approved", "hawks", "submitted")] as never);
     expect(await yahooQueue(db)).toEqual([{ id: "y-approved", type: "set_lineup", leagueId: "hypeseason" }]);
     await close();
   });
