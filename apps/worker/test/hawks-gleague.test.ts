@@ -337,6 +337,25 @@ describe("the G-League run", () => {
     }
   });
 
+  it("a bid post with no answer is failed as sent and unverified, with an exception that points at FODS (audit B-01)", async () => {
+    const { db, close } = await setup();
+    try {
+      await planGleagueRun(db, { now: NOW, policy, messages: [], notify: async () => undefined });
+      const [row] = await bids(db);
+      await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage }, () => {
+        throw new Error("timeout after 15000 ms");
+      });
+      const [r] = await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
+      expect(r).toMatchObject({ outcome: "failed", posted: true, note: expect.stringMatching(/^unverified: the bid may have reached FODS/) });
+      expect(gleagueOutcomePush(r!, "Tobi Lawal")?.body).toMatch(/^It was sent to FODS but not confirmed: check FODS\./);
+      const raised = await db.select().from(exceptions).where(eq(exceptions.actionId, row!.id));
+      expect(raised).toMatchObject([{ kind: "unverified-write", blocks: false }]);
+    } finally {
+      await close();
+    }
+  });
+
   it("fails an approved bid FODS refuses, and leaves the player out of the plan for a while", async () => {
     const { db, close } = await setup();
     try {

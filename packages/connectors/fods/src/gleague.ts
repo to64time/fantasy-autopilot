@@ -210,17 +210,22 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (!before.budget) return { outcome: "failed", posted: false, playerId: row.id, reason: "FODS's G-League budget table could not be read on the page; nothing was posted" };
   if (input.amount > before.budget.available) return { outcome: "failed", posted: false, playerId: row.id, reason: `FODS shows $${before.budget.available.toLocaleString("en-US")} available, under $${input.amount.toLocaleString("en-US")}; nothing was posted` };
   let reply;
+  let noAnswer: string | undefined;
   try {
     reply = await browser.postForm(GLEAGUE_BID_URL, { player_id: row.id, team_id: input.ownTeamId, amount: String(input.amount) }, "multipart");
   } catch (e) {
-    // It may have left: the re-read below is the only word on it, never a second post.
-    reply = { html: JSON.stringify({ error: `no answer: ${(e as Error).message.slice(0, 200)}` }), finalUrl: GLEAGUE_BID_URL, status: 0, fetchedAt: new Date() };
+    // The write gate refused it: nothing left.
+    if (e instanceof ForbiddenWriteError) throw e;
+    // It may have left: the re-read below is the only word on it, never a second post, and no answer is no refusal
+    // (audit B-01: it was told as "FODS refused the bid", nothing sent, while the money could be committed on FODS).
+    noAnswer = (e as Error).message.slice(0, 200);
+    reply = { html: "", finalUrl: GLEAGUE_BID_URL, status: 0, fetchedAt: new Date() };
   }
   // FODS answers JSON: {"message":"Bid placed"} or {"error":"..."} (e.g. "that player has already been won": a released
-  // two-way stays won and cannot be bid on again, Dec 6 2026).
+  // two-way stays won and cannot be bid on again, Dec 6 2026). Only FODS's own error is a refusal.
   let answer: { error?: string; message?: string } | undefined;
   try {
-    answer = JSON.parse(reply.html) as { error?: string; message?: string };
+    answer = noAnswer === undefined ? (JSON.parse(reply.html) as { error?: string; message?: string }) : undefined;
   } catch {
     answer = undefined;
   }
@@ -229,7 +234,8 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (now && ours(now.row) && now.row.high === input.amount) {
     return { outcome: "confirmed", posted: true, playerId: row.id, amount: input.amount, ...(now.row.expires ? { expires: now.row.expires } : {}), verifiedAt: new Date(), note: `the re-read shows the Hawks leading at $${input.amount.toLocaleString("en-US")}${now.row.expires ? ` until ${now.row.expires}` : ""}` };
   }
-  const reason = answer?.error ? `FODS refused the bid: ${answer.error}` : now ? `the re-read shows ${now.row.leader ?? "no leader"} at $${now.row.high.toLocaleString("en-US")}, not the Hawks at $${input.amount.toLocaleString("en-US")}` : "the re-read did not show the player";
+  const reread = now ? `the re-read shows ${now.row.leader ?? "no leader"} at $${now.row.high.toLocaleString("en-US")}, not the Hawks at $${input.amount.toLocaleString("en-US")}` : "the re-read did not show the player";
+  const reason = answer?.error ? `FODS refused the bid: ${answer.error}` : noAnswer !== undefined ? `unverified: the bid may have reached FODS, but no answer came back (${noAnswer}), and ${reread}; check FODS's G-League page (nothing will be sent again)` : reread;
   return { outcome: "failed", posted: !answer?.error, playerId: row.id, reason, detail: { status: reply.status, answer: reply.html.slice(0, 300) } };
 }
 

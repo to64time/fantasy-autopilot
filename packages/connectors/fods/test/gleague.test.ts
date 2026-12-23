@@ -157,6 +157,23 @@ describe("placeGleagueBid", () => {
     }
   });
 
+  it("a post that got no answer is sent and unverified, never \"FODS refused the bid\" (audit B-01)", async () => {
+    const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, () => {
+      throw new Error("timeout after 15000 ms");
+    });
+    const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
+    expect(r).toMatchObject({ outcome: "failed", posted: true });
+    expect(r.outcome === "failed" ? r.reason : "").toMatch(/^unverified: the bid may have reached FODS, but no answer came back \(timeout after 15000 ms\)/);
+    expect(r.outcome === "failed" ? r.reason : "").not.toMatch(/refused/);
+    expect(b.posts).toHaveLength(1);
+    // FODS took it after all: the re-read shows the Hawks leading at the amount, so it is confirmed.
+    const took = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, (_u, _b, pages) => {
+      pages.set(gleagueFaUrl("Tobi Lawal"), lawalLed(1_000));
+      throw new Error("socket hang up");
+    });
+    expect(await placeGleagueBid(took, { ...bid, name: "Tobi Lawal", amount: 1_000 })).toMatchObject({ outcome: "confirmed", posted: true });
+  });
+
   it("calls a post the re-read does not show a failure that may have reached FODS", async () => {
     const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawal }, () => JSON.stringify({ message: "Bid placed" }));
     const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });

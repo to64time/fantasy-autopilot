@@ -93,6 +93,9 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   still leave him alone. Every "let go" says why in true words (`pendingDetail`), never "a bid waits for Kyle" unless one does.
 - **Never over the Hawks' own lead** (X-15): when the page shows the Hawks on top at any amount, the bid is confirmed
   with nothing posted (a bid over their own lead only spends more and restarts the 24 hours).
+- **A bid post with no answer is sent and unverified** (B-01), like the waive, the offer and the two-way switch: unless
+  the re-read shows the Hawks leading at the amount, the row fails with `posted: true` and a non-blocking
+  `unverified-write` exception, and the push says to check FODS. Only FODS's own error is "FODS refused the bid".
 
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
