@@ -282,7 +282,7 @@ function OfferAnswer({ o, l, rows, repliesRun }: { o: Incoming; l: RegisteredLea
     return (
       <div className="stack-sm">
         <span className="muted" style={{ fontSize: 13 }}>{decision === "accept" ? "Accept" : "Reject"} · {statusLabel(open.status)}</span>
-        <DecisionButtons actionId={open.id} status={open.status} executable={repliesRun} back={`/l/${l.id}/trades`} />
+        <DecisionButtons actionId={open.id} status={open.status} type={open.type} executable={repliesRun} back={`/l/${l.id}/trades`} />
       </div>
     );
   }

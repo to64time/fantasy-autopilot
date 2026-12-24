@@ -6,6 +6,15 @@ entries as they were written.
 
 ---
 
+## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
+- Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
+  Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
+  free-agent offers, drops); `@fa/notify` makes every Approve alert say `secondTap` (Slack's confirm dialog, ntfy opens
+  the link's page); the worker sets it from the rows' types (`secondTapFor`); the site's buttons open the second step
+  and `decideFromSite` refuses an Approve without it; the link's page says so. `two_way` and `restructure` stay one
+  tap (the card named messages, bids, offers and drops). `pnpm check` 357 files, 3,689 pass.
+- Waits on his merge and one jobs deploy; Slack messages sent before it keep one tap until they expire.
+
 ## Session 6y, continued (Gwinnett's money plan on the baseball model's batches 1 and 2) — Thu Dec 24, 2026, about 10:30-11:15 AM PST: the branch `claude/project-thread-iawaib`, restarted from main 0836a1c
 - PR #303 (this rerun) merged Dec 24 on Kyle's card "Merge now" (10:54 AM PST), after main's PR 299 (the one-page
   handoff kept; only its Gwinnett line and the deploy line name #303). Live with the next jobs deploy.

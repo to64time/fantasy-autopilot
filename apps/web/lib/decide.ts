@@ -8,7 +8,7 @@
  * (`canRunType`), Done / Skip (made by hand) otherwise. An Approve of a type off the ladder is refused here too: it used
  * to put the row in `submitted`, where the executor's ladder check stopped it and held the whole league.
  */
-import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/core";
+import { type ActionType, type ApprovalDecision, executionPolicy, needsSecondTap } from "@fa/core";
 import { type Db, type LeagueSettings, UNDO_DONE_HOURS, actions, applyDecision, settingsInForce, transition, undoDone } from "@fa/db";
 import { eq, inArray } from "drizzle-orm";
 import { statusLabel, when } from "./format";
@@ -79,7 +79,18 @@ export function refusedText(refused: ReadonlyArray<{ text: string }>): string {
   return refused.length === 1 ? reasons : `${refused.length} moves not approved. ${reasons}`;
 }
 
-export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision; now?: Date }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
+/**
+ * The answer to an Approve of a move that asks twice (audit U-09) when the post did not come from "Yes, send it": a page
+ * opened before the second tap shipped, or a form that skipped it. Nothing is sent and the row stays waiting.
+ */
+export const SECOND_TAP_MISSING = "Not sent yet: this move can't be taken back, so Approve asks twice. Tap Approve, then Yes, send it.";
+
+/**
+ * One decision from the site's buttons. `confirmed` is the second tap's "Yes, send it" (`confirm=yes`): an Approve of
+ * a move that cannot be taken back (`@fa/core` needsSecondTap) goes ahead only with it (audit U-09; Kyle's card Dec 24
+ * 2026, "Add a second tap").
+ */
+export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision; now?: Date; confirmed?: boolean }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
   const [row] = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt }).from(actions).where(eq(actions.id, input.actionId));
   if (!row) return { ok: false, text: "That move no longer exists." };
   const waiting = row.status === "proposed" || row.status === "awaiting_approval";
@@ -87,6 +98,7 @@ export async function decideFromSite(db: Db, input: { actionId: string; decision
   if (input.decision === "approve") {
     const { refused } = await screenDecision(db, [row.id], "approve", input.now ?? new Date());
     if (refused[0]) return { ok: false, text: refused[0].text };
+    if (waiting && needsSecondTap(row.type) && !input.confirmed) return { ok: false, text: SECOND_TAP_MISSING };
   }
   if (waiting && input.decision === "done") {
     // Made by hand from the site: the row becomes a by-hand move first (the only status Done takes), then done.
