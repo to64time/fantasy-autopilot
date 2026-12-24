@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 7o, continued (PR #301 live; Reject on a bid means "not at this price") — Thu Dec 24, 2026, about 10:15-11:15 AM PST: the branch `claude/project-thread-fw7vcs`, restarted from main 0836a1c
+- Kyle's card "Merge and deploy from my PC" (10:14 AM PST). The Python tests were run again on the PR's main merge
+  (09c13b9: main had added only `mlb/` and docs), then PR #301 was merged (main 80b4735). Since the last deploy
+  (3fba538) the jobs had gained only #301: no lockfile, migration or task change. The deploy ran as one PowerShell line
+  he pasted at 10:18 AM PST (`fa-deploy`: fetch main, detach on it, deploy only if HEAD contains 80b4735; no loop
+  restart, the Yahoo side unchanged). A read-only check on his PC: `fa-deploy` clean at 80b4735, the deploy process
+  gone by 10:20:49, the 10:15 `scans-dispatch` run the first on **20261224.1**, clean. Trigger.dev's CLI 4.9.10 reads
+  no deployments; `runs list` gives each run's version and `runs get <id>` its error. The four `baseball-moves` runs
+  that failed Dec 23 11:10-11:55 AM PST were the FODS sign-in hold (`FodsSignInHeldError`), cleared that noon.
+- PR 302 (the baseball model's batch 2) merged after the deploy (main 0836a1c) and needs one of its own. That thread
+  and the audit thread were told: the same line deploys any main containing 80b4735.
+- Kyle's card "Not at this price" (10:36 AM PST) on audit U-07. `planOffseasonMoves` no longer drops a target he turned
+  down. He is not lost, so no backup opens for him, and he holds his place in the budget. He is read every morning and
+  on each watch pass (`readOffseasonMarket` lost its skip list; the watch's `out` no longer holds him). A proposal at the
+  same years and AAV (to the $10,000 the ask shows) is held as "you turned down ...: asked again only if the price
+  changes" (`turnedDownAt`). Any other price is asked. `bidsOut` counts a bid of his that is out even after a later
+  Reject. `REJECT_MEANS` on every ask and push now says it. Tests: the planner (same price, a rival's bid moves it, a
+  second Reject, past the walk-away, other years, a planner withdrawal, `bidsOut`) and the worker's run (Reject on the
+  site, the next morning's read, the raise at a new price).
+
 ## Session 6t, part 4 (the deadline plan on the Dec 24 model) — Thu Dec 24, 2026, about 10:35-11 AM PST: the branch `claude/project-thread-l8csee`
 - The plan went live with the Dec 21 PC deploy (20261222.1, main c32b14b): first build and push "Gwinnett deadline plan
   is on" Dec 21 8:26 PM PST (Slack); the Dec 22 9:01 AM build changed nothing and pushed nothing.
