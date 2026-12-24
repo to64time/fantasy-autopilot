@@ -6,13 +6,14 @@ scoring reading. `write()` puts the league table (CSV), Gwinnett's table and a J
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fods, idmaps, lines as L, pt as PT, scoring, value as V
+from . import fods, idmaps, lines as L, pt as PT, ros as ROS, scoring, value as V
 from .http import atomic_open, PoliteClient, write_atomic
 
 
@@ -31,7 +32,7 @@ class Run:
 def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", rosters: str | None = None,
             projections: dict | None = None, people=None) -> Run:
     if projections is None:
-        data, ppl = L.load(client, [season - 3, season - 2, season - 1], (1, 11))
+        data, ppl = L.load(client, [season - 3, season - 2, season - 1], PT.levels())
         projections = PT.project(client, data, ppl, season)
     fp, teams, meta = fods.load_rosters(rosters)
     if people is None:
@@ -69,10 +70,14 @@ def _m(x: float | None) -> str:
 
 COLUMNS = ["rank", "name", "fantasy_team", "mlb_team", "roster_status", "age", "role", "eligible", "slot",
            "pts", "par", "value_m", "salary_m", "status", "surplus_m", "dyn_compete_m", "dyn_retool_m",
-           "dyn_rebuild_m", "talent_retool_m", "pa", "ip", "gs", "qs", "contract", "mlbam_id", "fods_id"]
+           "dyn_rebuild_m", "talent_retool_m", "pa", "ip", "gs", "qs", "contract", "mlbam_id", "fods_id",
+           "bat_per_pa", "core_per_out", "pts_per_pa", "pts_per_out", "outs_per_start"]
 
 
 def rows(run: Run) -> list[dict]:
+    # The preseason rates the in-season blend starts from (`ros.py`, studies/PREREG-model-v5.md stage 5): batting
+    # points per PA and core points (quality starts out) per out, for the day rates (`pnpm baseball:rates`).
+    rs = scoring.variant(scoring.load_ruleset(), run.variant)
     out = []
     ranked = sorted(run.players, key=lambda p: -(p.y1.value if p.proj else -1))
     for i, p in enumerate(ranked, 1):
@@ -106,8 +111,37 @@ def rows(run: Run) -> list[dict]:
                                  if y >= run.season) if p.fods else "",
             "mlbam_id": p.mlbam_id or "",
             "fods_id": p.fods.fods_id if p.fods else "",
+            **_preseason_rates(pr, rs),
         })
     return out
+
+
+NOMINAL_PA, NOMINAL_OUTS = 100.0, 30.0
+
+
+def _preseason_rates(pr, rs) -> dict:
+    """The rates the day rates are made of, unrounded by the playing time (a player projected for a few PA or a part
+    of a start still gets his true rate): batting and all points per PA, core and all points per out, outs per start.
+    A player the playing time leaves at 0 PA (0 outs) gets them from his projected rates on a nominal line, so a
+    call-up still has a rate in the lineup."""
+    if pr is None:
+        return {k: "" for k in ("bat_per_pa", "core_per_out", "pts_per_pa", "pts_per_out", "outs_per_start")}
+    from . import project as P
+
+    shell = copy.copy(pr)
+    if not (pr.hitter and pr.hitter.get("b_pa", 0) > 0) and pr.hit_rates:
+        shell.hitter = P.hitter_line(pr.hit_rates, NOMINAL_PA)
+    if not (pr.pitcher and pr.pitcher.get("p_outs", 0) > 0) and pr.pit_rates:
+        shell.pitcher = P.pitcher_line(pr.pit_rates, NOMINAL_OUTS, pr.start_share, pr.ip_per_gs)
+    pre = ROS.preseason(shell, rs)
+    h = shell.hitter if shell.hitter and shell.hitter.get("b_pa", 0) > 0 else None
+    p = shell.pitcher if shell.pitcher and shell.pitcher.get("p_outs", 0) > 0 else None
+    pr = shell
+    return {"bat_per_pa": round(pre["H"][1], 4) if "H" in pre else "",
+            "core_per_out": round(pre["P"][1], 4) if "P" in pre else "",
+            "pts_per_pa": round(rs.score(h) / h["b_pa"], 4) if h else "",
+            "pts_per_out": round(rs.score(p) / p["p_outs"], 4) if p else "",
+            "outs_per_start": round(3 * pr.ip_per_gs, 2) if p and pr.ip_per_gs else ""}
 
 
 def write(run: Run, out_dir: str | Path) -> dict[str, Path]:

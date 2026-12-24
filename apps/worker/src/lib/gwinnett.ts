@@ -48,9 +48,9 @@ import {
 } from "@fa/connector-fods";
 import { executionPolicy, isKyleActor, kyleApproved, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type EndingEvent, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, rejectedByKyle, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
-import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
+import { type MlbWhere, easternDay, ilStandings, ilStates, mlbPeopleUrl, mlbScheduleUrl, mlbSeasonStatsUrl, mlbTeamId, mlbTransactionsUrl, parseMlbPeople, parseMlbRosterEvents, parseMlbSchedule, parseMlbSeasonStats, playableGames, saveSnapshot, type TeamDay, teamDays } from "@fa/ingest";
 import { MLB_VALUES_FILE, parseMlbValuesFile } from "@fa/planner/mlb-strength";
-import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type LineupPage, lineupPushText, parseDayRatesFile, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
+import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type InSeasonModel, type LineupPage, inSeasonRates, lineupPushText, parseDayRatesFile, planBaseballLineup, rateFor, readDayRates, replanLineup } from "@fa/planner/mlb-lineup";
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -111,6 +111,12 @@ export interface GwinnettLineupConfig {
    * reader's lock and injury signs were never seen on a real page).
    */
   gameDayCapture?: string | null;
+  /**
+   * The in-season blend (studies/PREREG-model-v5.md stage 5; mlb/models/ros-v1.json): with `on`, each regular-season
+   * run reads MLB's season stats in its MLB connection and moves the day rates by the season so far (`inSeasonRates`).
+   * Needs a day-rates file with the preseason rates (made Dec 23 2026 on); an older file's rows keep their rates.
+   */
+  inSeason?: InSeasonModel & { on: boolean };
 }
 
 export function gwinnettLineupConfig(read: () => string = () => readFileSync(repoFile("leagues/baseball/lineups.json"), "utf8"), money: (season: number) => GwinnettMoney = gwinnettMoneyInForce): GwinnettLineupConfig {
@@ -512,7 +518,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   if (inSpringWindow(cfg, date)) return runGwinnettSpring(db, deps, cfg, date, book);
   if (!inRegularSeason(cfg, date)) return { date, note: `${date} is not a regular-season day (${cfg.regularSeason.start} to ${cfg.regularSeason.end}): nothing read` };
   const ruleset = deps.ruleset ?? gwinnettRuleset(cfg);
-  const rates = gwinnettRates(cfg);
+  let rates = gwinnettRates(cfg);
 
   // MLB first (one connection): an off day opens no FODS browser. In the morning, MLB's moves; every run, where MLB
   // has each player Gwinnett had at the last read (the same connection: no Browserless unit more), so the lineup
@@ -533,14 +539,26 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
   // Tomorrow's schedule, in the morning (audit D-21): a game before the 8:30 run plus the lead gets a run before it.
   const tomorrow = nextDay(date);
   const tomorrowUrl = deps.kind === "morning" && inRegularSeason(cfg, tomorrow) ? mlbScheduleUrl(tomorrow) : undefined;
+  // The season so far, for the in-season blend (the same connection), once a game has been played.
+  const ytdUrls = cfg.inSeason?.on && date > cfg.regularSeason.start ? ([mlbSeasonStatsUrl(cfg.season, "hitting"), mlbSeasonStatsUrl(cfg.season, "pitching")] as const) : undefined;
   const urls = [
     mlbScheduleUrl(date),
     ...(txUrl ? [txUrl] : []),
     ...(peopleUrl ? [peopleUrl] : []),
     ...(pUrls ? [pUrls.splits, ...(deps.kind === "morning" ? [pUrls.range] : [])] : []),
     ...(tomorrowUrl ? [tomorrowUrl] : []),
+    ...(ytdUrls ?? []),
   ];
   const got = await deps.fetchJsons(urls);
+  if (ytdUrls && cfg.inSeason) {
+    try {
+      const [h, p] = ytdUrls.map((u) => got.find((g) => g.url === u));
+      if (!h?.json || !p?.json) throw new Error(h?.error ?? p?.error ?? "no answer");
+      rates = inSeasonRates(rates, { asOf: date, hitting: parseMlbSeasonStats(h.json, "hitting"), pitching: parseMlbSeasonStats(p.json, "pitching") }, cfg.inSeason, ruleset);
+    } catch (e) {
+      deps.warn?.("gwinnett in season: MLB's season stats were not read; the day rates are the preseason ones this run", { error: (e as Error).message });
+    }
+  }
   const schedule = got.find((g) => g.url === urls[0]);
   if (!schedule?.json) throw new Error(`MLB's schedule was not read: ${schedule?.error ?? "no answer"}`);
   const games = playableGames(parseMlbSchedule(schedule.json, date));

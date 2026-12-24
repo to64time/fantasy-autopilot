@@ -1,0 +1,299 @@
+{
+ "copyright": "Copyright 2026 MLB Advanced Media, L.P.  Use of any content on this page acknowledges agreement to the terms posted here http://gdx.mlb.com/components/copyright.txt",
+ "stats": [
+  {
+   "type": {
+    "displayName": "season"
+   },
+   "group": {
+    "displayName": "hitting"
+   },
+   "exemptions": [],
+   "splits": [
+    {
+     "season": "2026",
+     "stat": {
+      "age": 31,
+      "gamesPlayed": 139,
+      "groundOuts": 117,
+      "airOuts": 115,
+      "runs": 89,
+      "doubles": 26,
+      "triples": 4,
+      "homeRuns": 30,
+      "strikeOuts": 152,
+      "baseOnBalls": 81,
+      "intentionalWalks": 16,
+      "hits": 144,
+      "hitByPitch": 7,
+      "avg": ".275",
+      "atBats": 523,
+      "obp": ".377",
+      "slg": ".512",
+      "ops": ".889",
+      "caughtStealing": 3,
+      "stolenBases": 11,
+      "stolenBasePercentage": ".786",
+      "caughtStealingPercentage": ".214",
+      "groundIntoDoublePlay": 9,
+      "numberOfPitches": 2356,
+      "plateAppearances": 618,
+      "totalBases": 268,
+      "rbi": 81,
+      "leftOnBase": 174,
+      "sacBunts": 0,
+      "sacFlies": 5,
+      "babip": ".329",
+      "groundOutsToAirouts": "1.02",
+      "catchersInterference": 2,
+      "atBatsPerHomeRun": "17.43"
+     },
+     "team": {
+      "id": 119,
+      "name": "Los Angeles Dodgers",
+      "link": "/api/v1/teams/119"
+     },
+     "player": {
+      "id": 660271,
+      "fullName": "Shohei Ohtani",
+      "link": "/api/v1/people/660271",
+      "firstName": "Shohei",
+      "lastName": "Ohtani",
+      "nameSlug": "shohei-ohtani-660271"
+     },
+     "league": {
+      "id": 104,
+      "name": "NL",
+      "link": "/api/v1/league/104"
+     },
+     "sport": {
+      "id": 1,
+      "link": "/api/v1/sports/1",
+      "abbreviation": "MLB"
+     },
+     "numTeams": 1,
+     "rank": 97,
+     "position": {
+      "code": "10",
+      "name": "Designated Hitter",
+      "type": "Hitter",
+      "abbreviation": "DH"
+     }
+    },
+    {
+     "season": "2026",
+     "stat": {
+      "age": 27,
+      "gamesPlayed": 111,
+      "groundOuts": 104,
+      "airOuts": 123,
+      "runs": 63,
+      "doubles": 11,
+      "triples": 2,
+      "homeRuns": 27,
+      "strikeOuts": 65,
+      "baseOnBalls": 78,
+      "intentionalWalks": 15,
+      "hits": 110,
+      "hitByPitch": 1,
+      "avg": ".275",
+      "atBats": 400,
+      "obp": ".393",
+      "slg": ".515",
+      "ops": ".908",
+      "caughtStealing": 3,
+      "stolenBases": 9,
+      "stolenBasePercentage": ".750",
+      "caughtStealingPercentage": ".250",
+      "groundIntoDoublePlay": 7,
+      "numberOfPitches": 1872,
+      "plateAppearances": 482,
+      "totalBases": 206,
+      "rbi": 68,
+      "leftOnBase": 140,
+      "sacBunts": 0,
+      "sacFlies": 2,
+      "babip": ".268",
+      "groundOutsToAirouts": "0.85",
+      "catchersInterference": 1,
+      "atBatsPerHomeRun": "14.82"
+     },
+     "team": {
+      "id": 121,
+      "name": "New York Mets",
+      "link": "/api/v1/teams/121"
+     },
+     "player": {
+      "id": 665742,
+      "fullName": "Juan Soto",
+      "link": "/api/v1/people/665742",
+      "firstName": "Juan",
+      "lastName": "Soto",
+      "nameSlug": "juan-soto-665742"
+     },
+     "league": {
+      "id": 104,
+      "name": "NL",
+      "link": "/api/v1/league/104"
+     },
+     "sport": {
+      "id": 1,
+      "link": "/api/v1/sports/1",
+      "abbreviation": "MLB"
+     },
+     "numTeams": 1,
+     "rank": 98,
+     "position": {
+      "code": "7",
+      "name": "Outfielder",
+      "type": "Outfielder",
+      "abbreviation": "LF"
+     }
+    },
+    {
+     "season": "2026",
+     "stat": {
+      "age": 32,
+      "gamesPlayed": 141,
+      "groundOuts": 155,
+      "airOuts": 186,
+      "runs": 78,
+      "doubles": 31,
+      "triples": 3,
+      "homeRuns": 22,
+      "strikeOuts": 86,
+      "baseOnBalls": 51,
+      "intentionalWalks": 5,
+      "hits": 140,
+      "hitByPitch": 6,
+      "avg": ".249",
+      "atBats": 562,
+      "obp": ".316",
+      "slg": ".432",
+      "ops": ".748",
+      "caughtStealing": 0,
+      "stolenBases": 4,
+      "stolenBasePercentage": "1.000",
+      "caughtStealingPercentage": ".000",
+      "groundIntoDoublePlay": 6,
+      "numberOfPitches": 2263,
+      "plateAppearances": 624,
+      "totalBases": 243,
+      "rbi": 76,
+      "leftOnBase": 187,
+      "sacBunts": 0,
+      "sacFlies": 5,
+      "babip": ".257",
+      "groundOutsToAirouts": "0.83",
+      "catchersInterference": 0,
+      "atBatsPerHomeRun": "25.54"
+     },
+     "team": {
+      "id": 109,
+      "name": "Arizona Diamondbacks",
+      "link": "/api/v1/teams/109"
+     },
+     "player": {
+      "id": 606466,
+      "fullName": "Ketel Marte",
+      "link": "/api/v1/people/606466",
+      "firstName": "Ketel",
+      "lastName": "Marte",
+      "nameSlug": "ketel-marte-606466"
+     },
+     "league": {
+      "id": 104,
+      "name": "NL",
+      "link": "/api/v1/league/104"
+     },
+     "sport": {
+      "id": 1,
+      "link": "/api/v1/sports/1",
+      "abbreviation": "MLB"
+     },
+     "numTeams": 1,
+     "rank": 229,
+     "position": {
+      "code": "4",
+      "name": "Second Base",
+      "type": "Infielder",
+      "abbreviation": "2B"
+     }
+    },
+    {
+     "season": "2026",
+     "stat": {
+      "age": 34,
+      "gamesPlayed": 66,
+      "groundOuts": 46,
+      "airOuts": 50,
+      "runs": 45,
+      "doubles": 10,
+      "triples": 0,
+      "homeRuns": 18,
+      "strikeOuts": 85,
+      "baseOnBalls": 43,
+      "intentionalWalks": 5,
+      "hits": 57,
+      "hitByPitch": 2,
+      "avg": ".241",
+      "atBats": 237,
+      "obp": ".360",
+      "slg": ".511",
+      "ops": ".871",
+      "caughtStealing": 3,
+      "stolenBases": 5,
+      "stolenBasePercentage": ".625",
+      "caughtStealingPercentage": ".375",
+      "groundIntoDoublePlay": 9,
+      "numberOfPitches": 1217,
+      "plateAppearances": 285,
+      "totalBases": 121,
+      "rbi": 41,
+      "leftOnBase": 85,
+      "sacBunts": 0,
+      "sacFlies": 1,
+      "babip": ".289",
+      "groundOutsToAirouts": "0.92",
+      "catchersInterference": 2,
+      "atBatsPerHomeRun": "13.17"
+     },
+     "team": {
+      "id": 147,
+      "name": "New York Yankees",
+      "link": "/api/v1/teams/147"
+     },
+     "player": {
+      "id": 592450,
+      "fullName": "Aaron Judge",
+      "link": "/api/v1/people/592450",
+      "firstName": "Aaron",
+      "lastName": "Judge",
+      "nameSlug": "aaron-judge-592450"
+     },
+     "league": {
+      "id": 103,
+      "name": "AL",
+      "link": "/api/v1/league/103"
+     },
+     "sport": {
+      "id": 1,
+      "link": "/api/v1/sports/1",
+      "abbreviation": "MLB"
+     },
+     "numTeams": 1,
+     "rank": 285,
+     "position": {
+      "code": "9",
+      "name": "Outfielder",
+      "type": "Outfielder",
+      "abbreviation": "RF"
+     }
+    }
+   ],
+   "splitsTiedWithOffset": [],
+   "splitsTiedWithLimit": [],
+   "playerPool": "ALL"
+  }
+ ]
+}

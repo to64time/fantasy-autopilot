@@ -69,6 +69,12 @@ export interface DayRate {
   sp?: { perStart: number };
   /** Relief: points per appearance, and the share of his club's games he pitches in. */
   rp?: { perApp: number; appRate: number };
+  /**
+   * The preseason rate the in-season blend starts from (`in-season.ts`, studies/PREREG-model-v5.md stage 5): batting
+   * points per PA (a hitter) or core points per out (a pitcher: quality starts out), and the PA or outs in one unit of
+   * his day rate (a start, an appearance). Only in a file made from values tables that carry it (Dec 23 2026 on).
+   */
+  pre?: { rate: number; unit: number };
 }
 
 /** The rates file (`leagues/baseball/day-rates-<season>.json`): compact rows, one per player. */
@@ -82,6 +88,8 @@ export interface DayRatesFile {
   rows: ReadonlyArray<readonly (string | number | null)[]>;
 }
 export const DAY_RATE_COLUMNS = ["fodsId", "mlbam", "name", "role", "eligible", "pts", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"] as const;
+/** Columns a newer file adds and an older one lacks (read when present): the in-season blend's preseason rate. */
+export const IN_SEASON_COLUMNS = ["preRate", "preUnit"] as const;
 
 const DAY_RATES_SHAPE = z
   .object({
@@ -121,6 +129,13 @@ export interface ValuesRow {
   gs?: string | number;
   mlbam_id?: string | number;
   fods_id?: string;
+  /** The preseason rates (values tables from Dec 23 2026 on): batting points per PA, core points per out. */
+  bat_per_pa?: string | number;
+  core_per_out?: string | number;
+  /** All points per PA / per out and outs per start, unrounded by the playing time (same tables). */
+  pts_per_pa?: string | number;
+  pts_per_out?: string | number;
+  outs_per_start?: string | number;
 }
 
 const num = (x: unknown): number | undefined => {
@@ -129,11 +144,14 @@ const num = (x: unknown): number | undefined => {
 };
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
 /**
  * One values row → day rates. A hitter: projected points over his projected starts (plate appearances / 4.2), starts
  * over 162 for the share. A starter: points over projected starts. A reliever: points over appearances (innings / 1.0),
- * appearances over 162. A row with no playing time gives nothing.
+ * appearances over 162. A row with no playing time gives nothing. A row with the unrounded rates (values tables from
+ * Dec 23 2026 on) takes the per-start and per-appearance points from them: points per PA × 4.2, points per out × his
+ * outs per start (so a starter projected for part of a start keeps a rate), points per out × 3 a relief inning.
  */
 export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
   const pts = num(row.pts);
@@ -148,18 +166,30 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
     pts: r2(pts),
   };
   if (role === "H") {
-    const pa = num(row.pa);
-    if (!pa || pa <= 0) return undefined;
+    const pa = Math.max(0, num(row.pa) ?? 0);
+    const bat = num(row.bat_per_pa);
+    const ppa = num(row.pts_per_pa);
+    // A hitter the playing time leaves at 0 PA keeps his per-start rate when the table carries it (start rate 0): a
+    // call-up in season then has a rate for the lineup and the in-season blend to work on.
+    if (pa <= 0 && ppa === undefined) return undefined;
     const starts = pa / PA_PER_START;
-    return { ...base, role: "H", hit: { perStart: r2(pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) } };
+    return { ...base, role: "H", hit: { perStart: r2(ppa !== undefined ? ppa * PA_PER_START : pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) }, ...(bat !== undefined ? { pre: { rate: r4(bat), unit: PA_PER_START } } : {}) };
   }
   const gs = num(row.gs) ?? 0;
   const ip = num(row.ip) ?? 0;
   const slot = (row.slot ?? "").toUpperCase();
-  if ((role === "SP" || slot === "SP") && gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
-  if ((role === "RP" || slot === "RP") && ip > 0) {
-    const apps = Math.max(1, ip / RELIEF_IP_PER_APP);
-    return { ...base, role: "RP", rp: { perApp: r2(pts / apps), appRate: r3(Math.min(0.6, apps / SEASON_GAMES)) } };
+  const core = num(row.core_per_out);
+  const ppo = num(row.pts_per_out);
+  const ops = num(row.outs_per_start);
+  if (role === "SP" || slot === "SP") {
+    if (ppo !== undefined && ops !== undefined && ops > 0) return { ...base, role: "SP", sp: { perStart: r2(ppo * ops) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: r2(ops) } } : {}) };
+    if (gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
+  }
+  // A reliever the playing time leaves at 0 innings keeps his rate when the table carries it (appearance rate 0).
+  if ((role === "RP" || slot === "RP") && (ip > 0 || ppo !== undefined)) {
+    const apps = ip / RELIEF_IP_PER_APP;
+    const perApp = ppo !== undefined ? ppo * 3 * RELIEF_IP_PER_APP : pts / Math.max(1, apps);
+    return { ...base, role: "RP", rp: { perApp: r2(perApp), appRate: r3(Math.min(0.6, Math.max(ip > 0 ? 1 : 0, apps) / SEASON_GAMES)) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: 3 * RELIEF_IP_PER_APP } } : {}) };
   }
   return undefined;
 }
@@ -169,10 +199,10 @@ export function dayRatesFile(rows: readonly ValuesRow[], meta: { version: string
   for (const row of rows) {
     const d = dayRateFromValues(row);
     if (!d || (!d.fodsId && !d.mlbam)) continue;
-    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.role ?? null, d.eligible?.join(",") ?? null, d.pts ?? null, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null]);
+    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.role ?? null, d.eligible?.join(",") ?? null, d.pts ?? null, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null, d.pre?.rate ?? null, d.pre?.unit ?? null]);
   }
   out.sort((a, b) => String(a[2]).localeCompare(String(b[2])));
-  return { ...meta, columns: DAY_RATE_COLUMNS, rows: out };
+  return { ...meta, columns: [...DAY_RATE_COLUMNS, ...IN_SEASON_COLUMNS], rows: out };
 }
 
 export interface DayRates {
@@ -184,6 +214,8 @@ export interface DayRates {
   byMlbam: Map<number, DayRate>;
   /** By name (lowercase, accents off), only names held by one player: the last resort for a row the others miss. */
   byName: Map<string, DayRate>;
+  /** Set once the in-season blend has moved the rates (`inSeasonRates`): its model and the season stats' day. */
+  inSeason?: { model: string; asOf: string; changed: number };
 }
 
 export function nameKey(name: string): string {
@@ -197,6 +229,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
     return i;
   };
   const [iF, iM, iN, iRole, iE, iP, iH, iS, iSp, iRp, iA] = DAY_RATE_COLUMNS.map(col);
+  const [iPre, iUnit] = IN_SEASON_COLUMNS.map((c) => file.columns.indexOf(c));
   const byFods = new Map<string, DayRate>();
   const byMlbam = new Map<number, DayRate>();
   const names = new Map<string, DayRate[]>();
@@ -211,6 +244,8 @@ export function readDayRates(file: DayRatesFile): DayRates {
     const role = row[iRole!];
     const elig = row[iE!];
     const pts = num(row[iP!]);
+    const pre = iPre! >= 0 ? num(row[iPre!]) : undefined;
+    const unit = iUnit! >= 0 ? num(row[iUnit!]) : undefined;
     const d: DayRate = {
       name: String(row[iN!] ?? ""),
       ...(typeof role === "string" && role ? { role } : {}),
@@ -221,6 +256,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
       ...(h !== undefined && sr !== undefined ? { hit: { perStart: h, startRate: sr } } : {}),
       ...(sp !== undefined ? { sp: { perStart: sp } } : {}),
       ...(rp !== undefined && ar !== undefined ? { rp: { perApp: rp, appRate: ar } } : {}),
+      ...(pre !== undefined && unit !== undefined ? { pre: { rate: pre, unit } } : {}),
     };
     if (d.fodsId) byFods.set(d.fodsId, d);
     if (d.mlbam) byMlbam.set(d.mlbam, d);
@@ -497,3 +533,5 @@ export function lineupPushText(plan: BaseballLineupPlan, opts: { saved: boolean;
   shown.push(`Projected ${plan.total} pts${gain > 0 ? ` (+${gain})` : ""}`);
   return { title, body: shown.join("\n") };
 }
+
+export { battingPoints, blendRate, corePoints, inSeasonRates, type InSeasonModel, type YearToDate } from "./in-season";

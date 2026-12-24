@@ -982,7 +982,19 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   delta method on league-relative rates; `pt.project` names the adopted curves (`mlb/models/aging-v1.json`) on each
   projection (`Projection.later_aging`) and `value.season_lines` ages the later seasons by them (`FA_MLB_AGING=flat`:
   the flat rule); the summary says `later_aging`. `parks.py` (park and Triple-A league factors) and quality starts v2
-  (`qs.fit_v2`) were tested and not adopted: only the study calls them. **The offseason planner** (Session 6k, Dec 10 2026;
+  (`qs.fit_v2`) were tested and not adopted: only the study calls them. **Model v5** (Dec 23 2026,
+  `docs/BASEBALL-MODEL-V5.md`, `mlb/studies/PREREG-model-v5.md`): `project.DOUBLE_A` ("off" / "add" / "all") puts
+  Double-A lines (sport 12) in the records at `AA_WEIGHT` 0.36 with chained factors (`mle_factors(upper, lower)`,
+  `_double_a_context`) and a three-way regression target; `pt.project` sets "all" when `project.double_a_in_use()`
+  (the three `DOUBLE_A_FILES`, `FA_MLB_AA`) and the lines hold Double-A (`pt.levels()` in every tool's load), and
+  `load_pitcher_model` / `load_hitter_model` then read the `-aa` refits. A playing-time fit records the features it was
+  made on (`fit_hurdle(..., names)`, `FEATURES_AA`, `SPRING_FEATURES`; `basis` adds d0-d2 with hinges and the spring's
+  two). `pt.SpringAsOf` / `load_spring` (the 30 40-man rosters and the injured list seven days before the season,
+  `spring_from_transactions`), `with_spring`, `model_for` (a named file, else the spring model once the spring facts
+  exist, else Double-A's, else v1's; `FA_MLB_SPRING`); a projection's `pt_model` is its file's version. `ros.py` the
+  in-season blend's pieces and its model file (`mlb/models/ros-v1.json`); `report._preseason_rates` the values
+  table's five unrounded rate columns (a zero-time player's from a nominal line); `statsapi.date_range_stats` takes a
+  game type. **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
@@ -1697,6 +1709,14 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `gwinnett-lineup-failed`. `lineupSaveAsks`: an automatic save waits for Approve while the ruleset is a draft
   (audit B-10) or `lineups.json` `gameDayCapture` is null (audit X-04).
 - `apps/web` `/l/gwinnett/lineup` (`components/GwinnettLineup.tsx`): the newest `gwinnett-lineup` snapshot.
+- **In-season blend** (model v5 stage 5, Dec 23 2026; `docs/BASEBALL-MODEL-V5.md`, `docs/BASEBALL-LINEUPS.md` → In
+  season): `@fa/planner` `mlb/in-season.ts` (re-exported by `mlb-lineup`): `battingPoints`, `corePoints` (no QS,
+  no-hitter, perfect game), `blendRate`, `inSeasonRates` (each rate moved by its unit × (blend − p0), all three maps).
+  `DayRate.pre` (`preRate`, `preUnit`: optional columns, `IN_SEASON_COLUMNS`); `dayRateFromValues` takes the values
+  table's unrounded rates (`pts_per_pa`, `pts_per_out`, `outs_per_start`) and keeps a zero-time player at a start or
+  appearance rate of 0. `@fa/ingest` `mlb/season-stats.ts`: `mlbSeasonStatsUrl`, `parseMlbSeasonStats`. `lib/gwinnett.ts`
+  `runGwinnettDay` adds the two season-stats reads to its MLB connection when `lineups.json` `inSeason.on` and the
+  day is past the regular season's start; a failed read warns and the run keeps the preseason rates.
 
 ### Gwinnett's pitching plan (Dec 16 2026; `docs/BASEBALL-PITCHING.md`)
 - `@fa/ingest` `mlb/schedule.ts`: `mlbStartsScheduleUrl` (a date range, probables and venues), `parseMlbGames` (every
