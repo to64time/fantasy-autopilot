@@ -5,7 +5,7 @@
  * submitted by the planner and a push saying so.
  */
 import { idempotencyKeys, task, tasks, logger } from "@trigger.dev/sdk";
-import type { ActionType } from "@fa/core";
+import { type ActionType, needsSecondTap } from "@fa/core";
 import { type Db, type LeagueSettings, leagues, openPostgres, isLeaguePaused, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
@@ -165,6 +165,8 @@ async function planAndAlertRun(payload: PlanJobPayload) {
           actionId: ready[0]!.id,
           actionIds: ready.map((a) => a.id),
           mode: g.mode,
+          // A drop or a trade answer asks "Yes, send it" on its Approve; a lineup stays one tap (audit U-09).
+          secondTap: g.mode === "approve" && ready.some((a) => needsSecondTap(a.type)),
           ...alertFields,
         });
         // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it

@@ -1313,3 +1313,11 @@ Kept verbatim so nothing of the old wording is lost.
   batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
   spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
 
+**Dec 24** (Thu, about 10:35 AM PST; the audit's questions, the thread "Fix security and Approve screens")
+- His card "Add a second tap" on "Should Approve need a second tap on moves you can't take back?" (audit Dec 22 2026
+  U-09; beside it: "This covers messages sent as you, bids, offers and drops. Lineups would stay one tap either way.
+  Those moves ask 'Yes, send it' before they go out."): the Approve of a Slack message sent as him (pitches, counter
+  replies, the GM session's DM replies, Ask Memphis, Gwinnett's pitches), a trade answer, a bid (G League, Gwinnett),
+  a free-agent offer and a drop asks "Yes, send it" first, on the site, the alert link's page and Slack's button;
+  lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap; Reject, Done and Skip
+  never ask twice. `@fa/core` `SECOND_TAP_TYPES`, `docs/ARCHITECTURE.md` → Act from the site.

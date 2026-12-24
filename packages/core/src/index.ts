@@ -59,6 +59,20 @@ export const ACTION_TYPES = [
 export type ActionType = (typeof ACTION_TYPES)[number];
 
 /**
+ * The kinds of move whose Approve asks once more, "Yes, send it", before it goes out (audit Dec 22 2026 U-09; Kyle's card
+ * Dec 24 2026, "Add a second tap"): what cannot be taken back once sent. A message sent as Kyle (a trade pitch, the reply
+ * to a counter or a DM: `trade_propose`; Ask Memphis: `league_message`), a trade answered on the platform, a bid, an
+ * offer, a drop. Lineups and every other kind stay one tap. The site's Approve, Slack's button, the alert link's page
+ * and ntfy's action all read this one list (`needsSecondTap`).
+ */
+export const SECOND_TAP_TYPES: ReadonlySet<ActionType> = new Set<ActionType>(["trade_propose", "trade_respond", "league_message", "gleague_bid", "fa_bid", "fa_offer", "gleague_drop", "drop", "add_drop"]);
+
+/** Whether an Approve of this kind of move asks "Yes, send it" first (`SECOND_TAP_TYPES`). */
+export function needsSecondTap(type: string): boolean {
+  return SECOND_TAP_TYPES.has(type as ActionType);
+}
+
+/**
  * Lifecycle of a move. `confirmed` is only ever set after re-reading the platform.
  * `reported_done` means you said you did it but the platform could not be checked.
  */

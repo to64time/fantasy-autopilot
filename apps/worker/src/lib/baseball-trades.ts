@@ -51,6 +51,7 @@ import {
 } from "@fa/planner/mlb-trade-agent";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { composeAlert } from "@fa/notify";
+import { secondTapFor } from "./alerts";
 import { decideAndRecord } from "./autopilot";
 import { BASEBALL_SLACK_MESSAGES_KIND, baseballSlackConfig } from "./baseball-slack";
 import { env, repoFile } from "./env";
@@ -114,6 +115,8 @@ export async function notifyTradeAgent(
     body: a.body,
     actionId: a.actionId,
     mode: a.mode,
+    // A pitch goes out as Kyle and cannot be taken back: its Approve asks "Yes, send it" (audit U-09).
+    secondTap: a.mode === "approve" && (await secondTapFor(db, [a.actionId])),
     platformUrl: `${env.approvalBaseUrl()}${path}`,
     platformLabel: "Open the site",
     approvalBaseUrl: env.approvalBaseUrl(),

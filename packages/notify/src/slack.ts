@@ -10,6 +10,11 @@ export interface SlackButton {
   /** Carried back in the interaction payload: we put the signed approval token here. */
   value: string;
   style?: "primary" | "danger";
+  /**
+   * Slack's own confirm dialog before the click is sent (audit U-09; Kyle's card Dec 24 2026, "Add a second tap"): a
+   * move that cannot be taken back asks "Yes, send it" first.
+   */
+  confirm?: { title: string; text: string; confirm: string; deny: string };
 }
 
 /** Slack's section text holds 3,000 characters. */
@@ -37,6 +42,17 @@ export function slackBlocks(title: string, body: string, buttons: SlackButton[] 
         value: b.value,
         action_id: `fa_${i}_${b.label.toLowerCase().replace(/[^a-z]+/g, "_")}`,
         ...(b.style ? { style: b.style } : {}),
+        ...(b.confirm
+          ? {
+              confirm: {
+                title: { type: "plain_text", text: b.confirm.title.slice(0, 100) },
+                text: { type: "plain_text", text: b.confirm.text.slice(0, 300) },
+                confirm: { type: "plain_text", text: b.confirm.confirm.slice(0, 30) },
+                deny: { type: "plain_text", text: b.confirm.deny.slice(0, 30) },
+                style: "primary",
+              },
+            }
+          : {}),
       })),
     });
   }
