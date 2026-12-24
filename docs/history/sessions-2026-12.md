@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 6y, continued (Gwinnett's money plan on the baseball model's batches 1 and 2) — Thu Dec 24, 2026, about 10:30-11:15 AM PST: the branch `claude/project-thread-iawaib`, restarted from main 0836a1c
+- PR #264 merged Dec 21 5:27 PM PST inside the audit thread's combined PR #272 on Kyle's "merge them all please"; live
+  with the PC deploy of 8:13 PM PST (20261222.1): the first run, 8:26 PM PST, saved the plan and pushed "Gwinnett money
+  plan is on"; the Dec 22 morning run saved it again with no push. Numbers matched the fixture.
+- Kyle on the releases card: "Keep them", then "i dont wnat to do anythign yet lets wait to hear from justin" (in
+  DECISIONS): no change to the plan.
+- The model's batches 1 and 2 (aging curves, Double-A, `pt-aa-v1`) merged; reran `fa-mlb money --write-fixture`
+  ($157,555 a point; the model thread's run of Dec 23 read $157,683, the payroll figures within $10K). What moved:
+  Marte's extension drops off ($0.16M of surplus, under the $1M rule; was 2029-30 for $4.6M); Holliday's prices at
+  about $14.4M (was $13.1M); the releases give up $11.5M (was $17.0M); 2029-31 with the plan $101.2M / $122.8M /
+  $114.0M; strength on contracts held falls fast after 2028 (1,243 / 624 / 512 / 377 PAR, 2nd in the NL East from
+  2029). 2027 and 2028 money unchanged ($273.5M; $259.1M as it stands, $240.4M with the releases).
+
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS
