@@ -312,7 +312,7 @@ export interface BidWatchInput {
   myRoster?: BaseballRosterPage;
   /** The last watch: what it had seen, its clock, and what it found live (kept when the pending bids do not read: X-09). */
   previous?: Pick<BidWatch, "seen" | "clock" | "builtAt"> & { live?: BidWatch["live"] };
-  /** Targets out of the plan's play (signed elsewhere, turned down by Kyle), by name key. */
+  /** Targets out of the plan's play (signed elsewhere), by name key: one Kyle turned down stays in it (audit U-07). */
   out?: ReadonlySet<string>;
 }
 

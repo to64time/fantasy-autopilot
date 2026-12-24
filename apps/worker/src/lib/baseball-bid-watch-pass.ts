@@ -140,8 +140,8 @@ export async function runBidWatchPass(db: Db, deps: BidWatchPassDeps): Promise<B
   }
 
   const ledger = await ledgerMoves(db, now);
-  const declined = new Set(ledger.bids.filter((b) => b.byKyle).map((b) => nameKey(b.player)));
-  const out = new Set([...declined, ...morning.market.filter((m) => m.fantasyTeam && nameKey(m.fantasyTeam) !== nameKey(plan.team.name)).map((m) => nameKey(m.player))]);
+  // Signed elsewhere is out of play; one Kyle turned down is not (his Reject is "not at this price": audit U-07).
+  const out = new Set([...morning.market.filter((m) => m.fantasyTeam && nameKey(m.fantasyTeam) !== nameKey(plan.team.name)).map((m) => nameKey(m.player))]);
   let context: Awaited<ReturnType<typeof watchContext>> = {};
   try {
     context = await watchContext(db, plan, config, deps.read);

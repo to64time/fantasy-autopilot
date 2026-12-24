@@ -229,6 +229,27 @@ describe("the morning moves run", () => {
     expect((await rows(db)).map((a) => a.status).sort()).toEqual(["awaiting_approval", "awaiting_approval", "expired", "expired"]);
   });
 
+  it("Kyle's Reject is \"not at this price\": he is read again, not asked again at that price, and asked at a new one (Dec 24 2026, audit U-07)", async () => {
+    const { db } = await setup();
+    const deskRead = (iso: string) => db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: iso.slice(0, 10), fetchedAt: new Date(iso), sha256: iso, payload: { readAt: iso, myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(teamControl) } } as never });
+    const run = (iso: string, page = arozarenaPage) => runBaseballMoves(db, { watchConfig: null, now: new Date(iso), openFods: () => market({ search: arozarenaSearch, page }), notify: async () => undefined });
+    await run(NOW.toISOString());
+    const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;
+    expect(bid.explanation).toMatchObject({ text: expect.stringContaining("Reject means not at this price: he stays on the list, and you are asked again only if the price changes.") });
+    await applyDecision(db, { actionIds: [bid.id], decision: "reject", actor: "kyle:site" });
+    // Next morning: his page is read again (he is found, with no bid on him), and the same 5y $18.27M is not asked.
+    await deskRead("2026-12-12T16:45:00Z");
+    const same = await run("2026-12-12T17:30:00Z");
+    expect(same.outcome?.bids).toEqual([]);
+    expect(same.outcome?.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ why: expect.stringMatching(/^you turned down 5y \$18\.27M \(.+ PT\): asked again only if the price changes$/), holds: 18_270_000 });
+    // Another team bid 110 points since: a point over it is 5y $18.50M, a new price, so he is asked again.
+    await deskRead("2026-12-13T16:45:00Z");
+    const rival = withGwinnettBid(arozarenaPage, 5, 18_330_000, 110).replace('<span class="team-name-colored">Gwinnett Stripers</span>', '<span class="team-name-colored">Durham Bulls</span>');
+    const raised = await run("2026-12-13T17:30:00Z", rival);
+    expect(raised.outcome?.bids.map((b) => [b.player, b.years, b.aav, b.points])).toEqual([["Randy Arozarena", 5, 18_500_000, 111]]);
+    expect((await rows(db)).filter((a) => a.type === "fa_bid").map((a) => a.status).sort()).toEqual(["awaiting_approval", "cancelled"]);
+  });
+
   it("the run closes lapsed asks before it plans, and reads one not yet swept as lapsed, never as waiting (audit B-02)", async () => {
     const { db } = await setup();
     await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async () => undefined });
@@ -244,7 +265,7 @@ describe("the morning moves run", () => {
   it("a target gone from the pool and the pending bids has his page opened: the team on it is the signing (audit D-05)", async () => {
     const withId = { ...plan, bids: plan.bids.map((b) => (b.player === "Randy Arozarena" ? { ...b, fodsId: AROZARENA } : b)) };
     const signedBy = (team: string) => arozarenaPage.replace("<p><strong>Status:</strong> Available</p>", `<p><strong>Status:</strong> Active (26-Man)</p>\n<p><strong>Fantasy Team:</strong> ${team}</p>`);
-    const read = (page: string, teams?: Set<string>) => readOffseasonMarket(market({ page }), withId, new Set(), { pending: [], ...(teams ? { teams } : {}) });
+    const read = (page: string, teams?: Set<string>) => readOffseasonMarket(market({ page }), withId, { pending: [], ...(teams ? { teams } : {}) });
     const lost = (await read(signedBy("Durham Bulls"))).find((m) => m.player === "Randy Arozarena");
     expect(lost).toEqual({ player: "Randy Arozarena", found: false, fodsId: AROZARENA, fantasyTeam: "Durham Bulls" });
     const won = (await read(signedBy("Gwinnett Stripers"))).find((m) => m.player === "Randy Arozarena");
@@ -256,7 +277,7 @@ describe("the morning moves run", () => {
     expect(keys?.has("durhambulls")).toBe(true);
     expect((await read(signedBy("Houston Astros"), keys)).find((m) => m.player === "Randy Arozarena")).toMatchObject({ found: false, readError: "his page shows Houston Astros, not a team of this league" });
     // A target with no id in the plan opens nothing more than the search (his page here would say Durham).
-    const noId = await readOffseasonMarket(market({ page: signedBy("Durham Bulls") }), plan, new Set(), { pending: [] });
+    const noId = await readOffseasonMarket(market({ page: signedBy("Durham Bulls") }), plan, { pending: [] });
     expect(noId.find((m) => m.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", found: false });
   });
 
@@ -326,7 +347,7 @@ describe("the executor", () => {
     const get = fods.get.bind(fods);
     fods.get = (u: string) => (got.push(u), get(u));
     const warned: string[] = [];
-    const read = await readOffseasonMarket(fods, withId, new Set(), { pending: [], listMissed: (e) => void warned.push(e) });
+    const read = await readOffseasonMarket(fods, withId, { pending: [], listMissed: (e) => void warned.push(e) });
     expect(read.find((m) => m.player === "Randy Arozarena")).toMatchObject({ found: true, fodsId: AROZARENA });
     expect(got.filter((u) => u === baseballFreeAgentListUrl(AAA))).toHaveLength(1);
     expect(got).not.toContain(baseballFreeAgentsUrl(AAA, "Randy Arozarena"));
@@ -338,7 +359,7 @@ describe("the executor", () => {
     // A list whose first page does not read is said once, and the targets are searched as before.
     const broken = market({ page: arozarenaPage });
     broken.set(baseballFreeAgentListUrl(AAA), "<html><body><main><table><thead><tr><th>Who</th></tr></thead></table></main></body></html>");
-    const again = await readOffseasonMarket(broken, withId, new Set(), { pending: [], listMissed: (e) => void warned.push(e) });
+    const again = await readOffseasonMarket(broken, withId, { pending: [], listMissed: (e) => void warned.push(e) });
     expect(warned).toEqual([expect.stringMatching(/^FODS changed the free-agent search: its table.s headers are Who/)]);
     expect(again.find((m) => m.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", found: false });
   });
@@ -348,7 +369,7 @@ describe("the executor", () => {
     // His page shows Durham's bid only in the header, rounded ("$110"), with no Bid History table.
     const header = arozarenaPage.replace("<h3>Contract Details", '<div class="bid-status-banner"><h3>Active Bid</h3><p><strong>Current Bid:</strong> $110 by <strong><span class="team-name-colored">Durham Bulls</span></strong></p><p><strong>Bid Expires:</strong> <span id="bid-countdown" data-end="2026-12-13T17:00:00Z"></span></p></div><h3>Contract Details');
     expect(header).not.toBe(arozarenaPage);
-    const read = await readOffseasonMarket(market({ search: arozarenaSearch, page: header }), plan, new Set(), { pending: [] });
+    const read = await readOffseasonMarket(market({ search: arozarenaSearch, page: header }), plan, { pending: [] });
     expect(read.find((m) => m.player === "Randy Arozarena")!.high).toEqual({ team: "Durham Bulls", points: 110, exact: false });
     const run = await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market({ search: arozarenaSearch, page: header }), notify: async () => undefined });
     const bid = (await rows(db)).find((a) => a.type === "fa_bid")!;

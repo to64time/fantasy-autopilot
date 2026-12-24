@@ -1312,4 +1312,11 @@ Kept verbatim so nothing of the old wording is lost.
 - His card "Merge batch 2 after batch 1, and turn its season parts on?": "Merge, on for Opening Day" (merged after
   batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
   spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
+- 10:14 AM PST (the thread "Plan Gwinnett's free-agent bids"), his card "Merge and deploy from my PC" on "Merge the
+  free-agent lookup fix (PR 301) and deploy it from your PC?": PR 301 merged (main 80b4735) and deployed from his PC,
+  Trigger.dev 20261224.1, live 10:20 AM PST (he pasted the one PowerShell line).
+- 10:36 AM PST (the same thread; audit U-07), his card "Not at this price" on "When you reject a Gwinnett free-agent
+  bid, what should that mean?" ("The player stays on the list, and I ask again only if the price changes"): a Reject no
+  longer drops the target for the offseason; the same years and AAV are not asked again, another price is.
+  `packages/planner/src/mlb/offseason-moves.ts` `turnedDownAt`, `REJECT_MEANS`; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`.
 

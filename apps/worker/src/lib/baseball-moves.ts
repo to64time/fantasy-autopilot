@@ -245,7 +245,7 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
  * `teams` (the league's teams by name key) refuses a team from another league's page. A sign-in stop ends the read;
  * any other failure is that player's `readError` (nothing is proposed for him today).
  */
-export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[]; teams?: ReadonlySet<string>; pendingMissed?: (error: string) => void; listMissed?: (error: string) => void } = {}): Promise<MarketEntry[]> {
+export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, o: { since?: string; pending?: BaseballPendingBid[]; teams?: ReadonlySet<string>; pendingMissed?: (error: string) => void; listMissed?: (error: string) => void } = {}): Promise<MarketEntry[]> {
   let pending: BaseballPendingBid[] | undefined = o.pending;
   if (!pending) {
     try {
@@ -256,7 +256,8 @@ export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonM
       o.pendingMissed?.((e as Error).message.slice(0, 200));
     }
   }
-  const targets = plan.bids.filter((b) => !skip.has(nameKey(b.player)));
+  // Every target, one Kyle turned down too: his Reject is "not at this price", so his price is read again (audit U-07).
+  const targets = plan.bids;
   // FODS's free-agent list from the top, once for every target (the name search found none of them on Dec 22-24 2026,
   // though each was on the list's first two pages); a list that does not read leaves each target to the search.
   let list: BaseballFreeAgentRow[] | undefined;
@@ -514,8 +515,6 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   const deskNote = deskDay === day ? undefined : desk.newestToday ? `today's desk read did not have Gwinnett's roster page: this run used the read of ${deskDay}` : `today's desk read is missing: this run used the read of ${deskDay}`;
   if (deskNote) deps.warn?.(`baseball moves: ${deskNote}`, { deskReadAt: desk.fetchedAt.toISOString() });
   const ledger = await ledgerMoves(db, now);
-  // Targets Kyle turned down are not read again.
-  const declined = new Set(ledger.bids.filter((b) => b.byKyle).map((b) => nameKey(b.player)));
   // The rival bid watch's settings: a file that does not read turns the watch off, never the moves.
   let config: BidWatchConfig | undefined;
   if (deps.watchConfig !== null) {
@@ -532,7 +531,7 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   try {
     if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
     const teams = leagueTeamKeys(deps.read);
-    market = await readOffseasonMarket(fods, plan, declined, {
+    market = await readOffseasonMarket(fods, plan, {
       ...(config ? { since: config.offseasonFrom } : {}),
       ...(read?.pending ? { pending: read.pending } : {}),
       ...(teams ? { teams } : {}),
@@ -543,7 +542,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     await fods.close();
   }
   // The watch: every team's bids this offseason, where each target stands, Kyle's stretch, AAA's clock.
-  const out = new Set([...declined, ...market.filter((m) => m.fantasyTeam && nameKey(m.fantasyTeam) !== nameKey(plan.team.name)).map((m) => nameKey(m.player))]);
+  // Signed elsewhere is out of play; one Kyle turned down is not (his Reject is "not at this price": audit U-07).
+  const out = new Set([...market.filter((m) => m.fantasyTeam && nameKey(m.fantasyTeam) !== nameKey(plan.team.name)).map((m) => nameKey(m.player))]);
   let context: Awaited<ReturnType<typeof watchContext>> = {};
   if (config && read) {
     try {

@@ -1560,7 +1560,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 - `@fa/planner` `mlb/offseason-moves.ts` (subpath `mlb-offseason-moves`; pure): `validateOffseasonMovesPlan`
   (`leagues/baseball/offseason-moves.json`), `offseasonOver` (`activeUntil`), `planOffseasonMoves` (the bids in order
   under taxLine + overMax with what the earlier targets hold, raises at the high bid + 1 point up to the walk-away,
-  the k-th backup after k lost primaries, Kyle's no, signed elsewhere, open rows, quiet days for expired and failed
+  the k-th backup after k lost primaries, Kyle's no read as "not at this price" (`turnedDownAt`: the same years and
+  AAV, to the $10,000 the ask shows, are not asked again, another price is; he is not lost; `REJECT_MEANS` on every ask;
+  his card of Dec 24 2026, audit U-07), signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
   (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
   `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).

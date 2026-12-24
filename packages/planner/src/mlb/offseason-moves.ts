@@ -6,7 +6,9 @@
  * on Kyle's to-do; nothing here decides for him.
  *
  * The bids, in the plan's order: a primary holds its place in the 2027 budget (its price, or its open bid's) until it is
- * lost (signed elsewhere, outbid past the walk-away, or turned down by Kyle); a backup is proposed only into the room left.
+ * lost (signed elsewhere, or outbid past the walk-away); a backup is proposed only into the room left. Kyle's Reject means
+ * "not at this price" (his card of Dec 24 2026, audit U-07): the player stays on the list, holding his place, and is
+ * asked again only at another price (`turnedDownAt`).
  * A bid opens at the plan's price, or a point over the high bid (the CBA's step) when that is higher, never over the
  * walk-away. A bid is proposed only when FODS's 2027 Total Payroll, the tenders not yet on it, every bid of Gwinnett's
  * already out (an open or approved row, a high bid FODS shows as Gwinnett's: on any target, wherever it sits in the
@@ -162,7 +164,7 @@ export interface LedgerBid {
   years: number;
   points: number;
   source?: string;
-  /** Kyle cancelled it (turned it down). */
+  /** Kyle cancelled it (turned it down): "not at this price" (Dec 24 2026, audit U-07). */
   byKyle?: boolean;
   /** The reason a failed row gave (an outbid shows the points a raise needs). */
   note?: string;
@@ -244,8 +246,19 @@ const REPLACEABLE = new Set(["proposed", "awaiting_approval"]);
 const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
 /** A time for Kyle, in Pacific time ("Mon, Jan 4, 11:59 PM PT"). */
 export const ptTime = (iso: string) => `${new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })} PT`;
-/** What Reject on a bid means today (audit U-07: said on the ask; whether it should mean "not at this price" is Kyle's). */
-export const REJECT_MEANS = "Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead";
+/**
+ * What Reject on a bid means, said on the ask (audit U-07): Kyle's card of Dec 24 2026, "Not at this price" ("The
+ * player stays on the list, and I ask again only if the price changes").
+ */
+export const REJECT_MEANS = "Reject means not at this price: he stays on the list, and you are asked again only if the price changes";
+
+/**
+ * The ask Kyle turned down at this price, if any (audit U-07, his card of Dec 24 2026): the same years and the same AAV
+ * as the ask shows it (to the $10,000 of `$14.74M`). A price that differs in either is a new price and is asked.
+ */
+export function turnedDownAt(rows: readonly LedgerBid[], years: number, aav: number): LedgerBid | undefined {
+  return rows.find((r) => r.status === "cancelled" && r.byKyle && r.years === years && money(r.aav) === money(aav));
+}
 /**
  * A bid's whole commitment, every year at its AAV (audit D-28): "$10.15M in all". Shown beside the AAV wherever a bid
  * asks for Kyle's Approve, since the walk-away prices 2027 at his worth to Gwinnett and the later years at his league
@@ -311,7 +324,7 @@ export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season
       out.set(key, last.aav);
       continue;
     }
-    if (rows.some((r) => r.status === "cancelled" && r.byKyle)) continue;
+    // A Reject is "not at this price" (audit U-07): it holds nothing, and a bid of his that is out still counts below.
     const confirmed = rows.find((r) => r.status === "confirmed");
     const mineHigh = !!m?.high && nameKey(m.high.team) === nameKey(plan.team.name);
     if (mineHigh) out.set(key, confirmed?.aav ?? b.aav);
@@ -368,7 +381,8 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
   // Bids, in the plan's order. `held` is what the targets ahead hold in the budget beyond the bids already out: a
   // primary's place, a bid proposed in this run.
   let held = 0;
-  // Primaries lost so far (signed elsewhere, let go past the walk-away, turned down): the k-th backup needs k of them.
+  // Primaries lost so far (signed elsewhere, let go past the walk-away): the k-th backup needs k of them. One Kyle turned
+  // down at a price is not lost: he stays on the list (audit U-07).
   let lost = 0;
   let backups = 0;
   for (const b of plan.bids) {
@@ -389,10 +403,6 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     if (b.role === "backup") backups++;
     if (b.role === "backup" && !rows.length && backups > lost) {
       wait(`a backup: asked only when ${backups === 1 ? "a signing" : `${backups} signings`} above ${backups === 1 ? "is" : "are"} lost`, 0);
-      continue;
-    }
-    if (rows.some((r) => r.status === "cancelled" && r.byKyle)) {
-      gone("you turned a bid on him down: not asked again (change the plan to bring him back)");
       continue;
     }
     const replaceable = last && REPLACEABLE.has(last.status) && last.id ? last : undefined;
@@ -470,6 +480,13 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     const walk = stretched ? stretched.aav : b.walkAwayAav;
     if (aav > walk) {
       gone(`${m.high!.team} is at ${m.high!.points.toFixed(2)} points; beating it takes ${b.years}y ${money(aav)}, over your walk-away ${money(b.walkAwayAav)}${stretched ? ` and the ${money(stretched.aav)} you allowed against ${stretched.rival}` : ""}: let go`);
+      continue;
+    }
+    // Kyle's Reject is "not at this price" (his card of Dec 24 2026, audit U-07): the same years and AAV are not asked
+    // again; a new high bid, the walk-away or a changed plan moves the price, and then he is.
+    const declined = turnedDownAt(rows, b.years, aav);
+    if (declined) {
+      wait(`you turned down ${b.years}y ${money(aav)} (${ptTime(declined.updatedAt.toISOString())}): asked again only if the price changes`, b.role === "primary" ? aav : 0);
       continue;
     }
     if (base === undefined) {
