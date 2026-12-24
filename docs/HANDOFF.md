@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 24, 2026, about 10:35 AM PST
+# Handoff — Thu Dec 24, 2026, about 11 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -23,7 +23,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   on for Opening Day"; `docs/BASEBALL-MODEL-V4.md`, `-V5.md`) and live for every `fa-mlb` run. Batch 2's worker part
   rides the next jobs deploy; nothing in it acts before Mar 17 2027.
 - **Gwinnett:** the desk, bids, bid watch, rivals, money, news, draft board and trade agent run each morning
-  (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve.
+  (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve. The money plan on the new model (PR 303,
+  his card "Merge now": Marte's extension off, Holliday about $14.4M from 2030) is merged and shows after the next deploy.
 
 ## Broken or waiting
 - **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
@@ -43,7 +44,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy (it carries PR 302's worker part too).
+- PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy (it carries PR 302's worker part and PR
+  303's money plan too).
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 306 (Approve asks "Yes, send it" on messages, bids, offers and drops, audit U-09, his card "Add a second tap"):
