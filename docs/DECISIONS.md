@@ -1308,3 +1308,7 @@ Kept verbatim so nothing of the old wording is lost.
   starts, ballparks, aging and young upside first, then in-season updates, Double-A and spring time before Mar 24;
   each tested first; one merge card per batch). Batch 1's study: `mlb/studies/PREREG-model-v4.md`; results and what
   was adopted (later-season aging only): `docs/BASEBALL-MODEL-V4.md`. The bid list in force is not rewritten by it.
+
+**Dec 24** (Thu, 10:14 AM PST; the audit thread)
+- His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
+  and merge it" and "Leave it for now"). Built in PR 299; its merge and deploy wait for his word.

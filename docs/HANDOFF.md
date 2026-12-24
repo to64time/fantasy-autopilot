@@ -27,10 +27,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 ## Broken or waiting
 - **No Gwinnett bid is proposed:** FODS changed its empty pending-bids page, so all 11 targets read as unreadable on Dec 23
   and 24. The fix is PR 301 (its thread: "Plan Gwinnett's free-agent bids"); it needs a merge and one jobs deploy.
-- **The Hawks' Pick Ledger read has failed since Tue Dec 22, 6:43 PM PST** (four reads): FODS reworded a protected pick's
-  terms ("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected."), which `parseLedgerTerms` does not
-  know. The last good read (Dec 21, 11:39 PM) is used for 72 hours; after that, swap and protected-pick ideas stop and a
-  pick already tied up can be suggested as if it were free. Found Dec 24, not fixed: Kyle's call.
+- **The Hawks' Pick Ledger read has failed since Tue Dec 22, 6:43 PM PST** (FODS reworded a protected pick's terms). Fixed
+  in PR 299, tested on the real page; needs Kyle's merge and a jobs deploy. The last good read (Dec 21, 11:39 PM) counts
+  for 72 hours; from then until the deploy, swap and protected-pick ideas stop and a pick already tied up in another deal
+  can be suggested as if it were free.
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
   works without it.
 - **Deploys go from Kyle's PC** until GitHub's Actions minutes reset on Jan 1 (SETUP §2; `C:\Users\Stack\fa-deploy`).
@@ -41,7 +41,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- The Pick Ledger fix (above), and PR 301's merge and deploy.
+- PR 299 (the Pick Ledger fix and these docs) and PR 301: his merge, then one jobs deploy for both.
 - The baseball model's batch 2 card (its thread: "Improve the baseball projection model").
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5); D-11 and U-09 wait on them.
@@ -51,6 +51,6 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next
-1. One PC jobs deploy once PR 301 (and the Pick Ledger fix, if he wants it) is merged.
+1. One PC jobs deploy once PRs 299 and 301 are merged, then check that the next `fods-pick-ledger` snapshot has a `page`.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
 3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.

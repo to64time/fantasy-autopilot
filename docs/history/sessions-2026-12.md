@@ -42,7 +42,11 @@ entries as they were written.
 - Dec 24, about 10:10 AM PST: `main` (PR 300) merged into the docs PR 299; the short CLAUDE.md and handoff kept, PR 300's
   aging line put in `docs/RULES-IN-DETAIL.md`. The first morning on the new jobs checked by reads: every heartbeat there,
   FODS back since Dec 23, 12:00 PM (Kyle resolved the sign-in notice). Found: FODS reworded the Pick Ledger's protection
-  terms, so every ledger read since Dec 22 is refused (told to Kyle, not fixed).
+  terms, so every ledger read since Dec 22 is refused.
+- Dec 24, 10:14 AM PST, his card on that: "Fix it, ask before merging". `parseLedgerTerms` reads the new words
+  ("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.") beside the old ones, and a pick tagged
+  PROTECTED counts as a protection in any words, so the next rewording cannot refuse the page. Tested on the real page
+  the nightly read kept (420 picks; a cut copy is the new fixture). In PR 299; not merged, not deployed.
 
 ## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
 - Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and

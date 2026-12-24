@@ -6,12 +6,13 @@
  *
  * The parser reads the inventory table by its header ("Generated Terms / Freeze Reason"), each row's tags by FODS's own
  * words (✓ TRADEABLE, 🔒 STEPIEN, ⇄ SWAP STREAM, 🛡 PROTECTED, ❄ FROZEN, ACQUIRED) and the terms by the sentences the page
- * writes ("Swap: LAL receives least favorable of MEM/NYK.", "Top-3 protected (from POR to NOP); if protected, carries
- * over unprotected to 2030 1st (POR).", "Cannot be #1 or top 5 ..."). A sentence it does not know is kept as text,
- * never guessed at. Each page checks itself against its own count of encumbrances (`pickLedgerProblem`).
+ * writes ("Swap: LAL receives least favorable of MEM/NYK.", "Protected (from POR to NOP): 2029 top-3 protected, then 2030
+ * unprotected.", before Dec 22 2026 "Top-3 protected (from POR to NOP); if protected, carries over unprotected to 2030
+ * 1st (POR).", "Cannot be #1 or top 5 ..."). A sentence it does not know is kept as text, never guessed at. Each page
+ * checks itself against its own count of encumbrances (`pickLedgerProblem`).
  *
- * Verified on the structure of the real page read in Kyle's Chrome on Dec 21 2026 (fixtures/hawks/fods/
- * pick-ledger-2026-12-21-rebuilt.html, rebuilt from that read: the page could not be saved whole).
+ * Verified on the real page the nightly read kept on Dec 24 2026 (fixtures/hawks/fods/pick-ledger-2026-12-24.html, its
+ * rows cut) and on the structure of the one read in Kyle's Chrome on Dec 21 (pick-ledger-2026-12-21-rebuilt.html).
  */
 import { type HTMLElement, parse } from "node-html-parser";
 import { type FodsBrowser, isSignInPage, LoginRequiredError } from "./browser";
@@ -31,8 +32,11 @@ export type LedgerTerm =
   | { kind: "lottery-limit"; noFirst: boolean; noTop?: number; text: string }
   /** A swap: the owner `receiver` gets the `better` or `worse` of the two picks of this draft (original teams `picks`). */
   | { kind: "swap"; receiver: string; gets: "better" | "worse"; picks: [string, string]; text: string }
-  /** Protected: conveys from `from` to `to` unless it lands in the top `top`; then `else` (a later pick) conveys, or nothing. */
-  | { kind: "protected"; top: number; from: string; to: string; else?: { year: number; round: 1 | 2; from: string; unprotected: boolean }; text: string }
+  /**
+   * Protected: conveys from `from` to `to` unless it lands in the top `top`; then `else` (a later pick) conveys, or
+   * nothing. FODS's words since Dec 22 2026 name only the later pick's year, so its round and team can be missing.
+   */
+  | { kind: "protected"; top: number; from: string; to: string; else?: { year: number; round?: 1 | 2; from?: string; unprotected: boolean }; text: string }
   /** A backup pick waiting on another pick's protection: frozen until it resolves. */
   | { kind: "conditional"; to?: string; text: string }
   /** A sentence the parser does not know: kept whole. */
@@ -83,6 +87,8 @@ const has = (tags: readonly string[], word: RegExp) => tags.some((t) => word.tes
 
 const SWAP = /Swap: ([A-Z]{2,4}) receives (most|least) favorable of ([A-Z]{2,4})\/([A-Z]{2,4})\.?/g;
 const PROTECTED = /Top-(\d{1,2}) protected \(from ([A-Z]{2,4}) to ([A-Z]{2,4})\)(?:; if protected, (?:carries over (unprotected|protected) to (\d{4}) (1st|2nd) \(([A-Z]{2,4})\)|(?:it )?(?:stays|is kept|conveys nothing)[^.]*))?\.?/g;
+/** The words since Dec 22 2026: the chain of years, each "2029 top-3 protected" or, to end it, "2030 unprotected". */
+const PROTECTED_CHAIN = /Protected \(from ([A-Z]{2,4}) to ([A-Z]{2,4})\): \d{4} top-(\d{1,2}) protected((?:, then \d{4} (?:top-\d{1,2} protected|unprotected))*)\.?/g;
 const LOTTERY = /Cannot be (#1)?(?: or )?(?:top (\d{1,2}))?(?: \([^)]*\))?/;
 const CONDITIONAL = /^Frozen\/Conditional:/;
 
@@ -100,6 +106,11 @@ export function parseLedgerTerms(raw: string): LedgerTerm[] {
   for (const m of text.matchAll(PROTECTED)) {
     const backup = m[5] ? { year: Number(m[5]), round: (m[6] === "1st" ? 1 : 2) as 1 | 2, from: code(m[7]!), unprotected: m[4] === "unprotected" } : undefined;
     out.push({ kind: "protected", top: Number(m[1]), from: code(m[2]!), to: code(m[3]!), ...(backup ? { else: backup } : {}), text: m[0] });
+    rest = rest.replace(m[0], " ");
+  }
+  for (const m of text.matchAll(PROTECTED_CHAIN)) {
+    const next = /^, then (\d{4}) (top-\d{1,2} protected|unprotected)/.exec(m[4]!);
+    out.push({ kind: "protected", top: Number(m[3]), from: code(m[1]!), to: code(m[2]!), ...(next ? { else: { year: Number(next[1]), unprotected: next[2] === "unprotected" } } : {}), text: m[0] });
     rest = rest.replace(m[0], " ");
   }
   if (CONDITIONAL.test(text)) {
@@ -182,7 +193,9 @@ export function parsePickLedgerPage(html: string): PickLedgerPage {
 
 /**
  * Why a ledger page cannot be trusted, or undefined: no inventory, a pick listed twice, or its protections and swap
- * pairs not adding up to the page's own count of encumbrances.
+ * pairs not adding up to the page's own count of encumbrances. A pick FODS tags 🛡 PROTECTED counts as a protection even
+ * when its terms are in words the parser does not know: the ideas treat it as encumbered by the tag, and one reworded
+ * sentence threw the whole page away for two days (Dec 22-24 2026). A backup frozen behind one is not a second.
  */
 export function pickLedgerProblem(page: PickLedgerPage): string | undefined {
   if (!page.picks.length) return "the Pick Ledger page shows no picks (no inventory table read)";
@@ -194,7 +207,7 @@ export function pickLedgerProblem(page: PickLedgerPage): string | undefined {
   }
   if (page.encumbrances !== undefined) {
     const swaps = new Set(page.picks.flatMap((p) => p.parsed.filter((t) => t.kind === "swap").map((t) => `${p.year}|${p.round}|${[...(t as { picks: string[] }).picks].sort().join("/")}`)));
-    const protections = page.picks.filter((p) => p.parsed.some((t) => t.kind === "protected")).length;
+    const protections = page.picks.filter((p) => p.parsed.some((t) => t.kind === "protected") || (p.protected && !p.parsed.some((t) => t.kind === "conditional"))).length;
     if (swaps.size + protections !== page.encumbrances) return `the Pick Ledger counts ${page.encumbrances} encumbrances, the rows read ${protections} protection${protections === 1 ? "" : "s"} and ${swaps.size} swap${swaps.size === 1 ? "" : "s"}`;
   }
   return undefined;
