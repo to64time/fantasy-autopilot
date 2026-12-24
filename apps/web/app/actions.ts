@@ -16,7 +16,8 @@ export async function decideMove(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (!id || !isSiteDecision(decision)) redirect(withFlash(back, "bad", "That button did not say which move or what to do."));
-  const r = await decideFromSite(db(), { actionId: id, decision });
+  // "Yes, send it" (audit U-09): the second tap a move that cannot be taken back asks before its Approve.
+  const r = await decideFromSite(db(), { actionId: id, decision, confirmed: formData.get("confirm") === "yes" });
   // A Done's answer carries its Undo button (audit U-08): components/Flash.tsx shows it for this move.
   const url = withFlash(back, r.ok ? "good" : "bad", r.text);
   redirect(r.ok && decision === "done" ? `${url}&undo=${encodeURIComponent(id)}` : url);

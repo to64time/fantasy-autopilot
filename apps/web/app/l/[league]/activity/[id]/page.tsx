@@ -44,7 +44,7 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
           {a.platformRef ? <span className="muted">checked on the platform: {platformRefText(a.platformRef)}</span> : null}
         </div>
         {message ? <SlackMessageQuote message={message} /> : null}
-        <DecisionButtons actionId={a.id} status={a.status} executable={executable} back={movePath(a)} />
+        <DecisionButtons actionId={a.id} status={a.status} type={a.type} executable={executable} back={movePath(a)} />
         {/* A Done Kyle tapped in the last 24 hours can be taken back (audit U-08). */}
         <UndoDoneButton actionId={a.id} until={undoDoneUntil(a, events, now)} back={movePath(a)} />
         {typeof planText === "string" ? <pre className="notes" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{planText}</pre> : null}

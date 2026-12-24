@@ -17,6 +17,30 @@ entries as they were written.
   Hernandez + Bodendorf; Gwinnett 1,661, Jacksonville 1,592). A throwaway run without Stowers: $7.3M of room, rentals
   Adell, Rutschman, Kwan, Joe Ryan, Nootbaar.
 
+## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
+- Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
+  Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
+  free-agent offers, drops); `@fa/notify` makes every Approve alert say `secondTap` (Slack's confirm dialog, ntfy opens
+  the link's page); the worker sets it from the rows' types (`secondTapFor`); the site's buttons open the second step
+  and `decideFromSite` refuses an Approve without it; the link's page says so. `two_way` and `restructure` stay one
+  tap (the card named messages, bids, offers and drops). `pnpm check` 357 files, 3,689 pass.
+- Waits on his merge and one jobs deploy; Slack messages sent before it keep one tap until they expire.
+
+## Session 6y, continued (Gwinnett's money plan on the baseball model's batches 1 and 2) — Thu Dec 24, 2026, about 10:30-11:15 AM PST: the branch `claude/project-thread-iawaib`, restarted from main 0836a1c
+- PR #303 (this rerun) merged Dec 24 on Kyle's card "Merge now" (10:54 AM PST), after main's PR 299 (the one-page
+  handoff kept; only its Gwinnett line and the deploy line name #303). Live with the next jobs deploy.
+- PR #264 merged Dec 21 5:27 PM PST inside the audit thread's combined PR #272 on Kyle's "merge them all please"; live
+  with the PC deploy of 8:13 PM PST (20261222.1): the first run, 8:26 PM PST, saved the plan and pushed "Gwinnett money
+  plan is on"; the Dec 22 morning run saved it again with no push. Numbers matched the fixture.
+- Kyle on the releases card: "Keep them", then "i dont wnat to do anythign yet lets wait to hear from justin" (in
+  DECISIONS): no change to the plan.
+- The model's batches 1 and 2 (aging curves, Double-A, `pt-aa-v1`) merged; reran `fa-mlb money --write-fixture`
+  ($157,555 a point; the model thread's run of Dec 23 read $157,683, the payroll figures within $10K). What moved:
+  Marte's extension drops off ($0.16M of surplus, under the $1M rule; was 2029-30 for $4.6M); Holliday's prices at
+  about $14.4M (was $13.1M); the releases give up $11.5M (was $17.0M); 2029-31 with the plan $101.2M / $122.8M /
+  $114.0M; strength on contracts held falls fast after 2028 (1,243 / 624 / 512 / 377 PAR, 2nd in the NL East from
+  2029). 2027 and 2028 money unchanged ($273.5M; $259.1M as it stands, $240.4M with the releases).
+
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS

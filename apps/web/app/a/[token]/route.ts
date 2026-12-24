@@ -8,6 +8,7 @@
  * otherwise verify (audit BUG-040).
  */
 import { NextResponse } from "next/server";
+import { needsSecondTap } from "@fa/core";
 import { actions, applyDecision } from "@fa/db";
 import { inArray } from "drizzle-orm";
 import { approvalSecretProblem, tokenActionIds, verifyApproval } from "@fa/notify";
@@ -26,14 +27,14 @@ const WAITING: ReadonlySet<string> = new Set(["proposed", "awaiting_approval", "
  * What the Yes is about (audit R-19): each move's own summary, the line its alert already carried, and whether it
  * still waits. Nothing else of the move is shown: the page needs no sign-in. A read that fails shows no list.
  */
-async function moveLines(ids: readonly string[]): Promise<Array<{ text: string; waiting: boolean }> | undefined> {
+async function moveLines(ids: readonly string[]): Promise<Array<{ text: string; waiting: boolean; secondTap?: boolean }> | undefined> {
   try {
     const rows = await db().select({ id: actions.id, type: actions.type, status: actions.status, explanation: actions.explanation }).from(actions).where(inArray(actions.id, [...ids]));
     return ids.map((id) => {
       const row = rows.find((r) => r.id === id);
       if (!row) return { text: "A move that no longer exists", waiting: false };
       const summary = (row.explanation as { summary?: unknown } | null)?.summary;
-      return { text: typeof summary === "string" && summary ? summary.slice(0, 300) : row.type.replace(/_/g, " "), waiting: WAITING.has(row.status) };
+      return { text: typeof summary === "string" && summary ? summary.slice(0, 300) : row.type.replace(/_/g, " "), waiting: WAITING.has(row.status), secondTap: needsSecondTap(row.type) };
     });
   } catch (e) {
     console.error(`approval link: the moves were not read: ${(e as Error).message}`);
@@ -103,5 +104,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
     return page(`<p>${ids.length > 1 ? "These moves were" : "This move was"} already handled or no longer ${ids.length > 1 ? "wait" : "waits"}: nothing to record.</p><ul>${lines.map((l) => `<li>${escapeHtml(l.text)}</li>`).join("")}</ul><p><a href="/">The site's to-do</a></p>`);
   }
   const list = lines ? `<ul>${lines.map((l) => `<li>${escapeHtml(l.text)}${l.waiting ? "" : " <i>(already handled)</i>"}</li>`).join("")}</ul>` : "";
-  return page(`<form method="post"><p>Record <b>${decision}</b> for ${ids.length > 1 ? `${ids.length} moves` : lines ? "this move" : `move ${escapeHtml(v.token.actionId)}`}?</p>${list}<button style="font-size:18px;padding:12px 24px">Yes</button></form>`);
+  // An Approve of a move that cannot be taken back says so and asks "Yes, send it" (audit U-09; ntfy opens this page for
+  // such a move instead of posting at once).
+  const twice = v.token.decision === "approve" && !!lines?.some((l) => l.waiting && l.secondTap);
+  return page(`<form method="post"><p>Record <b>${decision}</b> for ${ids.length > 1 ? `${ids.length} moves` : lines ? "this move" : `move ${escapeHtml(v.token.actionId)}`}?</p>${list}${twice ? "<p>This can't be taken back once it goes out.</p>" : ""}<button style="font-size:18px;padding:12px 24px">${twice ? "Yes, send it" : "Yes"}</button></form>`);
 }

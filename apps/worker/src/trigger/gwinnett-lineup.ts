@@ -9,6 +9,7 @@
 import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { openPostgres, raiseException, resolveOpenExceptions } from "@fa/db";
 import { composeAlert } from "@fa/notify";
+import { secondTapFor } from "../lib/alerts";
 import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { GWINNETT, GWINNETT_LINEUP_TASK, GwinnettRunError, gwinnettFailureMessage, runGwinnettLineup } from "../lib/gwinnett";
@@ -35,6 +36,8 @@ export async function notifyGwinnett(
     body: a.body,
     actionId: a.actionId,
     mode: a.mode,
+    // A pickup bid asks "Yes, send it" on its Approve; a lineup or roster move stays one tap (audit U-09).
+    secondTap: a.mode === "approve" && (await secondTapFor(db, [a.actionId])),
     platformUrl: a.mode === "info" ? `${env.approvalBaseUrl()}${path}` : FODS_LINEUP,
     platformLabel: a.mode === "info" ? "Open the site" : "Open FODS",
     approvalBaseUrl: env.approvalBaseUrl(),

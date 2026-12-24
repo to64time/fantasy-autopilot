@@ -7,6 +7,7 @@
 import { logger, task } from "@trigger.dev/sdk";
 import { isPaused, openExceptions, openPostgres } from "@fa/db";
 import { composeAlert } from "@fa/notify";
+import { secondTapFor } from "../lib/alerts";
 import { T_MINUS_MINUTES, lockCheckReason } from "../lib/bookings";
 import { cloudMode } from "../lib/cloud-browser";
 import { env } from "../lib/env";
@@ -79,6 +80,8 @@ async function runLockCheck(payload: LockCheckPayload) {
         body: message.body,
         ...(message.actionId ? { actionId: message.actionId } : {}),
         mode: message.mode,
+        // A lineup: one tap (audit U-09), read from its type like every other Approve.
+        secondTap: message.mode === "approve" && (await secondTapFor(db, [message.actionId])),
         platformUrl: `https://football.fantasysports.yahoo.com/f1/751011/${payload.myTeam}`,
         approvalBaseUrl: env.approvalBaseUrl(),
         secret: env.approvalSecret(),
