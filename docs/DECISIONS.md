@@ -1323,10 +1323,6 @@ Kept verbatim so nothing of the old wording is lost.
   batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
   spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
 
-**Dec 24** (Thu, 10:14 AM PST; the thread "Plan Gwinnett's free-agent bids")
-- His card on PR 301: **"Merge and deploy from my PC"** (over "Merge, deploy later" and "Hold"). Merged as main 80b4735;
-  he ran the deploy line at 10:18 AM, live 10:20 AM PST as 20261224.1.
-
 **Dec 24** (Thu, 10:14 AM PST; the audit thread)
 - His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
   and merge it" and "Leave it for now"). Built in PR 299; its merge and deploy wait for his word.

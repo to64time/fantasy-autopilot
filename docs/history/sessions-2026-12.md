@@ -33,8 +33,6 @@ entries as they were written.
   Sale 2y $14.74M and Bohm 5y $9.64M as `fa_bid` rows awaiting his Approve and close the notice.
 - Docs: HANDOFF (Broken or waiting), BASEBALL-OFFSEASON-AUTOPILOT (the market read), ARCHITECTURE (the lookup and the
   empty pending page), DECISIONS (his Dec 22 card on PR #284, missing until now).
-- After: Kyle's card at 10:14 AM PST, "Merge and deploy from my PC". Merged as main 80b4735 and deployed from his PC,
-  live 10:20 AM PST as 20261224.1; the first `scans-dispatch` run on it was clean.
 
 ---
 

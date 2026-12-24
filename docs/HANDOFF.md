@@ -45,7 +45,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 ## Waiting on Kyle
 - PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy (it carries PR 302's worker part too).
 - `CRON_SECRET` on Vercel: he pastes the value himself.
-- The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5; U-07 and U-09 among them).
+- The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5; U-09 among them).
+- PR 305 (Reject on a Gwinnett bid means "not at this price", audit U-07): his merge, then the same jobs deploy.
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
